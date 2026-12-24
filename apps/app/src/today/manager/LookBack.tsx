@@ -66,6 +66,8 @@ export function TurnedOut({ matter }: { matter: LookBackMatter }) {
   const version = read.data?.decision.version;
   return (
     <>
+      {/* Over the answers, which stay where the thumb is. */}
+      {error ? <NotSaved error={error} /> : null}
       <Words as="note" weight="500" style={{ marginTop: layout === 'phone' ? 0 : 18, marginBottom: 10 }}>
         {say.look.question}
       </Words>
@@ -89,7 +91,6 @@ export function TurnedOut({ matter }: { matter: LookBackMatter }) {
           }}
         />
       )}
-      {error ? <NotSaved error={error} /> : null}
     </>
   );
 }

@@ -151,10 +151,10 @@ function PhoneLine({ name, beside, back, end }: LineProps) {
  * Part of a page, the page's width across, a band's space under whatever comes before it. On `quiet` it is a band that
  * changes the subject; its marks and labels know their ground.
  */
-export function Band({ ground = 'paper', close = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing between them. */ close?: boolean; children: ReactNode }) {
+export function Band({ ground = 'paper', close = false, near = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing between them. */ close?: boolean; /** Half the space at its start: what is asked in it belongs to what stands over it, and a phone shows both. */ near?: boolean; children: ReactNode }) {
   const { pad } = usePage();
   return (
-    <Ground of={ground} style={[{ marginTop: close ? 0 : pad }, ground === 'paper' ? null : { paddingVertical: pad }]}>
+    <Ground of={ground} style={[{ marginTop: close ? 0 : near ? pad / 2 : pad }, ground === 'paper' ? null : { paddingTop: near ? pad / 2 : pad, paddingBottom: pad }]}>
       <Across>{children}</Across>
     </Ground>
   );

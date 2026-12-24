@@ -1194,6 +1194,15 @@ A kind of change is one file in `lib/instant/kinds/`. What a tick does to a task
 
 Tests: `apps/app/src/shell/places.test.ts`, `apps/e2e/tests/feel.spec.ts`.
 
+### 7.3 The act in view on a phone
+
+- **A card keeps its height** (`apps/app/src/kit/parts/Whole.tsx`). A card of Today's deck stands between the line over it and the tab bar, and what can be done about it is at its foot, so the first action is whole and in one place on every phone. A proof that needs more goes out at its foot, with *Show all of it* (`WholeWay`); the card grows then and the page scrolls, never the card. What is being answered inside a proof has all of it (`useWhole`). From 160 per cent text, and where the window is too short to read any of the proof, the card is as tall as what is in it and the action comes after the first of it.
+- **No answer moves what sends it.** What comes of a press is said over a card's button, and the lines a chosen day will say are kept free from the start.
+- **What an answer opens comes into view** (`useBringUp`): the page scrolls by what is missing, stops for a finger, and the keyboard stays on the answer.
+- **How sure somebody is of their own work is kept in one press**, with its Undo. A day, and whatever else is said with it, is sent.
+
+Tests: `apps/app/src/kit/parts/cut.test.ts`, `pnpm --filter @almodeer/e2e acts`, `apps/e2e/tests/feel.spec.ts`.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.

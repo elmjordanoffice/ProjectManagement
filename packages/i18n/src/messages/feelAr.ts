@@ -1,4 +1,7 @@
+import type { Plural } from '../format';
 import type { feelEn } from './feelEn';
+
+const plural = (p: Plural): Plural => p;
 
 /** The same words in Arabic. */
 export const feelAr: typeof feelEn = {
@@ -14,4 +17,14 @@ export const feelAr: typeof feelEn = {
   sprintMoves: 'مواعيدها من دورتها',
   keysStart: 'نقل البداية يوم عمل واحدًا',
   keysEnd: 'نقل النهاية يوم عمل واحدًا',
+  showAll: 'عرض الكل',
+  showLess: 'عرض أقل',
+  waitsForIt: '{name} بانتظار هذا العمل.',
+  startsWithMore: plural({
+    one: 'يمكن أن تبدأ بعدها {name}، حين ينتهي عمل آخر أيضًا.',
+    two: 'يمكن أن تبدأ بعدها {name}، حين ينتهي عملان آخران أيضًا.',
+    few: 'يمكن أن تبدأ بعدها {name}، حين تنتهي {count} أعمال أخرى أيضًا.',
+    many: 'يمكن أن تبدأ بعدها {name}، حين ينتهي {count} عملًا آخر أيضًا.',
+    other: 'يمكن أن تبدأ بعدها {name}، حين ينتهي {count} عمل آخر أيضًا.',
+  }),
 };

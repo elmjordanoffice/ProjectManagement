@@ -237,6 +237,8 @@ async function pull(page: Page, grip: Locator, by: number) {
 }
 
 test.describe('a bar on the Schedule', () => {
+  // The language is the account's own, so whoever comes next would find Arabic.
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
   test('is under the pointer all the way, takes along what follows, and stays where it is put while the plan is worked out', async ({ page }) => {
     const grip = await openWeeks(page);
     const save = await held(page, 'plan.updateTask');
@@ -412,5 +414,83 @@ test.describe('the way back on a phone', () => {
     await backAt(page, y);
     await tab('Plan').click();
     await expect.poll(() => placeOf(page)).toBe(0);
+  });
+});
+
+test.describe('the first thing to do on a phone', () => {
+  test.use({ hasTouch: true });
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+  /** The action of the card in the hand: the page's orange one. */
+  const act = (page: Page, locale: 'en' | 'ar') => page.getByRole('main').getByRole('button', { name: locale === 'en' ? /^Ask .+ for a date$/ : /^سؤال.* عن موعد الإنجاز$/ }).first();
+  const footOf = async (at: Locator) => {
+    const { y, height } = (await at.boundingBox())!;
+    return y + height;
+  };
+  /** Whether a finger would press the thing itself all over it, and nothing that lies on it. */
+  const bare = (at: Locator) =>
+    at.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      return [
+        [width / 2, 2],
+        [width / 2, height - 2],
+        [height / 2, height / 2],
+        [width - height / 2, height / 2],
+      ].every(([x, y]) => el.contains(document.elementFromPoint(left + x!, top + y!)));
+    });
+
+  for (const [width, height] of [
+    [390, 664],
+    [375, 553],
+  ] as const)
+    for (const locale of ['en', 'ar'] as const)
+      test(`stands whole over the tab bar at ${width} by ${height} (${locale})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await signInAs(page, USERS.layla.email, null);
+        await setLanguage(page.request, locale);
+        await page.goto('/today');
+        const first = act(page, locale);
+        await expect(first).toBeVisible();
+        const bar = page.getByRole('navigation').last();
+        await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(first))).toBeGreaterThanOrEqual(8);
+        expect(await bare(first)).toBe(true);
+        // All of what it rests on is a press away, which makes the card taller and the page scroll; the card itself never does.
+        const all = page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show all of it' : 'عرض الكل', exact: true }).first();
+        await expect(all).toHaveAttribute('aria-expanded', 'false');
+        const before = await footOf(first);
+        await all.click();
+        const less = page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show less' : 'عرض أقل', exact: true });
+        await expect(less).toHaveAttribute('aria-expanded', 'true');
+        await expect(less).toBeFocused();
+        await expect.poll(async () => await footOf(first)).toBeGreaterThan(before + 40);
+        await less.click();
+        await expect.poll(async () => Math.abs((await footOf(first)) - before)).toBeLessThanOrEqual(1);
+      });
+
+  test('stays where it is whatever day is chosen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await signInAs(page, USERS.yousef.email, '/today');
+    const send = page.getByRole('main').getByRole('button', { name: 'Send to Layla', exact: true });
+    await expect(send).toBeVisible();
+    await expect(page.getByRole('main').getByText(/waits for this\.$/)).toBeVisible();
+    const at = await footOf(send);
+    const bar = page.getByRole('navigation').last();
+    expect((await bar.boundingBox())!.y - at).toBeGreaterThanOrEqual(8);
+    for (const day of ['Thursday, 11 March 2027', 'Sunday, 14 March 2027', 'Tuesday, 16 March 2027']) {
+      const one = page.getByRole('radio', { name: day });
+      await one.click();
+      await expect(one).toBeChecked();
+      expect(Math.abs((await footOf(send)) - at)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('comes into view when an answer opens it, and the keyboard stays on the answer', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    await signInAs(page, USERS.omar.email, '/sponsor');
+    const answer = page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).or(page.getByRole('main').getByRole('radio', { name: /^Approve/ })).first();
+    await answer.click();
+    const send = page.getByRole('main').getByRole('button', { name: /^Send to Layla/ }).first();
+    const bar = page.getByRole('navigation').last();
+    await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(send))).toBeGreaterThanOrEqual(8);
+    await expect(answer).toBeFocused();
   });
 });

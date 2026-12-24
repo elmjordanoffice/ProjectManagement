@@ -1,3 +1,7 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
 /** What the app says about a press itself: that it is on its way, that it was taken back, that signing out isn't finished. `feelAr.ts` has exactly the same shape. */
 export const feelEn = {
   /** Signed out without a connection: this device has forgotten everything, and the server hears of it later. */
@@ -19,4 +23,10 @@ export const feelEn = {
   /** The Schedule's keys. */
   keysStart: 'Move its start a working day',
   keysEnd: 'Move its end a working day',
+  /** A phone's card shows part of what it rests on: the way to the rest of it, and back. */
+  showAll: 'Show all of it',
+  showLess: 'Show less',
+  /** Under the days somebody chooses from, before one is chosen, and after it where the next piece waits for more than this one. */
+  waitsForIt: '{name} waits for this.',
+  startsWithMore: plural({ one: '{name} can start after it, once 1 more is in too.', other: '{name} can start after it, once {count} more are in too.' }),
 };

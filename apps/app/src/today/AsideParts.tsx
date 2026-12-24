@@ -84,21 +84,26 @@ export function AsideActs({ matter, lead = false }: { matter: AsideMatter; lead?
       ) : null}
     </>
   );
-  return (
+  const word = (
     <>
-      {phone ? (
-        <>
-          {main}
-          <Acts centred>{rest}</Acts>
-        </>
-      ) : (
-        <Acts>
-          {main}
-          {rest}
-        </Acts>
-      )}
       {reminded.did ? <Done {...reminded.did} landing={`${matter.key}:reminded`} /> : null}
       {error || reminded.error ? <NotSaved error={error ?? reminded.error} /> : null}
+    </>
+  );
+  // On a phone the button stays where the thumb is, so what comes of a press is said over it.
+  return phone ? (
+    <>
+      {word}
+      {main}
+      <Acts centred>{rest}</Acts>
+    </>
+  ) : (
+    <>
+      <Acts>
+        {main}
+        {rest}
+      </Acts>
+      {word}
     </>
   );
 }

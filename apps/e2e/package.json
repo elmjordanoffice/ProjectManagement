@@ -12,6 +12,7 @@
     "contrast": "node sheet/contrast.ts",
     "words": "node sheet/words.ts",
     "keys": "node sheet/keys.ts",
+    "acts": "node sheet/acts.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p sheet/tsconfig.json"
   },
   "devDependencies": {

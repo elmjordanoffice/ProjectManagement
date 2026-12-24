@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { Matter, OpenQuestion } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Face, TwoWaits } from '../../drawings';
-import { Act, Acts, Answers, Choices, Field, MessageButton, NotSaved, Question, Quote, Row, Rows, Second, SourceLink, useLanding, useLook, usePage, Words, type Source } from '../../kit';
+import { Act, Acts, Answers, Choices, Field, MessageButton, NotSaved, Question, Quote, Row, Rows, Second, SourceLink, useLanding, useLook, usePage, useWhole, Words, type Source } from '../../kit';
 import { Icon } from '../../ui/Icon';
 import { CaretLeftIcon, CheckIcon } from '../../ui/icons';
 import { faceOf } from '../faces';
@@ -271,6 +271,8 @@ export function QuestionsCard({ matter }: { matter: QuestionsMatter }) {
   const land = useLanding();
   const [asked, setAsked] = useState<string | null>(null);
   const one = visit.questions.find((q) => q.key === asked);
+  // Its answers are never out of sight.
+  useWhole(!!one);
   const face = faceFor(matter);
   if (one) {
     return (

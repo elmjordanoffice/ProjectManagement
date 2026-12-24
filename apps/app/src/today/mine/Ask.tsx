@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import { calendarDaysBetween, type Confidence } from '@almodeer/domain';
 import { mineDayWords, type MineDayWords } from '@almodeer/i18n';
 import { Given } from '../../drawings';
-import { Act, Acts, Answers, Col, Cols, DayChoice, Done, Facts, Field, Go, Heading, NotSaved, Panel, Row, Rows, useLook, usePage, useTell, Words } from '../../kit';
+import { Act, Acts, Answers, Col, Cols, DayChoice, Done, Facts, Field, Go, Heading, NotSaved, Panel, Row, Rows, useBringUp, useLook, usePage, useTell, Words } from '../../kit';
+import { Target } from '../../kit/Target';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
 import { inFirstRow, lastWord, LEVELS, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
@@ -122,8 +123,8 @@ const LEFT = 'left';
 
 /** When it will be done, or whether its day holds; how far it is; and what would help. One button sends it. */
 export function Question({ c, by, named = false, narrow = false, onSent }: { c: OwnPiece; by: Asker; named?: boolean; /** In a panel it stands as it does on a phone. */ narrow?: boolean; onSent: () => void }) {
-  const { acts, day, say: words, today, visit } = useDayPage();
-  const { layout } = useLook();
+  const { acts, day, openTask, say: words, today, visit } = useDayPage();
+  const { layout, letters } = useLook();
   const { wide } = usePage();
   const say = useMineWords();
   const phone = narrow || layout === 'phone';
@@ -147,28 +148,57 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
   const ready = done || (late ? on !== null : level !== null);
 
   const lacks = late ? say.ask.needDay : say.ask.needLevel;
-  const send = () => {
-    if (!ready) {
-      setMissing(true);
-      tell(lacks);
-      return;
-    }
+  // How sure somebody is moves nobody else's work, so its press keeps it. A day does, and so does whatever else was said with it: those are sent.
+  const plain = !late && !done && help === null && Number(share) === c.percentComplete;
+  const keep = (sure: Confidence | null) =>
     void visit.act(key, async () => {
       const percent = !done && Number(share) !== c.percentComplete ? Number(share) : null;
       const said = { taskId: c.taskId, personId: by.myPersonId!, percent, note: help?.trim() || null };
-      await acts.word(done ? { ...said, done: true } : late ? { ...said, on: on! } : { ...said, level: level! });
+      let undo: () => Promise<unknown>;
+      try {
+        undo = await acts.word(done ? { ...said, done: true } : late ? { ...said, on: on! } : { ...said, level: sure! });
+      } catch (refused) {
+        if (plain) setLevel(null);
+        throw refused;
+      }
       onSent();
-      return { words: say.has(manager, done) };
+      return { words: say.has(manager, done), ...(plain ? { undo } : {}) };
     });
+  const send = () => {
+    if (ready) return keep(level);
+    setMissing(true);
+    tell(lacks);
+  };
+  const answer = (sure: Confidence) => {
+    if (plain && busy) return;
+    setLevel(sure);
+    if (plain) keep(sure);
   };
   const leave = () => matter && visit.act(key, async () => ({ words: words.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
 
   const after = by.after(c);
+  const opened = useBringUp(phone && later ? 'later' : null);
   const row = phone && !later && inFirstRow(today, on);
   const days = day.calendar ? (
     <>
       <DayChoice label={say.ask.dayOf} today={today} chosen={on} onChoose={setOn} weeks={weeksTo(today, on, later ? WEEKS * 3 : WEEKS)} row={row} calendar={day.calendar} />
-      {on !== null ? (
+      {phone ? (
+        // The lines the day will say are kept free from the start, so that choosing one never moves what sends it.
+        <View style={{ marginTop: 8, minHeight: letters('note').lineHeight * (after ? 2 : 1) }}>
+          <Words as="note" tone="mute">
+            {on === null ? (
+              after && say.waitsForIt(after.name)
+            ) : (
+              <>
+                <Words weight="600" tone="ink">
+                  {words.day(on)}
+                </Words>
+                {after ? `. ${say.nextStartsShort(after.name, after.others.length)}` : null}
+              </>
+            )}
+          </Words>
+        </View>
+      ) : on !== null ? (
         <Words as="note" tone="mute" style={{ marginTop: 8 }}>
           <Words weight="600" tone="ink">
             {words.day(on)}
@@ -183,24 +213,19 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
       {say.ask.itsDone}
     </Act>
   ) : null;
+  const another =
+    late && (row || !later) ? (
+      <Act small onPress={() => setLater(true)}>
+        {row ? say.ask.another : say.ask.later}
+      </Act>
+    ) : null;
   const when = (
     <View>
       <Heading>{late ? say.ask.when : say.holds(c.due, c.otherDue)}</Heading>
-      <View style={{ marginTop: phone ? 10 : 14 }}>
-        {late ? days : <Answers label={say.holds(c.due, c.otherDue)} answers={LEVELS.map((id) => ({ id, words: say.levels[id] }))} chosen={level} onAnswer={setLevel} />}
+      <View style={{ marginTop: phone ? 8 : 14 }}>
+        {late ? days : <Answers label={say.holds(c.due, c.otherDue)} answers={LEVELS.map((id) => ({ id, words: say.levels[id] }))} chosen={level} onAnswer={answer} />}
       </View>
-      {late && (row || !later || phone) ? (
-        <View style={{ marginTop: 4 }}>
-          <Acts>
-            {later ? null : (
-              <Act small onPress={() => setLater(true)}>
-                {row ? say.ask.another : say.ask.later}
-              </Act>
-            )}
-            {phone ? itsDone : null}
-          </Acts>
-        </View>
-      ) : null}
+      {another && !phone ? <View style={{ marginTop: 4 }}>{another}</View> : null}
     </View>
   );
   const shares = sharesFrom(c.percentComplete);
@@ -229,7 +254,7 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
         {by.onLeave.words}
       </Act>
     ) : null;
-  const go = (
+  const go = plain ? null : (
     <Go onPress={send} waiting={busy && chosen !== LEFT} wide={phone} landing={key}>
       {done ? say.ask.sayDone : say.send(manager)}
     </Go>
@@ -241,21 +266,45 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
     </Words>
   );
   const failed = error ? <NotSaved error={error} /> : null;
-  const name = named ? (
+  const itself = (
     <Words as="name" record heading={2}>
       {c.name}
     </Words>
-  ) : null;
+  );
+  // On a phone nothing over it has named it yet.
+  const name = !named ? null : phone ? (
+    <View>
+      <Target to={openTask(c.taskId)}>{itself}</Target>
+      {c.overdue ? <Late c={c} /> : null}
+    </View>
+  ) : (
+    itself
+  );
 
   if (phone) {
     return (
       <View style={{ gap: 22 }}>
         {name}
-        {done ? far : when}
-        <View style={{ gap: 12 }}>
+        <View ref={opened} style={{ gap: 8, marginTop: name ? -8 : 0 }}>
+          {done ? far : when}
           {go}
-          {sees}
+        </View>
+        <View style={{ marginTop: -14, gap: 8 }}>
           {failed}
+          {done || !late ? null : (
+            <Acts centred>
+              {another}
+              {itsDone}
+            </Acts>
+          )}
+          <View>
+            {!narrow && matter?.askedBy && matter.askedOn ? (
+              <Words as="note" weight="600">
+                {say.askedBy(matter.askedBy, matter.askedOn)}
+              </Words>
+            ) : null}
+            {sees}
+          </View>
         </View>
         {!done && farther ? far : null}
         {helping}
@@ -316,6 +365,20 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
         </View>
       )}
     </View>
+  );
+}
+
+/** How long a piece is over its day, and that day. */
+export function Late({ c }: { c: OwnPiece }) {
+  const { say: words, today } = useDayPage();
+  const say = useMineWords();
+  return (
+    <Words as="note" tone="mute">
+      <Words weight="600" tone="lateInk" piece>
+        {say.late(calendarDaysBetween(c.due, today), c.milestone)}
+      </Words>
+      {`${words.comma}${words.fill(words.matter.due, { date: say.date(c.due) })}`}
+    </Words>
   );
 }
 

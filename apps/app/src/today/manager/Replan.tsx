@@ -83,20 +83,21 @@ export function ReplanActs({ matter }: { matter: ReplanMatter }) {
       </Act>
     </>
   );
-  return (
+  const failed = error ? <NotSaved error={error} /> : null;
+  // On a phone's card the button stays where the thumb is, so why it failed stands over it.
+  return phone ? (
     <>
-      {phone ? (
-        <>
-          {button}
-          <Acts centred>{later}</Acts>
-        </>
-      ) : (
-        <Acts>
-          {button}
-          {later}
-        </Acts>
-      )}
-      {error ? <NotSaved error={error} /> : null}
+      {failed}
+      {button}
+      <Acts centred>{later}</Acts>
+    </>
+  ) : (
+    <>
+      <Acts>
+        {button}
+        {later}
+      </Acts>
+      {failed}
     </>
   );
 }

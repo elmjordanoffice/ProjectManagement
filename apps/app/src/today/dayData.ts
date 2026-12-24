@@ -91,6 +91,8 @@ export function useDayActs(projectId: string, today: string) {
       () => Promise.all([trpc.sponsor, trpc.status, trpc.decisions, trpc.comments].map((part) => qc.invalidateQueries(part.pathFilter()))),
     ),
   );
+  // What was said is progress too: the plan, the task, and what the manager is shown of either.
+  const saidAgain = () => Promise.all([trpc.commitments, trpc.plan, trpc.tasks, trpc.people, trpc.briefs, trpc.notHeard].map((part) => qc.invalidateQueries(part.pathFilter())));
   const word = useMutation(
     change(
       'word',
@@ -100,10 +102,10 @@ export function useDayActs(projectId: string, today: string) {
         if ('on' in said) return client.commitments.expectLanding.mutate({ ...of, percent, expectedOn: said.on });
         return client.commitments.checkIn.mutate('done' in said ? { ...of, percent: 100, confidence: 'sure' } : { ...of, percent, confidence: said.level });
       },
-      // It is progress too: the plan, the task, and what the manager is shown of either.
-      () => Promise.all([trpc.commitments, trpc.plan, trpc.tasks, trpc.people, trpc.briefs, trpc.notHeard].map((part) => qc.invalidateQueries(part.pathFilter()))),
+      saidAgain,
     ),
   );
+  const takeBack = useMutation(change('takeBack', (input: { checkinId: string }) => client.commitments.takeBack.mutate({ projectId, ...input }), saidAgain));
   const accept = useMutation(
     change(
       'accept',
@@ -128,7 +130,11 @@ export function useDayActs(projectId: string, today: string) {
     decide: (input: { id: string; version: number; optionId: string; reason: string }) => decide.mutateAsync(input),
     /** The client's answer to a delivery. It is dated and signed, so it stands: there is no way back from here. */
     accept: (input: { id: string; version: number; accept: boolean; note: string | null }) => accept.mutateAsync(input),
-    word: (said: Word) => word.mutateAsync(said),
+    /** What somebody says of their own work, and the way to take it back today. */
+    word: async (said: Word) => {
+      const { checkinId } = await word.mutateAsync(said);
+      return () => takeBack.mutateAsync({ checkinId });
+    },
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {
       await remind.mutateAsync({ id, on: true });

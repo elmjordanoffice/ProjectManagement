@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import type { MatterTask } from '@almodeer/domain';
 import { partsWords, slipLateness } from '@almodeer/i18n';
 import { Chain, Face, Tick, useChainList } from '../../drawings';
-import { Act, Acts, Done, Facts, Go, ListPanel, Loading, NotLoaded, NotSaved, Row, Rows, useLook, Words } from '../../kit';
+import { Act, Acts, Done, Facts, Go, ListPanel, Loading, NotLoaded, NotSaved, Row, Rows, useLook, WholeWay, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
 import { pathOfWork, type PathOfWork } from '../chain';
@@ -67,16 +67,18 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
   const { tasks } = matter;
   const { ask, busy, error, inPerson, toAsk, names, said, unreached, yours } = useAsk({ matter, acts, visit, say, today, me });
   const all = tasks.length === 1 ? openTask(tasks[0]!.taskId) : go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` });
+  const list =
+    matter.kind === 'chain' ? (
+      <Act onPress={() => open('chain')} small={phone}>
+        {partsWords(locale).asList}
+      </Act>
+    ) : null;
   const more = (
     <>
       <Act {...all} small={phone}>
         {say.openTasks(tasks.length)}
       </Act>
-      {matter.kind === 'chain' ? (
-        <Act onPress={() => open('chain')} small={phone}>
-          {partsWords(locale).asList}
-        </Act>
-      ) : null}
+      {phone ? <WholeWay otherwise={list} /> : list}
     </>
   );
   const main = said ? (
@@ -90,24 +92,8 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
       {say.ask.yours}
     </Go>
   ) : null;
-  return (
-    <View style={{ gap: 8 }}>
-      {phone ? (
-        <>
-          {main}
-          <Acts centred>{more}</Acts>
-        </>
-      ) : (
-        <Acts>
-          {main}
-          {more}
-          {!said && toAsk.length ? (
-            <Words as="note" tone="mute">
-              {say.askNote(names.length)}
-            </Words>
-          ) : null}
-        </Acts>
-      )}
+  const word = (
+    <>
       {unreached ? (
         <Acts>
           <Words as="note">{say.noAccount(unreached)}</Words>
@@ -118,6 +104,30 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
       ) : null}
       <Given tasks={tasks} />
       {error ? <NotSaved error={error} /> : null}
+    </>
+  );
+  // On a phone's card what comes of a press is said over the button, which stays where the thumb is.
+  if (phone) {
+    return (
+      <View style={{ gap: 8 }}>
+        {word}
+        {main}
+        <Acts centred>{more}</Acts>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Acts>
+        {main}
+        {more}
+        {!said && toAsk.length ? (
+          <Words as="note" tone="mute">
+            {say.askNote(names.length)}
+          </Words>
+        ) : null}
+      </Acts>
+      {word}
     </View>
   );
 }
