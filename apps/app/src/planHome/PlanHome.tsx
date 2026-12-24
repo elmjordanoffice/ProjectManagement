@@ -22,6 +22,7 @@ import { LANDING, useNav, type PageItem } from '../shell/nav';
 import { MovedPanel, useMoved } from '../since/MovedPanel';
 import { useSession } from '../state/session';
 import { useManages, useStatus } from '../status/data';
+import { stillOn } from '../team/view';
 import { useWhatIfDates, useWhatIfPlan } from '../whatIf/data';
 import { landsIn } from '../whatIf/landings';
 import { DraftsPanel, waitingIn } from './DraftsPanel';
@@ -176,9 +177,9 @@ function Told({ pages }: { pages: readonly PageItem[] }) {
   const failed = needed.find((query) => query.isError && !query.data);
   if (failed) return <Waiting failed={failed.error} retry={() => needed.forEach((query) => void query.refetch())} />;
   if (coming || needed.some((query) => query.isLoading)) return <Waiting />;
-  const parties = people.data?.parties.filter((one) => one.people.length > 0) ?? [];
+  const parties = people.data?.parties.map(stillOn).filter((on) => on.length > 0) ?? [];
   const said = guest
     ? party.data && guestPlanSentence(m, locale, party.data)
-    : project.data && people.data && teamPlanSentence(m, locale, project.data.finishesOn, parties.reduce((n, one) => n + one.people.length, 0), parties.length);
+    : project.data && people.data && teamPlanSentence(m, locale, project.data.finishesOn, parties.flat().length, parties.length);
   return <Reader w={planHomeWords(locale, party.data?.today ?? '2027-01-01')} said={said || null} pages={pages} reads={reads} />;
 }

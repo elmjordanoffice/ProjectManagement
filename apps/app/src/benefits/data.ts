@@ -7,9 +7,9 @@ import { useCallback } from 'react';
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { orgHeaders, useTRPC } from '../lib/trpc';
+import { sendForm } from '../lib/send';
+import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 
 export type BenefitsList = AppRouterOutputs['benefits']['list'];
@@ -70,9 +70,8 @@ export async function readValuesFile(projectId: string, picked: PickedFile): Pro
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const response = await fetch(`${API_URL}/api/projects/${projectId}/benefits/import`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { error?: string; file?: StoredValuesFile };
-    if (response.ok && body.file) return { ok: true, file: body.file };
+    const { ok, body } = await sendForm<{ file: StoredValuesFile }>(`/api/projects/${projectId}/benefits/import`, form);
+    if (ok && body.file) return { ok: true, file: body.file };
     return { ok: false, error: SHEET_ERRORS.find((k) => k === body.error) ?? 'failed' };
   } catch {
     return { ok: false, error: 'failed' };

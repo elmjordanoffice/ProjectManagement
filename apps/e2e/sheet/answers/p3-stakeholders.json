@@ -12,6 +12,7 @@
       "roleTitle": "UX designer",
       "email": "dana@sarab.example",
       "hasAccount": false,
+      "onProject": true,
       "projectRole": null
      },
      {
@@ -20,6 +21,7 @@
       "roleTitle": "PMO analyst",
       "email": "hana@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "co_manager"
      },
      {
@@ -28,6 +30,7 @@
       "roleTitle": "Project manager",
       "email": "layla@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "manager"
      },
      {
@@ -36,6 +39,7 @@
       "roleTitle": "Test lead",
       "email": "lina@sarab.example",
       "hasAccount": false,
+      "onProject": true,
       "projectRole": null
      },
      {
@@ -44,6 +48,7 @@
       "roleTitle": "Delivery director",
       "email": "omar@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "sponsor"
      },
      {
@@ -52,6 +57,7 @@
       "roleTitle": "Integration engineer",
       "email": "sami@sarab.example",
       "hasAccount": false,
+      "onProject": true,
       "projectRole": null
      },
      {
@@ -60,6 +66,7 @@
       "roleTitle": "Software engineer",
       "email": "tariq@sarab.example",
       "hasAccount": false,
+      "onProject": true,
       "projectRole": null
      },
      {
@@ -68,6 +75,7 @@
       "roleTitle": "Technical lead",
       "email": "yousef@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "team"
      }
     ]
@@ -83,6 +91,7 @@
       "roleTitle": "Procurement manager",
       "email": "khalid@qamar-health.example",
       "hasAccount": false,
+      "onProject": true,
       "projectRole": null
      },
      {
@@ -91,6 +100,7 @@
       "roleTitle": "Director of digital health",
       "email": "salma@qamar-health.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "client_rep"
      }
     ]
@@ -106,6 +116,7 @@
       "roleTitle": "Account manager",
       "email": "rami@bayan-hosting.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "vendor_rep"
      }
     ]

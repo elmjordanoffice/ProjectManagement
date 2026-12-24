@@ -15,7 +15,7 @@ import { ANNEX, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSe
  *   read-back check reads back whole.
  * - C4's exports: the monthly report with the Word template, in Word and as a PDF, and the steering
  *   committee pack for the client with the PowerPoint template.
- * - C5: the client progress report marked sent, a 7-day link opened with no session, the same copy after a
+ * - C5: the client progress report marked given, a 7-day link opened with no session, the same copy after a
  *   task is marked done, today's figures as Hana reads them, and the link refused once the clock moves 8 days.
  * - The accessibility of the report templates and the logo, the live link page and the three delivery sheets, in
  *   English and Arabic, light and dark.
@@ -276,7 +276,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
 });
 
 test.describe('C5: the live link', () => {
-  test('Layla marks the client progress report sent and makes a 7-day link; a browser with no session opens the approved copy and downloads it, and the report counts the opening', async ({ page, browser }) => {
+  test('Layla marks the client progress report given and makes a 7-day link; a browser with no session opens the approved copy and downloads it, and the report counts the opening', async ({ page, browser }) => {
     await presetLook(page, 'en', 'light');
     await signInAs(page, USERS.layla.email, `/report/reports/${ids.client}`);
     await markSentOnPage(page, [
@@ -448,7 +448,7 @@ test.describe('C5: the live link', () => {
 
 /** The three panels of giving an approved report, each passing axe in both languages and appearances. */
 for (const look of LOOKS) {
-  test(`downloading a report, its links and how it was sent are accessible in ${look.locale}, ${look.appearance}`, async ({ browser }) => {
+  test(`downloading a report, its links and how it was given are accessible in ${look.locale}, ${look.appearance}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: look.appearance, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     try {

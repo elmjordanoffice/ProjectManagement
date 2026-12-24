@@ -41,9 +41,9 @@ describe('the one thing a task is opened for', () => {
 });
 
 const people = [
-  { id: 'y', name: 'Yousef Karim', partyKind: 'internal', hasAccount: true },
-  { id: 'd', name: 'Dana Aziz', partyKind: 'internal', hasAccount: false },
-  { id: 'q', name: 'Salma Nasser', partyKind: 'client', hasAccount: true },
+  { id: 'y', name: 'Yousef Karim', partyKind: 'internal', hasAccount: true, onProject: true },
+  { id: 'd', name: 'Dana Aziz', partyKind: 'internal', hasAccount: false, onProject: true },
+  { id: 'q', name: 'Salma Nasser', partyKind: 'client', hasAccount: true, onProject: true },
 ] as unknown as PlanSnapshot['people'];
 const owner = (more: Partial<Owner>): Owner => ({ id: 'y', name: 'Yousef Karim', side: 'us', me: false, hasAccount: true, share: 100, confidence: null, checkedOn: null, expectedOn: null, stale: false, note: null, recordedBy: null, ...more });
 

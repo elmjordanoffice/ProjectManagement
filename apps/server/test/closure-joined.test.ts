@@ -58,7 +58,7 @@ describe('a sent pack in project memory (section 4.7)', () => {
   it('is counted by the portfolio as sent and awaiting an answer', async () => {
     const c = await closure();
     expect(c).toEqual({ closureDone: 2, closureTotal: 4, packsSent: 1, packsAnswered: 0, packsAccepted: 0 });
-    expect(closureLines('en', c)).toEqual({ work: '2 of 4 done', packs: '1 sent, 1 awaiting an answer' });
+    expect(closureLines('en', c)).toEqual({ work: '2 of 4 done', packs: '1 given, 1 awaiting an answer' });
   });
 });
 
@@ -85,7 +85,7 @@ describe('the party’s answer in “Since you last looked” (section 4.8)', ()
   it('moves the portfolio’s closure counts: handover met, closure work 3 of 4, the pack accepted', async () => {
     const c = await closure();
     expect(c).toEqual({ closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 });
-    expect(closureLines('en', c)).toEqual({ work: '3 of 4 done', packs: '1 sent, 1 accepted' });
+    expect(closureLines('en', c)).toEqual({ work: '3 of 4 done', packs: '1 given, 1 accepted' });
     // QLR is in Closing, so its stage's readiness is closure work itself.
     const counts = (await p.api('noura').portfolio.project.query({ projectId: p.qlr.project })).row.counts!;
     expect([counts.readyNow, counts.readyTotal]).toEqual([3, 4]);

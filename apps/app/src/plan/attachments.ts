@@ -5,9 +5,8 @@
  */
 import { Platform } from 'react-native';
 import { interpolate, intlTag, type Locale } from '@almodeer/i18n';
-import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { orgHeaders } from '../lib/trpc';
+import { sendForm } from '../lib/send';
 
 /** As apps/server/src/uploads.ts sets them: the largest file, in megabytes, and how many files one comment carries. */
 export const MAX_ATTACHMENT_MB = 20;
@@ -22,9 +21,8 @@ export async function uploadAttachment(taskId: string, picked: PickedFile): Prom
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const response = await fetch(`${API_URL}/api/tasks/${taskId}/attachments`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { id?: string; fileName?: string; fileSize?: number; error?: string };
-    if (response.ok && body.id) return { ok: true, id: body.id, fileName: body.fileName ?? picked.name, fileSize: body.fileSize ?? picked.size ?? 0 };
+    const { ok, body } = await sendForm<{ id: string; fileName: string; fileSize: number }>(`/api/tasks/${taskId}/attachments`, form);
+    if (ok && body.id) return { ok: true, id: body.id, fileName: body.fileName ?? picked.name, fileSize: body.fileSize ?? picked.size ?? 0 };
     return { ok: false, error: body.error === 'too_large' ? 'tooLarge' : 'failed' };
   } catch {
     return { ok: false, error: 'failed' };

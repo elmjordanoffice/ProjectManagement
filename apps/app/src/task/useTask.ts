@@ -1,5 +1,5 @@
 /** All that a task's panel shows and does, read once and handed to its parts: the plan, what its owners said, and what may be done here. */
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { taskPanelWords, type Locale, type Messages, type TaskPanelWords } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
@@ -15,6 +15,7 @@ import { refreshFromPlan } from '../plan/refresh';
 import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
 import { ReadOnlyContext } from '../ui';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useHand } from './hand';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
 export type Activity = AppRouterOutputs['tasks']['activity'];
@@ -79,6 +80,8 @@ export interface TaskPage {
   saidAt: string | null;
   /** Makes a change to the plan from a part of the panel, so that what came of it is said there. */
   change: <R>(at: string, run: () => R) => R;
+  /** Whether the person has gone on to something else since the last change was asked for. */
+  goneOn: () => boolean;
   /** Records how far it has come, from a part of the panel. */
   progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => void;
   /** Puts back what it stood at before it was marked done here. */
@@ -114,6 +117,8 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const [own, setOwn] = useState<PlanSaid | null>(null);
   const [saidAt, setSaidAt] = useState<string | null>(null);
   const [notDone, setNotDone] = useState<Saved | null>(null);
+  const hand = useHand();
+  const changedAt = useRef(0);
   // Another task in this one's place opens as itself, with nothing of the last one's.
   const [shown, setShown] = useState(taskId);
   if (shown !== taskId) {
@@ -148,6 +153,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     setOwn(null);
     letGo();
     setSaidAt(at);
+    changedAt.current = performance.now();
     return run();
   };
   const page: TaskPage = {
@@ -194,6 +200,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     said: own ?? heard,
     saidAt,
     change,
+    goneOn: () => hand.current > changedAt.current,
     progress: (at, from, to) => {
       const saved = change(at, () => actions.setProgress(from, to));
       setNotDone(to.status === 'done' || to.percent === 100 ? saved : null);

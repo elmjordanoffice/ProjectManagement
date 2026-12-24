@@ -10,7 +10,7 @@ import { lastProject, lastScope, theirOrg } from '../lib/choice';
 import { kept, keptKey } from '../lib/kept';
 import { actIn, clearLocalData } from '../lib/query';
 import { tab } from '../lib/tab';
-import { setRequestOrg, useTRPC } from '../lib/trpc';
+import { openOrg, setRequestOrg, useTRPC } from '../lib/trpc';
 import { justSignedIn } from '../lib/wayIn';
 import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
@@ -24,7 +24,8 @@ export interface Session {
   me: Me;
   org: Organisation;
   orgRole: OrgRole;
-  setOrg: (id: string) => void;
+  /** Opens another organisation, on its first page or at the address `to`. */
+  setOrg: (id: string, to?: Href) => void;
   projects: ProjectSummary[];
   projectsLoading: boolean;
   /** The projects couldn't be read, with why and the way to read them again. Until then nobody knows whether the person has any: `projects` is empty, which says nothing. */
@@ -193,12 +194,13 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
   const facts = useMemo<TodayFacts>(() => ({ offered: held.offered, scope: todayScope, sponsorOnly: held.sponsorOnly }), [held, todayScope]);
 
   const setOrg = useCallback(
-    (id: string) => {
-      if (id === org.id) return;
+    (id: string, to: Href = '/') => {
+      // Whichever is open at the press, also of a message that was said in another.
+      if (id === openOrg()) return;
       chooseOrg(id);
-      router.replace('/');
+      router.replace(to);
     },
-    [org.id, chooseOrg, router],
+    [chooseOrg, router],
   );
 
   const setProject = useCallback(

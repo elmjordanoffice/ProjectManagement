@@ -17,16 +17,23 @@ describe('the words of Not heard yet', () => {
   });
 
   it('says what was expected and by when, in the past only once the day has passed', () => {
-    expect(bare(en.asks(line({})))).toBe('It is due 21 March, with no check-in yet.');
-    expect(bare(en.asks(line({ neededOn: '2027-03-08', lastWordOn: '2027-02-20' })))).toBe('It was due 8 March, and nobody has checked in on it for a while.');
-    expect(bare(en.asks(line({ kind: 'review', neededOn: '2027-02-28', silenceAccepts: true, clause: '6.1' })))).toBe('Their review ended 28 February, with no answer recorded. Under clause 6.1, silence counts as accepted.');
-    expect(bare(en.asks(line({ kind: 'reply', neededOn: today })))).toBe('An answer is needed by 10 March.');
-    expect(bare(ar.asks(line({ kind: 'dependency', neededOn: '2027-03-15' })))).toContain('15 مارس');
+    expect(bare(en.under(line({})))).toBe('Our own work. It is due 21 March, with no check-in yet.');
+    expect(bare(en.under(line({ neededOn: '2027-03-08', lastWordOn: '2027-02-20' })))).toBe('Our own work. It was due 8 March, and nobody has checked in on it for a while.');
+    expect(bare(en.under(line({ kind: 'review', neededOn: '2027-02-28', silenceAccepts: true, clause: '6.1' })))).toBe('Their review ended 28 February, with no answer recorded. Under clause 6.1, silence counts as accepted.');
+    expect(bare(en.under(line({ kind: 'reply', neededOn: today })))).toBe('Question to the sponsor. An answer is needed by 10 March.');
+    expect(bare(ar.under(line({ kind: 'dependency', neededOn: '2027-03-15' })))).toContain('15 مارس');
   });
 
-  it('names the one thing a company owes, or says how many wait for its word', () => {
-    expect(bare(en.owes([line({ kind: 'review', name: 'Client review of the design.', neededOn: '2027-02-28' })]))).toBe('Client review of the design was needed by 28 February.');
-    expect(en.owes([line({}), line({})])).toBe('2 things wait for their word.');
+  it('says besides the days only what they can’t: what silence means, and which day a risk has', () => {
+    expect([line({}), line({ kind: 'duty', clause: '5.2' }), line({ kind: 'reply' }), line({ kind: 'dependency' }), line({ kind: 'review', clause: '6.1' })].map(en.besides)).toEqual([null, null, null, null, null]);
+    expect(bare(en.besides(line({ kind: 'review', silenceAccepts: true, clause: '6.1' }))!)).toBe('Under clause 6.1, silence counts as accepted.');
+    expect(bare(en.besides(line({ kind: 'risk', neededOn: '2027-03-01' }))!)).toBe('Its review was due 1 March.');
+    // The day itself is said with the drawing, which a screen reader hears.
+    expect(bare(en.neededOn('2027-02-28'))).toBe('Needed 28 February');
+  });
+
+  it('says how many things wait for a company’s word', () => {
+    expect(en.owes(2)).toBe('2 things wait for their word.');
   });
 
   it('says under the days how long there has been no word, or how long there is', () => {

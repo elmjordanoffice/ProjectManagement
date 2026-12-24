@@ -14,9 +14,12 @@ export function setRequestOrg(orgId: string | null): void {
   currentOrg = orgId;
 }
 
-/** Headers that name the organisation, for plain HTTP requests made outside tRPC (uploads). */
-export function orgHeaders(): Record<string, string> {
-  return currentOrg ? { 'x-almodeer-org': currentOrg } : {};
+/** The organisation that is open, also for whoever asks long after a page was drawn. */
+export const openOrg = (): string | null => currentOrg;
+
+/** Headers that name the organisation, for plain HTTP requests made outside tRPC (uploads): `org`, or else the one that is open. */
+export function orgHeaders(org = currentOrg): Record<string, string> {
+  return org ? { 'x-almodeer-org': org } : {};
 }
 
 /** What the frame asks for round every page: the number beside Today, and where each project's go-live lands. */
@@ -28,7 +31,7 @@ export function createClient(org?: string) {
     httpBatchLink({
       url: `${API_URL}/trpc`,
       transformer: superjson,
-      headers: org === undefined ? orgHeaders : { 'x-almodeer-org': org },
+      headers: () => orgHeaders(org),
       fetch: (url, init) => fetch(url, { ...(init as RequestInit), credentials: 'include' }),
     });
   return createTRPCClient<AppRouter>({ links: [felt(), heard(), splitLink({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() })] });

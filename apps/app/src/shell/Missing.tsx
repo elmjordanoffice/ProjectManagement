@@ -10,15 +10,17 @@ import { Loading, NotLoaded } from '../kit/parts/States';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useWaited, Waited } from '../kit/longWait';
-import { changesAnswered } from '../lib/heard';
+import { changesAnswered, changesGoing, useChangesGoing } from '../lib/heard';
 import { lostBy, statusAt, type PartLost } from '../lib/part';
-import { loadAgain, renew, unkept } from '../lib/renew';
+import { loadAgain, renew, wouldLose } from '../lib/renew';
 import { Centered } from './Launch';
 
 /** From here on a wait is said in words. */
 const SLOW = 8000;
 /** A new version waits this long for the answers to changes that are on their way. */
 const ANSWERS = 5000;
+/** And this long for a file that is still going up, which it says meanwhile. */
+const UPLOAD = 15 * 60_000;
 
 function Said({ title, body, act, onPress }: { title: string; body: string; act: string; onPress: () => void }) {
   return (
@@ -37,7 +39,8 @@ function Said({ title, body, act, onPress }: { title: string; body: string; act:
 /** The app is loaded again only by somebody who has read what that would lose. */
 function useBodyWith(body: string): string {
   const { m } = useLook();
-  return unkept() ? `${body} ${m.feel.notKept}` : body;
+  const lost = wouldLose(useChangesGoing());
+  return lost ? `${body} ${m.feel[lost]}` : body;
 }
 
 const BLOCKS = [{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }] as const;
@@ -65,7 +68,9 @@ export function PartMissing({ lost, address, onRetry }: { lost: PartLost; addres
     let here = true;
     // What was pressed just before has its answer first, or loading the app again could cut it off without a word.
     void changesAnswered(ANSWERS).then(() => {
-      if (here && !renew(address)) setStays(true);
+      if (!here || renew(address)) return;
+      setStays(true);
+      if (changesGoing()) void changesAnswered(UPLOAD).then(() => here && renew(address));
     });
     return () => {
       here = false;

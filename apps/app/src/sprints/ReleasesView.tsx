@@ -10,6 +10,7 @@ import { useLook } from '../kit/look';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
+import { useFaces } from '../schedule/type';
 import type { BacklogPage } from './data';
 import { PastDrawing, useTall } from './Points';
 import { isAfter } from './ReleaseBars';
@@ -51,13 +52,13 @@ export function useStands(): (release: Pick<Release, 'forecast'> & { milestone: 
 }
 
 function Dues({ releases, today, w }: { releases: readonly Release[]; today: string; w: SprintPageWords }) {
-  const { locale, letters } = useLook();
+  const { locale } = useLook();
+  const faces = useFaces();
   const roomOf = useWorkRoom();
   const standsOf = useStands();
   const { releases: b, release: r, one } = w.backlog;
   const byId = new Map(releases.map((release) => [release.id, release]));
   const month = monthOf(locale);
-  const size = letters('small').fontSize;
   const tally = ({ forecast: { scope, unit, done } }: Release) => (scope ? w.doneOf(w.tally, unit, done, scope) : b.empty);
   /** The words at its marks, as they stand there and as a screen reader hears them. */
   const at = (release: Release) => {
@@ -143,7 +144,7 @@ function Dues({ releases, today, w }: { releases: readonly Release[]; today: str
           const laid = layDues(roomOf(room), {
             today: dayNumber(today),
             rows: releases.map(({ id, forecast, milestone, deliveredOn }) => ({ id, due: milestone?.due ? dayNumber(milestone.due) : null, likely: forecast.case === 'forecast' && forecast.likely ? dayNumber(forecast.likely) : null, delivered: deliveredOn ? dayNumber(deliveredOn) : null })),
-            nameWidth: (day) => month(day).length * size * 0.58 + 8,
+            nameWidth: (day) => faces.wide(month(day), 'small', '500') + 8,
           });
           return {
             height: laid.height,

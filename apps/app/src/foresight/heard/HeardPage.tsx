@@ -136,32 +136,48 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   );
 }
 
+/** A company that owes word on one thing speaks of that; anything else of itself. */
+const aloneIn = ({ line, beneath }: Silent): NotHeardLine => (beneath.length === 1 ? beneath[0]! : line);
+
+/** What stands under a name: what kind of thing it is, the one thing a company owes word on, and what the days beneath don't say. */
+function underName(silent: Silent, { w, clientId }: Pick<Page, 'w' | 'clientId'>) {
+  const { line, beneath } = silent;
+  const alone = aloneIn(silent);
+  return {
+    kind: line.kind !== 'party' ? w.kind(line) : line.recordId === clientId ? w.kinds.client : null,
+    thing: alone !== line ? alone.name : null,
+    note: beneath.length > 1 ? w.owes(beneath.length) : w.besides(alone),
+  };
+}
+
 /** The silences two by two, those beside each other on one ground. */
 function Matters({ all, page, leads }: { all: readonly Silent[]; page: Page; leads: string | undefined }) {
   const { wide } = usePage();
+  const lines = all.map((silent) => Object.values(underName(silent, page)).filter(Boolean).length);
   return (
     <Cols>
-      {all.map((silent, at) => (
-        <Col key={silent.line.key} of={6}>
-          <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={wide && (at ^ 1) < all.length} />
-        </Col>
-      ))}
+      {all.map((silent, at) => {
+        const beside = wide ? lines[at ^ 1] : undefined;
+        return (
+          <Col key={silent.line.key} of={6}>
+            <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
+          </Col>
+        );
+      })}
     </Cols>
   );
 }
 
-function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number; page: Page; leads: boolean; level: boolean }) {
+function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number; page: Page; leads: boolean; /** How many lines stand under the name beside it, where there is one. */ level: number | null }) {
   const { layout } = useLook();
   const { w, today, answers, off } = page;
   const { line, beneath } = silent;
   const settled = answers.settled.find((s) => s.line.key === line.key);
   const quiet = quietOf(line, today);
-  const alone = beneath.length === 1 ? beneath[0]! : line;
-  const party = line.kind === 'party';
   const refused = answers.refused?.key === line.key ? answers.refused.error : null;
   return (
     <View role="group" aria-label={line.name}>
-      <Head line={line} notes={party ? [line.recordId === page.clientId ? w.kinds.client : null, beneath.length ? w.owes(beneath) : w.asks(line)] : [w.kind(line), w.asks(line)]} />
+      <Head line={line} under={underName(silent, page)} level={level ?? 0} />
       {settled ? (
         <View style={{ marginTop: 10 }}>
           <Done words={settled.did.words} undo={settled.did.undo} landing={settledAt(line, settled.how)} />
@@ -178,10 +194,10 @@ function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number
             </View>
           ) : null}
           <View style={{ marginTop: 18 }}>
-            <Silence today={today} since={quiet.since} needed={{ on: quiet.needed, words: w.neededOn(quiet.needed) }} off={off} level={level} words={w.silence(quiet)} />
+            <Silence today={today} since={quiet.since} needed={{ on: quiet.needed, words: w.neededOn(quiet.needed) }} off={off} level={level !== null} words={w.silence(quiet)} />
           </View>
           <View style={{ marginTop: 14 }}>
-            <Ways line={line} opens={page.open(alone)} page={page} leads={leads} />
+            <Ways line={line} opens={page.open(aloneIn(silent))} page={page} leads={leads} />
           </View>
           {refused ? <NotSaved error={refused} /> : null}
           <View style={{ marginTop: layout === 'phone' ? 12 : 8 }}>
@@ -193,12 +209,13 @@ function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number
   );
 }
 
-/** What it is, whose, and what was expected of it. The mark says what kind of thing it is: no line has a person's face. */
-function Head({ line, notes }: { line: NotHeardLine; notes: readonly (string | null)[] }) {
-  const { c, layout, scale } = useLook();
+/** What it is, whose, and what the days under it don't say. The mark says what kind of thing it is: no line has a person's face. */
+function Head({ line, under: { kind, thing, note }, level }: { line: NotHeardLine; under: ReturnType<typeof underName>; level: number }) {
+  const { c, layout, letters, scale } = useLook();
   const across = (layout === 'phone' ? 40 : 56) * Math.min(scale, 1.4);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
+    // As tall as the one beside it, so that the days of both stand on one line.
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, minHeight: letters('name').lineHeight + level * letters('note').lineHeight }}>
       <View style={{ width: across, height: across, borderRadius: corners.full, backgroundColor: c.quiet, alignItems: 'center', justifyContent: 'center' }}>
         <Icon icon={ICONS[line.kind]} size={across * 0.42} color={c.ink} />
       </View>
@@ -206,13 +223,21 @@ function Head({ line, notes }: { line: NotHeardLine; notes: readonly (string | n
         <Words as="name" heading={2} landing record="longer">
           {line.name}
         </Words>
-        {notes.map((note) =>
-          note ? (
-            <Words key={note} as="note" tone="mute">
-              {note}
-            </Words>
-          ) : null,
-        )}
+        {kind ? (
+          <Words as="note" tone="mute">
+            {kind}
+          </Words>
+        ) : null}
+        {thing ? (
+          <Words as="note" record="longer">
+            {thing}
+          </Words>
+        ) : null}
+        {note ? (
+          <Words as="note" tone="mute">
+            {note}
+          </Words>
+        ) : null}
       </View>
     </View>
   );

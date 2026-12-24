@@ -4,9 +4,8 @@
  */
 import { Platform } from 'react-native';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
-import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { orgHeaders } from '../lib/trpc';
+import { sendForm } from '../lib/send';
 
 export type ImportPlan = AppRouterInputs['transfer']['applyImport']['plan'];
 export type ImportPreview = AppRouterOutputs['transfer']['previewImport'];
@@ -30,9 +29,8 @@ export async function readPlanFile(projectId: string, picked: PickedFile): Promi
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const response = await fetch(`${API_URL}/api/projects/${projectId}/plan/import`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { error?: string; fileName?: string; plan?: ImportPlan };
-    if (response.ok && body.plan) return { ok: true, fileName: body.fileName || picked.name, plan: body.plan };
+    const { ok, body } = await sendForm<{ fileName: string; plan: ImportPlan }>(`/api/projects/${projectId}/plan/import`, form);
+    if (ok && body.plan) return { ok: true, fileName: body.fileName || picked.name, plan: body.plan };
     if (body.error === 'too_large') return { ok: false, error: 'tooLarge' };
     return { ok: false, error: KNOWN.find((k) => k === body.error) ?? 'failed' };
   } catch {
