@@ -85,6 +85,7 @@ function Inside({ name, under, who, open, tone = 'plain', width, columns, childr
     <RoomContext.Provider value={room}>
       <Ground
         of="paper"
+        testID={lead ? 'tile-lead' : 'tile'}
         style={[{ flexGrow: 1, borderRadius: space.radius, ...corner, padding: pad }, line ? edge(line) : { boxShadow: tileLift[appearance].tile }, lit]}
       >
         {name ? (

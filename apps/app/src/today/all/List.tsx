@@ -35,17 +35,16 @@ const PROVED = 2;
 
 /** What comes first of everything that needs the reader, on whichever project: the page's one dark tile and its one orange action. */
 export function FirstTile({ of, size }: { of: MatterOf; size: TileSize }) {
-  const { layout } = useLook();
+  const { layout, rtl } = useLook();
   const phone = layout === 'phone';
-  const whose = (
-    <Words as="note" tone="mute" record style={phone ? { marginTop: 14 } : { marginBottom: 8 }}>
-      {of.project.name}
-    </Words>
-  );
+  const { matter, at, project } = of;
+  // How late a thing is, it says itself; a day that is still to come stands beside whose it is.
+  const day: RowNote[] = matter.on && matter.state !== 'late' ? [{ words: at.all.day(matter) }] : [];
+  const whose = <View style={phone ? { marginTop: 14 } : { marginBottom: 8 }}>{notesOf([{ words: project.name, record: true }, ...day], rtl)}</View>;
   return (
     <Tile tone="lead" size={size}>
       {phone ? null : whose}
-      {isLate(of.matter) ? <LateFirst {...of} matter={of.matter} /> : <PlainFirst {...of} />}
+      {isLate(matter) ? <LateFirst {...of} matter={matter} /> : <PlainFirst {...of} />}
       {/* Over the rest it would push the action under a small phone's tab bar. */}
       {phone ? whose : null}
     </Tile>
