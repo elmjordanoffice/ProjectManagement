@@ -73,7 +73,7 @@ test('F8: Layla keeps their own words and a habit they write, each at once, and 
   const field = main.getByRole('textbox', { name: 'What would you do differently?' });
   // What is typed is still there after another page was opened over it.
   await field.fill(words);
-  await main.getByRole('link', { name: 'Today', exact: true }).click();
+  await main.getByRole('link', { name: 'Back to Today', exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
   await page.goBack();
   await expect(field).toHaveValue(words);
@@ -131,7 +131,8 @@ test('F8: on a 390-wide phone in Arabic the whole review reads down one page, an
   await setLanguage(page.request, 'ar');
   await page.goto(`/today/review/${await reviewOf(page, DESIGN)}`);
   const main = page.getByRole('main');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/تجاوز المَعلَم\s*موعده/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(DESIGN);
+  await expect(main.getByRole('heading', { level: 2, name: /^تجاوز موعده\s*قبل 3 أيام$/ })).toBeVisible();
   await expect(main.getByText('لا يرى هذه المراجعة أحد غيرك', { exact: true })).toBeVisible();
   for (const part of ['متى ظهرت أول إشارة', 'في المرة القادمة', 'نتائج قراراتك', 'مراجعاتك الأخرى']) await expect(main.getByRole('heading', { level: 2, name: part, exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

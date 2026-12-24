@@ -30,7 +30,9 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
 }
 
 const message = (page: Page, words: string): Locator => page.getByRole('article').filter({ hasText: words });
-const box = (page: Page): Locator => page.getByRole('textbox', { name: 'Write to the team' });
+/** Yousef's own message with the promise. Hana's answer under it repeats its words. */
+const promised = (page: Page): Locator => page.getByRole('article', { name: /^\u2068?Yousef Karim/ }).filter({ hasText: PROMISE });
+const box = (page: Page): Locator => page.getByRole('combobox', { name: 'Write to the team' });
 
 test.beforeAll(() => {
   test.setTimeout(300_000);
@@ -89,8 +91,8 @@ test('CV1: what Layla writes reaches Hana’s open page, an answer stands under 
   await expect(written).toBeVisible();
   await written.hover();
   await written.getByRole('button', { name: 'Reply' }).click();
-  await hana.getByRole('textbox', { name: 'Write a reply' }).fill('Found it, thanks.');
-  await hana.getByRole('button', { name: 'Send' }).click();
+  await hana.getByRole('combobox', { name: 'Write a reply' }).fill('Found it, thanks.');
+  await hana.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(message(layla, 'Found it, thanks.')).toContainText('Qamar sent it on Sunday.');
   // Its writer changes their own words, and everybody reads that they did.
   const own = message(layla, 'Qamar sent it on Sunday.').first();
@@ -110,7 +112,7 @@ test('CV1: what Layla writes reaches Hana’s open page, an answer stands under 
     await page.goto('/run/conversation');
     await expect(heading(page, 'Conversation')).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('Section 5');
-    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(0);
     await page.context().close();
   }
 });
@@ -155,7 +157,7 @@ test('CV5: Deputy finds Yousef’s promise, they say it is right, and Layla puts
   await layla.reload();
   await expect(card).toContainText('Yousef Karim: that’s right');
   await card.getByRole('button', { name: /^Add to the plan/ }).click();
-  const promise = message(layla, PROMISE);
+  const promise = promised(layla);
   await expect(card).toHaveCount(0);
   await expect(promise).toContainText('A commitment, due 11 March');
   await promise.getByRole('button', { name: 'Undo' }).click();
@@ -166,7 +168,7 @@ test('CV5: Deputy finds Yousef’s promise, they say it is right, and Layla puts
 
 test('CV3: on a phone, Layla turns the promise into a commitment, with the day and the person filled in from what was said', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/run/conversation', { phone: true });
-  const promise = message(layla, PROMISE);
+  const promise = promised(layla);
   await promise.scrollIntoViewIfNeeded();
   await promise.getByRole('button', { name: /^Turn into a record, reply or pin: Yousef Karim/ }).click();
   await layla.getByRole('menuitem', { name: 'Turn into…' }).click();
@@ -177,7 +179,8 @@ test('CV3: on a phone, Layla turns the promise into a commitment, with the day a
   await expect(panel).toHaveCount(0);
   await expect(promise).toContainText('A commitment, due 11 March');
   // Its commitment is among the project's, owed by Yousef.
-  await layla.goto('/run/commitments');
+  await layla.goto('/run/commitments?view=list');
+  await layla.getByRole('main').getByRole('button', { name: 'Clear filters' }).click();
   await expect(layla.getByRole('main')).toContainText('Send the interface list');
   await layla.context().close();
 });
@@ -187,8 +190,10 @@ test('CV6: Hana adds what Sami said by phone, finds a message by a word, and rea
   await hana.getByRole('main').getByRole('button', { name: 'More' }).first().click();
   await hana.getByRole('menuitem', { name: 'Add what was said elsewhere' }).click();
   const said = hana.getByRole('dialog', { name: 'Add what was said elsewhere' });
-  await said.getByRole('textbox', { name: 'What was said' }).fill('The test laboratory opens on Monday.');
-  await said.getByRole('button', { name: /Sami Odeh/ }).or(said.getByRole('radio', { name: /Sami Odeh/ })).first().click();
+  await said.getByRole('combobox', { name: 'What was said' }).fill('The test laboratory opens on Monday.');
+  await said.getByRole('button', { name: 'Someone else' }).click();
+  await said.getByRole('searchbox', { name: 'Someone else' }).fill('Sami');
+  await said.getByRole('button', { name: /^Sami Odeh/ }).click();
   await said.getByRole('button', { name: 'Add to the channel' }).click();
   await expect(said).toHaveCount(0);
   const added = message(hana, 'The test laboratory opens on Monday.');
@@ -197,26 +202,26 @@ test('CV6: Hana adds what Sami said by phone, finds a message by a word, and rea
   await hana.getByRole('main').getByRole('button', { name: 'More' }).first().click();
   await hana.getByRole('menuitem', { name: 'Find in the conversation' }).click();
   const find = hana.getByRole('dialog', { name: 'Find in the conversation' });
-  await find.getByRole('textbox').or(find.getByRole('searchbox')).first().fill('laboratory');
+  await find.getByRole('searchbox', { name: 'Search this conversation' }).fill('laboratory');
   await find.getByRole('button', { name: /The test laboratory opens on Monday\./ }).click();
   await expect(added).toBeInViewport();
-  await hana.keyboard.press('Escape');
+  await find.getByRole('button', { name: 'Close' }).click();
   await expect(find).toHaveCount(0);
 
-  await hana.getByRole('radio', { name: 'Recorded' }).or(hana.getByRole('tab', { name: 'Recorded' })).or(hana.getByRole('button', { name: 'Recorded', exact: true })).first().click();
+  await hana.getByRole('button', { name: 'Recorded', exact: true }).click();
   await expect(hana.getByRole('main')).toContainText('Send the interface list');
   await expect(hana).toHaveURL(/view=recorded/);
   await hana.getByRole('button', { name: /What was said on 8 March/ }).click();
-  await expect(message(hana, PROMISE)).toBeInViewport();
+  await expect(promised(hana)).toBeInViewport();
   await hana.context().close();
 
   const arabic = await open(browser, 'hana', '/run/conversation', { locale: 'ar', appearance: 'dark' });
   await expect(heading(arabic, 'المحادثة')).toBeVisible();
-  await expect(message(arabic, PROMISE)).toBeAttached();
+  await expect(promised(arabic)).toBeAttached();
   await expect(arabic.locator('html')).toHaveAttribute('dir', 'rtl');
   await expectAccessible(arabic);
   await arabic.setViewportSize(PHONE);
-  await expect(arabic.getByRole('textbox')).toBeVisible();
+  await expect(arabic.getByRole('combobox')).toBeVisible();
   await expectAccessible(arabic);
   await arabic.context().close();
 });
