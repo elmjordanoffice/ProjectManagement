@@ -1,7 +1,7 @@
 /**
  * Reads where every word of the drawings stands, at the widths where their forms change, in both languages and at twice the text.
  *
- *   node sheet/words.ts                 every drawing of dates, people and work
+ *   node sheet/words.ts                 every drawing of dates, people and work, and every part of a tile
  *   node sheet/words.ts slip/line       the stories named, or every story of a track with `slip/`
  *
  * No word may lie on another. And a window that was pulled wide and narrow in quick steps must show what one opened at that
@@ -13,7 +13,7 @@ import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
 import { atRest, openStory, steady, storyNames } from './picture.ts';
 
-const TRACKS = ['slip/', 'chain/'];
+const TRACKS = ['slip/', 'chain/', 'look-parts/'];
 const WIDTHS = [1240, 1000, 820, 680, 390, 320] as const;
 const TEXTS = [100, 200] as const;
 /** Quick steps over the edges between a phone, a tablet and a desktop, each ending at a width that a fresh page is held to. */

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
 import { lateTicks } from '@almodeer/charts';
+import { personName } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
 import { domProps } from '../../ui/web';
 import { useGround } from '../Ground';
@@ -66,7 +67,8 @@ function Late({ row: { who, name, days, late, open }, wide }: { row: LateRow; wi
           {name}
         </Words>
         <Words as="note" tone="mute">
-          {who.name}
+          {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
+          {personName(locale, who.name)}
           {wide ? null : locale === 'ar' ? '، ' : ', '}
           {wide ? null : (
             <Words weight="600" tone="lateInk" piece>
