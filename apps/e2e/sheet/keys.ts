@@ -474,10 +474,27 @@ const checks: Check[] = [
       await page.locator('[data-line] [data-row]').first().focus();
       await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
       const cell = page.locator('[data-line]').first().locator('[data-cell]').first();
-      for (const [key, holds] of [['Delete', ''], ['r', 'R'], ['c', 'C'], ['Delete', '']] as const) {
+      const held = () =>
+        cell.evaluate((el) => {
+          const heard = el.cloneNode(true) as HTMLElement;
+          const hidden = heard.querySelectorAll('[aria-hidden=true]');
+          const drawn = [...hidden].map((part) => part.textContent ?? '').join('');
+          for (const part of hidden) part.remove();
+          return { drawn: drawn.trim(), heard: (heard.textContent ?? '').trim() };
+        });
+      const none = pick(lang, 'nothing yet', 'لا شيء بعد');
+      const parts = [
+        ['Delete', '', none],
+        ['r', 'R', pick(lang, 'R, Does the work', 'R، المنفّذ')],
+        ['c', 'C', pick(lang, 'C, Is asked', 'C، يُستشار')],
+        ['Delete', '', none],
+      ] as const;
+      for (const [key, drawn, heard] of parts) {
         await page.keyboard.press(key);
         await page.waitForTimeout(80);
-        if (((await cell.textContent()) ?? '').trim() !== holds) return `after ${key} the cell holds "${await cell.textContent()}"`;
+        const now = await held();
+        if (now.drawn !== drawn) return `after ${key} the cell shows "${now.drawn}"`;
+        if (!asWritten(now.heard).endsWith(heard)) return `after ${key} the cell is heard as "${now.heard}"`;
       }
       return null;
     },
