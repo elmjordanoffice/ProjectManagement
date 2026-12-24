@@ -8,6 +8,7 @@ import { Choices, DayField, Field, Go, NotSaved, Panel, Pill, Pills, Row, Rows }
 import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
 import { useTRPCClient } from '../lib/trpc';
+import { useWrittenOver } from '../registers/Stands';
 import { useRefreshSprints } from '../sprints/data';
 import { WhichItems } from '../sprints/ItemRows';
 import { Section } from '../sprints/ItemPanel';
@@ -123,37 +124,29 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
 }
 
 /** The record as it stands while it is written: kept until it is saved, whether or not its panel is open. */
-export function useRecord({ view }: ReviewPage) {
+export function useRecord({ view, w }: ReviewPage) {
   const { m } = useLook();
   const client = useTRPCClient();
   const projectId = useProjectId();
   const save = useSave(ritualsWhy);
-  const refresh = useRefreshSprints();
-  const { review, sprint } = view;
-  const version = review?.version ?? null;
-  const kept = { heldOn: review?.heldOn ?? sprint.endsOn, people: review?.people ?? [], next: review?.nextLine ?? '' };
-  /** What is typed goes with the record it was typed over. Once somebody else's change has refused it, the next save is over theirs. */
-  const [typed, setTyped] = useState<(typeof kept & { over: number | null | 'latest' }) | null>(null);
-  const now = typed ?? kept;
-  const day = parseDay(now.heldOn);
+  const { review: words } = m.agile;
+  const { review, sprint, people } = view;
+  const now = { heldOn: review?.heldOn ?? sprint.endsOn, people: review?.people ?? [], next: review?.nextLine ?? '' };
+  const record = useWrittenOver('reviewRecord', sprint.id, review?.version ?? 0, now, {
+    heldOn: { label: words.heldOn, said: w.long(now.heldOn) },
+    people: { label: words.tookPart, said: now.people.length ? w.names(people.filter((p) => now.people.includes(p.id)).map((p) => p.name)) : m.rituals.review.noPeople },
+    next: { label: words.next, said: now.next || null },
+  });
+  const { draft, version, done, refused } = record;
+  const day = parseDay(draft.heldOn);
   const keep = (then?: () => void) =>
     save.run(
-      async () => {
-        try {
-          await client.sprintReview.save.mutate({ projectId, sprintId: sprint.id, heldOn: day ?? kept.heldOn, people: now.people, nextLine: now.next.trim() || null, version: !typed || typed.over === 'latest' ? version : typed.over });
-        } catch (error) {
-          if (typed) setTyped({ ...typed, over: 'latest' });
-          await refresh();
-          throw error;
-        }
-      },
+      () => client.sprintReview.save.mutate({ projectId, sprintId: sprint.id, heldOn: day ?? now.heldOn, people: draft.people, nextLine: draft.next.trim() || null, version: version || null }),
       m.rituals.review.saved,
-      () => {
-        setTyped(null);
-        then?.();
-      },
+      () => (done(), then?.()),
+      refused,
     );
-  return { now, set: (next: Partial<typeof kept>) => setTyped({ over: version, ...now, ...next }), day: day ?? kept.heldOn, wrong: day === null, keep, save };
+  return { ...record, day: day ?? now.heldOn, wrong: day === null, keep, save };
 }
 
 /** When it was held, who took part and what comes next: written by those who keep the record, read by the rest. */
@@ -162,7 +155,7 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
   const { review: words } = m.agile;
   const { review: r } = m.rituals;
   const { review, can, people } = view;
-  const { now, set, wrong, keep, save } = record;
+  const { draft, set, under, help, why, clashes, wrong, keep, save } = record;
   if (!can.record)
     return (
       <Panel open onClose={onClose} title={w.ritual.details}>
@@ -172,7 +165,7 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
         </Rows>
       </Panel>
     );
-  const flip = (id: string) => set({ people: now.people.includes(id) ? now.people.filter((x) => x !== id) : [...now.people, id] });
+  const flip = (id: string) => set(({ people: chosen }) => ({ people: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] }));
   return (
     <Panel
       open
@@ -181,7 +174,7 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
       title={w.ritual.details}
       foot={
         <>
-          {save.why ? <NotSaved why={save.why} /> : null}
+          {save.why ? <NotSaved why={why ?? save.why} /> : null}
           <Go wide waiting={save.busy} notYet={wrong ? m.dates.rule.errors.anchorDate : null} onPress={() => keep(onClose)}>
             {review ? r.record : w.records.review}
           </Go>
@@ -189,7 +182,11 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
       }
     >
       <View style={{ gap: 26 }}>
-        <DayField label={words.heldOn} value={now.heldOn} onChange={(heldOn) => set({ heldOn })} />
+        <Brought of={record} changed={clashes.length > 0} />
+        <View>
+          <DayField label={words.heldOn} value={draft.heldOn} onChange={(heldOn) => set({ heldOn })} />
+          {under('heldOn')}
+        </View>
         <Section title={words.tookPart}>
           <View style={{ gap: 18, paddingTop: 6 }}>
             {[...new Set(people.map((p) => p.party))].map((party) => (
@@ -197,13 +194,17 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
                 {people
                   .filter((p) => p.party === party)
                   .map((p) => (
-                    <Pill key={p.id} words={p.name} on={now.people.includes(p.id)} onPress={() => flip(p.id)} />
+                    <Pill key={p.id} words={p.name} on={draft.people.includes(p.id)} onPress={() => flip(p.id)} />
                   ))}
               </Pills>
             ))}
+            {under('people')}
           </View>
         </Section>
-        <Field label={words.next} kind="lines" low placeholder={r.nextPlaceholder} value={now.next} onChange={(v) => set({ next: v.slice(0, MOST.next) })} />
+        <View>
+          <Field label={words.next} kind="lines" low placeholder={r.nextPlaceholder} {...(help('next') ? { help: help('next')! } : {})} value={draft.next} onChange={(v) => set({ next: v.slice(0, MOST.next) })} />
+          {under('next', true)}
+        </View>
       </View>
     </Panel>
   );

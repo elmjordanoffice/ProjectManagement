@@ -36,6 +36,8 @@ export const DRAFTS = {
   benefitReason: inProject,
   /** The dates and words of a milestone's delivery and the client's answer, by which of the two is written. */
   delivery: inProject,
+  /** When a sprint's review was held, who took part and what comes next. */
+  reviewRecord: inProject,
   /** What an item of a sprint is returned with, and what was answered for the client. */
   itemAnswer: inProject,
   /** Why a check of a stage is ready or left out. */
@@ -73,7 +75,8 @@ export const DRAFTS = {
   planWords: inProject,
   kickoffWords: inProject,
   statusNote: inProject,
-  retroLine: inProject,
+  /** Lines typed one after another, by what they are added to: the next one, and those that are on their way or were refused. */
+  typedLine: inProject,
   libraryItem: inOrganisation,
   /** Why an archived project of the organisation's is brought back, from the page of all of them. */
   restoreReason: inOrganisation,
