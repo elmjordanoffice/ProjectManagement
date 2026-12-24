@@ -343,7 +343,11 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   // Omar, the same day, sees On track, and nothing of what may come.
   const omar = await open(browser, 'omar', `/sponsor?project=${JABAL_SAHR.project}`, { phone: true });
   await expect(heading(omar, /^On track since /)).toBeVisible();
-  await expect(omar.getByRole('main')).not.toContainText('At risk');
+  // The page lists their other projects too, and only there does it say At risk: of the Qamar patient portal, which is.
+  await expect(tile(omar, 'Your other two projects')).toContainText(/Qamar patient portal\s*At risk/);
+  await expect(omar.getByRole('main').getByText('At risk')).toHaveCount(1);
+  await expect(omar.getByRole('main')).not.toContainText('The status the sponsor will see');
+  await expect(omar.getByRole('main')).not.toContainText('unless the dates come back');
   await Promise.all([layla, omar].map((p) => p.context().close()));
 });
 
