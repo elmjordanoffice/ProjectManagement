@@ -144,14 +144,17 @@ export const projectsTile = (page: Page, name: string | RegExp): Locator =>
 /** Work with no date that waits for a manager on Today: its number and what it is, as in "2 documents to approve", which opens it. */
 export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('listitem').getByRole('link', { name });
 
-/** The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them. */
+/**
+ * The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them.
+ * Between the two stands the day its owner expects, once an earlier journey has given one.
+ */
 export async function twoLateLead(page: Page): Promise<void> {
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   for (const [task, owner] of [
     ['Write the solution design document', 'Yousef Karim'],
     ['UX design and clickable prototype', 'Dana Yassin'],
   ]) {
-    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner} \\d+ days late$`) })).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( Expected\\s\\d+\\s\\w+)? \\d+ days late$`) })).toBeVisible();
   }
 }
 
