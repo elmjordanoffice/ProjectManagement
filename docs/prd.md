@@ -360,7 +360,7 @@ Roles exist at two levels. A person can hold one organisation role and a differe
 | Admin | PMO administrators | Manage members, roles, sign-in policy, data region, templates (including report templates and branding), and whether meeting audio is kept after minutes are approved |
 | Portfolio lead | PMO head | See every project's status and readiness, its details with the contract date, and its team list; from Phase 5, with the portfolio view on Organisation → Projects (`docs/closure-and-portfolio.md` section 6), also each project's likely finish (E127), the counts and health of its promises and register entries, how many decisions are open, and its benefits as counts; never anything by person (E129); cannot see private items (section 3.3) |
 | Member | Employees | Create projects (if allowed by admins), join projects they are invited to |
-| Guest | People from client, vendor or partner organisations | Only the projects they are invited to, only through a project role. Whatever that role, team member and observer included, a guest sees only our side and their own party of the team list, and never the live status or the readiness checklist (`docs/architecture.md` sections 4 and 4.1) |
+| Guest | People from client, vendor or partner organisations | Only the projects they are invited to, only through a project role, and always on behalf of a named party. Whatever that role, team member and observer included, a guest sees only our side and their own party of the team list, and never the live status or the readiness checklist (`docs/architecture.md` sections 4 and 4.1) |
 
 **Project roles**
 

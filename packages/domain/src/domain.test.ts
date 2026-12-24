@@ -60,6 +60,7 @@ describe('invitation input', () => {
     expect(issues({ email: 'a@b.example', orgRole: 'guest' })).toContain('guestNeedsProject');
     expect(issues({ email: 'a@b.example', orgRole: 'guest', projectId: project, projectRole: 'team' })).toContain('roleNotOpenToGuests');
     expect(issues({ email: 'a@b.example', orgRole: 'guest', projectId: project, projectRole: 'client_rep' })).toContain('guestNeedsParty');
+    expect(issues({ email: 'a@b.example', orgRole: 'guest', projectId: project, projectRole: 'observer' })).toEqual(['guestNeedsParty']);
     expect(issues({ email: 'a@b.example', orgRole: 'member', projectId: project, projectRole: 'client_rep', partyId: party })).toContain('guestRoleNeedsGuest');
     expect(issues({ email: 'a@b.example', orgRole: 'owner' })).toContain('ownerNotInvitable');
     expect(issues({ email: 'a@b.example', orgRole: 'member', projectId: project })).toContain('projectAndRoleTogether');
