@@ -75,12 +75,12 @@ export function useStacked(): boolean {
 }
 
 /** What a row is called. Where it opens, this is the link, and the whole row is its to press. */
-function Name({ name, weight, open, label, here, landing }: { name: ReactNode; weight: '500' | '600'; open: RowProps['open']; label?: string; here: boolean; landing: string | undefined }) {
+function Name({ name, whole = false, weight, open, label, here, landing }: { name: ReactNode; whole?: boolean; weight: '500' | '600'; open: RowProps['open']; label?: string; here: boolean; landing: string | undefined }) {
   const link = usePlace<TargetNode>(open ? landing : undefined);
   const alone = usePlace<TextNode>(open ? undefined : landing);
   const inPanel = useContext(InPanel);
   const words = (under: boolean) => (
-    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string'} balance tight={inPanel ? 'panel' : true} weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
+    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string' && (whole ? 'whole' : true)} balance tight={inPanel ? 'panel' : true} weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
       {name}
     </Words>
   );
@@ -115,7 +115,7 @@ export function Under({ note }: { note: ReactNode }) {
 const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical: 10 });
 
 /** One record: its mark, its name with what is said of it, and what stands at its end. A stone and what is at the end stand on the name's own line, a face and the caret at the row's middle. */
-export function Row({ mark, face, name, plain = false, note, acts, end, open, caret = false, here = false, landing }: RowProps) {
+export function Row({ mark, face, name, whole, plain = false, note, acts, end, open, caret = false, here = false, landing }: RowProps) {
   const { c, layout, scale } = useLook();
   const stacked = useStacked();
   const gap = useContext(InPanel) ? 12 : 16;
@@ -126,7 +126,7 @@ export function Row({ mark, face, name, plain = false, note, acts, end, open, ca
         {/* One column, whichever stone it is, so that every name starts at the same place. */}
         {mark ? <View style={{ minWidth: marks.stone.flat[0] * scale, alignItems: 'center' }}>{mark}</View> : null}
         <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
-          <Name name={name} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
+          <Name name={name} whole={whole} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
           <Under note={note} />
           <OnRow acts={acts} />
           {stacked ? <End under>{end}</End> : null}
