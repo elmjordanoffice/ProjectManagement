@@ -1,0 +1,134 @@
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { headlines, type HeadlineAt, type LessonPageWords, type Locale, type Messages } from '@almodeer/i18n';
+import { Framed } from '../decisions/LogPage';
+import { useDecisionWords } from '../decisions/parts';
+import { Act, Acts, Band, DatedRow, Facts, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, Rows, Tool, useLook, useTell, Words } from '../kit';
+import { costLines, own } from '../knowledge/words';
+import { ExportOf } from '../registers/log/ExportOf';
+import type { Entry } from '../registers/data';
+import { PlusIcon } from '../ui/icons';
+import { ConfirmLesson, LessonAside, LessonForm, OpenLesson } from './LessonPanel';
+import { costOf, useLessonActs, useLessons, useLessonWords, written, type LessonsRead } from './useLessons';
+
+type Views = Parameters<typeof Framed>[0]['views'];
+
+/** Plan → Decisions and lessons → Lessons: what this project learned, newest first, with the drafts that wait for a manager over them. */
+export function Lessons({ views }: { views: Views }) {
+  const { read, error, retry } = useLessons();
+  if (read) return <Loaded read={read} views={views} />;
+  return (
+    <Framed space="plan" view="lessons" views={views}>
+      {error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />}
+    </Framed>
+  );
+}
+
+function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
+  const { locale, m, layout } = useLook();
+  const router = useRouter();
+  const tell = useTell();
+  const { entry } = useLocalSearchParams<{ entry?: string }>();
+  const { today, lessons, drafts, edits } = read;
+  const w = useLessonWords(today);
+  const log = useDecisionWords('');
+  const acts = useLessonActs();
+  const [panel, setPanel] = useState<'add' | 'export' | null>(null);
+  const [asked, setAsked] = useState<{ of: Entry; what: 'confirm' | 'correct' | 'aside' } | null>(null);
+  const at: HeadlineAt = { locale, today };
+  const waiting = edits ? drafts : [];
+  const says = waiting.length ? headlines.knowledge.toConfirm(at, { n: waiting.length }) : lessons.length ? headlines.knowledge.kept(at, { n: lessons.length }) : headlines.knowledge.none(at);
+  const open = (id: string | undefined) => router.setParams({ entry: id });
+  const add = () => setPanel('add');
+  const some = lessons.length + waiting.length > 0;
+  return (
+    <>
+      <Framed
+        space="plan"
+        view="lessons"
+        views={views}
+        end={edits && some ? layout === 'phone' ? <Tool icon={PlusIcon} label={w.add} onPress={add} /> : <Go onPress={add}>{w.add}</Go> : null}
+        bands={
+          <Band>
+            {some ? null : <Nothing words={edits ? w.empty : w.emptyReader} {...(edits ? { start: { words: w.add, onPress: add } } : null)} />}
+            <View style={{ gap: 40, maxWidth: 820 }}>
+              {waiting.length ? (
+                <View>
+                  <Heading size="title">{w.toConfirm}</Heading>
+                  <Rows label={w.toConfirm}>
+                    {waiting.map((e) => (
+                      <DatedRow
+                        key={e.id}
+                        when={{ on: e.raisedOn }}
+                        today={today}
+                        name={own(locale, e.title)}
+                        note={noteOf(e, w, m, locale)}
+                        open={{ onPress: () => open(e.id) }}
+                        acts={
+                          <>
+                            <Act small said={`${w.confirm}: ${e.title}`} onPress={() => setAsked({ of: e, what: 'confirm' })}>
+                              {w.confirm}
+                            </Act>
+                            <Act small said={`${w.notThis}: ${e.title}`} onPress={() => setAsked({ of: e, what: 'aside' })}>
+                              {w.notThis}
+                            </Act>
+                          </>
+                        }
+                      />
+                    ))}
+                  </Rows>
+                </View>
+              ) : null}
+              {lessons.length ? (
+                <View>
+                  <Heading size="title">{w.written}</Heading>
+                  <Rows label={w.written}>
+                    {lessons.map((e) => (
+                      <DatedRow key={e.id} when={{ on: e.raisedOn }} today={today} name={own(locale, e.title)} note={noteOf(e, w, m, locale)} open={{ onPress: () => open(e.id) }} caret />
+                    ))}
+                  </Rows>
+                  <View style={{ marginTop: 28 }}>
+                    <Acts>
+                      <Act href="/plan/decisions/table?view=lessons">{w.openAll}</Act>
+                      <Act onPress={() => setPanel('export')}>{log.export}</Act>
+                    </Acts>
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          </Band>
+        }
+      >
+        <LargeThing says={says} level={1} />
+      </Framed>
+      <OpenLesson id={entry ?? null} read={read} w={w} acts={acts} onClose={() => open(undefined)} onAsk={(of, what) => setAsked({ of, what })} />
+      {panel === 'add' ? <LessonForm w={w} acts={acts} onClose={() => setPanel(null)} onDone={() => tell(w.added)} /> : null}
+      {asked?.what === 'correct' ? <LessonForm of={asked.of} w={w} acts={acts} onClose={() => setAsked(null)} onDone={() => tell(w.saved)} /> : null}
+      {asked?.what === 'confirm' ? <ConfirmLesson of={asked.of} w={w} acts={acts} onClose={() => setAsked(null)} /> : null}
+      {asked?.what === 'aside' ? <LessonAside of={asked.of} w={w} acts={acts} onClose={() => setAsked(null)} onDone={() => (tell(w.aside.done), entry === asked.of.id && open(undefined))} /> : null}
+      <ExportOf open={panel === 'export'} register="lessons" name={m.registerPages.names.lessons} onClose={() => setPanel(null)} />
+    </>
+  );
+}
+
+/** What to do next time, then what it cost and who may learn from it. */
+function noteOf(e: Entry, w: LessonPageWords, m: Messages, locale: Locale): ReactNode {
+  const next = written(e, 'nextTime') || written(e, 'learned');
+  const facts =
+    e.state === 'draft'
+      ? [e.origin === 'deputy' ? w.from.deputy : w.from.other]
+      : [costLines(locale, costOf(e))?.amount, e.status === 'applied' ? m.registerPages.statuses.lesson.applied : null, m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept']];
+  return (
+    <Lines
+      of={[
+        next ? (
+          <Words key="next" record="longer">
+            {next}
+          </Words>
+        ) : null,
+        <Facts key="facts" of={facts.filter(Boolean)} />,
+      ]}
+    />
+  );
+}

@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isolate } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry } from './helpers';
+import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
+import { DEMO, USERS, confirmDates, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -11,7 +12,7 @@ import { DEMO, USERS, confirmDates, heading, openFromSidebar, openSpace, setIssu
  * file, leaves out the row that matches no line, and undoes the import as one change. R6: three
  * client requests, read by Deputy's hand-written answers, decided by the project manager, the change
  * among them approved, downloaded, sent and signed, and the change log's sentence counting them. R7:
- * the seeded decision looked back on, with its lesson; the hosting decision recorded with Deputy's
+ * the seeded decision looked back on, with its lesson; the hosting question written down with Deputy's
  * options and decided; open decisions on Run → Decisions and counted on Today; the two reporting
  * rhythms decided from the three options code words, and the issue settled with that decision; a
  * will-miss check-in become a slip decision, its date moved; and a risk raised from a consequence,
@@ -286,46 +287,50 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   const lookBack = page.getByRole('main').getByRole('region', { name: 'Look back on a decision' });
   await expect(lookBack.getByRole('group', { name: 'How did it turn out?' }).getByRole('button')).toHaveText(['As expected', 'Better', 'Worse', 'Mixed']);
   await lookBack.getByRole('link', { name: SEEDED, exact: true }).click();
-  await expect(heading(page, SEEDED)).toBeVisible();
-  await expect(page.getByText('One review workshop with the client').first()).toBeVisible();
-  await expect(page.getByText('A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.')).toBeVisible();
-  await expect(page.getByText('What happened since')).toBeVisible();
-  await page.getByRole('radiogroup', { name: 'Outcome' }).getByRole('radio', { name: 'Worse than expected', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Note (optional)' }).fill('Comments kept arriving after the workshop, by email.');
-  await page.getByRole('button', { name: 'Record how it turned out', exact: true }).click();
-  await expect(page.getByText('Turned out worse than expected').first()).toBeVisible();
+  await expect(asked(page, SEEDED)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByText('One review workshop with the client').first()).toBeVisible();
+  await expect(main.getByText('A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.')).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Since then', exact: true })).toBeVisible();
+  await main.getByRole('group', { name: 'How did it turn out?' }).getByRole('button', { name: 'Worse', exact: true }).click();
+  await main.getByRole('textbox', { name: 'What happened?' }).fill('Comments kept arriving after the workshop, by email.');
+  await main.getByRole('button', { name: 'Record it', exact: true }).click();
+  await expect(asked(page, 'Worse')).toBeVisible();
   // A lesson is drafted from the outcome, and counts only once a manager confirms it.
-  await expect(page.getByText(/^A lesson was drafted from this outcome/)).toBeVisible();
+  await expect(main.getByText(/^Drafted from how it turned out\./)).toBeVisible();
   type Lessons = { entries: { id: string }[]; drafts: { id: string }[] };
   const lessons = () => trpc<Lessons>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'lessons' }, 'query');
   expect((await lessons()).entries).toHaveLength(0);
-  await page.getByRole('button', { name: 'Confirm the lesson', exact: true }).click();
-  await expect(page.getByText(/^Lesson L\d+ recorded$/)).toBeVisible();
+  await main.getByRole('button', { name: 'Confirm the lesson', exact: true }).click();
+  await expect(main.getByRole('link', { name: 'Open the lesson', exact: true })).toBeVisible();
   expect((await lessons()).entries).toHaveLength(1);
 
-  // The hosting decision: recorded on Run → Decisions, for its task, involving Yousef.
+  // The hosting decision: written down on Run → Decisions, for its task, involving Yousef.
   await reopenHostingIssue(page);
   await page.goto('/run/decisions');
-  await expect(heading(page, 'Decisions')).toBeVisible();
-  await page.getByRole('button', { name: 'Record a decision', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Record a decision' });
-  await sheet.getByRole('textbox', { name: 'Question' }).fill(HOSTING);
-  await sheet.getByRole('textbox', { name: 'Decide by (optional)' }).fill('2027-03-15');
-  await sheet.getByRole('radiogroup', { name: 'Task (optional)' }).getByRole('radio', { name: HOSTING_TASK, exact: true }).click();
-  await sheet.getByRole('group', { name: 'People involved' }).getByRole('checkbox', { name: USERS.yousef.name }).click();
-  await sheet.getByRole('button', { name: 'Record', exact: true }).click();
-  await expect(heading(page, HOSTING)).toBeVisible();
+  await expectPage(page, 'Decisions');
+  await main.getByRole('button', { name: 'A question to decide', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'A question to decide' });
+  await sheet.getByRole('textbox', { name: 'What has to be decided?' }).fill(HOSTING);
+  await anotherDay(sheet, 'By when?', '2027-03-15');
+  await sheet.getByRole('button', { name: 'What it is about', exact: true }).click();
+  await sheet.getByRole('button', { name: /^A task or a milestone/ }).click();
+  await page.getByRole('menuitemradio', { name: HOSTING_TASK, exact: true }).click();
+  await sheet.getByRole('button', { name: 'Background, and who to ask', exact: true }).click();
+  await sheet.getByRole('group', { name: 'Who to ask' }).getByRole('button', { name: USERS.yousef.name }).click();
+  await sheet.getByRole('button', { name: 'Add the question', exact: true }).click();
+  await expect(asked(page, HOSTING)).toBeVisible();
   hostingId = page.url().split('/').pop()!;
-  await expect(page.getByText('No option yet. Add your own, or ask Deputy for some.')).toBeVisible();
+  await expect(main.getByText('There is nothing to choose between yet.')).toBeVisible();
 
   // Deputy lists three options with their consequences and the question worth asking first, and recommends none.
-  await page.getByRole('button', { name: 'Ask Deputy for options', exact: true }).click();
-  await expect(page.getByText('Wait for Qamar’s written approval of Bayan Hosting').first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText('Start the environment with Bayan Hosting now').first()).toBeVisible();
-  await expect(page.getByText('Line up a second hosting company').first()).toBeVisible();
-  await expect(page.getByText('Suggested by Deputy')).toHaveCount(3);
-  await expect(page.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
-  await expect(page.getByText('Deputy never recommends an option.')).toBeVisible();
+  await main.getByRole('button', { name: 'Ask Deputy for options', exact: true }).click();
+  await expect(option(page, /^Wait for Qamar’s written approval of Bayan Hosting/)).toBeVisible({ timeout: 60_000 });
+  await expect(option(page, /^Start the environment with Bayan Hosting now/)).toBeVisible();
+  await expect(option(page, /^Line up a second hosting company/)).toBeVisible();
+  await expect(main.getByText(/^From Deputy\./)).toHaveCount(3);
+  await expect(main.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
+  await expect(main.getByText(/Deputy never recommends an option/)).toBeVisible();
   await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
 
   // Open, it has its own part on Today with the day it is needed by, and stands in Run → Decisions, each opening its page.
@@ -333,35 +338,33 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   const toMake = page.getByRole('main').getByRole('region', { name: 'A decision to make' }).filter({ hasText: HOSTING });
   await expect(toMake).toContainText('Decide by 15 March');
   await toMake.getByRole('link', { name: 'Open the decision', exact: true }).click();
-  await expect(heading(page, HOSTING)).toBeVisible();
+  await expect(asked(page, HOSTING)).toBeVisible();
   await page.goto('/run/decisions');
-  await expect(heading(page, 'Decisions')).toBeVisible();
-  await page.getByRole('link', { name: new RegExp(`^${HOSTING.replace(/[?]/g, '\\?')}`) }).click();
-  await expect(heading(page, HOSTING)).toBeVisible();
+  await expectPage(page, 'Decisions');
+  await main.getByRole('list', { name: 'To decide', exact: true }).getByRole('link', { name: HOSTING }).click();
+  await expect(asked(page, HOSTING)).toBeVisible();
 
   // Hana prepares but does not decide.
   await switchTo(page, 'hana', `/run/decisions/${hostingId}`);
-  await expect(heading(page, HOSTING)).toBeVisible();
-  await expect(page.getByText('Only the project manager decides. You can prepare the options.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Decide', exact: true })).toHaveCount(0);
+  await expect(asked(page, HOSTING)).toBeVisible();
+  await expect(main.getByText('Only the project manager decides. You can prepare the options.')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Record the decision', exact: true })).toHaveCount(0);
 
   await switchTo(page, 'layla', `/run/decisions/${hostingId}`);
-  await page.getByRole('button', { name: 'Decide', exact: true }).click();
-  const decide = page.getByRole('dialog', { name: `Decide: ${HOSTING}` });
-  await decide.getByRole('radio', { name: /^Wait for Qamar’s written approval of Bayan Hosting/ }).click();
-  await decide.getByRole('textbox', { name: 'Reason' }).fill('The hosting company needs the Client’s written approval before production data moves.');
-  await decide.getByRole('textbox', { name: 'Look back on (optional)' }).fill('2027-04-15');
-  await decide.getByRole('button', { name: 'Decide', exact: true }).click();
-  await expect(page.getByText('Decided.')).toBeVisible();
-  await expect(page.getByText('The hosting company needs the Client’s written approval before production data moves.')).toBeVisible();
-  await expect(page.getByText(/^Production environment ready: 0% done, planned to finish/).first()).toBeVisible();
+  await option(page, /^Wait for Qamar’s written approval of Bayan Hosting/).click();
+  await main.getByRole('textbox', { name: 'Why?' }).fill('The hosting company needs the Client’s written approval before production data moves.');
+  await anotherDay(main, 'Look back on it', '2027-04-15');
+  await main.getByRole('button', { name: 'Record the decision', exact: true }).click();
+  await expect(main.getByText(/^Chosen on 10\sMarch$/)).toBeVisible();
+  await expect(main.getByText('The hosting company needs the Client’s written approval before production data moves.')).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Since then', exact: true })).toBeVisible();
+  await expect(main.getByText(HOSTING_TASK, { exact: true })).toBeVisible();
 
   // Yousef, who is involved, reads it; Rami, of the hosting company, reads no decision.
   await switchTo(page, 'yousef', '/plan/decisions');
-  await expect(page.getByRole('link', { name: new RegExp(`^${HOSTING.replace(/[?]/g, '\\?')}`) })).toBeVisible();
-  await page.getByRole('link', { name: new RegExp(`^${HOSTING.replace(/[?]/g, '\\?')}`) }).click();
-  await expect(heading(page, HOSTING)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Decide', exact: true })).toHaveCount(0);
+  await main.getByRole('list', { name: 'Decided', exact: true }).getByRole('link', { name: HOSTING }).click();
+  await expect(asked(page, HOSTING)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Record the decision', exact: true })).toHaveCount(0);
   await switchTo(page, 'rami', null);
   const rami = await trpc<{ decisions: unknown[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   expect(rami.decisions).toEqual([]);
@@ -380,27 +383,26 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await page.goto('/plan/documents/review?tab=issues');
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: RHYTHMS }) });
   await card.getByRole('button', { name: 'Decide this issue', exact: true }).click();
-  await expect(heading(page, RHYTHMS)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(asked(page, RHYTHMS)).toBeVisible();
   // Three options worded by code, each citing both clauses, none of them Deputy's.
-  await expect(page.getByText('Worded by Almodeer')).toHaveCount(3);
-  await expect(page.getByText('One report every two weeks.', { exact: true })).toBeVisible();
-  await expect(page.getByText('One report each month.', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Keep both: a written report every two weeks/)).toBeVisible();
-  await expect(page.getByText('Cites: clause 6.2; clause B.3')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'Ask Deputy for options' })).toBeVisible();
-  await page.getByRole('button', { name: 'Decide', exact: true }).click();
-  const decide = page.getByRole('dialog', { name: `Decide: ${RHYTHMS}` });
-  await decide.getByRole('radio', { name: /^One report every two weeks/ }).click();
-  await decide.getByRole('textbox', { name: 'Reason' }).fill('One report every two weeks serves the steering committee too, once Qamar agrees.');
-  await decide.getByRole('button', { name: 'Decide', exact: true }).click();
-  await expect(page.getByText('Decided.')).toBeVisible();
+  await expect(main.getByText('Worded by Almodeer. Cites: clause 6.2; clause B.3', { exact: true })).toHaveCount(3);
+  await expect(option(page, /^One report every two weeks\./)).toBeVisible();
+  await expect(option(page, /^One report each month\./)).toBeVisible();
+  await expect(option(page, /^Keep both: a written report every two weeks/)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Ask Deputy for options' })).toBeVisible();
+  await option(page, /^One report every two weeks\./).click();
+  await main.getByRole('textbox', { name: 'Why?' }).fill('One report every two weeks serves the steering committee too, once Qamar agrees.');
+  await main.getByRole('button', { name: 'Record the decision', exact: true }).click();
+  await expect(main.getByText(/^Chosen on 10\sMarch$/)).toBeVisible();
   // Code fills in the resolution; the manager reads it and settles the issue.
-  await page.getByRole('button', { name: 'Settle the issue with this decision', exact: true }).click();
-  const settle = page.getByRole('dialog', { name: `Settle “${RHYTHMS}”` });
-  await expect(settle.getByRole('textbox', { name: 'Resolution note' })).toHaveValue(/^Decided on 10 March 2027: One report every two weeks\. One report every two weeks serves/);
+  await main.getByRole('button', { name: 'Settle it with this decision', exact: true }).click();
+  const settle = page.getByRole('dialog', { name: 'Settle the issue' });
+  await expect(settle).toContainText(RHYTHMS);
+  await expect(settle.getByRole('textbox', { name: 'How it was settled' })).toHaveValue(/^Decided on 10 March 2027: One report every two weeks\. One report every two weeks serves/);
   await settle.getByRole('button', { name: 'Settle the issue', exact: true }).click();
-  await expect(page.getByText('The issue is settled.')).toBeVisible();
-  await expect(page.getByText(`${isolate(RHYTHMS)} · Settled in the reading review`).first()).toBeVisible();
+  await expect(settle).toHaveCount(0);
+  await expect(main.getByRole('list', { name: 'The issue it settles' })).toContainText('Settled in the reading review');
   type Finding = { title: string; status: string; note: string | null };
   const settled = (await trpc<Finding[]>(page.request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === RHYTHMS)!;
   expect(settled).toMatchObject({ status: 'resolved', note: expect.stringMatching(/^Decided on 10 March 2027: One report every two weeks\./) });
@@ -417,53 +419,53 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   // Once the slip is open, its part on Today opens the decision, not the task.
   const willMiss = page.getByRole('main').getByRole('region', { name: 'A task will miss its date' }).filter({ hasText: M3 });
   await willMiss.getByRole('link', { name: 'Open the decision', exact: true }).click();
-  await expect(heading(page, slipName)).toBeVisible();
+  await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
-  await expect(page.getByText('Yousef Karim said on 10 March 2027 that it will miss its date.')).toBeVisible();
-  await expect(page.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
-  await expect(page.getByText(/^(It is|It is not) on the critical path\.$/)).toBeVisible();
-  for (const option of ['Move the date', 'Change the plan', 'Accept the slip']) await expect(page.getByRole('heading', { name: option, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add an option' })).toHaveCount(0);
+  await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();
+  await expect(main.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
+  await expect(main.getByText(/^(It is|It is not) on the critical path\.$/)).toBeVisible();
+  for (const way of [/^Move the date/, /^Change the plan/, /^Accept the slip/]) await expect(option(page, way)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Another option' })).toHaveCount(0);
 
   // Hana prepares; only Layla decides, and moving the date takes the new date.
   await switchTo(page, 'hana', `/run/decisions/${slipId}`);
-  await expect(heading(page, slipName)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Decide', exact: true })).toHaveCount(0);
+  await expect(asked(page, slipName)).toBeVisible();
+  const record = main.getByRole('button', { name: 'Record the decision', exact: true });
+  await expect(record).toHaveCount(0);
   await switchTo(page, 'layla', `/run/decisions/${slipId}`);
-  await page.getByRole('button', { name: 'Decide', exact: true }).click();
-  const slipSheet = page.getByRole('dialog', { name: /^Decide: / });
-  await slipSheet.getByRole('radio', { name: /^Move the date/ }).click();
-  await slipSheet.getByRole('textbox', { name: 'Reason' }).fill('The interface specification of the hospital information system is two weeks late.');
-  const decideSlip = slipSheet.getByRole('button', { name: 'Decide', exact: true });
-  await expect(decideSlip).toBeDisabled();
-  await slipSheet.getByRole('textbox', { name: 'The new date' }).fill('2027-05-14');
-  await decideSlip.click();
-  await expect(page.getByText('Decided.')).toBeVisible();
-  await expect(page.getByText(/The new date is 14 May 2027\.$/)).toBeVisible();
-  await expect(page.getByText(/Look back on 15 May 2027/).first()).toBeVisible();
+  await option(page, /^Move the date/).click();
+  await main.getByRole('textbox', { name: 'Why?' }).fill('The interface specification of the hospital information system is two weeks late.');
+  await record.click();
+  await expect(main.getByText('Write the new date first.')).toBeVisible();
+  await chooseDay(main, 'The new date', '2027-05-14');
+  await record.click();
+  await expect(main.getByText(/^Chosen on 10\sMarch$/)).toBeVisible();
+  await expect(main.getByText(/The new date is 14\sMay\./)).toBeVisible();
+  await expect(main.getByText(/^Look back on it on 15\sMay$/)).toBeVisible();
   // Its owner reads it.
   await switchTo(page, 'yousef', `/plan/decisions/${slipId}`);
-  await expect(heading(page, slipName)).toBeVisible();
+  await expect(asked(page, slipName)).toBeVisible();
 
-  // A risk raised from the hosting decision's consequence is a draft until a manager confirms it.
+  // A risk raised from what the hosting decision leads to is a draft until a manager confirms it.
   await switchTo(page, 'layla', `/run/decisions/${hostingId}`);
-  const waitOption = page.getByRole('heading', { name: 'Wait for Qamar’s written approval of Bayan Hosting', level: 3 }).locator('xpath=ancestor::*[.//button][1]');
-  await waitOption.getByRole('button', { name: 'Raise a risk from this consequence', exact: true }).click();
-  const raise = page.getByRole('dialog', { name: 'Raise a risk' });
+  await expect(asked(page, HOSTING)).toBeVisible();
+  await more(page, 'Raise a risk from it');
+  const raise = page.getByRole('dialog', { name: 'Raise a risk from it' });
   await expect(raise.getByRole('textbox', { name: 'The risk' })).toHaveValue('Work on the production environment starts once the Client approves the hosting company in writing.');
   await raise.getByRole('textbox', { name: 'The risk' }).fill('The production environment starts late while the hosting company waits for written approval.');
   await raise.getByRole('button', { name: 'Draft the risk', exact: true }).click();
-  await expect(page.getByText('The risk is drafted.')).toBeVisible();
-  await expect(page.getByText('The production environment starts late while the hosting company waits for written approval.: a draft until a manager confirms it.')).toBeVisible();
+  await expect(raise).toHaveCount(0);
+  const raised = main.getByRole('list', { name: 'Risks raised from it' });
+  await expect(raised).toContainText('The production environment starts late while the hosting company waits for written approval.');
+  await expect(raised).toContainText('To confirm');
   type Risks = { entries: { title: string; label: string | null }[]; drafts: { title: string; fields: { effect: string | null } }[] };
   const risks = () => trpc<Risks>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query');
   expect((await risks()).drafts.find((r) => r.title.startsWith('The production environment starts late'))!.fields.effect).toBe(
     'Work on the production environment starts once the Client approves the hosting company in writing.',
   );
-  await page.getByRole('button', { name: 'Confirm the risk', exact: true }).click();
-  await expect(page.getByText('The risk is recorded.')).toBeVisible();
-  await expect(page.getByText(/^R\d+: The production environment starts late/)).toBeVisible();
+  await raised.getByRole('button', { name: /^Confirm it/ }).click();
+  await expect(raised.getByText(/^R\d+$/)).toBeVisible();
   expect((await risks()).entries.some((r) => r.title.startsWith('The production environment starts late'))).toBe(true);
 });
 

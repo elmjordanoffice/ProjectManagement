@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import DecisionPage from '@/decisions/DecisionPage';
 import { changes, decisionOf, readBy, type Reader } from '../answers/p3Decisions';
+import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 type State = Parameters<typeof decisionOf>[0];
@@ -11,20 +11,7 @@ function page(state: State, { who = 'layla', change, over = {}, press = [] }: { 
   const of = decisionOf(state, who);
   const answers = { ...readBy(who), ...changes, 'decisions.get': change ? change(of) : of, ...over };
   return served({ at: `/plan/decisions/${of.decision.id}`, params: { id: of.decision.id }, answers }, function Pressed() {
-    useEffect(() => {
-      let at = 0;
-      const tick = setInterval(() => {
-        if (at === press.length) {
-          clearInterval(tick);
-          return;
-        }
-        const found = Array.from(document.querySelectorAll<HTMLElement>('main button, main a, button, [role="menuitem"]')).find((x) => press[at]!.test(x.getAttribute('aria-label') ?? x.textContent ?? '') || press[at]!.test(x.textContent ?? ''));
-        if (!found) return;
-        found.click();
-        at += 1;
-      }, 150);
-      return () => clearInterval(tick);
-    }, []);
+    usePressed(press);
     return <DecisionPage space="plan" />;
   });
 }

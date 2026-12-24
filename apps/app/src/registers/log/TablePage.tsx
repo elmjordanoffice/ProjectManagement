@@ -20,7 +20,7 @@ import { sourcesText } from '../words';
 import { ByContract } from './ByContract';
 import { COLUMNS, hasColumn, OPENS_WITH, useEntrySays, useLogColumns, type ColumnId } from './columns';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
-import { ExportOf } from './ExportOf';
+import { ExportOf, REGISTER_OF } from './ExportOf';
 import { Failed } from './Part';
 import { RiskMap } from './RiskMap';
 import { AsidePanel, GapsPanel, gapsIn } from './SmallPanels';
@@ -294,7 +294,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
         </Pills>
       </Panel>
       <GapsPanel open={panel === 'gaps'} id={null} w={w} onClose={() => setPanel(null)} onOpen={open} />
-      <ExportOf open={panel === 'export' || panel === 'chosen'} show={LISTED[show]} name={w.title} {...(panel === 'chosen' ? { entryIds: chosen.map((e) => e.id) } : null)} onClose={() => setPanel(null)} />
+      <ExportOf open={panel === 'export' || panel === 'chosen'} register={REGISTER_OF[LISTED[show]]} name={w.title} {...(panel === 'chosen' ? { entryIds: chosen.map((e) => e.id) } : null)} onClose={() => setPanel(null)} />
     </>
   );
 }

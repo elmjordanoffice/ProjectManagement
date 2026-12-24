@@ -202,7 +202,7 @@ test('planning Sprint 5 on a phone: the two lists stand one over the other, and 
 
 test('a page or a save that failed says why, where the person is looking', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/decisions/01a2309e-0000-7000-8000-00000000dead');
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByText('This isn’t here, or it isn’t shared with you.')).toBeVisible();
   await expect(page.getByText(/did not save/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 

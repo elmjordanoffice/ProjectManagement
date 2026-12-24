@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, type Locale } from '@almodeer/i18n';
+import { asked } from './decision-pages';
 import { forgetLastLook, lastLookedAgo } from './database-clock';
 import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc } from './helpers';
 import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
@@ -9,8 +10,8 @@ import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery'
  *
  * Omar Saleh's part runs on their Today, where the newest lines stand on the page and all of them in a panel, and on the
  * managers' preview of it. Layla Haddad prepares a weekly status for the sponsor from Reports, approves it and marks it sent
- * to Omar, ticking the sponsor to read it in the app; asks Omar the new question from Run → Decisions,
- * recording it and asking it on its page; and writes the note through the note's own route.
+ * to Omar, ticking the sponsor to read it in the app; writes a new question down on Run → Decisions,
+ * asked of Omar; and writes the note through the note's own route.
  *
  * Yousef Karim's part runs on Today in the browser, in both languages and appearances, with the
  * accessibility checks; so does a manager's full list, cleared with "Mark all as seen".
@@ -34,7 +35,7 @@ async function signedIn(request: APIRequestContext, email: string): Promise<APIR
 
 const OPTIONS = ['Load it now and check it again later', 'Wait for the specification'];
 
-/** Layla records the question on Run → Decisions, addressed to Omar to decide between two options, and asks it from its page. */
+/** Layla writes the question down on Run → Decisions, asked of Omar, who is to choose between two options. */
 async function askOmar(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -42,22 +43,20 @@ async function askOmar(browser: Browser) {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/run/decisions');
-  await expect(page.getByRole('heading', { level: 1, name: 'Decisions' })).toBeVisible();
-  await page.getByRole('button', { name: 'Record a decision', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Record a decision' });
-  await sheet.getByRole('textbox', { name: 'Question' }).fill(QUESTION);
-  for (const [i, label] of OPTIONS.entries()) {
-    await sheet.getByRole('button', { name: 'Add another option', exact: true }).click();
-    await sheet.getByRole('textbox', { name: 'Option', exact: true }).nth(i).fill(label);
-  }
-  await sheet.getByRole('radiogroup', { name: `Ask ${USERS.omar.name}` }).getByRole('radio', { name: /^Decide/ }).click();
-  await sheet.getByRole('button', { name: 'Record', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
-  // Saved as prepared: Omar reads nothing of it until Layla asks it.
-  const ask = page.getByTestId('decision-ask');
-  await expect(ask).toContainText(`Prepared for ${USERS.omar.name} to decide. ${USERS.omar.name} sees nothing of it until the project manager asks.`);
-  await ask.getByRole('button', { name: `Ask ${USERS.omar.name}`, exact: true }).click();
-  await expect(ask).toContainText(`${USERS.layla.name} asked ${USERS.omar.name} to decide this.`);
+  await expectPage(page, 'Decisions');
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'A question to decide', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'A question to decide' });
+  await sheet.getByRole('textbox', { name: 'What has to be decided?' }).fill(QUESTION);
+  await sheet.getByRole('textbox', { name: 'The first option' }).fill(OPTIONS[0]!);
+  await sheet.getByRole('textbox', { name: 'The second option' }).fill(OPTIONS[1]!);
+  await sheet.getByRole('group', { name: 'Who decides?' }).getByRole('button', { name: USERS.omar.name }).click();
+  await expect(sheet.getByRole('group', { name: 'What is asked' }).getByRole('button', { name: /^Choose/ })).toHaveAttribute('aria-pressed', 'true');
+  // The project manager's own press asks him: nothing of it reaches him before it.
+  await sheet.getByRole('button', { name: `Add it and ask ${USERS.omar.name}`, exact: true }).click();
+  await expect(asked(page, QUESTION)).toBeVisible();
+  await expect(main.getByText(`With ${USERS.omar.name}`, { exact: true })).toBeVisible();
+  await expect(main.getByText(/^Your question, since /)).toBeVisible();
   await ctx.close();
 }
 

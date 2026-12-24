@@ -70,7 +70,7 @@ export const headlineExamples: Examples = {
   unheard: { silent: [{ days: 21 }], waits: [{ n: 2 }], none: [{ on: '2027-01-17' }] },
   benefits: { short: [{ n: 1 }], met: [{ n: 2 }] },
   benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: isolate('12.5%'), by: '2027-04-30' }], no: [{ left: '850' }, { left: isolate('12.5%') }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }] },
-  knowledge: { fit: [{ n: 3 }], used: [{ n: 2 }], clear: [{ n: 42 }] },
+  knowledge: { fit: [{ n: 3 }], used: [{ n: 2 }], clear: [{ n: 42 }], toConfirm: [{ n: 1 }, { n: 3 }], kept: [{ n: 1 }, { n: 4 }] },
   lesson: { cost: [{ sum: sar(64_000) }], saved: [{ sum: sar(18_000) }], took: [{ weeks: 7 }] },
   portfolio: { risk: [{ n: 1 }] },
   all: { needs: [{ n: 6, on: 2 }], partial: [{ n: 4 }], first: [{ n: 2 }] },

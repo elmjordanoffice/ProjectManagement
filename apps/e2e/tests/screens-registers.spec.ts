@@ -1,7 +1,8 @@
 import { ar, en, formatDate, isolate, riskPageWords, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -206,7 +207,6 @@ test('every register opens on its sentence and its visual, with its plain list, 
     // The contract's two criteria name no deliverable, so they are said apart with their clauses.
     ['/plan/scope', '0 of 5 deliverables accepted; 5 have no criteria of their own. 3 are not linked to the plan yet. The contract has 2 not tied to one: clauses 7.2 and 7.3.', 'Production release'],
     ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
-    ['/plan/decisions?view=lessons', '2 lessons recorded; the latest on 10 March 2027.', T.lesson],
   ];
   for (const [path, sentence, first] of pages) {
     await page.goto(path);
@@ -373,26 +373,29 @@ test('an open issue is decided from its page: the decision opens on its page bes
   await listedEntry(page, T.booking).click();
   const decide = page.getByRole('main').getByRole('button', { name: 'Decide this issue', exact: true });
   await decide.click();
-  await expect(heading(page, T.booking)).toBeVisible();
+  await expect(asked(page, T.booking)).toBeVisible();
   await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop()!;
   // The issue sits beside the question, as the issue log holds it; its options come from the managers or Deputy, never from code.
-  await expect(page.getByText(`${isolate(T.booking)} · Open in the issue log`).first()).toBeVisible();
-  await expect(page.getByText('Worded by Almodeer')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Ask Deputy for options', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add an option', exact: true })).toBeVisible();
+  const settles = main.getByRole('list', { name: 'The issue it settles' });
+  await expect(settles.getByRole('link', { name: T.booking })).toBeVisible();
+  await expect(settles).toContainText('Open in the issue log');
+  await expect(main.getByText(/Worded by Almodeer/)).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Ask Deputy for options', exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Write an option', exact: true })).toBeVisible();
 
   // While it is open, deciding the issue again opens the same decision.
   await page.goto('/plan/risks?view=raid&filter=issues');
   await listedEntry(page, T.booking).click();
   await decide.click();
   await expect(page).toHaveURL(new RegExp(`/plan/decisions/${id}$`));
-  await expect(heading(page, T.booking)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(asked(page, T.booking)).toBeVisible();
 
-  // An open decision can be deleted; the issue stays open in its log, to be decided when the managers choose.
-  await page.getByRole('button', { name: 'Delete the decision', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Delete this open decision' }).getByRole('button', { name: 'Delete the decision', exact: true }).click();
-  await expect(page.getByText('Deleted.')).toBeVisible();
+  // A question that is still open can be deleted; the issue stays open in its log, to be decided when the managers choose.
+  await more(page, 'Delete the question');
+  await page.getByRole('dialog', { name: 'Delete the question?' }).getByRole('button', { name: 'Delete the question', exact: true }).click();
+  await expectPage(page, 'Decisions and lessons');
   const log = await trpc<{ decisions: { id: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   expect(log.decisions.some((d) => d.id === id)).toBe(false);
 });
@@ -458,8 +461,8 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   expect(yousef).not.toContain('Scope and quality');
   await page.goto('/plan/stakeholders');
   // He reads no stakeholder row (decision E37): the page holds the communication plan alone, and only his messages.
-  await expect(answer(page, '1 message.')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Views' })).toHaveCount(0);
+  await expect(heading(page, /^One message goes out\s*with your name$/)).toBeVisible();
+  await expect(page.getByText('How to deal with each person')).toHaveCount(0);
   await expect(row(page, T.standup)).toBeVisible();
   await expect(row(page, T.report)).toHaveCount(0);
   await page.goto('/plan/risks?view=raid&filter=dependencies');

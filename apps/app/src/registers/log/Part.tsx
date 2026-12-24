@@ -4,6 +4,7 @@ import type { RiskPageWords } from '@almodeer/i18n';
 import { Facts, Heading, HEARD, NotSaved, useLook, Words } from '../../kit';
 import { DeputyStone } from '../../ui';
 import { httpStatus } from '../../lib/trpc';
+import { useDraftingState } from '../data';
 
 /** A part of an entry: its name, and what it holds. The space over it is the same for every one. */
 export function Part({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
@@ -56,6 +57,25 @@ export function InWordsOf({ who, byHand, drafts }: { who: 'deputy' | 'code' | 'p
   return (
     <View style={[{ marginTop: 4 }, deputy && !byHand ? HEARD : null]}>
       <Facts of={deputy && byHand ? [words, m.drafting.handWritten] : [words]} />
+    </View>
+  );
+}
+
+/** A draft of a register's own page: why it was drafted, and in whose words. */
+export function Drafted({ of }: { of: { origin: string; why: string | null } }) {
+  const state = useDraftingState().data;
+  const deputy = of.origin === 'deputy';
+  return (
+    <View>
+      {of.why ? (
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline' }}>
+          {deputy ? <ByDeputy /> : null}
+          <Words as="note" tone="mute" record="whole" style={{ flexShrink: 1 }}>
+            {of.why}
+          </Words>
+        </View>
+      ) : null}
+      <InWordsOf who={deputy ? 'deputy' : 'code'} byHand={state?.visible === true && state.deputy.handWritten} drafts />
     </View>
   );
 }

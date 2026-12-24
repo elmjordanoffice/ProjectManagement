@@ -155,7 +155,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       as: 'hana',
       project: qlr,
       path: '/plan/decisions?view=from-others',
-      ready: (p, ar) => expect(p.getByTestId('offers-sentence')).toHaveText(ar ? 'لا يناسب هذا المشروع أي درس من مشاريع أخرى بعد.' : 'No lesson from other projects fits this one yet.'),
+      ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /^لا درس يناسب/ : /^No lesson fits/ })).toBeVisible(),
     },
     {
       name: 'lessons-register-scope',
@@ -172,8 +172,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       project: qlr,
       path: l1Entry,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'تغيير مَن يستفيد منه' : 'Change who may learn from it' }).click();
-        await expect(p.getByTestId('scope-preview')).toBeVisible();
+        await expect(p.getByRole('dialog', { name: L1 }).getByRole('group', { name: ar ? /^مَن/ : 'Who may learn from it?' })).toBeVisible();
       },
     },
     {
@@ -183,7 +182,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       prepare: offered,
       path: '/plan/decisions?view=from-others',
       project: async () => DEMO.project,
-      ready: (p) => expect(p.getByTestId('offers-sentence')).toBeVisible(),
+      ready: (p) => expect(p.getByRole('listitem').filter({ hasText: L1 })).toBeVisible(),
     },
     { name: 'today-lesson-offer', signedIn: true, as: 'layla', prepare: offered, path: '/today', project: async () => DEMO.project, ready: (p) => toCentre(p, 'lesson-offer') },
     {
@@ -229,7 +228,7 @@ export function answeredOfferShots(): KnowledgeShot[] {
       prepare: answered,
       path: '/plan/decisions?view=from-others',
       project: async () => DEMO.project,
-      ready: (p) => expect(p.getByTestId('lesson-offer').first()).toBeVisible(),
+      ready: (p) => expect(p.getByRole('listitem').filter({ hasText: L1 })).toBeVisible(),
     },
     {
       name: 'lesson-made-risk',

@@ -9,7 +9,7 @@ import { land } from '../../kit/parts/landing';
 import { useSession } from '../../state/session';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
-import { ExportOf } from './ExportOf';
+import { ExportOf, REGISTER_OF } from './ExportOf';
 import { useGaps, useRegisterReach } from '../data';
 import { viewsOffered } from '../views';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
@@ -140,7 +140,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
       <AsidePanel e={beside === 'aside' ? entry : null} w={w} changes={changes} onClose={() => setBeside(null)} onDone={() => openAt(null)} />
       <CommentsPanel e={beside === 'comments' ? entry : null} w={w} onClose={() => setBeside(null)} />
       <GapsPanel open={beside === 'gaps' || all === 'gaps'} id={beside === 'gaps' ? open : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => openAt(id, 'all')} />
-      <ExportOf open={all === 'export'} show={show} name={w.title} onClose={() => setAll(null)} />
+      <ExportOf open={all === 'export'} register={REGISTER_OF[show]} name={w.title} onClose={() => setAll(null)} />
     </>
   );
 

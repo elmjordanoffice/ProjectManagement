@@ -833,6 +833,18 @@ export const headlines = {
     /** It has no sum, and how long it took is recorded. */
     took: form<{ weeks: number }>(
       ({ weeks }) => ['Last time this took', `${word(weeks)}${NB}${weeks === 1 ? 'week' : 'weeks'}`],
+    /** Lessons of the project's own wait to be confirmed. */
+    toConfirm: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), n === 1 ? 'waits to be confirmed' : 'wait to be confirmed'],
+      ({ n }) => [counted(n, LESSON), 'بانتظار التأكيد'],
+    ),
+    /** The project's own lessons, none of them waiting. */
+    kept: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from this project'],
+      ({ n }) => [counted(n, LESSON), 'من هذا المشروع'],
+    ),
+    /** None of the other projects' lessons fits this one. */
+    noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
       ({ weeks }) => ['استغرق في المرة السابقة', spelt(weeks, ['أسبوعًا واحدًا', 'أسبوعين', 'أسابيع', 'أسبوعًا', 'أسبوع'])],
     ),
     /** Neither is recorded. */

@@ -80,6 +80,16 @@ export function groupsOf<D extends Listed>(decisions: readonly D[], show: Shown)
     .filter((g) => g.decisions.length > 0);
 }
 
+/** The most days a line of them is worth drawing for. */
+const FAR = 45;
+
+/** The days ahead on which an answer is wanted, with what is wanted on each, where there is more than one of them and all are near. */
+export function aheadOf<D extends Pick<Listed, 'status' | 'decideBy'>>(decisions: readonly D[], today: string): { on: string; decisions: D[] }[] | null {
+  const days = [...new Set(decisions.filter((d) => d.status === 'open' && d.decideBy && d.decideBy > today).map((d) => d.decideBy!))].sort();
+  if (days.length < 2 || calendarDaysBetween(today, days[days.length - 1]!) > FAR) return null;
+  return days.map((on) => ({ on, decisions: decisions.filter((d) => d.status === 'open' && d.decideBy === on) }));
+}
+
 /** How near a date to decide by has to be to lead the page. */
 const SOON = 14;
 

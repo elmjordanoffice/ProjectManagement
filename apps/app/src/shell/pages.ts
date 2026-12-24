@@ -94,6 +94,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/run/sprint': { code: () => import('../../app/(app)/run/sprint/index') },
   '/run/sprint/next': { code: () => import('../../app/(app)/run/sprint/next') },
   '/run/sprint/[number]': { code: () => import('../../app/(app)/run/sprint/[number]/index') },
+  '/plan/decisions/table': { code: () => import('../../app/(app)/plan/decisions/table'), asks: decisions },
   '/run/sprint/[number]/review': { code: () => import('../../app/(app)/run/sprint/[number]/review') },
   '/run/sprint/[number]/retrospective': { code: () => import('../../app/(app)/run/sprint/[number]/retrospective') },
 

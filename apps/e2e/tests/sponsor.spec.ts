@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ar, commitmentPageWords, en, interpolate, isolate, sponsorDayWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, decisionPageWords, en, sponsorDayWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
+import { more } from './decision-pages';
 import { DEMO, USERS, confirmDates, expectAccessible, expectPage, heading, presetLook, setUpContract, signInAs, trpc, trpcStatus } from './helpers';
 
 /**
@@ -139,20 +140,24 @@ test.describe('accessibility of the new screens', () => {
           'mutation',
         );
         await page.goto(`/run/decisions/${decision.id}`);
-        const omar = locale === 'ar' ? isolate(USERS.omar.name) : USERS.omar.name;
-        const section = page.getByTestId('decision-ask');
-        await section.getByRole('button', { name: interpolate(m.money.ask.action, { name: omar }), exact: true }).click();
-        const sheet = page.getByRole('dialog', { name: interpolate(m.money.ask.action, { name: omar }) });
+        const d = decisionPageWords(locale, '2027-03-10');
+        const main = page.getByRole('main');
+        await more(page, d.menu.sponsor, d.more);
+        const sheet = page.getByRole('dialog', { name: d.askPanel.title });
         await expect(sheet).toBeVisible();
-        // With no options of its own it is asked as an approval; a question to decide needs options, and says so.
-        await expect(sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) })).toBeChecked();
-        await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.decide}`) }).click();
-        await expect(sheet.getByRole('alert')).toHaveText(m.money.errors.askOptions);
+        // With no options of its own it is asked as an approval; a question to choose in needs options, and says so.
+        const asks = sheet.getByRole('group', { name: d.panel.asks.label });
+        const ask = (id: 'approve' | 'decide') => asks.getByRole('button', { name: new RegExp(`^${d.panel.asks[id]}`) });
+        await expect(ask('approve')).toHaveAttribute('aria-pressed', 'true');
+        await ask('decide').click();
+        await sheet.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true }).click();
+        await expect(sheet.getByText(d.missing.options)).toBeVisible();
         await expectAccessible(page);
-        await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) }).click();
-        await sheet.getByRole('button', { name: m.money.ask.prepare, exact: true }).click();
+        await ask('approve').click();
+        await sheet.getByRole('button', { name: d.askPanel.prepare, exact: true }).click();
         await expect(sheet).toHaveCount(0);
-        await expect(section).toContainText(interpolate(m.money.ask.prepared.approve, { name: omar }));
+        await expect(main.getByText(d.ready.note.you)).toBeVisible();
+        await expect(main.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true })).toBeVisible();
         await expect(page.getByTestId('comment-thread')).toBeVisible();
         await expectAccessible(page);
         const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');

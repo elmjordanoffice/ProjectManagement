@@ -57,6 +57,7 @@ export * from './conversationRecordWords';
 export * from './commitmentPageWords';
 export * from './runWords';
 export * from './decisionPageWords';
+export * from './lessonPageWords';
 export * from './riskPageWords';
 export * from './rehearsalPageWords';
 export * from './clausePlace';

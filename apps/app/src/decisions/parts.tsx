@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { decisionPageWords, interpolate, type DecisionPageWords, type Locale, type Messages } from '@almodeer/i18n';
@@ -11,7 +11,10 @@ import type { DecisionOptionView, DecisionPage } from '../money/data';
 import { citeList, optionConsequence, optionLabel, questionOf } from '../money/decisionWords';
 import type { DecisionRead } from './useDecision';
 
-export const useDecisionWords = (today: string): DecisionPageWords => decisionPageWords(useLook().locale, today);
+export function useDecisionWords(today: string): DecisionPageWords {
+  const { locale } = useLook();
+  return useMemo(() => decisionPageWords(locale, today), [locale, today]);
+}
 
 /** A part of the page under a small heading of its own. */
 export function Part({ title, children, close = false }: { title: string; children: ReactNode; close?: boolean }) {

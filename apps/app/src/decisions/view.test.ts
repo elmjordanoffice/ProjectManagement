@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionItem } from '../money/data';
-import { groupsOf, headlineOf, logHeadline, ownOptions, stageOf } from './view';
+import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, stageOf } from './view';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -97,5 +97,29 @@ describe('the log', () => {
     expect(said(logHeadline(at, last('better')))).toBe('The last decision turned out better');
     expect(said(logHeadline(at, last('mixed')))).toBe('No decision is waiting');
     expect(said(logHeadline(at, []))).toBe('No decisions yet');
+  });
+});
+
+describe('the days ahead', () => {
+  const days = (rows: DecisionItem[]) => aheadOf(rows, TODAY)?.map((day) => [day.on, day.decisions.map((d) => d.id)]) ?? null;
+  const two = [row('hosting', { decideBy: '2027-03-15' }), row('review', { decideBy: '2027-03-24' })];
+
+  it('hold each day an answer is wanted on, once, with all that is wanted on it', () => {
+    expect(days([two[1]!, row('booking', { decideBy: '2027-03-15' }), two[0]!])).toEqual([
+      ['2027-03-15', ['booking', 'hosting']],
+      ['2027-03-24', ['review']],
+    ]);
+  });
+
+  it('leave out what is past its date, what has none and what is decided', () => {
+    expect(days([...two, row('late', { decideBy: '2027-03-07' }), row('undated', {}), row('made', { status: 'decided', decideBy: '2027-03-16' })])).toEqual([
+      ['2027-03-15', ['hosting']],
+      ['2027-03-24', ['review']],
+    ]);
+  });
+
+  it('are not drawn for one day alone, nor for days too far apart to read', () => {
+    expect(days([two[0]!])).toBeNull();
+    expect(days([...two, row('autumn', { decideBy: '2027-09-01' })])).toBeNull();
   });
 });
