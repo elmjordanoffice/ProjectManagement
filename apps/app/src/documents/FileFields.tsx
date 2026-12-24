@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, MAX_TAG_LENGTH, suggestTags, type ArchiveFileKind, type SettableLifecycle } from '@almodeer/domain';
 import { documentsPageWords, interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Choices, DayField, edge, Field, Lands, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
@@ -18,6 +19,8 @@ export interface KeptFields {
   kind: ArchiveFileKind;
   lifecycle: SettableLifecycle;
   title: string;
+  /** The name its file gave it, which nobody typed. */
+  named: string;
   datedOn: string;
   description: string;
   tags: string[];
@@ -27,11 +30,18 @@ export interface KeptFields {
   parties: string[];
 }
 
-export function useKeptFields(kind: ArchiveFileKind, known: Partial<KeptFields> = {}) {
-  const [of, set] = useState<KeptFields>({ kind, lifecycle: defaultLifecycle(kind), title: '', datedOn: '', description: '', tags: [], tag: '', roles: [], parties: [], ...known });
-  return { of, put: (some: Partial<KeptFields>) => set((was) => ({ ...was, ...some })) };
+/**
+ * What is said of a file that is about to be kept, a draft under what it is said of (`record`). The file itself is chosen again
+ * where the panel was closed. What was only chosen, such as its kind, is there again with the words and not without them.
+ */
+export function useKeptFields<More extends object = object>(record: string, kind: ArchiveFileKind, known: Partial<KeptFields> = {}, more?: More) {
+  const start = { kind, lifecycle: defaultLifecycle(kind), title: '', named: '', datedOn: '', description: '', tags: [], tag: '', roles: [], parties: [], ...known, ...more } as KeptFields & More;
+  const { written, set, letGo, back } = useForm<KeptFields & More>('file', record, start, {
+    holds: ({ title, named, datedOn, description, tags, tag, roles, parties }) => title.trim() !== named.trim() || [datedOn, description, tag].some((typed) => typed.trim() !== '') || [tags, roles, parties].some((all) => all.length > 0),
+  });
+  return { of: written, put: set, letGo, back };
 }
-export type KeptForm = ReturnType<typeof useKeptFields>;
+export type KeptForm = Pick<ReturnType<typeof useKeptFields>, 'of' | 'put'>;
 
 /** A name over what is chosen under it. */
 export function Named({ title, note, children }: { title: string; note?: string | undefined; children: ReactNode }) {

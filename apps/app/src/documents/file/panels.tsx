@@ -232,7 +232,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const tell = useTell();
   const land = useLanding();
   const refresh = useArchiveRefresh();
-  const form = useKeptFields(detailsOf(f).kind);
+  const form = useKeptFields(`${f.id} next`, detailsOf(f).kind);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [refused, setRefused] = useState<{ words: string; needsWords: boolean } | null>(null);
   const picture = !!file && /\.(png|jpe?g|heic)$/i.test(file.name);
@@ -248,7 +248,10 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const send = useMutation({
     mutationFn: async () => {
       const r = await uploadArchiveFile(f.projectId, file!, { lifecycle: form.of.lifecycle, tags: [], roles: [], parties: [], description: said, supersedes: f.id });
-      if (r.ok) return r.id;
+      if (r.ok) {
+        form.letGo();
+        return r.id;
+      }
       setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed' });
       // The page behind it then shows the newer version, and the way to it.
       if (r.error === 'already_replaced') await refresh();
@@ -282,6 +285,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         <Words as="note" tone="mute">
           {w.note}
         </Words>
+        <Brought of={form} />
         {file ? (
           <Chosen name={file.name} change={page.add.change} landing="chosen" onChange={choose} />
         ) : (

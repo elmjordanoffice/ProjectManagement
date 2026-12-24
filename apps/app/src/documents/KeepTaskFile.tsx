@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
 import { useArchiveRefresh } from '../archive/data';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Field, Go, NotSaved, Panel, useLook, useTell, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { KindField, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
@@ -18,7 +19,8 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
   const refresh = useArchiveRefresh();
   const named = file.item.fileName ?? file.name;
   const picture = /\.(png|jpe?g|heic)$/i.test(named);
-  const form = useKeptFields(picture ? 'photo' : 'deliverable', { title: named.replace(/\.[a-z0-9]{2,5}$/i, '') });
+  const name = named.replace(/\.[a-z0-9]{2,5}$/i, '');
+  const form = useKeptFields(`task ${file.id}`, picture ? 'photo' : 'deliverable', { title: name, named: name });
   const { of, put } = form;
   // A PDF can be a scan, which is found by what is said of it alone. Its bytes say so before it is kept.
   const pdf = /\.pdf$/i.test(named);
@@ -50,7 +52,7 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
             <Go
               waiting={keep.isPending}
               notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : waits ? m.archive.add.errors[waits] : null}
-              onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, description: said || null, tags: tagsOf(of), roles: of.roles })}
+              onPress={() => void keep.mutateAsync({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, description: said || null, tags: tagsOf(of), roles: of.roles }).then(form.letGo, () => undefined)}
             >
               {w.go}
             </Go>
@@ -62,6 +64,7 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
       }
     >
       <View style={{ gap: 24 }}>
+        <Brought of={form} />
         <Words as="note" tone="mute">
           {interpolate(w.note, { task: isolate(file.item.taskName ?? '') })}
         </Words>
