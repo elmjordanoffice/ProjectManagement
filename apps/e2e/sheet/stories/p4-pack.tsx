@@ -103,6 +103,8 @@ export default {
   /** A file changed since, and another is gone. */
   changed: page({ ...client, ...got(toAnswer, { items: toAnswer.items.map((i, n) => (n === 1 ? { ...i, state: 'changed' } : n === 4 ? { ...i, state: 'gone' } : i)) as Shared['items'] }) }),
   link: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': { url: '#' } }),
+  /** The day it asked for an answer by has passed. */
+  linkLate: link({ 'closurePack.openLink': { ...pack.link, today: '2027-04-02' } as typeof pack.link }),
   linkGone: link({ 'closurePack.openLink': { available: false, organisation: 'Sarab Systems' } }),
   loading: page({}),
   notShared: page({ ...client, 'closurePack.get': new Refused('notFound', 404) }),

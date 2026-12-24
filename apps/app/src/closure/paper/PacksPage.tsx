@@ -3,10 +3,11 @@
  * has made several: which waits, each with where it stands, and the parties that are owed one. Whoever isn't a manager finds
  * the packs that were sent to them.
  */
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, interpolate, isolateName, packTitle, pluralise, type Locale } from '@almodeer/i18n';
-import { Act, Band, Brief, Heading, LargeThing, Loading, NotLoaded, NotSaved, Row, Rows, useInFrame, useLook, Words } from '../../kit';
+import { Act, Band, Brief, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Row, Rows, useInFrame, useLook, Words } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { packLine } from '../ClosureCard';
@@ -37,7 +38,8 @@ function saidOf(locale: Locale, { packs, view }: Packs): string {
 }
 
 function Listed({ of }: { of: Packs }) {
-  const { locale } = useLook();
+  const { locale, layout } = useLook();
+  const phone = layout === 'phone';
   const words = closurePaperWords(locale);
   const w = words.all;
   const router = useRouter();
@@ -61,12 +63,21 @@ function Listed({ of }: { of: Packs }) {
           {of.packs.length ? (
             <Rows label={w.name}>
               {of.packs.map((p) => (
-                <Row key={p.id} name={packTitle(locale, { number: p.number, party: p.party })} note={packLine(locale, p)} end={<Words as="note">{words.states[p.state]}</Words>} open={{ href: packHref(p.id) }} caret />
+                <Row
+                  key={p.id}
+                  // The app's own words, so they are never cut.
+                  name={<Words weight="600">{packTitle(locale, { number: p.number, party: p.party })}</Words>}
+                  // A phone has no room for the state beside them: it leads what is said of the pack.
+                  note={phone ? <Lines of={[<Words key="state" as="note" weight="600">{words.states[p.state]}</Words>, packLine(locale, p)]} /> : packLine(locale, p)}
+                  end={phone ? undefined : <Words as="note">{words.states[p.state]}</Words>}
+                  open={{ href: packHref(p.id) }}
+                  caret
+                />
               ))}
             </Rows>
           ) : null}
           {owed.length ? (
-            <>
+            <View style={{ marginTop: of.packs.length ? 36 : 0 }}>
               <Heading>{w.owed}</Heading>
               <Rows label={w.owed}>
                 {owed.map((p) => (
@@ -81,7 +92,7 @@ function Listed({ of }: { of: Packs }) {
                   />
                 ))}
               </Rows>
-            </>
+            </View>
           ) : null}
           {prepare.error ? <NotSaved error={prepare.error} why={refused(prepare.error)} /> : null}
         </Band>

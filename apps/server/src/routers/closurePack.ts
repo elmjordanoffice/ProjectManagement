@@ -804,6 +804,7 @@ export const closurePackRouter = router({
       // On a clock pinned for development and tests, the days read as given on the pinned calendar.
       approvedOn: dayOnCalendar(row.approved_on, realToday, today),
       expiresOn: dayOnCalendar(row.expires_on, realToday, today),
+      today,
       sheet,
       covers: held.approver ? await handedCovers(ctx.db, { userId: held.approver, orgId: held.org_id }, held.project_id, sheet.items) : {},
       documents: languagesOf(row.language).map((l) => layoutPack(content, l, { outside: true, draft: false })),

@@ -78,7 +78,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
       aside={
         <View>
           <Words as="name" weight="600" heading={2}>
-            {interpolate(w.title, { date: date(shown.sheet.answerBy) })}
+            {interpolate(shown.sheet.answerBy < shown.today ? w.was : w.title, { date: date(shown.sheet.answerBy) })}
           </Words>
           <Words style={{ marginTop: 6 }}>{interpolate(w.how, { name: personName(locale, sender) })}</Words>
           <View style={{ marginTop: 16, gap: 10 }}>
