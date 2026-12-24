@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isolate } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
 import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
@@ -411,7 +410,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await main.getByRole('textbox', { name: 'Why?' }).fill('The hosting company needs the Client’s written approval before production data moves.');
   await anotherDay(main, 'Look back on it', '2027-04-15');
   await main.getByRole('button', { name: 'Record the decision', exact: true }).click();
-  await expect(main.getByText(/^Chosen on 10\sMarch$/)).toBeVisible();
+  await expect(main.getByText(/^Decided on 10\sMarch$/)).toBeVisible();
   await expect(main.getByText('The hosting company needs the Client’s written approval before production data moves.')).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Since then', exact: true })).toBeVisible();
   await expect(main.getByText(HOSTING_TASK, { exact: true })).toBeVisible();
@@ -452,7 +451,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await option(page, /^One report every two weeks\./).click();
   await main.getByRole('textbox', { name: 'Why?' }).fill('One report every two weeks serves the steering committee too, once Qamar agrees.');
   await main.getByRole('button', { name: 'Record the decision', exact: true }).click();
-  await expect(main.getByText(/^Chosen on 10\sMarch$/)).toBeVisible();
+  await expect(main.getByText(/^Decided on 10\sMarch$/)).toBeVisible();
   // Code fills in the resolution; the manager reads it and settles the issue.
   await main.getByRole('button', { name: 'Settle it with this decision', exact: true }).click();
   const settle = page.getByRole('dialog', { name: 'Settle the issue' });
@@ -498,7 +497,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(main.getByText('Write the new date first.')).toBeVisible();
   await chooseDay(main, 'The new date', '2027-05-14');
   await record.click();
-  await expect(main.getByText(/^Chosen on 10\sMarch$/)).toBeVisible();
+  await expect(main.getByText(/^Decided on 10\sMarch$/)).toBeVisible();
   await expect(main.getByText(/The new date is 14\sMay\./)).toBeVisible();
   await expect(main.getByText(/^Look back on it on 15\sMay$/)).toBeVisible();
   // Its owner reads it.

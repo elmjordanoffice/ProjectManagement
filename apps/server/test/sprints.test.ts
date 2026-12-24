@@ -92,12 +92,12 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     const sheet = await t.api('yousef').sprints.closeSheet.query({ projectId: t.wg.project });
     expect(sheet.sheet.canClose).toBe(false);
     const choices = Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, u.choice]));
-    await expect(t.api('yousef').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, choices })).rejects.toSatisfy(named('notEnded'));
+    await expect(t.api('yousef').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, next: sheet.next?.id ?? null, choices })).rejects.toSatisfy(named('notEnded'));
     t.day('2027-03-11');
     try {
-      await expect(t.api('lina').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, choices })).rejects.toSatisfy(refused);
-      await expect(t.api('omar').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, choices })).rejects.toSatisfy(refused);
-      await expect(t.api('yousef').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, choices: {} })).rejects.toSatisfy(named('choicesDontMatch'));
+      await expect(t.api('lina').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, next: sheet.next?.id ?? null, choices })).rejects.toSatisfy(refused);
+      await expect(t.api('omar').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, next: sheet.next?.id ?? null, choices })).rejects.toSatisfy(refused);
+      await expect(t.api('yousef').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, next: sheet.next?.id ?? null, choices: {} })).rejects.toSatisfy(named('choicesDontMatch'));
     } finally {
       t.day('2027-03-10');
     }
@@ -139,7 +139,7 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     // Yousef sends one item back to the backlog instead.
     const choices = Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, u.item.name === 'Show each branch’s opening hours' ? 'backlog' : u.choice]));
     expect(burndownTitle('en', sheet.burndown, sheet.sprint.endsOn)).toBe('9 points left on the sprint’s last day.');
-    await t.api('yousef').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, choices });
+    await t.api('yousef').sprints.close.mutate({ projectId: t.wg.project, sprintId: sheet.sprint.id, version: sheet.sprint.version, next: sheet.next?.id ?? null, choices });
 
     const after = await current('yousef');
     expect(after.sprint).toBeNull();
@@ -259,6 +259,12 @@ describe('releases (section 8)', () => {
     expect(delivered.acceptanceId).toBeTruthy();
     const page = await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 });
     expect(page.forecast.case).toBe('delivered');
+    // Its delivery is recorded on that milestone, so it stays with it: its name may still change.
+    const change = { projectId: t.wg.project, releaseId: r1.id, version: page.release.version, plannedOn: page.release.plannedOn };
+    await expect(t.api('hana').releases.update.mutate({ ...change, name: r1.name, milestoneId: null })).rejects.toSatisfy(named('alreadyDelivered'));
+    // Nor is anything added to it.
+    const other = (await t.owner.query('select id, version from plan_task where project_id = $1 and backlog_rank is not null and release_id is distinct from $2 limit 1', [t.wg.project, r1.id])).rows[0];
+    await expect(t.api('layla').backlog.setRelease.mutate({ projectId: t.wg.project, taskId: other.id, version: other.version, releaseId: r1.id })).rejects.toSatisfy(named('alreadyDelivered'));
     await expect(t.api('layla').releases.deliver.mutate({ projectId: t.wg.project, releaseId: r1.id, version: page.release.version, deliveredOn: '2027-03-10', reviewRuleId: null })).rejects.toSatisfy(named('alreadyDelivered'));
 
     // Step 3a's acceptance: the project manager asks Wadi Ghaim to answer in the app, and Reem accepts.

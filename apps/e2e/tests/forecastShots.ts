@@ -64,8 +64,8 @@ const backlogItems = async (request: APIRequestContext, id: string): Promise<Ite
 /** Closes a running sprint on its last day, each unfinished item going on to the next. */
 async function closeOnLastDay(request: APIRequestContext, id: string, s: Sprint): Promise<void> {
   await moveDay(request, s.endsOn);
-  const sheet = await trpc<{ unfinished: { item: { id: string } }[] }>(request, 'sprints.closeSheet', { projectId: id }, 'query');
-  await trpc(request, 'sprints.close', { projectId: id, sprintId: s.id, version: s.version, choices: Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, 'next'])) }, 'mutation');
+  const sheet = await trpc<{ unfinished: { item: { id: string } }[]; next: { id: string } | null }>(request, 'sprints.closeSheet', { projectId: id }, 'query');
+  await trpc(request, 'sprints.close', { projectId: id, sprintId: s.id, version: s.version, choices: Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, 'next'])), next: sheet.next?.id ?? null }, 'mutation');
 }
 
 /** Moves a story to the board's Done column on a day. */

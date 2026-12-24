@@ -738,7 +738,7 @@ describe('sprints and the board (sections 7 and 9)', () => {
   it('the team lead closes the sprint on or after its last day: each unfinished item goes on as chosen, and what was done is recorded', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const close = async (map: Record<string, string>, on = '2027-03-11') => q('select app.close_sprint($1, $2, $3, $4)', [S.s4, await version(q, 'sprint', S.s4), choices(map), on]);
+      const close = async (map: Record<string, string>, on = '2027-03-11') => q('select app.close_sprint($1, $2, $3, $4, $5)', [S.s4, await version(q, 'sprint', S.s4), choices(map), S.s5, on]);
       const all = { [I.branch]: 'next', [I.approve]: 'next', [I.hours]: 'backlog' };
       await expect(close(all, TODAY)).rejects.toThrow(/notEnded/);
       await expect(close({ [I.branch]: 'next' })).rejects.toThrow(/choicesDontMatch/);
@@ -765,8 +765,8 @@ describe('sprints and the board (sections 7 and 9)', () => {
       await q("select app.accept_item($1, 'returned', 'Still slow on the old phones.', '2027-03-10')", [I.ready]);
       await actAs(q, U.yousef.id);
       expect((await q('select sprint_id, status from plan_task where id = $1', [I.ready]))[0]).toEqual({ sprint_id: S.s4, status: 'in_progress' });
-      await q("select app.close_sprint($1, $2, $3, '2027-03-11')", [
-        S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'next', [I.hours]: 'next', [I.ready]: 'next' }),
+      await q("select app.close_sprint($1, $2, $3, $4, '2027-03-11')", [
+        S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'next', [I.hours]: 'next', [I.ready]: 'next' }), S.s5,
       ]);
       const recorded = (await q('select state, done_items, done_points from sprint where id = $1', [S.s4]))[0];
       // Reem Khatib returns the payment, done in Sprint 4, after the close: the review and the close sheet invite it.
@@ -819,8 +819,27 @@ describe('sprints and the board (sections 7 and 9)', () => {
       const q = guarded(raw);
       await q('delete from sprint where id = $1', [S.s5]);
       await expect(
-        q("select app.close_sprint($1, $2, $3, '2027-03-11')", [S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'backlog', [I.hours]: 'backlog' })]),
+        q("select app.close_sprint($1, $2, $3, null, '2027-03-11')", [S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'backlog', [I.hours]: 'backlog' })]),
       ).rejects.toThrow(/noNextSprint/);
+    });
+  });
+
+  it('unfinished items go to the sprint the person was shown and to no other: once it is cancelled, the close is refused and nothing moves', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const s6 = (await q("insert into sprint (id, org_id, project_id, starts_on, ends_on) values (app.uuidv7(), $1, $2, '2027-03-28', '2027-04-08') returning id", [DEMO.org, WG.project]))[0]!.id;
+      const close = async (next: unknown) =>
+        q("select app.close_sprint($1, $2, $3, $4, '2027-03-11')", [S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'backlog', [I.hours]: 'backlog' }), next]);
+      await actAs(q, U.layla.id);
+      await q("select app.cancel_sprint($1, $2, 'The branches are closed that fortnight.', '2027-03-10')", [S.s5, await version(q, 'sprint', S.s5)]);
+      await actAs(q, U.yousef.id);
+      await expect(close(S.s5)).rejects.toThrow(/version_conflict/);
+      // Nor is a sprint that is over, or running, somewhere for work to go next.
+      await expect(close(S.s3)).rejects.toThrow(/version_conflict/);
+      await expect(close(S.s4)).rejects.toThrow(/version_conflict/);
+      expect((await q('select sprint_id from plan_task where id = $1', [I.branch]))[0]!.sprint_id).toBe(S.s4);
+      await close(s6);
+      expect((await q('select sprint_id from plan_task where id = $1', [I.branch]))[0]!.sprint_id).toBe(s6);
     });
   });
 

@@ -16,8 +16,11 @@ export type Fault = 'notFound' | 'notAllowed' | 'unreachable' | 'ours' | 'unknow
 /** What browsers and phones say when a request got no answer at all. */
 const NO_ANSWER = /failed to fetch|load failed|networkerror|network request failed/i;
 
-/** The one word the server names a refusal with. A fault of ours comes as a sentence. */
+/** The one word the server names a refusal with. */
 const NAMED = /^[a-z][a-zA-Z]+$/;
+
+/** The word it gives a fault of its own (apps/server/src/trpc.ts). */
+const OURS = 'internal';
 
 /** The server's refusal of an address that names nothing, such as an id with a letter missing: a list of what did not fit. */
 const malformed = (message: string) => /^\s*\[\s*\{/.test(message);
@@ -31,7 +34,7 @@ export function faultOf(error: unknown): Fault {
   if (code === 'notAllowed' || code === 'notAMember' || code === 'FORBIDDEN') return 'notAllowed';
   if (!onlineManager.isOnline() || NO_ANSWER.test(message)) return 'unreachable';
   // A refusal the server names, such as `signInRequired`, is no fault of ours, and only the page knows its words.
-  if (!message || code === 'UNAUTHORIZED' || NAMED.test(message)) return 'unknown';
+  if (!message || code === 'UNAUTHORIZED' || (message !== OURS && NAMED.test(message))) return 'unknown';
   return 'ours';
 }
 

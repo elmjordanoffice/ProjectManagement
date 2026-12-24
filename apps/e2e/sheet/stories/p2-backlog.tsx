@@ -117,6 +117,7 @@ const stories: Stories = {
   releaseBare: of({ ...one, release: { ...one.release, name: LONG.slice(0, 80), milestone: null, plannedOn: null }, forecast: { ...one.forecast, case: 'too_early', scope: 0, done: 0, left: 0, leftWithBefore: 0, perSprint: null, likely: null, sprintsNeeded: null }, chart: { ...one.chart, points: [{ day: today, scope: 0, done: 0, today: true }], likely: null, due: null }, groups: [], left: { notDone: 0, waiting: 0 } }),
   releaseHow: of(one, { press: [its((w) => w.backlog.one.how)] }),
   releaseChange: of(one, { press: [its((w) => w.backlog.one.change)] }),
+  releaseDoneChange: of(delivered, { press: [its((w) => w.backlog.one.change)] }),
   deliver: of(one, { press: [['Mark Release 1 delivered', 'تسجيل تسليم الإصدار 1']] }),
   releaseLoading: release({ 'releases.get': undefined }, { params: { number: '1' } }),
   releaseFailed: release({ 'releases.get': new Refused('INTERNAL_SERVER_ERROR') }, { params: { number: '1' } }),

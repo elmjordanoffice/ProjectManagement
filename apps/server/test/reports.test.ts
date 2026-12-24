@@ -84,12 +84,14 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     // Kick-off is done on the day it was done, 21 January, not the 17 January it was planned for; an open one has its due date alone.
     expect(milestones.lines.map((x) => x.text)).toEqual([
       'Project kick-off: done on 21 January 2027.',
-      'Solution design accepted: due 7 March 2027 (Annex B, M2). Late.',
+      // It is three days past, which the manager reads beside the draft and the client is never told.
+      'Solution design accepted: due 7 March 2027 (Annex B, M2).',
       'Integration complete: due 30 April 2027 (Annex B, M3).',
     ]);
     // Neither the planned 25 April nor the expected 30 May is in what the client gets: what is laid out, what is stored and what its words read.
     const stored = JSON.stringify((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
-    for (const text of [JSON.stringify(page.laid), stored]) expect(text).not.toMatch(/25 April|30 May|2027-04-25|2027-05-30|expected|planned/i);
+    // Nor that anything of ours is late: not in words, and not as the mark a milestone's drawing takes.
+    for (const text of [JSON.stringify(page.laid), stored]) expect(text.replaceAll('"late":false', '')).not.toMatch(/25 April|30 May|2027-04-25|2027-05-30|expected|planned|\blate\b/i);
     expect(page.party).toBe('Qamar Health Cluster');
     // The manager reads beside the draft that it is now expected after its due date, in the interface's language, and that the client does not.
     expect(page.notes.blocks.find((n) => n.block === 'milestones')!.notes).toEqual([

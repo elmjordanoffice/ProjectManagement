@@ -279,6 +279,16 @@ export const backlogRouter = router({
       const f = await agileFacts(tx, input.projectId);
       requireSprints(f.works);
       forbidUnless(f.manages);
+      // What a release delivered is settled: nothing is added to it afterwards (docs/delivery-and-agile.md section 8.3).
+      if (input.releaseId) {
+        const into = (
+          await tx.execute<{ delivered: boolean }>(
+            sql`select delivered_on is not null as delivered from release where id = ${input.releaseId} and project_id = ${input.projectId} for share`,
+          )
+        ).rows[0];
+        if (!into) throw new TRPCError({ code: 'NOT_FOUND' });
+        if (into.delivered) throw new TRPCError({ code: 'BAD_REQUEST', message: 'alreadyDelivered' });
+      }
       const rows = (
         await tx.execute<{ version: number }>(
           sql`update plan_task set release_id = ${input.releaseId}::uuid, updated_at = now(), version = version + 1

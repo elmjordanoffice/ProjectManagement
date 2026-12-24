@@ -39,7 +39,7 @@ At least one provider is needed, or the server does not start. `docs/deploy.md` 
 | `MICROSOFT_TENANT_ID` | Whose Microsoft accounts: your organisation's tenant id, or `common` for any. | No | `common` |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Sign-in with any other provider that speaks OpenID Connect. The issuer is the address its discovery document names. | One provider is | No button for it. |
 | `OIDC_NAME` | What its button says: "Continue with …". | No | The issuer's host name. |
-| `ALMODEER_SIGN_UP` | Who may open a new account: `invited`, people with an open invitation and those the next setting names; or `anyone` whom a provider lets in. | No | `invited` |
+| `ALMODEER_SIGN_UP` | Who may open a new account: `invited`, people with an open invitation and those the next setting names; or `anyone` whom a provider lets in. Either way only on an address that the provider has confirmed. | No | `invited` |
 | `ALMODEER_SIGN_UP_EMAILS` | Email addresses, and whole domains such as `@example.com`, that may open an account without an invitation, separated by commas. | Yours, on a new copy | With nobody named and nobody there yet, the server says that nobody could open the first account, and does not start. |
 
 ## Uploaded files

@@ -267,7 +267,8 @@ export function flowReleaseForecasts(input: {
   const measured = weeks.filter((w) => w > 0).length >= FLOW.forecastMinWeeks;
   return releases.map((release, index): FlowReleaseForecast => {
     const own = input.items.filter((i) => i.releaseId === release.id);
-    const earlier = new Set(releases.slice(0, index).filter((r) => r.deliveredOn === null).map((r) => r.id));
+    // A release delivered with work still open leaves that work to be done: it counts here as before (E52).
+    const earlier = new Set(releases.slice(0, index).map((r) => r.id));
     const left = input.items.filter((i) => !i.done && (i.releaseId === release.id || (i.releaseId !== null && earlier.has(i.releaseId)))).length;
     const base: FlowReleaseForecast = {
       releaseId: release.id,

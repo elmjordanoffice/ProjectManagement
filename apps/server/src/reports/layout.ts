@@ -272,11 +272,11 @@ function dueText(locale: Locale, r: ContentRow, shown: Shown, options: { role?: 
 /** When a row's work is expected, each date with what it rests on; null when the report gives none, as a client's does not. */
 const expectedOf = (locale: Locale, r: ContentRow, shown: Shown): string | null => expectedText(locale, { restToPlan: shown.date(r.figures.expected), atPace: shown.date(r.figures.atPace) });
 
-/** A row delivered and waiting for its party (E168): the day, how late that was by the dates the row gives, and whom it waits for, which a client's own report leaves out, being theirs. Null for any other. */
-function deliveredLine(locale: Locale, r: ContentRow, shown: Shown, audience: ReportAudience): string | null {
+/** A row delivered and waiting for its party (E168): the day, how late that was by the dates the row gives, and whom it waits for. A client's own report leaves the last out, being theirs, and of work of ours how late it was. Null for any other. */
+function deliveredLine(locale: Locale, r: ContentRow, shown: Shown, audience: ReportAudience, side: 'we' | 'they'): string | null {
   const on = shown.date(r.figures.delivered);
   if (!on || !r.tags.includes('delivered')) return null;
-  const dates = [shown.date(r.figures.due ?? r.figures.contract), shown.date(r.figures.other)].filter((d): d is string => d !== null).sort();
+  const dates = audience === 'client' && side === 'we' ? [] : [shown.date(r.figures.due ?? r.figures.contract), shown.date(r.figures.other)].filter((d): d is string => d !== null).sort();
   const to = r.tags.includes('for_client') ? (audience === 'client' ? undefined : 'client') : r.tags.includes('for_party') ? 'party' : null;
   return `${deliveredText(locale, deliveredOf({ status: 'not_started', deliveredOn: on, deliveredTo: to, dates })!)}.`;
 }
@@ -305,7 +305,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
                 ? interpolate(l.expectedNoDue, { name: name(r), expected })
                 : interpolate(l.milestoneOpenNoDate, { name: name(r) });
         const later = !r.tags.includes('done') && due && expected ? interpolate(l.expectedOn, { expected }) : null;
-        return line(r, sentences(head, r.tags.includes('late') && l.late, deliveredLine(locale, r, shown, content.audience), later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
+        return line(r, sentences(head, r.tags.includes('late') && l.late, deliveredLine(locale, r, shown, content.audience, 'we'), later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
       });
     case 'milestones_expected':
       return block.rows.map((r) => {
@@ -323,7 +323,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
             interpolate(l.milestone, { name: alone(r) }),
             r.figures.baseline && interpolate(l.milestoneBaseline, { date: shown.text(r.figures.baseline) }),
             contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), r.source) }),
-            r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : (deliveredLine(locale, r, shown, content.audience) ?? l.milestoneNotDone),
+            r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : (deliveredLine(locale, r, shown, content.audience, 'we') ?? l.milestoneNotDone),
             expected && interpolate(l.expectedOn, { expected }),
             r.tags.includes('accepted') && l.accepted,
             r.tags.includes('deemed') && l.deemed,
@@ -367,7 +367,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
         const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
-        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience), r.tags.includes('late') && l.late, r.tags.includes('overdue') && l.overdue), null);
+        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('overdue') && l.overdue), null);
       });
     case 'deliveries':
       return block.rows.map((r) => {

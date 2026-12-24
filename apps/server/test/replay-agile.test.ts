@@ -36,7 +36,7 @@ describe('Wadi Ghaim refill app in sprints (item 6)', () => {
     const sheet = await t.api('yousef').sprints.closeSheet.query({ projectId: project() });
     const unfinished = (await t.owner.query("select id from plan_task where sprint_id = $1 and status <> 'done'", [sheet.sprint.id])).rows.map((r) => r.id as string);
     t.day(sheet.sprint.endsOn);
-    await t.api('yousef').sprints.close.mutate({ projectId: project(), sprintId: sheet.sprint.id, version: sheet.sprint.version, choices: Object.fromEntries(unfinished.map((id) => [id, 'next' as const])) });
+    await t.api('yousef').sprints.close.mutate({ projectId: project(), sprintId: sheet.sprint.id, version: sheet.sprint.version, next: sheet.next?.id ?? null, choices: Object.fromEntries(unfinished.map((id) => [id, 'next' as const])) });
   };
 
   it('with four sprints closed, says it is too early for Release 2\'s chances', async () => {

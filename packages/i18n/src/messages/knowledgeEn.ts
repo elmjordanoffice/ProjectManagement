@@ -41,7 +41,6 @@ export const knowledgeEn = {
     },
     from: 'From {project}',
     recorded: 'Recorded on {date}, in the management stage {stage}',
-    orgCopy: 'The organisation reads this lesson without the name of who wrote it, the people named in it, or its sources.',
   },
 
   costOrSaving: {
@@ -104,8 +103,6 @@ export const knowledgeEn = {
     answered: { useful: 'Marked useful', not_relevant: 'Not for this project', made_risk: 'Made a draft risk' },
     unanswered: 'Not answered yet',
     madeRisk: 'A draft risk was made from the lesson. Confirm it in Risks and issues.',
-    earlierLearned: 'Earlier projects learned: {title}',
-    fromLesson: 'From an earlier project’s lesson',
     openLesson: 'Open the lesson',
     openRisk: 'Open the risk',
     answerError: 'The answer could not be saved.',

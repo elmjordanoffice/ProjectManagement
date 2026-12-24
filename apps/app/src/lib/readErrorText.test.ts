@@ -17,7 +17,7 @@ describe('readErrorText', () => {
       notFound: refusal('NOT_FOUND', 'notFound'),
       notAllowed: refusal('FORBIDDEN', 'notAllowed'),
       unreachable: new TypeError('Failed to fetch'),
-      ours: refusal('INTERNAL_SERVER_ERROR', 'relation does not exist'),
+      ours: refusal('INTERNAL_SERVER_ERROR', 'internal'),
     };
     const said = Object.fromEntries(Object.entries(reasons).map(([k, e]) => [k, readErrorText(t, e)]));
     expect(new Set(Object.values(said).map((s) => `${s!.title} ${s!.body}`)).size).toBe(4);

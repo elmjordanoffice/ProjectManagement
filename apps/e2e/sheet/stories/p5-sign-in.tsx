@@ -67,8 +67,10 @@ const stories: Stories = {
   notInvited: page(OWN, { params: { error: 'not_invited' } }),
   notConfirmed: page(OWN, { params: { error: 'email_not_confirmed' } }),
   invited: page(LIVE, { params: { next: '/invite/01a2b000-0000-7000-8000-000000000001' } }),
-  /** For development: neither account is set up, and the people of the demo organisation stand folded. */
-  dev: page(DEV, { last: 'google' }),
+  /** The demo: no account is set up, so its people are the only way in and stand open. */
+  dev: page(DEV),
+  /** For development beside a work account: its people stand folded. */
+  folded: page({ ...LIVE, devSignIn: true, devUsers: PEOPLE }, { last: 'google' }),
   loading: page('slow'),
   down: page('down'),
 };

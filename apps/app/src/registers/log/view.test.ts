@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyFields, ENTRY_STATUSES_3B, type RegisterKind } from '@almodeer/domain';
 import type { OpenQuestion } from '../../matters/questions';
 import type { Entry, Link } from '../data';
-import { aheadOf, ANSWERS, dateOf, groupsOf, lacksWho, openCounts, openFirst, ownDate, reviewAfter, showFrom, sourcesOf, stoneOf, tasksOf, tiedEntries, told, type Log } from './view';
+import { aheadOf, ANSWERS, cameOf, dateOf, groupsOf, lacksWho, openCounts, openFirst, ownDate, reviewAfter, showFrom, sourcesOf, stoneOf, tasksOf, tiedEntries, told, type Log } from './view';
 
 const TODAY = '2027-03-10';
 const yousef = { id: 'yousef', name: 'Yousef Karim', onProject: true };
@@ -64,6 +64,11 @@ describe('one entry', () => {
     const question = { key: 'q', entries: [{ id: 'R2' }, { id: 'A3' }] } as unknown as OpenQuestion;
     expect(tiedEntries(slips, { ...log, links: [], questions: [question] }).map((e) => e.id)).toEqual(['A3']);
     expect(tasksOf(hosting, [...log.links, link('R1', 'env', true)])).toEqual([{ id: 'env', name: 'Task env' }]);
+  });
+
+  it('says which of two entries came of the other, from the side of each', () => {
+    const links = [{ ...link('R2', 'I1'), relation: 'became' }];
+    expect([cameOf({ id: 'R2' }, { id: 'I1' }, links), cameOf({ id: 'I1' }, { id: 'R2' }, links), cameOf({ id: 'R2' }, { id: 'I1' }, [link('R2', 'I1')])]).toEqual(['became', 'came', null]);
   });
 
   it('says a source once: not again where its question already stands as a way there', () => {

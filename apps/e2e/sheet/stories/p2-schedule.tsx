@@ -104,6 +104,7 @@ const stories: Stories = {
   deliveredTable: page({ over: { 'plan.get': given }, press: [TABLE] }),
   deliveredPhase: page({ over: { 'plan.get': given }, press: looked(PHASE) }),
   today: page({ press: looked(FROM_TODAY) }),
+  moves: page({ press: [...looked(FROM_TODAY), its((w) => w.foot.see)] }),
   table: page({ press: [TABLE] }),
   tableToday: page({ press: [TABLE, FROM_TODAY] }),
   phase: page({ press: looked(PHASE) }),

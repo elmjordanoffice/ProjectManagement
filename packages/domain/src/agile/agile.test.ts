@@ -221,11 +221,16 @@ describe('the release forecast', () => {
     expect(r1).toMatchObject({ unit: 'items', unestimated: 1, scope: 3, left: 2, perSprint: 3, sprintsNeeded: 1 });
   });
 
-  it('sets a delivered release apart, and leaves it out of the releases after it', () => {
+  it('sets a delivered release apart; what it left open is still counted by the releases after it, so delivering brings no date forward', () => {
     const delivered = releases.map((r) => (r.id === 'r1' ? { ...r, deliveredOn: '2027-03-01' } : r));
+    const before = releaseForecasts({ ...base, sprints: closed })[1]!;
     const [r1, r2] = releaseForecasts({ ...base, releases: delivered, sprints: closed });
     expect(r1!.case).toBe('delivered');
-    expect(r2).toMatchObject({ leftWithBefore: 33, sprintsNeeded: 3 });
+    expect(before.leftWithBefore).toBeGreaterThan(before.left);
+    expect(r2).toEqual(before);
+    // Once that work is done, or taken out of the release, only its own is left.
+    const finished = items.map((i) => (i.releaseId === 'r1' ? { ...i, done: true } : i));
+    expect(releaseForecasts({ ...base, releases: delivered, items: finished, sprints: closed })[1]).toMatchObject({ leftWithBefore: 33, sprintsNeeded: 3 });
   });
 
   it('places a likely date against the due date, and draws a bar for each release not delivered', () => {

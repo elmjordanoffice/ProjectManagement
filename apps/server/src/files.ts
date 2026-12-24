@@ -11,10 +11,18 @@ import { PlainError } from './plain';
 /** Something wrong with where files are kept. */
 export class StorageError extends PlainError {}
 
+/** No file is stored under the key. Only this says a file is gone: any other failure to read one says nothing of it, and passes. */
+export class FileGone extends Error {
+  constructor() {
+    super('No file is stored under this key');
+  }
+}
+
 export interface FileStore {
   put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }>;
+  /** A file's content. Throws FileGone when none is stored under the key. */
   get(key: string): Promise<Uint8Array>;
-  /** Whether a file is stored under a key. */
+  /** Whether a file is stored under a key. Throws when that can't be found out. */
   has(key: string): Promise<boolean>;
   /**
    * Removes a stored file; one already gone is not an error. With `untouchedSince`, only if it was not
@@ -118,13 +126,19 @@ export class LocalEncryptedStore implements ServerFileStore {
   }
 
   async get(key: string): Promise<Uint8Array> {
-    return this.sealer.open(key, await readFile(this.location(key)));
+    const data = await readFile(this.location(key)).catch((error: NodeJS.ErrnoException) => {
+      throw error.code === 'ENOENT' ? new FileGone() : error;
+    });
+    return this.sealer.open(key, data);
   }
 
   async has(key: string): Promise<boolean> {
     return stat(this.location(key)).then(
       () => true,
-      () => false,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      },
     );
   }
 

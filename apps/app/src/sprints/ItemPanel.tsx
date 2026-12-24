@@ -126,7 +126,7 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         {can.setRelease ? (
           <PickField
             label={w.item.release}
-            groups={[backlog.releases.map((r) => ({ id: r.id, words: releaseLabel(locale, r) })), [{ id: 'none', words: w.item.noRelease }]]}
+            groups={[backlog.releases.filter((r) => r.forecast.case !== 'delivered' || r.id === item.release?.id).map((r) => ({ id: r.id, words: releaseLabel(locale, r) })), [{ id: 'none', words: w.item.noRelease }]]}
             chosen={item.release?.id ?? 'none'}
             onChoose={(id) => quick.run(() => client.backlog.setRelease.mutate({ ...base, releaseId: id === 'none' ? null : id }), done)}
           />

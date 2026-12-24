@@ -1,6 +1,6 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, expectPage, heading, presetLook, signInAs } from './helpers';
+import { USERS, drawn, expectAccessible, expectPage, heading, presetLook, signInAs } from './helpers';
 import { openTask, unfold } from './plan-pages';
 
 /**
@@ -14,7 +14,7 @@ import { openTask, unfold } from './plan-pages';
  */
 test.describe.configure({ mode: 'serial' });
 
-const TOO_EARLY = 'Too early for chances: they need eight four-week stretches of work, and this project has 5.';
+const TOO_EARLY = drawn('Too early for chances: they need eight four-week stretches of work, and this project has 5.');
 
 async function open(browser: Browser, who: keyof typeof USERS, at: string, locale: 'en' | 'ar' = 'en') {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -42,7 +42,7 @@ test('F1: Project health works out step 3c\'s two dates and says it is too early
   await layla.getByRole('main').getByRole('button', { name: 'What both dates rest on' }).click();
   const method = layla.getByTestId('forecast-chances-method');
   await expect(method.getByRole('heading', { name: 'How the chances are worked out' })).toBeVisible();
-  await expect(method).toContainText('5 four-week stretches.');
+  await expect(method).toContainText(drawn('5 four-week stretches.'));
   // A pace in plain words, never a bare decimal.
   await expect(method).toContainText('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
   await expect(method).toContainText("The critical path's own pace since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.");
@@ -72,7 +72,7 @@ test('F1: the sponsor and a team member read the same line, and no outside view'
   await expect(how.getByText(TOO_EARLY, { exact: true })).toBeVisible();
   await expect(how).not.toContainText(/outside view|Too few finished projects/);
   await how.getByRole('button', { name: 'How the chances are worked out' }).click();
-  await expect(how.getByText('5 four-week stretches', { exact: true })).toBeVisible();
+  await expect(how.getByText(drawn('5 four-week stretches'), { exact: true })).toBeVisible();
   await omar.context().close();
   // A team member reads it on Report's forecast card.
   const yousef = await open(browser, 'yousef', '/report');

@@ -151,7 +151,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
           {lanes.map((of, i) => (
             <View key={of.option?.key ?? 'plan'} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair, paddingTop: i ? 14 : 0, paddingBottom: 6 }}>
               {of.option ? (
-                <Target to={{ href: page.hrefOf(of.option) as string, onPress: () => page.see(of.option!) }} aria-label={w.named(w.side.openNamed, of.name)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                <Target to={{ href: page.hrefOf(of.option) as string, onPress: () => page.see(of.option!) }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
                   <View style={{ flex: 1 }}>
                     <Words weight="500" record="longer">
                       {of.name}

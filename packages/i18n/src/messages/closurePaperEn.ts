@@ -282,6 +282,7 @@ export const closurePaperEn = {
     changed: 'It changed after the pack was approved. Ask {organisation} for it again.',
     gone: 'It is no longer kept. Ask {organisation} for it again.',
     unprintable: 'It couldn’t be printed just now. Try again later, or ask {organisation} for it.',
+    away: 'It can’t be fetched just now. Try again in a moment.',
     failed: 'It didn’t download. Try again.',
   },
   /** Every pack of the project, for one with several. */

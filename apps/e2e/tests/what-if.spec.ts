@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 import { formatDate } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { REVIEW_LONGER, WHAT_IF_NAMES } from '../fixtures/what-if';
-import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+import { confirmRegisters, DEMO, drawn, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 
 /**
  * Journey F4, What if (docs/ui/pages/workbench.md section 7; docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3),
@@ -32,7 +32,7 @@ const ids: Partial<Record<keyof typeof WHAT_IF_NAMES, string>> = {};
 /** "Go-live" as the page writes it, kept whole on its line, and set apart from the words round it. */
 const GO_LIVE = 'Go-\u2060?live';
 /** Words with their spaces as the page holds them, some of which never break. */
-const words = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('Go-live', `\u2068?${GO_LIVE}\u2069?`).replace(/ /g, '\\s'));
+const words = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/([Gg]o)-\u2060?live/g, '\u2068?$1-live\u2069?').replace(/-\u2060?/g, '-\u2060?').replace(/ /g, '\\s'));
 
 async function open(browser: Browser, who: keyof typeof USERS, at: string | null, viewport = { width: 1440, height: 900 }): Promise<Page> {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', hasTouch: viewport.width < 600 });
@@ -70,13 +70,14 @@ const act = (page: Page, name: string | RegExp) => page.getByRole('button', { na
 /** Tries a change of a kind from "Try a change". */
 async function tryOne(page: Page, kind: string) {
   await act(page, 'Try a change').click();
-  await panel(page, 'Try a change').getByRole('button', { name: new RegExp(`^${kind}`) }).click();
+  await panel(page, 'Try a change').getByRole('button', { name: words(kind) }).click();
   await expect(panel(page)).toHaveCount(0);
 }
 
-/** Presses a part of the sentence and chooses what it is from its list. */
-async function choose(page: Page, part: string, name: string | RegExp) {
+/** Presses a part of the sentence and chooses what it is from its list, looked for by its name where the list is long. */
+async function choose(page: Page, part: string, name: string | RegExp, find?: string) {
   await act(page, new RegExp(`^${part}: `)).click();
+  if (find) await panel(page).getByRole('searchbox', { name: 'Find a name' }).fill(find);
   await panel(page).getByRole('button', { name }).first().click();
   await expect(panel(page)).toHaveCount(0);
 }
@@ -124,7 +125,7 @@ async function keep(page: Page, name: keyof typeof WHAT_IF_NAMES) {
   await panel(page, 'Rename this change').getByRole('textbox', { name: 'Name' }).fill(WHAT_IF_NAMES[name]);
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: WHAT_IF_NAMES[name] })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: words(WHAT_IF_NAMES[name]) })).toBeVisible();
 }
 
 test('F4a: What if changes nothing until it is moved: the hosting approval seven weeks late', async ({ browser }) => {
@@ -146,8 +147,8 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   expect(await rested(page)).toMatch(words('Go-live stays on 26 September, 26 days late'));
   // Why it stays, as the plan works it out.
   await expect(main(page).getByText('One task moves, within the room it has before that date.')).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'If the rest goes to plan' })).toBeChecked();
-  await expect(main(page).getByText(/^24\sof\s\d+\scommitments\sland\safter\stheir\sdates/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'If the rest goes to plan', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(main(page).getByText(/^All\s24\scommitments\sland\safter\stheir\sdates/)).toBeVisible();
   // Every date the contract sets on open work, each with how far it lands from its day: the six that Health counts.
   const dates = page.getByRole('list', { name: 'Contract date' }).getByRole('listitem');
   await expect(dates).toHaveCount(6);
@@ -159,16 +160,17 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await expect(main(page).getByText('Not in the plan', { exact: true })).toBeVisible();
 
   // The forecast's chances stand with the forecast they are of: the project has five of the eight four-week stretches they need.
-  await page.getByRole('radio', { name: 'At the pace so far' }).click();
+  await page.getByRole('button', { name: 'At the pace so far', exact: true }).click();
   expect(await rested(page)).toMatch(words('Go-live stays on 8 December'));
-  await expect(main(page).getByText('Too early for chances: they need eight four-week stretches of work, and this project has 5.')).toBeVisible();
-  await page.getByRole('radio', { name: 'If the rest goes to plan' }).click();
+  await expect(main(page).getByText(drawn('Too early for chances: they need eight four-week stretches of work, and this project has 5.'))).toBeVisible();
+  await page.getByRole('button', { name: 'If the rest goes to plan', exact: true }).click();
 
   // Three of the five instalments have no milestone or no share of the fee to compare, so the page doesn't say that none moves.
   await act(page, 'See the money').click();
   const money = panel(page, 'Money');
   await expect(money.getByText('No payment that could be compared moves.')).toBeVisible();
-  await expect(money.getByText(/^3\sinstalments\scould\snot\sbe\scompared.*Signature.*Acceptance of the solution design document.*End of the warranty period/)).toBeVisible();
+  await expect(money).toContainText(words('3 instalments could not be compared'));
+  for (const name of ['Signature', 'Acceptance of the solution design document', 'End of the warranty period']) await expect(money).toContainText(words(name));
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
@@ -187,11 +189,11 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await act(page, /^How much is done: /).click();
   await page.getByRole('menuitemradio', { name: /^50%/ }).click();
   expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
-  await expect(main(page).getByText(/^21\sof\s\d+\scommitments\sland\safter\stheir\sdates.*was\s24/)).toBeVisible();
+  await expect(main(page).getByText(/^21\sof\s24\scommitments\sland\safter\stheir\sdates.*was\sall\s24/)).toBeVisible();
   await act(page, 'See the money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
   await expect(payments).toHaveCount(2);
-  await expect(payments.last()).toContainText(/Go-live \(Clause\s8\.2\): SAR\s1,440,000\.00/);
+  await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000.00'));
   await expect(payments.last()).toContainText(/Invoiced when .*live.* is done: 31\sAug\s2027 · due by 15\sOct\s2027/);
   await expect(payments.last()).toContainText(/Due 45\s(calendar\s)?days after the invoice arrives \(Clause\s8\.3\)\./);
   await page.keyboard.press('Escape');
@@ -225,7 +227,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
 test('F4c: moving work after go-live drafts a change request and moves nothing', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
   await tryOne(page, 'Move work after go-live');
-  await choose(page, 'Which task', /^Build secure messaging/);
+  await choose(page, 'Which task', /^Build secure messaging/, 'secure mess');
   await rested(page);
   await keep(page, 'messaging');
   await expect(main(page).getByText('Moving work after go-live changes the scope.', { exact: false })).toBeVisible();
@@ -243,7 +245,7 @@ test('F4c: moving work after go-live drafts a change request and moves nothing',
 test('F4d: up to three beside the plan as it is; a fourth refused', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
   await expect(page.getByText('4 changes kept')).toBeVisible();
-  await page.getByRole('radio', { name: 'Side by side' }).or(page.getByRole('button', { name: 'Side by side' })).first().click();
+  await page.getByRole('button', { name: 'Side by side' }).or(page.getByRole('link', { name: 'Side by side' })).first().click();
   await expect(page).toHaveURL(/\/plan\/what-if\/compare/);
   // The first three stand there, and the fourth is named, with the way to change which are shown.
   const names = Object.values(WHAT_IF_NAMES);
@@ -272,7 +274,7 @@ test('F4e: moving it into the Schedule as one change, undo, and the move refused
   // It is a record now, frozen as it was worked out: its change is read, with no handle and no part to press.
   await expect(page.getByRole('slider')).toHaveCount(0);
   await expect(act(page, /^How much is done: /)).toHaveCount(0);
-  await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is 50% done$/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is \u2068?50%\u2069? done$/ })).toBeVisible();
   await expect(main(page).getByText('As worked out when it was moved, on the plan as it was then.')).toBeVisible();
   // Its result is the one worked out when it was moved, not against the plan it changed.
   expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
@@ -330,7 +332,7 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   expect(at).toBe(REVIEW_LONGER.from);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
   // Still held: the answer has changed already, worked out on the phone.
-  await expect(answer(page)).not.toHaveText(words('Go-live stays on 26 September, 26 days late'));
+  await expect(answer(page)).not.toHaveText(words(drawn('Go-live stays on 26 September, 26 days late')));
   const live = await answerNow(page);
   await page.mouse.up();
   expect(await rested(page)).toBe(live);

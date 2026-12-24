@@ -195,17 +195,17 @@ describe('the files and the reports', () => {
     expect(await sheet('salma')).toContain('Delivered on 5 March 2027. Your answer is due by 18 March.');
   });
 
-  it('say it in the client’s report, which gives no day it is expected and never calls it late', async () => {
+  it('say it in the client’s report, which gives no day it is expected and says nothing of how late it was', async () => {
     await deliver(LATE);
     const layla = p.api('layla');
     const { id } = await layla.reports.create.mutate({ projectId: P, language: 'both', kind: 'client_progress', audience: 'client', milestoneTaskId: null });
     const page = await layla.reports.get.query({ projectId: P, id, locale: 'en' });
     const lines = page.laid!.map((laid) => laid.blocks.filter((b) => b.key === 'milestones' || b.key === 'we_owe').map((b) => b.lines.map((x) => x.text).find((x) => x.includes(NAME))));
     expect(lines[0]).toEqual([
-      'Solution design accepted: due 7 March 2027 (Annex B, M2). Delivered on 9 March 2027, 2 days after its date, waiting to be accepted.',
-      'Solution design accepted: due 7 March 2027 (Annex B, M2). Delivered on 9 March 2027, 2 days after its date, waiting to be accepted.',
+      'Solution design accepted: due 7 March 2027 (Annex B, M2). Delivered on 9 March 2027, waiting to be accepted.',
+      'Solution design accepted: due 7 March 2027 (Annex B, M2). Delivered on 9 March 2027, waiting to be accepted.',
     ]);
-    expect(lines[1]![0]).toContain('سُلِّم في 9 مارس 2027، بعد موعده بيومين، وهو بانتظار القبول.');
+    expect(lines[1]![0]).toContain('سُلِّم في 9 مارس 2027، وهو بانتظار القبول.');
     expect(JSON.stringify(page.notes)).not.toContain(NAME);
     await layla.reports.cancel.mutate({ id, version: page.version! });
   });

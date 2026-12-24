@@ -85,7 +85,8 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
   const say = useMemo(() => dayWords(locale, today), [locale, today]);
   const openTask = (taskId: string): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined) });
   const goTo = (href: string): Press => {
-    if (!elsewhere) return { onPress: () => router.push(href as Href), href };
+    // A link's own press waits for the page's code; a push beside it would leave without it.
+    if (!elsewhere) return { href };
     return {
       onPress: () => {
         setProject(project.id, { stay: true });

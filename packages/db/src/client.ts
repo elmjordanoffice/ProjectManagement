@@ -43,8 +43,45 @@ export function createPool(to: Connection, max = 10): pg.Pool {
   return pool;
 }
 
+/**
+ * Drizzle over a pool, with a transaction that always gives its connection back. Drizzle's own keeps it when
+ * the connection is lost while the transaction opens: after ten of those the pool has none left, and every
+ * request waits for ever. A connection goes back to be used again only when the transaction is known to have
+ * ended on it. Where opening or ending it failed, the pool drops it and opens another.
+ */
+function over<S extends Record<string, unknown>>(pool: pg.Pool, tables: S) {
+  const db = drizzle(pool, { schema: tables });
+  const each = new WeakMap<pg.PoolClient, NodePgDatabase<S>>();
+  db.transaction = async (fn, config) => {
+    const client = await pool.connect();
+    let own = each.get(client);
+    if (!own) each.set(client, (own = drizzle(client, { schema: tables })));
+    let refused: { by: unknown } | null = null;
+    let broken = true;
+    try {
+      const answer = await own.transaction(async (tx) => {
+        try {
+          return await fn(tx);
+        } catch (error) {
+          refused = { by: error };
+          throw error;
+        }
+      }, config);
+      broken = false;
+      return answer;
+    } catch (error) {
+      // What `fn` threw comes out as it is only once the transaction was rolled back.
+      broken = (refused as { by: unknown } | null)?.by !== error;
+      throw error;
+    } finally {
+      client.release(broken);
+    }
+  };
+  return db;
+}
+
 export function createDb(pool: pg.Pool): Db {
-  return drizzle(pool, { schema });
+  return over(pool, schema);
 }
 
 export interface RequestContext {
@@ -133,7 +170,7 @@ export function withReading<T>(db: Db, ctx: RequestContext, fn: (tx: Tx) => Prom
 
 /** A Drizzle instance over Better Auth's tables, for the sign-in service's own connection pool. */
 export function createAuthDb(pool: pg.Pool) {
-  return drizzle(pool, { schema: authSchema });
+  return over(pool, authSchema);
 }
 
 export { sql };
