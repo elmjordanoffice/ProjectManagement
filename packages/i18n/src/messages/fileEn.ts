@@ -1,0 +1,76 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/** The words of a file's own page (docs/ui/pages/paper.md section 7). Its state is said by `documentsPageEn.on`, as every list says it. */
+export const fileEn = {
+  download: 'Download',
+  lost: 'The file didn’t come. Try again.',
+  /** Beside its name. */
+  version: 'version {k} of {n}',
+  older: 'Version {k} of {n}, replaced {date}',
+  current: 'Open the current one',
+  /** Every page as it was stored, for someone who can't see it. */
+  page: '{name}, page {n} of {count}',
+  scanned: '{name}, page {n} of {count}. It is a scan.',
+  whole: 'Show the whole page',
+  /** A file of more than one page. */
+  all: plural({ one: 'Show the whole page', other: 'Show all {count} pages' }),
+  less: 'Show less of it',
+  shown: plural({ one: 'The first page of {count} is here. The rest is in the file.', other: 'The first {shown} pages of {count} are here. The rest is in the file.' }),
+  drawing: 'Its pages are being drawn. They show here in a moment.',
+  noPreview: 'It can’t be shown here. Download it to open it.',
+  formats: { pdf: 'PDF', word: 'Word file', excel: 'Excel file', powerpoint: 'PowerPoint file', picture: 'picture', other: 'file' },
+  who: {
+    title: 'Who can see it',
+    everyone: 'and everyone at {party}',
+    roles: { team: 'Team member', sponsor: 'Sponsor', observer: 'Observer' },
+    many: { team: 'Team members', sponsor: 'Sponsors', observer: 'Observers' },
+    people: plural({ one: '1 person', other: '{count} people' }),
+    nobody: 'Nobody has this role yet',
+    nobodyThere: 'Nobody from there uses the app yet',
+    managers: 'The project’s managers always can.',
+    only: 'Only the project’s managers can.',
+    change: 'Change who can see it',
+    lose: 'You and the other managers always see it. Anyone who loses it also loses it in search and in their own Documents.',
+    save: 'Save who can see it',
+    saved: 'Who can see it is changed',
+  },
+  what: {
+    title: 'What it is',
+    none: 'Nobody has said what it is yet.',
+    /** Its kind, the stage it belongs to and the date it carries, on one line. */
+    stage: '{stage} stage',
+    dated: 'dated {date}',
+    scan: 'A scan, so its words can’t be searched.',
+    picture: 'A picture, so there are no words in it to search.',
+    tagHelps: 'A tag makes it easier to find.',
+    tags: 'Tags',
+    addTag: 'Add a tag',
+    changeTags: 'Change the tags',
+    say: 'Say what it is',
+    words: 'Change the words',
+    saveWords: 'Save the words',
+    savedWords: 'The words are changed',
+    saveTags: 'Save the tags',
+    savedTags: 'The tags are changed',
+  },
+  used: { title: 'Where it is used', signed: 'The signed copy of {paper}', task: 'Kept from this task', notSent: 'Not sent yet', sent: 'Sent {date}, not answered yet', handed: 'Handed over {date}', returned: 'Returned {date}' },
+  came: {
+    title: 'How it came here',
+    added: 'Added by {name}',
+    addedNobody: 'Added',
+    marked: { received: 'Marked received by {name}', draft: 'Marked a draft by {name}', approved: 'Marked approved by {name}', sent: 'Marked sent by {name}', signed: 'Marked signed by {name}' },
+    replaced: 'Replaced by {name}',
+    is: 'Version {k}, {format}, {size}',
+    other: 'Version {k}',
+    since: 'added {date}',
+    others: 'Its other versions',
+    add: 'Add a new version',
+  },
+  menu: { alone: 'Open the page on its own', rename: 'Rename it or change its stage', state: 'Change its state' },
+  details: { title: 'Its name and its place', stage: 'The stage it belongs to', date: 'The date it carries', save: 'Save these', saved: '{name} is changed' },
+  state: { title: 'Its state', note: 'A file is replaced by adding its next version.', save: 'Save its state', saved: '{name} is marked {state}' },
+  next: { title: 'A new version', note: 'It keeps this file’s name, tags and readers. This one stays, marked as replaced.', go: 'Add this version', added: 'The new version is here' },
+  same: 'Nothing has changed',
+};

@@ -53,7 +53,11 @@ export interface PaperProps {
   above?: ReactNode | ((outlined: boolean) => ReactNode);
   below?: ReactNode;
   /** What the column of notes says of the whole document: giving it to someone, who has it, what was asked about it. Notes stand clear of it. With no column it stands over the sheet. */
-  aside?: ReactNode;
+  aside?: ReactNode | ((beside: boolean) => ReactNode);
+  /** With no column, `aside` stands under the sheet: what is known of a file comes after the file. */
+  after?: boolean;
+  /** The sheet is the pages of a file as they were stored, each with its own margins. */
+  stored?: boolean;
   /** Nothing else stands in the column, so it follows whoever reads down the sheet. */
   follows?: boolean;
   /** On a phone, what takes the tab bar's place: the one action, and Deputy. */
@@ -105,7 +109,7 @@ export function useSheet(): SheetPlace {
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
+export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, stored = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
   const { c, columns, dir, layout, lift, locale, scale } = useLook();
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -119,7 +123,8 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   const [covered, setCovered] = useState<Covered | null>(null);
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
-  const beside = !phone && (!alone || !!aside) && page.width >= WITH_NOTES;
+  const beside = !phone && (!alone || !!says) && page.width >= WITH_NOTES;
+  const aside = typeof says === 'function' ? says(beside) : says;
   /** Where the sheet starts in its column, under whatever stands over it. */
   const [from, setFrom] = useState(0);
   const outlined = !!outline && layout === 'desktop' && !large && page.width - (OUTLINE + 32) - (beside ? NOTES + 32 : 0) >= LEAST;
@@ -143,8 +148,8 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
     [],
   );
   const place = useMemo<SheetPlace>(
-    () => ({ words: sheet - inside * 2, inside, gap: beside ? gap : null, reader: locale, title: alone ? 1 : 2, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
-    [sheet, inside, beside, gap, locale, alone, put, drop, notes, covered, cover],
+    () => ({ words: sheet - (stored ? 0 : inside * 2), inside: stored ? 0 : inside, gap: beside ? gap : null, reader: locale, title: alone ? 1 : 2, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
+    [sheet, inside, stored, beside, gap, locale, alone, put, drop, notes, covered, cover],
   );
   const speaks = language ?? locale;
   const over = typeof above === 'function' ? above(outlined) : above;
@@ -152,7 +157,7 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   const line = alone ? (
     <View style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
   ) : phone ? (
-    <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} />
+    <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
   ) : (
     <Ground of="quiet" style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
       <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
@@ -190,16 +195,17 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
                 {/* Its notes stand over the column's own room, so whatever is under them takes no press. */}
                 <View style={{ width: sheet, zIndex: 1 }}>
                   {over ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{over}</View> : null}
-                  {aside && !beside ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
+                  {aside && !beside && !after ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
                   <Ground
-                    of="raised"
+                    of={stored ? 'quiet' : 'raised'}
                     onLayout={(e) => setFrom(e.nativeEvent.layout.y)}
                     role="article"
                     aria-label={label ?? name}
                     {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
                     style={[
-                      { direction: speaks === 'ar' ? 'rtl' : 'ltr', paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
-                      phone ? { borderTopWidth: over || aside || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
+                      { direction: speaks === 'ar' ? 'rtl' : 'ltr' },
+                      stored ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
+                      phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: lift },
                     ]}
                   >
                     <SheetContext.Provider value={place}>
@@ -207,6 +213,7 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
                     </SheetContext.Provider>
                   </Ground>
                   {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
+                  {aside && !beside && after ? <View style={{ paddingTop: phone ? 28 : 32, paddingHorizontal: phone ? inside : 0 }}>{aside}</View> : null}
                 </View>
                 {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{!aside ? null : follows ? <View style={web({ position: 'sticky', top: alone ? 24 : HEAD.height + 4 })}>{aside}</View> : <Head from={4 - from} put={put} drop={drop}>{aside}</Head>}</View> : null}
               </View>

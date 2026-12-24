@@ -16,3 +16,4 @@ export { Margin, useMargin } from './Margin';
 export { OnInk, Typed, type TypedAsk, type TypedProps } from './Typed';
 export { PaperMore } from './PaperMore';
 export { NoteCard } from './NoteCard';
+export { StoredPages, type StoredPage } from './StoredPages';

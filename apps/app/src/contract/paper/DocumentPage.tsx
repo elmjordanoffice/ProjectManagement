@@ -6,8 +6,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { contractPageWords, contractPaperWords, interpolate, isolate, isolateName, pluralise } from '@almodeer/i18n';
-import { FilePage } from '../../archive/FilePage';
+import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { FilePage } from '../../documents/file/FilePage';
+import { OnlyItsName } from '../../documents/file/OnlyItsName';
 import { Act, Acts, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
 import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
@@ -15,7 +16,7 @@ import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { errorCode, useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
-import { useDocuments, usePeople } from '../../screens/hooks';
+import { useDocuments } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
 import { MagnifyingGlassIcon } from '../../ui/icons';
@@ -42,8 +43,8 @@ export function DocumentPage({ documentId, passage, quote }: { documentId: strin
   const name = listed?.title ?? m.nav.documents;
   if (!d) return <NotHere name={name} document={document} />;
   // A file that is kept and not read has a page of its own: its preview, its versions and what is known of it.
-  if (d.purpose === 'archive' || d.status === 'stored') return <FilePage id={d.id} />;
-  if (d.access !== 'content') return <OnlyItsName document={d} />;
+  if (d.purpose === 'archive' || d.status === 'stored') return <FilePage id={d.id} name={name} />;
+  if (d.access !== 'content') return <Unshared document={d} />;
   return d.status === 'parsed' ? <Read key={d.id} document={d} passage={passage} quote={quote} /> : <NoWords document={d} />;
 }
 
@@ -67,24 +68,9 @@ function NotHere({ name, document }: { name: string; document: ReturnType<typeof
   return <Brief name={name} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
 }
 
-/** A file whose words this person may not read: what it is, and who decides that. */
-function OnlyItsName({ document }: { document: PaperDocument }) {
-  const { locale, m } = useLook();
-  const w = contractPaperWords(locale).notShared;
-  const back = useBack(document.kind);
-  const people = usePeople().data;
-  useInFrame({ name: document.title, back, wide: true, alone: true, quiet: true });
-  const manager = people?.parties.flatMap((p) => p.people).find((p) => p.projectRole === 'manager')?.name;
-  return (
-    <Paper name={document.title} state={m.documentKinds[document.kind]} back={back}>
-      <Words as="title" heading={2} balance={false}>
-        {w.title}
-      </Words>
-      <Words tone="mute" style={{ marginTop: 10 }}>
-        {manager ? interpolate(w.ask, { name: isolateName(locale, manager) }) : w.askAnyone}
-      </Words>
-    </Paper>
-  );
+function Unshared({ document }: { document: PaperDocument }) {
+  const { m } = useLook();
+  return <OnlyItsName name={document.title} state={m.documentKinds[document.kind]} back={useBack(document.kind)} />;
 }
 
 /** A file whose words aren't there: they are still being taken out of it, or can't be. */

@@ -20,6 +20,7 @@ export { budgetAmount, budgetDriverText, budgetSentence, codeOptionText, decisio
 export * from './reportingWords';
 export * from './reportPaperWords';
 export * from './closurePaperWords';
+export * from './filePageWords';
 export * from './reportsPageWords';
 export * from './sinceWords';
 export * from './sponsorWords';

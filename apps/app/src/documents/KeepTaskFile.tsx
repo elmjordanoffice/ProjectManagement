@@ -17,7 +17,7 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
   const refresh = useArchiveRefresh();
   const named = file.item.fileName ?? file.name;
   const picture = /\.(png|jpe?g|heic)$/i.test(named);
-  const form = useKeptFields(picture ? 'photo' : 'deliverable', named.replace(/\.[a-z0-9]{2,5}$/i, ''));
+  const form = useKeptFields(picture ? 'photo' : 'deliverable', { title: named.replace(/\.[a-z0-9]{2,5}$/i, '') });
   const { of, put } = form;
   // A PDF can be a scan, which is found by what is said of it alone. Its bytes say so before it is kept.
   const pdf = /\.pdf$/i.test(named);

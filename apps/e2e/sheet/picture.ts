@@ -72,7 +72,7 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     if (message.type() === 'error') wrong.push(message.text());
   });
   // The pictures a story's answers name are kept beside the answers.
-  await page.route(/^http:\/\/sheet\/pictures\/[\w-]+\.png$/, (route) => route.fulfill({ path: fileURLToPath(new URL(`./answers${new URL(route.request().url()).pathname}`, import.meta.url)) }));
+  await page.route(/^http:\/\/sheet\/pictures\/[\w-]+\.png$/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: fileURLToPath(new URL(`./answers${new URL(route.request().url()).pathname}`, import.meta.url)) }));
   await page.goto(sheet + toHash(shot, true));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 15_000 }).catch(() => wrong.push('its letters never came'));
   await page.waitForTimeout(shot.still ? 100 : 400);

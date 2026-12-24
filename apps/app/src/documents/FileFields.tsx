@@ -1,5 +1,5 @@
 /** What is said of a file that is only kept: what it is, its words, its date, its state, its tags, and who reads it. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, foldTag, MAX_DESCRIPTION, MAX_TAG_LENGTH, MAX_TAGS, suggestTags, type ArchiveFileKind, type SettableLifecycle } from '@almodeer/domain';
 import { documentsPageWords, interpolate } from '@almodeer/i18n';
@@ -24,14 +24,14 @@ export interface KeptFields {
   parties: string[];
 }
 
-export function useKeptFields(kind: ArchiveFileKind, title = '') {
-  const [of, set] = useState<KeptFields>({ kind, lifecycle: defaultLifecycle(kind), title, datedOn: '', description: '', tags: [], roles: [], parties: [] });
+export function useKeptFields(kind: ArchiveFileKind, known: Partial<KeptFields> = {}) {
+  const [of, set] = useState<KeptFields>({ kind, lifecycle: defaultLifecycle(kind), title: '', datedOn: '', description: '', tags: [], roles: [], parties: [], ...known });
   return { of, put: (some: Partial<KeptFields>) => set((was) => ({ ...was, ...some })) };
 }
 export type KeptForm = ReturnType<typeof useKeptFields>;
 
 /** A name over what is chosen under it. */
-export function Named({ title, note, children }: { title: string; note?: string | undefined; children: React.ReactNode }) {
+export function Named({ title, note, children }: { title: string; note?: string | undefined; children: ReactNode }) {
   return (
     <View>
       <Words as="name" heading={3}>
@@ -60,19 +60,26 @@ export function WordsField({ form: { of, put }, needed, error }: { form: KeptFor
   return <Field kind="lines" label={w.lines} {...(needed ? { help: w.linesHelp } : {})} error={error ?? null} value={of.description} onChange={(text) => put({ description: text.slice(0, MAX_DESCRIPTION) })} />;
 }
 
-export function StateFields({ form: { of, put } }: { form: KeptForm }) {
-  const { locale, m } = useLook();
-  const w = documentsPageWords(locale);
+export function StateFields({ form }: { form: KeptForm }) {
+  const { m } = useLook();
   return (
     <>
-      <DayField label={m.archive.add.date} value={of.datedOn} onChange={(datedOn) => put({ datedOn })} />
-      <View style={{ gap: 8 }}>
-        <Words as="note" weight="600">
-          {w.columns.state}
-        </Words>
-        <Choices label={w.columns.state} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: w.state[id] }))} chosen={of.lifecycle} onChoose={(lifecycle) => put({ lifecycle })} />
-      </View>
+      <DayField label={m.archive.add.date} value={form.of.datedOn} onChange={(datedOn) => form.put({ datedOn })} />
+      <StateChoice form={form} />
     </>
+  );
+}
+
+export function StateChoice({ form: { of, put } }: { form: KeptForm }) {
+  const { locale } = useLook();
+  const w = documentsPageWords(locale);
+  return (
+    <View style={{ gap: 8 }}>
+      <Words as="note" weight="600">
+        {w.columns.state}
+      </Words>
+      <Choices label={w.columns.state} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: w.state[id] }))} chosen={of.lifecycle} onChoose={(lifecycle) => put({ lifecycle })} />
+    </View>
   );
 }
 
@@ -92,15 +99,16 @@ export function ReaderFields({ form: { of, put }, parties }: { form: KeptForm; p
 }
 
 /** Things that can each be on, a line between them. `off`: no more can be chosen now. */
-export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id: string; words: string; record?: boolean; on: boolean; off?: boolean; /** Why it is off, or whose it is. */ note?: string | undefined }[]; onFlip: (id: string) => void }) {
+export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id: string; words: string; record?: boolean; /** Whose it is, where it is somebody: their face, 32 across. */ face?: ReactNode; on: boolean; off?: boolean; /** Why it is off, or whose it is. */ note?: string | undefined }[]; onFlip: (id: string) => void }) {
   const { c, scale } = useLook();
   const size = 22 * Math.min(scale, 1.3);
   return (
     <View role="group" aria-label={label}>
-      {of.map(({ id, words, record = false, on, off = false, note }, i) => (
+      {of.map(({ id, words, record = false, face, on, off = false, note }, i) => (
         <View key={id} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
           <Target to={{ onPress: () => (off ? undefined : onFlip(id)) }} role="checkbox" aria-checked={on} aria-disabled={off || undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
             <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
+            {face}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Words weight="500" record={record} tone={off ? 'mute' : 'ink'}>
                 {words}
