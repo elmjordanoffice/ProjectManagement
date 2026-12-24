@@ -132,7 +132,7 @@ describe('an item of the Library whose keeper was removed', () => {
       version: term.version,
       item: { kind: 'term', title: 'Handover', body: 'The day the client takes the app over, with its files.', fields: { english: 'Handover', arabic: 'التسليم' }, tags: [], reviewOn: null, links: [] },
     });
-    await expect(l.api('maha').knowledge.handOn.mutate({ id: term.id, version, keeperId: DEMO.users.hana.id })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await expect(l.api('maha').knowledge.handOn.mutate({ id: term.id, version, keeperId: DEMO.users.omar.id })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
     await l.api('maha').knowledge.handOn.mutate({ id: term.id, version, keeperId: DEMO.users.noura.id });
     expect(await find('noura', 'Handover')).toMatchObject({ keeper: { name: DEMO.users.noura.name }, keeperLeft: false, canEdit: true });
     expect((await l.api('yousef').knowledge.askKeeper.mutate({ id: term.id, on: true })).asked).toMatchObject({ byMe: true });
