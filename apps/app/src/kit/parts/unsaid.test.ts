@@ -15,7 +15,6 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ELSEWHERE: Record<string, string> = {
   'closure/paper/Given.tsx steps.stop': 'links/LinksPanel.tsx stop',
   'closure/paper/PackPage.tsx steps.approve': 'links/ApproveGo.tsx approve',
-  'contract/Setup.tsx confirm': 'contract/Setup.tsx useConfirm()',
   'living/outgoing/OutgoingPage.tsx approve': 'links/ApproveGo.tsx approve',
   'living/outgoing/OutgoingPage.tsx steps.reopen': 'living/outgoing/Given.tsx reopen',
   'plans/PlanPage.tsx changes.ask': 'plans/About.tsx ask',
