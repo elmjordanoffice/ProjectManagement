@@ -12,7 +12,7 @@ import { createPool } from '@almodeer/db';
 import { aiFromEnv, type FixtureSet } from '@almodeer/ai';
 import { createApp } from './app';
 import { checkUser, connectionFor, missingMigrations, reach } from './database';
-import { loadEnv, SettingError, signInWays, type Env } from './env';
+import { loadEnv, requireSignIn, SettingError, type Env } from './env';
 import { healthRoutes } from './health';
 import { log } from './logger';
 import { checkProvider } from './oidc';
@@ -28,19 +28,14 @@ const FINISH_MS = 20_000;
 /** What must be true before a real copy takes its first request, each said in plain words when it is not. */
 export async function checkBeforeServing(env: Env, source: Record<string, string | undefined> = process.env, waitMs?: number): Promise<void> {
   const serves = env.ALMODEER_WORKER !== 'only';
-  const ways = signInWays(env);
-  if (serves && !env.devSignIn && !ways.google && !ways.microsoft && !ways.oidc) {
-    throw new SettingError(
-      'Nobody could sign in: no sign-in provider is set. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET, or OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET for another provider. docs/deploy.md says how to get them.',
-    );
-  }
+  requireSignIn(env);
   if (serves) await checkProvider(env);
   const app = await reach('DATABASE_URL', env.DATABASE_URL, source, waitMs);
   try {
     await checkUser(app, 'DATABASE_URL', 'almodeer_app');
     const missing = await missingMigrations(app);
     if (missing.length > 0) {
-      throw new SettingError(`The database is not ready for this version of Almodeer: ${missing.length} of its changes are still to be made. Run the prepare command once (node dist/start.js prepare), then start the server again.`);
+      throw new SettingError(`The database is not ready for this version of Almodeer: ${missing.length} of its changes are still to be made. Run the prepare command once, as docs/deploy.md says, then start the server again.`);
     }
   } finally {
     await app.end();

@@ -14,7 +14,7 @@ import './node-env';
 import { chownSync, mkdirSync, readFileSync } from 'node:fs';
 import { migrationsFolder } from './database';
 import { COMMANDS, DeployError, prepareDatabase, startPlan, type Command } from './deploy';
-import { loadEnv } from './env';
+import { loadEnv, requireSignIn } from './env';
 import { copyFiles, diskStore, objectStore } from './fileStore';
 import { log } from './logger';
 import { orSayWhy } from './plain';
@@ -71,7 +71,10 @@ await orSayWhy(async () => {
   const plan = startPlan(process.env, command);
   if (command === 'worker') plan.serverEnv.ALMODEER_WORKER = 'only';
   // The server's own checks of its settings, such as its refusals in production, before the database is touched.
-  if (command !== 'prepare') loadEnv({ ...process.env, ...plan.serverEnv });
+  if (command !== 'prepare') {
+    const env = loadEnv({ ...process.env, ...plan.serverEnv });
+    if (command !== 'copy-files' && env.NODE_ENV === 'production') requireSignIn(env);
+  }
   if (plan.ownerUrl) await prepareDatabase({ ...plan, ownerUrl: plan.ownerUrl }, migrationsFolder);
   if (command === 'prepare') {
     log('info', 'start.prepared');

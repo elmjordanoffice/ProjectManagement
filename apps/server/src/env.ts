@@ -200,6 +200,15 @@ export const signInWays = (env: Env): SignInWays => ({
   oidc: env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET ? (env.OIDC_NAME ?? new URL(env.OIDC_ISSUER).hostname) : null,
 });
 
+/** Refuses a server that nobody could sign in to. The worker alone signs nobody in. */
+export function requireSignIn(env: Env): void {
+  const ways = signInWays(env);
+  if (env.ALMODEER_WORKER === 'only' || env.devSignIn || ways.google || ways.microsoft || ways.oidc) return;
+  throw new SettingError(
+    'Nobody could sign in: no sign-in provider is set. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET, or OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET for another provider. docs/deploy.md says how to get them.',
+  );
+}
+
 /** Whether ALMODEER_SIGN_UP_EMAILS names an address, by itself or by its whole domain. */
 export function isNamed(env: Pick<Env, 'ALMODEER_SIGN_UP_EMAILS'>, email: string): boolean {
   const address = email.toLowerCase();
