@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_REGISTER } from '@almodeer/domain';
-import { headlines, interpolate, kickoffHeld, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
+import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -317,7 +317,9 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
   const at = { locale, today };
   const held = kickoffHeld(at, of.started);
   const title = held ? w.record.title : w.title;
-  const note = held ? `${held}.` : of.charterApproved ? null : w.charter;
+  // Only Deputy writes them, so without it neither waits for the charter.
+  const off = !of.ai.available;
+  const note = held ? `${held}.` : off ? kickoffPageWords(locale).off : of.charterApproved ? null : w.charter;
   const drafts = held ? of.drafts.filter(begun) : of.drafts;
   const across = rows ? '100%' : Math.min(400, Math.floor((width - 32) / 2));
   return (
@@ -336,7 +338,7 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
               <FiledRow
                 cover={(on) => (cover ? <Cover of={cover} width={56} /> : <NoCover width={56} strong={on} />)}
                 name={d.kind === 'kickoff_outline' ? w.outline : w.email}
-                notes={[kickoffStands(at, { kind: d.kind, charterApproved: of.charterApproved, run: d.run?.status ?? null, written: !!d.draft, sentOn: d.draft?.sentOn ?? null, held: !!held })]}
+                notes={[kickoffStands(at, { kind: d.kind, charterApproved: of.charterApproved || off, run: d.run?.status ?? null, written: !!d.draft, sentOn: d.draft?.sentOn ?? null, held: !!held })]}
                 to={{ href: `${PAGE_HREF.plans}/kickoff${d.kind === 'client_email' ? '?draft=email' : ''}` }}
               />
             </View>
