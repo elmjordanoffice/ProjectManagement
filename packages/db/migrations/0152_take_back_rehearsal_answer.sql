@@ -105,6 +105,10 @@ begin
     update public.register_entry e set state = 'set_aside' where e.id = a.risk_id and e.state = 'draft';
   end if;
   delete from public.rehearsal_answer x where x.id = a.id;
+  -- Its row said who answered and when, so the audit log says that it was taken back.
+  insert into public.audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details)
+  values (app.uuidv7(), a.org_id, a.project_id, app.user_id(), 'rehearsal.take_back', 'rehearsal_answer', a.id,
+          jsonb_strip_nulls(jsonb_build_object('way', a.way_id, 'sign', a.sign_id, 'answer', a.answer, 'risk', a.risk_id)));
   if a.replaced is not null then
     -- A scenario removed since leaves the answer as it was given, as migration 0103 has it.
     if not exists (select 1 from public.scenario s where s.project_id = a.project_id and s.id = (a.replaced->>'scenario_id')::uuid) then

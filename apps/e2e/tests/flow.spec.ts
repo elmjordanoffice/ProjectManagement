@@ -1,7 +1,7 @@
 import { sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { DEMO_DAY, FLOW_ITEMS, FLOW_MOVES, JABAL_SAHR, makeJabalSahr, moveItem } from './jabal-sahr';
 import { spaced } from './agile-pages';
 import { onProject } from './new-projects';
@@ -62,7 +62,7 @@ test('F16: Layla converts Jabal Sahr to Continuous flow, and Run → Flow shows 
   await expect(page.getByText(/Step by step to Continuous flow/)).toBeVisible();
 
   await page.goto('/run/flow');
-  await expect(page.getByRole('radio', { name: 'Board', exact: true })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
   for (const name of ['Load the clinic list', 'Open booking to patients']) await expect(page.getByText(name).first()).toBeVisible();
   await expectAccessible(page);
 
@@ -114,7 +114,7 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
 
   await page.goto('/run/flow?view=age');
   const age = page.getByRole('main');
-  await expect(page.getByRole('list', { name: 'In progress, the longest first' }).getByRole('listitem').first()).toContainText(/\d\sworking days/);
+  await expect(page.getByRole('list', { name: 'In progress, the longest first' }).getByRole('listitem').first()).toContainText(/\d\sworking\sdays/);
   // Every item in progress, by item and never by person.
   for (const name of ['Load the clinic list', 'List the doctors', 'Book a slot', 'Cancel a slot']) await expect(page.getByRole('button', { name: new RegExp(name) }).first()).toBeVisible();
   await expect(age.getByText(USERS.layla.name)).toHaveCount(0);
@@ -135,9 +135,9 @@ test('Run → Flow on a phone, in Arabic and dark, and what the sponsor is offer
 
   // The sponsor reads the board and the charts, with no stand-up and no retrospective (section 3.4).
   const omar = await open(browser, 'omar', '/run/flow');
-  const views = omar.getByRole('radiogroup', { name: 'How to see it' });
-  await expect(views.getByRole('radio', { name: 'Over time', exact: true })).toBeVisible();
-  await expect(views.getByRole('radio', { name: 'Stand-up' })).toHaveCount(0);
+  const views = omar.getByRole('group', { name: 'How to see it' });
+  await expect(views.getByRole('button', { name: 'Over time', exact: true })).toBeVisible();
+  await expect(views.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
   const more = omar.getByRole('main').getByRole('button', { name: 'More', exact: true });
   if (await more.count()) await more.click();
   await expect(omar.getByText('Retrospectives', { exact: true })).toHaveCount(0);

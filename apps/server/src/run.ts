@@ -16,6 +16,7 @@ import { loadEnv, requireSignIn, SettingError, type Env } from './env';
 import { healthRoutes } from './health';
 import { log } from './logger';
 import { checkProvider } from './oidc';
+import { endOn } from './plain';
 
 /** The connections of one server. PostgreSQL holds about a hundred in all by default, so a second server and a worker fit beside it. */
 const POOL = { app: 10, auth: 5 };
@@ -57,6 +58,7 @@ export async function checkBeforeServing(env: Env, source: Record<string, string
 }
 
 export async function run(): Promise<void> {
+  process.on('uncaughtException', (error) => endOn('server.crashed', error));
   const env = loadEnv();
   // Development and test servers may start before their database is made, as the end-to-end tests' does.
   if (env.NODE_ENV === 'production') await checkBeforeServing(env);

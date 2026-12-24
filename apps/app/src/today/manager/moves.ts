@@ -1,5 +1,6 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { MovingWorkListProps, MovingWorkProps } from '../../drawings';
+import { movedIn } from '../../plan/moveGroups';
 import { faceOf, sideOf } from '../faces';
 import type { PathFrom } from '../chain';
 
@@ -30,10 +31,9 @@ export function movesOf(preview: MovePreview, { list, me, open }: PathFrom): Mov
       open: open(t.taskId),
     };
   };
-  const past = (t: MovePreview['moved'][number]) => t.startBefore < today || t.finishBefore < today;
-  const byStart = (a: { planned: readonly [string, string] }, b: { planned: readonly [string, string] }) => a.planned[0].localeCompare(b.planned[0]) || a.planned[1].localeCompare(b.planned[1]);
-  const rows = moved.filter(past).map(rowOf).sort(byStart);
-  const following = moved.filter((t) => !past(t)).map(rowOf);
+  const { before, following: after } = movedIn(preview);
+  const rows = before.map(rowOf);
+  const following = after.map(rowOf);
   // What is begun and unfinished moves by what is left of it, so its bar starts today and not where the work did.
   const remaining = (row: (typeof rows)[number]) => (row.moves[0] < today ? { ...row, moves: [today, row.moves[1]] as const } : row);
   const key = keyDate ? list.commitments.find((c) => c.name === keyDate.name && c.dueSource === 'deadline') : undefined;

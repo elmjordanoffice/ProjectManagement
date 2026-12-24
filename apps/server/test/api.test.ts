@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import { uuidv7 } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
@@ -309,13 +310,12 @@ describe('inviting a guest, end to end', () => {
     const { id: invitationId } = await client(await signIn(DEMO.users.layla.email)).invitations.create.mutate({
       email: address, orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient,
     });
-    // Created through the sign-in service, so the same hooks run as for a real sign-in: here a
-    // Microsoft sign-in whose email claim the directory never confirmed.
+    // No sign-in opens an account like this one now (sign-in.test.ts). One opened before that held is kept
+    // here as it was then: from a Microsoft directory that never confirmed the address.
     const auth = await createAuth(loadEnv(baseEnv), pools.auth).$context;
-    const user = await auth.internalAdapter.createUser(
-      { email: address, name: 'Claimed', emailVerified: false },
-      { method: 'oauth', oauth: { providerId: 'microsoft' } },
-    );
+    const user = { id: uuidv7() };
+    await pools.auth.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, false)', [user.id, 'Claimed', address]);
+    await pools.auth.query('select app.register_app_user($1, $2, $3, false)', [user.id, address, 'Claimed']);
     try {
       const api = client(await signIn(address), null);
       const unconfirmed = await api.me.get.query();

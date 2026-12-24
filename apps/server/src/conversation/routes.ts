@@ -17,7 +17,7 @@ import { pinDay } from '../archive/routes';
 import type { Env } from '../env';
 import type { FileStore } from '../files';
 import { holdOpen, type PlanEvents } from '../live';
-import { log } from '../logger';
+import { fault, log } from '../logger';
 import { verifyLink } from '../transfer/links';
 import { fromDatabase } from '../trpc';
 import { conversationPaths } from './paths';
@@ -50,7 +50,7 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
   const allowedOrigins = new Set([env.APP_ORIGIN, env.BETTER_AUTH_URL]);
 
   routes.onError((error, c) => {
-    log('error', 'conversation.error', { error: error.name });
+    log('error', 'conversation.error', fault(error));
     return refuse(c, 500, 'internal');
   });
 

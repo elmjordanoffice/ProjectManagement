@@ -10,7 +10,8 @@ import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { Drawn } from './Points';
 
-type Forecast = ReleaseForecast & Partial<Pick<FlowReleaseForecast, 'flow'>>;
+/** A release's forecast, by its sprints or, where work flows, by its weeks. */
+export type Forecast = ReleaseForecast & Partial<Pick<FlowReleaseForecast, 'flow'>>;
 
 /** The last days of the sprints, or the weeks, that the likely date was reached by. */
 export function daysAhead(forecast: Forecast, chart: Pick<BurnupInput, 'sprints'>, today: string): string[] {

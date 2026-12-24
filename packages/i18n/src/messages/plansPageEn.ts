@@ -17,8 +17,13 @@ export const plansPageEn = {
     approveAnyone: 'Every point on {plan} is settled. The project manager approves it.',
     write: plural({ one: 'Deputy writes them from the one fact you confirmed. You change what you like and approve each one.', other: 'Deputy writes them from the {count} facts you confirmed. You change what you like and approve each one.' }),
     writeAlone: 'They start from the facts you confirmed, and you write the rest: Deputy isn’t set up here.',
-    wait: 'They are written from the contract’s facts, and none is confirmed yet.',
-    waitFile: 'They are written from the contract, and it isn’t here yet.',
+    /** With no fact confirmed there is nothing to write them from: what comes before that. */
+    first: {
+      contract: 'They are written from the contract, and it isn’t here yet.',
+      check: 'They are written from the contract’s facts, and none is confirmed yet.',
+      dates: 'They are written from the contract’s facts. Deputy isn’t set up here, so you confirm the contract’s own dates yourself.',
+      nothing: 'They are written from the contract’s facts. Deputy isn’t set up here to read them, and the contract has no date left to confirm by hand.',
+    },
     writing: 'Deputy is writing {plan}. You can leave this page.',
     writingMany: plural({ one: 'Deputy is writing one plan. You can leave this page.', other: 'Deputy is writing {count} plans. You can leave this page.' }),
     reading: 'Deputy is checking {plan} against the contract. You can leave this page.',
@@ -38,8 +43,7 @@ export const plansPageEn = {
     writeAlone: 'Start them from the contract',
     /** Beside the orange action, while some aren't written. */
     rest: plural({ one: 'Write the other one', other: 'Write the other {count}' }),
-    facts: 'Check what was read',
-    contract: 'Add the contract',
+    first: { contract: 'Add the contract', check: 'Check what was read', dates: 'Go to the contract’s dates' },
   },
   /** Under a plan's name, what it waits for. */
   needs: {
