@@ -171,7 +171,7 @@ export const scheduleEn = {
     saved: '{name} starts {date}',
   },
   phone: { due: 'due', planned: 'planned', starts: 'starts', ends: 'ends', late: 'Late', toStart: 'Should have started', progress: 'In progress', doneCount: p('{count} done', '{count} done'), nobody: 'No one yet' },
-  sprints: { backlog: 'Open the backlog', lane: 'Sprints', out: p('{count} not in a sprint', '{count} not in a sprint'), said: '{name}, {from} to {to}, {state}', states: { planned: 'planned', active: 'running', closed: 'closed' } },
+  sprints: { backlog: 'Open the backlog', lane: 'Sprints', out: p('{count} not in a sprint', '{count} not in a sprint'), said: '{name}, {from} to {to}, {state}', lasts: '{from} to {to}, {state}', states: { planned: 'planned', active: 'running', closed: 'closed' } },
   conflict: {
     link: 'starts before its links allow',
     cycle: 'waits for itself in a loop',

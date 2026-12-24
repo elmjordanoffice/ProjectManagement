@@ -301,6 +301,37 @@ const meantime: Check[] = [
   },
 ];
 
+/** Types a day in a ruler, and watches the button after it from the moment the field has gone. */
+async function typedDayStays(page: Page, ruler: Locator): Promise<string | null> {
+  await ruler.getByRole('button', { name: /Type a date|كتابة موعد/ }).click();
+  await ruler.getByRole('textbox').fill('2027-03-30');
+  await page.waitForTimeout(700);
+  const watched = await ruler.evaluateHandle((group) => {
+    const seen: { words: string; at: number; whole: boolean }[] = [];
+    const look = () => {
+      if (!group.querySelector('input:not([inert] *)')) {
+        const button = [...document.querySelectorAll('button')].find((one) => group.compareDocumentPosition(one) === Node.DOCUMENT_POSITION_FOLLOWING && !one.closest('[inert]'));
+        if (button) {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          seen.push({ words: button.innerText, at: Math.round(y), whole: [y + 2, y + height - 2].every((edge) => button.contains(document.elementFromPoint(x + width / 2, edge))) });
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(900);
+  const seen = await watched.jsonValue();
+  const [came] = seen;
+  if (!came) return 'the typed day isn’t taken';
+  if (!/30/.test(came.words) && !/٣٠/.test(came.words)) return `the button after the ruler says “${came.words}”, not the typed day`;
+  if (!came.whole) return `“${came.words}” comes under something, at ${came.at}`;
+  const moved = seen.find(({ at }) => Math.abs(at - came.at) > 1);
+  return moved ? `“${came.words}” came at ${came.at} and went to ${moved.at}` : null;
+}
+
 const checks: Check[] = [
   ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
   {
@@ -679,6 +710,18 @@ const checks: Check[] = [
       }
       return asWritten(await list.innerText()) === before ? null : `the list holds: ${asWritten(await list.innerText())}`;
     },
+  },
+  {
+    name: 'a date typed in a task’s panel: what can be saved comes whole in sight and stays where it came, so a press on it isn’t lost',
+    story: 'p2-task/start',
+    width: 1440,
+    run: (page, lang) => typedDayStays(page, page.getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true })),
+  },
+  {
+    name: 'a date typed on a phone, for the task that waits for one: the button that gives it stays where it is once the field has gone',
+    story: 'p2-tasks/mine',
+    width: 390,
+    run: (page) => typedDayStays(page, page.getByRole('group').filter({ has: page.getByRole('slider') }).last()),
   },
   {
     name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
@@ -1071,6 +1114,24 @@ const checks: Check[] = [
       if (await went()) return 'the Escape that let the rows go went on to the frame';
       await page.keyboard.press('Escape');
       return (await went()) ? null : 'the next Escape never reached the frame';
+    },
+  },
+  {
+    name: 'schedule: where the sprints come out too narrow to press, the lane’s name opens the list of them, and none is left to the narrow marks',
+    story: 'p2-schedule/sprints',
+    width: 820,
+    run: async (page, lang) => {
+      const lane = pick(lang, 'Sprints', 'الدورات');
+      const drawn = page.locator(`[role=list][aria-label="${lane}"]`);
+      const marks = await drawn.locator('a').evaluateAll((all) => all.map((mark) => ({ to: mark.getAttribute('href'), tab: (mark as HTMLElement).tabIndex })));
+      if (!marks.length) return 'the lane draws no sprint';
+      if ((await drawn.getAttribute('aria-hidden')) !== 'true' || marks.some(({ tab }) => tab >= 0)) return 'the narrow marks are still there for the keys';
+      await page.getByRole('button', { name: lane, exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const ways = await page.getByRole('menuitem').evaluateAll((all) => all.map((way) => ({ to: way.getAttribute('href'), says: (way as HTMLElement).innerText.replace(/\s+/g, ' ').trim() })));
+      if (ways.map(({ to }) => to).join() !== marks.map(({ to }) => to).join()) return `the list leads to ${ways.map(({ to }) => to).join()}, the marks to ${marks.map(({ to }) => to).join()}`;
+      const bare = ways.find(({ says }) => !(lang === 'ar' ? /جارية|مخططة|مغلقة/ : /running|planned|closed/).test(says));
+      return bare ? `“${bare.says}” doesn’t say how it stands` : null;
     },
   },
   {

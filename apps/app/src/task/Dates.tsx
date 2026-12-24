@@ -16,7 +16,7 @@ import { datesOf, useFinish } from '../plan/finish';
 import { durationToFinish, parseDuration } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
 import { MinusIcon, PlusIcon } from '../ui/icons';
-import { Fact, Fold, Said } from './parts';
+import { Comes, Fact, Fold, Said } from './parts';
 import { useTaskPage } from './useTask';
 
 type Rule = PlanTask['constraint']['type'];
@@ -111,13 +111,15 @@ function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
   return (
     <>
       <Day label={task.milestone ? w.dates.on : w.dates.start} value={on} onChange={setOn} />
-      {effect ? <Effect>{effect.words}</Effect> : null}
       {effect ? (
-        <Acts>
-          <Second waiting={busy} onPress={() => void save({ start: on }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
-            {w.fill(w.dates.saveDay, { date: w.long(on) })}
-          </Second>
-        </Acts>
+        <Comes>
+          <Effect>{effect.words}</Effect>
+          <Acts>
+            <Second waiting={busy} onPress={() => void save({ start: on }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
+              {w.fill(w.dates.saveDay, { date: w.long(on) })}
+            </Second>
+          </Acts>
+        </Comes>
       ) : null}
     </>
   );
@@ -139,13 +141,15 @@ function FinishEdit({ onDone, at }: { onDone: () => void; at: string }) {
           {w.dates.beforeStart}
         </Words>
       ) : null}
-      {effect ? <Effect>{`${w.count(w.dates.days, duration!)}. ${effect.words}`}</Effect> : null}
       {effect ? (
-        <Acts>
-          <Second waiting={busy} onPress={() => void save({ duration: duration! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
-            {w.fill(w.dates.saveDay, { date: w.long(on) })}
-          </Second>
-        </Acts>
+        <Comes>
+          <Effect>{`${w.count(w.dates.days, duration!)}. ${effect.words}`}</Effect>
+          <Acts>
+            <Second waiting={busy} onPress={() => void save({ duration: duration! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
+              {w.fill(w.dates.saveDay, { date: w.long(on) })}
+            </Second>
+          </Acts>
+        </Comes>
       ) : null}
     </>
   );

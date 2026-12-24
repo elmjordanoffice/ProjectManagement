@@ -23,6 +23,8 @@ import { typedDay } from './typed';
 /** How far a finger or a pointer goes before a press is a pull. */
 const PULL = 4;
 const WEEK = 7;
+/** Typing a date takes the place of the button that asks for it and gives it back: what stands under them, a Save that has just come, stays where it is. */
+const LINE = { marginTop: 8, minHeight: 48 } as const;
 
 /**
  * Gives a date: by pulling the days under one mark, by pressing a day, with the arrow keys, with the two buttons at its
@@ -109,6 +111,20 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
     if (isWeb) (slider.current as unknown as HTMLElement | null)?.focus({ preventScroll: true });
     else if (slider.current) AccessibilityInfo.sendAccessibilityEvent(slider.current, 'focus');
   };
+
+  const typed = (
+    <Typed
+      label={label}
+      today={today}
+      first={isoOfDay(bounds.first)}
+      last={last}
+      onGive={(day) => {
+        give(dayNumber(day));
+        setTyping(false);
+        land();
+      }}
+    />
+  );
 
   return (
     // The buttons say how far they move, and the group says which date.
@@ -199,21 +215,14 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
           />
         </View>
       </View>
-      <Unfolds open={typing}>
-        <Typed
-          label={label}
-          today={today}
-          first={isoOfDay(bounds.first)}
-          last={last}
-          onGive={(day) => {
-            give(dayNumber(day));
-            setTyping(false);
-            land();
-          }}
-        />
-      </Unfolds>
-      {typing || centred ? null : (
-        <View style={{ marginTop: 4 }}>
+      {centred ? (
+        <Unfolds open={typing} shutsAtOnce>
+          {typed}
+        </Unfolds>
+      ) : typing ? (
+        typed
+      ) : (
+        <View style={{ ...LINE, justifyContent: 'center' }}>
           <Acts>
             {given !== null && onClear ? (
               <Act
@@ -249,7 +258,7 @@ function Typed({ label, today, first, last, onGive }: { label: string; today: st
     else onGive(day);
   };
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 4, marginTop: 10 }}>
+    <View style={{ ...LINE, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 4 }}>
       <View style={{ flexGrow: 1, flexBasis: 180 * scale, maxWidth: 280 * scale }}>
         <Field
           label={label}

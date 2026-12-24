@@ -61,6 +61,16 @@ describe('a release on its way', () => {
     }
   });
 
+  it('names the last step wherever the names don’t all fit, and the first only while the two keep apart', () => {
+    const large: WorkRoom = { ...room(280), scale: 2, small: 36, sizeOf: (key) => (key.startsWith('day:') ? { width: 98, height: 36 } : undefined) };
+    const delivered: RiseData = { ...data, ahead: [], today: null };
+    const at = (of: WorkRoom) => layRise(of, delivered, 240).places.filter(({ key }) => key.startsWith('day:'));
+    expect(at(large).map(({ key }) => key)).toEqual(['day:3']);
+    const wide = at({ ...large, width: 400 });
+    expect(wide.map(({ key }) => key)).toEqual(['day:0', 'day:3']);
+    expect(wide[1]!.s - wide[0]!.s).toBeGreaterThanOrEqual(98 + 8);
+  });
+
   it('never writes the likely day over today’s line or its milestone’s', () => {
     for (const width of [330, 480, 620, 900]) {
       const { places, unsaid } = layRise(room(width), data, 240);
