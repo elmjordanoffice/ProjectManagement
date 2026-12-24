@@ -3,7 +3,8 @@
  * what a real one checks: the client, its secret, the address it returns to and the code's proof (PKCE).
  */
 import { createHash, generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
+import { createServer, type RequestListener, type Server } from 'node:http';
+import { createServer as createTlsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 
 export interface Person {
@@ -33,11 +34,12 @@ export class OidcStandIn {
   private readonly stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
   private readonly codes = new Map<string, { person: Person; nonce: string | null; challenge: string | null; redirect: string }>();
   private readonly tokens = new Map<string, Person>();
-  private readonly server: Server;
+  private server: Server;
+  private readonly answer: RequestListener;
   issuer = '';
 
   constructor() {
-    this.server = createServer((req, res) => {
+    this.answer = (req, res) => {
       const url = new URL(req.url!, this.issuer);
       const json = (status: number, body: unknown) => void res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
       if (url.pathname === '/.well-known/openid-configuration') {
@@ -92,7 +94,8 @@ export class OidcStandIn {
         return person ? json(200, person) : json(401, { error: 'invalid_token' });
       }
       json(404, { error: 'not_found' });
-    });
+    };
+    this.server = createServer(this.answer);
   }
 
   private token(claims: Record<string, unknown>, key: KeyObject): string {
@@ -100,9 +103,11 @@ export class OidcStandIn {
     return `${text}.${base64url(sign('sha256', Buffer.from(text), key))}`;
   }
 
-  async start(port = 0): Promise<this> {
-    await new Promise<void>((resolve) => this.server.listen(port, '127.0.0.1', resolve));
-    this.issuer = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  /** Listens at an address; with a certificate for it, over https, as every provider outside this machine must. */
+  async start(port = 0, host = '127.0.0.1', tls?: { cert: string; key: string }): Promise<this> {
+    if (tls) this.server = createTlsServer(tls, this.answer);
+    await new Promise<void>((resolve) => this.server.listen(port, host, resolve));
+    this.issuer = `${tls ? 'https' : 'http'}://${host}:${(this.server.address() as AddressInfo).port}`;
     return this;
   }
 
