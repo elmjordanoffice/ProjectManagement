@@ -184,6 +184,8 @@ test.describe('C12, since you last looked', () => {
     await expect(page.getByRole('region', { name: m.since.title })).toHaveCount(0);
     await expect(page.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) })).toHaveCount(0);
     await expectAccessible(page);
+    // What fell due in the 27 days since Layla last opened their own Today is on the list there.
+    await lastLookedAgo(USERS.layla.email, '27 days');
     await page.goto('/today');
     await expect(linesOf(await openSince(page)).first()).toBeVisible();
   });
