@@ -23,6 +23,8 @@ export interface Around {
   lost: () => void;
   /** Asks again for all that these kinds change. */
   reread: (kinds: ReadonlySet<AnyKind>) => Promise<unknown>;
+  /** Told of each change in its press; what it gives back is called once that change has landed or was refused. */
+  goes: () => () => void;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -47,6 +49,8 @@ export class Changes {
     return () => this.heard.delete(hear);
   };
 
+  /** Whether one of them has no answer yet. */
+  waits = (): boolean => this.list.some(under);
   /** Every change, for how it stands. */
   all = (): readonly Pending[] => this.list;
   /** The same, given anew only when what is drawn changes. */
@@ -93,7 +97,9 @@ export class Changes {
     // One that hasn't left yet goes only if this one sets everything it would have set.
     const instead = (p: Pending) => p.standing === 'queued' && p.kind === kind && p.record === one.record && Object.keys(p.input).every((key) => key in input);
     this.put([...this.list.filter((p) => !instead(p)), one]);
+    const landed = this.around.goes();
     const done = this.own.inTurn(one.record, () => this.send<O>(one));
+    void done.then(landed, landed);
     const made = after && kind.see(after, input)?.set;
     return { done, back: back ? () => this.make(kind, back, saw, made) : null };
   }
@@ -126,7 +132,7 @@ export class Changes {
   /** Asks again once, after the last of them, and only then lets go of what has landed. What an answer doesn't show yet stays drawn. */
   private settle(kind: AnyKind): void {
     this.owing.add(kind);
-    if (this.list.some(under)) return;
+    if (this.waits()) return;
     const landed = new Set(this.list.map((p) => p.id));
     const kinds = new Set(this.owing);
     this.owing.clear();
@@ -141,7 +147,7 @@ export class Changes {
 
   /** Once nothing is on its way, or `most` has passed. */
   quiet(most: number): Promise<void> {
-    if (!this.list.some(under)) return Promise.resolve();
+    if (!this.waits()) return Promise.resolve();
     return new Promise((resolve) => {
       const done = () => {
         clearTimeout(wait);
@@ -150,7 +156,7 @@ export class Changes {
       };
       const wait = setTimeout(done, most);
       const stop = this.subscribe(() => {
-        if (!this.list.some(under)) done();
+        if (!this.waits()) done();
       });
     });
   }

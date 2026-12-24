@@ -89,12 +89,23 @@ async function held(page: Page, path: string, answer?: (route: Route) => Promise
     async (route) => {
       gate.sent += 1;
       await opened;
-      await (answer ? answer(route) : route.continue());
+      if (answer) await answer(route);
+      const said = answer ? null : await route.fetch();
       gate.answered += 1;
+      if (said) await route.fulfill({ response: said });
     },
   );
   return gate;
 }
+
+/**
+ * Every change made on the page has its answer: the app wouldn't have the browser ask before it goes. A page that a test closes
+ * sooner takes the last of them with it, and leaves the plan otherwise than it was found.
+ */
+const landed = (page: Page) => page.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+test.afterEach(async ({ page }, { status, expectedStatus }) => {
+  if (status === expectedStatus && !page.isClosed()) await landed(page);
+});
 
 const refusal = (code: string, status: number) => (route: Route) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify([{ error: { json: { message: code, code: -32009, data: { code: code.toUpperCase(), httpStatus: status, path: 'tasks.updateProgress' } } } }]) });
@@ -149,6 +160,29 @@ test.describe('a tick', () => {
     await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByText(`Undone: ${HANDBOOK} is done`).first()).toBeVisible();
     await expect.poll(() => save.answered).toBe(3);
+  });
+
+  test('is not lost without a word when the page is closed before the server has answered: the browser asks first', async ({ page }) => {
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    await circle(page, HANDBOOK).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    const asks = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const asked = await asks;
+    expect(asked.type()).toBe('beforeunload');
+    await asked.dismiss();
+    // Undone again, which waits for its turn behind the first.
+    await circle(page, HANDBOOK).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+    save.open();
+    await landed(page);
+    expect([save.sent, save.answered]).toEqual([2, 2]);
+    // Nothing is on its way any more, so nobody is asked.
+    page.on('dialog', (dialog) => void dialog.dismiss());
+    const closed = page.waitForEvent('close');
+    await page.close({ runBeforeUnload: true });
+    await closed;
   });
 
   for (const [what, answer, words] of [
@@ -1231,6 +1265,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       return replaced ? gone(route) : route.continue();
     });
     await openList(page);
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
     const save = await held(page, 'tasks.updateProgress');
     const again = loads(page);
     page.on('framenavigated', () => (replaced = again.length === 0));
@@ -1244,6 +1279,9 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     save.open();
     await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
     expect(save.answered).toBe(1);
+    // The server has it, and the page shows it after loading again.
+    const { tasks } = await trpc<{ tasks: { name: string; status: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+    expect(tasks.find(({ name }) => name === HANDBOOK)?.status).toBe('done');
     await expect(heading(page, 'Commitments')).toBeVisible();
     await openList(page);
     await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
