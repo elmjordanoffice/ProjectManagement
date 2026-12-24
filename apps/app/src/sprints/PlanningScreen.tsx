@@ -4,7 +4,7 @@
  * the sprint that runs may leave behind lies at its foot, dashed. A line stands at the average. The page never stops
  * anyone and never turns red: it says how much room there is, or by how much it is over. Starting waits for the server.
  */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { Locale, SprintPageWords } from '@almodeer/i18n';
@@ -149,7 +149,7 @@ function Desk({ data }: { data: Planned }) {
   const manages = useManagesProject();
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   const [tall, setTall] = useState(0);
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = params.item ?? null;
   const [said, hush] = useHeard(!itemOpen);
   const under = useUnderBar();
@@ -322,7 +322,7 @@ function Desk({ data }: { data: Planned }) {
         </View>
       ) : null}
       {lies ? (
-        <View ref={area}>
+        <View ref={setArea}>
           <View {...mark({ column: 'in' })} style={[{ backgroundColor: c.paper, paddingBottom: 12 }, scale < 1.6 ? web({ position: 'sticky', top: phone ? under : 0, zIndex: 6 }) : null]}>
             <LyingBox {...box} chosen={w.fill(p.chosen, { n: w.n(guide.chosen) })} onPress={() => setOpen('inside')} />
             {notes}
@@ -336,7 +336,7 @@ function Desk({ data }: { data: Planned }) {
           ) : null}
         </View>
       ) : (
-        <View ref={area} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: layout === 'tablet' ? 32 : 56 }}>
+        <View ref={setArea} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: layout === 'tablet' ? 32 : 56 }}>
           <View style={{ flex: 1, minWidth: 0 }}>{list}</View>
           <Measured
             onSize={({ height }) => setTall(height)}

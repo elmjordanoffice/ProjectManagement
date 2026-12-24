@@ -3,7 +3,7 @@
  * milestone is due, how that is worked out, and what is in it. The project manager marks it delivered. While something in it
  * is still open that is an outlined button, and the panel says what is open: it can be delivered all the same.
  */
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
@@ -69,7 +69,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const { one } = w.backlog;
   const [open, setOpen] = useState<'change' | 'deliver' | 'how' | null>(null);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   useLineKeys(area);
   const itemOpen = params.item ?? null;
   const [said, hush] = useHeard(!itemOpen);
@@ -146,7 +146,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
             </Rows>
           </View>
         </View>
-        <View ref={area}>
+        <View ref={setArea}>
           <Words weight="600" heading={2} balance={false}>
             {one.epics}
           </Words>

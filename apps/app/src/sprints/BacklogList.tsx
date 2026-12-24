@@ -1,5 +1,5 @@
 /** The backlog in its order: what stands in the sprint that runs and in the next one, what is in none, and what is done. */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { BacklogMove } from '@almodeer/domain';
@@ -65,7 +65,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const b = w.backlog;
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   const lines = useTypedLines((error) => sprintsErrorText({ m }, error));
-  const list = useRef<ComponentRef<typeof View>>(null);
+  const [list, setList] = useState<ComponentRef<typeof View> | null>(null);
   const wide = layout === 'desktop' && scale < 1.4;
   const adds = can.add.length > 0;
   const bug = can.add.length === 1;
@@ -215,7 +215,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
           ) : null}
         </View>
       ) : null}
-      <View ref={list} testID="backlog-list">
+      <View ref={setList} testID="backlog-list">
         {all.map((group) => {
           const folded = turned[group.id] ?? group.id === 'done';
           const { current, next } = groups;

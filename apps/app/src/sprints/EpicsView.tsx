@@ -1,5 +1,5 @@
 /** The epics: how much of each is done, and under each what is in it. */
-import { useState, type ComponentRef, type RefObject } from 'react';
+import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
@@ -16,7 +16,7 @@ import { useLineKeys } from './useLineKeys';
 import { useSave } from './useWork';
 import { releaseLabel } from './words';
 
-export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage; w: SprintPageWords; area: RefObject<ComponentRef<typeof View> | null>; onOpen: (id: string) => void; onAdd: (() => void) | undefined }) {
+export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage; w: SprintPageWords; area: ComponentRef<typeof View> | null; onOpen: (id: string) => void; onAdd: (() => void) | undefined }) {
   const { c, locale, layout, scale } = useLook();
   const { epics } = page;
   const b = w.backlog.epics;

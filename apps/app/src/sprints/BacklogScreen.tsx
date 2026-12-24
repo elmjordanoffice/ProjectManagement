@@ -71,7 +71,7 @@ function Desk({ page }: { page: BacklogPage }) {
   const [open, setOpen] = useState<{ kind: 'item'; name: string } | { kind: 'give'; item: BacklogItem } | { kind: 'epic' | 'release' | 'jira' } | null>(params.open === 'jira' && page.can.importJira ? { kind: 'jira' } : null);
   /** The line where items are typed one after another is open. */
   const [typing, setTyping] = useState(false);
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = params.item ?? null;
   const [said, hush] = useHeard(!itemOpen);
   const exports = useExport();
@@ -131,7 +131,7 @@ function Desk({ page }: { page: BacklogPage }) {
       flow
     >
       {page.can.importJira && project ? <JiraBanner projectId={project.id} /> : null}
-      <View ref={area}>
+      <View ref={setArea}>
         {view === 'epics' ? (
           <EpicsView page={page} w={w} area={area} onOpen={openItem} onAdd={page.can.addEpic ? () => setOpen({ kind: 'epic' }) : undefined} />
         ) : view === 'releases' ? (
