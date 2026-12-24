@@ -11,12 +11,25 @@ export function onChangeEnded(hears: Hears): () => void {
   return () => void hearers.delete(hears);
 }
 
-/** Sent, and not answered yet. */
+/** Made, and not answered yet. One of the person's own that is drawn at once counts from its press, and again while it is sent. */
 let going = 0;
 let quiet: (() => void)[] = [];
 
 /** Whether a change is on its way. */
 export const changesGoing = (): boolean => going > 0;
+
+function landed(): void {
+  going -= 1;
+  if (going) return;
+  quiet.forEach((tell) => tell());
+  quiet = [];
+}
+
+/** Counts a change as on its way until what this gives is called: also while it waits for its turn, and between being refused and going once more. */
+export function goes(): () => void {
+  going += 1;
+  return landed;
+}
 
 /** Once every change has its answer, those that waited for another among them, or once `most` has passed. */
 export async function changesAnswered(most: number): Promise<void> {
@@ -37,11 +50,7 @@ export const heard = () =>
     logger: (op) => {
       if (op.type !== 'mutation') return;
       if (op.direction === 'up') return void (going += 1);
-      going -= 1;
-      if (!going) {
-        quiet.forEach((tell) => tell());
-        quiet = [];
-      }
+      landed();
       const error = op.result instanceof Error ? op.result : null;
       if (error && op.context.goesAgain) return;
       hearers.forEach((hears) => hears(op.path, error));
