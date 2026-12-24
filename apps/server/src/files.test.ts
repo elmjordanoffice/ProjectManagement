@@ -1,6 +1,6 @@
 /**
  * One contract for every store files are kept in: on disk, in object storage as the stand-in speaks it,
- * and, when S3_TEST_ENDPOINT names one, in a real S3-compatible store (CI runs MinIO).
+ * and, when S3_TEST_ENDPOINT names one, in a real S3-compatible store (CI runs Versity's).
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
