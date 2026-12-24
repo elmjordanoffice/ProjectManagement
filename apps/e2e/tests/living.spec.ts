@@ -329,7 +329,9 @@ test('J1: the project manager confirms About the contract and every date the con
   });
   await spareOnToday(page, /^\d+ contract dates? to set$/).click();
   await expect(page).toHaveURL(/\/plan\/contract\?view=dates/);
-  await expectPage(page, 'Contract');
+  // The page is there, all but the part that is held back.
+  await expect(page).toHaveTitle(/^Contract · /);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   // What a payment request rests on: every candidate with its quote; nothing is chosen for the manager but the sole client.
   await expect(page.getByRole('heading', { level: 2, name: 'Before the first payment request' })).toBeVisible();

@@ -497,6 +497,8 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('button', { name: 'Mark it ready' }).click();
   // On its row; whoever can't see the row hears the same words once more.
   await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
+  // Its form folds away, and the words stay on the row.
+  await expect(page.getByLabel('What shows that it is ready?')).toHaveCount(0);
   await expect(page.getByText('Owners check in on their commitments every week.')).toBeVisible();
   // What was pressed has gone, so the keyboard stands on the way back.
   const undo = page.getByRole('button', { name: `Undo: ${CHECK}` });

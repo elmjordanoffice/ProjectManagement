@@ -158,7 +158,8 @@ test('R5: the budget, a finance import left out where it matches no line, and it
 
   // Omar opens a link to it: he is told it isn't shared with him, and no figure of it stands there.
   await switchTo(page, 'omar', '/plan/budget');
-  await expect(heading(page, /^The budget isn’t\s*shared with you$/)).toBeVisible();
+  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Budget', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText(/SAR/)).toHaveCount(0);
 
   // Omar, the sponsor, is offered no Budget; Omar, Yousef and Salma are refused the lines and costs.
