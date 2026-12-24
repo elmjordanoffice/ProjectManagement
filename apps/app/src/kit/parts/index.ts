@@ -1,11 +1,13 @@
 /** The parts of a page: the large thing, things to press, lists, matters, the panel, and what shows when a part can't. */
 export type * from './contract';
+export { BackTo } from './BackTo';
 export { Act, Acts, Done, Go, Second } from './Buttons';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
+export { DayChoice } from './DayChoice';
 export { DayField } from './DayField';
 export { Field, Reason } from './Fields';
 export { FullTable } from './FullTable';
-export { useLanding } from './landing';
+export { useLanding, usePlace } from './landing';
 export { Heading, LargeThing } from './LargeThing';
 export { Deck, Strip } from './Matters';
 export { Menu } from './Menu';

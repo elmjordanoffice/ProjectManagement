@@ -108,9 +108,6 @@ export const rehearsalAr: typeof rehearsalEn = {
   loadError: 'تعذّر تحميل غرفة التمرين.',
   saveFailed: 'لم يُحفظ ذلك. يُرجى المحاولة مرة أخرى.',
   offer: 'التمرين على ما قد يُخفق المشروع',
-  offerWhy: 'قبل الانطلاق: افتراضُ أن المشروع أخفق، والسؤالُ عن السبب. تُوجد المؤشرات في السجلات آليًا، والإجابات لكم.',
-  offerOpen: 'فتح غرفة التمرين',
-  offerDismiss: 'ليس الآن',
   sign: {
     party_task_on_critical_path: '«{task}»، المستحقة على {party}، على المسار الحرج.',
     party_task_near_critical_path: plural({

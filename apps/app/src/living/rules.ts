@@ -251,29 +251,3 @@ export function sentencesOf(text: string): string[] {
   if (rest) out.push(rest);
   return out;
 }
-
-export type LivingNext =
-  | { kind: 'setDates'; count: number }
-  | { kind: 'approve'; id: string; sequence: number }
-  | { kind: 'markAccepted'; taskId: string; name: string };
-
-/**
- * The Overview's next step on contract dates and money, when nothing earlier applies
- * (docs/living-plans.md 3): first the dates still to set, then a draft waiting for the project
- * manager's approval (theirs alone to give), then an accepted milestone still open in the plan.
- */
-export function livingNext(input: {
-  datesToSet: number;
-  isProjectManager: boolean;
-  drafts: readonly { id: string; sequence: number }[];
-  acceptedStillOpen: readonly { id: string; name: string }[];
-}): LivingNext | null {
-  if (input.datesToSet > 0) return { kind: 'setDates', count: input.datesToSet };
-  if (input.isProjectManager && input.drafts.length > 0) {
-    const first = [...input.drafts].sort((a, b) => a.sequence - b.sequence)[0]!;
-    return { kind: 'approve', id: first.id, sequence: first.sequence };
-  }
-  const open = input.acceptedStillOpen[0];
-  if (open) return { kind: 'markAccepted', taskId: open.id, name: open.name };
-  return null;
-}

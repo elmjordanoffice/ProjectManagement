@@ -8,7 +8,7 @@ import { contractDateText, deliveredText, expectedText, finishBasis, finishedTex
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { contractSource, finishedSentence, forecastSentence, forecastTitle, likelyToMissLabel, noBreak, projectStatusWord, weekdayDate, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
+import { contractSource, finishedSentence, forecastSentence, forecastTitle, likelyToMissLabel, noBreak, projectStatusWord, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).sponsor;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
@@ -83,18 +83,6 @@ export function sponsorFinishLine(locale: Locale, f: FinishForWords): string {
   return f.contract ? `${when} · ${interpolate(w.contract, { date: longDate(locale, f.contract.date) })}` : when;
 }
 
-/** Block 5's heading: "What Layla Haddad needs from you", the role before the name in Arabic. */
-export function needsHeading(locale: Locale, manager: string | null): string {
-  const b = words(locale).home.blocks;
-  return manager ? interpolate(b.needs, { name: own(locale, manager) }) : b.needsNoName;
-}
-
-/** The line under the status while something waits for the sponsor: "Layla Haddad needs 2 things from you". */
-export function needsLine(locale: Locale, manager: string | null, count: number): string {
-  const h = words(locale).home;
-  return manager ? pluralise(locale, h.needsLine, count, { name: own(locale, manager) }) : pluralise(locale, h.needsLineNoName, count);
-}
-
 /** A milestone as block 2 reads it (packages/domain `MilestoneDates`). */
 export interface MilestoneForWords {
   name: string;
@@ -138,13 +126,6 @@ export function milestonesTitle(locale: Locale, milestones: readonly MilestoneFo
   if (after) return interpolate(m.expectedAfter, params);
   if (!expected) return interpolate(x.due ? m.nextDue : m.nextNoDate, params);
   return interpolate(x.due ? m.next : m.nextNoDue, params);
-}
-
-/** A question's caption: what is asked, then its "decide by" date, "Was needed by" once it has passed. */
-export function askCaption(locale: Locale, ask: { asks: 'decide' | 'approve' | 'escalate'; decideBy: string | null; late: boolean }): { kind: string; date: string | null } {
-  const a = words(locale).home.asks;
-  const date = ask.decideBy ? interpolate(ask.late ? a.wasNeededBy : a.neededBy, { date: weekdayDate(locale, ask.decideBy) }) : null;
-  return { kind: a.kinds[ask.asks], date };
 }
 
 /** One of the top three risks, after its title: its rating, then who owns it and when it is reviewed. */

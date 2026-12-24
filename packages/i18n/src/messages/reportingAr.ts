@@ -98,7 +98,6 @@ export const reportingAr: typeof reportingEn = {
       cost_forecast_over: 'تَعُدِ التكلفة المتوقَّعة إلى حدود الميزانية',
       owed_work_at_risk: 'يُحدَّثْ تقدير {names}، أو يُنجَزِ العمل',
     },
-    seeWhy: 'لماذا',
     addNote: 'إضافة ملاحظة لـ{sponsor}',
   },
   forecast: {

@@ -176,4 +176,13 @@ describe('the chain', () => {
         expect(shapes(drawn.laid).every((s) => !s.d.includes('NaN') && !s.d.includes('Infinity'))).toBe(true);
       }
   });
+
+  it('gives late tasks that nothing waits on together no line in common, and each its own', () => {
+    const { laid } = lay(1064, { late: [LATE.document, { ...LATE.design, alone: 0 }], then: [], early: null, waiting: 0 });
+    expect(laid.lanes.filter((lane) => lane.lane === 'main')).toEqual([]);
+    const lineOf = (id: string) => laid.lanes.filter((lane) => lane.lane === `alone:${id}`);
+    expect(lineOf('document')).toHaveLength(1);
+    expect(lineOf('design')).toHaveLength(0);
+    expect(laid.lanes.filter((lane) => lane.lane === 'document').flatMap((lane) => lane.shapes).filter((s) => s.line === 'planned')).toEqual([]);
+  });
 });

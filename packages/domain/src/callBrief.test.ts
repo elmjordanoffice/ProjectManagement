@@ -140,5 +140,9 @@ describe('what the client is likely to raise', () => {
     expect(topics({ keyDate: { name: 'Go-live', contract: '2027-08-31', source: null, dates: { earliest: '2027-08-22', likely: null } } }).bringsBack).toEqual([]);
     expect(topics({ keyDate: { name: 'Go-live', contract: null, source: null, dates: { earliest: '2027-08-22', likely: null } } }).bringsBack).toEqual([]);
     expect(topics({ keyDate: null }).bringsBack).toEqual([]);
+    // Delivered and waiting to be accepted: no change moves a day that has been.
+    const delivered = { on: '2027-08-30', daysAfter: 0, to: 'client' as const };
+    const handedIn = topics({ keyDate: { name: 'Go-live', contract: '2027-08-31', source: null, dates: { earliest: '2027-09-26', likely: null }, delivered } });
+    expect([handedIn.keyDate?.delivered, handedIn.bringsBack]).toEqual([delivered, []]);
   });
 });

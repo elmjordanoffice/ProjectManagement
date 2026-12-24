@@ -1,11 +1,11 @@
 /**
- * "Choose how the work will run" (docs/delivery-and-agile.md section 4.4): the card that waits for the
- * project manager on Today and in Project settings while a project made with the choice left for
- * later has none. With Deputy's suggestion it says what Deputy suggests in its two sentences, in the
- * reader's language, each with its clauses as chips that open the passage with the quote marked;
- * with Deputy off, or before
- * the reading is done, it lists the passages code finds by its word list, and suggests nothing. The
- * approaches follow as rows, the suggested one marked, none chosen: the project manager chooses.
+ * "Choose how the work will run" (docs/delivery-and-agile.md section 4.4): what Project settings shows
+ * the project manager, whom Today sends there, while a project made with the choice left for later has
+ * none. With Deputy's suggestion it says what Deputy suggests in its two sentences, in the reader's
+ * language, each with its clauses as chips that open the passage with the quote marked; with Deputy
+ * off, or before the reading is done, it lists the passages code finds by its word list, and suggests
+ * nothing. The approaches follow as rows, the suggested one marked, none chosen: the project manager
+ * chooses.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,7 +19,7 @@ import { HandWrittenNote } from '../plans/Bits';
 import { Passage } from '../screens/reading/Passage';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DeputyStone, Press, Sheet, Tag, Text, useToast } from '../ui';
+import { Button, DeputyStone, Press, Sheet, Tag, Text, useToast } from '../ui';
 import { useApproach, useRefreshApproach, type ApproachView } from './data';
 
 /** A passage a chip opens: one a sentence quotes, or one code found by its word list. */
@@ -177,7 +177,7 @@ function Choices({ data }: { data: ApproachView }) {
               <Button
                 label={w.suggestion.choose}
                 aria-label={interpolate(w.choose.chooseNamed, { approach: approachName(t.locale, choice) })}
-                // Today's one main action is its Next step, so the choices are not orange; the suggested one is marked by its edge and its word.
+                // None is chosen for them, so none of the choices is orange; the suggested one is marked by its edge and its word.
                 variant="secondary"
                 loading={choose.isPending && choose.variables === choice}
                 disabled={choose.isPending}
@@ -191,8 +191,8 @@ function Choices({ data }: { data: ApproachView }) {
   );
 }
 
-/** The card itself; it shows only while the project asks for the choice, to the managers, who read the suggestion. */
-export function ChooseCard({ bare }: { bare?: boolean }) {
+/** The choice itself; it shows only while the project asks for it, to the managers, who read the suggestion. */
+export function ChooseCard() {
   const t = useTheme();
   const { projectRole } = useSession();
   const approach = useApproach();
@@ -200,7 +200,7 @@ export function ChooseCard({ bare }: { bare?: boolean }) {
   const data = approach.data;
   if (!data || !data.asks || !data.suggestion || !(projectRole === 'manager' || projectRole === 'co_manager')) return null;
   const suggested = data.suggestion.latest?.state === 'suggested';
-  const body = (
+  return (
     <View style={{ gap: space[4] }} testID="choose-approach">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         {suggested ? <DeputyStone size={24} /> : null}
@@ -228,6 +228,4 @@ export function ChooseCard({ bare }: { bare?: boolean }) {
       ) : null}
     </View>
   );
-  if (bare) return body;
-  return <Card padding={t.layout === 'phone' ? space[4] : space[6]}>{body}</Card>;
 }

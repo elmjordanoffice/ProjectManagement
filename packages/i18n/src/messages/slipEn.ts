@@ -93,8 +93,8 @@ export const slipEn = {
     under: '{amount} under',
     onIt: 'on the budget',
     plan: 'if the rest is on budget',
-    pace: 'at the cost so far',
-    both: 'if the rest is on budget and at the cost so far',
+    pace: 'if the rest costs the same as so far',
+    both: 'if the rest is on budget and if it costs the same as so far',
     noForecast: 'No forecast yet',
     starts: 'it starts after four weeks of work',
     /** A whole lane in a sentence, for a screen reader. */

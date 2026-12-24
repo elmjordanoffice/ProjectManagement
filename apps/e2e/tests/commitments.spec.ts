@@ -1,11 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, heading, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, heading, signInAs, trpc, expectPage } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
  * Phase 2, promises and daily use (docs/commitments.md): the project manager runs the week from
- * Overview, a team member updates every commitment they own in under a minute, a client
+ * Today, a team member updates every commitment they own in under a minute, a client
  * representative checks in on their side's commitments, and people prompts reach the project
  * manager alone: not the co-manager, and not whoever signs in next on the same browser.
  *
@@ -57,27 +57,43 @@ async function restoreProgress(page: Page, before: PlanTask) {
   }
 }
 
-const decisions = (page: Page) => page.getByRole('list', { name: 'Waiting for your decision' });
-const prompts = (page: Page) => page.getByRole('region', { name: 'People to talk to' });
+/** What only the project manager may see, opened from their Today, and the people to talk to within it. */
+async function openPrompts(page: Page): Promise<Locator> {
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  await main.getByRole('button', { name: 'Prompts about people', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'People to talk to' });
+  await expect(panel.getByText('Only you can see these.')).toBeVisible();
+  return panel;
+}
 
-test('the project manager runs the week from Overview: decisions, risk, a brief and a person to talk to', async ({ page }) => {
+/** The panel that prepares a brief for a meeting, and lists those prepared before. */
+async function openMeeting(page: Page): Promise<Locator> {
+  await page.getByRole('main').getByRole('button', { name: 'Prepare another meeting', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Prepare a meeting' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Deletes the brief that is open, from its foot, asked once more in its own place. */
+async function deleteBrief(page: Page) {
+  await page.getByRole('main').getByRole('button', { name: 'Delete this brief', exact: true }).click();
+  await page.getByRole('group', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief', exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expectPage(page, 'Today');
+}
+
+test('the project manager runs the week from Today: the late work others wait on, a brief and a person to talk to', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await expect(await waitingForDecision(page, (list) => list.getByText('4 people to talk to'))).toBeVisible();
-  // The card brings the people prompts into view on the Overview itself, under "Show more", with focus on them (UX-23).
-  await decisions(page).getByRole('button', { name: /^4 people to talk to/ }).click();
-  await expect(prompts(page)).toBeInViewport();
-  await expect(prompts(page)).toBeFocused();
-  await page.evaluate(() => window.scrollTo(0, 0));
-
-  // The commitments late or at risk, worst first, and the full list one tap away.
-  const atRisk = page.getByRole('list', { name: 'Commitments late or at risk' });
-  await expect(atRisk.getByRole('listitem').first()).toContainText(SDD);
-  await expect(atRisk.getByRole('listitem')).toHaveCount(5);
+  await expectPage(page, 'Today');
+  // The late work that holds the most up is what the page says first, each piece with its owner and how late it is.
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: new RegExp(`^${SDD}, Yousef Karim, .+ late, due 14 February$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
   // holds it up, so the panel names nothing that does (UX-56).
-  await atRisk.getByRole('button', { name: new RegExp(`^${UX}`) }).click();
+  await main.getByRole('button', { name: new RegExp(`^${UX}, Dana Yassin, .+ late, due 10 February$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -86,51 +102,51 @@ test('the project manager runs the week from Overview: decisions, risk, a brief 
   await expect(panel.getByRole('list', { name: 'What was said' }).getByText(/^At risk, /).first()).toBeVisible();
   await closePanel(page, panel);
 
-  // Exactly this name: Coming up, lower on the page, has its own "See all contract dates".
-  await page.getByRole('button', { name: 'See all', exact: true }).click();
+  // Everything late or at risk, worst first, is one press away.
+  await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
   await expect(heading(page, 'Commitments')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Filters' }).getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
   await page.goto('/today');
 
   // A brief for a meeting with the client, with the one difficult topic chosen by Deputy.
-  await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Prepare for a meeting' });
-  await expect(sheet.getByRole('radio', { name: 'The client', checked: true })).toBeVisible();
-  await expect(sheet.getByRole('radio', { name: 'Qamar Health Cluster', checked: true })).toBeVisible();
-  await sheet.getByRole('textbox', { name: 'Day of the meeting' }).fill('2027-03-15');
-  await sheet.getByRole('button', { name: 'Prepare the brief' }).click();
+  let meeting = await openMeeting(page);
+  await expect(meeting.getByRole('button', { name: 'The client', pressed: true })).toBeVisible();
+  await meeting.getByRole('textbox', { name: 'The day' }).fill('15 March 2027');
+  await meeting.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
-  await expect(heading(page, 'Meeting with Qamar Health Cluster')).toBeVisible();
-  const topic = page.getByRole('region', { name: 'The one difficult topic' });
-  await expect(topic.getByText(REVIEW)).toBeVisible({ timeout: 30_000 });
-  await expect(topic.getByText('Why it is hard')).toBeVisible();
-  await expect(topic.getByText('A way to open it')).toBeVisible();
-  await expect(topic.getByText(HAND_WRITTEN)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What Qamar Health Cluster is waiting for' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What Qamar Health Cluster owes you' })).toBeVisible();
+  await expectPage(page, 'Meeting with Qamar Health Cluster');
+  // It leads with the topic: what it is about, why it is hard, and words to open it with.
+  await expect(heading(page, 'One hard topic to open with')).toBeVisible();
+  await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText('Why it is hard')).toBeVisible();
+  await expect(main.getByText('A way to open it')).toBeVisible();
+  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster is waiting for' })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes you' })).toBeVisible();
 
-  // Back on Overview the brief is listed; deleting it takes it away.
-  await page.getByRole('button', { name: 'Today' }).click();
-  const briefs = page.getByRole('list', { name: 'Meeting briefs' });
-  await briefs.getByRole('link', { name: /Meeting with Qamar Health Cluster/ }).click();
-  // Delete is not a header button beside Print: it sits in the brief's menu, in red (UX-62).
-  await expect(page.getByRole('button', { name: 'Delete brief' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'More actions for this brief' }).click();
-  await page.getByRole('menu', { name: 'More actions for this brief' }).getByRole('menuitem', { name: 'Delete brief' }).click();
-  await page.getByRole('dialog', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief' }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText('Brief deleted.')).toBeVisible();
-  await expect(briefs).toHaveCount(0);
+  // Back on Today the brief stands with those prepared before; deleting it takes it away.
+  await main.getByRole('link', { name: 'Back to Today', exact: true }).click();
+  meeting = await openMeeting(page);
+  await expect(meeting.getByRole('heading', { name: 'Prepared before' })).toBeVisible();
+  await meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true }).click();
+  await deleteBrief(page);
+  meeting = await openMeeting(page);
+  await expect(meeting.getByRole('button', { name: 'Prepare it', exact: true })).toBeVisible();
+  await expect(meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // People prompts are for the project manager alone, and answering one puts it away for that reason.
-  await expect(prompts(page).getByText('Only you can see these.')).toBeVisible();
-  const dana = prompts(page).getByRole('listitem').filter({ hasText: 'Dana Yassin' });
+  let people = await openPrompts(page);
+  await expect(people.getByRole('listitem')).toHaveCount(4);
+  const dana = people.getByRole('listitem').filter({ hasText: 'Dana Yassin' });
   await expect(dana.getByText(/Confidence in “UX design and clickable prototype” lowered to “At risk”/)).toBeVisible();
   await dana.getByRole('button', { name: 'We talked' }).click();
-  await expect(page.getByText('Done. This will not come back for the same reason.')).toBeVisible();
-  await expect(dana).toHaveCount(0);
-  await expect(decisions(page).getByText('3 people to talk to')).toBeVisible();
+  await expect(dana.getByRole('button')).toHaveCount(0);
+  await page.reload();
+  people = await openPrompts(page);
+  await expect(people.getByRole('listitem')).toHaveCount(3);
+  await expect(people.getByRole('listitem').filter({ hasText: 'Dana Yassin' })).toHaveCount(0);
 });
 
 test('a team member updates every commitment they own in under a minute, confirming Deputy’s draft', async ({ page }) => {
@@ -348,14 +364,12 @@ test('in the task panel the percent is set in one place, and an answer for someo
   }
 });
 
-test('a co-manager sees their own commitments on the Overview, one tap from their check-ins', async ({ page }) => {
+test('a co-manager’s own commitments are on My tasks, with nothing asked of them today', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/today');
-  await showMore(page);
-  // Managers owe work too (UX-38).
-  const line = page.getByRole('link', { name: 'Your commitments 2 open · next Train forty client staff as trainers (18 Jul)' });
-  await expect(line).toBeVisible();
-  await line.click();
-  await expect(page).toHaveURL(/\/run\/tasks\?view=mine$/);
+  await expectPage(page, 'Today');
+  // Managers owe work too (UX-38). Neither piece is theirs to act on yet, so Today asks nothing of them.
+  await expect(page.getByText('Train forty client staff as trainers')).toHaveCount(0);
+  await page.goto('/run/tasks?view=mine');
   // Nothing of hers needs a word today, and what comes next stands under Later.
   await expect(page.getByRole('main').getByText('Nothing is waiting for you')).toBeVisible();
   const later = page.locator('#mine-later');
@@ -392,23 +406,25 @@ test('a vendor’s page shows all three groups, and says so when one is empty', 
   await expect(hosting.getByText(/^Waits on: Integrate with the hospital information system/)).toBeVisible();
 });
 
-test('a client lands on what their side owes most urgently, checks in right there, and sees both sides’ counts', async ({ page }) => {
+test('a client lands on what their side is waiting for, with what each side owes the other, and nothing of ours called late', async ({ page }) => {
   await signInAs(page, USERS.salma.email);
-  await expect(heading(page, 'Today')).toBeVisible();
-  // Their review waits for our late designs, so it is told as waiting; the next step is what they can do now.
-  await expect(page.getByText(REVIEW_WAITS)).toBeVisible();
-  await expect(page.getByText(/^Anonymised test data from the client was first agreed for \d+ \w+ 2027\./)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open Commitments' })).toBeVisible();
-  // The check-in is in place, on their own commitment: not due yet, it asks how sure they are.
-  await expect(page.getByRole('radio', { name: 'Likely' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'When will it land?' })).toHaveCount(0);
-  const sides = page.getByRole('list', { name: 'Between your side and the project team' });
-  // Each line is read as its title and its counts; the badge beside it repeats the count for the eye only.
-  await expect(sides.getByRole('link', { name: /^What your side owes \d+ open commitments?( · \d+ past (its|their) dates?)?$/ })).toBeVisible();
-  await expect(sides.getByRole('link', { name: /^What is owed to your side \d+ open commitments?( · \d+ past (its|their) dates?)?$/ })).toBeVisible();
+  await expectPage(page, 'Today');
+  const main = page.getByRole('main');
+  // Their review waits for our two late designs. That it waits is said; that ours are late, whose they are and what they are called is not.
+  await expect(heading(page, 'Your next step waits for two deliveries')).toBeVisible();
+  await expect(main.getByRole('listitem').filter({ hasText: REVIEW }).first()).toContainText('28 February, as first agreed');
+  await expect(main.getByRole('button', { name: 'Ask Layla when to expect them', exact: true })).toBeVisible();
+  // What they last said of it, with a way to change it: nothing asks them again. It is the day an earlier journey gave, where that ran.
+  const said = main.getByRole('region', { name: 'What you last said' });
+  await expect(said).toContainText(/24\sMarch, said on 10\sMarch|Sure, on 17\sFebruary/);
+  await expect(said.getByRole('button', { name: 'Change your answer' })).toBeVisible();
+  const sides = main.getByRole('region', { name: 'You owe two, Sarab Systems owes you seven' });
+  await expect(sides.getByRole('img', { name: /^Between you and Sarab Systems\./ })).toBeVisible();
+  const text = await main.innerText();
+  for (const ours of [UX, SDD, 'Dana Yassin', 'late', 'risk', 'forecast', 'pace']) expect(text, ours).not.toContain(ours);
   // Deputy does nothing for a client yet, so there is no Deputy card here.
   await expect(page.getByText('It does nothing on your behalf on this project, and it never writes to you.')).toHaveCount(0);
-  await sides.getByRole('link', { name: /^What your side owes/ }).click();
+  await sides.getByRole('link', { name: 'Open Commitments', exact: true }).click();
   await expect(heading(page, 'Commitments')).toBeVisible();
 });
 
@@ -458,11 +474,16 @@ test('the Commitments list opens on what is late or at risk, with the same filte
 
 test('people prompts reach the project manager alone, never the co-manager', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/today');
-  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await showMore(page);
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'People to talk to' })).toHaveCount(0);
-  await expect(decisions(page).getByText(/people? to talk to/)).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
+  await expect(page.getByText(/people to talk to|Prompts about people/i)).toHaveCount(0);
+  // A co-manager may hold a private review, so the way to what is theirs alone can stand there: it says nothing of people.
+  const own = page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true });
+  if (await own.isVisible()) {
+    await own.click();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Private reviews', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Prompts about people' })).toHaveCount(0);
+  }
 
   const answer = await trpc<Prompts>(page.request, 'people.prompts', { projectId: DEMO.project }, 'query');
   expect(answer).toEqual({ visible: false, prompts: [] });
@@ -472,8 +493,8 @@ test('people prompts reach the project manager alone, never the co-manager', asy
 
 test('what the project manager saw stays with them when someone else signs in on the same browser', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await showMore(page);
-  await expect(prompts(page).getByText('Only you can see these.')).toBeVisible();
+  await expectPage(page, 'Today');
+  await openPrompts(page);
   // The app keeps an offline copy of what it read; wait until the prompts are in it.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
 
@@ -487,13 +508,13 @@ test('what the project manager saw stays with them when someone else signs in on
   });
   await page.context().clearCookies();
   await signInAs(page, USERS.hana.email, '/today');
-  await showMore(page);
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrivate: boolean }).sawPrivate)).toBe(false);
 });
 
-test('when commitments do not load, the Overview says so and tries again, never that nothing is waiting', async ({ page }) => {
+test('when commitments do not load, Today says so and tries again, never that nothing is waiting', async ({ page }) => {
   // The commitments answer fails; the rest of the same batch is answered as usual.
   let failing = true;
   await page.route(
@@ -509,23 +530,19 @@ test('when commitments do not load, the Overview says so and tries again, never 
     },
   );
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await showMore(page);
-  const alerts = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  // What needs them is still said and counted. The two drawings that rest on the commitments each say that they didn’t load.
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByText(/^\d+\sthings need you$/)).toBeVisible();
+  const alerts = main.getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alerts).toHaveCount(2, { timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
-  await expect(page.getByText('Nothing is waiting for your decision.')).toHaveCount(0);
-  // One failure, one way to try again, on the Next step that could not be worked out; the disabled button says why it waits.
-  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
-  const prepareNote = page.getByText('To prepare for a meeting, the commitments need to load first. Try again above.');
-  await expect(prepareNote).toBeVisible();
+  await expect(main.getByText(/Nothing needs you|Nothing is waiting/)).toHaveCount(0);
 
+  // It is one failure, so either way of trying again brings both back.
   failing = false;
-  await page.getByRole('button', { name: 'Try again' }).click();
+  await alerts.first().getByRole('button', { name: 'Try again' }).click();
   await expect(alerts).toHaveCount(0);
-  await expect(prepareNote).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'Commitments late or at risk' }).getByRole('listitem').first()).toContainText(SDD);
-  await expect(await waitingForDecision(page, (list) => list.getByText(/people to talk to/))).toBeVisible();
+  await expect(main.getByRole('button', { name: new RegExp(`^${SDD}, Yousef Karim`) })).toBeVisible();
 });
 
 test('every brief for the meetings ahead is listed, and briefs for earlier meetings can still be opened and deleted', async ({ page }) => {
@@ -537,21 +554,18 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
   const earlier = await create('2027-03-01', 'Kick-off review');
   try {
     await page.reload();
-    await showMore(page);
-    const briefs = page.getByRole('list', { name: 'Meeting briefs' });
-    await expect(briefs.getByRole('listitem')).toHaveCount(5);
-    await expect(briefs.getByRole('link', { name: /Stand-up 15 March/ })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Earlier meetings' })).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Show 1 earlier meeting' }).click();
-    await expect(page.getByRole('button', { name: 'Hide earlier meetings', expanded: true })).toBeVisible();
-    await page.getByRole('list', { name: 'Earlier meetings' }).getByRole('link', { name: /Kick-off review/ }).click();
-    await expect(heading(page, 'Kick-off review')).toBeVisible();
-    await page.getByRole('button', { name: 'More actions for this brief' }).click();
-    await page.getByRole('menuitem', { name: 'Delete brief' }).click();
-    await page.getByRole('dialog', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief' }).click();
-    await expect(page).toHaveURL(/\/today$/);
-    await expect(page.getByRole('button', { name: /earlier meeting/ })).toHaveCount(0);
+    const meeting = await openMeeting(page);
+    const briefs = meeting.getByRole('list');
+    await expect(briefs.getByRole('listitem')).toHaveCount(6);
+    await expect(briefs.getByRole('link', { name: 'Stand-up 15 March', exact: true })).toBeVisible();
+    // Those ahead come first, the nearest of them at the top, and the one that was held is last, with its day.
+    await expect(briefs.getByRole('listitem').first()).toContainText('Stand-up 11 March');
+    await expect(briefs.getByRole('listitem').last()).toContainText('Kick-off review');
+    await expect(briefs.getByRole('listitem').last()).toContainText('1 March');
+    await briefs.getByRole('link', { name: 'Kick-off review', exact: true }).click();
+    await expectPage(page, 'Kick-off review');
+    await deleteBrief(page);
+    await expect((await openMeeting(page)).getByRole('listitem')).toHaveCount(5);
   } finally {
     // The earlier brief is deleted through the page above; if a step failed first, it is still here.
     const left = await trpc<{ id: string }[]>(page.request, 'briefs.list', { projectId: DEMO.project }, 'query');
@@ -642,18 +656,16 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
   });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await signInAs(page, USERS.layla.email, '/today');
-  await showMore(page);
-  await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
-  const create = page.getByRole('dialog', { name: 'Prepare for a meeting' });
-  await create.getByRole('textbox', { name: 'Day of the meeting' }).fill('2027-03-15');
-  await create.getByRole('button', { name: 'Prepare the brief' }).click();
+  const create = await openMeeting(page);
+  await create.getByRole('textbox', { name: 'The day' }).fill('15 March 2027');
+  await create.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   const briefId = page.url().split('/').pop()!;
   try {
-    await expect(page.getByRole('region', { name: 'The one difficult topic' }).getByText('A way to open it')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('main').getByText('A way to open it')).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole('button', { name: 'Copy as text' }).click();
-    await expect(page.getByText('The brief is copied as text.')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text.startsWith('Meeting with Qamar Health Cluster\nMeeting brief · 15 Mar 2027\n')).toBe(true);
     expect(text).toContain(`The one difficult topic\n${REVIEW}\nWhy it is hard: `);
@@ -663,7 +675,7 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
     expect(text).not.toContain('Only you can see these');
     expect(text).not.toContain('lowered to');
 
-    await page.getByRole('button', { name: 'Print or save as PDF' }).click();
+    await page.getByRole('button', { name: 'Print', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as Window & { printed?: number }).printed ?? 0)).toBe(1);
     const printed = page.frameLocator('#almodeer-print');
     await expect(printed.locator('html')).toHaveAttribute('dir', 'ltr');

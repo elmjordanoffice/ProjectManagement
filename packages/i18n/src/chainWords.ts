@@ -62,7 +62,7 @@ interface Phrases {
   asList: string;
   cascade: { now: string; tried: string };
   wait: { what: string; dueOnly: string; clause: string; row: string };
-  moves: { said: Plural; follow: Plural; alone: string; after: string; list: Plural; listNote: string; before: string; following: string };
+  moves: { said: Plural; follow: Plural; alone: string; short: { follow: Plural; alone: string }; after: string; list: Plural; listNote: string; before: string; following: string };
   countdown: { said: string };
   far: { row: string; and: string };
   ruler: { none: string; value: string; back: string; on: string; type: string; give: string; clear: string; unread: string; outside: string };
@@ -119,6 +119,7 @@ const en: Phrases = {
     said: { one: '{count} task is still planned before today. Moved, it starts today or later', other: '{count} tasks are still planned before today. Moved, they start today or later' },
     follow: { one: 'With the {count} that follows them, go-live in the Schedule moves', other: 'With the {count} that follow them, go-live in the Schedule moves' },
     alone: 'Go-live in the Schedule moves',
+    short: { follow: { one: 'With the {count} that follows, go-live moves', other: 'With the {count} that follow, go-live moves' }, alone: 'Go-live moves' },
     after: '{days} after the contract',
     list: { one: '{count} task that would move', other: '{count} tasks that would move' },
     listNote: 'Its finish now, and once moved.',
@@ -220,6 +221,10 @@ const ar: Phrases = {
       other: 'مع {count} مهمة تليها، ينتقل موعد التشغيل في الجدول الزمني',
     },
     alone: 'ينتقل موعد التشغيل في الجدول الزمني',
+    short: {
+      follow: { one: 'مع مهمة واحدة تليها، ينتقل موعد التشغيل', two: 'مع مهمتين تليانها، ينتقل موعد التشغيل', few: 'مع {count} مهام تليها، ينتقل موعد التشغيل', other: 'مع {count} مهمة تليها، ينتقل موعد التشغيل' },
+      alone: 'ينتقل موعد التشغيل',
+    },
     after: 'بعد موعد العقد {by}',
     list: { one: 'مهمة واحدة ستُنقل', two: 'مهمتان ستُنقلان', few: '{count} مهام ستُنقل', other: '{count} مهمة ستُنقل' },
     listNote: 'موعد انتهائها الآن، وبعد النقل.',
@@ -335,9 +340,13 @@ export function chainWords(locale: Locale, today: string) {
       [interpolate(w.wait.what, { what: named(what), date: date(due) }), ...rows.map((r) => interpolate(w.wait.row, { words: r.words, date: date(r.on), stands: r.stands }))].join('. '),
     movesSaid: (n: number) => count(w.moves.said, n),
     /** Over go-live's two dates, under the work that moves. */
-    movesGoLive: (follow: number) => (follow === 0 ? w.moves.alone : count(w.moves.follow, follow)),
+    /** `short` on a phone, whose card says what the work is and has one line for this. */
+    movesGoLive(follow: number, short = false): string {
+      const of = short ? w.moves.short : w.moves;
+      return follow === 0 ? of.alone : count(of.follow, follow);
+    },
     /** Go-live against the contract once the work has moved. */
-    afterContract: (n: number, or?: number): Stands => (n > 0 && (or === undefined || or === n) ? { words: inDays(w.moves.after, n), late: true } : stands(n, or)),
+    afterContract: (n: number, or?: number, short = false): Stands => (!short && n > 0 && (or === undefined || or === n) ? { words: inDays(w.moves.after, n), late: true } : stands(n, or)),
     countdownSaid: (n: number, until: string, notes: readonly { on: string; words: string }[]) =>
       [interpolate(w.countdown.said, { days: count(w.day, n), date: date(until) }), ...notes.map((note) => `${date(note.on)}${w.comma}${note.words}`)].join('. '),
     farSaid: (rows: readonly { what: string; due: string; lands: readonly { on: string; stands: string; words: string }[] }[]) =>

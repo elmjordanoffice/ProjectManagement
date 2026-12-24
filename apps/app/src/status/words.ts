@@ -5,9 +5,9 @@
  * reader only the parts their words read; a part a reader's words never read is not sent, and is
  * filled here only so the shared words can be called with one shape.
  */
-import { betterLine, countsFromLine, reasonLines, warningLine, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
+import { countsFromLine, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
 import { portfolioFinish, portfolioStatus, type ProjectStatus, type RiskRating, type ShownStatus } from '@almodeer/domain';
-import type { ReasonView, SponsorMilestone, StatusView, Warning } from './data';
+import type { ReasonView, StatusView } from './data';
 
 /** Whose words the reasons are read in: the managers', the sponsor's (with amounts), or everyone else's. */
 export function wordsReader(view: Pick<StatusView, 'reader'>): StatusReader {
@@ -74,16 +74,6 @@ export function rowFinish(row: { status: ProjectStatus | null; contract: string 
   return { shown: portfolioStatus({ ...row, likely: null }), doneDays, deliveredDays };
 }
 
-/** The day an open milestone was delivered, while it waits; when one is expected, else when it is due. */
-const openOn = (m: SponsorMilestone) => m.delivered?.on ?? m.restToPlan ?? m.atPace ?? m.due ?? '9999-12-31';
-
-/** Block 2's rows: the last two milestones done and the next two open, each in date order. */
-export function milestoneRows(milestones: readonly SponsorMilestone[]): { done: SponsorMilestone[]; next: SponsorMilestone[] } {
-  const done = milestones.filter((m) => m.done).sort((a, b) => (a.doneOn ?? '').localeCompare(b.doneOn ?? ''));
-  const next = milestones.filter((m) => !m.done).sort((a, b) => openOn(a).localeCompare(openOn(b)) || a.name.localeCompare(b.name));
-  return { done: done.slice(-2), next: next.slice(0, 2) };
-}
-
 /** A risk entry as the sponsor's top three read it. */
 export interface RiskForTop {
   id: string;
@@ -127,18 +117,4 @@ export function topRisks<R extends RiskForTop>(risks: readonly R[]): R[] {
       );
     })
     .slice(0, 3);
-}
-
-/** The warning's line, in the managers' words, or null when nothing changes in the next five working days. */
-export function warningText(locale: Locale, w: Warning | undefined | null): { worse: string | null; better: string | null } {
-  if (!w) return { worse: null, better: null };
-  return {
-    worse: w.worse ? warningLine(locale, { on: w.worse.on, status: w.worse.status, reasons: w.worse.reasons.map(forWords) }, w.sponsorName, { money: w.money, owedNames: w.owedNames }) : null,
-    better: w.better ? betterLine(locale, w.better, w.sponsorName) : null,
-  };
-}
-
-/** The key the Today ring counts the warning under, while it shows: the day and status it warns of. */
-export function warningKey(w: Warning | undefined | null): string | null {
-  return w?.worse ? `sponsorWarning:${w.worse.on}:${w.worse.status}` : null;
 }

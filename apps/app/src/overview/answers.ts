@@ -1,23 +1,17 @@
 /**
  * The answers Today and the space homes open with, worked out from what the person already reads
  * (docs/redesign.md section 3; docs/spaces-and-registers.md sections 3.2, 4 and 12): the counts of
- * the work bar and their words, the milestones of the track and its title, who waits on the
- * person, the items the Today ring counts and how many of them are handled, and the next dated
- * thing. Kept apart from the screens so each rule can be checked on its own.
+ * the work bar and their words, the milestones of the track and its title, what needs the
+ * person as the stand-up counts it, and the next dated thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { asksItsOwner, calendarDaysBetween, countsInRing, deliveredOf, placeOf, type Delivered, type DeliveredTo, type Finish, type Place } from '@almodeer/domain';
-import { ar, contractDateText, deliveredText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import { briefTitle } from '../commitments/briefWords';
-import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
-import type { DecisionRow } from '../commitments/decisions';
+import { placeOf, type Finish, type Place } from '@almodeer/domain';
+import { ar, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import type { Commitment, PartyData } from '../commitments/data';
 import { owedTo, type OwedTask } from '../commitments/owed';
-import type { CalendarRowView, DatesView } from '../living/data';
-import { rowTitle } from '../living/words';
-import type { DecisionItem } from '../money/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { datesOf, expectedTrack, finishTone } from '../plan/finishDates';
-import { day, isolate, joinList } from '../plan/format';
+import { datesOf, expectedTrack } from '../plan/finishDates';
+import { isolate, joinList } from '../plan/format';
 import type { TrackMilestone } from '../visuals';
 
 const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
@@ -119,42 +113,6 @@ export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, m
   return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.filter((x) => x.done).length) });
 }
 
-/**
- * What Today's project card says about the contract date: when the project finished and how far from that date,
- * the days to it or past it, or neither. A reader with no forecast (a client, a vendor, the organisation's
- * leaders) has `keyDate` instead, whether the date's milestone is done; with that unknown to them, no days past
- * are counted, since the project may have finished. Nor are they while that milestone is delivered and waits for
- * its party (E168): how late it was stopped that day.
- */
-export function cardFinish(
-  finish: Finish | null,
-  keyDate: { done: boolean; doneOn: string | null; deliveredOn?: string; deliveredTo?: DeliveredTo } | null,
-  contractOn: string | null,
-  today: string,
-): { says: 'finished'; on: string | null; days: number | null } | { says: 'delivered'; delivered: Delivered } | { says: 'days' } | { says: 'nothing' } {
-  if (finish?.finished) return { says: 'finished', ...finish.finished };
-  if (!finish && keyDate?.done) return { says: 'finished', on: keyDate.doneOn, days: keyDate.doneOn && contractOn ? calendarDaysBetween(contractOn, keyDate.doneOn) : null };
-  if (finish?.delivered) return { says: 'delivered', delivered: finish.delivered };
-  if (!finish && keyDate?.deliveredOn) return { says: 'delivered', delivered: deliveredOf({ status: 'not_started', deliveredOn: keyDate.deliveredOn, deliveredTo: keyDate.deliveredTo, dates: contractOn ? [contractOn] : [] })! };
-  return !finish && !keyDate && contractOn !== null && contractOn < today ? { says: 'nothing' } : { says: 'days' };
-}
-
-/**
- * The status strip's first fact: the contract's date and when the project is expected to finish, each date
- * with what it rests on, coloured by the dates it names (`finishTone`); for a finished one the day it was
- * done. The contract's date alone where no milestone carries it, or its finish is not at hand.
- */
-export function keyDateFact(m: Messages, locale: Locale, finish: Finish | null, finishesOn: string | null): { label: string; tone?: ReturnType<typeof finishTone> } | null {
-  const o = m.overview;
-  if (!finish?.key || !finish.contract) return finishesOn ? { label: interpolate(o.stripContract, { date: day(locale, finishesOn) }) } : null;
-  const words = { name: finish.key.name, due: day(locale, finish.contract.date) };
-  const tone = finishTone(finish);
-  if (finish.finished) return { label: finish.finished.on ? interpolate(o.stripKeyDone, { ...words, done: day(locale, finish.finished.on) }) : interpolate(o.stripKeyDoneNoDay, words), tone };
-  if (finish.delivered) return { label: interpolate(m.visuals.withWord, { text: interpolate(m.plan.keyDue, { name: words.name, date: words.due }), word: deliveredText(locale, finish.delivered, { length: 'medium' }) }), tone };
-  const expected = expectedText(locale, { restToPlan: finish.restToPlan?.on ?? null, atPace: finish.oneDate ? null : (finish.atPace?.on ?? null) }, 'medium');
-  return { label: expected ? interpolate(o.stripKey, { ...words, expected }) : interpolate(m.plan.keyDue, { name: words.name, date: words.due }), tone };
-}
-
 const CLAUSE = [en, ar].map((msgs) => new RegExp(`^${msgs.plans.labels.clause.replace('{ref}', '(.+)')}$`));
 
 /** The clause number in a deadline's source, "Clause 4.4" giving "4.4", for the contract line's label; null for any other source. */
@@ -165,196 +123,6 @@ export function clauseOf(source: string | null | undefined): string | null {
     if (match) return match[1]!;
   }
   return null;
-}
-
-/** Where one of Today's items opens: a page, a task's sheet, the people prompts, or a part of Today itself. */
-export type TodayTarget = { href: string } | { task: string } | { seek: string };
-
-/** One thing that needs the person today: the key the ring keeps for it, its words and where it opens, if anywhere. */
-export interface TodayItem {
-  key: string;
-  label: string;
-  detail?: string;
-  target: TodayTarget | null;
-}
-
-/** Where the client's deliveries waiting for their answer sit on Today, so an item can bring them into view. */
-export const WAITING_ID = 'waiting-for-your-answer';
-
-/** The managers' items: each row of "Waiting for your decision" that counts (`countsInRing`), opening where its card opens. */
-export function decisionItems(rows: readonly DecisionRow[]): TodayItem[] {
-  return rows
-    .filter((r) => countsInRing(r.kind))
-    .map((r) => ({
-      key: `row:${r.key}`,
-      label: r.label,
-      detail: r.hint,
-      target: r.task ? { task: r.task } : r.href ? { href: r.href as string } : null,
-    }));
-}
-
-/**
- * A team member's items on the Today ring: each of their own open commitments late or at risk that can
- * start, until they record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
- */
-export function teamItems(m: Messages, data: Pick<CommitmentsData, 'commitments' | 'myPersonId' | 'today'>): TodayItem[] {
-  const me = data.myPersonId;
-  if (!me) return [];
-  return data.commitments
-    .filter(asksItsOwner)
-    .filter((c) => {
-      const mine = c.owners.find((o) => o.personId === me);
-      return mine !== undefined && mine.checkedOn !== data.today;
-    })
-    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
-}
-
-/**
- * A client's or vendor's items: each delivery waiting for their answer, and each of their side's
- * late commitments until someone on their side records a check-in on it today. One that waits for earlier
- * work is not late to them (`partyWaitOf`), so nothing is asked of them.
- */
-export function guestItems(m: Messages, party: Pick<PartyData, 'commitments' | 'today'>, deliveries: readonly { id: string; taskName: string }[]): TodayItem[] {
-  const owed = party.commitments.filter((c) => c.relation === 'owes' && !c.kept && c.overdue && !c.owners.some((o) => o.checkedOn === party.today));
-  return [
-    ...deliveries.map((d) => ({ key: `delivery:${d.id}`, label: d.taskName, detail: m.acceptance.client.title, target: { seek: WAITING_ID } })),
-    ...owed.map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons.overdue, target: { href: '/run/commitments' } })),
-  ];
-}
-
-/**
- * What needs the person today, by role (docs/spaces-and-registers.md section 4): the one list that
- * Today's sentence and ring count, the ring opens, and the Today badge in the navigation counts, so
- * the three never disagree. Null while a source loads, or for a role with nothing counted.
- */
-export function todayItems(
-  m: Messages,
-  input: {
-    role: string | null;
-    /** The managers' rows, once every source of them has loaded. */
-    decisions: readonly DecisionRow[] | null;
-    commitments: Pick<CommitmentsData, 'commitments' | 'myPersonId' | 'today'> | null | undefined;
-    party: Pick<PartyData, 'commitments' | 'today'> | null | undefined;
-    /** The deliveries waiting for a client's answer; a vendor is asked none. */
-    deliveries: readonly { id: string; taskName: string }[] | null | undefined;
-  },
-): TodayItem[] | null {
-  const { role } = input;
-  if (role === 'manager' || role === 'co_manager') return input.decisions ? decisionItems(input.decisions) : null;
-  if (role === 'team') return input.commitments ? teamItems(m, input.commitments) : null;
-  if (role === 'client_rep' || role === 'vendor_rep') {
-    const deliveries = role === 'vendor_rep' ? [] : input.deliveries;
-    return input.party && deliveries ? guestItems(m, input.party, deliveries) : null;
-  }
-  return null;
-}
-
-/** What the device keeps of the ring: the items it showed this person today. */
-export interface KeptRing {
-  day: string;
-  keys: string[];
-}
-
-/**
- * The ring's count: the items open now, and the ones kept from earlier today that are not open any
- * more, which are handled. The kept list starts again on a new day.
- */
-export function ringCount(kept: KeptRing | null, open: readonly string[], today: string): { handled: number; total: number; kept: KeptRing } {
-  const before = kept?.day === today ? kept.keys : [];
-  const now = new Set(open);
-  const handled = before.filter((k) => !now.has(k)).length;
-  return { handled, total: open.length + handled, kept: { day: today, keys: [...new Set([...before, ...open])] } };
-}
-
-/**
- * The Today sentence: how many things need the person, the same count as the ring's open items. With
- * none open but `setUp` things offered below it to set up (the setup step, the contract to read, the
- * rehearsal offer), it counts those, so "Nothing needs you today." never sits above a button asking for
- * something. "Nothing is late" is said only when `late`, the project's own count, was read and is 0; with
- * something late, or the count unread (null), a manager reads that nothing waits for their decision. A
- * client or vendor has nothing to set up and reads that nothing waits for them.
- */
-export function todaySentence(m: Messages, locale: Locale, open: number, rest: { role: 'manages' | 'team' | 'guest' | 'other'; setUp?: number; late: number | null }): string {
-  if (open > 0) return pluralise(locale, m.todayScreen.sentence, open);
-  if (rest.role === 'guest') return m.todayScreen.guestNothing;
-  const setUp = rest.setUp ?? 0;
-  if (rest.late === 0) return setUp > 0 ? pluralise(locale, m.todayScreen.setUp, setUp) : m.overview.nothingWhy;
-  if (setUp > 0) return pluralise(locale, m.todayScreen.setUpNoDecision, setUp);
-  return rest.role === 'manages' ? m.todayScreen.noDecision : m.overview.nothingWhy;
-}
-
-/** A dated thing coming: a contract date, a meeting, or a decision to make, to be answered by the sponsor, or to look back on. */
-export interface Dated {
-  id: string;
-  /** ISO date. */
-  date: string;
-  title: string;
-  /** What its day is; a meeting's when left out. */
-  kind?: 'due' | 'decide' | 'sponsor' | 'lookBack';
-  /** The contract's second date, while it gives two. */
-  other?: string | null;
-}
-
-/** What the card reads; a list not read yet, or that did not load, is undefined and never taken for empty. */
-export interface ComingSources {
-  dates: Pick<DatesView, 'groups'> | undefined;
-  briefs: readonly BriefListItem[] | undefined;
-  decisions: readonly Pick<DecisionItem, 'id' | 'question' | 'status' | 'askedOfSponsor' | 'decideBy' | 'lookBackOn' | 'outcome'>[] | undefined;
-}
-
-/** A contract date of the calendar as the card says it: what it is of, and the second date while the contract gives two. */
-function dueItem(m: Messages, row: CalendarRowView, id: string): Dated | null {
-  const o = row.occurrence;
-  if (!o?.on) return null;
-  return { id, date: o.on, title: rowTitle(m, row), kind: 'due', other: o.candidates?.find((c) => c.date !== o.on)?.date ?? null };
-}
-
-/** The contract's dates not yet met, the meetings with a brief, and the decisions with a day to them. */
-export function comingItems(m: Messages, locale: Locale, { dates, briefs, decisions }: ComingSources): Dated[] {
-  const rows = dates ? [...dates.groups.coming_up, ...dates.groups.later, ...dates.groups.when_it_happens] : [];
-  return [
-    ...rows.flatMap((row, i) => (row.occurrence?.mark ? [] : (dueItem(m, row, `date:${i}:${row.occurrence?.on}`) ?? []))),
-    ...(briefs ?? []).flatMap((b): Dated[] => (b.past ? [] : [{ id: `brief:${b.id}`, date: b.meetsOn, title: briefTitle(locale, m, b) }])),
-    ...(decisions ?? []).flatMap((d): Dated[] => {
-      const title = d.question.trim().replace(/[.。]$/, '');
-      if (d.status === 'open') return d.decideBy ? [{ id: `decision:${d.id}`, date: d.decideBy, title, kind: d.askedOfSponsor ? 'sponsor' : 'decide' }] : [];
-      return d.lookBackOn && d.outcome === null ? [{ id: `decision:${d.id}`, date: d.lookBackOn, title, kind: 'lookBack' }] : [];
-    }),
-  ];
-}
-
-/** What the coming week holds none of, once all three lists were read; null while any was not. */
-export const noneThisWeek = (m: Messages, { dates, briefs, decisions }: ComingSources): string | null => (dates && briefs && decisions ? m.todayScreen.nextNoneThisWeek : null);
-
-/** The contract dates gone by and not marked, apart from what is coming: the one there is by its name, or how many. */
-export function passedLine(m: Messages, locale: Locale, rows: readonly CalendarRowView[]): string | null {
-  const only = rows.length === 1 ? dueItem(m, rows[0]!, 'passed') : null;
-  if (rows.length === 0) return null;
-  const what = only ? interpolate(m.todayScreen.nextPassedOne, { what: isolate(locale, only.title), date: dueWords(locale, only) }) : pluralise(locale, m.todayScreen.nextPassedMany, rows.length);
-  return interpolate(m.todayScreen.nextPassed, { heading: m.dates.passed, what });
-}
-
-const dueWords = (locale: Locale, d: Dated): string => contractDateText(locale, { due: d.date, other: d.other ? { date: d.other } : null });
-
-/** What is dated from today on, soonest first. */
-export function upcoming<T extends Dated>(items: readonly T[], today: string): T[] {
-  return items.filter((i) => i.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
-}
-
-/** The days from today, one per column of the time blocks. */
-export function daysFrom(today: string, count: number): string[] {
-  const start = Date.parse(`${today}T00:00:00Z`);
-  return Array.from({ length: count }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
-}
-
-/** "Next: Integration complete, 30 April 2027." */
-export function nextTitle(m: Messages, locale: Locale, next: Dated | undefined, today: string): string {
-  const s = m.todayScreen;
-  if (!next) return s.nextNothing;
-  const what = isolate(locale, next.title);
-  const kind = next.kind ?? 'meeting';
-  if (next.date === today) return interpolate(s.nextToday[kind], { what });
-  return interpolate(s.nextTitle[kind], { what, date: kind === 'due' ? dueWords(locale, next) : long(locale, next.date) });
 }
 
 /** Plan's sentence for a client's or vendor's representative, who reads no Schedule: how many of the commitments between their side and ours are still open. */

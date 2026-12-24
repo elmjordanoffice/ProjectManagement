@@ -77,13 +77,13 @@ function useProjectSpaces(allShown: boolean): Space[] {
   }, [m, spaces, manages, allShown, held.projects, setProject]);
 }
 
-/** How many things need the person on what the frame's head names; 0 until every one of them has come, so that no smaller number is shown first. */
+/** How many things need the person on what the frame's head names; 0 until every project has answered, so that no smaller number is shown first. One that couldn't be read isn't counted, here or on the page, which says so. */
 function useNeeds(): number {
   const { project, held } = useSession();
   const { matters, values } = countedOf(useAllProjectsShown(), held.projects, project);
   const due = useBenefitsDue(values).data?.lines.length ?? 0;
-  const read = useMatters(matters).map((p) => p.read.data);
-  return read.reduce<number | null>((n, p) => (n === null || !p ? null : n + p.matters.length), due) ?? 0;
+  const reads = useMatters(matters).map((p) => p.read);
+  return reads.some((read) => read.isPending) ? 0 : reads.reduce((n, read) => n + (read.data?.matters.length ?? 0), due);
 }
 
 /** Go-live's dates for the project open. Whoever reads no forecast asks whether it is live. */

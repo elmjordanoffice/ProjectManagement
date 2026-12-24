@@ -1,0 +1,177 @@
+import { acrossMatters, calendarDaysBetween, type Matter, type NotHeardLine, type ProjectRole, type TodayCommitment, type TodayDigest, type TodayProject } from '@almodeer/domain';
+import { slipLateness, sponsorDayWords, sprintCardText, type AllDayWords } from '@almodeer/i18n';
+import { PAGE_HREF } from '../../shell/navOrder';
+import { asideOf, isAside, type AsideOpens } from '../aside';
+import { matterSays, spoken, type SaidAt } from '../says';
+import type { Visit } from '../visit';
+
+/** Two projects can each have a matter of the same key, such as "late", so here a key begins with its project. */
+const at = (projectId: string, key: string) => `${projectId}/${key}`;
+
+/** The project a matter of this page stands on, and its key there. */
+export function placeOf(key: string): { projectId: string; key: string } {
+  const end = key.indexOf('/');
+  return { projectId: key.slice(0, end), key: key.slice(end + 1) };
+}
+
+const renamed = (matter: Matter, name: (key: string) => string): Matter =>
+  matter.kind === 'questions' ? { ...matter, key: name(matter.key), questions: matter.questions.map((q) => ({ ...q, key: name(q.key) })) } : { ...matter, key: name(matter.key) };
+
+/** Every project's matters in one list, in the one order the server's rule gives them. */
+export const together = (projects: readonly { projectId: string; matters: readonly Matter[] }[]): Matter[] => acrossMatters(projects).map(({ projectId, matter }) => renamed(matter, (key) => at(projectId, key)));
+
+/** What was done on this visit as one of the projects sees it: its own matters, by their own keys. */
+export function visitOf(visit: Visit, projectId: string): Visit {
+  const its = <T extends { key: string }>(all: readonly T[]) => all.filter((one) => placeOf(one.key).projectId === projectId);
+  const own = (key: string) => placeOf(key).key;
+  return {
+    shown: its(visit.shown).map((m) => renamed(m, own)),
+    open: its(visit.open).map((m) => renamed(m, own)),
+    questions: its(visit.questions).map((q) => ({ ...q, key: own(q.key) })),
+    isOpen: (key) => visit.isOpen(at(projectId, key)),
+    settled: (key) => visit.settled(at(projectId, key)),
+    of: (key) => visit.of(at(projectId, key)),
+    act: (key, doing, chosen) => visit.act(at(projectId, key), doing, chosen),
+  };
+}
+
+export interface RowNote {
+  words: string;
+  /** A name a person typed. */
+  record?: boolean;
+  late?: boolean;
+}
+
+export interface RowSaid {
+  name: string;
+  /** The row is called by a record's own name. */
+  record: boolean;
+  notes: RowNote[];
+}
+
+export type RowAt = SaidAt & { all: AllDayWords };
+
+/**
+ * A matter as a row: what is to be done, and which record it is about. One's own work, and a decision asked of the reader,
+ * go by their own names: they are the thing itself. `open` is how many of its questions still wait.
+ */
+export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
+  const { locale, m, say, today, all } = row;
+  const said = (notes: RowNote[], name = spoken(matterSays(matter, row, open))): RowSaid => ({ name, record: false, notes });
+  const asked = (by: string | null, on: string | null): RowNote[] => (by && on ? [{ words: all.askedByOf(by, on) }] : []);
+  if (matter.kind === 'sprint') {
+    const { card } = matter;
+    if (card.kind === 'review_and_retrospective') return said([{ words: all.sprint.toRecord }], all.ends(card.number, card.on));
+    if (card.kind === 'plan_sprint') return said([], all.starts(card.number, card.on));
+    if (card.kind === 'close_sprint') return said([{ words: all.sprint.toClose }], all.overOf(card.number));
+    return said(card.kind === 'standup' ? [] : [{ words: sprintCardText(locale, card) }]);
+  }
+  if (isAside(matter)) {
+    const { record, words, note } = asideOf(matter, { locale, m, say, today });
+    return said([...(record ? [{ words: record, record: true }] : []), ...(words ? [{ words }] : []), ...note]);
+  }
+  switch (matter.kind) {
+    case 'own': {
+      const { name, due, otherDue, lateBy } = matter.commitment;
+      const day = matter.state === 'late' ? [{ words: slipLateness(locale, lateBy), late: true }] : due ? [{ words: all.dueOf(due, otherDue) }] : [];
+      return { name, record: true, notes: [...day, ...asked(matter.askedBy, matter.askedOn)] };
+    }
+    case 'asked':
+      return { name: matter.taskName, record: true, notes: asked(matter.askedBy, matter.askedOn) };
+    case 'decide':
+      return { name: matter.ask.question, record: true, notes: [...(matter.ask.why ? [{ words: matter.ask.why, record: true }] : []), ...(matter.ask.remindedOn ? [{ words: sponsorDayWords(locale, today).reminder(matter.ask.remindedOn) }] : [])] };
+    case 'answer':
+      return said([{ words: matter.delivery.taskName, record: true }, { words: say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }) }]);
+    case 'look_back':
+      return said(
+        [{ words: matter.decision.question, record: true }, ...(matter.decision.decidedOn ? [{ words: say.decidedOn(matter.decision.decidedOn, false) }] : [])],
+        all.look,
+      );
+    case 'replan':
+      return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : []);
+    default:
+      return said([]);
+  }
+}
+
+/** What a row's button opens: its project's Today, one of its pages, a task, a form, or the matter itself in a panel. */
+export type RowOpens = { today: string } | { panel: true } | AsideOpens;
+export interface RowAct {
+  words: string;
+  opens: RowOpens;
+}
+
+const GUESTS: readonly ProjectRole[] = ['client_rep', 'vendor_rep'];
+
+/** What can be done from a row. Asking for a date is the row's own (`LateRow`), and has nothing here. */
+export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, role: ProjectRole | null, words: { late: string; open: string }): RowAct[] {
+  const w = all.act;
+  // The project's Today, on its own; or with one of its panels open.
+  const project = (act: string, query = ''): RowAct => ({ words: act, opens: { today: query } });
+  if (matter.kind === 'sprint') {
+    const { card } = matter;
+    if (card.kind === 'review_and_retrospective') return [{ words: w.recordReview, opens: { href: `${PAGE_HREF.sprint}/${card.number}/review` } }];
+    if (card.kind === 'plan_sprint' || card.kind === 'close_sprint') return [{ words: card.kind === 'plan_sprint' ? w.planSprint : w.closeSprint, opens: { href: PAGE_HREF.sprint } }];
+  }
+  if (isAside(matter)) return asideOf(matter, { locale, m, say, today }).acts.slice(0, 1);
+  // Whoever is asked from outside answers beside what the contract gives them, on the project's own page.
+  const guest = role !== null && GUESTS.includes(role);
+  switch (matter.kind) {
+    case 'own':
+    case 'asked':
+      return guest ? [project(matter.state === 'late' ? words.late : words.open)] : [{ words: matter.state === 'late' ? words.late : words.open, opens: { panel: true } }];
+    case 'decide':
+      return [{ words: w.decide, opens: { panel: true } }];
+    case 'look_back':
+      return [{ words: w.look, opens: { panel: true } }];
+    case 'answer':
+      return [project(w.answer)];
+    case 'questions':
+      return [project(w.questions), { words: say.questions.call, opens: { href: '/today/brief/call' } }];
+    case 'replan':
+      return [project(w.moves, '?moves=open')];
+    case 'facts':
+      return [{ words: w.facts, opens: { href: `${PAGE_HREF.documents}/review` } }];
+    default:
+      return [];
+  }
+}
+
+interface OnProject {
+  project: Pick<TodayProject, 'id' | 'name'>;
+}
+
+/** The reader's own commitments that others wait on and that are no matter yet, the soonest due first. How many wait is all that is told. */
+export function waitedOn(digests: readonly TodayDigest[], matters: readonly Matter[]): (OnProject & { of: TodayCommitment })[] {
+  const told = new Set(matters.flatMap((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : m.kind === 'own' ? [m.commitment.taskId] : m.kind === 'asked' ? [m.taskId] : [])));
+  return digests
+    .flatMap(({ project, own }) => own.filter((of) => of.waiting > 0 && of.due !== null && !told.has(of.taskId)).map((of) => ({ project, of })))
+    .sort((a, b) => a.of.due!.localeCompare(b.of.due!));
+}
+
+/** What hasn't been heard, across the projects, the soonest needed first. Two lines about one silence are one: the other company's own, and what is awaited from it. */
+export function silences(digests: readonly TodayDigest[]): (OnProject & { of: NotHeardLine; about: string[] })[] {
+  return digests
+    .flatMap(({ project, notHeard }) => {
+      const lines = notHeard?.lines ?? [];
+      return lines.filter((of) => !lines.some((other) => other.key === of.parentKey)).map((of) => ({ project, of, about: lines.filter((line) => line.parentKey === of.key).map((line) => line.name) }));
+    })
+    .sort((a, b) => a.of.neededOn.localeCompare(b.of.neededOn));
+}
+
+/** What hasn't been heard of one of them, and since when. */
+export function silenceSaid(line: NotHeardLine, all: AllDayWords): string {
+  if (line.kind === 'risk') return all.silence.look;
+  if (line.kind === 'reply' && line.sentOn) return all.sentOn(line.sentOn);
+  return all.silent(line.kind === 'commitment' ? 'checkIn' : 'word', line.lastWordOn);
+}
+
+/** The rows in their order. What was dealt with on this visit waits for someone else, or for nobody, and goes to the end. */
+export function handledLast(visit: Visit): Matter[] {
+  const handled = (m: Matter) => Number(visit.settled(m.key) || !visit.isOpen(m.key));
+  return [...visit.shown].sort((a, b) => handled(a) - handled(b));
+}
+
+/** Whether every project began in the last seven days, so that there is nothing to need anyone yet. */
+export const beganThisWeek = (projects: readonly { startsOn: string | null }[], today: string): boolean =>
+  projects.every(({ startsOn }) => startsOn !== null && startsOn <= today && calendarDaysBetween(startsOn, today) < 7);

@@ -14,11 +14,6 @@ export function keptKey(userId: string, projectId: string, name: string): string
   return `${PREFIX}${userId}.${projectId}.${name}`;
 }
 
-/** The key for something kept for this person whichever project is open. */
-export function personKey(userId: string, name: string): string {
-  return `${PREFIX}${userId}.${name}`;
-}
-
 export const kept = {
   get: (key: string): string | null => local.get(key),
   set: (key: string, value: string | null): void => local.set(key, value),

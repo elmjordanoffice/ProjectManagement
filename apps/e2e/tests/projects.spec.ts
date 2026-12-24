@@ -1,7 +1,7 @@
 import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
 import { undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 
@@ -64,7 +64,7 @@ test.beforeAll(() => {
 test('F1: Layla creates Wadi Ghaim refill app in three steps, from the Mixed template with its contract, and lands on Documents with the reading under way', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, 'layla', '/today');
-  await expect(page.getByTestId('next-step')).toBeVisible();
+  await expectPage(page, 'Today');
   // From the project's menu, at the head of the sidebar.
   await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
@@ -112,8 +112,10 @@ test('F1: Layla creates Wadi Ghaim refill app in three steps, from the Mixed tem
   await page.context().close();
 });
 
-test('F1: Today asks how the work will run, with Deputy’s Mixed in two sentences whose clauses open their passages; Layla chooses Mixed and Backlog appears', async ({ browser }) => {
+test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mixed in two sentences whose clauses open their passages; Layla chooses Mixed and Backlog appears', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today', { project: wadi });
+  await spareOnToday(page, '1 choice to make: how the work will run').click();
+  await expect(page).toHaveURL(/\/settings\/project$/);
   const card = page.getByTestId('choose-approach');
   await expect(card.getByRole('heading', { name: 'Choose how the work will run.' })).toBeVisible();
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
@@ -129,12 +131,15 @@ test('F1: Today asks how the work will run, with Deputy’s Mixed in two sentenc
   await page.goto('/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await expect(page.getByRole('link', { name: /Backlog/ })).toHaveCount(0);
-  await page.goto('/today');
+  await page.goto('/settings/project');
   // None is chosen for Layla: the suggested one is marked, and Layla chooses.
   await expect(card.getByRole('listitem').filter({ hasText: 'Suggested' })).toContainText('Mixed');
   await card.getByRole('button', { name: 'Choose Mixed' }).click();
   await expect(page.getByText('How the work runs: Mixed.')).toBeVisible();
   await expect(card).toHaveCount(0);
+  await page.goto('/today');
+  await expectPage(page, 'Today');
+  await expect(spareOnToday(page, /how the work will run/)).toHaveCount(0);
   await page.goto('/plan');
   await expect(page.getByRole('main').getByRole('link', { name: /^Backlog/ })).toBeVisible();
   // Run → Sprint follows once a phase runs in sprints (agileNav).
@@ -177,6 +182,7 @@ test('F2: before the contract is read, as with Deputy off, the card lists the pa
   const { projectId } = await makeProject(setup.request, { name: 'Wadi Ghaim, not yet read', code: 'WGN', approach: 'later', contract: 'parsed' });
   await setup.context().close();
   const page = await open(browser, 'layla', '/today', { project: projectId });
+  await spareOnToday(page, '1 choice to make: how the work will run').click();
   const card = page.getByTestId('choose-approach');
   await expect(card.getByRole('heading', { name: 'Choose how the work will run.' })).toBeVisible();
   await expect(card.getByText('Passages that bear on it')).toBeVisible();
@@ -202,7 +208,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   await expect(maha.getByTestId(`member-${USERS.layla.email}`).getByRole('switch', { name: 'May create projects' })).toHaveAttribute('aria-checked', 'true');
 
   const yousef = await open(browser, 'yousef', '/today');
-  await expect(yousef.getByTestId('next-step')).toBeVisible();
+  await expectPage(yousef, 'Today');
   await expect(yousef.getByRole('button', { name: 'New project' })).toHaveCount(0);
   await yousef.keyboard.press('Control+k');
   await yousef.getByRole('combobox').fill('New project');
@@ -250,7 +256,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
 
 test('F4: Faris reaches the Organisation area from the project’s menu; Noura is offered Projects alone; Layla is offered none of it', async ({ browser }) => {
   const faris = await open(browser, 'faris', '/today');
-  await expect(faris.getByTestId('next-step')).toBeVisible();
+  await expectPage(faris, 'Today');
   await projectButton(faris, 'Qamar patient portal').click();
   await faris.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   await expect(faris).toHaveURL(/\/organisation\/members$/);
@@ -410,12 +416,16 @@ test.describe('accessibility of the new screens', () => {
         await expectAccessible(page);
         await page.context().close();
       });
-      test(`the suggestion card on Today and How the work runs, ${locale}, ${appearance}`, async ({ browser }) => {
+      test(`Today with the choice waiting, the suggestion, and How the work runs, ${locale}, ${appearance}`, async ({ browser }) => {
         const setup = await open(browser, 'layla', null);
         const code = `A${locale === 'ar' ? 'R' : 'E'}${appearance === 'dark' ? 'D' : 'L'}`;
         const { projectId } = await makeProject(setup.request, { name: `Wadi Ghaim ${code}`, code, approach: 'later', contract: 'read' });
         await setup.context().close();
         const page = await open(browser, 'layla', '/today', { project: projectId, locale, appearance });
+        const waits = spareOnToday(page, locale === 'en' ? /how the work will run$/ : /كيف يسير العمل$/);
+        await expect(waits).toBeVisible();
+        await expectAccessible(page);
+        await waits.click();
         await expect(page.getByTestId('approach-suggestion')).toBeVisible();
         await expectAccessible(page);
         await choose(page.request, projectId, 'mixed');

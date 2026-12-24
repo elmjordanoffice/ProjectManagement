@@ -1,0 +1,84 @@
+/**
+ * What Today says to someone on the team about their own work (docs/ui/house-style.md section 8), filled by code from
+ * messages/mineDayEn.ts and mineDayAr.ts. On an Arabic page the one who asks is «إدارة المشروع»: a Latin name never
+ * stands inside a sentence that would need its gender.
+ */
+import { chainWords } from './chainWords';
+import { secondCount } from './counts';
+import { dayWords, firstName, type TwoLines } from './dayWords';
+import { formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import type { HeadlineSaid } from './headlines';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { isolateName, names, personName } from './names';
+import { piecesText } from './troubleWords';
+
+const ARABIC_LETTER = /[\u0600-\u06FF]/;
+
+export type Level = keyof typeof en.confidence;
+
+/** What was last said about a piece of work. */
+export interface LastSaid {
+  percent: number;
+  level: Level | null;
+  /** When it was said; null where nothing was. */
+  on: string | null;
+  /** The day given for it. */
+  day: string | null;
+}
+
+export function mineDayWords(locale: Locale, today: string) {
+  const m = locale === 'ar' ? ar : en;
+  const w = m.mineDay;
+  const { date } = dayWords(locale, today);
+  const { due, dueLine, workLate, stands } = chainWords(locale, today);
+  /** Pieces of work inside a sentence, set apart from its own words. */
+  const pieces = (of: readonly string[]) => piecesText(locale, of);
+  const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
+  const percent = (of: number) => interpolate(w.said.percent, { percent: isolate(formatPercent(locale, of / 100)) });
+  const level = (of: Level) => (locale === 'en' ? m.confidence[of].toLowerCase() : m.confidence[of]);
+  /** A name in its own letters; anyone else is their part in the project. */
+  const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
+  const to = (name: string | null, named: string, manager: string) => (calls(name) === null ? manager : interpolate(named, { name: calls(name)! }));
+  return {
+    ...w,
+    date,
+    levels: m.confidence,
+    /** How late a piece is, a task or a milestone each in its own words. */
+    late: (days: number, milestone: boolean) => (milestone ? stands(days).words : workLate(days)),
+    /** "Due 18 March", both dates while the contract holds two. */
+    dueOn: (on: string, or: string | null) => dueLine(due(on, or)),
+    lines: ({ one, two }: TwoLines, on?: string): HeadlineSaid => ({ lines: [one, on ? interpolate(two, { date: date(on) }) : two] }),
+    /** Both dates while the contract holds two. */
+    holds: (on: string, or: string | null) => interpolate(w.ask.holds, { date: due(on, or) }),
+    askedBy: (name: string, on: string) => interpolate(on === today ? w.asked.today : w.asked.on, { name: calls(name) ?? w.manager, date: date(on) }),
+    /** How far it is, and what was last said of it: two parts, so a line can break between them. */
+    lastSaid: ({ percent: done, level: sure, on, day }: LastSaid): string[] => {
+      if (done === 100) return [w.said.done];
+      const last = on === null ? null : day !== null ? interpolate(on === today ? w.said.dayToday : w.said.day, { day: date(day), date: date(on) }) : sure !== null ? interpolate(on === today ? w.said.levelToday : w.said.level, { level: level(sure), date: date(on) }) : null;
+      return [...(done > 0 || last === null ? [percent(done)] : []), ...(last ? [last] : [])];
+    },
+    percent,
+    /** An answer to "How far is it?": the figure alone. */
+    share: (of: number) => formatPercent(locale, of / 100),
+    send: (name: string | null) => to(name, w.ask.send, w.ask.sendManager),
+    sees: (name: string | null) => to(name, w.ask.sees, w.ask.seesManager),
+    has: (name: string | null, done: boolean) => (done ? to(name, w.told.knows, w.told.knowsManager) : to(name, w.told.has, w.told.hasManager)),
+    /** What can start after it, and what else that waits for. */
+    then: (others: readonly string[]) => (others.length === 0 ? w.told.then : interpolate(others.length === 1 ? w.told.thenOnce : w.told.thenOnceAll, { names: pieces(others) })),
+    once: (others: readonly string[]) => (others.length === 0 ? null : interpolate(others.length === 1 ? w.told.once : w.told.onceAll, { names: pieces(others) })),
+    /** The same as a sentence of its own, naming what starts. */
+    nextStarts: (name: string, others: readonly string[]) => interpolate(others.length === 0 ? w.told.next : others.length === 1 ? w.told.nextOnce : w.told.nextOnceAll, { name: pieces([name]), names: pieces(others) }),
+    waitOnIt: (n: number) => plural(w.behind.count, n),
+    /** "15 more" and "start after it, and 2 wait on this task alone". */
+    after: (n: number, alone: number) => ({ count: plural(w.behind.more, n), rest: [plural(w.behind.follows, n), alone > 0 ? plural(w.behind.alone, alone) : null].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') }),
+    allOf: (n: number) => plural(w.all, n),
+    owedTo: (party: string, client: boolean) => (client && locale === 'ar' ? w.row.owedClient : interpolate(w.row.owed, { party: isolateName(locale, party) })),
+    ends: (on: string) => interpolate(w.row.ends, { date: date(on) }),
+    with: (people: readonly string[]) => interpolate(w.row.with, { names: names(locale, people) }),
+    forYours: (name: string) => interpolate(w.row.forYours, { name: pieces([name]) }),
+    others: (n: number) => plural(w.otherProjects, n, locale === 'en' ? { count: secondCount(locale, n) } : undefined),
+  };
+}
+
+export type MineDayWords = ReturnType<typeof mineDayWords>;

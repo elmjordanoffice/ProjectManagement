@@ -34,13 +34,6 @@ export function useRoom(rehearsalId: string | null) {
   );
 }
 
-export function useRehearsalOffer() {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  const manages = useManages();
-  return useQuery(trpc.rehearsal.offer.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
-}
-
 /** Reads the room, the offer and readiness again after a change. */
 export function useRefreshRoom() {
   const trpc = useTRPC();

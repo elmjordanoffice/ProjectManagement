@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, PanResponder, View } from 'react-native';
-import { dayWords } from '@almodeer/i18n';
+import { recordDayWords } from '@almodeer/i18n';
 import { dayNumber, dayOnRuler, isoOfDay, layRuler, rulerCentre, rulerPitch, withinRuler } from '@almodeer/charts';
 import { useLook } from '../../kit/look';
 import { Act, Acts } from '../../kit/parts/Buttons';
@@ -108,9 +108,9 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Round icon={MinusIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed />
           <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
-            <Target to={{ onPress: () => setTyping(!typing) }} aria-expanded={typing} aria-label={`${shown === null ? say.ruler.none : dayWords(locale, isoOfDay(shown), today)}${say.comma}${say.ruler.type}`} style={{ minHeight: 32, justifyContent: 'center' }}>
+            <Target to={{ onPress: () => setTyping(!typing) }} aria-expanded={typing} aria-label={`${shown === null ? say.ruler.none : recordDayWords(locale, isoOfDay(shown), today)}${say.comma}${say.ruler.type}`} style={{ minHeight: 32, justifyContent: 'center' }}>
               <Words as="name" align="center" tone={shown === null ? 'mute' : 'ink'} style={web({ textDecorationLine: 'underline', textDecorationThickness: '1.5px', textUnderlineOffset: '6px', textDecorationColor: c.control })}>
-                {shown === null ? say.ruler.none : dayWords(locale, isoOfDay(shown), today)}
+                {shown === null ? say.ruler.none : recordDayWords(locale, isoOfDay(shown), today)}
               </Words>
             </Target>
             {shown === null ? null : (
