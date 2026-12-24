@@ -1,5 +1,5 @@
-import { useContext, useEffect, useId, useRef, useState, type ComponentRef } from 'react';
-import { Animated as Pulled, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { Animated as Pulled, KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners, growthOf, styleOf } from '@almodeer/tokens';
@@ -50,7 +50,10 @@ const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
 /** The one that is open. Another takes its place. */
 let current: (() => void) | null = null;
 
-/** What opens over the page: Deputy, a drafted message, a drawing as a list. */
+/**
+ * What opens over the page: Deputy, a drafted message, a drawing as a list. Whoever holds it takes it away when it is closed,
+ * by `open` or by leaving it out: it goes the way it came by itself.
+ */
 export function Panel({ open, ...rest }: PanelProps) {
   return open ? <Opened {...rest} /> : null;
 }
@@ -89,18 +92,21 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
   const line = Math.max(SHUT, letters);
 
   const close = useRef(onClose);
-  useEffect(() => {
+  useLayoutEffect(() => {
     close.current = onClose;
   });
-  useEffect(() => {
+  // Before anything of it is drawn, so that one that takes another's place is never seen beside it.
+  useLayoutEffect(() => {
     const own = () => close.current();
     current?.();
     current = own;
-    // It opens on what it is, not in its first field.
-    if (heading.current && (!here || moved.current)) putOn(heading.current);
     return () => {
       if (current === own) current = null;
     };
+  }, []);
+  useEffect(() => {
+    // It opens on what it is, not in its first field.
+    if (heading.current && (!here || moved.current)) putOn(heading.current);
   }, [here, moved]);
 
   const shown = useRef(step);
@@ -124,16 +130,18 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
       {title}
     </Words>
   );
-  const width = WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5);
+  const wide = Math.min(WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5), window.width - IN * 2);
   return (
     <Layer modal={over} here={here} onClose={onClose}>
       <KeyboardAvoidingView behavior={isWeb ? undefined : 'padding'} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' }), keys.behind ? { paddingBottom: keys.behind } : null]}>
-        {over ? <Pressable aria-hidden tabIndex={-1} accessible={false} onPress={onClose} style={[{ position: 'absolute', inset: 0, backgroundColor: c.scrim }, web({ cursor: 'default' })]} /> : null}
-        {/* From Deputy's button, at the foot of the page's reading side. */}
         <Grown
-          how={phone ? 'foot' : 'button'}
-          from={phone ? '50% 100%' : rtl ? '100% 100%' : '0% 100%'}
-          style={phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', ...edges, end: IN, width: Math.min(width, window.width - IN * 2) }}
+          how={phone ? 'sheet' : 'panel'}
+          place="panel"
+          middle={phone ? undefined : { x: rtl ? IN + wide / 2 : window.width - IN - wide / 2, y: window.height / 2 }}
+          tall={phone ? pull.part : undefined}
+          thrown={pull.thrown}
+          dims={over ? { colour: c.scrim, onPress: onClose } : undefined}
+          style={phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', ...edges, end: IN, width: wide }}
         >
           <Pulled.View style={phone ? [{ flexShrink: 1 }, pull.style] : { flex: 1 }}>
             <Glass
@@ -179,13 +187,13 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
                   </View>
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
-                <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
+                <Pulled.View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null, phone ? (pull.body as object) : null]}>
                   <ScrollView ref={body} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain', scrollPaddingTop: AIR + CLEAR, scrollPaddingBottom: FADE + CLEAR })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
                     {children}
                     {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
                   </ScrollView>
-                </View>
-                {held ? <View style={{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }}>{held}</View> : null}
+                </Pulled.View>
+                {held ? <Pulled.View style={[{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }, phone ? pull.foot : null]}>{held}</Pulled.View> : null}
               </InPanel.Provider>
             </Glass>
           </Pulled.View>

@@ -15,7 +15,7 @@ import { pageAt, PAGES } from './pages';
 const fetched = new Fetched((page) => PAGES[page]!.code());
 
 /** The browser was told to be sparing: only what is pressed is fetched. */
-const sparing = () => isWeb && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+export const sparing = () => isWeb && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
  * Whether what is to be read has still to come: `press`, the page of a press, while the one before it is open; or `page`, the
@@ -48,7 +48,7 @@ export function useHeading(): string {
 }
 
 /** This long after a page has opened, the ones likely next are fetched, one at a time. */
-const STILL = 1000;
+export const STILL = 1000;
 
 /** Fetches pages as presses on their links come near, for the project that is open, and `likely` ones when there is nothing else to do. */
 export function usePagesAhead(likely: readonly string[]): void {

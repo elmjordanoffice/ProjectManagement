@@ -8,6 +8,7 @@ import { Round } from '../../kit/parts/Choosing';
 import { Field } from '../../kit/parts/Fields';
 import { useTell } from '../../kit/parts/tell';
 import { Target } from '../../kit/Target';
+import { vibrate } from '../../kit/vibrate';
 import { Words } from '../../kit/Words';
 import { CaretLeftIcon, CaretRightIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb, web } from '../../ui/web';
@@ -60,6 +61,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
   });
   const [hand] = useState(() => {
     let from = { x: 0, day: 0 };
+    let at: number | null = null;
     let moved = false;
     /** How far it went toward the reading side's end. The days come with the hand, so the day under the mark goes the other way. */
     const under = (dx: number) => withinRuler(from.day - Math.round((now.current.rtl ? -dx : dx) / rulerPitch(now.current.scale)), now.current.bounds);
@@ -72,14 +74,20 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
       onPanResponderGrant: (e) => {
         const { given: day, bounds: of, ...room } = now.current;
         moved = false;
+        at = null;
         from = { x: room.rtl ? room.width - e.nativeEvent.locationX : e.nativeEvent.locationX, day: rulerCentre(room, { today: of.today, value: day }) };
       },
       onPanResponderMove: (_, { dx }) => {
         if (Math.abs(dx) > PULL) moved = true;
-        if (moved) setPulled(under(dx));
+        if (!moved) return;
+        const day = under(dx);
+        if (at !== null && at !== day) vibrate('passed');
+        at = day;
+        setPulled(day);
       },
       onPanResponderRelease: (_, { dx }) => {
         const { given: day, bounds: of, give: take, ...room } = now.current;
+        if (moved) vibrate('letGo');
         take(moved ? under(dx) : dayOnRuler(from.x, room, { ...of, value: day }));
         rest();
       },

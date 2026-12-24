@@ -115,14 +115,30 @@ export function splitIsolates(text: string): { text: string; isolated: boolean }
   return out;
 }
 
+/** Making a formatter costs many times what using it does, and a plan of several hundred rows writes thousands of dates: each is made once. */
+function onceEach<K, T>(make: (key: K) => T): (key: K) => T {
+  const made = new Map<K, T>();
+  return (key) => {
+    const had = made.get(key);
+    if (had !== undefined) return had;
+    const one = make(key);
+    made.set(key, one);
+    return one;
+  };
+}
+
+const pluralRules = onceEach((locale: Locale) => new Intl.PluralRules(intlTag(locale)));
+const numbers = onceEach((locale: Locale) => new Intl.NumberFormat(intlTag(locale)));
+const percents = onceEach((locale: Locale) => new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }));
+
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
-  const rule = new Intl.PluralRules(intlTag(locale)).select(count);
+  const rule = pluralRules(locale).select(count);
   const template = message[rule] ?? message.other;
   return interpolate(template, { count: formatNumber(locale, count), ...params });
 }
 
 export function formatNumber(locale: Locale, value: number): string {
-  return new Intl.NumberFormat(intlTag(locale)).format(value);
+  return numbers(locale).format(value);
 }
 
 const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month' | 'dayMonth', Intl.DateTimeFormatOptions> = {
@@ -135,13 +151,17 @@ const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month' | 'dayM
   dayMonth: { day: 'numeric', month: 'long' },
 };
 
+const storedDates = onceEach((locale: Locale) => onceEach((style: keyof typeof DATE_STYLES) => new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], timeZone: 'UTC' })));
+
 /**
  * Dates are calendar dates, shown as stored, so they are formatted in UTC. `local` uses the
  * person's own clock instead, for "now" moments such as Today's date line.
  */
 export function formatDate(locale: Locale, value: Date | string, style: keyof typeof DATE_STYLES = 'medium', zone: 'stored' | 'local' = 'stored'): string {
   const date = typeof value === 'string' ? new Date(value) : value;
-  const text = new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], ...(zone === 'stored' ? { timeZone: 'UTC' } : {}) }).format(date);
+  // The person's own clock can change its zone while the app is open, so that one is asked each time.
+  const format = zone === 'stored' ? storedDates(locale)(style) : new Intl.DateTimeFormat(intlTag(locale), DATE_STYLES[style]);
+  const text = format.format(date);
   return DATE_STYLES[style].month === 'short' ? shortMonths(locale, text) : text;
 }
 
@@ -204,5 +224,5 @@ export function formatAmountMinor(locale: Locale, minor: bigint | string, digits
 }
 
 export function formatPercent(locale: Locale, fraction: number): string {
-  return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }).format(fraction);
+  return percents(locale).format(fraction);
 }

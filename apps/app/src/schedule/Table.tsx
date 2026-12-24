@@ -124,8 +124,9 @@ export function Table(p: TableProps) {
   }, [w, small, narrow, rtl, detailOf]);
 
   const pick = plan.canEdit ? PICK * k + (touch ? 8 : 0) : 0;
-  const { widths, wide, fit } = useMemo(() => widthsOf(columns.map((x) => x.width * k), columns.map((x) => !!x.grow), Math.max(0, room - pick), EDGE), [columns, k, room, pick]);
   const pins = small ? 1 : 2;
+  // The largest letters give a name more lines rather than most of the window, since it stays while the rest slides.
+  const { widths, wide, fit } = useMemo(() => widthsOf(columns.map((x) => x.width * (x.grow ? Math.min(k, 1.5) : k)), columns.map((x) => !!x.grow), Math.max(0, room - pick), EDGE, pins), [columns, k, room, pick, pins]);
   const pane = pick + widths.slice(0, pins).reduce((sum, x) => sum + x, 0);
   const width = pick + widths.reduce((sum, x) => sum + x, 0);
   const head = Math.round((touch ? 44 : 40) * k);
@@ -136,7 +137,7 @@ export function Table(p: TableProps) {
           width: widths[i]!,
           justifyContent: 'center',
           paddingEnd: PAD,
-          paddingStart: wide && i === fit ? EDGE : 0,
+          paddingStart: wide && fit > 0 && i === fit ? EDGE : 0,
           alignItems: column.end ? 'flex-end' : 'stretch',
         }),
       ),

@@ -1,7 +1,7 @@
 /**
  * The person's own Settings, from the account menu (UX-59): their profile, the language and
  * appearance (saved to their account, so they follow them to other devices), the keyboard
- * shortcuts, and what Almodeer and Deputy are.
+ * shortcuts, when a phone vibrates, and what Almodeer and Deputy are.
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -15,6 +15,7 @@ import { useTheme, type AppearancePref } from '../theme/ThemeProvider';
 import { Avatar, Button, Kbd, PageHeader, Segmented, Text, TextField, isWeb, useToast } from '../ui';
 import { KeyboardIcon } from '../ui/icons';
 import { Fact, SETTINGS_WIDTH, SettingsCard } from './parts';
+import { Vibration } from './Vibration';
 
 function Profile() {
   const t = useTheme();
@@ -150,6 +151,7 @@ export function AccountSettings() {
       <View style={{ gap: space[5] }}>
         <Profile />
         <Look />
+        {isWeb ? null : <Vibration />}
         {keys ? <Shortcuts /> : null}
         <About />
       </View>

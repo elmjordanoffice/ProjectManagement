@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { movement } from '@almodeer/tokens';
 import { PageArea, usePageWidth } from './Brief';
 import { Fade } from './Fade';
 import { FrameTop, useScroller } from './frame/FrameTop';
@@ -41,7 +43,7 @@ export function useFootRoom(): number {
 
 /** A page whose tool owns the window: one compact line, one line of filters, and the rest is the tool's. */
 export function Workbench({ name, count, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
-  const { c, columns, dir, layout, scale } = useLook();
+  const { c, columns, dir, layout, scale, still } = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller();
   const phone = layout === 'phone';
@@ -75,16 +77,18 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
       {row ? <View style={[{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8 }, after]}>{row}</View> : null}
     </>
   );
-  const bar = foot ? (
+  const bar = (
     <>
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: phone ? 0 : columns.start - 14, end: 0 }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: phone ? 0 : columns.start - 14, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
         <Fade height={phone ? 208 : 132} over={phone ? 56 : 44} />
-      </View>
-      <View role="region" aria-label={name} pointerEvents="box-none" style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
-        {foot}
-      </View>
+      </Animated.View>
+      {foot ? (
+        <View role="region" aria-label={name} pointerEvents="box-none" style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
+          {foot}
+        </View>
+      ) : null}
     </>
-  ) : null;
+  );
 
   if (phone || flow) {
     return (
