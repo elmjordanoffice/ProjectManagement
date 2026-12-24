@@ -12,7 +12,7 @@ import { Card } from './Card';
 import type { Channel } from './data';
 import { levels, opensAt, rowsOf, type Row } from './hold';
 import { Message, UnsentMessage } from './Message';
-import { outbox, useOutbox, useOutboxPlace } from './outbox';
+import { outbox, useOutboxPlace } from './outbox';
 import { useTalk } from './talk';
 
 /** The column of cards beside the messages, and what parts the two. */
@@ -72,7 +72,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
   const rows = useMemo(() => rowsOf(held, opened), [held, opened]);
   const known = useMemo(() => new Set(rows.flatMap((r) => (r.kind === 'message' ? [r.said.id] : []))), [rows]);
   const outgoing = useOutboxPlace();
-  const sent = useOutbox(outgoing);
+  const sent = outbox.useAll(outgoing);
   const unsent = sent.filter((one) => !known.has(one.id));
   // One whose answer was lost may have arrived all the same: it is a message like any other from now on.
   useEffect(() => sent.forEach((one) => known.has(one.id) && outbox.take(outgoing, one.id)), [sent, known, outgoing]);

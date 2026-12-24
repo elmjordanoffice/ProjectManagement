@@ -25,7 +25,7 @@ import { GroupHead, ItemLine, Some } from './ItemRows';
 import { EmptySeat } from './pieces';
 import { RefusedLines } from './RefusedLines';
 import { ReleaseBars, UnderBar } from './ReleaseBars';
-import { TypedItems } from './TypedItems';
+import { TypedItems, useAddItem } from './TypedItems';
 import { useLineKeys } from './useLineKeys';
 import { useTypedLines } from './useTypedLines';
 import { useVoices } from './useWork';
@@ -64,7 +64,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const { can, groups, sentence, releases } = page;
   const b = w.backlog;
   const [turned, setTurned] = useState<Record<string, boolean>>({});
-  const lines = useTypedLines((error) => sprintsErrorText({ m }, error));
+  const lines = useTypedLines('backlog', useAddItem(page, w, projectId), (error) => sprintsErrorText({ m }, error));
   const [list, setList] = useState<ComponentRef<typeof View> | null>(null);
   const wide = layout === 'desktop' && scale < 1.4;
   const adds = can.add.length > 0;
@@ -114,7 +114,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   );
   useLineKeys(list, { onMove: can.order ? (id, how) => move(byId(id)!, how) : undefined, onInsert: adds ? () => onTyping(true) : undefined });
 
-  if (sentence.case === 'empty' && !typing)
+  if (sentence.case === 'empty' && !typing && !lines.refused.length)
     return (
       <View style={{ gap: 14, paddingTop: 12, maxWidth: 480 }}>
         <View style={{ gap: 4 }}>
@@ -193,7 +193,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
 
   const typed = (
     <>
-      <RefusedLines lines={lines} w={w} />
+      <RefusedLines lines={lines} />
       {typing ? <TypedItems typed={lines} page={page} w={w} projectId={projectId} onClose={() => onTyping(false)} onWhole={onWhole} /> : null}
     </>
   );

@@ -18,7 +18,7 @@ import { Icon } from '../ui/Icon';
 import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleTextIcon, DotsThreeIcon, EyeIcon, EyeSlashIcon, ListChecksIcon, MagnifyingGlassIcon, MegaphoneIcon, PushPinIcon, QuotesIcon } from '../ui/icons';
 import { useChannel, useKept, type RecordedView } from './data';
 import { announcements, everyMessage, type Held, type Said } from './hold';
-import { useOutbox, useOutboxPlace } from './outbox';
+import { outbox, useOutboxPlace } from './outbox';
 import { Announce, FilesAndPins, Find, Photo, Remove, SaidElsewhere } from './Panels';
 import { lineOf } from './record';
 import { Recorded } from './Recorded';
@@ -172,7 +172,7 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
   const shut = useCallback(() => setOpened(null), []);
 
   // The first message of all is seen from its press on, and so is a first one that wasn't sent.
-  const unsent = useOutbox(useOutboxPlace()).length > 0;
+  const unsent = outbox.useAll(useOutboxPlace()).length > 0;
   const empty = !held.messages.length && !held.hasOlder && !unsent;
   // The cards keep their column while none waits, so nothing moves across the page as the last is dealt with.
   const beside = wide && !empty && shows === 'messages';
