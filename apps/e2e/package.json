@@ -11,6 +11,7 @@
     "picture": "node sheet/picture.ts",
     "contrast": "node sheet/contrast.ts",
     "words": "node sheet/words.ts",
+    "names": "node sheet/names.ts",
     "keys": "node sheet/keys.ts",
     "smooth": "node sheet/smooth.ts",
     "acts": "node sheet/acts.ts",

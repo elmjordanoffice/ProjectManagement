@@ -193,6 +193,34 @@ const opensAndGoes: Check[] = Object.entries(boxes).map(([name, of]) => ({
   },
 }));
 
+/** What is drawn or measured in a box while it moves is work the movement has to wait for. */
+const drawnBefore: Check = {
+  name: 'what stands in a menu is drawn before it moves, and is left alone while it does',
+  story: 'frame/today',
+  width: 1440,
+  run: async (page) => {
+    await page.evaluate(() => {
+      const changed: string[] = [];
+      Object.assign(window, { changed });
+      const animate = Element.prototype.animate;
+      let watches: MutationObserver | null = null;
+      Element.prototype.animate = function (...of: Parameters<typeof animate>) {
+        const box = document.querySelector('[role="menu"]');
+        if (box && !watches) {
+          watches = new MutationObserver((all) => changed.push(...all.map(({ type, target }) => `${type} in "${(target.textContent ?? '').slice(0, 40)}"`)));
+          watches.observe(box, { childList: true, characterData: true, subtree: true });
+        }
+        return animate.apply(this, of);
+      };
+    });
+    await page.locator('[aria-haspopup="menu"]').first().click();
+    await page.waitForTimeout(800);
+    if (!(await page.getByRole('menu').count())) return 'the menu is not open';
+    const changed = await page.evaluate(() => (window as unknown as { changed: string[] }).changed);
+    return changed.length ? `${changed.length} changes while it opens, the first ${changed[0]}` : null;
+  },
+};
+
 const turnedRound: Check[] = Object.entries(boxes).map(([name, of]) => ({
   name: `${name} is turned round on its way`,
   ...of,
@@ -467,7 +495,7 @@ const told: Check[] = [false, true].map((still) => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, ...told];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, ...told];
 
 async function main() {
   const asked = process.argv.slice(2);
