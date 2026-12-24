@@ -152,14 +152,16 @@ export interface ConflictOf {
   linkId: string | null;
 }
 
-export function conflictsOf(snapshot: Pick<PlanSnapshot, 'issues' | 'links'>): Map<string, ConflictOf> {
+export function conflictsOf(snapshot: Pick<PlanSnapshot, 'issues' | 'links' | 'tasks'>): Map<string, ConflictOf> {
   const out = new Map<string, ConflictOf>();
   const after = (linkId: string) => snapshot.links.find((l) => l.id === linkId)?.successorId;
   const put = (taskId: string | undefined, why: Conflict, linkId: string | null) => {
     if (taskId && !out.has(taskId)) out.set(taskId, { why, linkId });
   };
+  // Work that was done before its links allowed is nothing to fix.
+  const done = new Set(snapshot.tasks.filter((x) => !x.summary && x.status === 'done').map((x) => x.id));
   for (const issue of snapshot.issues) {
-    if (issue.code === 'link_conflict') put(issue.taskId, 'link', null);
+    if (issue.code === 'link_conflict') put(done.has(issue.taskId) ? undefined : issue.taskId, 'link', null);
     else if (issue.code === 'cycle') put(issue.linkIds[0] ? after(issue.linkIds[0]) : issue.taskIds[0], 'cycle', issue.linkIds[0] ?? null);
     else if (issue.code === 'summary_link') put(after(issue.linkId), 'summaryLink', issue.linkId);
     else if (issue.code === 'summary_constraint') put(issue.taskId, 'summaryRule', null);

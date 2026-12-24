@@ -1,8 +1,8 @@
-import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
+import { createCalendar, moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
 import { PROGRESS, PROGRESS_KEPT_FROM } from '../../db/seed/plan';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
-import { chancesPercent, chancesSentence, finishChances, flowChances, progressReader, sprintChances, stretchWindows, type ProgressHistory } from './replay';
+import { chancesPercent, chancesSentence, finishChances, flowChances, progressReader, replayFinish, sprintChances, stretchWindows, type ProgressHistory } from './replay';
 import type { ReleaseForecast } from './agile/releaseForecast';
 import { sprintsAhead } from './agile/sprints';
 import { planId, seedProject } from './test/seedProject';
@@ -196,6 +196,31 @@ const sprint = (n: number, points: number | null, state: 'closed' | 'planned' = 
   const startsOn = saudi.addWorkdays('2027-01-03', (n - 1) * 10);
   return { id: `s${n}`, number: n, startsOn, endsOn: saudi.addWorkdays(startsOn, 9), state, done: points === null ? null : { items: points, pointsTenths: points * 10 } };
 };
+
+describe('the rest of the Schedule replayed at a pace', () => {
+  it('holds the days gone once only, where slower work before it puts work under way later (E180)', () => {
+    // From Monday 1 March the first takes 10 days. The second, half of its 20 done, may start 12 days before the first ends.
+    const plain = { parentId: null, mode: 'auto', constraint: { type: 'ASAP', date: null } } as const;
+    const input = {
+      projectStart: '2027-01-03',
+      calendar: createCalendar({ workingWeekdays: SAUDI_WEEK }),
+      today: '2027-03-01',
+      tasks: [
+        { ...plain, id: 'a', order: 0, duration: 10, percentComplete: 0, status: 'not_started' as const },
+        { ...plain, id: 'b', order: 1, duration: 20, percentComplete: 50, status: 'in_progress' as const },
+      ],
+      links: [{ id: 'l', predecessorId: 'a', successorId: 'b', type: 'FS' as const, lag: { value: -12, unit: 'd' as const } }],
+    };
+    const moved = moveUnfinishedWork(input);
+    expect(moved.after.tasks.map((t) => [t.id, t.start, t.finish])).toEqual([
+      ['a', '2027-03-01', '2027-03-14'],
+      ['b', '2027-02-25', '2027-03-14'],
+    ]);
+    // At half the pace the first takes 20 days, so the second goes on from 11 March, with 20 days for the 10 it had left.
+    expect(replayFinish(moved, input, 'b', { doneHundredths: 100, plannedDays: 2 })).toBe('2027-04-07');
+    expect(replayFinish(moved, input, 'b', { doneHundredths: 100, plannedDays: 1 })).toBe('2027-03-14');
+  });
+});
 
 describe('the chances of a release, in sprints', () => {
   it('needs five closed sprints', () => {
