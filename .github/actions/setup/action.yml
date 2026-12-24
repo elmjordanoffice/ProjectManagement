@@ -1,0 +1,26 @@
+name: Set up
+description: Node, pnpm and the dependencies, and the browser where a job needs one
+
+inputs:
+  browser:
+    description: Whether the job opens a browser. The server's PDF exports print through it too.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+
+    - name: Install
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Install the browser
+      if: inputs.browser == 'true'
+      shell: bash
+      run: pnpm --filter @almodeer/e2e exec playwright install --with-deps chromium
