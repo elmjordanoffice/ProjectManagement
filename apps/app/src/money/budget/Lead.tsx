@@ -1,9 +1,9 @@
-import { COST_FORECAST_MIN_PERCENT } from '@almodeer/domain';
-import { budgetAmounts, budgetDay, budgetExtraTitle, budgetPageWords, headlines, interpolate, isolate, moneyUnit, slipShare } from '@almodeer/i18n';
+import { budgetAmounts, budgetDay, budgetExtraTitle, budgetPageWords, headlines, interpolate, isolate, moneyUnit } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, Second, Tile, useLook } from '../../kit';
 import type { BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
 import type { LeadIs } from './leads';
 import { useSums } from './sums';
+import { budgetWaits } from './waits';
 
 /** A name that still reads as one word on a button. */
 const SHORT = 26;
@@ -47,7 +47,7 @@ export function Lead({ is, seen, behind, pages, open }: LeadProps) {
     return (
       <Tile tone="lead" size="full">
         <LeadLine words={w.tiles.noCosts} />
-        <LeadFoot behind={{ words: interpolate(w.waitsForCosts, { percent: slipShare(locale, Number(COST_FORECAST_MIN_PERCENT) / 100) }) }}>{enter}</LeadFoot>
+        <LeadFoot behind={{ words: interpolate(w.waitsForCosts, budgetWaits(locale, forecast)) }}>{enter}</LeadFoot>
       </Tile>
     );
   return (
