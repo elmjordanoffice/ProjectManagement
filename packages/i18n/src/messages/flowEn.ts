@@ -77,7 +77,6 @@ export const flowEn = {
 
   standup: {
     asked: 'The stand-up asks everyone with an item in progress.',
-    nobody: 'Nobody has an item in progress, so the stand-up asks nobody today.',
   },
 
   retrospective: {
