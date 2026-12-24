@@ -1,6 +1,6 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { MovingWorkListProps, MovingWorkProps } from '../../drawings';
-import { movedIn } from '../../plan/moveGroups';
+import { movedIn } from '../../plan/moved';
 import { faceOf, sideOf } from '../faces';
 import type { PathFrom } from '../chain';
 

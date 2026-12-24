@@ -58,7 +58,7 @@ test.describe('on a phone', () => {
 
     // By phase, Start-up is finished: it reads as one line, and its tasks are folded away until it is opened.
     await show(page, 'By phase');
-    const startUp = page.getByRole('button', { name: /^Start-up Done / });
+    const startUp = page.getByRole('button', { name: /^Start-\u2060?up Done / });
     await expect(startUp).toBeVisible();
     await expect(startUp).not.toHaveAttribute('aria-expanded', 'true');
     await expect(item(page, drawn('Project kick-off'))).toHaveCount(0);

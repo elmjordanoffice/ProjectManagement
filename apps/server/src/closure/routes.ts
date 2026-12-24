@@ -11,7 +11,8 @@
  * - through a pack link, with no account: the pack's PDF and its items, while the link is live
  *   (`app.pack_document_by_link`, `app.pack_item_by_link`). A token never opens anything else.
  * A reader is told why an item is not given, each apart: changed since approval (409 `item_changed`), gone (410
- * `item_gone`), or its frozen copy could not be printed (422 `item_unprintable`).
+ * `item_gone`), its frozen copy could not be printed (422 `item_unprintable`), or where files are kept doesn't
+ * answer now (503 `try_again`).
  * Nothing is cached, and nothing logs a token, a name or a pack's words.
  */
 import { Hono, type Context as HonoContext } from 'hono';
@@ -19,8 +20,8 @@ import { sql, withContext, type Db } from '@almodeer/db';
 import { ClosurePackContent, type PackItem } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
-import { log } from '../logger';
+import { FileGone, type FileStore } from '../files';
+import { fault, log } from '../logger';
 import { renderDocx, renderDocxPair, renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render';
 import { MEDIA_TYPES } from '../exports/links';
 import { signLink, verifyLink } from '../transfer/links';
@@ -87,7 +88,7 @@ const attachment = (name: string) => `attachment; filename="file"; filename*=UTF
 
 export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db; files: FileStore; pdf: PdfRenderer; fetch: ExportFetch }) {
   const routes = new Hono();
-  const refuse = (c: HonoContext, status: 403 | 404 | 409 | 410 | 422 | 500, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
+  const refuse = (c: HonoContext, status: 403 | 404 | 409 | 410 | 422 | 500 | 503, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
   const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string) =>
     c.body(Buffer.from(bytes), 200, { 'content-type': type, 'content-disposition': attachment(name), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
 
@@ -97,12 +98,19 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
       const printed = await itemPdf(fetch, env.FILE_SIGNING_SECRET, { type: found.item_type, id: found.item_id, kind }, locale, { userId: approver, orgId: org });
       return printed ? { bytes: printed, refused: null } : { bytes: null, refused: 'unprintable' as const };
     }
-    // A stored file the store no longer holds is gone.
-    const stored = found.file_key ? await files.get(found.file_key).catch(() => null) : null;
-    return stored ? { bytes: stored, refused: null } : { bytes: null, refused: 'gone' as const };
+    if (!found.file_key) return { bytes: null, refused: 'gone' as const };
+    try {
+      return { bytes: await files.get(found.file_key), refused: null };
+    } catch (error) {
+      // Gone only when the store no longer holds it, not when the store doesn't answer for a moment.
+      if (error instanceof FileGone) return { bytes: null, refused: 'gone' as const };
+      log('error', 'files.not_read', fault(error));
+      return { bytes: null, refused: 'away' as const };
+    }
   };
-  /** An item's bytes refused: gone from the store, or a frozen copy that could not be printed. */
-  const itemRefused = (c: HonoContext, why: 'gone' | 'unprintable') => (why === 'gone' ? refuse(c, 410, 'item_gone') : refuse(c, 422, 'item_unprintable'));
+  /** An item's bytes refused: gone from the store, a store that doesn't answer now, or a frozen copy that could not be printed. */
+  const itemRefused = (c: HonoContext, why: 'gone' | 'away' | 'unprintable') =>
+    why === 'gone' ? refuse(c, 410, 'item_gone') : why === 'away' ? refuse(c, 503, 'try_again') : refuse(c, 422, 'item_unprintable');
 
   // The pack's own file, for its managers or a reader of the sent pack.
   routes.get('/api/closure/:id/file', async (c) => {

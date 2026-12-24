@@ -276,6 +276,7 @@ export const closurePaperAr: typeof closurePaperEn = {
     changed: 'تغيّر بعد اعتماد الحزمة، ويمكن طلبه مجددًا من {organisation}.',
     gone: 'لم يعد محفوظًا، ويمكن طلبه مجددًا من {organisation}.',
     unprintable: 'تعذّرت طباعته الآن. يمكن المحاولة لاحقًا أو طلبه من {organisation}.',
+    away: 'تعذّر جلبه الآن. يمكن المحاولة مجددًا بعد قليل.',
     failed: 'لم يُنزَّل. يمكن المحاولة مجددًا.',
   },
   all: {

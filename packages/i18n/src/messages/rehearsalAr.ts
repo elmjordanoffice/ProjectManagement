@@ -31,7 +31,6 @@ export const rehearsalAr: typeof rehearsalEn = {
   reasonCovered: 'ما يعالجه',
   reasonHint: 'يُحفظ مع التمرين، مع من أجاب ومتى.',
   earlierNote: 'للقراءة فقط، مع إجابة كل منها.',
-  saveFailed: 'لم يُحفظ ذلك. يُرجى المحاولة مرة أخرى.',
   offer: 'التمرين على ما قد يُخفق المشروع',
   sign: {
     party_task_on_critical_path: '«{task}»، المستحقة على {party}، على المسار الحرج.',

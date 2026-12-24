@@ -24,7 +24,7 @@ export function ClosePanel({ page, sprint, retrospective }: { page: Work; sprint
   const at = (id: string, ready: Goes) => goes[id] ?? ready;
   const send = () =>
     data &&
-    save.run(() => client.sprints.close.mutate({ projectId, sprintId: data.sprint.id, version: data.sprint.version, choices: Object.fromEntries(data.unfinished.map((u) => [u.item.id, at(u.item.id, u.choice)])) }), w.of(w.closing.closed, sprint), close);
+    save.run(() => client.sprints.close.mutate({ projectId, sprintId: data.sprint.id, version: data.sprint.version, next: data.next?.id ?? null, choices: Object.fromEntries(data.unfinished.map((u) => [u.item.id, at(u.item.id, u.choice)])) }), w.of(w.closing.closed, sprint), close);
   return (
     <Panel
       open

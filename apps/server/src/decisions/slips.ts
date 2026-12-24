@@ -29,13 +29,29 @@ export async function composeSlips(tx: Tx, orgId: string, projectId: string, use
   if (!data) return 0;
   // Which check-in a slip came from is not readable here (app.decision_checkin_source keeps it), so
   // a check-in counts as answered by a slip on its task opened at or after it.
-  const existing = (
-    await tx.execute<{ task_id: string | null; status: string; created_at: Date }>(
-      sql`select task_id, status, created_at from decision where project_id = ${projectId} and kind = 'slip'`,
-    )
-  ).rows;
-  const openTasks = new Set(existing.filter((d) => d.status === 'open').map((d) => d.task_id));
-  const answered = (taskId: string, checkedAt: string) => existing.some((d) => d.task_id === taskId && new Date(d.created_at).toISOString() >= checkedAt);
+  const missing = async () => {
+    const existing = (
+      await tx.execute<{ task_id: string | null; status: string; created_at: Date }>(
+        sql`select task_id, status, created_at from decision where project_id = ${projectId} and kind = 'slip'`,
+      )
+    ).rows;
+    return said.filter(({ c, latest }) => !existing.some((d) => d.task_id === c.taskId && (d.status === 'open' || new Date(d.created_at).toISOString() >= latest.createdAt)));
+  };
+  // The owners' own latest word on each, of those who say it will miss.
+  const said = data.commitments
+    .filter((c) => !c.kept && c.confidence === 'will_miss')
+    .flatMap((c) => {
+      const latest = c.owners
+        .map((o) => data.checkins.filter((k) => k.taskId === c.taskId && k.personId === o.personId).at(-1))
+        .filter((k): k is NonNullable<typeof k> => !!k && k.confidence === 'will_miss')
+        .sort((a, b) => a.checkedOn.localeCompare(b.checkedOn) || a.createdAt.localeCompare(b.createdAt))
+        .at(-1);
+      return latest ? [{ c, latest }] : [];
+    });
+  if (!(await missing()).length) return 0;
+  // Two people, or two tabs, open Today at once: the second waits here, then finds what the first opened.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':slips', 0))`);
+  const toOpen = await missing();
   const language = ((await tx.execute<{ locale: Locale }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en') as Locale;
   const sponsors = new Set(
     (
@@ -45,24 +61,14 @@ export async function composeSlips(tx: Tx, orgId: string, projectId: string, use
       )
     ).rows.map((r) => r.id),
   );
-  let opened = 0;
-  for (const c of data.commitments.filter((x) => !x.kept && x.confidence === 'will_miss')) {
-    // The owners' own latest word on it, of those who say it will miss.
-    const latest = c.owners
-      .map((o) => data.checkins.filter((k) => k.taskId === c.taskId && k.personId === o.personId).at(-1))
-      .filter((k): k is NonNullable<typeof k> => !!k && k.confidence === 'will_miss')
-      .sort((a, b) => a.checkedOn.localeCompare(b.checkedOn) || a.createdAt.localeCompare(b.createdAt))
-      .at(-1);
-    if (!latest || openTasks.has(c.taskId) || answered(c.taskId, latest.createdAt)) continue;
+  for (const { c, latest } of toOpen) {
     await tx.execute(
       sql`insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
           values (app.uuidv7(), ${orgId}, ${projectId}, 'slip', ${c.name.slice(0, 500)}, ${c.taskId}, ${latest.id}, ${sql.param(sponsors.has(latest.personId) ? [] : [latest.personId])}::uuid[],
                   ${JSON.stringify(slipOptions(language))}::jsonb, ${data.snapshot.today}, app.user_id())`,
     );
-    openTasks.add(c.taskId);
-    opened += 1;
   }
-  return opened;
+  return toOpen.length;
 }
 
 /** What code reads beside a slip: who said it will miss and when, who waits on it, the critical path, and its deadline with where it comes from. */

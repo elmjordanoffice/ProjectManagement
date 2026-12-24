@@ -72,6 +72,7 @@ export type ChangeDocRow = {
   project_id: string;
   change_request_id: string;
   decision_id: string;
+  /** The number it prints, its request's own: never how many papers there are (decision E169). */
   sequence: number;
   title: string;
   language: Locale;
@@ -97,7 +98,7 @@ export async function readChangeDocs(tx: Tx, where: { projectId: string } | { id
   const filter = 'id' in where ? sql`o.id = ${where.id}` : sql`o.project_id = ${where.projectId}`;
   const rows = (
     await tx.execute<Omit<ChangeDocRow, 'content'> & { content: unknown }>(
-      sql`select o.id, o.project_id, o.change_request_id, o.decision_id, o.sequence, o.title, o.language, o.to_party_id, pa.name as to_party_name,
+      sql`select o.id, o.project_id, o.change_request_id, o.decision_id, app.paper_number(o.kind, o.content, o.sequence) as sequence, o.title, o.language, o.to_party_id, pa.name as to_party_name,
                  o.content, o.content_hash, o.status, u.name as approved_by_name,
                  (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
                  (now() at time zone pr.time_zone)::date::text as real_today,

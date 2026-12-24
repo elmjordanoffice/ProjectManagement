@@ -78,7 +78,7 @@ test('the screens of work in sprints pass the accessibility checks in both langu
     { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByText(REORDER, { exact: true }).first()).toBeVisible() },
     { who: 'yousef', at: '/run/sprint/next', ready: (p) => expect(p.getByTestId('planning-summary')).toBeVisible() },
     { who: 'yousef', at: '/run/sprint/3', ready: (p) => expect(p.getByText(PIPELINE).or(p.getByRole('main').getByRole('listitem').first()).first()).toBeVisible() },
-    { who: 'reem', at: '/plan/backlog', ready: (p) => expect(p.getByText(BRANCH, { exact: true })).toBeVisible() },
+    { who: 'reem', at: '/plan/backlog', ready: (p) => expect(p.getByText(drawn(BRANCH), { exact: true })).toBeVisible() },
   ];
   for (const look of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], ['ar', 'light']] as const) {
     for (const s of screens) {
@@ -150,7 +150,7 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     if (row.views.length) {
       await page.goto('/run/sprint');
       await expect(page.getByRole('heading', { level: 1, name: 'Sprint 4' }), row.who).toBeVisible();
-      expect(await namesIn(page.getByRole('group', { name: 'How to see it' }), 'button'), `${row.who}: views`).toEqual(row.views);
+      expect(await namesIn(page.getByRole('group', { name: 'How to see it' }), 'button'), `${row.who}: views`).toEqual(row.views.map((view) => drawn(view)));
     }
     await page.context().close();
   }
@@ -311,7 +311,7 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   await openFromSidebar(reem, 'Plan', 'Backlog');
   await expect(heading(reem, 'Backlog')).toBeVisible();
   await expect(reem.getByText('What Wadi Ghaim Pharmacies sees')).toBeVisible();
-  await expect(reem.getByText(BRANCH, { exact: true })).toBeVisible();
+  await expect(reem.getByText(drawn(BRANCH), { exact: true })).toBeVisible();
   await expect(reem.getByText(PIPELINE, { exact: true })).toHaveCount(0);
   await expect(reem.getByText('Branch stock of each medicine', { exact: true })).toHaveCount(0);
   const shared = rowsIn(reem, 'In order');
@@ -510,7 +510,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     await expect(sheet.getByRole('heading', { name: spaced('The 4 left open go to Sprint 5') })).toBeVisible();
     const going = sheet.getByRole('list', { name: 'Still open' }).getByRole('listitem');
     await expect(going).toHaveCount(4);
-    for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) await expect(going.filter({ hasText: name })).toContainText(spaced('Goes to Sprint 5'));
+    for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) await expect(going.filter({ hasText: drawn(name) })).toContainText(spaced('Goes to Sprint 5'));
     // Yousef sends the opening hours back to the backlog, to wait for the branches' hours from Wadi Ghaim.
     await sheet.getByRole('button', { name: `Send back to the backlog: ${HOURS}`, exact: true }).click();
     await expect(going.filter({ hasText: HOURS })).toContainText('Goes back to the backlog');
@@ -525,7 +525,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
 
     // The backlog: the carried items in Sprint 5, each marked, and the opening hours back in "Not in a sprint".
     await page.goto('/plan/backlog');
-    await expect(rowsIn(page, 'Sprint 5').filter({ hasText: BRANCH })).toContainText(spaced('from Sprint 4'));
+    await expect(rowsIn(page, 'Sprint 5').filter({ hasText: drawn(BRANCH) })).toContainText(spaced('from Sprint 4'));
     await expect(rowsIn(page, 'Not in a sprint').filter({ hasText: HOURS })).toContainText(spaced('from Sprint 4'));
     await page.context().close();
   } finally {

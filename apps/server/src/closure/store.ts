@@ -407,7 +407,7 @@ async function openOf(tx: Tx, projectId: string, partyId: string, userId: string
   ).rows;
   const changes = (
     await tx.execute<{ id: string; sequence: number; title: string; sent_on: string }>(
-      sql`select o.id, o.sequence, o.title, o.sent_on::text from outgoing o
+      sql`select o.id, app.paper_number(o.kind, o.content, o.sequence) as sequence, o.title, o.sent_on::text from outgoing o
           where o.project_id = ${projectId} and o.kind = 'change_request' and o.to_party_id = ${partyId} and o.status = 'sent' and o.outcome is null
           order by o.sequence`,
     )

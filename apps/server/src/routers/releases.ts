@@ -69,12 +69,18 @@ export const releasesRouter = router({
     }),
   ),
 
-  /** Changes a release's name, the milestone it delivers and its planned date. */
+  /** Changes a release's name, the milestone it delivers and its planned date. Once delivered, it stays with the milestone its delivery is recorded on. */
   update: orgProcedure.input(projectInput.extend({ releaseId: z.uuid(), version: z.number().int(), ...releaseFields })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const f = await agileFacts(tx, input.projectId);
       requireSprints(f.works);
       forbidUnless(f.manages);
+      const held = (
+        await tx.execute<{ moves: boolean }>(
+          sql`select delivered_on is not null and milestone_id is distinct from ${input.milestoneId}::uuid as moves from release where id = ${input.releaseId} and project_id = ${input.projectId}`,
+        )
+      ).rows[0];
+      if (held?.moves) throw new TRPCError({ code: 'BAD_REQUEST', message: 'alreadyDelivered' });
       const rows = (
         await tx.execute<{ version: number }>(
           sql`update release set name = ${input.name || null}, milestone_id = ${input.milestoneId}::uuid, planned_on = ${input.plannedOn}::date, updated_at = now()

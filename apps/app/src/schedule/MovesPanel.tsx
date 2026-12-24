@@ -6,7 +6,8 @@ import { useLook } from '../kit/look';
 import { ListPanel } from '../kit/parts';
 import type { PlanSnapshot } from '../plan/data';
 import { day } from '../plan/format';
-import { movedIn, useMoveGroups } from '../plan/moveGroups';
+import { movedIn } from '../plan/moved';
+import { useMoveGroups } from '../plan/moveGroups';
 import { initialsOf } from '../ui/initials';
 import { rowsOf } from './work';
 
@@ -33,7 +34,10 @@ export function MovesPanel({ preview, snapshot, onOpen, onClose }: { preview: Pr
   };
   const { before, following } = movedIn(preview);
   const { groups, note, ...list } = useMovingWorkList({ today, rows: before.map(rowOf), following: following.map(rowOf) });
+  // How each of what was planned before today goes on; the rest only follow, which stands over them.
+  const how = new Map(before.map((x) => [x.taskId, interpolate({ starts: m.plan.moveStarts, resumes: m.plan.moveResumes, follows: m.plan.moveFollows }[x.how], { date: day(locale, preview.from) })]));
+  const told = groups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, note: [item.note, how.get(item.id)].filter(Boolean).join(' · ') || undefined })) }));
   const more = useMoveGroups(preview, open);
   const ends = planEnd.before === planEnd.after ? null : interpolate(m.plan.movePlanEnd, { before: day(locale, planEnd.before), after: day(locale, planEnd.after) });
-  return <ListPanel {...list} note={[note, ends].filter(Boolean).join(' ')} groups={[...groups, ...more]} open onClose={onClose} />;
+  return <ListPanel {...list} note={[note, ends].filter(Boolean).join(' ')} groups={[...told, ...more]} open onClose={onClose} />;
 }

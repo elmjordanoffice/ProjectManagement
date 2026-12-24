@@ -479,9 +479,9 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
     // On the sprint's last day Reem Khatib accepts every done item in the app, in the demo, and Yousef closes the sprint.
     on(sprint.endsOn);
     if (play.accepted) for (const m of play.moves) if (m.to === 'done') await reem.backlog.accept.mutate({ projectId: project, taskId: items[m.item]!, outcome: 'accepted', reason: null });
-    const active = (await yousef.sprints.closeSheet.query({ projectId: project })).sprint;
+    const { sprint: active, next } = await yousef.sprints.closeSheet.query({ projectId: project });
     const choices = Object.fromEntries(Object.entries(play.carried).map(([key, choice]) => [items[key]!, choice]));
-    await yousef.sprints.close.mutate({ projectId: project, sprintId: active.id, version: active.version, choices });
+    await yousef.sprints.close.mutate({ projectId: project, sprintId: active.id, version: active.version, choices, next: next?.id ?? null });
   }
 
   on(WG_TODAY);

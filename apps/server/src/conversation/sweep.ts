@@ -17,9 +17,11 @@ export async function runMessageThumbnail(db: Db, files: FileStore, preview: Pre
     (await tx.execute<{ file_key: string; content_type: 'image/png' | 'image/jpeg' }>(sql`select file_key, content_type from message_file where id = ${job.subject_id} and kind = 'photo'`)).rows[0],
   );
   if (!photo) return DONE;
+  // Outside the try: a store of files that doesn't answer now is asked again later, as any job that fails is.
+  const bytes = await files.get(photo.file_key);
   let drawn: Buffer;
   try {
-    drawn = await preview.picture(await files.get(photo.file_key), photo.content_type, 320, 240);
+    drawn = await preview.picture(bytes, photo.content_type, 320, 240);
   } catch (error) {
     // A picture it cannot draw is shown by its name; trying again would only take as long.
     log('warn', 'conversation.thumbnail_failed', { job: job.id, error: error instanceof PreviewError ? error.code : error instanceof Error ? error.name : 'unknown' });

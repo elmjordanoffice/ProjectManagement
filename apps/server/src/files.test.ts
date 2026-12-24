@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ObjectStandIn } from '../test/objectStandIn';
 import { copyFiles } from './fileStore';
-import { LocalEncryptedStore, sha256, StorageError, type ServerFileStore } from './files';
+import { FileGone, LocalEncryptedStore, sha256, StorageError, type ServerFileStore } from './files';
 import { ObjectStore } from './objectStore';
 import { credentialsFrom, S3, sign, type Credentials } from './s3';
 
@@ -125,6 +125,13 @@ describe.each(places)('files kept %s', (_where, place) => {
     await expect(store.get(`${ORG}/${theirs.sha256}`)).rejects.toThrow();
   });
 
+  it('does not say a file is gone when it is there and can’t be read', async () => {
+    const at = place();
+    const { key } = await at.open().put(ORG, text('still here'));
+    const other = at.open(randomBytes(32).toString('base64'));
+    expect(await other.get(key).catch((error: unknown) => error instanceof FileGone)).toBe(false);
+  });
+
   it('refuses a key that is not one of its own', async () => {
     const store = place().open();
     for (const key of ['../../etc/passwd', `${ORG}/../x`, ORG, `${ORG}/${'g'.repeat(64)}`, `${ORG}/${'a'.repeat(64)}/x`]) {
@@ -139,7 +146,7 @@ describe.each(places)('files kept %s', (_where, place) => {
     const { key } = await store.put(ORG, text('gone soon'));
     expect(await store.remove(key)).toBe(true);
     expect(await store.has(key)).toBe(false);
-    await expect(store.get(key)).rejects.toThrow();
+    await expect(store.get(key)).rejects.toBeInstanceOf(FileGone);
     expect(await store.remove(key)).toBe(true);
     expect(await store.remove(key, later(60_000))).toBe(false);
   });
@@ -263,6 +270,8 @@ describe('removing from object storage', () => {
     expect(await store.has(key)).toBe(true);
     standIn.busy = 4;
     await expect(store.get(key)).rejects.toThrow('503 SlowDown');
+    standIn.busy = 4;
+    await expect(store.has(key)).rejects.toThrow('503 SlowDown');
     standIn.busy = 0;
   });
 });

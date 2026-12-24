@@ -230,7 +230,9 @@ export const changesRouter = router({
           )
         ).rows;
         const version = await expectUpdated(tx, rows, 'change_request', row.id);
-        await tx.execute(sql`update decision set question = ${input.request.slice(0, 500)}, decide_by = ${assessBy} where id = ${latest.id} and status = 'open'`);
+        // Decided while this was being saved: nothing of the edit is kept, so the log and the decision never hold different words.
+        const kept = await tx.execute(sql`update decision set question = ${input.request.slice(0, 500)}, decide_by = ${assessBy} where id = ${latest.id} and status = 'open' returning id`);
+        if (!kept.rows.length) throw bad('alreadyDecided');
         return { version };
       }),
     ),
@@ -245,7 +247,7 @@ export const changesRouter = router({
       const rows = (await tx.execute<{ version: number }>(sql`update change_request set assess_by = ${input.assessBy} where id = ${row.id} and version = ${input.version} returning version`)).rows;
       const version = await expectUpdated(tx, rows, 'change_request', row.id);
       const { latest } = chainOf(await readDecisions(tx, row.project_id), row.id);
-      if (latest?.status === 'open') await tx.execute(sql`update decision set decide_by = ${input.assessBy} where id = ${latest.id}`);
+      if (latest?.status === 'open') await tx.execute(sql`update decision set decide_by = ${input.assessBy} where id = ${latest.id} and status = 'open'`);
       return { version };
     }),
   ),
