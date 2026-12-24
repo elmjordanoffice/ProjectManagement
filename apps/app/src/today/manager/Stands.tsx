@@ -1,0 +1,201 @@
+import type { ReactNode } from 'react';
+import type { TileSize } from '@almodeer/tokens';
+import { calendarDaysBetween } from '@almodeer/domain';
+import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipSum, slipWords } from '@almodeer/i18n';
+import { Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Way } from '../../kit';
+import { useFinish } from '../../plan/finish';
+import { PAGE_HREF } from '../../shell/navOrder';
+import { useBudgetSummary, useStatus } from '../../status/data';
+import { useDayPage } from '../day';
+import type { Commitment } from '../../commitments/data';
+import { costOf, countsOf, goLiveOf, type GoLive } from './standing';
+
+/** What a tile stands on while it isn't here: on its way, or not to be had. */
+interface Read {
+  data?: unknown;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  refetch: () => unknown;
+}
+
+interface Standing {
+  key: string;
+  tile: (size: TileSize) => ReactNode;
+}
+
+/** How the project stands: when it goes live, its commitments and what it will cost, for what is known of each. */
+export function useStands(): Standing[] {
+  const { locale } = useLook();
+  const { day, projectId, say } = useDayPage();
+  const status = useStatus(projectId);
+  const { finish } = useFinish(projectId);
+  const budget = useBudgetSummary();
+  const t = say.tiles;
+  const goLive = goLiveOf(finish);
+  const counts = countsOf(day.work.data?.commitments ?? []);
+  const cost = costOf(budget.data ?? null);
+  const standing = (key: string, read: Read, name: string, known: ((size: TileSize) => ReactNode) | null): Standing[] => {
+    if (known) return [{ key, tile: known }];
+    if (read.isError && !read.data) return [{ key, tile: (size) => <Waits key={key} size={size} name={name} read={read} /> }];
+    return read.isLoading ? [{ key, tile: (size) => <Waits key={key} size={size} name={name} /> }] : [];
+  };
+  return [
+    ...standing('goLive', status, t.goLive, goLive && ((size) => <GoLiveTile key="goLive" size={size} of={goLive} />)),
+    ...standing('commitments', day.work, t.commitments, counts && ((size) => {
+      const { value, words, tone, note, parts, said } = say.commitmentsAre(counts);
+      return (
+        <Tile key="commitments" size={size} name={t.commitments} open={{ words: t.openCommitments, href: PAGE_HREF.commitments }}>
+          <FigureLine value={value} words={words} tone={tone} note={note} />
+          <CountStones
+            none=""
+            said={said}
+            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(is === 'due' ? null : { words: parts[is] }) }] : []))}
+          />
+        </Tile>
+      );
+    })),
+    ...standing('cost', budget, t.cost, cost && ((size) => {
+      const { digits, currency } = budget.data!.money;
+      const { ends, spent, over, inside, begun } = cost;
+      const sum = (minor: bigint) => slipSum(locale, minor, digits, currency);
+      const open: Way = { words: t.openBudget, href: PAGE_HREF.budget };
+      const against = over > 0n ? interpolate(t.costOver, { amount: say.amount(over, digits) }) : ends === null ? (begun ? t.costEarly : t.costNone) : inside > 0n ? interpolate(t.costInside, { amount: say.amount(inside, digits) }) : t.costOn;
+      return (
+        <Tile key="cost" size={size} name={ends === null ? t.budget : t.cost} open={open}>
+          <Figure size="sum" value={say.amount(ends ?? cost.budget, digits)} unit={say.currency(currency)} />
+          <Words as="note" weight={over > 0n ? '600' : undefined} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
+            {against}
+          </Words>
+          {ends === null ? null : (
+            <Words as="note" tone="mute">
+              {t.costBasis}
+            </Words>
+          )}
+          <SumBar
+            parts={[
+              { id: 'spent', share: Number(spent < cost.budget ? spent : cost.budget), is: 'done' },
+              { id: 'left', share: Number(cost.budget > spent ? cost.budget - spent : 0n), is: 'unused' },
+              { id: 'over', share: Number(over), is: 'late' },
+            ]}
+            said={interpolate(over > 0n && ends !== null ? t.costSaidOver : t.costSaid, { spent: sum(spent), budget: sum(cost.budget), over: sum(over) })}
+            start={<Amount of={t.spent} amount={say.amount(spent, digits)} />}
+            end={<Amount of={t.ofBudget} amount={say.amount(cost.budget, digits)} />}
+          />
+        </Tile>
+      );
+    })),
+  ];
+}
+
+/** The group itself, one to three tiles of one size, and a heading only where there is something under it. */
+export function Stands({ of, beside, first }: { of: readonly Standing[]; /** A day with nothing late has one tile more: the next date the contract asks for. */ beside: Commitment | null; /** Nothing stands over it, so the page's own line is its heading. */ first: boolean }) {
+  const { say } = useDayPage();
+  const count = of.length + (beside ? 1 : 0);
+  if (!count) return null;
+  const size: TileSize = count === 1 ? 'full' : count === 3 ? 'third' : 'half';
+  return (
+    <>
+      {first ? null : <GroupHeading>{say.tiles.stands}</GroupHeading>}
+      {of.map((one) => one.tile(size))}
+      {beside ? <NextDate size={size} of={beside} /> : null}
+    </>
+  );
+}
+
+function Waits({ size, name, read }: { size: TileSize; name: string; read?: Read }) {
+  return (
+    <Tile size={size} name={name}>
+      {read ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 110 }]} />}
+    </Tile>
+  );
+}
+
+/** An amount under a bar's end, the figure stronger than the word beside it. */
+function Amount({ of, amount }: { of: string; amount: string }) {
+  const [before = '', after = ''] = of.split('{amount}');
+  return (
+    <>
+      {before}
+      <Words tone="ink" weight="600" piece>
+        {amount}
+      </Words>
+      {after}
+    </>
+  );
+}
+
+function GoLiveTile({ size, of }: { size: TileSize; of: GoLive }) {
+  const { locale } = useLook();
+  const { say, today } = useDayPage();
+  const at = { locale, today };
+  const t = say.tiles;
+  const open: Way = { words: t.openForecast, href: PAGE_HREF.health };
+  if (of.is === 'live' || of.is === 'delivered') {
+    const { on, after, waits } = of.is === 'live' ? { on: finishedText(locale, of.on, of.days), after: null, waits: null } : deliveryWords(locale, today, of.delivered);
+    return (
+      <Tile size={size} name={t.goLive} open={open}>
+        <Words as="title" style={{ marginTop: 6 }}>
+          {on}
+        </Words>
+        {after || waits ? (
+          <Words tone="mute" style={{ marginTop: 4 }}>
+            {[after, waits].filter(Boolean).join(say.comma)}
+          </Words>
+        ) : null}
+      </Tile>
+    );
+  }
+  if (of.is === 'asked') {
+    return (
+      <Tile size={size} name={t.goLive} open={open}>
+        <Words tone="mute" style={{ marginTop: 6 }}>
+          {slipWords(locale).tooEarly}
+        </Words>
+        <PinGrid today={today} pins={[{ id: 'contract', on: of.contract, words: say.pinContract(of.contract) }]} said={goLiveSaid(at, { on: of.contract }, { plan: null, pace: null })} />
+      </Tile>
+    );
+  }
+  const { contract, days, on, plan, pace } = of;
+  const basis = slipWords(locale).basis[of.basis];
+  const late = days !== null && days > 0;
+  const pins = [...(contract && contract !== on ? [{ id: 'contract', on: contract, words: say.pinContract(contract) }] : []), { id: 'lands', on, words: contract === on ? say.pinContract(on) : slipDay(at, on, true), late }];
+  return (
+    <Tile size={size} name={t.goLive} open={open}>
+      {days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 ? t.onDate : slipDay(at, on)} note={basis} />}
+      <PinGrid today={today} pins={pins} late={late && contract ? [contract, on] : null} said={goLiveSaid(at, { on: contract ?? on }, { plan, pace })} />
+    </Tile>
+  );
+}
+
+function Dated({ words, note }: { words: string; note: string }) {
+  return (
+    <>
+      <Words as="title" style={{ marginTop: 6 }}>
+        {words}
+      </Words>
+      <Words as="note" tone="mute" style={{ marginTop: 2 }}>
+        {note}
+      </Words>
+    </>
+  );
+}
+
+/** The next date the contract asks for that nothing has met, and where the Schedule has it. */
+function NextDate({ size, of }: { size: TileSize; of: Commitment }) {
+  const { locale } = useLook();
+  const { openTask, say, today } = useDayPage();
+  const at = { locale, today };
+  const days = calendarDaysBetween(today, of.due);
+  const early = of.finish < of.due && of.finish >= today;
+  return (
+    <Tile size={size} name={say.tiles.nextDate} open={{ words: say.matter.openTask, ...openTask(of.taskId) }}>
+      {days ? <FigureLine {...say.daysLeft(days)} note={of.name} /> : <Dated words={say.tiles.isToday} note={of.name} />}
+      <PinGrid
+        today={today}
+        pins={[...(early ? [{ id: 'planned', on: of.finish, words: slipDay(at, of.finish, true) }] : []), { id: 'due', on: of.due, words: say.pinContract(of.due) }]}
+        said={early ? `${say.inSchedule(of.name)}: ${say.date(of.finish)}. ${say.clear.contract}: ${say.date(of.due)}.` : `${say.dateOf(of.name)}: ${say.date(of.due)}.`}
+      />
+    </Tile>
+  );
+}

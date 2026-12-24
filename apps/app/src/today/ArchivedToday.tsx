@@ -6,7 +6,7 @@ import { useSession } from '../state/session';
 import { DayProvider, useDayPage } from './day';
 import { useDay, type Day } from './dayData';
 import { Panels } from './Panels';
-import { AsidePart, NoDay, SmallFoot } from './Parts';
+import { AsidePart, NoDay, SmallFoot } from './was/Parts';
 import { valueDue } from './sponsor/sponsor';
 
 /**

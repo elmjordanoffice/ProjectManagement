@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { Matter, OpenQuestion } from '@almodeer/domain';
+import type { Finish, Matter, OpenQuestion } from '@almodeer/domain';
 import { ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../../commitments/data';
 import { quotedIn } from '../quoted';
 import { asideOf, isAside, type AsideMatter } from '../aside';
-import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionShort, questionTitle, sourcesOf } from './asking';
+import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionTitle, sourcesOf } from './asking';
 import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
+import { firstGroup, quietRoom } from './layout';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
-import { comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
+import { cardOf, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
+import { costOf, countsOf, goLiveOf } from './standing';
 
 const TODAY = '2027-03-10';
 const PEOPLE = [
@@ -19,7 +21,7 @@ const PEOPLE = [
   { id: 'salma', name: 'Salma Rahman', partyKind: 'client' },
 ];
 const work = (taskId: string, over: Partial<Commitment> = {}): Commitment =>
-  ({ taskId, name: taskId, milestone: false, owners: [{ personId: 'yousef' }], due: '2027-04-01', dueSource: 'baseline', otherDue: null, start: '2027-03-01', finish: '2027-04-01', kept: false, doneOn: null, overdue: false, waitsToStart: false, waitedOnBy: [], waitsOn: [], percentComplete: 0, critical: false, ...over }) as unknown as Commitment;
+  ({ taskId, name: taskId, milestone: false, owners: [{ personId: 'yousef' }], due: '2027-04-01', dueSource: 'baseline', otherDue: null, start: '2027-03-01', finish: '2027-04-01', kept: false, doneOn: null, overdue: false, waitsToStart: false, waitedOnBy: [], waitsOn: [], percentComplete: 0, critical: false, reasons: [], ...over }) as unknown as Commitment;
 const from = (commitments: Commitment[]): PathFrom => ({ list: { commitments, people: PEOPLE, today: TODAY } as unknown as CommitmentsData, length: () => 10, me: 'Layla Haddad', open: (id) => ({ href: `/task/${id}` }) });
 
 /** The demo project's path: two late tasks, a review, an acceptance the contract dates, and what stands behind them. */
@@ -74,16 +76,87 @@ describe('what Today leads with', () => {
     expect(lead([matter('late'), matter('chain')])).toEqual({ kind: 'chain', key: 'chain' });
     expect(lead([matter('late'), matter('questions')])).toEqual({ kind: 'late', key: 'late' });
     expect(lead([matter('delivery', { state: 'late', on: '2027-03-08' }), matter('questions', { on: '2027-03-15' })])).toEqual({ kind: 'aside', key: 'delivery' });
-    expect(lead([matter('questions', { on: '2027-03-15' })])).toEqual({ kind: 'due', on: '2027-03-15', days: 5 });
-    expect(lead([matter('questions', { on: '2027-03-25' })])).toEqual({ kind: 'open', n: 1 });
+    // The client's questions have the tile beside the dark one, however near their day is.
+    expect(lead([matter('questions', { on: '2027-03-15' })])).toBeNull();
+    expect(lead([matter('look_back', { on: '2027-03-12' }), matter('request', { key: 'later', on: '2027-03-16' }), matter('decision', { key: 'sooner', on: '2027-03-11' })])).toEqual({ kind: 'aside', key: 'sooner' });
+    expect(lead([matter('decision', { on: '2027-03-25' })])).toBeNull();
     expect(lead([matter('facts')])).toEqual({ kind: 'facts', key: 'facts', count: 5 });
     expect(leadOf({ matters: [matter('look_back')], today: TODAY, met, hasContract: true })).toEqual({ kind: 'met', met });
-    expect(lead([])).toEqual({ kind: 'clear' });
+    expect(lead([])).toBeNull();
   });
 
   it('never takes a contract it has not read yet for none', () => {
-    expect(lead([], null)).toEqual({ kind: 'clear' });
+    expect(lead([], null)).toBeNull();
     expect(lead([], false)).toEqual({ kind: 'contract' });
+  });
+});
+
+describe('the tiles of what needs the manager', () => {
+  const kinds = ({ own, stacked }: ReturnType<typeof firstGroup>) => [own.map((m) => m.key), stacked.map((m) => m.key)];
+  const aside = (key: string) => matter('entry', { key });
+
+  it('are one each while there is room, and the rest stand together in the last', () => {
+    expect(kinds(firstGroup([matter('replan'), matter('look_back')], 2))).toEqual([['replan', 'look_back'], []]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c')], 2))).toEqual([['a'], ['b', 'c']]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), aside('d')], 0))).toEqual([['a', 'b', 'c', 'd'], []]);
+  });
+
+  it('are kept for what has a drawing of its own before what one press answers, in the list’s order', () => {
+    expect(kinds(firstGroup([aside('a'), aside('b'), matter('replan')], 2))).toEqual([['replan'], ['a', 'b']]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), matter('replan')], 1))).toEqual([['a', 'replan'], ['b', 'c']]);
+  });
+
+  it('never lose a matter, and are never more than four, however many there are', () => {
+    for (let n = 0; n <= 12; n++)
+      for (let taken = 0; taken <= 3; taken++) {
+        const all = Array.from({ length: n }, (_, i) => (i === 7 ? matter('replan') : aside(`${i}`)));
+        const { own, stacked } = firstGroup(all, taken);
+        expect([...own, ...stacked].map((m) => m.key).sort()).toEqual(all.map((m) => m.key).sort());
+        expect(taken + own.length + Number(stacked.length > 0)).toBeLessThanOrEqual(4);
+      }
+  });
+
+  it('leave a page of nine tiles at most, the next date before what goes on', () => {
+    const both = { date: true, goesOn: true };
+    expect(quietRoom(7, both)).toEqual({ date: true, goesOn: true });
+    expect(quietRoom(8, both)).toEqual({ date: true, goesOn: false });
+    expect(quietRoom(8, { date: false, goesOn: true })).toEqual({ date: false, goesOn: true });
+    expect(quietRoom(9, both)).toEqual({ date: false, goesOn: false });
+  });
+});
+
+describe('how the project stands', () => {
+  const finish = (over: Partial<Finish>) => ({ contract: { date: '2027-08-31', name: 'Go-live' }, atPace: null, restToPlan: null, finished: null, delivered: null, ...over }) as Finish;
+
+  it('says one day of go-live: the pace so far, or the plan while there is none', () => {
+    expect(goLiveOf(finish({ atPace: { on: '2027-12-08', days: 99 }, restToPlan: { on: '2027-09-26', days: 26 } } as Partial<Finish>))).toEqual({ is: 'lands', on: '2027-12-08', days: 99, basis: 'pace', contract: '2027-08-31', plan: '2027-09-26', pace: '2027-12-08' });
+    expect(goLiveOf(finish({ restToPlan: { on: '2027-08-22', days: -9 } } as Partial<Finish>))).toMatchObject({ is: 'lands', on: '2027-08-22', basis: 'plan' });
+    expect(goLiveOf(finish({}))).toEqual({ is: 'asked', contract: '2027-08-31' });
+    expect(goLiveOf(finish({ contract: null } as Partial<Finish>))).toBeNull();
+    expect(goLiveOf(null)).toBeNull();
+  });
+
+  it('says that it is live, or with the client, before any forecast', () => {
+    const lands = { atPace: { on: '2027-12-08', days: 99 } } as Partial<Finish>;
+    expect(goLiveOf(finish({ ...lands, finished: { on: '2027-08-30', days: -1 } } as Partial<Finish>))).toEqual({ is: 'live', on: '2027-08-30', days: -1 });
+    expect(goLiveOf(finish({ ...lands, delivered: { on: TODAY, daysAfter: 0, to: 'client' } } as Partial<Finish>))).toMatchObject({ is: 'delivered' });
+  });
+
+  it('counts every commitment once', () => {
+    const counts = countsOf([...PATH, work('kept', { kept: true, overdue: false }), work('slow', { reasons: ['held_up'] as unknown as Commitment['reasons'] })])!;
+    expect(counts).toMatchObject({ done: 1, late: 2, risk: 1 });
+    expect(counts.done + counts.late + counts.risk + counts.due).toBe(PATH.length + 2);
+    expect(countsOf([])).toBeNull();
+  });
+
+  it('sets the final cost against the budget, and what is spent against it while there is no forecast', () => {
+    const summary = (of: string, atRateMinor: bigint | null, spentMinor = 40_650_000n) => ({ forecast: { case: of, atRateMinor, plannedMinor: 360_000_000n, spentMinor } }) as unknown as Parameters<typeof costOf>[0];
+    expect(costOf(summary('at_rate', 390_865_400n))).toMatchObject({ over: 30_865_400n, inside: 0n, begun: true });
+    expect(costOf(summary('at_rate', 350_000_000n))).toMatchObject({ over: 0n, inside: 10_000_000n });
+    expect(costOf(summary('too_early', null))).toMatchObject({ ends: null, over: 0n, inside: 0n, begun: true });
+    expect(costOf(summary('too_early', null, 400_000_000n))).toMatchObject({ over: 40_000_000n });
+    expect(costOf(summary('no_costs', null, 0n))).toMatchObject({ begun: false });
+    expect(costOf(summary('no_lines', null, 0n))).toBeNull();
   });
 });
 
@@ -120,9 +193,7 @@ describe('the questions only the client can answer', () => {
     expect(sourcesOf('en', question({ quotes: [quote('4.3', AGREEMENT, 'a'), quote('4.3', AGREEMENT, 'b')] }))).toHaveLength(1);
   });
 
-  it('say on a phone when they are needed, or the two answers', () => {
-    expect(questionShort('en', say('en'), APPROVAL, TODAY)).toBe('Needed in 5 days');
-    expect(questionShort('en', say('en'), DATES, TODAY).replaceAll('\u00a0', ' ')).toBe('15 June or 22 June');
+  it('say when they are needed, with the entry that says so', () => {
     expect(neededOf(say('en'), APPROVAL)).toEqual({ on: '2027-03-15', source: { id: 'entry:d1', label: 'Dependency D1' } });
   });
 
@@ -191,6 +262,15 @@ describe('dated and undated rows', () => {
     expect(comingRow({ ...task, other: '2027-05-07' } as ComingUp, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25' } })).toMatchObject({ note: 'The contract holds both dates.', when: { on: '2027-04-30', or: '2027-05-07' } });
     expect(plain(comingRow(task, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25', delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } } }).note)).toBe('Delivered 9 Mar, waiting for the client');
     expect(comingRow({ ...task, milestone: false } as ComingUp, at('en'))).toMatchObject({ note: 'no check-in yet', who: [{ initials: 'YK' }] });
+  });
+
+  it('are a card of their day, in the colour of what is asked', () => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    const card = (row: ComingUp, locale: Locale = 'en') => cardOf(comingRow(row, at(locale)), dayWords(locale, TODAY));
+    expect(card({ ...task, milestone: false } as ComingUp)).toMatchObject({ on: '2027-04-30', tone: 'time', name: 'Integration complete', note: 'Yousef Karim, no check-in yet' });
+    expect(plain(card({ ...task, other: '2027-05-07', milestone: false } as ComingUp).note)).toBe('or 7 May. Yousef Karim, no check-in yet');
+    expect(card({ kind: 'decision', on: '2027-03-15', decisionId: 'd', question: 'A second developer?', withSponsor: true } as unknown as ComingUp)).toMatchObject({ tone: 'risk', name: 'A second developer?' });
+    expect(card({ ...task, milestone: false } as ComingUp, 'ar').note).toMatch(/[\u0600-\u06FF]/);
   });
 
   it('lead somewhere, each kind', () => {

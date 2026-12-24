@@ -16,7 +16,7 @@ import type { Opens } from './manager/rows';
 import { matterSays } from './says';
 
 /** What opens over the page. One at a time. */
-export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | { value: string } | { ask: string };
+export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { ask: string } | { write: string };
 
 export interface DayPage {
   projectId: string;

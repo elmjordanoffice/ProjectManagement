@@ -1,113 +1,52 @@
 import { View } from 'react-native';
+import type { TileSize } from '@almodeer/tokens';
 import type { MatterTask } from '@almodeer/domain';
-import { partsWords, slipLateness } from '@almodeer/i18n';
-import { Chain, Face, Tick, useChainList } from '../../drawings';
-import { Act, Acts, Done, Facts, Go, ListPanel, Loading, NotLoaded, NotSaved, Row, Rows, useLook, Words } from '../../kit';
+import { slipLateness } from '@almodeer/i18n';
+import { useChainList } from '../../drawings';
+import { Act, Acts, Done, Go, LateRows, LeadFoot, LeadLine, ListPanel, Loading, NotLoaded, NotSaved, Panel, Second, Third, Tile, useLook, Words, type Person, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
 import { pathOfWork, type PathOfWork } from '../chain';
 import { useDayPage } from '../day';
 import { useAsk, type LateMatter } from './ask';
 
-/** Late work, who has it and what stands behind it; or, where nothing waits on it, the late tasks themselves. */
-export function LateWork({ matter }: { matter: LateMatter }) {
-  const { from, day, today } = useDayPage();
-  if (matter.kind === 'late') return <LateRows tasks={matter.tasks} />;
-  if (from) return <Path path={pathOfWork(matter, from)} today={today} />;
-  return day.work.isError ? <NotLoaded error={day.work.error} onRetry={() => void day.work.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 240 }]} />;
+/** As many late tasks as the dark tile shows; the rest are in the list behind it. */
+const SHOWN = 2;
+
+/** The late tasks in the order of what each holds up, once the plan is here to say, and who waits behind them. */
+function usePath(matter: LateMatter): PathOfWork | null {
+  const { from } = useDayPage();
+  return matter.kind === 'chain' && from ? pathOfWork(matter, from) : null;
 }
 
-function Path({ path, today }: { path: PathOfWork; today: string }) {
-  const { over, open, shut } = useDayPage();
-  const list = useChainList({ today, late: path.late, then: path.then, waits: path.waits });
-  return (
-    <>
-      <Chain today={today} late={path.late} then={path.then} waiting={path.waiting} onList={() => open('chain')} />
-      <ListPanel {...list} open={over === 'chain'} onClose={shut} />
-    </>
-  );
-}
-
-function LateRows({ tasks }: { tasks: readonly MatterTask[] }) {
-  const { locale } = useLook();
-  const { me, openTask } = useDayPage();
-  return (
-    <Rows>
-      {tasks.map((t) => {
-        const who = faceOf(t.owners[0], me);
-        return (
-          <Row
-            key={t.taskId}
-            face={<Face {...who} size="small" />}
-            name={t.name}
-            open={openTask(t.taskId)}
-            note={
-              <Facts
-                of={[
-                  ...(who.name ? [<Words key="who" as="note" tone="mute" record>{who.name}</Words>] : []),
-                  <Words key="late" as="note" weight="600" tone="lateInk">
-                    {slipLateness(locale, t.daysLate)}
-                  </Words>,
-                ]}
-              />
-            }
-            end={<Tick days={t.daysLate} tone="late" />}
-          />
-        );
-      })}
-    </Rows>
-  );
-}
-
-/** The one question they get: when will it be done? What was sent takes the button's place; who couldn't be reached is asked in person. */
-export function AskForDate({ matter }: { matter: LateMatter }) {
+/** Late work: how much waits on it, who has it, and the one question that would move it. */
+export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; lead: boolean; size?: TileSize }) {
   const { layout, locale } = useLook();
   const { acts, visit, say, today, me, openTask, open, go } = useDayPage();
-  const phone = layout === 'phone';
   const { tasks } = matter;
+  const path = usePath(matter);
   const { ask, busy, error, inPerson, toAsk, names, said, unreached, yours } = useAsk({ matter, acts, visit, say, today, me });
+  const phone = layout === 'phone';
+  const line = matter.kind === 'chain' ? say.waitsOn(matter.holds, tasks.length) : say.lateTasks(tasks.length);
+  const order = path?.late.map((t) => t.id) ?? [];
+  const rows = [...tasks].sort((a, b) => order.indexOf(a.taskId) - order.indexOf(b.taskId)).slice(0, SHOWN);
   const all = tasks.length === 1 ? openTask(tasks[0]!.taskId) : go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` });
-  const more = (
-    <>
-      <Act {...all} small={phone}>
-        {say.openTasks(tasks.length)}
-      </Act>
-      {matter.kind === 'chain' ? (
-        <Act onPress={() => open('chain')} small={phone}>
-          {partsWords(locale).asList}
-        </Act>
-      ) : null}
-    </>
-  );
   const main = said ? (
     <Done words={said} landing={matter.key} />
   ) : toAsk.length ? (
-    <Go onPress={() => void ask()} waiting={busy} wide={phone} landing={matter.key}>
+    <Main lead={lead} onPress={() => void ask()} waiting={busy} wide={phone} landing={matter.key}>
       {say.askFor(names)}
-    </Go>
+    </Main>
   ) : yours.length ? (
-    <Go {...openTask(yours[0]!.taskId)} wide={phone}>
+    <Main lead={lead} {...openTask(yours[0]!.taskId)} wide={phone}>
       {say.ask.yours}
-    </Go>
+    </Main>
   ) : null;
   return (
-    <View style={{ gap: 8 }}>
-      {phone ? (
-        <>
-          {main}
-          <Acts centred>{more}</Acts>
-        </>
-      ) : (
-        <Acts>
-          {main}
-          {more}
-          {!said && toAsk.length ? (
-            <Words as="note" tone="mute">
-              {say.askNote(names.length)}
-            </Words>
-          ) : null}
-        </Acts>
-      )}
+    <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
+      <LeadLine {...line} />
+      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), open: openTask(t.taskId) }))} />
+      <Given tasks={tasks} />
       {unreached ? (
         <Acts>
           <Words as="note">{say.noAccount(unreached)}</Words>
@@ -116,10 +55,44 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
           </Act>
         </Acts>
       ) : null}
-      <Given tasks={tasks} />
       {error ? <NotSaved error={error} /> : null}
-    </View>
+      <LeadFoot behind={path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined}>
+        {main}
+        <Second {...all} wide={phone}>
+          {say.openTasks(tasks.length)}
+        </Second>
+        {matter.kind === 'chain' ? <Third onPress={() => open('chain')}>{say.tiles.seeBehind}</Third> : null}
+      </LeadFoot>
+    </Tile>
   );
+}
+
+/** The page has one orange action, on its first tile. */
+const Main = ({ lead, ...props }: SecondProps & { lead: boolean }) => (lead ? <Go arrow {...props} /> : <Second {...props} />);
+
+/** The first steps that wait, by who has them, and how many more there are. */
+function behindOf(path: PathOfWork, held: number, words: (named: readonly string[], more: number) => string): { people: Person[]; more: number; words: string } | undefined {
+  const waiting = path.then.filter((step) => !step.delivered);
+  const more = Math.max(0, held - waiting.length);
+  if (!waiting.length && !more) return undefined;
+  return { people: waiting.flatMap((step) => (step.who ? [step.who] : [])), more, words: words(waiting.map((step) => step.name), more) };
+}
+
+/** Everything that waits on the late work, by name, once the plan is here to say. */
+export function ChainPanel({ matter }: { matter: Extract<LateMatter, { kind: 'chain' }> }) {
+  const { day, say, shut, today } = useDayPage();
+  const path = usePath(matter);
+  if (path) return <Listed path={path} today={today} />;
+  return (
+    <Panel open onClose={shut} title={say.tiles.seeBehind}>
+      {day.work.isError ? <NotLoaded error={day.work.error} onRetry={() => void day.work.refetch()} /> : <Loading blocks={[{ kind: 'rows', count: 5 }]} />}
+    </Panel>
+  );
+}
+
+function Listed({ path, today }: { path: PathOfWork; today: string }) {
+  const { shut } = useDayPage();
+  return <ListPanel {...useChainList({ today, late: path.late, then: path.then, waits: path.waits })} open onClose={shut} />;
 }
 
 /** A day someone gave, or was asked for before today, for the late pieces that have one. */
@@ -132,8 +105,10 @@ function Given({ tasks }: { tasks: readonly MatterTask[] }) {
     return t.askedOn && t.askedOn < today ? [say.stands([who.name], t.askedOn)] : [];
   });
   return lines.length ? (
-    <Words as="note" tone="mute">
-      {lines.map((line) => `${line}.`).join(' ')}
-    </Words>
+    <View style={{ marginTop: 6 }}>
+      <Words as="note" tone="mute">
+        {lines.map((line) => `${line}.`).join(' ')}
+      </Words>
+    </View>
   ) : null;
 }

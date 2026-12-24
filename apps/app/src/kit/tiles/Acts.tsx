@@ -2,7 +2,8 @@ import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import type { Press } from '../hand';
 import { useLook } from '../look';
-import { Target } from '../Target';
+import { usePlace } from '../parts/landing';
+import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import type { ThirdProps, TileActsProps } from './contract';
 
@@ -12,10 +13,11 @@ export function TileActs({ children }: TileActsProps) {
 }
 
 /** The way to put a thing off. */
-export function Third({ children, said, ...to }: ThirdProps) {
+export function Third({ children, said, landing, ...to }: ThirdProps) {
   const { c } = useLook();
+  const node = usePlace<TargetNode>(landing, { leaves: true });
   return (
-    <Target to={to as Press} aria-label={said} gives style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: corners.full, backgroundColor: hovered ? c.hover : undefined })}>
+    <Target ref={node} to={to as Press} aria-label={said} gives style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: corners.full, backgroundColor: hovered ? c.hover : undefined })}>
       {({ hovered }) => (
         <Words weight="600" tight tone={hovered ? 'ink' : 'mute'}>
           {children}

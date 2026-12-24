@@ -17,8 +17,11 @@ import { lineWords, shownLines } from '../since/lines';
 import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
+import { ChainPanel } from './manager/Late';
 import { promptWords } from './manager/prompts';
+import { WritePanel } from './manager/Questions';
 import { MovesPanel } from './manager/Replan';
+import { ComingPanel, PrivatePanel, SparePanel } from './manager/Rest';
 import { useSince } from './useSince';
 import { standing } from './visit';
 
@@ -38,11 +41,18 @@ export function Forms({ over, onClose }: { over: Over | null; onClose: () => voi
 
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {
-  const { letter, over, pm, shut } = useDayPage();
+  const { letter, over, pm, shut, visit } = useDayPage();
+  const chain = visit.shown.find((matter) => matter.kind === 'chain');
+  const writes = over !== null && typeof over === 'object' && 'write' in over ? visit.questions.find((q) => q.key === over.write) : undefined;
   return (
     <>
       <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
+      {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
+      {writes ? <WritePanel question={writes} /> : null}
+      {over === 'coming' ? <ComingPanel /> : null}
+      {over === 'spare' ? <SparePanel /> : null}
+      {over === 'private' ? <PrivatePanel /> : null}
       {over === 'people' && pm ? <PeoplePanel /> : null}
       {over === 'since' ? <SincePanel /> : null}
       {over === 'meeting' ? <MeetingPanel /> : null}

@@ -5,14 +5,18 @@ import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
 
 type Matters = AppRouterOutputs['matters']['list'];
+type Status = NonNullable<AppRouterOutputs['status']['read']>;
 type Commitments = AppRouterOutputs['commitments']['list'];
 type Commitment = Commitments['commitments'][number];
 
 /** What the demo project's server said to its manager on 10 March 2027. */
-const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'projects.get': object };
+const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'projects.get': object; 'status.read': Status };
+const BUDGET = { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'forecast', plannedMinor: 360_000_000n, spentMinor: 40_650_000n, atRateMinor: 390_865_385n } };
 const matters = said['matters.list'];
 const work = said['commitments.list'];
-const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, ...over } }, Today);
+const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, 'budget.forecast': BUDGET, 'ask.offered': { offered: true }, ...over } }, Today);
+/** When the project lands, as it was known on that day. */
+const landing = (today: string, over: Partial<NonNullable<Status['forecast']>>): Status => ({ ...said['status.read'], forecast: { ...said['status.read'].forecast!, today, ...over } });
 
 /** The day as it goes: what is asked, answered or put off leaves the list the next time it is read. */
 function living(start: Matters): Answers {
@@ -58,7 +62,7 @@ function on(today: string, { matters: open = [], coming = [], later = [], done =
     if (doneOn) return { ...c, kept: true, doneOn, percentComplete: 100, overdue: false, heldUp: false, waitsToStart: false };
     return { ...c, overdue: false, heldUp: false, percentComplete: part[c.name] ?? 0, waitsToStart: c.waitsOn.some((id) => !work.commitments.some((o) => o.taskId === id && (o.kept || o.name in done))) };
   });
-  return { 'matters.list': { ...matters, today, matters: open, comingUp: coming, later } satisfies Matters, 'commitments.list': { ...work, today, commitments } satisfies Commitments };
+  return { 'matters.list': { ...matters, today, matters: open, comingUp: coming, later } satisfies Matters, 'commitments.list': { ...work, today, commitments } satisfies Commitments, 'status.read': landing(today, { earliest: '2027-08-22', likely: '2027-08-25' }) };
 }
 
 const DESIGNED = { 'UX design and clickable prototype': '2027-02-10', 'Write the solution design document': '2027-02-14', 'Client review of the design': '2027-02-28', 'Solution design accepted': '2027-02-28' };
@@ -85,12 +89,16 @@ const quiet = {
 const SPARE: Matters['later'] = [{ key: 'approach', kind: 'approach', count: 1 }, { key: 'second-charter', kind: 'secondOpinion', count: 3, plan: 'charter' }, { key: 'lessons', kind: 'lessons', count: 5 }];
 
 const KINDS = { scope: 4, deliverable: 5, acceptance_criterion: 2, milestone: 7, payment_term: 6, penalty: 1, obligation: 8 };
+/** Before any work: a budget and a contract date, and no forecast of either. */
+const UNBEGUN: Answers = { 'status.read': landing('2027-01-11', { case: 'too_early', earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_costs', spentMinor: 0n, atRateMinor: null } } };
+
 const fresh: Answers = {
   ...on('2027-01-11', {
     matters: [{ kind: 'facts', key: 'facts', state: 'open', on: null, parts: ['facts:1'], count: 33 }],
     coming: [coming('Project kick-off', '2027-01-17'), coming('Solution design accepted', '2027-03-07'), coming('Integration complete', '2027-04-30')],
     later: [{ key: 'issues', kind: 'issues', count: 4 }, { key: 'questions', kind: 'questions', count: 3 }, { key: 'drafts', kind: 'drafts', count: 7 }] as Matters['later'],
   }),
+  ...UNBEGUN,
   'reading.items': Object.entries(KINDS).flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => ({ id: `${kind}${i}`, kind, reviewStatus: 'proposed' }))),
 };
 
@@ -138,16 +146,16 @@ export default {
   clear: page(on('2027-04-18', quiet)),
   /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */
   spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
-  idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), 'commitments.list': { ...work, commitments: [] } }),
+  idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), ...UNBEGUN, 'commitments.list': { ...work, commitments: [] } }),
   new: page(fresh),
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   asides: page(living({ ...matters, matters: asides })),
-  contract: page({ ...on('2027-01-11', {}), 'projects.documents': [] }),
+  contract: page({ ...on('2027-01-11', {}), 'projects.documents': [], 'commitments.list': { ...work, commitments: [] }, 'status.read': landing('2027-01-11', { case: 'no_schedule', key: null, contract: null, earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_lines' } } }),
   delivered,
   many,
   retrospective: page({ ...living(matters), ...flowing }),
   loading: page({ 'matters.list': undefined }),
   failed: page({ 'matters.list': new Refused('INTERNAL_SERVER_ERROR') }),
   /** The page is there, and the plan behind its drawings isn't. */
-  half: page({ 'commitments.list': new Refused('INTERNAL_SERVER_ERROR'), 'plan.moveUnfinishedPreview': new Refused('INTERNAL_SERVER_ERROR'), 'briefs.forCall': undefined }),
+  half: page({ 'commitments.list': new Refused('INTERNAL_SERVER_ERROR'), 'plan.moveUnfinishedPreview': new Refused('INTERNAL_SERVER_ERROR'), 'briefs.forCall': undefined, 'budget.forecast': undefined }),
 };

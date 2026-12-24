@@ -5,7 +5,7 @@
  * it, and the client is «العميل».
  */
 import { secondCount } from './counts';
-import { formatDate, interpolate, intlTag, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -68,6 +68,8 @@ export function dayWords(locale: Locale, today: string) {
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>
       on === today ? w.questions.today : on === null ? interpolate(short ? w.questions.neverShort : w.questions.never, { party: party(who, client) }) : interpolate(short ? w.questions.sinceShort : w.questions.since, { party: party(who, client), date: date(on) }),
+    /** The same under a tile's name, which is a line and no sentence. */
+    lastHeard: (on: string | null) => (on === today ? w.questions.today : on === null ? w.questions.neverShort : interpolate(w.questions.sinceShort, { date: date(on) })).replace(/\.$/, ''),
     messageTo: (person: string | null) => (person && inOwnLetters(locale, person) ? interpolate(w.questions.message, { name: firstName(person) }) : w.questions.messageClient),
     needed: (days: number) => (days === 0 ? w.questions.neededToday : days > 0 ? plural(w.questions.neededIn, days) : plural(w.questions.neededAgo, -days)),
     /** The days left to a date, or gone since it: the length, and the rest of the line. */
@@ -92,6 +94,57 @@ export function dayWords(locale: Locale, today: string) {
     dateOf: (name: string) => interpolate(w.clear.named, { name: isolateName(locale, name) }),
     inSchedule: (name: string) => interpolate(w.clear.schedule, { name: isolateName(locale, name) }),
     plannedFromDay: (on: string) => interpolate(w.plannedFrom, { date: date(on) }),
+    ...tiled(locale, w.tiles, date),
+  };
+}
+
+/** A tile's figure, and the words that make one sentence with it. Arabic says one and two in the noun itself, so no figure stands beside it. */
+export interface Figured {
+  figure?: string;
+  words: string;
+}
+
+/** What the page says of itself as tiles. A count whose words stand beside its figure never says the number twice. */
+function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => string) {
+  const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
+  const figured = (n: number, words: string): Figured => (locale === 'ar' && n < 3 ? { words } : { figure: formatNumber(locale, n), words });
+  const key = (n: number, forms: Parameters<typeof pluralise>[1]) => interpolate(t.key, { count: formatNumber(locale, n), is: plural(forms, n) });
+  return {
+    /** The line under the page's own: the greeting and the day. */
+    under: (greeting: string, day: string) => interpolate(t.line, { greeting, day }),
+    /** "19 commitments wait on two late tasks". The second count is a word, so two figures never compete. */
+    waitsOn: (held: number, late: number): Figured => figured(held, plural(t.waits, held, { on: plural(t.on, late, { count: secondCount(locale, late, 'feminine') }) })),
+    lateTasks: (n: number): Figured => figured(n, plural(t.late, n)),
+    factsToCheck: (n: number): Figured => figured(n, plural(t.facts, n)),
+    dateMet: (early: number): Figured => (early > 0 ? figured(early, plural(t.met, early)) : { words: t.metOnDay }),
+    /** What stands behind late work: the first of it by name, and how much more. */
+    behind: (late: number, named: readonly string[], more: number) => plural(t.behind, late, { what: joinList(locale, [...named.map((name) => isolateName(locale, name)), ...(more ? [plural(t.more, more)] : [])]) }),
+    workOf: (people: readonly string[]) => interpolate(t.worked, { names: names(locale, people.map(firstName)) }),
+    othersNeed: (n: number) => plural(t.others, n),
+    recordedAs: (answer: string) => interpolate(t.recorded, { answer }),
+    /** "Needed by 15 March, in 5 days". */
+    neededBy: (days: number, on: string) => plural(days < 0 ? t.neededAgo : t.neededIn, Math.abs(days), { date: date(on) }),
+    /** What moving the work does to go-live, before the day it takes it to and after it. */
+    movingTakes: (n: number, from: string): [before: string, after: string] => {
+      const [before = '', after = ''] = plural(t.moving, n, { from: date(from), to: '\n' }).split('\n');
+      return [before, after];
+    },
+    movingSaid: (n: number) => plural(t.movingSaid, n),
+    daysOff: (days: number) => ({ value: formatNumber(locale, Math.abs(days)), words: plural(days > 0 ? t.daysLate : t.daysEarly, Math.abs(days)) }),
+    daysLeft: (days: number) => ({ value: formatNumber(locale, days), words: days === 0 ? t.isToday : plural(t.daysLeft, days) }),
+    orOn: (on: string) => interpolate(t.or, { date: date(on) }),
+    /** A sum in whole units, and its currency small before it. */
+    amount: (minor: bigint, digits: number) => formatNumber(locale, Math.round(Number(minor) / 10 ** digits)),
+    currency: (code: string) => (locale === 'ar' ? ((ar.money.budget.currency as Record<string, string>)[code] ?? code) : code),
+    pinContract: (on: string) => interpolate(t.pinContract, { date: formatDate(locale, on, 'short').replaceAll(' ', NB) }),
+    /** The commitments by how each stands: the one that leads, the key's words, and all of it in a sentence. */
+    commitmentsAre: ({ done, late, risk, due }: { done: number; late: number; risk: number; due: number }) => {
+      const all = done + late + risk + due;
+      const [n, forms, tone] = late ? ([late, t.lateOf, 'late'] as const) : risk ? ([risk, t.riskOf, 'risk'] as const) : ([done, t.doneOf, 'ink'] as const);
+      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf) };
+      const told = [...(['done', 'late', 'risk'] as const).flatMap((is) => ({ done, late, risk })[is] ? [parts[is]] : []), ...(due ? [plural(t.notDue, due)] : [])];
+      return { value: formatNumber(locale, n), words: plural(forms, n), tone, note: plural(t.of, all), parts, said: plural(t.counted, all, { parts: joinList(locale, told) }) };
+    },
   };
 }
 

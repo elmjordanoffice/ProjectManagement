@@ -1,16 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useRouter } from 'expo-router';
 import type { Matter, OpenQuestion } from '@almodeer/domain';
-import { isolate } from '@almodeer/i18n';
-import { Face, TwoWaits } from '../../drawings';
-import { Act, Acts, Answers, Choices, Field, MessageButton, NotSaved, Question, Quote, Row, Rows, Second, SourceLink, useLanding, useLook, usePage, Words, type Source } from '../../kit';
-import { Icon } from '../../ui/Icon';
-import { CaretLeftIcon, CheckIcon } from '../../ui/icons';
+import { isolate, slipDue } from '@almodeer/i18n';
+import { TwoWaits } from '../../drawings';
+import { Act, Acts, Answers, CardStack, Choices, Field, MessageButton, NotSaved, Panel, Question, Quote, Second, SourceLink, Tile, useLook, Words, type Source, type StackCard } from '../../kit';
 import { faceOf } from '../faces';
 import type { Answered } from '../dayData';
 import { useDayPage, useSays } from '../day';
 import { spoken } from '../says';
-import { askedAs, daysUntil, givenAnswers, neededOf, questionShort, questionText, questionTitle, sourcesOf } from './asking';
+import { askedAs, daysUntil, givenAnswers, neededOf, questionTitle, questionText, sourcesOf, type GivenAnswer } from './asking';
 
 export type QuestionsMatter = Extract<Matter, { kind: 'questions' }>;
 
@@ -34,19 +33,34 @@ function Rhythms({ of }: { of: readonly Source[] }) {
   );
 }
 
-/** One question to the client, with the fact that makes it matter and its answers as the contract gives them. */
-export function Asked({ q, level }: { q: OpenQuestion; /** Its heading's, where nothing stands over the questions but the page's own. */ level?: 2 }) {
+/** Gives a question the answer that was pressed: one the contract holds, a yes, "Not yet", or the way to answer it in words or with a file. */
+function useAnswers(): (q: OpenQuestion, id: string) => void {
   const { locale } = useLook();
-  const { acts, day, shared, visit, say, today } = useDayPage();
-  const { did, still, chosen, error } = visit.of(q.key);
-  const as = askedAs(q);
-  const title = questionTitle(locale, say, q);
-  const needed = neededOf(say, q);
-  const given = givenAnswers(locale, say, q);
-  const [first] = sourcesOf(locale, q);
-  const settled = did !== null && !still;
+  const router = useRouter();
+  const { acts, open, say, visit } = useDayPage();
+  const give = useGive();
+  return (q, id) => {
+    if (id === 'write') return open({ write: q.key });
+    if (id === 'add') return router.push(ADD_DOCUMENT);
+    if (id === 'yes') return give(q, id, { words: say.questions.yes, met: true });
+    if (id === 'not_yet') {
+      return void visit.act(
+        q.key,
+        async () => {
+          await acts.notYet(q, `${questionText(say, q)} ${say.questions.notYet}`);
+          return { words: say.questions.notYetRecorded, still: true };
+        },
+        id,
+      );
+    }
+    const { words, source, on } = givenAnswers(locale, say, q).find((g) => g.id === id)!;
+    give(q, id, on ? { words: source ? `${words} (${source.label})` : words, on } : { words });
+  };
+}
 
-  const give = (id: string, answer: Answered) =>
+function useGive(): (q: OpenQuestion, id: string, answer: Answered) => void {
+  const { acts, say, visit } = useDayPage();
+  return (q, id, answer) =>
     void visit.act(
       q.key,
       async () => {
@@ -55,38 +69,39 @@ export function Asked({ q, level }: { q: OpenQuestion; /** Its heading's, where 
       },
       id,
     );
-  const notYet = () =>
-    void visit.act(
-      q.key,
-      async () => {
-        await acts.notYet(q, `${questionText(say, q)} ${say.questions.notYet}`);
-        return { words: say.questions.notYetRecorded, still: true };
-      },
-      'not_yet',
-    );
+}
+
+/** One question to the client, with the fact that makes it matter and its answers as the contract gives them. */
+export function Asked({ q, level, writing = false }: { q: OpenQuestion; /** Its heading's, where nothing stands over the questions but the page's own. */ level?: 2; /** Its field is open already. */ writing?: boolean }) {
+  const { locale } = useLook();
+  const { day, shared, visit, say, today } = useDayPage();
+  const answer = useAnswers();
+  const { did, still, chosen, error } = visit.of(q.key);
+  const as = askedAs(q);
+  const title = questionTitle(locale, say, q);
+  const needed = neededOf(say, q);
+  const given = givenAnswers(locale, say, q);
+  const [first] = sourcesOf(locale, q);
+  const settled = did !== null && !still;
+
   /** The answer that was kept closed the question on the server, so another press changes nothing. */
   const press = (does: (id: string) => void) => (id: string) => {
     if (!settled) does(id);
   };
-  const pick = (id: string) => given.find((g) => g.id === id)!;
-
+  const answered = press((id) => answer(q, id));
   let answers: ReactNode;
   if (as === 'dates') {
-    const settle = (id: string) => {
-      const { words, source, on } = pick(id);
-      give(id, { words: source ? `${words} (${source.label})` : words, on: on! });
-    };
-    answers = <Choices label={title} across chosen={chosen} onChoose={press(settle)} choices={given.map((g) => ({ id: g.id, words: g.words, date: true, note: g.source?.label }))} />;
+    answers = <Choices label={title} across chosen={chosen} onChoose={answered} choices={given.map((g) => ({ id: g.id, words: g.words, date: true, note: g.source?.label }))} />;
   } else if (as === 'rhythm') {
-    answers = <Answers label={title} answers={given.map(({ id, words }) => ({ id, words }))} chosen={chosen} onAnswer={press((id) => give(id, { words: pick(id).words }))} />;
+    answers = <Answers label={title} answers={given.map(({ id, words }) => ({ id, words }))} chosen={chosen} onAnswer={answered} />;
   } else if (as === 'approval') {
     const two = [
       { id: 'yes', words: say.questions.yes },
       { id: 'not_yet', words: say.questions.notYet },
     ];
-    answers = <Answers label={title} answers={two} chosen={chosen} onAnswer={press((id) => (id === 'yes' ? give(id, { words: say.questions.yes, met: true }) : notYet()))} />;
+    answers = <Answers label={title} answers={two} chosen={chosen} onAnswer={answered} />;
   } else {
-    answers = <InWords q={q} file={as === 'file'} onAnswer={(words) => give('words', { words })} />;
+    answers = <InWords q={q} file={as === 'file'} begun={writing} />;
   }
 
   const days = needed ? daysUntil(today, needed.on) : 0;
@@ -131,10 +146,11 @@ export function Asked({ q, level }: { q: OpenQuestion; /** Its heading's, where 
 }
 
 /** An answer in the person's own words, or the file itself where that is what was asked for. */
-function InWords({ q, file, onAnswer }: { q: OpenQuestion; file: boolean; onAnswer: (words: string) => void }) {
+function InWords({ q, file, begun }: { q: OpenQuestion; file: boolean; begun: boolean }) {
   const { m } = useLook();
-  const { go, visit, say } = useDayPage();
-  const [writing, setWriting] = useState(false);
+  const { go, shut, visit, say } = useDayPage();
+  const give = useGive();
+  const [writing, setWriting] = useState(begun);
   const [words, setWords] = useState('');
   const { did, busy, kept } = visit.of(q.key);
   if (did) return <Words weight="500">{kept ?? words}</Words>;
@@ -151,11 +167,11 @@ function InWords({ q, file, onAnswer }: { q: OpenQuestion; file: boolean; onAnsw
       <Field label={say.questions.choose} kind="lines" value={words} onChange={setWords} focused />
       <Acts>
         {words.trim() ? (
-          <Second onPress={() => onAnswer(words.trim())} waiting={busy}>
+          <Second onPress={() => give(q, 'words', { words: words.trim() })} waiting={busy}>
             {say.questions.keep}
           </Second>
         ) : null}
-        <Act small onPress={() => setWriting(false)}>
+        <Act small onPress={() => (begun ? shut() : setWriting(false))}>
           {m.common.cancel}
         </Act>
       </Acts>
@@ -163,169 +179,130 @@ function InWords({ q, file, onAnswer }: { q: OpenQuestion; file: boolean; onAnsw
   );
 }
 
-/** What was last heard from them. It follows the answers given on the page. */
-function Heard({ matter, short = false }: { matter: QuestionsMatter; short?: boolean }) {
-  const { rtl } = useLook();
-  const { day, visit, say, today } = useDayPage();
-  const who = matter.for;
-  if (!who) return null;
-  const now = visit.questions.some((q) => visit.of(q.key).did);
-  const on = now ? today : day.call.data?.lastHeardOn;
-  // On an Arabic page a name in Latin letters has a line of its own, and never stands inside a sentence.
-  const names = [who.person?.name, short ? null : who.partyName].filter((name) => !!name).join(', ');
-  return (
-    <>
-      {rtl && names ? (
-        <Words as="note" weight="500" tone="mute" record="longer">
-          {names}
-        </Words>
-      ) : null}
-      {on === undefined ? null : (
-        <Words as="note" tone="mute">
-          {say.heard({ on, party: who.partyName, client: who.side === 'client', short })}
-        </Words>
-      )}
-    </>
-  );
-}
-
-const faceFor = (matter: QuestionsMatter) => (matter.for ? faceOf({ name: matter.for.person?.name ?? matter.for.partyName, side: matter.for.side }, '') : null);
-
-/** The page to talk from, and the message in its place. */
-function Ways({ matter, wide = false }: { matter: QuestionsMatter; wide?: boolean }) {
-  const { go, letter, open, say } = useDayPage();
-  const read = () => open('message');
-  const message = (
-    <MessageButton
-      name={say.messageTo(matter.for?.person?.name ?? null)}
-      step={letter.step}
-      as="act"
-      onDraft={() => {
-        letter.draft();
-        read();
-      }}
-      onRead={read}
-      onUndo={letter.back}
-    />
-  );
-  const call = (
-    <Second {...go({ href: '/today/brief/call' })} wide={wide}>
-      {say.questions.call}
-    </Second>
-  );
-  return wide ? (
-    <>
-      {call}
-      <Acts centred>{message}</Acts>
-    </>
-  ) : (
-    <Acts>
-      {call}
-      {message}
-    </Acts>
-  );
-}
-
-/** Between one question and the next, both ways. */
-const APART = 48;
-/** Two questions stand side by side from this width of the page. */
-const TWO = 640;
-
-/** The questions to the client: who answers them, what was last heard, and each with its answers, two by two. */
-export function QuestionsBand({ matter }: { matter: QuestionsMatter }) {
-  const { visit } = useDayPage();
-  const { wide, width } = usePage();
-  const { scale } = useLook();
-  const beside = width / scale >= TWO ? Math.floor((width - APART) / 2) : '100%';
+/** The questions to the client: who answers them, what was last heard, and one at a time with the answers the contract gives. */
+export function QuestionsTile({ matter, first }: { matter: QuestionsMatter; /** It opens the page, with nothing before it. */ first: boolean }) {
+  const { day, go, letter, me, open, visit, say, today } = useDayPage();
+  const answer = useAnswers();
   const says = useSays();
-  const face = faceFor(matter);
+  const card = useCards();
+  const [last, setLast] = useState<string | null>(null);
+  const waiting = visit.questions.filter((q) => !visit.settled(q.key));
+  // One that is on its way to the server gives its place to the next, unless it is the last.
+  const others = waiting.filter((q) => !visit.of(q.key).busy);
+  // What was answered "Not yet" waits behind what nobody has asked about.
+  const cards = [...(others.length ? others : waiting)].sort((a, b) => Number(visit.of(a.key).still) - Number(visit.of(b.key).still));
+  const { did, kept } = last ? visit.of(last) : { did: null, kept: null };
+  const failed = visit.questions.map((q) => visit.of(q.key).error).find(Boolean);
+  const heard = visit.questions.some((q) => visit.of(q.key).did) ? today : day.call.data?.lastHeardOn;
+  const who = matter.for;
+  return (
+    <Tile
+      tone="client"
+      size={first ? 'lead' : 'beside'}
+      who={who ? faceOf({ name: who.person?.name ?? who.partyName, side: who.side }, me) : undefined}
+      name={spoken(says(matter))}
+      under={heard !== undefined ? say.lastHeard(heard) : undefined}
+      open={{ words: say.questions.call, ...go({ href: '/today/brief/call' }) }}
+    >
+      <CardStack
+        cards={cards.map(card)}
+        none={say.tiles.questionsDone}
+        did={did ? { ...did, words: kept ? say.recordedAs(kept) : did.words } : null}
+        onAnswer={(key, id) => {
+          setLast(key);
+          answer(visit.questions.find((q) => q.key === key)!, id);
+        }}
+      />
+      {failed ? <NotSaved error={failed} /> : null}
+      <View style={{ marginTop: 10 }}>
+        <MessageButton
+          name={say.messageTo(who?.person?.name ?? null)}
+          step={letter.step}
+          as="act"
+          onDraft={() => {
+            letter.draft();
+            open('message');
+          }}
+          onRead={() => open('message')}
+          onUndo={letter.back}
+        />
+      </View>
+    </Tile>
+  );
+}
+
+/** A question as a card: what it asks, what it rests on, and at most three answers. */
+function useCards(): (q: OpenQuestion) => StackCard {
+  const { locale } = useLook();
+  const { day, say, shared, today, visit } = useDayPage();
+  return (q) => {
+    const as = askedAs(q);
+    const given = givenAnswers(locale, say, q);
+    const needed = neededOf(say, q);
+    const { did, still } = visit.of(q.key);
+    const card = { id: q.key, words: questionTitle(locale, say, q) };
+    if (as === 'dates') {
+      const [one, two] = given;
+      const about = q.dated ? day.nameOf(q.dated.taskId) : null;
+      return { ...card, beside: slipDue({ locale, today }, { on: one!.on!, or: two!.on }), note: <Given about={about} answers={given} />, answers: given.map(({ id, words }) => ({ id, words })) };
+    }
+    if (as === 'rhythm') {
+      const rhythms = given.flatMap((g) => (g.source ? [g.source] : []));
+      return { ...card, note: rhythms.length ? <Rhythms of={rhythms} /> : undefined, answers: given.map(({ id, words }) => ({ id, words })) };
+    }
+    const yes = { id: 'yes', words: say.questions.yes };
+    if (as === 'approval') {
+      const days = needed ? daysUntil(today, needed.on) : 0;
+      // How long it has been waited for isn't said beside whoever is waited for.
+      const by = !needed ? null : days === 0 ? say.questions.neededToday : shared && days < 0 ? say.fill(say.source.needed, { date: say.date(needed.on) }) : say.neededBy(days, needed.on);
+      return {
+        ...card,
+        beside: needed && !(shared && days < 0) ? say.needed(days) : undefined,
+        note: (
+          <>
+            {did && still ? `${did.words}. ` : ''}
+            {by}
+            {by && needed ? ' ' : ''}
+            {needed ? <SourceLink source={needed.source} /> : null}
+          </>
+        ),
+        answers: still ? [yes] : [yes, { id: 'not_yet', words: say.questions.notYet }],
+      };
+    }
+    const [from] = sourcesOf(locale, q);
+    const write = { id: 'write', words: say.questions.write };
+    return { ...card, note: from ? <SourceLink source={from} /> : undefined, answers: as === 'file' ? [{ id: 'add', words: say.questions.addFile }, write] : [write] };
+  };
+}
+
+/** The two dates the contract gives, each with the clause that has it, and what they are the dates of. */
+function Given({ about, answers }: { about: string | null; answers: readonly GivenAnswer[] }) {
+  const { say } = useDayPage();
   return (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 32, rowGap: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, flexShrink: 1 }}>
-          {face ? <Face {...face} size="large" /> : null}
-          <View style={{ flexShrink: 1 }}>
-            <Words as="title" heading={2}>
-              {spoken(says(matter))}
-            </Words>
-            <Heard matter={matter} />
-          </View>
-        </View>
-        <Ways matter={matter} />
-      </View>
-      <View style={{ marginTop: wide ? 32 : 28, flexDirection: 'row', flexWrap: 'wrap', gap: APART }}>
-        {visit.questions.map((q) => (
-          <View key={q.key} style={{ width: beside }}>
-            <Asked q={q} />
-          </View>
-        ))}
-      </View>
+      {about ? `${isolate(about)}\n` : ''}
+      {answers.map(({ id, words, source }, i) => (
+        <Fragment key={id}>
+          {i ? say.comma : ''}
+          {words}
+          {source ? ' ' : ''}
+          {source ? <SourceLink source={source} /> : null}
+        </Fragment>
+      ))}
     </>
   );
 }
 
-/** The same on a phone's card: a row a question, and the one that was pressed in their place. */
-export function QuestionsCard({ matter }: { matter: QuestionsMatter }) {
-  const { locale, c, scale } = useLook();
-  const { visit, say, today } = useDayPage();
-  const land = useLanding();
-  const [asked, setAsked] = useState<string | null>(null);
-  const one = visit.questions.find((q) => q.key === asked);
-  const face = faceFor(matter);
-  if (one) {
-    return (
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon icon={CaretLeftIcon} size={14} weight="bold" color={c.ink} directional />
-          <Act
-            small
-            onPress={() => {
-              setAsked(null);
-              land(`question:${one.key}`);
-            }}
-          >
-            {say.questions.back}
-          </Act>
-        </View>
-        <Asked q={one} />
-      </View>
-    );
-  }
+/** The answer in words, in a panel: the contract's own words over it, and the field open. */
+export function WritePanel({ question }: { question: OpenQuestion }) {
+  const { visit, shut, say } = useDayPage();
+  const settled = visit.settled(question.key);
+  useEffect(() => {
+    if (settled) shut();
+  }, [settled, shut]);
   return (
-    <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        {face ? <Face {...face} size="small" /> : null}
-        <View style={{ flex: 1 }}>
-          <Heard matter={matter} short />
-        </View>
-      </View>
-      <View style={{ marginTop: 8 }}>
-        <Rows>
-          {visit.questions.map((q) => {
-            const { did, still } = visit.of(q.key);
-            const done = did !== null && !still;
-            return (
-              <Row
-                key={q.key}
-                landing={`question:${q.key}`}
-                name={
-                  <Words weight="600" tone={done ? 'mute' : 'ink'}>
-                    {questionTitle(locale, say, q)}
-                  </Words>
-                }
-                note={did ? did.words : questionShort(locale, say, q, today)}
-                open={{ onPress: () => setAsked(q.key) }}
-                caret={!done}
-                end={done ? <Icon icon={CheckIcon} weight="bold" size={16 * scale} color={c.mute} /> : undefined}
-              />
-            );
-          })}
-        </Rows>
-      </View>
-    </>
+    <Panel open onClose={shut} title={say.questions.write}>
+      <Asked q={question} writing />
+    </Panel>
   );
-}
-
-export function QuestionsFoot({ matter }: { matter: QuestionsMatter }) {
-  return <Ways matter={matter} wide />;
 }

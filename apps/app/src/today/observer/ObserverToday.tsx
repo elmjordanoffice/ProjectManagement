@@ -11,7 +11,7 @@ import type { StatusView } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
 import { Panels } from '../Panels';
-import { NoDay, SmallFoot } from '../Parts';
+import { NoDay, SmallFoot } from '../was/Parts';
 import { Around } from '../party/Around';
 import { ANY_DAY, usePartyWords } from '../party/usePartyDay';
 import { stoodOf } from '../sponsor/sponsor';

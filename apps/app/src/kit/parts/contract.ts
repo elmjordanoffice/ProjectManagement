@@ -456,7 +456,7 @@ export interface PanelProps {
 }
 
 /** `ListPanel`: a drawing as a list: the same names and dates, all of them, in the drawing's order. */
-export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title'> {
+export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title' | 'foot'> {
   note?: string;
   groups: readonly {
     id: string;

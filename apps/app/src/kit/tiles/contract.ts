@@ -99,6 +99,7 @@ export interface TileActsProps {
 export type ThirdProps = Press & {
   children: string;
   said?: string;
+  landing?: string;
 };
 
 /** `CardStack`: several of the same thing, the front one answered in place. */
@@ -107,8 +108,8 @@ export interface StackCard {
   words: string;
   /** What stands at the other end of its line while it waits: "15 or 22 June". */
   beside?: string;
-  /** On the front card, under its words: "Needed by 15 March, in 5 days". */
-  note?: string;
+  /** On the front card, under its words: "Needed by 15 March, in 5 days", or the clauses it rests on. */
+  note?: ReactNode;
   answers: readonly { id: string; words: string }[];
 }
 export interface CardStackProps {
