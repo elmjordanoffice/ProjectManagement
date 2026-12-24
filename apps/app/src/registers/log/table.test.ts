@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyFields, type RegisterKind } from '@almodeer/domain';
 import type { Entry } from '../data';
 import { contractDuties } from './duties';
-import { kept, onMap, stateOrder, tableOf, tableShowFrom, type FilterId } from './table';
+import { filtersFrom, kept, onMap, stateOrder, tableOf, tableShowFrom, type FilterId } from './table';
 
 const TODAY = '2027-03-10';
 const yousef = { id: 'yousef', name: 'Yousef Karim', onProject: true };
@@ -31,6 +31,10 @@ const left = (on: FilterId[], find = '') => ids(kept(all, new Set(on), find, (e)
 describe('the log’s full table', () => {
   it('opens on the kind the list was showing, and on everything where it held two', () => {
     expect(['risks', 'assumptions', 'relied', 'dependency', 'confirm', undefined].map(tableShowFrom)).toEqual(['risk', 'assumption', 'all', 'dependency', 'confirm', 'all']);
+  });
+
+  it('turns on the filters an address names, and no other', () => {
+    expect([undefined, 'past', 'closed,past', 'late,owner'].map((by) => [...filtersFrom(by)])).toEqual([[], ['past'], ['past', 'closed'], ['owner']]);
   });
 
   it('leaves what every filter and the words looked for leave', () => {

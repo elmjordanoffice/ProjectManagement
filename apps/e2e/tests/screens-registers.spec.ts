@@ -1,5 +1,6 @@
 import { ar, en, formatDate, isolate, riskPageWords, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { show, shownBy } from './plan-pages';
 import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
@@ -500,7 +501,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   }
 });
 
-test('on a phone, the list is a page and so is each entry, each kind one choice away without scrolling', async ({ page }) => {
+test('on a phone, the list is a page and so is each entry, and the one control over the list says which of it is shown', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await switchTo(page, 'layla', '/today');
   await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
@@ -509,9 +510,9 @@ test('on a phone, the list is a page and so is each entry, each kind one choice 
   // What it holds and the first entries fit the first screen, and no entry is open.
   await expect(inHand(page, '12 entries, 7 need attention')).toBeInViewport();
   await expect(listedEntry(page, T.interface, 'Past their date')).toBeInViewport();
-  const issues = page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: 'Issues', exact: true });
-  await expect(issues).toBeInViewport();
-  await issues.click();
+  await expect(shownBy(page)).toBeInViewport();
+  await show(page, 'Issues');
+  await expect(shownBy(page)).toHaveText('Issues');
   await expect(page).toHaveURL(/show=issues/);
   await expect(inHand(page, '1 entry, none needs attention')).toBeVisible();
   // An entry takes the page, and the way back gives the list as it was.

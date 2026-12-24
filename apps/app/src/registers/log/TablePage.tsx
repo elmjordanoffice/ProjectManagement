@@ -6,10 +6,11 @@ import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, isolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../../drawings';
-import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotShared, Target, Tool, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
+import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
 import { local } from '../../lib/local';
 import { useTRPCClient } from '../../lib/trpc';
+import { useHere } from '../../shell/usePlaces';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from '../../ui/icons';
@@ -23,7 +24,7 @@ import { ExportOf } from './ExportOf';
 import { Failed } from './Part';
 import { RiskMap } from './RiskMap';
 import { AsidePanel, GapsPanel, gapsIn } from './SmallPanels';
-import { FILTERS, kept, onMap, tableOf, tableShowFrom, type FilterId, type TableShow } from './table';
+import { FILTERS, filtersFrom, kept, onMap, tableOf, tableShowFrom, type FilterId, type TableShow } from './table';
 import { useEntryChanges, useLog, type LogPage } from './useLog';
 import { stoneOf, type Show } from './view';
 import { personOf } from './who';
@@ -81,7 +82,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const { c, m, layout } = useLook();
   const router = useRouter();
   const tell = useTell();
-  const params = useLocalSearchParams<{ show?: string; as?: string }>();
+  const params = useLocalSearchParams<{ show?: string; as?: string; by?: string }>();
   const show = tableShowFrom(params.show);
   const map = params.as === 'map';
   const phone = layout === 'phone';
@@ -90,13 +91,14 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const changes = useEntryChanges();
   const gaps = useGaps();
   const [columns, turnColumn] = useColumnChoice();
-  const [on, setOn] = useState<ReadonlySet<FilterId>>(new Set());
-  const [find, setFind] = useState('');
+  const on = useMemo(() => filtersFrom(params.by), [params.by]);
+  const setOn = (next: readonly FilterId[]) => router.setParams({ by: next.length ? next.join(',') : undefined });
+  const [find, setFind] = useHere('find', '');
   const [finding, setFinding] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asked, setAsked] = useState<EntryAsked | null>(null);
   const [aside, setAside] = useState<Entry | null>(null);
-  const [panel, setPanel] = useState<'gaps' | 'export' | 'chosen' | null>(null);
+  const [panel, setPanel] = useState<'gaps' | 'export' | 'chosen' | 'filter' | null>(null);
   const back = { words: w.title, href: show === 'all' ? LOG : `${LOG}?show=${LISTED[show]}` };
   useInFrame({ name: w.title, back });
   const open = (id: string) => router.push(`${LOG}?entry=${id}` as never);
@@ -115,11 +117,11 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const chosen = rows.filter((e) => e.state === 'confirmed' && ticked.has(e.id));
   const lacking = page.edits ? gapsIn(gaps.data, null).length : 0;
   const clear = () => {
-    setOn(new Set());
+    setOn([]);
     setFind('');
     setFinding(false);
   };
-  const turn = (id: FilterId) => setOn((was) => new Set(FILTERS.filter((x) => (x === id ? !was.has(x) : was.has(x)))));
+  const turn = (id: FilterId) => setOn(FILTERS.filter((x) => (x === id ? !on.has(x) : on.has(x))));
   const confirmAll = () => !changes.confirmAll.isPending && changes.confirmAll.mutate({ of: drafts }, { onSuccess: () => tell(w.allConfirmedOf(drafts.length)) });
 
   const kinds = [
@@ -129,12 +131,10 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const choose = (id: TableShow) => router.setParams({ show: id === 'all' ? undefined : id });
   const waiting = log.drafts.length > 0 && page.manages;
   const filters = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: phone ? 0 : 4 }}>
-      {finding || find || phone ? null : <Tool icon={MagnifyingGlassIcon} label={w.log.find} onPress={() => setFinding(true)} />}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      {finding || find ? null : <Tool icon={MagnifyingGlassIcon} label={w.log.find} onPress={() => setFinding(true)} />}
       <Menu many label={w.log.filter} groups={[FILTERS.map((id) => ({ words: w.log.by[id], on: on.has(id), onPress: () => turn(id) }))]} button={(way) => <Drop {...way} icon={FunnelIcon}>{w.log.filter}</Drop>} />
-      {phone ? null : (
-        <Menu many label={w.log.columnsHelp} groups={[COLUMNS.map((id) => ({ words: w.log.col[id], on: columns.includes(id), onPress: () => turnColumn(id) }))]} button={(way) => <Drop {...way} icon={SlidersHorizontalIcon}>{w.log.columns}</Drop>} />
-      )}
+      <Menu many label={w.log.columnsHelp} groups={[COLUMNS.map((id) => ({ words: w.log.col[id], on: columns.includes(id), onPress: () => turnColumn(id) }))]} button={(way) => <Drop {...way} icon={SlidersHorizontalIcon}>{w.log.columns}</Drop>} />
     </View>
   );
   const looking = (finding || find || phone) && !map ? (
@@ -158,6 +158,17 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
     ) : (
       <Filter label={w.log.kinds} kinds={waiting ? [...kinds, toConfirm] : kinds} chosen={show} onChoose={choose} />
     );
+  const ways = [{ id: 'table' as const, words: w.log.ways.table }, { id: 'map' as const, words: w.log.ways.map }];
+  const lookAs = (id: 'table' | 'map') => router.setParams({ as: id === 'map' ? 'map' : undefined });
+  const one = (
+    <Showing
+      groups={[
+        { label: w.log.ways.label, kinds: ways, chosen: map ? 'map' : 'table', onChoose: (id) => lookAs(id as 'table' | 'map') },
+        ...(map ? [] : [{ label: w.log.kinds, kinds: waiting ? [...kinds, toConfirm] : kinds, chosen: show as string, onChoose: (id: string) => choose(id as TableShow) }]),
+      ]}
+      {...(map ? null : { more: { words: w.log.filter, on: on.size, onPress: () => setPanel('filter') } })}
+    />
+  );
   const chips = [...on];
   const foot = !phone && chosen.length ? <Chosen chosen={chosen} w={w} onExport={() => setPanel('chosen')} onClear={() => setTicked(new Set())} /> : null;
   const at = onMap(log);
@@ -167,18 +178,10 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
     <>
       <Workbench
         name={w.title}
-        {...(phone ? null : { count })}
+        count={count}
+        one={one}
         back={<BackTo {...back} />}
-        views={
-          <View style={{ alignItems: 'flex-start', gap: 10 }}>
-            {phone ? (
-              <Words as="note" tone="mute">
-                {count}
-              </Words>
-            ) : null}
-            <Either label={w.log.ways.label} ways={[{ id: 'table', words: w.log.ways.table }, { id: 'map', words: w.log.ways.map }]} chosen={map ? 'map' : 'table'} onChoose={(id) => router.setParams({ as: id === 'map' ? 'map' : undefined })} />
-          </View>
-        }
+        views={<Either label={w.log.ways.label} ways={ways} chosen={map ? 'map' : 'table'} onChoose={lookAs} />}
         end={
           <>
             <Menu
@@ -200,6 +203,8 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             <Words as="note" tone="mute">
               {w.mapSaid(at.placed.length, at.placed.filter((x) => x.e.needsAttention).length)}
             </Words>
+          ) : phone ? (
+            looking
           ) : layout === 'desktop' ? (
             <>
               {byKind}
@@ -212,10 +217,9 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             <View style={{ flex: 1 }}>
               {byKind}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginStart: -12 }}>
-                {phone ? null : looking}
+                {looking}
                 {filters}
               </View>
-              {phone ? looking : null}
             </View>
           )
         }
@@ -282,6 +286,13 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
         }}
       />
       <AsidePanel e={aside} w={w} changes={changes} onClose={() => setAside(null)} onDone={() => undefined} />
+      <Panel open={panel === 'filter'} onClose={() => setPanel(null)} title={w.log.filter}>
+        <Pills label={w.log.kinds}>
+          {FILTERS.map((id) => (
+            <Pill key={id} words={w.log.by[id]} on={on.has(id)} onPress={() => turn(id)} />
+          ))}
+        </Pills>
+      </Panel>
       <GapsPanel open={panel === 'gaps'} id={null} w={w} onClose={() => setPanel(null)} onOpen={open} />
       <ExportOf open={panel === 'export' || panel === 'chosen'} show={LISTED[show]} name={w.title} {...(panel === 'chosen' ? { entryIds: chosen.map((e) => e.id) } : null)} onClose={() => setPanel(null)} />
     </>

@@ -3,7 +3,7 @@ import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-nat
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Icon } from '../../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
-import { domProps, isWeb, web } from '../../ui/web';
+import { domProps, isWeb, rowMark, web } from '../../ui/web';
 import { usePageWidth } from '../Brief';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
@@ -365,7 +365,7 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
               {i === 0 && on ? <View aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: 2, backgroundColor: c.ink }} /> : null}
               {i === 0 && onTick && !across ? <TickBox on={!!ticked} label={tickLabel!(row)} onPress={() => onTick(id)} /> : null}
               {i === 0 && open ? (
-                <Target ref={name} to={{ onPress: open }} style={{ minHeight: 24, justifyContent: 'center' }}>
+                <Target ref={name} to={{ onPress: open }} {...rowMark(id)} style={{ minHeight: 24, justifyContent: 'center' }}>
                   {({ hovered }) => holds(column, true, hovered)}
                 </Target>
               ) : (

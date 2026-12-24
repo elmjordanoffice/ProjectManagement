@@ -17,6 +17,9 @@ export const tableShowFrom = (show: string | undefined): TableShow => ((TABLE_SH
 export const FILTERS = ['past', 'owner', 'closed'] as const;
 export type FilterId = (typeof FILTERS)[number];
 
+/** The filters an address turns on, `by=past,owner`. */
+export const filtersFrom = (by: string | undefined): ReadonlySet<FilterId> => new Set(FILTERS.filter((id) => by?.split(',').includes(id)));
+
 const order = (a: Entry, b: Entry) => (a.number ?? 0) - (b.number ?? 0);
 
 /** What a filter and what is looked for leave of the log. Closed entries stand in it only when they are asked for. */

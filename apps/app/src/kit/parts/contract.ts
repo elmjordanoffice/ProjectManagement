@@ -231,6 +231,19 @@ export interface ShowingProps {
   more?: { words: string; on: number; onPress: () => void };
 }
 
+/** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */
+export interface PillsProps {
+  label: string;
+  children: ReactNode;
+}
+export interface PillProps {
+  words: string;
+  on: boolean;
+  onPress: () => void;
+  /** Where the keyboard is put once the one it was on has gone. */
+  landing?: string;
+}
+
 /** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
 export interface ToolProps {
   icon: IconComponent;
@@ -435,6 +448,8 @@ export interface OpenListProps {
   onOpen: (id: string | null) => void;
   /** Over the list: its filter, its way to add. */
   above?: ReactNode;
+  /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
+  one?: ReactNode;
   /** Under it: what its stones mean. */
   below?: ReactNode;
   /** The open entry. */

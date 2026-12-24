@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
-import { Act, Acts, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
 import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
 import { useSession } from '../../state/session';
@@ -154,6 +154,8 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
 
   const counts = openCounts(show, log);
   const issues = [...log.entries, ...log.drafts].some((e) => e.kind === 'issue');
+  const kinds = SHOWS.filter((id) => id !== 'issues' || issues || show === 'issues').map((id) => ({ id, words: w.show[id] }));
+  const choose = (id: Show) => router.setParams({ show: id === 'all' ? undefined : id, view: undefined, filter: undefined, entry: undefined });
   const lacking = page.edits ? gapsIn(gaps.data, null).length : 0;
   const stones = [...new Set(groups.flatMap((g) => g.entries.map((x) => stoneOf(x.entry))))];
   const keys = (['late', 'risk', 'open', 'forecast'] as const).filter((s) => stones.includes(s));
@@ -179,7 +181,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             <Words as="note" tone="mute" style={{ marginTop: 2, marginBottom: 6 }}>
               {[w.inHand(counts.all, counts.attention), ...(counts.drafts ? [w.confirmOf(counts.drafts)] : [])].join(' · ')}
             </Words>
-            <Filter label={w.show.label} kinds={SHOWS.filter((id) => id !== 'issues' || issues || show === 'issues').map((id) => ({ id, words: w.show[id] }))} chosen={show} onChoose={(id) => router.setParams({ show: id === 'all' ? undefined : id, view: undefined, filter: undefined, entry: undefined })} />
+            {phone ? null : <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} />}
             {groups.length ? null : (
               <Words tone="mute" style={{ marginTop: 20 }}>
                 {w.noneOf[show]}
@@ -187,6 +189,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             )}
           </View>
         }
+        one={<Showing groups={[{ label: w.show.label, kinds, chosen: show, onChoose: (id) => choose(id as Show) }]} />}
         below={
           <View style={{ marginTop: 20, gap: 12 }}>
             {keys.length ? <StonesKey of={keys.map((state) => ({ state, words: w.key[state] }))} /> : null}

@@ -1,7 +1,7 @@
 import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Drop, Filter, FootBar, Menu, useLook, useTell, Words, Workbench, Tool } from '../../kit';
+import { Drop, Filter, FootBar, Menu, Showing, useLook, useTell, Words, Workbench, Tool } from '../../kit';
 import { DotsThreeIcon, FunnelSimpleIcon } from '../../ui/icons';
 import type { Asks, SayFor } from './asks';
 import { ByParty } from './ByParty';
@@ -50,7 +50,7 @@ export function CommitmentsView(props: CommitmentsViewProps) {
   const tablet = layout === 'tablet';
   const standing = w.counted(countOf(pieces.all));
   const [all, setAll] = useState<string | null>(null);
-  const views = <Filter label={w.views.label} kinds={VIEWS.map((id) => ({ id, words: w.views[id][phone ? 1 : 0] }))} chosen={view} onChoose={onView} />;
+  const views = <Filter label={w.views.label} kinds={VIEWS.map((id) => ({ id, words: w.views[id][0] }))} chosen={view} onChoose={onView} />;
   // A delivery that waits for its party is rare, so its kind stands there only while there is one.
   const kinds = SHOWN.map((id) => ({ id, words: w.filters[id], count: filtered.rows.filter((c) => isShown(c, id)).length, late: id === 'late' })).filter((k) => k.id !== 'delivered' || k.count > 0 || show === 'delivered');
   const choose = (id: Shown) => {
@@ -63,16 +63,14 @@ export function CommitmentsView(props: CommitmentsViewProps) {
       {filtered.on ? interpolate(w.filter.on, { count: w.number(filtered.on) }) : w.filter.button}
     </Drop>
   );
-  // A phone has no room for five words and a filter beside each other, so they are one menu.
-  const narrowed = (
-    <Menu
-      label={w.filters.label}
-      button={(way) => (
-        <Drop icon={FunnelSimpleIcon} label={w.filters.label} {...way}>
-          {filtered.on ? `${w.filters[show]} · ${interpolate(w.filter.on, { count: w.number(filtered.on) })}` : w.filters[show]}
-        </Drop>
-      )}
-      groups={[kinds.filter((k) => k.count > 0 || k.id === show).map((k) => ({ words: `${k.words} ${w.number(k.count)}`, on: k.id === show, onPress: () => choose(k.id) })), [{ words: w.filter.button, onPress: filtered.onOpen }]]}
+  // A phone has no room for four ways to look and five words beside a filter, so they are one control.
+  const one = (
+    <Showing
+      groups={[
+        { label: w.views.label, kinds: VIEWS.map((id) => ({ id, words: w.views[id][0], short: w.views[id][1] })), chosen: view, onChoose: (id) => onView(id as CommitmentsTab) },
+        ...(view === 'list' ? [{ label: w.filters.label, kinds, chosen: show as string, onChoose: (id: string) => choose(id as Shown) }] : []),
+      ]}
+      {...(view === 'list' ? { more: { words: m.feel.narrowBy, on: filtered.on, onPress: filtered.onOpen } } : null)}
     />
   );
   const row =
@@ -81,9 +79,7 @@ export function CommitmentsView(props: CommitmentsViewProps) {
         <Cast w={w} pieces={pieces} who={who ?? ''} onWho={onWho} />
         {phone ? null : cause}
       </>
-    ) : view === 'list' && phone ? (
-      narrowed
-    ) : view === 'list' ? (
+    ) : view === 'list' && !phone ? (
       <>
         <Filter label={w.filters.label} kinds={kinds} chosen={show} onChoose={choose} />
         <View style={{ marginStart: 'auto' }}>{filter}</View>
@@ -92,19 +88,9 @@ export function CommitmentsView(props: CommitmentsViewProps) {
   return (
     <Workbench
       name={w.title}
-      count={phone ? undefined : standing}
-      views={
-        tablet ? null : phone ? (
-          <>
-            <Words as="note" tone="mute" style={{ marginBottom: 6 }}>
-              {standing}
-            </Words>
-            {views}
-          </>
-        ) : (
-          views
-        )
-      }
+      count={standing}
+      one={one}
+      views={tablet ? null : views}
       flow={view !== 'list'}
       foot={exporting ? <FootBar><Words as="note" weight="500">{m.transfer.preparing}</Words></FootBar> : null}
       end={
@@ -119,6 +105,13 @@ export function CommitmentsView(props: CommitmentsViewProps) {
           <View style={{ flex: 1 }}>
             {views}
             {row ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>{row}</View> : null}
+          </View>
+        ) : phone ? (
+          <View style={{ flex: 1, gap: 8 }}>
+            <Words as="note" tone="mute">
+              {standing}
+            </Words>
+            {row}
           </View>
         ) : (
           row

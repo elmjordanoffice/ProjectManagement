@@ -4,10 +4,11 @@ import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
-import { domProps, isWeb } from '../../ui/web';
+import { domProps, isWeb, rowMark } from '../../ui/web';
 import { PageArea, usePageWidth } from '../Brief';
 import { FrameTop, useScroller } from '../frame/FrameTop';
 import { useKeptClear } from '../frame/room';
+import { Stuck, STUCK } from '../frame/Stuck';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
@@ -29,7 +30,7 @@ const keyOf = (id: string) => `entry:${id}`;
 const left: { id: string | null } = { id: null };
 
 /** A list that stays open beside one of its entries. Each side scrolls by itself. */
-export function OpenList({ groups, open, onOpen, above, below, children }: OpenListProps) {
+export function OpenList({ groups, open, onOpen, above, one, below, children }: OpenListProps) {
   const { c, columns, dir, layout, locale, scale } = useLook();
   const list = usePageWidth();
   const phone = layout === 'phone';
@@ -38,7 +39,8 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   const entry = useRef<ComponentRef<typeof View>>(null);
   const was = useRef<string | null | undefined>(undefined);
   const scroller = useScroller();
-  const kept = useKeptClear();
+  const stays = phone && !!one && open === null;
+  const kept = useKeptClear(stays ? STUCK : 0);
 
   const tell = useTell();
   const beside = useId();
@@ -71,6 +73,7 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   const listed = (
     <>
       {above}
+      {stays ? <Stuck>{one}</Stuck> : null}
       {groups
         .filter((group) => group.entries.length)
         .map((group) => (
@@ -167,6 +170,7 @@ function EntryRow({ entry, on, beside, longer, onOpen }: { entry: Entry; on: boo
       ref={node}
       to={{ onPress: () => onOpen(entry.id) }}
       {...domProps({ 'aria-current': on ? 'true' : undefined, 'aria-controls': on ? beside : undefined })}
+      {...rowMark(entry.id)}
       style={({ hovered }) => [
         { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.choice },
         on ? { backgroundColor: c.paper, boxShadow: lift } : hovered ? { backgroundColor: c.hover } : null,

@@ -736,9 +736,10 @@ for (const locale of ['en', 'ar'] as const) {
         }
         await page.goto('/run/commitments?view=list');
         await expect(heading(page, m.commitments.title)).toBeVisible();
-        const { label, all } = commitmentPageWords(locale, '2027-03-10').filters;
-        await main.getByRole('button', { name: `${label}: ${all}`, exact: true }).click();
-        await page.getByRole('menuitem', { name: commitmentPageWords(locale, '2027-03-10').filter.button, exact: true }).click();
+        await shownBy(page).click();
+        await settled(page.getByRole('dialog', { name: m.feel.showing }));
+        await check(page);
+        await page.getByRole('button', { name: m.feel.narrowBy, exact: true }).click();
         const filters = page.getByRole('dialog', { name: m.find.filters.label });
         await settled(filters);
         await check(page);
