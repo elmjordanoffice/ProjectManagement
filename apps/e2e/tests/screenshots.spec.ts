@@ -334,7 +334,8 @@ function reportShots(): Shot[] {
       ready: async (p, ar) => {
         await at(p, ar, (m) => m.reports.page.title);
         await expect(darkTile(p).getByRole('heading', { level: 2 })).toBeVisible();
-        await expect(tile(p, reportsPageWords(localeOf(ar)).owed.name)).toBeVisible();
+        // What is owed: the reports and their days, or, while the contract gives two rhythms, which of them holds.
+        await expect(tile(p, reportsPageWords(localeOf(ar)).owed.name).or(tile(p, questionWords(localeOf(ar)).name.rhythm))).toBeVisible();
       },
     },
     {
@@ -775,7 +776,9 @@ function reportFileShots(): Shot[] {
     }),
     live('live-link-page', 'live', async (p) => {
       await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(p.getByRole('article').getByText(ANNEX).first()).toBeVisible();
+      // The report itself: its main points, and who approved it, which it ends with.
+      await expect(p.getByRole('article').getByRole('listitem').first()).toBeVisible();
+      await expect(p.getByRole('article').getByText(/Layla\sHaddad/).last()).toBeVisible();
     }),
     live('live-link-expired', 'expired', (p, ar) => expect(p.getByRole('heading', { level: 1 })).toHaveText(reportPaperWords(localeOf(ar)).open.gone)),
   ];
@@ -1446,6 +1449,8 @@ for (const shot of SHOTS.filter((s, at) => inPart(at) && (!ONLY || ONLY.has(s.na
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
+          // The first shot of a project makes it, its contract read and its sprints run, which takes longer than any page.
+          if (shot.prepare || shot.project || typeof shot.path === 'function') test.setTimeout(180_000);
           const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
