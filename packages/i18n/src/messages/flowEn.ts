@@ -96,7 +96,8 @@ export const flowEn = {
   retrospective: {
     name: 'Retrospective {number}',
     heading: 'Retrospectives',
-    due: 'Four weeks have passed since {date}: hold a retrospective.',
+    time: 'Time for a retrospective',
+    due: 'Four weeks have passed since {date}.',
     start: 'Start a retrospective',
     started: 'Retrospective {number} started.',
     none: 'No retrospective yet. One is offered four weeks after the start, or whenever the team lead starts one.',

@@ -1,0 +1,41 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/**
+ * The sponsor's Today (docs/ui/house-style.md section 8), in English: what waits for a decision, how the project stands
+ * against what was promised, and what is behind the figures. `sponsorDayAr.ts` has exactly the same shape; the status,
+ * its rule and the forecast have their own words (reportingEn.ts). Every name, date and count is filled by code.
+ */
+export const sponsorDayEn = {
+  manager: 'the project manager',
+  by: 'By {date}',
+  /** Of a day that has passed. */
+  needed: 'Needed by {date}',
+  inDays: plural({ one: 'in 1 day', other: 'in {count} days' }),
+  ago: plural({ one: '1 day ago', other: '{count} days ago' }),
+  today: 'today',
+  answer: 'Your answer',
+  /** The answers code gives, and what each is called once it is given. A question with its own options has them as they were written. */
+  options: { approve: 'Approve', decline: 'Decline', take_on: 'I’ll take this on', back_to_project: 'Back to the project' },
+  given: { approve: 'Approved', decline: 'Declined', take_on: 'You take this on', back_to_project: 'Back to the project' },
+  missed: '{name} was due {date} and isn’t done',
+  reminded: 'Reminded {date}',
+  sent: '{answer}. Sent to {name}',
+  reason: 'Your reason, in one line',
+  guidance: 'Your guidance, in one line',
+  notYet: { reason: 'Write your reason first', guidance: 'Write your guidance first' },
+  send: 'Send to {name}',
+  /** What a button is about, for whoever hears two decisions one after the other. */
+  about: '{act}: {question}',
+  ask: 'Ask a question first',
+  status: { how: 'How we know', report: 'Latest report' },
+  /** The panel of the working. The last line is true of every reader: the rule may count a person's own word, and nobody is shown it here. */
+  know: { why: 'Why it’s {status}', from: 'From the project’s dates, costs and records. What someone said about their own work isn’t shown here.' },
+  dates: { title: 'The contract’s other dates', all: 'Every date', plan: 'If the rest goes to plan', pace: 'At the pace so far' },
+  worse: { title: 'What could make it worse', nothing: 'Nothing is planned for it yet', owner: '{name} looks after it', noOwner: 'Nobody looks after it yet', review: 'Looked at again {date}', all: 'All {count} risks' },
+  since: { title: 'Since you last looked', all: 'All that changed' },
+  others: { title: plural({ one: 'Your other project', other: 'Your other {count} projects' }), waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }) },
+  /** The managers' view of it, from Report. */
+  preview: { name: 'What the sponsor sees', banner: 'As the sponsor sees it', inert: 'The buttons on this page are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
+};

@@ -5,26 +5,22 @@
  * team lead and the managers; the items waiting for the product owner), and "Coming up in the sprints"
  * for the managers and the team. Each card counts in the Today ring while it applies (useToday).
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { comingUpText, interpolate, isolate, releaseNameOf, sprintCardText, type Locale } from '@almodeer/i18n';
+import { interpolate, isolate, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Group, GroupRow, Sheet, Text, TextField, useToast } from '../ui';
+import { Button, Sheet, Text, TextField, useToast } from '../ui';
 import { ritualsErrorText, useProjectId, useRefreshRituals } from './data';
-import { StandupCard } from './Standup';
-import { sprintCardAction } from './words';
-import { FlowRetroDue } from '../flow/FlowToday';
 
 /** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
 const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«${text}»`) : text);
 
 
 /** The items done that wait for the product owner: Accept with one tap, Return with a reason. */
-function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();
@@ -78,69 +74,5 @@ function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
         </View>
       )}
     </Sheet>
-  );
-}
-
-/** Today's sprint cards and Coming up; nothing on a project whose work does not run in sprints. */
-export function SprintToday() {
-  const t = useTheme();
-  const trpc = useTRPC();
-  const router = useRouter();
-  const projectId = useProjectId();
-  const moments = useQuery(trpc.sprintMoments.today.queryOptions({ projectId }, { enabled: !!projectId, retry: false }));
-  const [accepting, setAccepting] = useState(false);
-  // The Next step and All my projects open the items to accept here (`ACCEPT_HREF`), once each time they ask.
-  const { accept } = useLocalSearchParams<{ accept?: string }>();
-  useEffect(() => {
-    if (accept !== 'open') return;
-    setAccepting(true);
-    router.setParams({ accept: undefined });
-  }, [accept, router]);
-  if (!moments.data) return null;
-  const { comingUp } = moments.data;
-  // The person's own stand-up stays on Today all day, so an answer can be changed until the day ends; it counts in the ring only until answered.
-  const cards = moments.data.cards.filter((card) => card.kind !== 'standup');
-  // No wrapper of its own here: an empty one would still take a gap in Today's column on every project
-  // with nothing due, pushing the next step down.
-  if (cards.length === 0 && comingUp.length === 0) {
-    return (
-      <>
-        <FlowRetroDue />
-        <StandupCard />
-      </>
-    );
-  }
-  return (
-    <View style={{ gap: space[4] }} testID="sprint-today">
-      <FlowRetroDue />
-      <StandupCard />
-      {cards.map((card) => (
-        <Card key={`${card.kind}-${'number' in card ? card.number : ''}`}>
-          <View style={{ gap: space[3] }}>
-            <Text variant="headline" level={2}>
-              {sprintCardText(t.locale, card)}
-            </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {card.kind === 'items_to_accept' ? <Button label={t.m.rituals.today.accept} variant="secondary" onPress={() => setAccepting(true)} /> : null}
-              {sprintCardAction(t.m, card).map((a) => (
-                <Button key={a.href} label={a.label} variant="secondary" onPress={() => router.push(a.href as Href)} />
-              ))}
-            </View>
-          </View>
-        </Card>
-      ))}
-      {comingUp.length > 0 ? (
-        <Group title={t.m.rituals.today.comingUp}>
-          {comingUp.map((m) => (
-            <GroupRow
-              key={`${m.kind}-${m.number}`}
-              title={m.kind === 'release' ? comingUpText(t.locale, { kind: 'release', release: releaseNameOf(t.locale, { name: m.release, number: m.number }), on: m.on }) : comingUpText(t.locale, { kind: m.kind, number: m.number, on: m.on })}
-              href={m.kind === 'review' ? `/run/sprint/${m.number}/review` : m.kind === 'planning' ? '/run/sprint' : undefined}
-            />
-          ))}
-        </Group>
-      ) : null}
-      <AcceptSheet open={accepting} onClose={() => setAccepting(false)} />
-    </View>
   );
 }

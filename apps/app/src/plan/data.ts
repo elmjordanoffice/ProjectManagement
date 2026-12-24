@@ -6,8 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Calendar } from '@almodeer/schedule';
-import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
+import { useChanges, useDrawn } from '../lib/instant/Provider';
+import type { DrawnPlan } from '../lib/instant/types';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
@@ -15,7 +16,7 @@ import { isWeb } from '../ui';
 import { calendarOf } from './engine';
 import { refreshFromPlan } from './refresh';
 
-export type PlanSnapshot = AppRouterOutputs['plan']['get'];
+export type PlanSnapshot = DrawnPlan;
 export type PlanTask = PlanSnapshot['tasks'][number];
 export type PlanLink = PlanSnapshot['links'][number];
 export type PlanPerson = PlanSnapshot['people'][number];
@@ -37,17 +38,19 @@ export function useSeesPlan(): boolean {
   return projectRole !== null && PLAN_ROLES.includes(projectRole);
 }
 
-export function usePlan() {
+export function usePlan(enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();
   const sees = useSeesPlan();
-  return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees }));
+  return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees && enabled, select: useDrawn('plan.get') }));
 }
 
 export { refreshFromPlan };
 
 /** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
 const POLL_MS = 15_000;
+/** What is heard while the person's own change is on its way waits for it, this long at most. */
+const QUIET_MS = 2_000;
 /** How long to wait before opening the stream again after the server refused it; the wait doubles each time, up to a minute. */
 const REOPEN_FIRST_MS = 3_000;
 const REOPEN_MAX_MS = 60_000;
@@ -66,23 +69,33 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   const sees = useSeesPlan();
   const [viewers, setViewers] = useState<Viewer[]>([]);
   const [live, setLive] = useState(false);
+  const changes = useChanges();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!project || !sees) return;
+    let ended = false;
     const refresh = () => {
       if (timer.current) clearTimeout(timer.current);
-      // Changes often come in bursts (a drag moves several tasks); fetch once after they settle.
-      timer.current = setTimeout(() => void refreshFromPlan(qc, trpc), 120);
+      const heardAt = Date.now();
+      // Changes often come in bursts (a drag moves several tasks); fetch once after they settle. A change of the person's own
+      // that is on its way is read again when it lands, so what is heard meanwhile waits for that and isn't fetched twice.
+      timer.current = setTimeout(() => {
+        void changes.quiet(QUIET_MS).then(() => {
+          if (!ended && !changes.readSince(heardAt, refreshFromPlan)) void refreshFromPlan(qc, trpc);
+        });
+      }, 120);
     };
     if (typeof EventSource === 'undefined') {
       const poll = setInterval(refresh, POLL_MS);
-      return () => clearInterval(poll);
+      return () => {
+        ended = true;
+        clearInterval(poll);
+      };
     }
     let source: EventSource | null = null;
     let reopen: ReturnType<typeof setTimeout> | null = null;
     let wait = REOPEN_FIRST_MS;
-    let ended = false;
     const connect = () => {
       reopen = null;
       if (ended) return;
@@ -121,7 +134,7 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
       setLive(false);
       setViewers([]);
     };
-  }, [project, org.id, sees, qc, trpc]);
+  }, [project, org.id, sees, qc, trpc, changes]);
 
   return { viewers, live: live && isWeb };
 }

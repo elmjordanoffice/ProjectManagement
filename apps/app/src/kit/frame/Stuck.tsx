@@ -1,0 +1,32 @@
+import { useContext, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { web } from '../../ui/web';
+import { useGround } from '../Ground';
+import { useLook } from '../look';
+import { PageInFrameContext } from './room';
+
+/** Over it and under it, so what passes behind is cut clear of it. */
+const OVER = 8;
+const UNDER = 6;
+/** What it takes of a page, once it stays there. */
+export const STUCK = 44 + OVER + UNDER;
+
+/**
+ * One thing that stays under a phone's bar while the page goes on behind it, and goes up to the window's head when the bar
+ * does. It stands straight in whatever scrolls the page.
+ */
+export function Stuck({ children }: { children: ReactNode }) {
+  const { columns } = useLook();
+  const ground = useGround();
+  const { covered, inset, away } = useContext(PageInFrameContext);
+  const up = Math.max(0, covered - inset);
+  const goes = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.min(away?.get() ?? 0, up) }] }));
+  return (
+    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -columns.start, marginEnd: -columns.end, paddingStart: columns.start, paddingEnd: columns.end, backgroundColor: ground }, web({ position: 'sticky', top: covered }), goes]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({ over: { zIndex: 5 } });

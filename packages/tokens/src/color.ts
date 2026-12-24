@@ -22,6 +22,16 @@ export const brand = {
   red: '#D92D3A',
 } as const;
 
+/**
+ * Late, over its budget, gone wrong: one crimson, in every appearance, drawing and export. The brand's own red stands so
+ * near its orange that a late date read as the action beside it; this one is a clear step away. `words` is the same in
+ * words, and in dark both are softer, because a strong red on near-black glares.
+ */
+export const crimson = {
+  light: { mark: '#DB1F45', words: '#B5143A' },
+  dark: { mark: '#E25C74', words: '#F28C9D' },
+} as const;
+
 export interface ColorRoles {
   bg: string;
   surface: string;
@@ -65,6 +75,7 @@ export interface ColorRoles {
   greenInk: string;
   amber: string;
   amberEdge: string;
+  /** A mark that is late or over, a badge and a destructive button: white is read on it in both appearances. */
   red: string;
   redInk: string;
   /** Scrim behind sheets and dialogs. */
@@ -121,8 +132,8 @@ export const light: ColorRoles = {
   greenInk: '#167A39',
   amber: brand.amber,
   amberEdge: '#9A6700',
-  red: brand.red,
-  redInk: '#C42532',
+  red: crimson.light.mark,
+  redInk: crimson.light.words,
   scrim: 'rgba(29,29,31,0.32)',
   canvas: '#F2F2F5',
   card: brand.white,
@@ -135,24 +146,22 @@ export const light: ColorRoles = {
 };
 
 export const dark: ColorRoles = {
-  bg: brand.black,
-  surface: brand.night,
-  raised: '#2C2C2E',
+  bg: '#0F0F11',
+  surface: '#19191C',
+  raised: '#2E2E34',
   selectedFill: '#636366',
-  fill: '#2C2C2E',
+  fill: '#2E2E34',
   ink: brand.cloud,
-  inkMuted: '#A1A1A6',
-  inkMutedOnFill: '#A1A1A6',
-  line: '#38383A',
+  inkMuted: '#A6A6AE',
+  inkMutedOnFill: '#A6A6AE',
+  line: '#34343A',
   controlLine: '#8E8E93',
   button: brand.cloud,
   onButton: brand.ink,
   onButtonMuted: '#636366',
   selectionFill: '#409CFF',
-  // The brighter orange, as Deputy's text already uses in dark appearance: 6.49:1 with its ink label.
-  accent: brand.orangeBright,
-  // 7.48:1 with its ink label.
-  accentHover: '#FF8F5C',
+  accent: brand.orange,
+  accentHover: '#F25415',
   onAccent: brand.ink,
   accentInk: brand.orangeBright,
   link: '#409CFF',
@@ -162,11 +171,11 @@ export const dark: ColorRoles = {
   greenInk: '#30D158',
   amber: brand.amber,
   amberEdge: brand.amber,
-  red: brand.red,
-  redInk: '#FF6961',
+  red: crimson.light.mark,
+  redInk: crimson.dark.words,
   scrim: 'rgba(0,0,0,0.56)',
-  canvas: '#0A0A0C',
-  card: '#161618',
+  canvas: '#0F0F11',
+  card: '#19191C',
   cardEdge: 'rgba(255,255,255,0.07)',
   glassHover: 'rgba(255,255,255,0.06)',
   glassSelected: 'rgba(255,255,255,0.11)',
@@ -186,11 +195,11 @@ export type Appearance = 'light' | 'dark';
 /**
  * Light on the canvas. Blue sits behind navigation (top start); Deputy's orange sits where Deputy
  * lives (bottom end). Alphas are the strongest point of each pool, and every text colour that sits
- * on the canvas was measured against it (section 3.3).
+ * on the canvas was measured against it (section 3.3). In dark there is none: the page is a plain grey.
  */
 export const canvasLight = {
   light: { nav: 'rgba(0,113,227,0.11)', deputy: 'rgba(255,95,26,0.09)', deputyEdge: 'rgba(242,56,107,0.05)' },
-  dark: { nav: 'rgba(64,156,255,0.22)', deputy: 'rgba(255,95,26,0.18)', deputyEdge: 'rgba(242,56,107,0.10)' },
+  dark: { nav: 'rgba(15,15,17,0)', deputy: 'rgba(15,15,17,0)', deputyEdge: 'rgba(15,15,17,0)' },
 } as const;
 
 /**

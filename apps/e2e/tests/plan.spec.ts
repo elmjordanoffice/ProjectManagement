@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page, type Rou
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, showMore, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage } from './helpers';
 import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
@@ -736,7 +736,7 @@ test('a team member lands on Today, finds their tasks in Run, marks one done, ca
   // An earlier journey leaves Yousef reading in Arabic; this one reads in English.
   await setLanguage(page.request, 'en');
   await page.goto('/');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   // Run opens on its home, and Tasks opens at their own tasks.
   await openSpace(page, 'Run');
   await expect(heading(page, 'Run')).toBeVisible();
@@ -911,7 +911,7 @@ test('a team member not yet on the team list is not offered a workload that woul
 
   await signInAs(page, email, '/');
   await page.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await openSpace(page, 'Run');
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(heading(page, 'Tasks')).toBeVisible();
@@ -929,7 +929,7 @@ test('a team member not yet on the team list is not offered a workload that woul
 
 test('a client representative is not shown the plan, and is pointed to Today', async ({ page }) => {
   await signInAs(page, USERS.salma.email);
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   // Their Plan lists the Team and the documents shared with them, never the Schedule.
   await openSpace(page, 'Plan');
   await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
@@ -938,7 +938,7 @@ test('a client representative is not shown the plan, and is pointed to Today', a
   await expect(page.getByRole('heading', { name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
   await expect(page.getByText(SDD)).toHaveCount(0);
   await page.getByRole('main').getByRole('link', { name: 'Today', exact: true }).click();
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
 });
 
 test('the plan says when Go-live lands and what that rests on, keeps its contract date beside it, and its counts filter it', async ({ page }) => {
@@ -1068,38 +1068,42 @@ test('the project manager reads the plan with unfinished work from today, moves 
   await expect(said).toContainText(new RegExp(EXPECTED));
 });
 
-test('the Overview asks the project manager once a week to move unfinished work, and “Not this week” puts it off', async ({ page }) => {
+test('Today offers the project manager to move unfinished work, says where Go-live would land, and “Not this week” puts it off', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
-  // The project at a glance, with its key date, waits under "Show more".
-  await showMore(page);
-  await expect(page.getByTestId('overview-key-date')).toContainText('Go-live due31 August 202726 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far');
-  const prompt = page.getByTestId('move-unfinished-prompt');
-  await expect(prompt.getByText(/^\d+ tasks were planned before today and are not done, so the plan’s dates assume they catch up\.$/)).toBeVisible();
-  await expect(prompt.getByText(/^Moved to after today, Go-live would be planned for /)).toBeVisible();
-  await prompt.getByRole('button', { name: 'Review the move' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Move unfinished work to after today' });
-  await expect(sheet.getByText('New forecast')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await expect(sheet).toHaveCount(0);
+  await expectPage(page, 'Today');
+  const main = page.getByRole('main');
+  const offer = main.getByRole('region', { name: /^\d+ tasks are still planned before today$/ });
+  // What the Schedule says of Go-live now, and what it would say, beside the contract.
+  await expect(offer).toContainText(/go-\u2060?live in the Schedule moves/);
+  await expect(offer).toContainText('22 August');
+  await expect(offer).toContainText('26 September');
+  await expect(offer).toContainText('26 days after the contract');
+  await offer.getByRole('button', { name: /^See all \d+$/ }).click();
+  const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
+  await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();
+  await expect(list.getByRole('heading', { name: /^Deadlines missed after the move/ })).toBeVisible();
+  await list.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(list).toHaveCount(0);
 
-  await prompt.getByRole('button', { name: 'Not this week' }).click();
-  await expect(prompt).toHaveCount(0);
+  // Put off, it says so in its place with the way back, needs nobody, and is gone once the page is opened again.
+  const link = mainNav(page).getByRole('link', { name: /^Today, \d+ things? needs? you$/ });
+  const before = Number(/\d+/.exec(await link.innerText())![0]);
+  await offer.getByRole('button', { name: 'Not this week', exact: true }).click();
+  await expect(offer.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: new RegExp(`^Today, ${before - 1} things? needs? you$`) })).toBeVisible();
   await page.reload();
-  await expect(heading(page, 'Today')).toBeVisible();
-  await showMore(page);
-  await expect(page.getByTestId('overview-key-date')).toBeVisible();
-  await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(main.getByRole('heading', { name: 'Coming up', exact: true })).toBeVisible();
+  await expect(offer).toHaveCount(0);
 });
 
 test('the sponsor sees Go-live’s forecast but is not offered the move; a client representative sees the agreed date alone', async ({ page }) => {
-  // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3): its status gives the likely finish, and its milestones Go-live.
+  // The sponsor's Today is a page of its own (docs/reports-and-sponsor.md section 3): what was promised against where it lands.
   await signInAs(page, USERS.omar.email, '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
-  await expect(heading(page, 'Today')).toBeVisible();
-  await expect(page.getByTestId('status-sentence')).toContainText('Likely to finish on');
-  await expect(page.getByTestId('sponsor-milestones')).toContainText('Go-live');
-  await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('main')).toContainText(/What we promised: 31\sAugust\..* at the pace so far\. 26\sSeptember, 26\sdays late if the rest goes to plan\./);
+  await expect(page.getByRole('main')).not.toContainText(/planned before today|would move/);
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
   // They read the plan from today as well, and the move itself is the project manager's.
@@ -1107,11 +1111,20 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await expect(line(page, 'Go-live')).toHaveAccessibleName(/^Go-live\. Milestone\. 26 Sep\. /);
   await expect(page.getByRole('button', { name: /^Move \d+ tasks$/ })).toHaveCount(0);
 
+  // The client's page has the contract's date in the project's own button and in the list of what is owed, and no other day for it.
   await page.context().clearCookies();
   await signInAs(page, USERS.salma.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
-  await showMore(page);
-  await expect(page.getByTestId('overview-key-date')).toHaveText('Contract date31 August 2027');
+  await expectPage(page, 'Today');
+  await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName(/31\sAug in the contract/);
+  await expect(projectButton(page, 'Qamar patient portal')).not.toHaveAccessibleName(/Dec|Sep|pace|plan/);
+  await expect(page.getByRole('main')).not.toContainText(/8\sDec|at the pace|goes to plan/);
+  await page.getByRole('main').getByRole('button', { name: 'Show as a list', exact: true }).click();
+  const owed = page.getByRole('dialog', { name: 'Between you and Sarab Systems' });
+  await expect(owed.getByRole('listitem').filter({ hasText: /^Go-\u2060?live/ })).toHaveText(/^Go-\u2060?live\s*31\sAug$/);
+  await expect(owed).not.toContainText(/8\sDec/);
+  // What is done stands apart from what is still owed, so the count in the page's words is the list's.
+  await expect(owed.getByRole('list', { name: 'Sarab Systems owes you' }).getByRole('listitem')).toHaveCount(7);
+  await expect(owed.getByRole('list', { name: 'Done' })).toContainText(/Project kick-off\s*17\sJan/);
 });
 
 test('the plan reads right to left in Arabic', async ({ page }) => {

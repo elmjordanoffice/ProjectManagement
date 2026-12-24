@@ -11,6 +11,7 @@ import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import type { PlanSaid } from '../plan/said';
 import { canIndent, canMove, canOutdent, sequenceLinks, tasksIn, topMost } from '../plan/selection';
+import { LastElsewhere, Saving } from '../state/historyParts';
 import { Icon, type IconComponent } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
@@ -162,6 +163,16 @@ export function MovedBar({ moved, undo, w }: { moved: number; undo: () => void; 
   );
 }
 
+/** Where the words of a moved bar will stand: the server hasn't worked out the plan with it yet. */
+export function PlanningBar() {
+  const { m } = useLook();
+  return (
+    <FootBar>
+      <Saving words={m.feel.planning} />
+    </FootBar>
+  );
+}
+
 /** What was just done, or why it couldn't be, over the foot, with the way back. It is read out as it comes. */
 export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: ScheduleWords; onGone: () => void; /** Where the keyboard goes once a press here takes the bar away. */ onBack: () => void }) {
   const tell = useTell();
@@ -170,7 +181,8 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Schedu
     gone.current = onGone;
   });
   useEffect(() => {
-    if (said.tone === 'success') tell(said.words);
+    // What was said of a change goes with it when the change is refused.
+    tell(said.tone === 'success' ? said.words : '');
     const wait = setTimeout(() => gone.current(), said.undo || said.tone === 'error' ? STAYS * 2 : STAYS);
     return () => clearTimeout(wait);
   }, [said, tell]);
@@ -188,17 +200,22 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Schedu
       }
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        {said.tone === 'success' ? (
-          <Done
-            words={said.words}
-            undo={
-              said.undo &&
-              (() => {
-                said.undo?.();
-                onBack();
-              })
-            }
-          />
+        {said.tone === 'asked' ? (
+          <LastElsewhere words={said.words} undo={said.undo} />
+        ) : said.tone === 'success' ? (
+          <>
+            <Done
+              words={said.words}
+              undo={
+                said.undo &&
+                (() => {
+                  said.undo?.();
+                  onBack();
+                })
+              }
+            />
+            <Saving />
+          </>
         ) : (
           <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
             <Warning beside="body" size={18} />

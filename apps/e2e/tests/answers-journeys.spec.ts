@@ -91,7 +91,7 @@ test('Run’s home says its sentence once, as the title of its work bar, and nob
 });
 
 test('the sponsor’s commitments at risk show their dated reasons only, never a mark from an owner’s check-in', async ({ page }) => {
-  // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3), so they read the commitments on Run → Commitments.
+  // The sponsor's Today is a page of its own (docs/reports-and-sponsor.md section 3), so they read the commitments on Run → Commitments.
   await openAs(page, 'omar', 'en', '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await page.goto('/run/commitments');
@@ -107,7 +107,7 @@ test('the sponsor’s commitments at risk show their dated reasons only, never a
   await expect(ux.getByText(/^Dana Yassin: “/)).toHaveCount(0);
 });
 
-test('the Today ring is kept on the device: no request sends it and no response carries it', async ({ page }) => {
+test('Today keeps no score of what a person has handled: none on the page, none on the device, and none in any request', async ({ page }) => {
   const traffic: string[] = [];
   page.on('request', (r) => {
     if (r.url().includes('/trpc/') || r.url().includes('/api/')) traffic.push(`${decodeURIComponent(r.url())} ${r.postData() ?? ''}`);
@@ -115,25 +115,18 @@ test('the Today ring is kept on the device: no request sends it and no response 
   page.on('response', async (r) => {
     if (r.url().includes('/trpc/')) traffic.push(await r.text().catch(() => ''));
   });
-  // Yousef Karim's own overdue commitment is an item of their Today on the seed, so their ring is drawn.
+  // Yousef Karim's own overdue commitment leads their Today on the seed. The page says what is left, never how much is done.
   await openAs(page, 'yousef', 'en', '/today');
-  const ring = page.getByRole('button', { name: /^\d+ of \d+ handled today$/ });
-  await expect(ring).toBeVisible();
-  // Its list opens on the device too, and moving through the spaces sends nothing of it.
-  await ring.click();
-  await expect(page.getByRole('dialog', { name: 'What needs you today' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(/handled|\d+\sof\s\d+/i);
   await page.goto('/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await page.goto('/today');
-  await expect(ring).toBeVisible();
-  // What the ring keeps is on this device, under the person and the project.
-  const keys = await page.evaluate(() => Object.keys(localStorage));
-  expect(keys.some((k) => k.endsWith('.todayRing'))).toBe(true);
+  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  const kept = await page.evaluate(() => Object.entries(localStorage).flat().join(' '));
+  expect(kept).not.toMatch(/todayRing|handled/i);
   expect(traffic.length).toBeGreaterThan(0);
-  for (const line of traffic) {
-    expect(line).not.toMatch(/todayRing|handled today|"handled"/i);
-  }
+  for (const line of traffic) expect(line).not.toMatch(/todayRing|handled today|"handled"/i);
 });
 
 test('the Schedule says in words how work stands today: what waits is never told that it should have started, and what is started no longer waits', async ({ page }) => {

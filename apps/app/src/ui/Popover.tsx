@@ -3,6 +3,7 @@ import { Modal, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, space } from '@almodeer/tokens';
 import { firstStop, menuKey, type MenuKeyEvent } from '../kit/parts/keys';
+import { useWayBack } from '../kit/parts/wayBack';
 import { useTheme } from '../theme/ThemeProvider';
 import type { PressRef } from './Press';
 import { Material } from './Surface';
@@ -53,6 +54,7 @@ export function Popover({
     if (!isWeb || !shown || !panel.current) return;
     firstStop(panel.current as unknown as HTMLElement)?.focus();
   }, [shown]);
+  useWayBack(open && t.layout === 'phone', onClose);
   if (!open || !rect) return null;
 
   const sheet = t.layout === 'phone';

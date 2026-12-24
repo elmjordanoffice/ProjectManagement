@@ -8,6 +8,7 @@ import { Warning } from '../kit/parts/Warning';
 import { useLook } from '../kit/look';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words, type TextNode, type Tone } from '../kit/Words';
+import { LastElsewhere, Saving } from '../state/historyParts';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -132,9 +133,10 @@ export function Said({ at }: { at: string }) {
     return () => clearTimeout(wait);
   }, [here, tell]);
   if (!here) return null;
-  return here.tone === 'success' ? (
+  return here.tone !== 'error' ? (
     <View ref={node} style={[{ marginTop: 6 }, CLEAR]}>
-      <Done words={here.words} undo={here.undo} landing={at} />
+      {here.tone === 'asked' ? <LastElsewhere words={here.words} undo={here.undo} /> : <Done words={here.words} undo={here.undo} landing={at} />}
+      <Saving />
     </View>
   ) : (
     <View ref={node} role="alert" style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }, CLEAR]}>

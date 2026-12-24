@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, setLanguage, showMore, signInAs, trpc } from './helpers';
-import { chosenBar, closePanel, fact, line, openMore, panelOf, told, unfold } from './plan-pages';
+import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { chosenBar, closePanel, fact, line, openMore, panelOf, show, shownBy, told, unfold } from './plan-pages';
 
 /**
  * The plan, the tasks and Overview on a phone and a tablet: the Schedule opens at today's work and
@@ -57,7 +57,7 @@ test.describe('on a phone', () => {
     await expect(item(page, 'Project kick-off')).toHaveCount(0);
 
     // By phase, Start-up is finished: it reads as one line, and its tasks are folded away until it is opened.
-    await page.getByRole('button', { name: 'By phase', exact: true }).click();
+    await show(page, 'By phase');
     const startUp = page.getByRole('button', { name: /^Start-up Done / });
     await expect(startUp).toBeVisible();
     await expect(startUp).not.toHaveAttribute('aria-expanded', 'true');
@@ -178,11 +178,12 @@ test.describe('on a phone', () => {
     await expect(sheet).toHaveCount(0);
     // That one is on stands over the board, which counts only what it keeps, and its panel lets it go again.
     await expect(page.getByRole('group', { name: 'Column' }).getByRole('button', { name: 'Not started 3' })).toBeVisible();
-    await page.getByRole('button', { name: 'Show: All +1', exact: true }).click();
-    await page.getByRole('menu', { name: 'Show' }).getByRole('menuitem', { name: 'Which tasks' }).click();
+    await expect(shownBy(page)).toHaveText(/^Board · All \d+ · \+1$/);
+    await shownBy(page).click();
+    await page.getByRole('dialog', { name: 'What is shown' }).getByRole('button', { name: 'By person, phase or due date' }).click();
     await sheet.getByRole('button', { name: 'Show all', exact: true }).click();
     await sheet.getByRole('button', { name: 'Show 28 tasks' }).click();
-    await expect(page.getByRole('button', { name: /^Show: / })).toHaveCount(0);
+    await expect(shownBy(page)).toHaveText('Board · All 28');
     await expect(page.getByRole('group', { name: 'Column' }).getByRole('button', { name: 'Not started 22' })).toBeVisible();
   });
 
@@ -274,38 +275,44 @@ test.describe('on an upright tablet', () => {
     await expect(line(page, SDD)).toBeVisible();
   });
 
-  test('Today puts the Next step beside what waits for a decision', async ({ page }) => {
+  test('Today draws each late task with how late it is beside it, and what waits for them in one row under them', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/today');
-    const next = page.getByRole('heading', { name: 'Next step', exact: true });
-    const decisions = page.getByRole('heading', { name: 'Waiting for your decision' });
-    await expect(next).toBeVisible();
-    await expect(decisions).toBeVisible();
-    // Both are measured at once: the lines above them can still be arriving and push both down.
-    const boxes = async () => Promise.all([next.boundingBox(), decisions.boundingBox()]);
-    await expect.poll(async () => {
-      const [n, d] = await boxes();
-      return Math.abs(n!.y + n!.height / 2 - (d!.y + d!.height / 2));
-    }).toBeLessThanOrEqual(4);
-    const [n, d] = await boxes();
-    expect(d!.x).toBeGreaterThan(n!.x + n!.width);
+    await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+    const main = page.getByRole('main');
+    const boxOf = async (words: string) => (await main.getByText(words, { exact: true }).first().boundingBox())!;
+    for (const [task, late] of [
+      [SDD, '24 days late'],
+      ['UX design and clickable prototype', '28 days late'],
+    ] as const) {
+      const row = (await main.getByRole('button', { name: new RegExp(`^${task}, `) }).first().boundingBox())!;
+      const [name, days] = [await boxOf(task), await boxOf(late)];
+      expect(days.x, late).toBeGreaterThan(name.x + name.width);
+      for (const box of [name, days]) expect(box.y >= row.y && box.y + box.height <= row.y + row.height, task).toBe(true);
+    }
+    const [review, accepted, more] = [await boxOf('Client review of the design'), await boxOf('Solution design accepted'), await boxOf('15 more')];
+    expect(Math.abs(review.y - accepted.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(accepted.y - more.y)).toBeLessThanOrEqual(1);
+    expect(more.x).toBeGreaterThan(accepted.x + accepted.width);
+    expect(more.x + more.width).toBeLessThanOrEqual(UPRIGHT_TABLET.width);
   });
 
-  test('a meeting brief’s day is the next working day, picked on a calendar that marks days with a brief', async ({ page }) => {
+  test('a meeting’s day is the next working day until another is typed, which is said back with its weekday and whether it has a brief', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     const brief = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn: '2027-03-16', title: 'Tablet calendar check', language: 'en' }, 'mutation');
     try {
       await page.goto('/today');
-      await showMore(page);
-      await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
-      const sheet = page.getByRole('dialog', { name: 'Prepare for a meeting' });
+      await page.getByRole('button', { name: 'Prepare another meeting', exact: true }).click();
+      const panel = page.getByRole('dialog', { name: 'Prepare a meeting' });
       // Wednesday 10 March, so the next working day is Thursday 11 March.
-      await expect(sheet.getByRole('textbox', { name: 'Day of the meeting' })).toHaveValue('11 Mar 2027');
-      await sheet.getByRole('button', { name: 'Choose on a calendar: Day of the meeting' }).click();
-      const calendar = page.getByRole('dialog', { name: 'Day of the meeting' });
-      await expect(calendar.getByRole('button', { name: 'Tuesday, 16 March 2027, has a meeting brief' })).toBeVisible();
-      await expect(calendar.getByRole('button', { name: 'Friday, 12 March 2027, day off' })).toBeVisible();
-      await calendar.getByRole('button', { name: 'Cancel' }).click();
-      await expect(sheet.getByRole('button', { name: 'Prepare the brief' })).toBeVisible();
+      const day = panel.getByRole('textbox', { name: 'The day' });
+      await expect(day).toHaveValue('11 March 2027');
+      await day.fill('16 March 2027');
+      await expect(panel.getByText('Tuesday, 16 March 2027 · It already has a brief')).toBeVisible();
+      await day.fill('18 March 2027');
+      await expect(panel.getByText('Thursday, 18 March 2027', { exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Prepare it', exact: true })).toBeEnabled();
+      // One prepared before opens from the same panel.
+      await expect(panel.getByRole('listitem').filter({ hasText: 'Tablet calendar check' })).toBeVisible();
     } finally {
       await trpc(page.request, 'briefs.delete', { briefId: brief.id }, 'mutation');
     }

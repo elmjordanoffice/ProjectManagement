@@ -1,0 +1,153 @@
+import type { Matter } from '@almodeer/domain';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import Today from '../../../app/app/(app)/today/index';
+import captured from '../answers/p1-today.json';
+import { Refused, served, type Answers } from '../served';
+
+type Matters = AppRouterOutputs['matters']['list'];
+type Commitments = AppRouterOutputs['commitments']['list'];
+type Commitment = Commitments['commitments'][number];
+
+/** What the demo project's server said to its manager on 10 March 2027. */
+const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'projects.get': object };
+const matters = said['matters.list'];
+const work = said['commitments.list'];
+const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, ...over } }, Today);
+
+/** The day as it goes: what is asked, answered or put off leaves the list the next time it is read. */
+function living(start: Matters): Answers {
+  let open = start.matters;
+  const settle = (gone: (m: Matter) => boolean) => {
+    open = open.filter((m) => !gone(m));
+  };
+  return {
+    'matters.list': () => ({ ...start, matters: open }),
+    'notHeard.askForDate': ({ taskIds, inPerson }: { taskIds: string[]; inPerson: boolean }) => {
+      const reached = inPerson ? taskIds : taskIds.slice(0, 1);
+      const away = taskIds.filter((id) => !reached.includes(id));
+      const tasks = open.flatMap((m) => (m.kind === 'chain' ? m.tasks : []));
+      open = open.flatMap((m): Matter[] => {
+        if (m.kind !== 'chain') return [m];
+        const left = m.tasks.map((t) => (reached.includes(t.taskId) ? { ...t, askedOn: start.today, needsDay: false } : t));
+        return left.some((t) => t.needsDay) ? [{ ...m, tasks: left }] : [];
+      });
+      return { asked: reached, notReached: tasks.filter((t) => away.includes(t.taskId)).map((t) => ({ taskId: t.taskId, name: t.name, owners: t.owners.map((o) => ({ name: o.name, ours: true })) })), yours: [] };
+    },
+    'matters.putOff': ({ parts, until }: { parts: string[]; until: string | null }) => {
+      open = until ? open.filter((m) => !m.parts.every((p) => parts.includes(p))) : start.matters.filter((m) => open.includes(m) || m.parts.some((p) => parts.includes(p)));
+      return { ok: true };
+    },
+    'matters.answer': ({ key }: { key: string }) => {
+      open = open.flatMap((m): Matter[] => (m.kind !== 'questions' ? [m] : m.questions.length > 1 ? [{ ...m, questions: m.questions.filter((q) => q.key !== key) }] : []));
+      return { sourceId: 's', documentId: 'd', findingsSettled: 1, dependenciesMet: 0, dated: null };
+    },
+    'decisions.recordOutcome': () => {
+      settle((m) => m.kind === 'look_back');
+      return { ok: true };
+    },
+  };
+}
+
+const only = (...kinds: Matter['kind'][]) => matters.matters.filter((m) => kinds.includes(m.kind));
+const named = (name: string) => work.commitments.find((c) => c.name === name)!;
+
+/** The same project on another day: what is done by then, and how far the rest is. */
+function on(today: string, { matters: open = [], coming = [], later = [], done = {}, part = {} }: { matters?: Matter[]; coming?: Matters['comingUp']; later?: Matters['later']; done?: Record<string, string>; part?: Record<string, number> }): Answers {
+  const commitments = work.commitments.map((c): Commitment => {
+    const doneOn = c.doneOn ?? done[c.name] ?? null;
+    if (doneOn) return { ...c, kept: true, doneOn, percentComplete: 100, overdue: false, heldUp: false, waitsToStart: false };
+    return { ...c, overdue: false, heldUp: false, percentComplete: part[c.name] ?? 0, waitsToStart: c.waitsOn.some((id) => !work.commitments.some((o) => o.taskId === id && (o.kept || o.name in done))) };
+  });
+  return { 'matters.list': { ...matters, today, matters: open, comingUp: coming, later } satisfies Matters, 'commitments.list': { ...work, today, commitments } satisfies Commitments };
+}
+
+const DESIGNED = { 'UX design and clickable prototype': '2027-02-10', 'Write the solution design document': '2027-02-14', 'Client review of the design': '2027-02-28', 'Solution design accepted': '2027-02-28' };
+const BUILT = { ...DESIGNED, 'Set up development and test environments': '2027-02-21', 'Build secure messaging': '2027-03-18', 'Build appointment booking': '2027-04-11' };
+
+const coming = (name: string, when: string, or: string | null = null): Matters['comingUp'][number] => {
+  const c = named(name);
+  const people = new Map(work.people.map((p) => [p.id, p.name]));
+  return { kind: 'commitment', on: when, other: or, taskId: c.taskId, name, milestone: c.milestone, confidence: null, waits: false, owners: c.owners.map((o) => ({ name: people.get(o.personId) ?? '', side: 'internal' as const })) };
+};
+
+const good = on('2027-02-28', {
+  matters: only('look_back'),
+  coming: [{ kind: 'entry', on: '2027-03-15', entryId: 'd1', entryKind: 'dependency', title: 'Written approval of the hosting company' }, coming('Integration complete', '2027-04-30')] as Matters['comingUp'],
+  done: DESIGNED,
+});
+
+const quiet = {
+  coming: [coming('Production environment ready', '2027-05-13'), coming('Anonymised test data from the client', '2027-05-23'), coming('Release for user acceptance testing', '2027-06-15', '2027-06-22')],
+  done: BUILT,
+  part: { 'Integrate with the hospital information system': 70, 'Build test results and prescription renewals': 60, 'Production environment ready': 40 },
+};
+
+const SPARE: Matters['later'] = [{ key: 'approach', kind: 'approach', count: 1 }, { key: 'second-charter', kind: 'secondOpinion', count: 3, plan: 'charter' }, { key: 'lessons', kind: 'lessons', count: 5 }];
+
+const KINDS = { scope: 4, deliverable: 5, acceptance_criterion: 2, milestone: 7, payment_term: 6, penalty: 1, obligation: 8 };
+const fresh: Answers = {
+  ...on('2027-01-11', {
+    matters: [{ kind: 'facts', key: 'facts', state: 'open', on: null, parts: ['facts:1'], count: 33 }],
+    coming: [coming('Project kick-off', '2027-01-17'), coming('Solution design accepted', '2027-03-07'), coming('Integration complete', '2027-04-30')],
+    later: [{ key: 'issues', kind: 'issues', count: 4 }, { key: 'questions', kind: 'questions', count: 3 }, { key: 'drafts', kind: 'drafts', count: 7 }] as Matters['later'],
+  }),
+  'reading.items': Object.entries(KINDS).flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => ({ id: `${kind}${i}`, kind, reviewStatus: 'proposed' }))),
+};
+
+const LONG = 'Integrate the appointment, prescription and test-result services with the hospital information system of every one of the seven branches and their laboratories';
+const one = <K extends Matter['kind']>(kind: K, key: string, state: Matter['state'], when: string | null, rest: Omit<Extract<Matter, { kind: K }>, 'kind' | 'key' | 'state' | 'on' | 'parts'>) => ({ kind, key, state, on: when, parts: [key], ...rest }) as unknown as Matter;
+/** Every matter with no drawing of its own, with nothing late that holds work up. */
+const asides: Matter[] = [
+  one('delivery', 'delivery:1', 'late', '2027-03-08', { delivery: { id: '1', taskId: named('Client review of the design').taskId, taskName: 'Solution design document', round: 2, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } }),
+  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], decisionId: null }),
+  one('sponsor', 'sponsor:1', 'late', '2027-03-09', { decision: { decisionId: '1', question: 'Add a second developer to the integration for eight weeks.', decideBy: '2027-03-09' } }),
+  one('request', 'request:1', 'open', '2027-03-20', { request: { changeId: '1', title: 'Add family accounts to the portal', assessBy: '2027-03-20' } }),
+  one('entry', 'entry:1', 'late', '2027-03-04', { entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The client’s identity service may not be ready for the first release', dueOn: '2027-03-04' } }),
+  ...only('look_back'),
+];
+
+/** The design was delivered today, three days after its date, and the client hasn't accepted it yet; the next date of the contract came in early and waits too. */
+const handedIn = (name: string, delivered: NonNullable<Commitment['delivered']>) => (c: Commitment): Commitment => (c.name === name ? { ...c, delivered, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : c);
+const delivered = page({
+  ...living({ ...matters, comingUp: [coming('Integration complete', '2027-03-18'), ...matters.comingUp] }),
+  'commitments.list': { ...work, commitments: work.commitments.map(handedIn('Solution design accepted', { on: '2027-03-10', daysAfter: 3, to: 'client' })).map(handedIn('Integration complete', { on: '2027-03-09', daysAfter: 0, to: 'client' })) },
+});
+
+/** More of everything than the demo has: five late pieces, long names, and eight days ahead. */
+const many = (() => {
+  const chain = matters.matters.find((m) => m.kind === 'chain')!;
+  const [first] = chain.tasks;
+  const names = ['Anonymised test data from the client', 'Build test results and prescription renewals', 'Prepare the training materials'];
+  const tasks = [...chain.tasks, ...names.map((name, i) => ({ ...first!, taskId: named(name).taskId, name: i === 1 ? LONG : name, daysLate: 3 + i * 4, percent: i * 10, due: `2027-03-0${7 - i * 2}` }))];
+  const rows = matters.comingUp;
+  return page({
+    'matters.list': { ...matters, matters: [{ ...chain, tasks, holds: 41 }, ...matters.matters.filter((m) => m.kind !== 'chain')], comingUp: [...rows, ...rows.map((r) => ({ ...r, on: '2027-03-28', ...('taskId' in r ? { taskId: 'x', name: LONG } : { decisionId: `${r.on}x` }) }))] as Matters['comingUp'] },
+  });
+})();
+
+/** Work that runs with no sprints, four weeks after the last time the team looked back on it. */
+const flowing: Answers = {
+  'projects.get': { ...said['projects.get'], approachChoice: { choice: 'flow', chosen: true }, agile: { phaseInSprints: false, teamLead: true, productOwner: false, sharedWithParty: false } },
+  'flow.retrospectives': { today: '2027-03-10', retrospectives: [{ id: 'r1', number: 1, heldOn: '2027-02-10' }], due: true, since: '2027-02-10', canStart: true },
+  'flow.startRetrospective': { number: 2 },
+};
+
+export default {
+  trouble: page(living(matters)),
+  good: page(good),
+  clear: page(on('2027-04-18', quiet)),
+  /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */
+  spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
+  idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), 'commitments.list': { ...work, commitments: [] } }),
+  new: page(fresh),
+  due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
+  asides: page(living({ ...matters, matters: asides })),
+  contract: page({ ...on('2027-01-11', {}), 'projects.documents': [] }),
+  delivered,
+  many,
+  retrospective: page({ ...living(matters), ...flowing }),
+  loading: page({ 'matters.list': undefined }),
+  failed: page({ 'matters.list': new Refused('INTERNAL_SERVER_ERROR') }),
+  /** The page is there, and the plan behind its drawings isn't. */
+  half: page({ 'commitments.list': new Refused('INTERNAL_SERVER_ERROR'), 'plan.moveUnfinishedPreview': new Refused('INTERNAL_SERVER_ERROR'), 'briefs.forCall': undefined }),
+};

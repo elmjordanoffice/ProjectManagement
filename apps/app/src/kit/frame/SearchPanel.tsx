@@ -11,6 +11,7 @@ import { domProps, isWeb, web } from '../../ui/web';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Act, Acts, WayOut } from '../parts/Buttons';
+import { useWayBack } from '../parts/wayBack';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { Found, SearchPanelProps } from './contract';
@@ -35,6 +36,7 @@ export function SearchPanel(props: SearchPanelProps) {
   const { c, layout, dir, m, window } = useLook();
   const insets = useSafeAreaInsets();
   const phone = layout === 'phone';
+  useWayBack(phone, onClose);
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
       <View style={{ flex: 1, direction: dir, alignItems: 'center' }}>

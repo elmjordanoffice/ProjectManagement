@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
+import { useWayBack } from '../kit/parts/wayBack';
 import { useTheme } from '../theme/ThemeProvider';
 import { SurfaceContext } from './Bits';
 import { Button, IconButton } from './Button';
@@ -99,6 +100,7 @@ export function Sheet({
     if (open) setTall(false);
   }, [open]);
   const covered = useCovered(open);
+  useWayBack(open && phone, onClose);
   return (
     <Modal
       ref={modalWhenOnTop}

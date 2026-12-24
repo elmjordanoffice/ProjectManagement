@@ -252,7 +252,7 @@ export const agileAr: typeof agileEn = {
 
   standup: {
     name: 'الوقفة اليومية',
-    card: 'وقفتك اليومية لهذا اليوم.',
+    card: 'وقفتك اليومية لهذا اليوم',
     itemsDone: 'أُنجزت بنودك في هذه الدورة.',
     stuck: 'متعثّر',
     stuckPrompt: 'ما الذي يعيقه؟',

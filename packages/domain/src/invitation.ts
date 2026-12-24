@@ -25,13 +25,12 @@ export const invitationInput = z
       } else if (!ROLES_OPEN_TO_GUESTS.includes(v.projectRole)) {
         ctx.addIssue({ code: 'custom', path: ['projectRole'], message: 'roleNotOpenToGuests' });
       }
+      // What a guest reads is what their party reads, so an observer from outside names theirs too.
+      if (!v.partyId) ctx.addIssue({ code: 'custom', path: ['partyId'], message: 'guestNeedsParty' });
     }
     if (v.projectRole && isGuestProjectRole(v.projectRole)) {
       if (v.orgRole !== 'guest') {
         ctx.addIssue({ code: 'custom', path: ['orgRole'], message: 'guestRoleNeedsGuest' });
-      }
-      if (!v.partyId) {
-        ctx.addIssue({ code: 'custom', path: ['partyId'], message: 'guestNeedsParty' });
       }
     }
   });

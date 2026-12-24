@@ -1,6 +1,7 @@
 /** Where everything of the Schedule's drawing stands, worked out for all its rows before any is drawn. */
-import { dayScale, ganttAxis, ganttMarks, ganttRange, ganttWords, type DayScale, type GanttAxis, type GanttMarks, type GanttReading, type GanttWords } from '@almodeer/charts';
+import { dayScale, ganttAxis, ganttRange, ganttWords, type DayScale, type GanttAxis, type GanttMarks, type GanttReading, type GanttWords, type Shape } from '@almodeer/charts';
 import type { SayPart } from '@almodeer/i18n';
+import { barMarks } from './barMarks';
 import { linesIn, type Faces } from './type';
 import type { Saying, ScheduleRow } from './work';
 
@@ -34,6 +35,8 @@ export const opensAt = (ground: Ground, zoom: Zoom): number => (zoom === 'fit' ?
 
 export interface Drawn {
   marks: GanttMarks;
+  /** What stands on a day of its own whatever the bar does: the contract's date, or the plan's own. */
+  stays: Shape[];
   words: (GanttWords & { parts: SayPart[] }) | null;
 }
 
@@ -51,9 +54,9 @@ export interface Drawing {
 /** One row of the drawing. */
 export function drawRow(row: ScheduleRow, { ground, height, reading, path, baseline, faces, sayings }: Drawing): Drawn {
   const { scale, width, contractX, todayX, today } = ground;
-  const marks = ganttMarks(row.work, scale, height / 2, { reading, today, path, baseline, reach: Math.min(9, height / 4) });
+  const { marks, stays } = barMarks(row.work, row.task.proposed ?? false, scale, height / 2, { reading, today, path, baseline, reach: Math.min(9, height / 4) });
   const says = sayings(row);
-  if (!says.length) return { marks, words: null };
+  if (!says.length) return { marks, stays, words: null };
   const wide = (text: string) => faces.wide(text, 'small', '600');
   const line = faces.of('small', '500', faces.locale).lineHeight;
   const tall = height >= line * 2 + 6;
@@ -66,7 +69,7 @@ export function drawRow(row: ScheduleRow, { ground, height, reading, path, basel
     return { width: whole, narrow: pair ?? whole, state };
   });
   const put = ganttWords(measured, marks, { width, keep: contractX === null ? [todayX] : [todayX, contractX], tall });
-  return { marks, words: put ? { ...put, parts: says[put.say]!.parts } : null };
+  return { marks, stays, words: put ? { ...put, parts: says[put.say]!.parts } : null };
 }
 
 /** The pane of names is as wide as the longest of them, so that none is cut where there is room; past `most` they take two lines. */

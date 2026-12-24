@@ -16,6 +16,9 @@ import { openStory, steady } from './picture.ts';
 
 /** Each view, and how far its page is scrolled, so that words and marks stand under a phone's bars. */
 const VIEWS: readonly { story: string; width: number; scrolled?: number }[] = [
+  { story: 'look-today/page', width: 1440 },
+  { story: 'look-today/page', width: 820, scrolled: 300 },
+  { story: 'look-today/page', width: 390, scrolled: 300 },
   { story: 'frame/today', width: 1440 },
   { story: 'frame/projects', width: 1440 },
   { story: 'frame/deputy', width: 1440 },
@@ -32,8 +35,8 @@ const VIEWS: readonly { story: string; width: number; scrolled?: number }[] = [
 ];
 /** Behind the glass: what is there, then the hardest there is. */
 const BEHIND = ['the page', '#1D1D1F', '#FFFFFF', '#FF5F1A', '#6E4BD8'] as const;
-/** The brand's orange, in light and in dark. */
-const BRAND = ['rgb(255, 95, 26)', 'rgb(255, 122, 61)'];
+/** The brand's orange, the same in light and in dark. */
+const BRAND = ['rgb(255, 95, 26)'];
 /** How many views are read at a time. */
 const AT_ONCE = 4;
 

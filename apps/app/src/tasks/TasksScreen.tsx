@@ -26,7 +26,7 @@ import { useProject } from '../screens/hooks';
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, CheckCircleIcon, DotsThreeIcon, FunnelSimpleIcon, PlusIcon } from '../ui/icons';
 import { BoardView } from './BoardView';
 import { COLUMNS, inColumn } from './board';
-import { Chips, FilterButton, FilterPanel, NoneShown, Whose, WordsMenu, WordsOver } from './FilterTools';
+import { Chips, FilterButton, FilterPanel, NoneShown, PhoneShowing, Whose, WordsOver } from './FilterTools';
 import { ListView } from './ListView';
 import { LoadView, WeeksRow } from './LoadView';
 import { MineView } from './MineView';
@@ -78,7 +78,7 @@ function useDraftsReady(projectId: string, on: boolean) {
 
 function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
   const page = useTasks(snapshot);
-  const { w, phone, view, views, go, canEdit, chosen, board, mine } = page;
+  const { w, phone, view, views, go, canEdit, chosen, board, mine, filters } = page;
   const { layout, columns, window: size, scale } = useLook();
   const load = useLoad(snapshot, view === 'workload');
   const [said, hush] = useHeard(!page.taskOpen);
@@ -105,14 +105,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
     <View style={{ flexShrink: 1 }}>
       <Filter small label={w.board.column} kinds={COLUMNS.map((id) => ({ id, words: w.schedule.statuses[id], count: inColumn(board, id) }))} chosen={page.column} onChoose={page.setColumn} />
     </View>
-  ) : phone ? (
-    <>
-      <View style={{ marginStart: -12 }}>
-        <WordsMenu page={page} />
-      </View>
-      <Chips page={page} />
-    </>
-  ) : (
+  ) : phone ? undefined : (
     <>
       <View style={{ flexShrink: 1 }}>
         <WordsOver page={page} />
@@ -130,6 +123,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
     <Workbench
       name={w.name}
       count={count}
+      one={empty ? undefined : <PhoneShowing page={page} />}
       views={empty ? undefined : <Filter label={w.schedule.views} kinds={views.map((id) => ({ id, words: w.view[id] }))} chosen={view} onChoose={(id) => go(id)} />}
       end={
         <>
@@ -162,9 +156,8 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
         <LoadView page={page} load={load} />
       ) : (
         <>
-          {phone && view === 'board' && page.narrowed ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginStart: -12, marginTop: 4 }}>
-              <WordsMenu page={page} />
+          {phone && filters.people.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <Chips page={page} />
             </View>
           ) : null}

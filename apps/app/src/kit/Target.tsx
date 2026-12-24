@@ -5,6 +5,8 @@ import { corner, movement } from '@almodeer/tokens';
 import { isWeb, web } from '../ui/web';
 import type { Press } from './hand';
 import { useLook } from './look';
+import { cameFrom } from './parts/wayBack';
+import { both, useNear, ways } from './ways';
 
 export interface TargetState {
   pressed: boolean;
@@ -56,6 +58,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     element?.setAttribute('aria-disabled', 'true');
     return () => element?.removeAttribute('aria-disabled');
   }, [off, link]);
+  const near = useNear(off ? undefined : to.href);
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
     return { pressed: s.pressed && !off, hovered: (on.hovered ?? false) && !off, focused: (on.focused ?? false) && keyboard };
@@ -70,8 +73,10 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     e.preventDefault();
     if (off) return;
     to.onPress?.();
+    if (to.back && cameFrom.there(to.href)) return window.history.back();
     // A place on this page is one the press has gone to already.
-    if (!to.href.startsWith('#')) router.navigate(to.href as Href);
+    const { href } = to;
+    if (!href.startsWith('#')) ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
   };
   const bySpace = (e: KeyboardEvent & GestureResponderEvent) => {
     const on = e.currentTarget as unknown as HTMLElement;
@@ -86,7 +91,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
       role={role ?? (link ? 'link' : 'button')}
       aria-disabled={off || undefined}
       {...(link ? ({ href: to.href } as object) : null)}
-      {...rest}
+      {...both(near, rest)}
       {...((isWeb ? { onKeyDown: bySpace } : {}) as object)}
       onPress={press}
       style={(s) => {

@@ -106,48 +106,36 @@ function Typable({ said, onPress, children }: { said: string; onPress: () => voi
 }
 
 /**
- * The percent as it is being set: a run of presses is one change and one undo, saved when they stop or when the panel
- * closes. A change made while the last is on its way waits for the plan to show it, and a refused one shows what the task holds.
+ * The percent as it is being set: a run of presses is one change and one undo, made when they stop or when the panel closes.
+ * From then on it is the task's own, drawn before the server has answered, and one that is refused shows what the task holds.
  */
-function usePercent(task: PlanTask, save: (task: PlanTask, percent: number) => Promise<unknown>): [number, (next: number) => void] {
+function usePercent(task: PlanTask, save: (task: PlanTask, percent: number) => void): [number, (next: number) => void] {
   const [value, setValue] = useState(task.percentComplete);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ task, value, save });
   latest.current = { task, value, save };
-  const sent = useRef<{ version: number; at: number } | null>(null);
   useEffect(() => {
     if (!timer.current) setValue(task.percentComplete);
   }, [task.percentComplete]);
 
-  const commit = useRef((now: boolean) => {
+  const commit = useRef(() => {
     timer.current = null;
     const { task: current, value: wanted, save: run } = latest.current;
-    const waiting = sent.current && current.version <= sent.current.version && Date.now() - sent.current.at < 3000;
-    if (waiting && !now) {
-      timer.current = setTimeout(() => commit.current(false), 250);
-      return;
-    }
-    if (wanted === current.percentComplete) return;
-    sent.current = { version: current.version, at: Date.now() };
-    void run(current, wanted).then((saved) => {
-      if (saved) return;
-      sent.current = null;
-      setValue(latest.current.task.percentComplete);
-    });
+    if (wanted !== current.percentComplete) run(current, wanted);
   });
   useEffect(() => {
     const last = commit;
     return () => {
       if (!timer.current) return;
       clearTimeout(timer.current);
-      last.current(true);
+      last.current();
     };
   }, []);
 
   const change = (next: number) => {
     setValue(next);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => commit.current(false), 700);
+    timer.current = setTimeout(() => commit.current(), 700);
   };
   return [value, change];
 }

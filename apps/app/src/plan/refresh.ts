@@ -16,6 +16,8 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.plan.pathFilter()),
     qc.invalidateQueries(trpc.tasks.pathFilter()),
     qc.invalidateQueries(trpc.commitments.pathFilter()),
+    // Whom someone waits to hear a date from: giving one, or finishing the work, answers it.
+    qc.invalidateQueries(trpc.notHeard.pathFilter()),
     qc.invalidateQueries(trpc.people.pathFilter()),
     qc.invalidateQueries(trpc.briefs.pathFilter()),
     // What needs the person, whose number stands in the frame.

@@ -15,7 +15,6 @@ import {
   DiamondIcon,
   DotsThreeIcon,
   DownloadSimpleIcon,
-  FunnelSimpleIcon,
   LinkSimpleIcon,
   ListBulletsIcon,
   PathIcon,
@@ -87,24 +86,6 @@ export function ZoomMenu({ page, onToday }: { page: SchedulePage; onToday: () =>
 export function LayersMenu({ page }: { page: SchedulePage }) {
   const { layout } = useLook();
   return <Menu many label={page.w.show} button={(way) => <Drop {...way}>{page.w.show}</Drop>} groups={[layersOf(page, layout === 'desktop')]} />;
-}
-
-/** A phone has no room for a line of filters, so they stand in a menu with their numbers. */
-export function FilterMenu({ page }: { page: SchedulePage }) {
-  const { filter, setFilter, w } = page;
-  const all = filtersOf(page, false);
-  const words = filtersOf(page, true).find((x) => x.id === filter)!.words;
-  return (
-    <Menu
-      label={w.show}
-      button={(way) => (
-        <Drop icon={FunnelSimpleIcon} label={w.show} {...way}>
-          {words}
-        </Drop>
-      )}
-      groups={[all.filter((x) => x.count > 0 || x.id === filter).map((x) => ({ words: x.words, end: String(x.count), on: x.id === filter, onPress: () => setFilter(x.id) }))]}
-    />
-  );
 }
 
 /** Everything else, in words. What stands in the line on a desktop is here where there is no room for it, so no size does less. */

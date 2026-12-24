@@ -1,0 +1,50 @@
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import Today from '../../../app/app/(app)/today/index';
+import captured from '../answers/p1-observer.json';
+import { Refused, served, type Answers } from '../served';
+
+type Status = AppRouterOutputs['status']['read'];
+type Project = AppRouterOutputs['projects']['get'];
+type Said = Answers & { 'status.read': Status; 'projects.get': Project; 'projects.list': AppRouterOutputs['projects']['list'] };
+
+/**
+ * What the demo project's server said on 10 March 2027 to an observer of ours, to an auditor from the client's side, and to
+ * an administrator with no role on the project.
+ */
+const { dalia, karim, maha } = captured as unknown as { dalia: Said; karim: Said; maha: Said };
+
+const day = (said: Said, over: Answers = {}) => served({ at: '/today', answers: { ...said, ...over } }, Today);
+const status = (over: Partial<Status>): Answers => ({ 'status.read': { ...dalia['status.read'], ...over } });
+const project = (said: Said, over: Partial<Project>): Answers => ({ 'projects.get': { ...said['projects.get'], ...over } });
+const unread = new Refused('INTERNAL_SERVER_ERROR', 500);
+
+const PAPERS = karim['projects.documents'];
+const NOTE: Status['note'] = { id: 'n1', body: 'The design is with the client’s reviewers. We expect their answer by the end of the week, and the dates after it hold if it comes.', byName: 'Layla Haddad', on: '2027-03-09', under: 'at_risk', changedSince: false };
+const { forecast } = dalia['status.read'];
+const HOLDS = { ...forecast!, earliest: '2027-08-31', likely: '2027-08-26', latest: '2027-08-31', against: { side: 'on' as const, days: 0, workingDays: 0 } };
+
+const archived = (said: Said, lines: AppRouterOutputs['benefits']['due']['lines']): Answers => ({
+  'projects.list': said['projects.list'].map((p) => ({ ...p, archivedOn: '2027-10-14' })),
+  'benefits.due': { today: '2027-11-08', archivedOn: '2027-10-14', lines },
+});
+const VALUE = { benefitId: 'b1', label: 'B1', title: 'Fewer calls to the appointments desk', every: 'quarter' as const, period: '2027-07-01', since: '2027-10-01', periods: 1 };
+
+/** Today for whoever follows the project without working on it, on an archived project, and for someone on none. */
+export default {
+  ours: day(dalia, { ...status({ note: NOTE }), 'projects.documents': PAPERS }),
+  bare: day(dalia),
+  outside: day(karim),
+  leader: day(maha),
+  track: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2026-12-31', reasons: [], forecast: HOLDS })),
+  began: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2027-01-10', reasons: [], forecast: { ...forecast!, case: 'no_schedule', earliest: null, likely: null, latest: null, against: null } })),
+  live: day(karim, project(karim, { keyDate: { done: true, doneOn: '2027-03-05' } })),
+  delivered: day(karim, project(karim, { finishesOn: '2027-03-05', keyDate: { done: false, doneOn: null, deliveredOn: '2027-03-08' } })),
+  undated: day(karim, { ...project(karim, { startsOn: null, finishesOn: null }), 'projects.list': karim['projects.list'].map((p) => ({ ...p, startsOn: null, finishesOn: null })), 'projects.documents': [] }),
+  archived: day(dalia, archived(dalia, [])),
+  value: day(maha, archived(maha, [VALUE])),
+  none: day(dalia, { 'projects.list': [], 'newProject.access': { ...(dalia['newProject.access'] as object), canCreate: false } }),
+  starts: day(dalia, { 'projects.list': [] }),
+  parts: day(dalia, { 'status.read': unread, 'projects.documents': unread, 'projects.people': unread }),
+  failed: day(karim, { 'projects.get': unread }),
+  loading: day(dalia, { 'status.read': undefined }),
+};

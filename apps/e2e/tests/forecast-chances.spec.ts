@@ -60,11 +60,14 @@ test('F1: Report → Health keeps step 3c\'s sentence and says it is too early f
 });
 
 test('F1: the sponsor and a team member read the same line, and no outside view', async ({ browser }) => {
-  // The sponsor reads it under the status on their home, with how it is worked out one tap away.
+  // The sponsor reads it in "How we know", which their Today opens beside its large thing, with how it is worked out one tap away.
   const omar = await open(browser, 'omar', '/sponsor');
-  await expect(omar.getByTestId('sponsor-chances')).toHaveText(TOO_EARLY);
-  await omar.getByRole('button', { name: 'How this forecast is worked out' }).click();
-  await expect(omar.getByTestId('forecast-chances-method')).toContainText('How the chances are worked out');
+  await omar.getByRole('main').getByRole('button', { name: 'How we know', exact: true }).click();
+  const how = omar.getByRole('dialog', { name: 'How we know' });
+  await expect(how.getByText(TOO_EARLY, { exact: true })).toBeVisible();
+  await expect(how).not.toContainText(/outside view|Too few finished projects/);
+  await how.getByRole('button', { name: 'How the chances are worked out' }).click();
+  await expect(how.getByText('5 four-week stretches', { exact: true })).toBeVisible();
   await omar.context().close();
   // A team member reads it on Report's forecast card.
   const yousef = await open(browser, 'yousef', '/report');

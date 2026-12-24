@@ -10,7 +10,7 @@ export function DonePart() {
   const { w, task, snapshot, readOnly, progress, notDone } = useTaskPage();
   const can = canUpdateProgress(snapshot, task) && !readOnly;
   const d = w.done;
-  const set = (status: 'done' | 'in_progress') => void progress('done', task, { status });
+  const set = (status: 'done' | 'in_progress') => progress('done', task, { status });
   if (task.recorded)
     return (
       <View style={{ gap: 12 }}>

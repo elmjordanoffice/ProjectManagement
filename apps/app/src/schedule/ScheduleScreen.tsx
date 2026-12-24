@@ -3,9 +3,10 @@ import { View } from 'react-native';
 import { scheduleWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, Either, Filter, Go, Loading, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
+import { Act, Either, Filter, Go, Loading, NotLoaded, NotShared, Second, Showing, Tool } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
+import { useSlow } from '../lib/instant/Provider';
 import { useCanUndo } from '../plan/actions';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { ContractMilestonesOffer } from '../plan/ContractMilestones';
@@ -16,11 +17,12 @@ import { useHeard } from '../plan/said';
 import { rowAfter } from '../plan/selection';
 import { AddSprintsSheet } from '../plan/SprintLane';
 import { PlanExportSheet, PlanImportSheet } from '../plan/Transfer';
+import { useHereRef } from '../shell/usePlaces';
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
-import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, SaidBar } from './Bars';
+import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
 import { EmptySchedule } from './EmptySchedule';
-import { FilterMenu, filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
+import { filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
 import { ByDate, ByPhase } from './Phone';
@@ -62,6 +64,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   const { layout } = useLook();
   const desktop = layout === 'desktop';
   const [said, hush] = useHeard(!page.taskOpen);
+  const slow = useSlow();
   const area = useRef<ComponentRef<typeof View>>(null);
   const timeline = useRef<TimelineHandle>(null);
   const table = useRef<TableHandle>(null);
@@ -125,7 +128,8 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
     <Workbench
       name={w.name}
       count={empty ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
-      views={empty ? undefined : phone ? <Filter label={w.views} kinds={[{ id: 'date', words: w.byDate }, { id: 'phase', words: w.byPhase }]} chosen={page.phoneView} onChoose={page.setPhoneView} /> : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
+      one={empty ? undefined : <PhoneShowing page={page} />}
+      views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
       end={
         <>
           {desktop && canEdit ? <UndoTools page={page} /> : null}
@@ -142,34 +146,24 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         </>
       }
       row={
-        empty ? undefined : (
+        empty || phone ? undefined : (
           <>
-            {phone ? (
+            {/* With larger text the filters take a second line rather than run out of the window. */}
+            <View style={{ flexShrink: 1 }}>
+              <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />
+            </View>
+            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, desktop ? { marginStart: 'auto' } : { width: '100%', justifyContent: 'space-between' }]}>
               <Readings page={page} />
-            ) : (
-              // With larger text the filters take a second line rather than run out of the window.
-              <View style={{ flexShrink: 1 }}>
-                <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />
-              </View>
-            )}
-            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, phone || desktop ? { marginStart: 'auto' } : { width: '100%', justifyContent: 'space-between' }]}>
-              {phone ? (
-                <FilterMenu page={page} />
-              ) : (
-                <>
-                  <Readings page={page} />
-                  {page.view === 'timeline' ? <ZoomMenu page={page} onToday={() => timeline.current?.toToday()} /> : null}
-                  {page.view === 'timeline' && desktop ? <LayersMenu page={page} /> : null}
-                </>
-              )}
+              {page.view === 'timeline' ? <ZoomMenu page={page} onToday={() => timeline.current?.toToday()} /> : null}
+              {page.view === 'timeline' && desktop ? <LayersMenu page={page} /> : null}
             </View>
           </>
         )
       }
       foot={
-        said || bar ? (
+        said || slow || bar ? (
           <View style={{ gap: 8 }}>
-            {said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : null}
+            {said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : slow ? <PlanningBar /> : null}
             {bar}
           </View>
         ) : undefined
@@ -208,16 +202,23 @@ function UndoTools({ page: { w, actions } }: { page: SchedulePage }) {
   );
 }
 
+const readingsOf = (w: SchedulePage['w']) => [{ id: 'plan', words: w.reading.plan }, { id: 'today', words: w.reading.today }] as const;
+
 function Readings({ page: { w, reading, setReading } }: { page: SchedulePage }) {
+  return <Either label={w.reading.label} ways={readingsOf(w)} chosen={reading} onChoose={setReading} />;
+}
+
+/** What stands over the rows on a phone: by date or by phase, which tasks, and by which dates. */
+function PhoneShowing({ page }: { page: SchedulePage }) {
+  const { w, phoneView, setPhoneView, filter, setFilter, reading, setReading } = page;
+  const short = filtersOf(page, true);
   return (
-    <Either
-      label={w.reading.label}
-      ways={[
-        { id: 'plan', words: w.reading.plan },
-        { id: 'today', words: w.reading.today },
+    <Showing
+      groups={[
+        { label: w.views, kinds: [{ id: 'date', words: w.byDate }, { id: 'phase', words: w.byPhase }], chosen: phoneView, onChoose: (id) => setPhoneView(id as typeof phoneView) },
+        { label: w.show, kinds: filtersOf(page, false).map((kind, i) => ({ ...kind, short: short[i]!.words })), chosen: filter, onChoose: (id) => setFilter(id as typeof filter) },
+        { label: w.reading.label, kinds: readingsOf(w), chosen: reading, usual: 'plan', onChoose: (id) => setReading(id as typeof reading) },
       ]}
-      chosen={reading}
-      onChoose={setReading}
     />
   );
 }
@@ -283,8 +284,8 @@ function NoneShown({ page: { w, setFilter } }: { page: SchedulePage }) {
 
 function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.RefObject<TimelineHandle | null>; table: React.RefObject<TableHandle | null> }) {
   const { w, snapshot, rows, every, reading, contract, lane } = page;
-  const place = useRef<Place | null>(null);
-  const tablePlace = useRef<Place | null>(null);
+  const place = useHereRef<Place | null>('timeline', null);
+  const tablePlace = useHereRef<Place | null>('table', null);
   const said = sentenceOf(page);
   if (page.phone) {
     const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose, detailOf: page.detailOf };

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, searchField, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
 import { chosenBar } from './plan-pages';
 
 /**
@@ -18,7 +18,7 @@ const planOf = (page: Page) => trpc<Plan>(page.request, 'plan.get', { projectId:
 
 test('search finds a task by name or row number, opens it in the task panel, and offers it again under Opened lately', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   const sdd = (await planOf(page)).tasks.find((x) => x.name === SDD)!;
 
   // An empty field offers the first of what can be done from anywhere, and names the rest, each one the server would allow.
@@ -54,7 +54,7 @@ test('search finds a task by name or row number, opens it in the task panel, and
 
 test('search finds risks, briefs, plan sections, people and parties; a person opens their sheet', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await page.keyboard.press('Control+k');
 
   // A section of a longer plan opens at that section.
@@ -97,7 +97,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
 
 test('search offers a client representative only their own commitments and none of the plan’s actions', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await page.keyboard.press('Control+k');
   // The keys of the keyboard are all that can be done from here.
   await expect(page.getByRole('option')).toHaveText([/^Keyboard shortcuts/]);

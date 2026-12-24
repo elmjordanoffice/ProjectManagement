@@ -4,8 +4,8 @@ import { moveDay } from './wadi-ghaim';
 
 /**
  * Journey F8, the private milestone review (docs/foresight.md section 1.2, items 26 to 31; section
- * 14.3). On 10 March 2027, Layla Haddad's Today shows, with a lock, "Your private review of Project
- * kick-off is ready. Only you can see it." and a second card for Solution design accepted, whose date,
+ * 14.3). On 10 March 2027, Layla Haddad's Today leads, from under its lock, to "Your private review of Project
+ * kick-off is ready. Only you can see it." and a second for Solution design accepted, whose date,
  * 7 March 2027, has passed with it not done. Layla opens the second: its sections are lists of records
  * with their dates, with no count, ratio or score; Layla writes a habit of their own and their own
  * words, and saves them; asks Deputy to suggest a habit, reads its hand-written suggestion with the facts
@@ -19,12 +19,19 @@ const DESIGN = 'Your private review of Solution design accepted is ready. Only y
 
 test.describe.configure({ mode: 'serial' });
 
-test('F8: Layla’s Today shows a locked card for each review, and the review holds its lists', async ({ page }) => {
+test('F8: Layla’s Today keeps the reviews under its lock and opens them, one for each milestone, and the review holds its lists', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   await moveDay(page.request, '2027-03-10');
   await setLanguage(page.request, 'en');
   await page.goto('/today');
+  // Closed each time the page opens, for a screen that is shared: nothing on it says a review is there.
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toBeVisible();
+  await expect(main).not.toContainText(/private review/i);
+  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  await main.getByRole('link', { name: 'Private reviews', exact: true }).click();
+  await expect(page).toHaveURL(/\/today\/review$/);
   await expect(page.getByText(KICKOFF)).toBeVisible();
   await expect(page.getByText(DESIGN)).toBeVisible();
   await page.getByRole('button', { name: 'Open your review: Solution design accepted', exact: true }).click();
@@ -117,6 +124,10 @@ test('F8: Hana sees no card and no review, and a direct call is refused', async 
   await signInAs(page, USERS.layla.email, null);
   const reviews = await trpc<{ id: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
   await signInAs(page, USERS.hana.email, '/today');
+  await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Private reviews', exact: true }).click();
+  await expect(page).toHaveURL(/\/today\/review$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText(/Your private review of/)).toHaveCount(0);
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
   for (const r of reviews) expect(await trpcStatus(page.request, 'privateReview.get', { id: r.id }, 'query')).toBe(404);

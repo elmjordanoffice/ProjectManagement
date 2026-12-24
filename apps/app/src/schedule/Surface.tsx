@@ -131,6 +131,7 @@ export function Surface({ label, role = 'list', width, pane, head, ids, line, be
       </Moving>
     );
   }
+  // What is reached beside the days is the name, which stays: only a table's cells have to come out from under it.
   return (
     <>
       <RowStyle hover={c.hover} />
@@ -139,7 +140,7 @@ export function Surface({ label, role = 'list', width, pane, head, ids, line, be
         role="region"
         aria-label={label}
         tabIndex={-1}
-        style={[{ flex: 1, minHeight: 0, direction: dir }, web({ overflow: 'auto', overscrollBehavior: 'contain', outlineStyle: 'none', scrollPaddingTop: head.height, scrollPaddingBottom: foot, scrollPaddingInlineStart: pane })]}
+        style={[{ flex: 1, minHeight: 0, direction: dir }, web({ overflow: 'auto', overscrollBehavior: 'contain', outlineStyle: 'none', scrollPaddingTop: head.height, scrollPaddingBottom: foot, scrollPaddingInlineStart: role === 'table' ? pane : 0 })]}
       >
         <View role={role === 'table' ? 'table' : undefined} aria-label={role === 'table' ? label : undefined} style={{ width, minWidth: '100%' }}>
           <View style={[{ height: head.height, backgroundColor: c.paper, zIndex: 6 }, web({ position: 'sticky', top: 0 })]}>{head.draw()}</View>

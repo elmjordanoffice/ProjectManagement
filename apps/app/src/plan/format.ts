@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages, type Plural } from '@almodeer/i18n';
+import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
 import type { PlanLink } from './data';
@@ -141,13 +141,4 @@ export function taskNames(locale: Locale, list: string[], kind: 'and' | 'or' = '
   return joinList(locale, list.map((name) => taskName(locale, name)), kind);
 }
 
-/**
- * "1 of them at risk", counted out of a total. Out of exactly two, Arabic says "of the two" (منهما),
- * not "of them" (منها), so the wording for two is chosen then (UX-70).
- */
-export function countOf(locale: Locale, words: { of: Plural; ofTwo: Plural }, count: number, total: number): string {
-  return pluralise(locale, total === 2 ? words.ofTwo : words.of, count);
-}
-
 export { interpolate };
-

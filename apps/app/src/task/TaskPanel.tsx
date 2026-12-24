@@ -266,7 +266,7 @@ function useMore() {
           words: w.states[status],
           on: now === status,
           onPress: () => {
-            if (now !== status) void progress('task', task, { status });
+            if (now !== status) progress('task', task, { status });
           },
         }))
       : [],

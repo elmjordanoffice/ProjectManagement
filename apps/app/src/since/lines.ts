@@ -7,7 +7,6 @@
 import { SINCE_FIRST_SHOWN, type ProjectRole } from '@almodeer/domain';
 import { messages, movedText, overdueSinceText, sinceDetail, sinceLineText, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { WAITING_ID } from '../overview/answers';
 import { dayAndTime } from '../plan/format';
 import { PAGE_HREF } from '../shell/navOrder';
 
@@ -16,7 +15,7 @@ export type SinceLineView = SinceView['lines'][number];
 export type SinceTargetView = SinceLineView['opens'];
 
 /** Where a line takes the reader: a task's sheet, in place; a part of Today brought into view; or a page. */
-export type SinceOpen = { task: string } | { seek: string } | { href: string };
+export type SinceOpen = { task: string } | { href: string };
 
 /** Those who read the Schedule open a task's sheet; a client or vendor representative opens their commitments. */
 const READS_PLAN: readonly (ProjectRole | null)[] = ['manager', 'co_manager', 'team', 'sponsor'];
@@ -41,7 +40,8 @@ export function sinceOpen(target: SinceTargetView, role: ProjectRole | null): Si
   if ('benefit' in target) return { href: `/plan/scope/benefits/${target.benefit}` };
   // Phase 5's join: a closure pack answered, or shared with the reader, opens the pack.
   if ('pack' in target) return { href: `/report/stages/closure/${target.pack}` };
-  return { seek: WAITING_ID };
+  // A delivery that waits for the client's answer leads their Today.
+  return { href: PAGE_HREF.today };
 }
 
 /** The lines shown: the newest ten, until the reader asks for the rest. */

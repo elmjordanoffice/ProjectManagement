@@ -26,7 +26,7 @@ function Pressed({ each, children }: { each: readonly (readonly [en: string, ar:
     let tries = 0;
     const wait = setInterval(() => {
       const next = left[0];
-      const at = next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
+      const at = next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], [role="radio"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
       if (at) {
         at.click();
         left = left.slice(1);
@@ -50,6 +50,9 @@ const [en, ar] = [scheduleWords('en', plan.today), scheduleWords('ar', plan.toda
 /** A control by its words in either language. */
 const its = (of: (w: ScheduleWords) => string) => [bare(of(en)), bare(of(ar))] as const;
 const FROM_TODAY = its((w) => w.reading.today);
+/** On a phone the ways to look at it are in the sheet of its one control, which stays until it is closed. */
+const looked = (...each: (typeof FROM_TODAY)[]) =>
+  window.innerWidth < 744 ? [['What is shown: By date, All 28', 'ما يظهر: حسب التاريخ، الكل 28'] as const, ...each, ['Done', 'تم'] as const] : each;
 const TABLE = its((w) => w.table);
 const PHASE = its((w) => w.byPhase);
 const SHOW = its((w) => w.show);
@@ -94,17 +97,17 @@ const inSprints: Plan = {
 const stories: Stories = {
   sprints: page({ over: { 'plan.get': inSprints } }),
   sprintsTable: page({ over: { 'plan.get': inSprints }, press: [TABLE] }),
-  sprintsPhase: page({ over: { 'plan.get': inSprints }, press: [PHASE] }),
+  sprintsPhase: page({ over: { 'plan.get': inSprints }, press: looked(PHASE) }),
   plan: page(),
   delivered: page({ over: { 'plan.get': given } }),
-  deliveredToday: page({ over: { 'plan.get': given }, press: [FROM_TODAY] }),
+  deliveredToday: page({ over: { 'plan.get': given }, press: looked(FROM_TODAY) }),
   deliveredTable: page({ over: { 'plan.get': given }, press: [TABLE] }),
-  deliveredPhase: page({ over: { 'plan.get': given }, press: [PHASE] }),
-  today: page({ press: [FROM_TODAY] }),
+  deliveredPhase: page({ over: { 'plan.get': given }, press: looked(PHASE) }),
+  today: page({ press: looked(FROM_TODAY) }),
   table: page({ press: [TABLE] }),
   tableToday: page({ press: [TABLE, FROM_TODAY] }),
-  phase: page({ press: [PHASE] }),
-  phaseToday: page({ press: [PHASE, FROM_TODAY] }),
+  phase: page({ press: looked(PHASE) }),
+  phaseToday: page({ press: looked(PHASE, FROM_TODAY) }),
   path: page({ press: [SHOW, its((w) => w.layers.path)] }),
   chosen: page({ press: CHOSEN }),
   late: page({ params: { filter: 'late' } }),

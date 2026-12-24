@@ -4,7 +4,7 @@ import { corners } from '@almodeer/tokens';
 import { Face } from '../drawings/marks';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
-import { Act, Acts, Drop, Field, Filter, Go, Menu, Panel } from '../kit/parts';
+import { Act, Acts, Field, Filter, Go, Panel, Showing } from '../kit/parts';
 import { pressedIn } from '../kit/parts/Buttons';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
@@ -31,23 +31,18 @@ export function WordsOver({ page }: { page: TasksPage }) {
   return <Filter small label={page.w.schedule.show} kinds={kindsOf(page)} chosen={page.word} onChoose={page.setWord} />;
 }
 
-/** The same words on a phone, in a menu, with the way to everything else the list can be narrowed by. */
-export function WordsMenu({ page }: { page: TasksPage }) {
-  const { w, word, setWord, more, setOpen } = page;
+/** The same on a phone, with the ways to look at the tasks and to everything else the list can be narrowed by. */
+export function PhoneShowing({ page }: { page: TasksPage }) {
+  const { m } = useLook();
+  const { w, word, setWord, more, setOpen, views, view, go } = page;
+  const narrows = view === 'list' || view === 'board';
   return (
-    <Menu
-      label={w.schedule.show}
-      button={(way) => (
-        <Drop icon={FunnelSimpleIcon} label={w.schedule.show} {...way}>
-          {`${w.filters[word]}${more ? ` +${more}` : ''}`}
-        </Drop>
-      )}
+    <Showing
       groups={[
-        kindsOf(page)
-          .filter(({ id, count }) => count > 0 || id === word)
-          .map(({ id, words, count }) => ({ words, end: String(count), on: id === word, onPress: () => setWord(id) })),
-        [{ words: w.narrow.title, onPress: () => setOpen('filter') }],
+        { label: w.schedule.views, kinds: views.map((id) => ({ id, words: w.view[id] })), chosen: view, onChoose: (id) => go(id as typeof view) },
+        ...(narrows ? [{ label: w.schedule.show, kinds: kindsOf(page), chosen: word, onChoose: (id: string) => setWord(id as Word) }] : []),
       ]}
+      more={narrows ? { words: m.feel.narrowBy, on: more, onPress: () => setOpen('filter') } : undefined}
     />
   );
 }

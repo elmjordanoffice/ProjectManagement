@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { ar, en, formatDate, interpolate, isolate, taskPanelWords, type Messages } from '@almodeer/i18n';
+import { ar, en, formatDate, isolate, taskPanelWords, type Messages } from '@almodeer/i18n';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   CHANGE_QUOTE,
@@ -11,6 +11,7 @@ import {
   confirmFacts,
   ensureReading,
   expectAccessible,
+  expectPage,
   heading,
   outgoingList,
   planTasks,
@@ -18,10 +19,9 @@ import {
   presetLook,
   setIssue,
   setLanguage,
-  showMore,
-  waitingForDecision,
   settleDocuments,
   signInAs,
+  spareOnToday,
   trpc,
   trpcRefusal,
   trpcStatus,
@@ -254,9 +254,9 @@ const inWords = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'full');
 test('J1: the project manager confirms About the contract and every date the contract sets', async ({ page }) => {
   test.setTimeout(240_000);
   await signInAs(page, USERS.layla.email, '/today');
-  // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
-  // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
-  await (await waitingForDecision(page, (list) => list.getByText(/^\d+ dates? to set$/))).click();
+  // With the reading reviewed and the plans approved, the contract's dates wait to be set. Today leads with the late work, so
+  // the way in is among what has no date of its own.
+  await spareOnToday(page, /^\d+ contract dates? to set$/).click();
   await expect(page).toHaveURL(/\/plan\/contract\?view=dates/);
   await expect(heading(page, 'Contract')).toBeVisible();
 
@@ -426,11 +426,10 @@ test('J1: the project manager confirms About the contract and every date the con
   await expect(release).not.toContainText('not settled');
   await expect(release).toContainText('Reminder from Tuesday, 8 June 2027');
 
-  // Overview lists what comes up next, worked out by the server, under "Show more".
+  // Today lists what comes up next, worked out by the server.
   await page.goto('/today');
-  await showMore(page);
-  const coming = page.getByRole('list', { name: 'Coming up' });
-  await expect(coming.getByRole('listitem').filter({ hasText: REPORT })).toContainText('Thursday, 11 March 2027');
+  await expect(page.getByRole('heading', { name: 'Coming up', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 Mar');
 });
 
 test('J1 in Arabic: the contract’s dates read right to left, under the same groups', async ({ page }) => {
@@ -442,8 +441,8 @@ test('J1 in Arabic: the contract’s dates read right to left, under the same gr
   await expect(region(page, 'لم يُصنَّف بعد: بموعد، أو عند وقوع حدث، أو سارٍ دائمًا')).toHaveCount(0);
   await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
   await page.goto('/today');
-  await showMore(page, { more: 'عرض المزيد', less: 'عرض أقل' });
-  await expect(page.getByRole('list', { name: 'المواعيد القادمة' }).getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
+  await expect(page.getByRole('heading', { name: 'المواعيد القادمة', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 مارس');
   await backToEnglish(page);
 });
 
@@ -511,8 +510,9 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // Until the project manager asks, the client sees nothing.
   await switchTo(page, 'salma', '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Waiting for your answer' })).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('main').getByRole('group', { name: 'Your answer' })).toHaveCount(0);
+  await expect(page.getByRole('main')).not.toContainText(/Delivered|waits? for your answer/);
   expect(await trpc<unknown[]>(page.request, 'acceptance.waiting', { projectId: DEMO.project }, 'query')).toEqual([]);
   await switchTo(page, 'layla', null);
   panel = await openMilestone(page, M2);
@@ -547,25 +547,20 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     await back.click();
     await expect(block.getByRole('list', { name: w.path.label })).toBeVisible();
   });
-  // The client's list, the Accept sheet, and the List defects sheet saying what it needs; each sheet is left with Cancel.
+  // The client's own page: the delivery with its two answers, each opened, and what listing its defects still needs. Nothing is sent.
   await inEveryLook(browser, 'salma', '/today', async (look, m) => {
-    const c = m.acceptance.client;
-    const list = look.getByRole('region', { name: c.title });
-    await expect(list.getByRole('listitem').filter({ hasText: M2 })).toBeVisible();
+    const words = m.partyDay.delivery;
+    const delivery = look.getByRole('main').getByRole('region', { name: M2, exact: true });
+    const answers = delivery.getByRole('group', { name: words.label });
+    await expect(answers).toBeVisible();
     await expectAccessible(look);
-    await list.getByRole('button', { name: interpolate(m.common.rowAction, { action: c.accept, label: M2 }) }).click();
-    const accept = look.getByRole('dialog', { name: interpolate(c.acceptTitle, { task: M2 }) });
-    await expect(accept.getByRole('textbox', { name: c.acceptNote })).toBeVisible();
+    await answers.getByRole('button', { name: new RegExp(`^${words.accept}`) }).click();
+    await expect(delivery.getByRole('textbox', { name: words.note })).toBeVisible();
     await expectAccessible(look);
-    await accept.getByRole('button', { name: m.common.cancel, exact: true }).click();
-    await expect(accept).toBeHidden();
-    await list.getByRole('button', { name: interpolate(m.common.rowAction, { action: c.listDefects, label: M2 }) }).click();
-    const defects = look.getByRole('dialog', { name: interpolate(c.defectsTitle, { task: M2 }) });
-    await defects.getByRole('button', { name: c.send }).click();
-    await expect(defects.getByRole('alert').filter({ hasText: c.defectsNeeded })).toBeVisible();
+    await answers.getByRole('button', { name: new RegExp(`^${words.defects}`) }).click();
+    await delivery.getByRole('button', { name: words.sendDefects }).click();
+    await expect(delivery.getByText(words.needWrong)).toBeVisible();
     await expectAccessible(look);
-    await defects.getByRole('button', { name: m.common.cancel, exact: true }).click();
-    await expect(defects).toBeHidden();
   });
 
   // Until it is answered, the client's own page says when it was delivered and by when to answer, and calls it late nowhere.
@@ -574,23 +569,22 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // The client representative accepts it, with today's date and their name.
   await page.goto('/today');
-  const waiting = page.getByRole('region', { name: 'Waiting for your answer' });
-  const item = waiting.getByRole('listitem').filter({ hasText: M2 });
-  await expect(item).toContainText('Delivered on Wednesday, 10 March 2027');
-  await expect(item).toContainText('Review ends on Wednesday, 24 March 2027');
-  await item.getByRole('button', { name: `Accept: ${M2}` }).click();
-  const accept = page.getByRole('dialog', { name: `Accept ${M2}` });
-  await accept.getByRole('textbox', { name: 'Note (optional)' }).fill('Thank you.');
-  await accept.getByRole('button', { name: 'Send your answer' }).click();
-  await expect(waiting.getByText('Thank you. Your answer is recorded, and the project team can see it.')).toBeVisible();
-  await expect(waiting.getByRole('listitem')).toHaveCount(0);
-  // The thanks show only to the person who answered, where they answered, so they are checked here, in English and light.
+  await expect(heading(page, /deliver(y waits|ies wait) for your answer$/)).toBeVisible();
+  const delivery = page.getByRole('main').getByRole('region', { name: M2, exact: true });
+  await expect(delivery).toContainText('Delivered on 10 March');
+  await expect(delivery).toContainText('Answer by 24 March');
+  await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
+  await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');
+  await delivery.getByRole('button', { name: 'Accept the delivery' }).click();
+  await expect(delivery.getByText('Accepted today')).toBeVisible();
+  await expect(delivery.getByRole('group', { name: 'Your answer' })).toHaveCount(0);
+  // What was answered stands in its place only until the page is opened again, so it is checked here, in English and light.
   await expectAccessible(page);
 
   // Opening the project composes the request once, and it waits for the project manager's approval.
-  // The next step leads with the late work that holds the most up (UX-10), so the way in is the decision row.
+  // Today leads with the late work that holds the most up (UX-10), so the way in is among what has no date of its own.
   await switchTo(page, 'layla', '/today');
-  await (await waitingForDecision(page, (list) => list.getByText('1 document to approve', { exact: true }))).click();
+  await spareOnToday(page, '1 document to approve').click();
   await expect(page).toHaveURL(/\/plan\/documents\?view=outgoing/);
   await page.locator('#main').getByRole('listitem').filter({ hasText: M2 }).first().click();
   await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
@@ -691,11 +685,11 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
   // The client's acceptance makes the milestone done on every page before anyone marks it in the plan, so the late prototype
-  // holds up only the client's review now. The next step names the late work that most others wait on, and not the milestone
-  // (UX-10). Layla marks it done on the Schedule.
+  // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10).
+  // Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByTestId('next-step')).toContainText('Set up development and test environments');
-  await expect(page.getByTestId('next-step')).not.toContainText(M2);
+  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments, .*days late/ })).toBeVisible();
+  await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await line(page, M2).click();
   await panelOf(page, M2).getByRole('button', { name: 'Mark it met', exact: true }).click();
@@ -914,17 +908,12 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
       await expect(heading(page, 'Contract')).toHaveCount(0);
     }
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
-    // Their Today lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not. The
-    // sponsor's Today is their own home (docs/reports-and-sponsor.md section 3), which holds no such list either.
+    // Their Today, once it has said what it has to say, lists no contract dates coming up.
     await page.goto('/today');
-    if (who === 'omar') {
-      await expect(page.getByTestId('sponsor-home')).toBeVisible();
-    } else {
-      await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
-      await showMore(page);
-    }
+    await expectPage(page, 'Today');
+    await expect(page.getByRole('main').getByRole('img', { name: 'Loading' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveCount(0);
-    await expect(page.getByRole('list', { name: 'Coming up' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByText(REPORT)).toHaveCount(0);
   }
   // The organisation's owner, who holds no role on the project, and the guests are refused too.
   for (const who of ['faris', 'salma', 'rami'] as const) {

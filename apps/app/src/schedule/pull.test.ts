@@ -1,7 +1,7 @@
 import { createCalendar } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
 import type { PlanTask } from '../plan/data';
-import { canPull, changeOf } from './pull';
+import { canPull, changeOf, fixedBy, stepped } from './pull';
 
 // Sunday to Thursday. 7 March 2027 is a Sunday.
 const calendar = createCalendar({ workingWeekdays: [0, 1, 2, 3, 4], holidays: [] });
@@ -30,4 +30,30 @@ describe('changeOf', () => {
     expect(canPull(task({ status: 'done' }))).toBe(false);
     expect(canPull(task({ milestone: true, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } }))).toBe(false);
   });
+});
+
+describe('stepped, a working day at a time', () => {
+  const step = (kind: 'start' | 'length', from: number, by: 1 | -1, more: Partial<PlanTask> = {}, holidays: string[] = []) => stepped({ tasks: [task(more)] }, createCalendar({ workingWeekdays: [0, 1, 2, 3, 4], holidays }), 'a', kind, from, by);
+
+  it('goes on from where the last press left it, over the days off in one press', () => {
+    expect(step('start', 0, 1)).toEqual({ id: 'a', kind: 'start', days: 1 });
+    // From Thursday to Sunday, which is there already on Friday.
+    expect(changeOf({ tasks: [task()] }, calendar, step('start', 4, 1)!)).toEqual({ taskId: 'a', start: '2027-03-14' });
+    const eid = ['2027-03-14', '2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18'];
+    expect(changeOf({ tasks: [task()] }, createCalendar({ workingWeekdays: [0, 1, 2, 3, 4], holidays: eid }), step('start', 4, 1, {}, eid)!)).toEqual({ taskId: 'a', start: '2027-03-21' });
+  });
+
+  it('back to the day it began on is no change', () => {
+    expect(changeOf({ tasks: [task()] }, calendar, step('start', 1, -1)!)).toBeNull();
+  });
+
+  it('stops at one day of length, and where a row has no days of its own', () => {
+    expect(changeOf({ tasks: [task()] }, calendar, step('length', 0, -1)!)).toEqual({ taskId: 'a', duration: 4 });
+    expect(step('length', -4, -1)).toBeNull();
+    expect(step('length', 0, 1, { milestone: true })).toBeNull();
+  });
+});
+
+it('a row without days of its own says what gives it them', () => {
+  expect([fixedBy(task({ summary: true })), fixedBy(task({ sprintDated: true })), fixedBy(task({ inSprints: true, summary: true })), fixedBy(task())]).toEqual(['phase', 'sprint', 'sprint', null]);
 });

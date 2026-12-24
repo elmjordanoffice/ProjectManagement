@@ -37,7 +37,7 @@ export function useHeadLine(facts: FrameFacts, page: ByPath | null) {
 }
 
 /** The bar at the head of a phone: the way back, the project with one line on go-live, and search with the person. */
-export function PageBar({ facts, page, opened, onOpen, height, onHeight }: PageBarProps) {
+export function PageBar({ facts, page, opened, onOpen, height, onHeight, small }: PageBarProps) {
   const { c, locale, m, window, scale } = useLook();
   const { around, me, invited } = facts;
   const [projects, search, account] = [useOpener('projects'), useOpener('search'), useOpener('account')];
@@ -51,9 +51,10 @@ export function PageBar({ facts, page, opened, onOpen, height, onHeight }: PageB
     <TopBar
       height={height}
       onHeight={onHeight}
+      small={small}
       back={
         back ? (
-          <Target to={{ href: back.href }} aria-label={interpolate(m.nav.back, { page: back.words })} style={[square, { marginStart: -8 }]}>
+          <Target to={{ href: back.href, back: true }} aria-label={interpolate(m.nav.back, { page: back.words })} style={[square, { marginStart: -8 }]}>
             <Icon icon={CaretLeftIcon} weight="bold" directional color={c.ink} />
           </Target>
         ) : null

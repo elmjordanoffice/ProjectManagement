@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
+import { UndoProvider } from '../state/history';
 import { InProject, useSession } from '../state/session';
 import { TaskPanel } from '../task/TaskPanel';
 import { useTheme } from '../theme/ThemeProvider';
@@ -75,14 +76,16 @@ function ElsewhereTask({ projectId, controls, children }: { projectId: string; c
   return (
     <InProject projectId={projectId}>
       <ReadOnlyContext.Provider value={!!projects.find((p) => p.id === projectId)?.archivedOn}>
-        <PlanActionsProvider>
-          <PersonSheetProvider>
-            <Ctx.Provider value={inner}>
-              {children}
-              <PersonSheetHost />
-            </Ctx.Provider>
-          </PersonSheetProvider>
-        </PlanActionsProvider>
+        <UndoProvider>
+          <PlanActionsProvider>
+            <PersonSheetProvider>
+              <Ctx.Provider value={inner}>
+                {children}
+                <PersonSheetHost />
+              </Ctx.Provider>
+            </PersonSheetProvider>
+          </PlanActionsProvider>
+        </UndoProvider>
       </ReadOnlyContext.Provider>
     </InProject>
   );

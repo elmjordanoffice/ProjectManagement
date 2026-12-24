@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
-import { diamond, stoneRow, ticks, type DiamondState, type MarkTone, type Shape, type SpanKind, type StoneState } from '@almodeer/charts';
+import { countable, diamond, spanBar, stoneRow, ticks, type DiamondState, type MarkTone, type Shape, type SpanKind, type StoneState } from '@almodeer/charts';
 import { marks } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
@@ -116,13 +116,14 @@ export interface TickProps {
   said?: string;
 }
 
-/** Days, one tick each. */
+/** Days, one tick each; past what anyone would count, a bar as long as the most of them. */
 export function Tick({ days, pitch = marks.tick.pitch, said, ...rest }: TickProps) {
   const height = rest.kind && rest.kind !== 'past' ? marks.tick.short : marks.tick.tall;
-  const width = Math.max(0, (days - 1) * pitch) + marks.tick.width;
+  const drawn = countable(days);
+  const width = Math.max(0, ((drawn ? days : marks.tick.most) - 1) * pitch) + marks.tick.width;
   return (
     <Picture width={width} height={height} said={said}>
-      <Shapes of={[ticks(days, 0, height, { pitch, ...rest })]} />
+      <Shapes of={[drawn ? ticks(days, 0, height, { pitch, ...rest }) : spanBar(0, width, height / 2, { kind: rest.kind, tone: rest.tone })]} />
     </Picture>
   );
 }

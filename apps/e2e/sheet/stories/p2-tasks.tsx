@@ -116,7 +116,7 @@ function Pressed({ each, children }: { each: readonly Name[]; children: ReactNod
     const wait = setInterval(() => {
       const next = left[0];
       const at =
-        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
+        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
       if (at) {
         at.click();
         left = left.slice(1);
@@ -131,7 +131,14 @@ function Pressed({ each, children }: { each: readonly Name[]; children: ReactNod
 const [en, ar] = [tasksWords('en', today), tasksWords('ar', today)];
 const its = (of: (w: TasksWords) => string): Name => [bare(of(en)), bare(of(ar))];
 const MORE = its((w) => w.more);
-const FILTER = window.innerWidth < 744 ? [its((w) => `${w.schedule.show}: ${w.filters.all}`), its((w) => w.narrow.title)] : [its((w) => w.filter)];
+/** On a phone everything the list can be narrowed by is a step further in, in the sheet of its one control. */
+const FILTER: readonly Name[] =
+  window.innerWidth < 744
+    ? [
+        ['What is shown: List, All 28', 'ما يظهر: القائمة، الكل 28'],
+        ['By person, phase or due date', 'حسب الشخص أو المرحلة أو الموعد'],
+      ]
+    : [its((w) => w.filter)];
 
 interface With {
   who?: Answers;

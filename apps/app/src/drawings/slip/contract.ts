@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { Delivered } from '@almodeer/domain';
 import type { Day, Due, Landing } from '../../kit/hand';
 
 /** The drawings of dates and promises, as a page hands them over (docs/ui/house-style.md 6.3). */
@@ -10,6 +11,8 @@ export interface Milestone {
   due: Due;
   /** The day it was met, which its solid mark stands on. */
   metOn?: Day | null;
+  /** It was delivered and waits to be accepted, as the list says it. */
+  delivered?: Delivered | null;
   /** Go-live waits for it, and it doesn't set go-live's day: it has a lane of its own, or a row on a phone (`RoomLine`). */
   apart?: boolean;
 }

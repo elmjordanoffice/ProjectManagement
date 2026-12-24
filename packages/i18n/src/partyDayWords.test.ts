@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { headlineExamples } from './test/headlineExamples';
+import { headlines } from './headlines';
+import { partyDayAr } from './messages/partyDayAr';
+import { partyDayEn } from './messages/partyDayEn';
+import { partyDayWords } from './partyDayWords';
+
+const TODAY = '2027-03-10';
+const en = partyDayWords('en', TODAY);
+const ar = partyDayWords('ar', TODAY);
+const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u200e\u2066-\u2069]/g, '');
+
+const every = (of: unknown): string[] => (typeof of === 'string' ? [of] : Object.values(of as object).flatMap(every));
+
+describe('what a guest may be told', () => {
+  it('never says that our side is late, has a new date or expects one: only the end of their own review is said to have passed', () => {
+    const theirs = (of: typeof partyDayEn) => every({ ...of, delivery: { ...of.delivery, over: '' } });
+    const at = (locale: 'en' | 'ar') => Object.entries(headlineExamples.client).flatMap(([key, params]) => params.map((p) => (headlines.client as unknown as Record<string, (at: object, p: object) => { lines: string[] }>)[key]!({ locale, today: TODAY }, p).lines.join(' ')));
+    for (const words of [...theirs(partyDayEn), ...at('en')]) expect(words).not.toMatch(/\blate\b|overdue|behind|delay|slip|forecast|at the pace|new date/i);
+    for (const words of [...theirs(partyDayAr), ...at('ar')]) expect(words).not.toMatch(/متأخر|تأخ[رّ]|توقعات|بالوتيرة|موعد جديد/);
+  });
+
+  it('says a day that was only agreed at first, and never calls it due', () => {
+    expect([plain(en.mine('2027-02-28', true)), plain(en.mine('2027-05-13', false))]).toEqual(['28 February, as first agreed', 'Due 13 May']);
+    expect([plain(en.follows('2027-03-07', false)), plain(en.follows('2027-03-07', true))]).toEqual(['Due 7 March in the contract, after your part', '7 March, after your part']);
+    expect(plain(ar.mine('2027-02-28', true))).toBe('28 فبراير، وفق الاتفاق الأول');
+  });
+});
+
+describe('both sides in a line', () => {
+  it('counts each side in words, and leaves out one that owes nothing', () => {
+    expect([en.owes(2, 7, 'Sarab'), en.owes(1, 0, 'Sarab'), en.owes(0, 12, 'Sarab'), en.owes(0, 0, 'Sarab')]).toEqual(['You owe two, Sarab owes you seven', 'You owe one', 'Sarab owes you 12', 'All of it is done']);
+    expect([ar.owes(2, 7, 'سراب'), ar.owes(1, 0, 'سراب'), ar.owes(0, 12, 'سراب')]).toEqual(['عليك التزامان، ولك على سراب سبعة التزامات', 'عليك التزام واحد', 'لك على سراب 12 التزامًا']);
+  });
+
+  it('counts what a piece waits for as a person would', () => {
+    expect([en.waits(1), en.waits(2), en.waits(2, true), en.needs(1), en.needs(2), en.needs(12)]).toEqual(['Waits for one delivery', 'Waits for two deliveries', 'Waits for both', 'The delivery you need first', 'The two deliveries you need first', 'The 12 deliveries you need first']);
+    expect([1, 2, 3, 11].map((n) => plain(ar.waits(n)))).toEqual(['بانتظار تسليم واحد', 'بانتظار تسليمين', 'بانتظار 3 تسليمات', 'بانتظار 11 تسليمًا']);
+  });
+});
+
+describe('asking whoever runs the project', () => {
+  it('names them in English, and in Arabic only where their name is in Arabic', () => {
+    expect([en.askWhen(2, 'Layla Haddad'), en.askWhen(1, null)]).toEqual(['Ask Layla when to expect them', 'Ask the project manager when to expect it']);
+    expect(['Layla Haddad', 'ليلى حداد'].map((name) => plain(ar.askWhen(2, name)))).toEqual(['سؤال إدارة المشروع عن موعد وصولهما', 'سؤال ليلى عن موعد وصولهما']);
+  });
+
+  it('writes the letter: what is needed first, or a question about a delivery', () => {
+    const when = en.write({ project: 'Qamar patient portal', name: 'Client review of the design', manager: 'Layla Haddad', from: 'Salma Rahman', needs: 2 });
+    expect(when.subject).toBe('Qamar patient portal: Client review of the design');
+    expect(when.body).toBe('Dear Layla,\n\n“Client review of the design” needs two of your deliveries first. When can we expect them?\n\nKind regards,\nSalma Rahman');
+    expect(plain(en.write({ project: 'P', name: 'Solution design document', manager: null, from: 'Salma', deliveredOn: '2027-03-18' }).body)).toBe('Hello,\n\nI have a question about “Solution design document”, delivered on 18 March.\n\nKind regards,\nSalma');
+  });
+});
+
+it('says how long is left of a review, on its last day and after it', () => {
+  expect([11, 1, 0, -1, -3].map(en.left)).toEqual(['11 days left', '1 day left', 'today is the last day', 'the review ended yesterday', 'the review ended 3 days ago']);
+  expect([2, 0, -2].map(ar.left)).toEqual(['بقي يومان', 'اليوم هو الأخير', 'انتهت المراجعة قبل يومين']);
+});

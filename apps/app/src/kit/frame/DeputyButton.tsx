@@ -1,10 +1,11 @@
 import { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { corner, corners, glow, stoneLight } from '@almodeer/tokens';
+import { corner, glow, stoneLight, tileColours } from '@almodeer/tokens';
 import { frameWords, spokenCount } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
+import { edge } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -20,11 +21,14 @@ export const DEPUTY_KEYS = 'Meta+J Control+J';
 
 /** How wide the brand's edge is. */
 const EDGE = 1.5;
+const EDGE_RADIUS = 22;
 
 /** The brand's own edge, which Deputy's row alone has: the glow behind, from yellow at the line's start to red at its end, and the ground laid over all but its rim. */
 function Edge() {
-  const { c, rtl } = useLook();
+  const { appearance, c, firm, rtl } = useLook();
   const id = useId();
+  // In dark the row is a plain patch: the stone is the colour there is.
+  if (appearance === 'dark') return <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', inset: 0, borderRadius: EDGE_RADIUS, ...corner, backgroundColor: tileColours('dark').soft }, firm ? edge(c.control) : null]} />;
   return (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
       <Svg width="100%" height="100%">
@@ -35,9 +39,9 @@ function Edge() {
             ))}
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" rx={corners.choice} fill={`url(#${id})`} />
+        <Rect width="100%" height="100%" rx={EDGE_RADIUS} fill={`url(#${id})`} />
       </Svg>
-      <View style={{ position: 'absolute', inset: EDGE, borderRadius: corners.choice - EDGE, ...corner, backgroundColor: c.raised }} />
+      <View style={{ position: 'absolute', inset: EDGE, borderRadius: EDGE_RADIUS - EDGE, ...corner, backgroundColor: c.raised }} />
     </View>
   );
 }
@@ -47,7 +51,7 @@ function Edge() {
  * While something waits it has a dot; how many is said aloud and in its panel, so that no second number stands beside Today's.
  */
 export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 'rail' | 'dock'; waiting: number } & FrameActions) {
-  const { appearance, c, lift, locale, touch } = useLook();
+  const { appearance, c, lift, locale } = useLook();
   const opener = useOpener('deputy');
   const open = opened === 'deputy';
   const row = form === 'row';
@@ -67,7 +71,7 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       {...domProps({ 'aria-keyshortcuts': DEPUTY_KEYS })}
       style={
         row
-          ? { minHeight: touch ? 44 : 42, paddingHorizontal: 14.5, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: corners.choice }
+          ? { minHeight: 44, paddingHorizontal: 14.5, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: EDGE_RADIUS }
           : { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', ...(form === 'rail' ? { backgroundColor: stands, boxShadow: lift } : { backgroundImage: stoneLight[appearance] }) }
       }
     >

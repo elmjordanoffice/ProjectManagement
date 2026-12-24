@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
+import { useLongWait } from '../kit/longWait';
 import { readErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
 import { BarActionsContext, useBarActions } from './BarActions';
@@ -129,9 +130,10 @@ export function ErrorState({
   );
 }
 
-/** A grey block shaped like the content it stands in for. Pulses gently unless motion is reduced. */
+/** A grey block shaped like the content it stands in for, which has its room from the start and is drawn only once the wait is long. Pulses gently unless motion is reduced. */
 export function Skeleton({ width = '100%', height = 16, round = radius.xs }: { width?: DimensionValue; height?: number; round?: number }) {
   const t = useTheme();
+  const long = useLongWait();
   const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (t.prefs.reduceMotion) return;
@@ -160,7 +162,7 @@ export function Skeleton({ width = '100%', height = 16, round = radius.xs }: { w
         height,
         borderRadius: round,
         backgroundColor: t.c.fill,
-        opacity,
+        opacity: long ? opacity : 0,
       }}
     />
   );

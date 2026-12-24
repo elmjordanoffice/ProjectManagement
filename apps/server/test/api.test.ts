@@ -335,6 +335,30 @@ describe('inviting a guest, end to end', () => {
     }
   });
 
+  it('someone who is already a guest is not invited onto our side by a project manager', async () => {
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    const project = '01a230a1-0000-7000-8000-0000000000d1';
+    const party = '01a230a1-0000-7000-8000-0000000000d2';
+    const outside = '01a230a1-0000-7000-8000-0000000000d3';
+    try {
+      await owner.query("insert into project (id, org_id, name, code) values ($1, $2, 'Third project', 'THI')", [project, DEMO.org]);
+      await owner.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Sarab Systems', 'internal'), ($4, $2, $3, 'Qamar Health', 'client')", [party, DEMO.org, project, outside]);
+      await owner.query("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'manager', $4)", [DEMO.org, project, DEMO.users.hana.id, party]);
+      const hana = client(await signIn(DEMO.users.hana.email), DEMO.org);
+      await expect(
+        hana.invitations.create.mutate({ email: DEMO.users.salma.email, orgRole: 'member', projectId: project, projectRole: 'team' }),
+      ).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST' && message(e) === 'guestNeedsParty');
+      const { id } = await hana.invitations.create.mutate({
+        email: DEMO.users.salma.email, orgRole: 'guest', projectId: project, projectRole: 'observer', partyId: outside,
+      });
+      expect(id).toBeTruthy();
+    } finally {
+      await owner.query('delete from project where id = $1', [project]);
+      await owner.end();
+    }
+  });
+
   it('someone signing up alone gets a personal organisation', async () => {
     const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
     await owner.connect();

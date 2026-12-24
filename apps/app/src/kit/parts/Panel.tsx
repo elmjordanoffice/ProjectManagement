@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type ComponentRef } from 'react';
-import { Animated as Pulled, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Animated as Pulled, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners, growthOf, styleOf } from '@almodeer/tokens';
@@ -11,6 +11,7 @@ import { VERY_LARGE } from '../frame/fold';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
 import { MovedContext } from '../frame/openers';
+import { useKeysRoom } from '../frame/useKeysRoom';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words, type TextNode } from '../Words';
@@ -25,6 +26,7 @@ import { Menu } from './Menu';
 import { Row, Rows } from './Rows';
 import { useTell } from './tell';
 import { usePull, type Pull } from './usePull';
+import { useWayBack } from './wayBack';
 
 const WIDTH = { desktop: 420, tablet: 460 } as const;
 /** Between the panel and the window's edges, off a phone. */
@@ -39,6 +41,8 @@ const READ = 0.78;
 const FILLED = 0.88;
 /** A finger here moves the sheet, not the page behind it, and a pointer selects no words on the way. */
 const PULLED = web({ touchAction: 'none', userSelect: 'none' });
+/** Between the foot of a sheet and the keys under it, and round the field that is written in. */
+const CLEAR = 8;
 /** The words fade out before the foot, so no line is cut through. */
 const FADE = 28;
 const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
@@ -73,7 +77,13 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
   const held = foot && scale < VERY_LARGE ? foot : null;
   const last = foot && !held ? foot : null;
   const share = fills ? FILLED : READ;
-  const pull = usePull(share, onClose);
+  const keys = useKeysRoom(phone);
+  // While something is written in it, it has all of the window that the keys leave.
+  const pull = usePull(keys.open ? 1 : share, onClose, body);
+  useEffect(() => {
+    if (keys.open && isWeb && holds(body.current)) document.activeElement?.scrollIntoView({ block: 'nearest' });
+  }, [keys.open, window.height]);
+  useWayBack(phone && !!back, () => back?.onPress());
   // A title's first line, with the room its close button takes. What stands beside the title keeps to the middle of it.
   const letters = styleOf('name', locale, layout).line * growthOf('name', scale);
   const line = Math.max(SHUT, letters);
@@ -106,7 +116,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
   const [stop, setStop] = useState(false);
   const measured = () => setStop(isWeb && longWords(body.current?.getScrollableNode() as HTMLElement | null | undefined));
 
-  const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
+  const under = keys.open ? CLEAR : PAD + (phone ? (insets?.bottom ?? 0) : 0);
   // The frame keeps clear of the screen's own edges by itself.
   const edges = here ? { top: IN, bottom: IN } : { top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0) };
   const titled = (
@@ -117,7 +127,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
   const width = WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5);
   return (
     <Layer modal={over} here={here} onClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' })]}>
+      <KeyboardAvoidingView behavior={isWeb ? undefined : 'padding'} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' }), keys.behind ? { paddingBottom: keys.behind } : null]}>
         {over ? <Pressable aria-hidden tabIndex={-1} accessible={false} onPress={onClose} style={[{ position: 'absolute', inset: 0, backgroundColor: c.scrim }, web({ cursor: 'default' })]} /> : null}
         {/* From Deputy's button, at the foot of the page's reading side. */}
         <Grown
@@ -154,7 +164,8 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
                     ) : (
                       titled
                     )}
-                    {typeof sub === 'string' ? (
+                    {/* Its title alone while something is written: the field needs the room. */}
+                    {keys.open ? null : typeof sub === 'string' ? (
                       <Words as="note" tone="mute">
                         {sub}
                       </Words>
@@ -169,7 +180,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
                 <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
-                  <ScrollView ref={body} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
+                  <ScrollView ref={body} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain', scrollPaddingTop: AIR + CLEAR, scrollPaddingBottom: FADE + CLEAR })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
                     {children}
                     {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
                   </ScrollView>

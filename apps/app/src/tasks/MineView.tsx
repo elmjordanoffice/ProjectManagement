@@ -12,6 +12,7 @@ import { Words, type TextNode } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
 import { useFaces } from '../schedule/type';
 import { deliveredOn, endedOn, lateParts } from '../schedule/work';
+import { useHere } from '../shell/usePlaces';
 import { OfferLine, useWhy, WhyField } from '../task/Offer';
 import { Question } from '../task/Question';
 import { useAnswer } from '../task/useAnswer';
@@ -131,7 +132,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const day = asks === 'day' || step.at === 'give';
   const done =
     may(task) && !task.milestone && !before.length ? (
-      <Act small onPress={() => void move(task, 'done')} landing={LEAD} leaves>
+      <Act small onPress={() => move(task, 'done')} landing={LEAD} leaves>
         {w.mine.mark}
       </Act>
     ) : null;
@@ -291,8 +292,8 @@ function Rest({ page }: { page: TasksPage }) {
   const { w, mine, every, takeUp, land, today, openTask } = page;
   const faces = useFaces();
   const { c } = useLook();
-  const [all, setAll] = useState(false);
-  const [done, setDone] = useState(false);
+  const [all, setAll] = useHere('later', false);
+  const [done, setDone] = useHere('done', false);
   const rowsOf = (ids: readonly string[]) => ids.map((id) => every.get(id)!);
   const later = all ? mine.later : mine.later.slice(0, LATER);
   return (
