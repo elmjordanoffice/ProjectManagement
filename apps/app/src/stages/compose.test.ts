@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadinessItem } from '@almodeer/domain';
-import { countOf, inOrder, moveFrom, pathOf, stonesIn } from './compose';
+import { aheadOf, countOf, firstOpen, inOrder, moveFrom, pathOf, stonesIn } from './compose';
 import type { Checks } from './contract';
 
 const item = (key: string, status: ReadinessItem['status']) => ({ key, status }) as ReadinessItem;
-const checks = (items: ReadinessItem[]): Checks => ({ canMark: true, canMove: true, marks: [], lists: [{ stage: 'initiating', items }] });
+const checks = (items: ReadinessItem[]): Checks => ({ canMark: true, canMove: true, begun: 0, marks: [], lists: [{ stage: 'initiating', items }] });
 
 describe('how much of a stage is ready', () => {
   it('counts what applies, and leaves out what this project does not need', () => {
@@ -60,6 +60,20 @@ describe('the order of a list', () => {
   it('stays as it was while it is looked at, with a new check after the ones that were there', () => {
     const now = [item('a', 'ready'), item('b', 'ready'), item('c', 'not_applicable'), item('d', 'missing'), item('e', 'missing')];
     expect(inOrder(now, ['b', 'd', 'a', 'c']).map(({ key }) => key)).toEqual(['b', 'd', 'a', 'c', 'e']);
+  });
+});
+
+describe('what leads the page', () => {
+  it('is the first thing still open that the records can settle, and then what waits for a word', () => {
+    const asked = { ...item('a', 'missing'), auto: false } as ReadinessItem;
+    const seen = { ...item('b', 'missing'), auto: true } as ReadinessItem;
+    expect(firstOpen([item('c', 'ready'), asked, seen])?.key).toBe('b');
+    expect(firstOpen([item('c', 'ready'), asked])?.key).toBe('a');
+    expect(firstOpen([item('c', 'ready'), item('d', 'not_applicable')])).toBeNull();
+  });
+
+  it('counts the work that has begun only beside a stage that comes before it', () => {
+    expect((['initiating', 'planning', 'executing', 'closing'] as const).map((stage) => aheadOf({ stage }))).toEqual([true, true, false, false]);
   });
 });
 

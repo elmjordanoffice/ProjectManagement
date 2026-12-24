@@ -113,10 +113,10 @@ test('switches language and appearance in Settings, and remembers both on the ac
 test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/report/stages');
   await expectPage(page, 'Stages');
-  // The way from start to close says where the project is and what is ready at each stage, and each stage opens its own checks.
+  // The way from start to close says where the project is and what is ready at each stage, and each other stage opens a page of its own checks.
   const path = page.getByRole('group', { name: 'The project’s stages' });
   await expect(page.getByText(/^Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
-  await expect(path.getByRole('button', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(path.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
   await expect(page.getByText('The contract read and understood')).toBeVisible();
   // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
   const note = page.getByText(/^Almodeer\s+checks\s+what\s+it\s+can\s+see/);
@@ -126,10 +126,11 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await page.getByRole('link', { name: /^Open Documents, for: / }).first().click();
   await expect(heading(page, 'Documents')).toBeVisible();
   await page.goBack();
-  await path.getByRole('button', { name: /^Planning, / }).click();
-  await expect(path.getByRole('button', { name: /^Planning, / })).toHaveAttribute('aria-pressed', 'true');
+  await path.getByRole('link', { name: /^Planning, / }).click();
+  await expectPage(page, 'Stages, Planning');
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
-  await page.getByRole('button', { name: /^Keeping on course/ }).click();
+  await page.goBack();
+  await path.getByRole('link', { name: /^Keeping on course/ }).click();
   await expect(page.getByText('Early warning on slipping commitments')).toBeVisible();
 });
 
@@ -140,11 +141,11 @@ test('a client or vendor representative sees the stage strip alone, never the pr
     // The path says where the project is, with nothing said of what is ready.
     await expect(page.getByText(/^The\s+management\s+stage\s+is\s+Starting\s+up$/)).toBeVisible();
     await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: 'Starting up, the management stage now', exact: true })).toBeVisible();
-    // No checks, and the stages are not buttons that would open nothing.
+    // No checks, and the stages are not links that would open nothing.
     await expect(page.getByText(/\d+\s+of\s+\d+\s+ready/)).toHaveCount(0);
     await expect(page.getByText('The contract read and understood')).toHaveCount(0);
     await expect(page.getByText('The client’s real objective in one sentence')).toHaveCount(0);
-    await expect(page.locator('[aria-pressed]')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('link')).toHaveCount(0);
     await page.context().clearCookies();
   }
 });

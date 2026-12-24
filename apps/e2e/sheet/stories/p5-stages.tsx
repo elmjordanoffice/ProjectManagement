@@ -12,7 +12,7 @@ const facts = manager(() => ({ here: { space: 'report', page: 'stages' } }));
 const page = (behind: React.ReactNode) => whole({ facts, behind });
 const none = async () => {};
 const ACTS: StagesActs = { mark: none, clear: none, move: async () => none, prepare: none, retry: () => {} };
-const show = (more: Partial<StagesSeen> = {}, opens?: StagesViewProps['opens']) => page(<StagesView seen={seenOf(more)} acts={ACTS} opens={opens} />);
+const show = (more: Partial<StagesSeen> = {}, { stage, check }: { stage?: StagesViewProps['shows']; check?: StagesViewProps['opens'] } = {}) => page(<StagesView seen={seenOf(more)} acts={ACTS} shows={stage} opens={check} />);
 
 const BY = 'Hana Aziz';
 const READY = [markBy('commitmentsTracked', 'ready', 'Reviewed in every weekly meeting since January.', '2027-02-14', BY)];
@@ -23,7 +23,7 @@ const closed = { ...DONE, acceptances: { recorded: 5, waiting: 0 }, payments: { 
 const stories: Stories = {
   start: show(),
   planning: show({}, { stage: 'planning' }),
-  delivering: show({ checks: checksOf(START, { marks: READY }) }, { stage: 'executing' }),
+  'delivering-ahead': show({ checks: checksOf(START, { marks: READY }) }, { stage: 'executing' }),
   along: show({}, { stage: 'monitoring' }),
   mark: show({}, { stage: 'monitoring', check: { key: 'earlyWarning', as: 'ask' } }),
   why: show({}, { stage: 'monitoring', check: { key: 'earlyWarning', as: 'ready' } }),
@@ -50,6 +50,9 @@ const stories: Stories = {
   sprints: show({ stage: 'planning', checks: checksOf(START, { more: { initiating: [sprint('productOwnerNamed', 'missing', 'product_owner_missing')], planning: [sprint('doneDefined', 'ready', 'done_defined', 4), sprint('firstReleaseEstimated', 'missing', 'release_unestimated', 3, '1')] } }) }),
   long: show({ stage: 'executing', checks: checksOf(START, { marks: [markBy('commitmentsTracked', 'ready', LONG, '2026-12-14', 'Abdulrahman Al-Mansour'), markBy('reportsOnTime', 'not_applicable', LONG)] }) }),
   team: show({ checks: checksOf(START, { canMark: false, canMove: false }), packs: null }),
+  delivering: show({ stage: 'executing' }),
+  unbegun: show({ checks: checksOf(START, { begun: 0 }) }),
+  'lead-mark': show({ stage: 'closing', checks: checksOf({ ...closed, payments: { due: 5, sent: 5 }, handover: { owed: 1, prepared: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-08', via: 'app' }] } }) }, { check: { key: 'lessons', as: 'ready' } }),
   comanager: show({ checks: checksOf(START, { canMove: false }) }),
   client: show({ stage: 'planning', checks: null, packs: null }),
   archived: show({ stage: 'closing', archivedOn: '2027-03-05', checks: checksOf(closed, { marks: READY }), packs: packsOf([pack({ state: 'sent', sentOn: '2027-03-01' })], { canPrepare: false }) }),

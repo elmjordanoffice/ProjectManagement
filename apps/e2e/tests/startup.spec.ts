@@ -393,7 +393,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await signInAs(page, USERS.layla.email, '/report/stages');
   await expectPage(page, 'Stages');
   const path = page.getByRole('group', { name: 'The project’s stages' });
-  await expect(path.getByRole('button', { name: 'Starting up, 5 of 5 ready, the management stage now' })).toBeVisible();
+  await expect(path.getByRole('img', { name: 'Starting up, 5 of 5 ready, the management stage now' })).toBeVisible();
   // Nothing is open, so the page says so first and going on is its main action (UX-25).
   await expect(page.getByText(/^Nothing\s+is\s+open\s+in\s+this\s+stage$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start Planning', exact: true })).toBeVisible();
@@ -418,10 +418,10 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.reload();
   await expect(page.getByText('Raised in the first email to the client', { exact: true })).toBeVisible();
 
-  // Each stage on the path opens its own list beneath it.
+  // Each other stage on the path opens a page of its own checks.
   // From step 3b the communication item reads the live plan, which reaches every party but Bayan
   // Hosting (docs/spaces-and-registers.md sections 17 and 18.2: "nothing reaches Bayan Hosting").
-  await path.getByRole('button', { name: 'Planning, 5 of 6 ready' }).click();
+  await path.getByRole('link', { name: 'Planning, 5 of 6 ready' }).click();
   await expect(page.getByText('Every deliverable in the approved scope has acceptance criteria', { exact: true })).toBeVisible();
   await expect(page.getByText('The approved Schedule baseline holds time back before acceptance', { exact: true })).toBeVisible();
   await expect(page.getByText('No message with an owner reaches 1 party', { exact: true })).toBeVisible();
@@ -429,7 +429,8 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
 
   // What Almodeer cannot see in delivery waits for the manager's word, with a few words of what shows it. Decisions are read
   // from the decision log from step 3b, where the demo's decided design review is (docs/living-plans.md section 14).
-  await path.getByRole('button', { name: /^Delivering, / }).click();
+  await page.goBack();
+  await path.getByRole('link', { name: /^Delivering, / }).click();
   await expect(page.getByText('1 decision recorded with its reason, and none is past its date', { exact: true })).toBeVisible();
   const CHECK = 'Commitments tracked with honest confidence';
   await page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` }).click();
@@ -452,13 +453,13 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await expect(shows).toHaveCount(0);
 
   // The project manager moves the project on to planning, takes it back, and moves it on again.
-  await path.getByRole('button', { name: /^Starting up, / }).click();
+  await page.goBack();
   const moved = page.getByText(/^The\s+management\s+stage\s+is\s+now\s+Planning$/).first();
   await page.getByRole('button', { name: 'Start Planning', exact: true }).click();
   await expect(moved).toBeVisible();
-  await expect(path.getByRole('button', { name: /^Planning, .*, the management stage now$/ })).toBeVisible();
+  await expect(path.getByRole('img', { name: /^Planning, .*, the management stage now$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(path.getByRole('button', { name: /^Starting up, .*, the management stage now$/ })).toBeVisible();
+  await expect(path.getByRole('img', { name: /^Starting up, .*, the management stage now$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Start Planning', exact: true }).click();
   await expect(moved).toBeVisible();
 });
@@ -488,7 +489,7 @@ test('when readiness doesn’t load, the project manager is told and can try aga
   failing = false;
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(alert).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('button', { name: /^[A-Z][a-z ]+, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: /^[A-Z][a-z ]+, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
 });
 
 test('the team reads the approved plans without changing them', async ({ page }) => {

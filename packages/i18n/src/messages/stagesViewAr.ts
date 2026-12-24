@@ -1,4 +1,7 @@
+import type { Plural } from '../format';
 import type { stagesViewEn } from './stagesViewEn';
+
+const plural = (p: Plural): Plural => p;
 
 /** Stages in Arabic. The same shape as `stagesViewEn.ts`. */
 export const stagesViewAr: typeof stagesViewEn = {
@@ -11,10 +14,19 @@ export const stagesViewAr: typeof stagesViewEn = {
   },
   path: {
     label: 'مراحل المشروع',
+    set: 'موقع المشروع فيها يحدده أحد مديريه',
     ready: '{ready} من {total} جاهزة',
     now: 'مرحلة الإدارة الآن',
     passed: 'مرحلة سابقة',
   },
+  page: 'المراحل، {stage}',
+  rest: 'بقية {stage}',
+  begun: plural({ one: 'مهمة بدأت فعلًا', two: 'مهمتان بدأتا فعلًا', few: 'مهام بدأت فعلًا', many: 'مهمة بدأت فعلًا', other: 'مهمة بدأت فعلًا' }),
+  time: 'قد يكون الوقت مناسبًا للانتقال',
+  next: 'المرحلة التالية: {stage}',
+  beforeClosing: 'قبل الإغلاق',
+  canStart: 'يمكن بدء {stage}',
+  last: 'مراجعة ما سيحفظه الأرشيف',
   stands: { open: 'مفتوح', ready: 'جاهز', out: 'غير لازم هنا' },
   yours: 'التأكيد عليك',
   theirs: 'يؤكده مدير المشروع',
@@ -54,7 +66,7 @@ export const stagesViewAr: typeof stagesViewEn = {
   moved: 'مرحلة الإدارة الآن هي {stage}',
   moves: 'مدير المشروع هو من ينقله إلى المرحلة التالية',
   meanwhile: 'غيّر شخص آخر المشروع في هذه الأثناء، وهذا وضعه الآن.',
-  archive: 'فحص الأرشيف قبل الإغلاق',
+  archive: 'فحص الأرشيف',
   foot: 'يتحقق تطبيق المدير مما يظهر في سجلات المشروع، والتأكيد عليك في الباقي.',
   footOthers: 'يتحقق تطبيق المدير مما يظهر في سجلات المشروع، ويؤكد مدير المشروع الباقي.',
   archived: 'المشروع مؤرشف منذ {date}، وتبقى بنوده كما كانت.',

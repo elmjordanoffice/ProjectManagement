@@ -49,9 +49,8 @@ test.beforeAll(async ({ browser }) => {
 
 test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had, the photo picked and flagged, and the document', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages');
-  // In "Handover done", among Closing's checks.
-  const handover = (on: Page) => on.getByRole('listitem').filter({ hasText: 'Handover done' }).first();
-  await expect(handover(page)).toContainText(/No\s+closure\s+pack\s+yet\.\s+It\s+is\s+what\s+Qamar\s+Health\s+Cluster\s+receives\s+at\s+the\s+end:\s+what\s+was\s+delivered\s+and\s+accepted,\s+the\s+files\s+handed\s+over,\s+and\s+a\s+certificate\s+to\s+sign\./);
+  // With "Handover done", among Closing's checks.
+  await expect(page.getByText(/No\s+closure\s+pack\s+yet\.\s+It\s+is\s+what\s+Qamar\s+Health\s+Cluster\s+receives\s+at\s+the\s+end:\s+what\s+was\s+delivered\s+and\s+accepted,\s+the\s+files\s+handed\s+over,\s+and\s+a\s+certificate\s+to\s+sign\./)).toBeVisible();
   await expectAccessible(page);
   // Yousef, Omar and Salma are offered no pack, and a direct call to prepare is refused.
   for (const who of ['yousef', 'omar', 'salma'] as const) {
@@ -66,11 +65,11 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   // QPP offers the same under Closing, since no space is locked by stage.
   const qpp = (await trpc<{ id: string; code: string }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'QPP')!.id;
   const layla = await open(browser, 'layla', '/report/stages', 'desktop', qpp);
-  await layla.getByRole('button', { name: /^Closing/ }).first().click();
-  await expect(handover(layla)).toContainText(/No\s+closure\s+pack\s+yet\.\s+It\s+is\s+what\s+Qamar\s+Health\s+Cluster\s+receives/);
+  await layla.getByRole('link', { name: /^Closing/ }).first().click();
+  await expect(layla.getByText(/No\s+closure\s+pack\s+yet\.\s+It\s+is\s+what\s+Qamar\s+Health\s+Cluster\s+receives/)).toBeVisible();
   await layla.context().close();
 
-  await handover(page).getByRole('button', { name: /^Prepare the closure pack/ }).click();
+  await page.getByRole('button', { name: /^Prepare the closure pack/ }).click();
   await expect(page.getByTestId('pack-sentence')).toHaveText('8 items and 1 milestone for Qamar Health Cluster; ready for approval.');
   PACK = page.url().split('/closure/')[1]!.split('?')[0]!;
   const items = page.getByTestId('pack-items');

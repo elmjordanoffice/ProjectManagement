@@ -3,8 +3,7 @@ import { View } from 'react-native';
 import { readyOf, stageSaid, stagesPageWords } from '@almodeer/i18n';
 import { most } from '@almodeer/tokens';
 import { Stones } from '../drawings';
-import { Target, useLook, Words } from '../kit';
-import { pressedIn } from '../kit/parts/Buttons';
+import { Target, useLook, usePage, Words } from '../kit';
 import { Icon } from '../ui/Icon';
 import { CaretRightIcon } from '../ui/icons';
 import { pathOf, stonesIn, type Counted, type PathStage } from './compose';
@@ -13,10 +12,10 @@ import type { Stage } from '@almodeer/domain';
 
 export interface PathProps {
   now: Stage;
-  /** None for whoever is given the path alone: its stages can't be pressed then, since they would open nothing. */
+  /** None for whoever is given the path alone: its stages open nothing then. */
   checks: Checks | null;
-  chosen: Shown | null;
-  onChoose: (stage: Shown) => void;
+  /** Where a stage's checks are, for those that aren't on the page already. */
+  pageOf: (stage: Shown) => string;
 }
 
 /** Between two stages, where the way on is drawn. */
@@ -24,13 +23,16 @@ const GAP = 28;
 /** The stage the project is in, what is behind it, and what is ahead. */
 const LINE = { now: 5, passed: 2, ahead: 2, along: 2 } as const;
 
-/** The way from start to close in four lengths, each with its checks as stones, and what is kept up under the middle two. On a phone it stands up. */
+/** The least width in which four stages lie beside each other. */
+const LYING = 720;
+
+/** The way from start to close in four lengths, each with its checks as stones, and what is kept up under the middle two. Where it is narrow it stands up. */
 export function Path(props: PathProps) {
-  const { layout, scale } = useLook();
-  return layout === 'phone' || scale >= 1.6 ? <Standing {...props} /> : <Lying {...props} />;
+  const { scale } = useLook();
+  return usePage().width / scale < LYING ? <Standing {...props} /> : <Lying {...props} />;
 }
 
-function Lying({ now, checks, chosen, onChoose }: PathProps) {
+function Lying({ now, checks, pageOf }: PathProps) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   const [width, setWidth] = useState(0);
@@ -38,7 +40,7 @@ function Lying({ now, checks, chosen, onChoose }: PathProps) {
   const stones = stonesIn(stages.map((stage) => stage.checks?.total ?? 0), (width - GAP * (stages.length - 2)) / (stages.length - 1), scale);
   const along = stages.pop()!;
   const bracket = { height: 7, borderColor: c.planned, borderBottomWidth: 1.5 };
-  const words = (stage: PathStage) => <Stage stage={stage} chosen={chosen} onChoose={checks ? onChoose : null} />;
+  const words = (stage: PathStage) => <Stage stage={stage} href={hrefOf(stage, checks, pageOf)} />;
   return (
     <View role="group" aria-label={path.label} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
@@ -83,10 +85,10 @@ function Lying({ now, checks, chosen, onChoose }: PathProps) {
 }
 
 const CARET = 12;
-/** On a phone the line stands before the words, in a column of its own. */
+/** Standing up, the line is before the words, in a column of its own. */
 const RAIL = 20;
 
-function Standing({ now, checks, chosen, onChoose }: PathProps) {
+function Standing({ now, checks, pageOf }: PathProps) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   // Large letters leave the stones no room at the row's end, so every row has them under its words.
@@ -99,7 +101,7 @@ function Standing({ now, checks, chosen, onChoose }: PathProps) {
             {stage.is === 'along' ? null : <View style={{ flex: 1, width: LINE[stage.is], backgroundColor: stage.is === 'ahead' ? c.planned : c.ink }} />}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Stage stage={stage} chosen={chosen} onChoose={checks ? onChoose : null} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stage.checks ? readyOf(locale, stage.checks) : null} />
+            <Stage stage={stage} href={hrefOf(stage, checks, pageOf)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stage.checks ? readyOf(locale, stage.checks) : null} />
             {stage.checks && under ? (
               <View style={{ marginTop: 4 }}>
                 <Checked of={stage.checks} size={1.05} />
@@ -145,16 +147,17 @@ function Count({ of, ...stones }: { of: Counted; size: number; rowsOf: (total: n
   );
 }
 
-/** A stage's name, which opens its checks. The one chosen has a line under it, and the one the project is in larger letters. */
-function Stage({ stage, chosen, onChoose, note, end }: { stage: PathStage; chosen: Shown | null; onChoose: ((stage: Shown) => void) | null; note?: string | null; end?: ReactNode }) {
+const hrefOf = (stage: PathStage, checks: Checks | null, pageOf: PathProps['pageOf']) => (checks && stage.is !== 'now' ? pageOf(stage.id) : null);
+
+/** A stage's name, which opens its checks unless they are on the page already. The one the project is in has larger letters. */
+function Stage({ stage, href, note, end }: { stage: PathStage; href: string | null; note?: string | null; end?: ReactNode }) {
   const { c, locale, m } = useLook();
-  const on = stage.id === chosen;
   const name = m.stages[stage.id];
   const said = stageSaid(locale, { name, is: stage.is, checks: stage.checks });
   const words = (hovered: boolean) => (
     <>
       <View style={{ flexShrink: 1, minWidth: 0 }}>
-        <View style={{ alignSelf: 'flex-start', borderBottomWidth: 1.5, borderColor: on && onChoose ? c.ink : hovered ? c.control : 'transparent' }}>
+        <View style={{ alignSelf: 'flex-start', borderBottomWidth: 1.5, borderColor: href ? (hovered ? c.ink : c.control) : 'transparent' }}>
           <Words as={stage.is === 'now' ? 'name' : 'body'} weight={stage.is === 'now' ? '600' : '500'} tight>
             {name}
           </Words>
@@ -169,14 +172,14 @@ function Stage({ stage, chosen, onChoose, note, end }: { stage: PathStage; chose
     </>
   );
   const row = { flexDirection: 'row', alignItems: note ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 12, alignSelf: note ? 'stretch' : 'flex-start', minHeight: 44, maxWidth: '100%' } as const;
-  if (!onChoose)
+  if (!href)
     return (
-      <View role="img" aria-label={said} style={[row, { minHeight: 0 }]}>
+      <View role="img" aria-label={said} style={[row, note ? { minHeight: 0 } : null]}>
         {words(false)}
       </View>
     );
   return (
-    <Target to={{ onPress: () => onChoose(stage.id) }} aria-label={said} {...pressedIn(on)} style={row}>
+    <Target to={{ href }} aria-label={said} style={row}>
       {({ hovered }) => words(hovered)}
     </Target>
   );

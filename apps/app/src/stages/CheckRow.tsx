@@ -24,8 +24,8 @@ export interface CheckRowProps {
   why: string;
   /** What that person said. */
   note: string | null;
-  /** Where it is settled. Orange for the first of the stage the project is in. */
-  way: (Settles & { main: boolean }) | null;
+  /** Where it is settled. */
+  way: Settles | null;
   /** What else belongs to it: a closure pack for each party. */
   more?: ReactNode;
   /** What the reader can say of it: that it is ready, where only a person can tell, or that it isn't needed. */
@@ -51,15 +51,9 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
   const leads = way ? { said: interpolate(w.waySaid, { way: way.words, check: name }), waiting: making.busy, ...('href' in way ? { href: way.href } : { onPress: () => making.save(way.makes) }) } : null;
   const ends = [
     way && leads ? (
-      way.main ? (
-        <Go key="way" {...leads} wide={layout === 'phone'}>
-          {way.words}
-        </Go>
-      ) : (
-        <Act key="way" small {...leads}>
-          {way.words}
-        </Act>
-      )
+      <Act key="way" small {...leads}>
+        {way.words}
+      </Act>
     ) : null,
     offered.length ? (
       <Act key="mark" small onPress={open} opens={{ id, open: asking }} landing={landing} said={interpolate(both ? w.markSaid : w.outSaid, { check: name })}>
@@ -120,14 +114,15 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
   );
 }
 
-/** What the reader says of a check, and a few words with it, since everyone who reads the check reads them. */
-function Asked({ name, offered, onMark, opens }: { name: string; offered: readonly MarkAs[]; onMark: CheckRowProps['onMark']; opens: MarkAs | undefined }) {
+/** What the reader says of a check, and a few words with it, since everyone who reads the check reads them. `main` where keeping it is the page's one action. */
+export function Asked({ name, offered, onMark, opens, main = false }: { main?: boolean; name: string; offered: readonly MarkAs[]; onMark: CheckRowProps['onMark']; opens: MarkAs | undefined }) {
   const { locale, m } = useLook();
   const w = stagesPageWords(locale);
   const [as, setAs] = useState<MarkAs | null>(opens ?? (offered.length > 1 ? null : offered[0]!));
   const [words, setWords] = useState('');
   const [tried, setTried] = useState(0);
   const { busy, error, save } = useSaving();
+  const Keep = main ? Go : Second;
   const keep = () => {
     if (!words.trim()) return setTried(tried + 1);
     save(() => onMark(as!, words.trim()));
@@ -148,9 +143,9 @@ function Asked({ name, offered, onMark, opens }: { name: string; offered: readon
       {as ? (
         <>
           <Field key={`${as}${tried}`} label={as === 'ready' ? w.shows : w.why} kind="lines" value={words} onChange={(typed) => setWords(typed.slice(0, NOTE))} focused error={tried && !words.trim() ? w.missing : null} />
-          <Second onPress={keep} waiting={busy}>
+          <Keep onPress={keep} waiting={busy}>
             {as === 'ready' ? w.keepReady : w.keepOut}
-          </Second>
+          </Keep>
           {error ? <NotSaved error={error} why={whyNotDone(m, error)} /> : null}
         </>
       ) : null}

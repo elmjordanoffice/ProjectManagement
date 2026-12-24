@@ -53,7 +53,7 @@ const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard:
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
 /** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
-const TILE_PAGES = ['look-today/page', 'look-today/long', 'p5-budget/budget', 'p5-budget/many', 'p5-budget/behind', 'p5-budget/none', 'p5-health/health', 'p5-health/one', 'p5-health/empty'];
+const TILE_PAGES = ['look-today/page', 'look-today/long', 'p5-budget/budget', 'p5-budget/many', 'p5-budget/behind', 'p5-budget/none', 'p5-health/health', 'p5-health/one', 'p5-health/empty', 'p5-stages/start', 'p5-stages/ready', 'p5-stages/closing', 'p5-stages/lead-mark'];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },

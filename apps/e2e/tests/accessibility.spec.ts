@@ -283,7 +283,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.goto('/report/stages');
         // What a manager says of a check: the two answers, then the words that go with one.
         const { mark, ready, shows } = MESSAGES[locale].stagesView;
-        await page.getByRole('button', { name: new RegExp(`^${MESSAGES[locale].stages.monitoring}`) }).click();
+        await page.getByRole('link', { name: new RegExp(`^${MESSAGES[locale].stages.monitoring}`) }).click();
         await page.getByRole('button', { name: new RegExp(`^${mark}`) }).first().click();
         await page.getByRole('button', { name: ready, exact: true }).click();
         await expect(page.getByRole('textbox', { name: shows })).toBeFocused();
@@ -1036,7 +1036,7 @@ for (const locale of ['en', 'ar'] as const) {
       const card = await trpc<Card>(page.request, 'closurePack.card', { projectId: DEMO.project }, 'query');
       const pack = card.packs[0]?.id ?? (await trpc<{ id: string }>(page.request, 'closurePack.prepare', { projectId: DEMO.project, partyId: card.parties[0]!.id }, 'mutation')).id;
       await page.goto('/report/stages');
-      await page.getByRole('button', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
+      await page.getByRole('link', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
       await expect(page.getByRole('link', { name: new RegExp(`^${m.closure.card.open}`) })).toBeVisible();
       await check(page);
       await page.goto(`/report/stages/closure/${pack}`);

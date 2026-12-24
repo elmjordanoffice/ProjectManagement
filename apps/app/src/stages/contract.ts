@@ -19,7 +19,12 @@ export interface Checks {
   canMove: boolean;
   lists: readonly { stage: Shown; items: readonly ReadinessItem[] }[];
   marks: readonly Mark[];
+  /** Tasks that have started, whatever stage a manager has set. */
+  begun: number;
 }
+
+/** A check whose question stands open: with what the reader says of it, or before they say. */
+export type CheckOpen = { key: string; as: ReadinessMarkStatus | 'ask' };
 
 export type Packs = Extract<ClosureCardData, { visible: true }>;
 export type Pack = Packs['packs'][number];

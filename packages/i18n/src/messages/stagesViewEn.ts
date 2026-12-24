@@ -15,10 +15,21 @@ export const stagesViewEn = {
   /** The path, and each stage on it as it is heard. */
   path: {
     label: 'The project’s stages',
+    set: 'A manager sets where the project stands',
     ready: '{ready} of {total} ready',
     now: 'the management stage now',
     passed: 'passed',
   },
+  /** Another stage's page, and the checks after the one that leads. */
+  page: 'Stages, {stage}',
+  rest: 'The rest of {stage}',
+  /** The work beside a stage that comes before it. */
+  begun: plural({ one: 'task has already started', other: 'tasks have already started' }),
+  time: 'It may be time to move on',
+  next: '{stage} comes next',
+  beforeClosing: 'Before you close',
+  canStart: '{stage} can start',
+  last: 'Look through what the archive will hold',
   stands: { open: 'Open', ready: 'Ready', out: 'Not needed here' },
   yours: 'Yours to confirm',
   theirs: 'The project manager confirms it',
@@ -53,7 +64,7 @@ export const stagesViewEn = {
   /** For a co-manager, once nothing is open. */
   moves: 'The project manager moves the project on',
   meanwhile: 'Someone else changed the project meanwhile. This is how it stands now.',
-  archive: 'Check the archive before closing',
+  archive: 'Check the archive',
   foot: 'Almodeer checks what it can see in the project’s own records. The rest are yours to confirm.',
   footOthers: 'Almodeer checks what it can see in the project’s own records. The project manager confirms the rest.',
   archived: 'Archived since {date}. The checks stay as they were.',

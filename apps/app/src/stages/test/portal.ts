@@ -37,7 +37,7 @@ export const DONE: ReadinessEvidence = {
 export const markBy = (key: string, status: Mark['status'], note: string, markedOn = TODAY, markedBy: string | null = ME): Mark => ({ key, status, note, markedOn, markedBy });
 
 export function checksOf(evidence: ReadinessEvidence = START, { marks = [], more = {}, ...over }: Partial<Omit<Checks, 'lists'>> & { more?: Partial<Record<Checks['lists'][number]['stage'], ReadinessItem[]>> } = {}): Checks {
-  return { canMark: true, canMove: true, marks, lists: [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: [...assessReadiness(stage, evidence, marks), ...(more[stage] ?? [])] })), ...over };
+  return { canMark: true, canMove: true, begun: 9, marks, lists: [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: [...assessReadiness(stage, evidence, marks), ...(more[stage] ?? [])] })), ...over };
 }
 
 const PACK: Pack = {

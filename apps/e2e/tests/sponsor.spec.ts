@@ -324,7 +324,7 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(layla.getByTestId('rings-title')).toBeVisible();
   await layla.getByTestId('report-eyebrow').click();
   await expect(layla).toHaveURL(/\/report\/stages$/);
-  await expect(layla.getByRole('button', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(layla.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
 
   await layla.goto('/report/health');
   await expectPage(layla, 'Project health');

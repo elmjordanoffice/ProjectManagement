@@ -67,7 +67,7 @@ export function markLine(at: SlipReader, mark: { status: 'ready' | 'not_applicab
 }
 
 /** The page's large thing: how much of the stage is open, or the stage alone for whoever doesn't read that. */
-export function stagesHeadline(at: HeadlineAt, stage: Exclude<StageKey, 'monitoring'>, checks: { open: number; ready: number } | null): HeadlineSaid {
+export function stagesHeadline(at: HeadlineAt, stage: StageKey, checks: { open: number; ready: number } | null): HeadlineSaid {
   if (!checks) return headlines.stages.stands(at, { stage });
   if (!checks.open) return headlines.stages.clear(at);
   return stage === 'initiating' && !checks.ready ? headlines.stages.first(at, { n: checks.open }) : headlines.stages.open(at, { stage, n: checks.open });

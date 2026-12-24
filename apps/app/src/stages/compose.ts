@@ -50,6 +50,15 @@ export function stonesIn(totals: readonly number[], width: number, scale: number
   };
 }
 
+/** What to settle first: something Almodeer can see being settled, before what waits for a person's word. */
+export const firstOpen = (items: readonly ReadinessItem[]): ReadinessItem | null => {
+  const open = items.filter((item) => standingOf(item) === 'open');
+  return open.find(({ auto }) => auto) ?? open[0] ?? null;
+};
+
+/** A stage that comes before the work: once tasks have started, the work is ahead of it. */
+export const aheadOf = ({ stage }: { stage: Stage }): boolean => stage === 'initiating' || stage === 'planning';
+
 const RANK: Record<Standing, number> = { open: 0, ready: 1, out: 2 };
 /** What is open first. A list that has been looked at keeps its order, so a check that was just marked stays where it was pressed. */
 export function inOrder(items: readonly ReadinessItem[], before: readonly string[]): ReadinessItem[] {
