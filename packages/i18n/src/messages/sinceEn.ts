@@ -22,8 +22,6 @@ export const sinceEn = {
   /** Opens the lines after the newest ten; named apart from Today's own "Show more". */
   showEarlier: 'Show earlier changes',
   loadFailed: 'What changed couldn’t be loaded.',
-  /** The managers' preview of the sponsor's home reads the manager's own list (section 11.6). */
-  preview: 'Since you last looked, by your own visits. {name}’s list is not shown here.',
   /** Beneath a line: who, where the record names them, and when. */
   detail: '{who} · {when}',
   /** The day an item became late, beneath its line. */

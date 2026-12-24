@@ -12,13 +12,12 @@ const stay = () => undefined;
 /**
  * Small ways out of a button, in groups with a line between them. The arrows, Home, End and a first letter move in it;
  * Escape, Tab and a press elsewhere close it and give the keyboard back to its button. So does a press on one of them,
- * unless `many` can be on together: then it stays for the next.
+ * unless `many` can be on together: then it stays after one that is on or off, for the next.
  */
 export function Menu({ button, label, groups, many = false }: MenuProps) {
   const [open, setOpen] = useState(false);
   const from = useRef<TargetNode>(null);
   const shut = useCallback(() => setOpen(false), []);
-  const close = many ? stay : shut;
   return (
     <ManyOn.Provider value={many}>
       <View ref={from} style={{ alignSelf: 'flex-start' }}>
@@ -40,8 +39,8 @@ export function Menu({ button, label, groups, many = false }: MenuProps) {
             .map((group, i) => (
               <View key={group[0]!.words}>
                 {i ? <MenuRule /> : null}
-                {group.map(({ words, icon, said, on, quiet, ...to }) => (
-                  <MenuRow key={words} words={words} icon={icon} said={said} chosen={on} quiet={quiet} to={closing(to as Press, close)} />
+                {group.map(({ words, note, end, icon, directional, said, on, quiet, off, ...to }) => (
+                  <MenuRow key={words} words={words} note={note} end={end} icon={icon} directional={directional} said={said} chosen={on} quiet={quiet} off={off} to={closing(to as Press, many && on !== undefined ? stay : shut)} />
                 ))}
               </View>
             ))}

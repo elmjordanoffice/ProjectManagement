@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFromPanel, heading, listedEntry, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFromPanel, heading, listedEntry, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -201,8 +201,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   // Today's "drafts to confirm" counts the two changes with the drafts, and opens Plan's home at its
   // drafts, where each register's drafts open it and the proposed changes are listed themselves.
   await page.goto('/today');
-  const waiting = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^\d+ drafts to confirm/ }));
-  await waiting.click();
+  await spareOnToday(page, /^\d+ drafts to confirm$/).click();
   await expect(page).toHaveURL(/\/plan\?focus=drafts-to-confirm$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Drafts to confirm' })).toBeInViewport();
   await expect(page.getByRole('list', { name: 'Changes proposed' }).getByRole('button')).toHaveCount(2);
@@ -309,9 +308,12 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
     'mutation',
   );
   await page.goto('/today');
-  const counted = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^1 entry past its date/ }));
-  await counted.click();
-  await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies$/);
+  const passed = page.getByRole('main').getByRole('region', { name: 'A dependency is past its date' });
+  await expect(passed).toContainText(INTERFACE);
+  await expect(passed).toContainText('Its date was 25 January');
+  await passed.getByRole('link', { name: 'Open the dependency', exact: true }).click();
+  await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies/);
+  await expect(heading(page, INTERFACE)).toBeVisible();
   await expect(late).toBeVisible();
 
   // A duplicate of the hosting approval, confirmed by mistake, is set aside with its reason: it leaves the

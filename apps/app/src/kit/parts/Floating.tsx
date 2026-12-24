@@ -66,10 +66,20 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
       const button = anchor.current as unknown as HTMLElement | null;
       if (!within()?.contains(at) && !button?.contains(at)) onClose();
     };
+    // Pressed before the keyboard has come into it, Escape still takes it away.
+    const early = (e: KeyboardEvent) => {
+      const button = anchor.current as unknown as HTMLElement | null;
+      if (e.key !== 'Escape' || !button?.contains(document.activeElement)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
     document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', early, true);
     document.addEventListener('scroll', look, true);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', early, true);
       document.removeEventListener('scroll', look, true);
     };
   }, [anchor, look, onClose, window.width, window.height]);

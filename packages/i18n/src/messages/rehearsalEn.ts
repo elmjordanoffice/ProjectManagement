@@ -37,9 +37,6 @@ export const rehearsalEn = {
   saveFailed: 'That was not kept. Try again.',
   /** Today's offer (section 7.5). */
   offer: 'Rehearse how the project could fail',
-  offerWhy: 'Before kickoff, imagine the project has failed and ask why. Almodeer finds the signs in the records; the answers are yours.',
-  offerOpen: 'Open the rehearsal room',
-  offerDismiss: 'Not now',
   /** Code's own words for each sign (section 7.2). */
   sign: {
     party_task_on_critical_path: '{task}, owed by {party}, is on the critical path.',

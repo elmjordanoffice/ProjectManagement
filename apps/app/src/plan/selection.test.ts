@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { canIndent, canMove, canOutdent, outdentKeepsRows, rangeOf, sequenceLinks, shiftedStarts, tasksIn, toggled, topMost } from './selection';
+import { canIndent, canMove, canOutdent, outdentKeepsRows, rangeOf, rowAfter, sequenceLinks, shiftedStarts, tasksIn, toggled, topMost } from './selection';
 
 type T = Parameters<typeof topMost>[0][number];
 const task = (id: string, row: number, parentId: string | null = null, extra: Partial<T> = {}): T => ({
@@ -35,6 +35,13 @@ describe('choosing rows', () => {
   it('a chosen summary stands for its tasks', () => {
     expect(topMost(plan, new Set(['phase', 'b', 'd'])).map((t) => t.id)).toEqual(['phase', 'd']);
     expect(tasksIn(plan, new Set(['phase', 'd'])).map((t) => t.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('once rows are deleted, the keyboard goes to the next that stays, or to the last', () => {
+    expect(rowAfter(plan, new Set(['a', 'b']))).toBe('c');
+    expect(rowAfter(plan, new Set(['phase']))).toBe('d');
+    expect(rowAfter(plan, new Set(['c', 'd']))).toBe('b');
+    expect(rowAfter(plan, new Set(['phase', 'd']))).toBeNull();
   });
 });
 

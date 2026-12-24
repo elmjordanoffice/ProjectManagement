@@ -11,4 +11,5 @@ export { opening, type Standing } from './opened';
 export { ProjectMenu } from './ProjectMenu';
 export { SearchAnswer } from './SearchAnswer';
 export { SearchPanel } from './SearchPanel';
-export { useClearOfHead, useKeptClear, useTabBarTop, useUnderBar } from './room';
+export { useClearOfHead, useKeptClear, useTabBarTop, useUnderBar, useWholeBars } from './room';
+export { Stuck } from './Stuck';

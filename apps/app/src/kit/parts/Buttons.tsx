@@ -62,7 +62,7 @@ const patch = ({ soft, softHover, line }: Tiled, hovered: boolean): ViewStyle =>
 /** The lead tile's two buttons are this high, with room in the first for its arrow. */
 const LED = { height: 52, arrow: 38 } as const;
 
-function Button({ look, children, wide = false, waiting = false, notYet, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look, children, wide = false, waiting = false, notYet, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { appearance, c, layout } = useLook();
   const tile = useInTile();
   const led = tile?.tone === 'lead';
@@ -77,6 +77,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
       // The first press is still being answered, so a second does nothing. It keeps its words, its colour and its place.
       to={waiting ? { onPress: nothing } : (to as Press)}
       off={!!notYet}
+      lacks={missing}
       gives={!waiting}
       aria-label={said}
       aria-busy={waiting || undefined}

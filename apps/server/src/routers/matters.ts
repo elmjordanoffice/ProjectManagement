@@ -92,6 +92,18 @@ export const mattersRouter = router({
     }),
 
   /**
+   * "Not yet": the client was asked and can't say yet. It is the last word heard from them, kept with its day, and the
+   * question stays open with everything that rests on it.
+   */
+  notYet: orgProcedure.input(projectInput.extend({ key: matterKey, note: z.string().trim().min(1).max(500) })).mutation(async ({ ctx, input }) => {
+    await ctx.run((tx) => requireManager(tx, input.projectId));
+    const { questions, for: client } = await questionsOn(digestContext(ctx), input.projectId);
+    if (!client || !questions.some((q) => q.key === input.key)) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+    await ctx.run((tx) => tx.execute(sql`select app.answer_not_heard(${input.projectId}, ${notHeardKey('party', client.partyId)}, 'heard', ${input.note}, null)`));
+    return { ok: true as const };
+  }),
+
+  /**
    * "Not this week": the matter leaves the list, and the number, until the day given, within the next
    * two weeks; on every device, because it is kept with the person. What is put off is what the matter is
    * made of (`Matter.parts`), so it comes back sooner when anything is added to it. No day brings it back at once.

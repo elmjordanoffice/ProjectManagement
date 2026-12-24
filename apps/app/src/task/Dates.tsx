@@ -1,0 +1,452 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import type { MilestoneDates } from '@almodeer/domain';
+import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
+import { DayRuler } from '../drawings/chain';
+import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
+import { Round } from '../kit/parts/Choosing';
+import { land } from '../kit/parts/landing';
+import { useLook } from '../kit/look';
+import { Words } from '../kit/Words';
+import { parseDay } from '../lib/dates';
+import { usePlanActions, type PlanActions } from '../plan/actions';
+import { previewSchedule, type PlanTask, type Preview } from '../plan/data';
+import { dateEffect } from '../plan/effect';
+import { datesOf, useFinish } from '../plan/finish';
+import { durationToFinish, parseDuration } from '../plan/format';
+import { dayNumber, isoOf } from '../plan/scale';
+import { MinusIcon, PlusIcon } from '../ui/icons';
+import { Fact, Fold, Said } from './parts';
+import { useTaskPage } from './useTask';
+
+type Rule = PlanTask['constraint']['type'];
+const RULES: readonly (readonly Rule[])[] = [
+  ['ASAP', 'ALAP'],
+  ['SNET', 'SNLT', 'FNET', 'FNLT'],
+  ['MSO', 'MFO'],
+];
+const dateless = (rule: Rule) => rule === 'ASAP' || rule === 'ALAP';
+/** As far as a date of the plan can be given, in days. */
+const FAR = 3650;
+const LONGEST = 3650;
+
+type Patch = Parameters<PlanActions['updateTask']>[1];
+
+/**
+ * One change to the task from the version the edit began at, unless its own value hasn't changed since: then on top of the
+ * task as it is now. What was given while a save was on its way (`given`) stays, and is saved next if that was pressed too.
+ * After a refusal the plan shows what it holds now, so the next press is a choice made over that.
+ */
+function useSave(at: string, value: unknown, given: unknown, onSaved: () => void) {
+  const { task, change, say, w } = useTaskPage();
+  const actions = usePlanActions();
+  const is = JSON.stringify(value);
+  const typed = JSON.stringify(given);
+  const [began, setBegan] = useState<{ value: string; version: number } | null>({ value: is, version: task.version });
+  if (!began) setBegan({ value: is, version: task.version });
+  const [busy, setBusy] = useState(false);
+  const latest = useRef(typed);
+  useEffect(() => {
+    latest.current = typed;
+  });
+  const running = useRef(false);
+  const next = useRef<(() => Promise<void>) | null>(null);
+  const send = async (patch: Patch, words: string) => {
+    running.current = true;
+    setBusy(true);
+    const version = !began || is === began.value ? task.version : began.version;
+    const kept = await change(at, () => actions.updateTask({ ...task, version }, patch));
+    running.current = false;
+    setBusy(false);
+    const after = next.current;
+    next.current = null;
+    if (kept) say(at, { tone: 'success', words, undo: kept.undo });
+    if (kept && latest.current === typed) return onSaved();
+    setBegan(null);
+    if (kept) await after?.();
+  };
+  const save = async (patch: Patch, words: string = w.dates.saved) => {
+    if (running.current) next.current = () => send(patch, words);
+    else await send(patch, words);
+  };
+  return { save, busy };
+}
+
+/** What a change would move, said before it is saved. */
+function useEffectOf() {
+  const { w, snapshot, calendar, task } = useTaskPage();
+  return (preview: Preview): { words: string; finish: string } | null => {
+    const after = previewSchedule(snapshot, calendar, preview);
+    if (!after) return null;
+    const { moved, key } = dateEffect(snapshot.tasks, after.tasks, task.id, snapshot.keyDate);
+    const d = w.dates;
+    return {
+      words: [moved ? w.count(d.moves, moved) : d.movesNone, key ? w.named(key.moves ? d.keyMoves : d.keyStays, key.name, { date: w.long(key.date) }) : null].filter(Boolean).join('. '),
+      finish: after.tasks.find((t) => t.id === task.id)?.finish ?? task.finish,
+    };
+  };
+}
+
+const Effect = ({ children }: { children: string }) => (
+  <Words as="note" tone="mute" style={{ marginTop: -4 }}>
+    {children}
+  </Words>
+);
+
+/** A date of the plan or of the contract, on the ruler. */
+function Day({ label, value, onChange, first }: { label: string; value: string | null; onChange: (on: string) => void; first?: string }) {
+  const { locale } = useLook();
+  const { today, calendar, snapshot } = useTaskPage();
+  return <DayRuler today={today} value={value} onChange={onChange} label={label} first={first ?? snapshot.projectStart} last={isoOf(dayNumber(today) + FAR)} says={(on) => formatDate(locale, on, 'full')} calendar={calendar} notes={[]} />;
+}
+
+function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { w, task } = useTaskPage();
+  // Until a day is chosen it is the plan's own, which another change may still move.
+  const [chosen, setOn] = useState<string | null>(null);
+  const on = chosen ?? task.start;
+  const effectOf = useEffectOf();
+  const { save, busy } = useSave(at, task.start, on, onDone);
+  const effect = on === task.start ? null : effectOf({ taskId: task.id, start: on });
+  return (
+    <>
+      <Day label={task.milestone ? w.dates.on : w.dates.start} value={on} onChange={setOn} />
+      {effect ? <Effect>{effect.words}</Effect> : null}
+      {effect ? (
+        <Acts>
+          <Second waiting={busy} onPress={() => void save({ start: on }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
+            {w.fill(w.dates.saveDay, { date: w.long(on) })}
+          </Second>
+        </Acts>
+      ) : null}
+    </>
+  );
+}
+
+function FinishEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { w, task, calendar } = useTaskPage();
+  const [chosen, setOn] = useState<string | null>(null);
+  const on = chosen ?? task.finish;
+  const effectOf = useEffectOf();
+  const { save, busy } = useSave(at, task.finish, on, onDone);
+  const duration = durationToFinish(calendar, task.start, on);
+  const effect = on === task.finish || duration === null ? null : effectOf({ taskId: task.id, duration });
+  return (
+    <>
+      <Day label={w.dates.finish} value={on} onChange={setOn} first={task.start} />
+      {duration === null ? (
+        <Words as="note" weight="600" tone="lateInk">
+          {w.dates.beforeStart}
+        </Words>
+      ) : null}
+      {effect ? <Effect>{`${w.count(w.dates.days, duration!)}. ${effect.words}`}</Effect> : null}
+      {effect ? (
+        <Acts>
+          <Second waiting={busy} onPress={() => void save({ duration: duration! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
+            {w.fill(w.dates.saveDay, { date: w.long(on) })}
+          </Second>
+        </Acts>
+      ) : null}
+    </>
+  );
+}
+
+function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { w, task } = useTaskPage();
+  const [written, setText] = useState<string | null>(null);
+  const text = written ?? String(task.duration);
+  const effectOf = useEffectOf();
+  const { save, busy } = useSave(at, task.duration, text, onDone);
+  const days = parseDuration(text);
+  const good = days !== null && days >= 1 && days <= LONGEST;
+  const effect = good && days !== task.duration ? effectOf({ taskId: task.id, duration: days }) : null;
+  const send = () => {
+    if (effect) void save({ duration: days! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }));
+  };
+  const by = (n: number) => setText(String(Math.max(1, Math.min(LONGEST, (good ? days : task.duration) + n))));
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good && days <= 1} onPress={() => by(-1)} />
+        <View style={{ flex: 1 }}>
+          <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} onSubmit={send} end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
+        </View>
+        <Round icon={PlusIcon} label={w.dates.longer} ringed onPress={() => by(1)} />
+      </View>
+      {effect ? <Effect>{`${w.fill(w.dates.ends, { date: w.long(effect.finish) })}. ${effect.words}`}</Effect> : null}
+      {effect ? (
+        <Acts>
+          <Second waiting={busy} onPress={send}>
+            {w.dates.save}
+          </Second>
+        </Acts>
+      ) : null}
+    </>
+  );
+}
+
+function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { m } = useLook();
+  const { w, task } = useTaskPage();
+  const [mode, setMode] = useState(task.mode);
+  const [rule, setRule] = useState<Rule>(task.constraint.type);
+  const [on, setOn] = useState(task.constraint.date);
+  const effectOf = useEffectOf();
+  const { save, busy } = useSave(at, [task.mode, task.constraint], [mode, rule, on], onDone);
+  const d = w.dates;
+  const choose = (next: Rule) => {
+    setRule(next);
+    if (!dateless(next) && !on) setOn(next.startsWith('F') || next === 'MFO' ? task.finish : task.start);
+  };
+  const date = dateless(rule) ? null : on;
+  const same = mode === task.mode && (mode === 'manual' || (rule === task.constraint.type && date === task.constraint.date));
+  // Only this rule moves the task as a dragged bar would, so only its effect is known before it is saved.
+  const effect = !same && mode === 'auto' && rule === 'SNET' && date ? effectOf({ taskId: task.id, start: date }) : null;
+  return (
+    <>
+      <Answers
+        label={d.placed}
+        chosen={mode}
+        onAnswer={setMode}
+        answers={[
+          { id: 'auto', words: d.byLinks },
+          { id: 'manual', words: d.byHand },
+        ]}
+      />
+      {mode === 'manual' ? (
+        <Words as="note" tone="mute">
+          {d.byHandNote}
+        </Words>
+      ) : (
+        <PickField label={d.rule} chosen={rule} onChoose={choose} groups={RULES.map((group) => group.map((id) => ({ id, words: m.plan.constraints[id] })))} />
+      )}
+      {mode === 'auto' && !dateless(rule) ? <Day label={d.ruleDay} value={on} onChange={setOn} /> : null}
+      {effect ? <Effect>{effect.words}</Effect> : null}
+      {same ? null : (
+        <Acts>
+          <Second waiting={busy} onPress={() => void save({ ...(mode === task.mode ? null : { mode }), ...(mode === 'auto' ? { constraint: { type: rule, date } } : null) })}>
+            {d.save}
+          </Second>
+        </Acts>
+      )}
+    </>
+  );
+}
+
+/** The day the contract gives it, where the contract says so, and a second one while it gives two. */
+function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { w, task } = useTaskPage();
+  const d = w.dates;
+  const alt = task.altDeadline;
+  const [on, setOn] = useState(task.deadline);
+  const [source, setSource] = useState(task.deadlineSource ?? '');
+  const [adding, setAdding] = useState(false);
+  const [other, setOther] = useState('');
+  const [otherSource, setOtherSource] = useState('');
+  const { save, busy } = useSave(at, [task.deadline, task.deadlineSource, alt], [on, source, other, otherSource], onDone);
+  const kept = (date: string) => w.fill(d.kept, { date: w.long(date) });
+  if (task.deadline && alt) {
+    const both = [
+      { date: task.deadline, source: task.deadlineSource, patch: { altDeadline: null } as Patch },
+      { date: alt.date, source: alt.source, patch: { deadline: alt.date, deadlineSource: alt.source, altDeadline: null } as Patch },
+    ];
+    return (
+      <>
+        {both.map((x) => (
+          <Words key={x.date} as="note">
+            <Words weight="600">{w.long(x.date)}</Words>
+            {x.source ? <Words tone="mute">{`${w.comma}${isolate(x.source)}`}</Words> : null}
+          </Words>
+        ))}
+        <Words as="note" tone="mute">
+          {d.secondNote}
+        </Words>
+        <Acts>
+          {both.map((x) => (
+            <Second key={x.date} waiting={busy} onPress={() => void save(x.patch, kept(x.date))}>
+              {w.fill(d.keep, { date: w.day(x.date) })}
+            </Second>
+          ))}
+        </Acts>
+      </>
+    );
+  }
+  const second = parseDay(other);
+  const changed = on !== task.deadline || source.trim() !== (task.deadlineSource ?? '');
+  return (
+    <>
+      <Words as="note" tone="mute">
+        {d.contractNote}
+      </Words>
+      <Day label={d.contract} value={on} onChange={setOn} />
+      <Field label={d.source} placeholder={d.sourceLike} value={source} onChange={(words) => setSource(words.slice(0, 80))} />
+      <Acts>
+        {changed && on ? (
+          <Second waiting={busy} onPress={() => void save({ ...(on === task.deadline ? null : { deadline: on }), deadlineSource: source.trim() || null }, kept(on))}>
+            {on === task.deadline ? d.save : w.fill(d.saveDay, { date: w.long(on) })}
+          </Second>
+        ) : null}
+        {task.deadline ? (
+          <Act small onPress={() => void save({ deadline: null }, d.saved)}>
+            {d.remove}
+          </Act>
+        ) : null}
+        {task.deadline && !adding ? (
+          <Act small onPress={() => setAdding(true)}>
+            {d.second}
+          </Act>
+        ) : null}
+      </Acts>
+      {adding && task.deadline ? (
+        <View style={{ gap: 14 }}>
+          <DayField label={d.second} help={d.secondNote} value={other} onChange={setOther} error={second !== null && second === task.deadline ? d.same : null} />
+          <Field label={d.source} placeholder={d.sourceLike} value={otherSource} onChange={(words) => setOtherSource(words.slice(0, 80))} />
+          {second && second !== task.deadline ? (
+            <Acts>
+              <Second waiting={busy} onPress={() => void save({ altDeadline: { date: second, source: otherSource.trim() || null } })}>
+                {w.fill(d.saveDay, { date: w.long(second) })}
+              </Second>
+            </Acts>
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function PromisedEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { w, task, data } = useTaskPage();
+  const { save } = useSave(at, task.owedToPartyId, null, onDone);
+  const parties = (data?.parties ?? []).filter((p) => p.kind !== 'internal');
+  return (
+    <Choices
+      label={w.dates.promised}
+      chosen={task.owedToPartyId ?? 'team'}
+      onChoose={(id) => void save({ owedToPartyId: id === 'team' ? null : id })}
+      choices={[{ id: 'team', words: w.dates.team }, ...parties.map((p) => ({ id: p.id, words: isolate(p.name) }))]}
+    />
+  );
+}
+
+type Which = 'start' | 'finish' | 'length' | 'placed' | 'contract' | 'promised';
+const EDIT: Record<Which, (props: { onDone: () => void; at: string }) => ReactNode> = { start: StartEdit, finish: FinishEdit, length: LengthEdit, placed: PlacedEdit, contract: ContractEdit, promised: PromisedEdit };
+
+/** Its days in the plan and in the contract, and what they rest on. A press on one changes it in its place. */
+export function DatesFold({ first = false }: { first?: boolean }) {
+  const { w, task, snapshot } = useTaskPage();
+  const d = w.dates;
+  const { finish } = useFinish(snapshot.projectId);
+  const dates = datesOf(task, snapshot, finish);
+  // When a milestone is expected stands with what that rests on; the plan's own day alone would answer another question.
+  const expected = dates.restToPlan ? w.fill(d.ifPlan, { date: w.day(dates.restToPlan) }) : dates.atPace ? w.fill(d.ifPace, { date: w.day(dates.atPace) }) : null;
+  const note = task.milestone
+    ? (varianceOf(task, w) ?? expected ?? w.long(dates.doneOn ?? dates.delivered?.on ?? task.finish))
+    : task.summary
+      ? `${w.long(task.start)} ${w.fill(w.give.to, { date: w.long(task.finish) })}`
+      : w.count(d.days, task.duration);
+  return (
+    <Fold id="dates" title={d.title} note={note} first={first}>
+      <Facts key={task.id} task={task} started={snapshot.progressKeptFrom} dates={dates} />
+    </Fold>
+  );
+}
+
+/** How far its finish stands from the first plan, or null where it stands on it or there is none. */
+const varianceOf = (task: PlanTask, w: TaskPanelWords): string | null => {
+  const days = task.variance?.finishDays ?? 0;
+  return days > 0 ? w.count(w.dates.later, days) : days < 0 ? w.count(w.dates.earlier, -days) : null;
+};
+
+function Facts({ task, started, dates }: { task: PlanTask; started: string | null; dates: MilestoneDates }) {
+  const { m } = useLook();
+  const { w, canEdit, data } = useTaskPage();
+  const [open, setOpen] = useState<Which | null>(null);
+  const opened = useRef<Which | null>(null);
+  const see = (which: Which | null) => {
+    opened.current = which;
+    setOpen(which);
+  };
+  const d = w.dates;
+  const variance = varianceOf(task, w);
+  // A row in a sprint takes its sprint's dates, and a phase that runs in sprints its planned sprints', so neither is typed.
+  const own = canEdit && !task.summary && !task.sprintDated;
+  const dated = own && !task.inSprints;
+  const party = data?.parties.find((p) => p.id === task.owedToPartyId);
+  const placed = task.mode === 'manual' ? d.byHand : [m.plan.constraints[task.constraint.type], task.constraint.date ? w.long(task.constraint.date) : null].filter(Boolean).join(' ');
+  const deadlines = task.deadlines.map((x) => x.date);
+  const rows = useMemo(
+    () =>
+      [
+        { id: 'start' as const, name: task.milestone ? d.on : d.start, value: w.long(task.start), can: dated },
+        task.milestone ? null : { id: 'finish' as const, name: d.finish, value: w.long(task.finish), can: dated },
+        task.milestone ? null : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
+        task.summary || task.sprintDated ? null : { id: 'placed' as const, name: d.placed, value: placed, can: own },
+        { id: 'contract' as const, name: d.contract, value: deadlines.length ? w.due(deadlines) : d.none, can: canEdit },
+        task.summary ? null : { id: 'promised' as const, name: d.promised, value: party ? isolate(party.name) : d.team, can: canEdit && data !== null },
+      ].filter((x) => x !== null),
+    [task, w, d, dated, own, canEdit, placed, deadlines, party, data],
+  );
+  // The days it is expected on, each with its basis, where they say more than the plan's own day does.
+  const expected = [
+    { name: d.plan, day: dates.restToPlan },
+    { name: d.pace, day: dates.atPace },
+  ].filter((x) => !task.summary && x.day !== null && x.day !== task.finish);
+  const actual = task.summary || !started ? null : task.percentComplete > 0 && !task.actualStartOn ? 'before' : 'kept';
+  return (
+    <View>
+      {rows.map((row, i) => {
+        const at = `dates ${row.id}`;
+        const Edit = EDIT[row.id];
+        return (
+          <View key={row.id}>
+            <Fact
+              name={row.name}
+              value={row.value}
+              first={i === 0}
+              open={open === row.id}
+              onPress={row.can ? () => see(open === row.id ? null : row.id) : undefined}
+              said={row.can ? w.fill(d.change, { name: row.name, value: row.value }) : undefined}
+              landing={at}
+            >
+              <Edit
+                at={at}
+                onDone={() => {
+                  // Another one was opened while this one was saved: that is where the person is now.
+                  if (opened.current !== row.id) return;
+                  see(null);
+                  land(at);
+                }}
+              />
+            </Fact>
+            <Said at={at} />
+            {row.id === (task.milestone ? 'start' : 'finish') ? expected.map((x) => <Fact key={x.name} name={x.name} value={w.long(x.day!)} />) : null}
+          </View>
+        );
+      })}
+      {actual === 'before' ? (
+        <Fact name={d.started} value={w.fill(d.keptFrom, { date: w.long(started!) })} />
+      ) : actual ? (
+        <>
+          <Fact name={d.started} value={task.actualStartOn ? w.long(task.actualStartOn) : d.notStarted} />
+          {task.actualFinishOn ? <Fact name={d.ended} value={w.long(task.actualFinishOn)} /> : null}
+        </>
+      ) : null}
+      {task.baseline ? (
+        <>
+          <Fact name={d.first} value={w.long(task.baseline.finish)} />
+          {variance ? (
+            <Words as="note" tone="mute" align="end" style={{ marginTop: -8, marginBottom: 8 }}>
+              {variance}
+            </Words>
+          ) : null}
+        </>
+      ) : null}
+      {task.summary || task.status === 'done' || task.delivered ? null : <Fact name={d.slack} value={task.totalSlack <= 0 ? d.none : w.count(d.days, task.totalSlack)} />}
+      {task.sprintDated || task.inSprints || task.summary ? (
+        <Words as="note" tone="mute" style={{ marginTop: 8 }}>
+          {task.sprintDated ? d.sprint : task.inSprints ? d.sprints : d.fromTasks}
+        </Words>
+      ) : null}
+    </View>
+  );
+}

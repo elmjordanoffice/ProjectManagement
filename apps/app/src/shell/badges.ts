@@ -6,12 +6,12 @@
  * ignore. The number on Today stands in the frame, and is `useNeeds` (useFrameFacts.ts).
  */
 import { useQuery } from '@tanstack/react-query';
-import { asksItsOwner } from '@almodeer/domain';
+import { asksItsOwner, todayCounts } from '@almodeer/domain';
 import { pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../lib/trpc';
 import { useCommitments, usePartyCommitments } from '../commitments/data';
-import { promptsState, useDecisionRows } from '../commitments/Today';
 import { ownAtRisk } from '../commitments/party';
+import { useMoneySources } from '../money/counts';
 import { useProject, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -32,8 +32,7 @@ export function usePageBadges(): Partial<Record<Section, NavBadge>> {
   const details = useProject();
   const reading = useReadingState();
   const pm = projectRole === 'manager';
-  const prompts = useQuery(trpc.people.prompts.queryOptions({ projectId }, { enabled: !!project && pm }));
-  const decisions = useDecisionRows(promptsState(pm, prompts));
+  const { sources } = useMoneySources();
   const commitments = useCommitments();
   const party = usePartyCommitments(guest);
   const canInvite = details.data?.can.invite ?? false;
@@ -54,7 +53,8 @@ export function usePageBadges(): Partial<Record<Section, NavBadge>> {
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
 
   // Client requests to check on Scope and quality; decisions to make (the project manager's) and to look back on in Run.
-  const money = decisions.counts?.money;
+  const manages = pm || projectRole === 'co_manager';
+  const money = todayCounts({ manages, pm, reading: null, plans: null, commitments: null, dates: null, outgoing: null, deliveries: null, drafting: null, prompts: 0, ...sources })?.money;
   if (money) {
     set('scope', money.requestsToCheck, pluralise(t.locale, t.m.money.nav.badges.requests, money.requestsToCheck));
     const waiting = (pm ? money.toDecide : 0) + money.toLookBack;

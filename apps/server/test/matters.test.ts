@@ -157,6 +157,23 @@ describe('answering a question everywhere it stands', () => {
   });
 });
 
+describe('Not yet', () => {
+  it('is the last word heard from the client, and leaves the question open with what rests on it', async () => {
+    const q = questionsIn(await list('layla'))[0]!;
+    const { lastHeardOn: before, today } = await p.api('layla').briefs.forCall.query({ projectId: P });
+    expect(before).not.toBe(today);
+    await p.api('layla').matters.notYet.mutate({ projectId: P, key: q.key, note: 'Not yet' });
+    expect(questionsIn(await list('layla')).find((x) => x.key === q.key)).toEqual(q);
+    expect((await p.api('layla').briefs.forCall.query({ projectId: P })).lastHeardOn).toBe(today);
+  });
+
+  it('is said of an open question alone, and by the managers alone', async () => {
+    expect(await refusal(p.api('layla').matters.notYet.mutate({ projectId: P, key: 'question:none', note: 'Not yet' }))).toBe('CONFLICT changedElsewhere');
+    const { key } = questionsIn(await list('layla'))[0]!;
+    for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) expect([who, await refusal(p.api(who).matters.notYet.mutate({ projectId: P, key, note: 'Not yet' }))]).toEqual([who, 'FORBIDDEN notAllowed']);
+  });
+});
+
 describe('Not this week', () => {
   const putOff = (who: Person, parts: string[], until: string | null) => p.api(who).matters.putOff.mutate({ projectId: P, parts, until });
 

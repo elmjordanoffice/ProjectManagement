@@ -7,8 +7,8 @@ import { useQueries } from '@tanstack/react-query';
 import { useTRPC } from '../lib/trpc';
 
 /** The matters of each project named, a query each, which the batching link sends together. An archived project has none to ask for. */
-export function useMatters(projectIds: readonly string[]) {
+export function useMatters(projectIds: readonly string[], enabled = true) {
   const trpc = useTRPC();
-  const queries = useQueries({ queries: projectIds.map((projectId) => trpc.matters.list.queryOptions({ projectId })) });
+  const queries = useQueries({ queries: projectIds.map((projectId) => trpc.matters.list.queryOptions({ projectId }, { enabled })) });
   return projectIds.map((projectId, i) => ({ projectId, read: queries[i]! }));
 }

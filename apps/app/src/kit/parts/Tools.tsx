@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { domProps } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
@@ -10,28 +11,33 @@ import { Words } from '../Words';
 import { pressedIn } from './Buttons';
 import type { DropProps, EitherProps, FootBarProps, ToolProps } from './contract';
 
-/** A tool of one shape, 40 to a pointer and 44 to a finger. */
+/** A tool of one shape, 40 to a pointer and 44 to a finger, whatever the window's width. Pointed at or reached by a key, it says its name and its keys. */
 export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens }: ToolProps) {
-  const { c, layout } = useLook();
-  const size = layout === 'desktop' ? 40 : 44;
+  const { c, touch } = useLook();
+  const size = touch ? 44 : 40;
   return (
     <Target
       to={{ onPress: off ? () => undefined : onPress }}
       off={off}
       aria-label={label}
       aria-expanded={opens?.open}
-      {...domProps({ title: label, 'aria-haspopup': opens ? 'menu' : undefined, 'aria-keyshortcuts': keys })}
+      {...domProps({ title: off ? label : undefined, 'aria-haspopup': opens ? 'menu' : undefined, 'aria-keyshortcuts': keys })}
       {...(on === undefined ? null : pressedIn(on))}
       style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.fill : hovered && !off ? c.hover : undefined })}
     >
-      <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
+      {({ hovered, focused }) => (
+        <>
+          <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
+          <Tooltip label={label} shortcut={keys} show={(hovered || focused) && !off && !opens?.open} />
+        </>
+      )}
     </Target>
   );
 }
 
 /** Words that open a menu under themselves. */
 export function Drop({ children, icon, label, opens, onPress }: DropProps) {
-  const { c, layout } = useLook();
+  const { c, touch } = useLook();
   return (
     <Target
       to={{ onPress }}
@@ -42,7 +48,7 @@ export function Drop({ children, icon, label, opens, onPress }: DropProps) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 7,
-        minHeight: layout === 'desktop' ? 36 : 44,
+        minHeight: touch ? 44 : 36,
         paddingHorizontal: 12,
         borderRadius: corners.field,
         backgroundColor: hovered || opens.open ? c.hover : undefined,
@@ -59,7 +65,7 @@ export function Drop({ children, icon, label, opens, onPress }: DropProps) {
 
 /** Two readings of one drawing in one frame. The one that is on is ink. */
 export function Either<Id extends string>({ label, ways, chosen, onChoose }: EitherProps<Id>) {
-  const { c, layout, focusRing } = useLook();
+  const { c, touch, focusRing } = useLook();
   return (
     <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: 0 }, edge(c.control)]}>
       {ways.map(({ id, words }, i) => {
@@ -71,7 +77,7 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
             ring="inside"
             {...pressedIn(on)}
             style={({ hovered, focused }) => [
-              { minHeight: layout === 'desktop' ? 36 : 44, justifyContent: 'center', paddingHorizontal: 14 },
+              { minHeight: touch ? 44 : 36, justifyContent: 'center', paddingHorizontal: 14 },
               i ? null : { borderTopStartRadius: corners.field, borderBottomStartRadius: corners.field },
               i === ways.length - 1 ? { borderTopEndRadius: corners.field, borderBottomEndRadius: corners.field } : null,
               on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,

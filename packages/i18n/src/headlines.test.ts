@@ -41,6 +41,9 @@ const length = (line: string) => line.replace(/[\u064b-\u0652]/g, '').length;
 const MOST: Record<Locale, number> = { en: 21, ar: 24 };
 const shown = (said: HeadlineSaid) => said.lines.map((line) => line.replaceAll('\u00a0', ' '));
 
+/** Every form is filled with every count and day: seconds of work, and more where other work shares the machine. */
+const FILLING = 30_000;
+
 describe('the large thing’s fixed forms', () => {
   it.each(['en', 'ar'] as const)('keep to two lines of their length, whatever fills them (%s)', (locale) => {
     const tooLong = EVERY.flatMap(({ path, form, values }) =>
@@ -50,7 +53,7 @@ describe('the large thing’s fixed forms', () => {
       }),
     );
     expect(tooLong).toEqual([]);
-  });
+  }, FILLING);
 
   it.each(['en', 'ar'] as const)('have no full stop, no gap and nothing left unfilled (%s)', (locale) => {
     const wrong = EVERY.flatMap(({ path, form, values }) =>
@@ -61,7 +64,7 @@ describe('the large thing’s fixed forms', () => {
       }),
     );
     expect(wrong).toEqual([]);
-  });
+  }, FILLING);
 
   it('say one, and Arabic’s two, as a word and never as a figure', () => {
     const wrong = EVERY.flatMap(({ path, form, examples }) =>

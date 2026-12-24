@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, heading, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, heading, signInAs, trpc, expectPage } from './helpers';
+import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
  * Phase 2, promises and daily use (docs/commitments.md): the project manager runs the week from
- * Overview, a team member updates every commitment they own in under a minute, a client
+ * Today, a team member updates every commitment they own in under a minute, a client
  * representative checks in on their side's commitments, and people prompts reach the project
  * manager alone: not the co-manager, and not whoever signs in next on the same browser.
  *
@@ -16,10 +17,7 @@ const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
 /** What Salma's side reads of their review while our two late designs stand before it: nothing is asked of them. */
-const WAITS_FOR_US = 'aits for two deliveries from the project team. Nothing is needed from you yet.';
-/** On the piece's own row, and in a sentence that names it. */
-const ROW_WAITS = `W${WAITS_FOR_US}`;
-const REVIEW_WAITS = `${REVIEW} w${WAITS_FOR_US}`;
+const ROW_WAITS = 'Waits for two deliveries from the project team. Nothing is needed from you yet.';
 const HAND_WRITTEN = 'Test text: what Deputy would suggest here was written by hand for the demo.';
 
 type Prompts = { visible: boolean; prompts: { id: string; personId: string; kind: string }[] };
@@ -59,37 +57,53 @@ async function restoreProgress(page: Page, before: PlanTask) {
   }
 }
 
-const decisions = (page: Page) => page.getByRole('list', { name: 'Waiting for your decision' });
-const prompts = (page: Page) => page.getByRole('region', { name: 'People to talk to' });
+/** What only the project manager may see, opened from their Today, and the people to talk to within it. */
+async function openPrompts(page: Page): Promise<Locator> {
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  await main.getByRole('button', { name: 'Prompts about people', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'People to talk to' });
+  await expect(panel.getByText('Only you can see these.')).toBeVisible();
+  return panel;
+}
 
-test('the project manager runs the week from Overview: decisions, risk, a brief and a person to talk to', async ({ page }) => {
+/** The panel that prepares a brief for a meeting, and lists those prepared before. */
+async function openMeeting(page: Page): Promise<Locator> {
+  await page.getByRole('main').getByRole('button', { name: 'Prepare another meeting', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Prepare a meeting' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Deletes the brief that is open, from its foot, asked once more in its own place. */
+async function deleteBrief(page: Page) {
+  await page.getByRole('main').getByRole('button', { name: 'Delete this brief', exact: true }).click();
+  await page.getByRole('group', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief', exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expectPage(page, 'Today');
+}
+
+test('the project manager runs the week from Today: the late work others wait on, a brief and a person to talk to', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await expect(await waitingForDecision(page, (list) => list.getByText('4 people to talk to'))).toBeVisible();
-  // The card brings the people prompts into view on the Overview itself, under "Show more", with focus on them (UX-23).
-  await decisions(page).getByRole('button', { name: /^4 people to talk to/ }).click();
-  await expect(prompts(page)).toBeInViewport();
-  await expect(prompts(page)).toBeFocused();
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await expectPage(page, 'Today');
+  // The late work that holds the most up is what the page says first, each piece with its owner and how late it is.
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: new RegExp(`^${SDD}, Yousef Karim, .+ late, due 14 February$`) })).toBeVisible();
 
-  // The commitments late or at risk, worst first, and the full list one tap away.
-  const atRisk = page.getByRole('list', { name: 'Commitments late or at risk' });
-  await expect(atRisk.getByRole('listitem').first()).toContainText(SDD);
-  await expect(atRisk.getByRole('listitem')).toHaveCount(5);
+  // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
+  // holds it up, so the panel names nothing that does (UX-56).
+  await main.getByRole('button', { name: new RegExp(`^${UX}, Dana Yassin, .+ late, due 10 February$`) }).click();
+  const panel = panelOf(page, UX);
+  await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
+  await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /^It can’t move until/ })).toHaveCount(0);
+  await unfold(panel, 'What was said');
+  await expect(panel.getByRole('list', { name: 'What was said' }).getByText(/^At risk, /).first()).toBeVisible();
+  await closePanel(page, panel);
 
-  // A commitment opens in the task panel with who owns it, what waits on it and its check-ins. Nothing
-  // holds it up, so only the direction that has something is headed (UX-56).
-  await atRisk.getByRole('button', { name: new RegExp(`^${UX}`) }).click();
-  const panel = page.getByRole('dialog', { name: UX });
-  await expect(panel.getByRole('heading', { name: 'Commitment' })).toBeVisible();
-  await expect(panel.getByRole('list', { name: 'What waits on it' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
-  await expect(panel.getByRole('list', { name: 'What it waits on' })).toHaveCount(0);
-  await expect(panel.getByText('Check-ins', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
-
-  // Exactly this name: Coming up, lower on the page, has its own "See all contract dates".
-  await page.getByRole('button', { name: 'See all', exact: true }).click();
+  // Everything late or at risk, worst first, is one press away.
+  await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
   await expect(heading(page, 'Commitments')).toBeVisible();
   // The list says that one filter is on, and its panel which.
@@ -98,93 +112,90 @@ test('the project manager runs the week from Overview: decisions, risk, a brief 
   await page.goto('/today');
 
   // A brief for a meeting with the client, with the one difficult topic chosen by Deputy.
-  await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Prepare for a meeting' });
-  await expect(sheet.getByRole('radio', { name: 'The client', checked: true })).toBeVisible();
-  await expect(sheet.getByRole('radio', { name: 'Qamar Health Cluster', checked: true })).toBeVisible();
-  await sheet.getByRole('textbox', { name: 'Day of the meeting' }).fill('2027-03-15');
-  await sheet.getByRole('button', { name: 'Prepare the brief' }).click();
+  let meeting = await openMeeting(page);
+  await expect(meeting.getByRole('button', { name: 'The client', pressed: true })).toBeVisible();
+  await meeting.getByRole('textbox', { name: 'The day' }).fill('15 March 2027');
+  await meeting.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
-  await expect(heading(page, 'Meeting with Qamar Health Cluster')).toBeVisible();
-  const topic = page.getByRole('region', { name: 'The one difficult topic' });
-  await expect(topic.getByText(REVIEW)).toBeVisible({ timeout: 30_000 });
-  await expect(topic.getByText('Why it is hard')).toBeVisible();
-  await expect(topic.getByText('A way to open it')).toBeVisible();
-  await expect(topic.getByText(HAND_WRITTEN)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What Qamar Health Cluster is waiting for' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What Qamar Health Cluster owes you' })).toBeVisible();
+  await expectPage(page, 'Meeting with Qamar Health Cluster');
+  // It leads with the topic: what it is about, why it is hard, and words to open it with.
+  await expect(heading(page, 'One hard topic to open with')).toBeVisible();
+  await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText('Why it is hard')).toBeVisible();
+  await expect(main.getByText('A way to open it')).toBeVisible();
+  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster is waiting for' })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes you' })).toBeVisible();
 
-  // Back on Overview the brief is listed; deleting it takes it away.
-  await page.getByRole('button', { name: 'Today' }).click();
-  const briefs = page.getByRole('list', { name: 'Meeting briefs' });
-  await briefs.getByRole('link', { name: /Meeting with Qamar Health Cluster/ }).click();
-  // Delete is not a header button beside Print: it sits in the brief's menu, in red (UX-62).
-  await expect(page.getByRole('button', { name: 'Delete brief' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'More actions for this brief' }).click();
-  await page.getByRole('menu', { name: 'More actions for this brief' }).getByRole('menuitem', { name: 'Delete brief' }).click();
-  await page.getByRole('dialog', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief' }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText('Brief deleted.')).toBeVisible();
-  await expect(briefs).toHaveCount(0);
+  // Back on Today the brief stands with those prepared before; deleting it takes it away.
+  await main.getByRole('link', { name: 'Back to Today', exact: true }).click();
+  meeting = await openMeeting(page);
+  await expect(meeting.getByRole('heading', { name: 'Prepared before' })).toBeVisible();
+  await meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true }).click();
+  await deleteBrief(page);
+  meeting = await openMeeting(page);
+  await expect(meeting.getByRole('button', { name: 'Prepare it', exact: true })).toBeVisible();
+  await expect(meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // People prompts are for the project manager alone, and answering one puts it away for that reason.
-  await expect(prompts(page).getByText('Only you can see these.')).toBeVisible();
-  const dana = prompts(page).getByRole('listitem').filter({ hasText: 'Dana Yassin' });
+  let people = await openPrompts(page);
+  await expect(people.getByRole('listitem')).toHaveCount(4);
+  const dana = people.getByRole('listitem').filter({ hasText: 'Dana Yassin' });
   await expect(dana.getByText(/Confidence in “UX design and clickable prototype” lowered to “At risk”/)).toBeVisible();
   await dana.getByRole('button', { name: 'We talked' }).click();
-  await expect(page.getByText('Done. This will not come back for the same reason.')).toBeVisible();
-  await expect(dana).toHaveCount(0);
-  await expect(decisions(page).getByText('3 people to talk to')).toBeVisible();
+  await expect(dana.getByRole('button')).toHaveCount(0);
+  await page.reload();
+  people = await openPrompts(page);
+  await expect(people.getByRole('listitem')).toHaveCount(3);
+  await expect(people.getByRole('listitem').filter({ hasText: 'Dana Yassin' })).toHaveCount(0);
 });
 
 test('a team member updates every commitment they own in under a minute, confirming Deputy’s draft', async ({ page }) => {
   await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
-  const panel = page.getByRole('region', { name: 'How sure are you?' });
-  await expect(panel).toBeVisible();
-  // Only what needs a word now is open: the overdue design document. Work months off that cannot
-  // start yet, such as hypercare after go-live, is folded under "Later commitments" (UX-15).
-  const later = panel.getByRole('button', { name: /^Later commitments \(\d+\)$/ });
-  await expect(later).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel.getByRole('button', { name: SDD, exact: true })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Hypercare support', exact: true })).toHaveCount(0);
-  await later.click();
-  await expect(later).toHaveAttribute('aria-expanded', 'true');
-  // Their integration work waits for the late designs, so it stands apart and nothing is asked about it. Others wait on some of the rest, so nothing says that nobody does.
-  const held = panel.getByRole('list', { name: 'Waiting for earlier work, so nothing is asked of you yet.' });
-  await expect(held.getByRole('listitem')).toHaveCount(1);
-  await expect(held.getByRole('button', { name: 'Integrate with the hospital information system', exact: true })).toBeVisible();
-  await expect(panel.getByText('Not due for four weeks or more. Answer any of them whenever you like.')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Hypercare support', exact: true })).toBeVisible();
-  const items = panel.getByRole('listitem');
-  const names = (await items.allInnerTexts()).map((text) => text.split('\n').map((l) => l.trim()).filter(Boolean)[0]!);
+  const main = page.getByRole('main');
+  // Only what needs a word now is asked about: the overdue design document. Work months off that cannot
+  // start yet, such as hypercare after go-live, stands under "Later" with where it lands (UX-15).
+  await expect(mine(page, SDD)).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'When will it land?' })).toHaveCount(1);
+  const owned = async () => {
+    const data = await trpc<Commitments>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
+    return data.commitments.filter((c) => !c.kept && c.owners.some((o) => o.personId === data.myPersonId)).map((c) => ({ ...c, said: c.owners.find((o) => o.personId === data.myPersonId)!.confidence }));
+  };
+  const names = (await owned()).map((c) => c.name);
   expect(names.length).toBeGreaterThanOrEqual(5);
-  // Found by its own name: the integration work's row names the design document too, as what it waits for.
-  const draft = items.filter({ has: page.getByRole('button', { name: SDD, exact: true }) });
-  await expect(draft.getByText('Deputy drafted this from your comments')).toBeVisible({ timeout: 30_000 });
-  await expect(draft.getByText(HAND_WRITTEN)).toBeVisible();
+  const later = main.locator('#mine-later');
+  await expect(later.getByRole('heading', { name: 'Later', exact: true })).toBeVisible();
+  for (const name of names.filter((n) => n !== SDD)) await expect(later.getByRole('button', { name: new RegExp(`^${exactly(name)}$`) }).first()).toBeVisible();
+  // Their integration work waits for the late designs, so it stands there too with what it waits for, and nothing is asked about it.
+  await expect(later.getByText(/^Due 18\sApr, lands \d+\s\w+ if the rest goes to plan$/)).toBeVisible();
+  await expect(later.getByRole('group')).toHaveCount(0);
+  await expect(later.getByRole('slider')).toHaveCount(0);
+  await expect(main.getByText('Deputy can write it from what you wrote here')).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
 
   const started = Date.now();
   // The design document is past its due date, so the question is when it will land, not how sure they
   // are: the drafted update is saved with the day they now expect.
-  await expect(draft.getByRole('group', { name: 'When will it land?' })).toBeVisible();
-  await expect(draft.getByRole('radio', { name: 'Likely' })).toHaveCount(0);
-  await draft.getByRole('textbox', { name: 'Expected date' }).fill('2027-03-21');
-  await draft.getByRole('button', { name: 'Save the date' }).click();
-  await expect(draft.getByText('Deputy drafted this from your comments')).toHaveCount(0);
-  await expect(draft.getByText(/Expected 21 Mar/)).toBeVisible();
+  await expect(main.getByRole('group', { name: 'How sure are you?' })).toHaveCount(0);
+  await main.getByRole('button', { name: 'Use this', exact: true }).click();
+  await typeTheDay(page, '2027-03-21');
+  await main.getByRole('button', { name: 'Say 21 March', exact: true }).click();
+  await expect(main.getByText('Deputy can write it from what you wrote here')).toHaveCount(0);
+  await expect(main.getByText(/^You expect it on 21\sMarch$/)).toBeVisible();
   for (const name of names.filter((n) => n !== SDD)) {
-    const item = items.filter({ has: page.getByRole('button', { name, exact: true }) });
-    await item.getByRole('radio', { name: 'Sure' }).click();
-    await expect(item.getByRole('radio', { name: 'Sure', checked: true })).toBeVisible();
+    await later.getByRole('button', { name: new RegExp(`^${exactly(name)}$`) }).first().click();
+    const panel = page.getByRole('dialog', { name: new RegExp(`^${exactly(name)}$`) });
+    const sure = panel.getByRole('group', { name: 'How sure are you?' }).getByRole('button', { name: /^Sure / });
+    await sure.click();
+    await expect(sure).toHaveAttribute('aria-pressed', 'true');
+    await closePanel(page, panel);
   }
   expect(Date.now() - started).toBeLessThan(60_000);
 
   // Every commitment they own now carries their word, and the drafted note is in the record.
-  const data = await trpc<Commitments>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
-  const mine = data.commitments.filter((c) => !c.kept && c.owners.some((o) => o.personId === data.myPersonId));
-  expect(mine.map((c) => c.name).sort()).toEqual([...names].sort());
-  for (const c of mine) expect(c.owners.find((o) => o.personId === data.myPersonId)!.confidence).not.toBeNull();
-  const sdd = mine.find((c) => c.name === SDD)!;
+  await expect.poll(async () => (await owned()).filter((c) => c.said === null).map((c) => c.name)).toEqual([]);
+  const sdd = (await owned()).find((c) => c.name === SDD)!;
   const activity = await trpc<{ items: { kind: string; noteSource?: string | null; confidence?: string; expectedOn?: string | null }[] }>(
     page.request,
     'tasks.activity',
@@ -259,113 +270,121 @@ test('a client representative sees the commitments between their side and ours, 
   const row = page.getByRole('table', { name: 'Commitments, by cause' }).getByRole('row').filter({ hasText: DATA });
   await expect(row.getByText(`“${HELP}”`)).toBeVisible();
   await row.getByRole('button', { name: new RegExp(DATA) }).click();
-  await expect(page.getByRole('dialog', { name: DATA }).getByText(`Salma Rahman: “${HELP}”`)).toBeVisible();
+  const panel = panelOf(page, DATA);
+  await unfold(panel, 'What was said');
+  const said = panel.getByRole('list', { name: 'What was said' }).getByRole('listitem').filter({ hasText: HELP });
+  await expect(said).toHaveText(/At risk, said on 10\sMar.*Salma\sRahman/);
 });
 
-test('a percent set on a check-in is never lost unsaid: it asks for the tap, and leaving offers to save it', async ({ page }) => {
+test('how much is done is saved as it is pressed, so nothing set is lost by leaving, and saying again how sure one is keeps it', async ({ page }) => {
   const percentOf = async (name: string) => (await planTask(page, name)).percentComplete;
   const HANDBOOK = 'Write the operations handbook';
   const HYPERCARE = 'Hypercare support';
   await signInAs(page, USERS.yousef.email, null);
   const before = [await planTask(page, HANDBOOK), await planTask(page, HYPERCARE)];
   try {
-    // Yousef has said Sure on both before, so each offers "Still sure" and has a last answer to save with.
+    // Yousef has said Sure on both before, so each has a last answer that one press says again.
     const list = await trpc<Commitments>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
     for (const name of [HANDBOOK, HYPERCARE]) {
       const taskId = list.commitments.find((c) => c.name === name)!.taskId;
       await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId, personId: list.myPersonId, confidence: 'sure' }, 'mutation');
     }
     await page.goto('/run/tasks?view=mine');
-    const panel = page.getByRole('region', { name: 'How sure are you?' });
-    await panel.getByRole('button', { name: /^Later commitments/ }).click();
-    const handbook = panel.getByRole('listitem').filter({ has: page.getByRole('button', { name: HANDBOOK, exact: true }) });
-    await expect(handbook.getByText('One tap saves it.')).toBeVisible();
-    // A quick value sets it in one tap; the line under the choices and the chosen level then ask for the tap (UX-05).
-    await handbook.getByRole('button', { name: 'Set to 50%' }).click();
-    await expect(handbook.getByText(/Tap how sure you are to save 50%\.$/)).toBeVisible();
-    await expect(handbook.getByRole('radio', { name: 'Sure, tap to save 50%', checked: true })).toBeVisible();
-    await expect(handbook.getByText(/Tap to save$/)).toBeVisible();
-    // The same answer again is one tap, and it saves the percent with it.
-    await handbook.getByRole('button', { name: 'Still sure' }).click();
-    await expect(page.getByText('Saved: Sure.')).toBeVisible();
+    const later = page.locator('#mine-later');
+    await later.getByRole('button', { name: HANDBOOK, exact: true }).click();
+    let panel = panelOf(page, HANDBOOK);
+    const share = panel.getByRole('group', { name: 'How much of it is done' });
+    // The figure can be typed as well as moved by tens (UX-54), inside the same control, and either is saved at once.
+    await share.getByRole('button', { name: /done\. Press to type it$/ }).click();
+    await share.getByRole('textbox', { name: 'Done, in percent' }).fill('50');
+    await share.getByRole('textbox', { name: 'Done, in percent' }).press('Enter');
     await expect.poll(() => percentOf(HANDBOOK)).toBe(50);
-    await expect(handbook.getByText(/You said Sure on 10 Mar · One tap saves it\.$/)).toBeVisible();
+    // The same answer again is one press, and it leaves the percent as it is.
+    const sure = panel.getByRole('group', { name: 'How sure are you?' }).getByRole('button', { name: /^Sure / });
+    await expect(sure).toHaveAttribute('aria-pressed', 'true');
+    await panel.getByRole('group', { name: 'How sure are you?' }).getByRole('button', { name: /^Likely / }).click();
+    await expect(panel.getByText('Saved today')).toBeVisible();
+    await sure.click();
+    await expect(sure).toHaveAttribute('aria-pressed', 'true');
+    expect(await percentOf(HANDBOOK)).toBe(50);
+    await closePanel(page, panel);
 
-    // Moving on with a changed percent says it was not saved, and offers to save it with the last answer.
-    const hypercare = panel.getByRole('listitem').filter({ has: page.getByRole('button', { name: HYPERCARE, exact: true }) });
-    await hypercare.getByRole('button', { name: 'Raise to 10%' }).click();
-    await expect(hypercare.getByText(/Tap how sure you are to save 10%\.$/)).toBeVisible();
-    await page.getByRole('radiogroup', { name: 'Tasks' }).getByRole('radio', { name: 'All tasks' }).click();
-    await expect(page.getByText(`Not saved: 10% done on ${HYPERCARE}.`)).toBeVisible();
-    await page.getByRole('button', { name: 'Save as Sure' }).click();
+    // Leaving at once, for another view, loses nothing.
+    await later.getByRole('button', { name: HYPERCARE, exact: true }).click();
+    panel = panelOf(page, HYPERCARE);
+    await panel.getByRole('button', { name: 'More done' }).click();
+    await closePanel(page, panel);
+    await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'List' }).click();
     await expect.poll(() => percentOf(HYPERCARE)).toBe(10);
   } finally {
     for (const task of before) await restoreProgress(page, task);
   }
 });
 
-test('who waits on a team member is named with what they wait on, and every row opens it', async ({ page }) => {
+test('who waits on a team member is named with what waits, and every row opens it', async ({ page }) => {
   await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
-  const now = page.getByRole('region', { name: 'What matters now' });
-  await expect(now.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
-  await expect(now.getByRole('heading', { name: 'You’re waiting on' })).toBeVisible();
-  // Waiting on one commitment, the row names it and opens it (UX-27).
-  await now.getByRole('button', { name: `Salma Rahman Waits on ${SDD}`, exact: true }).click();
-  await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: SDD })).toHaveCount(0);
-  // Waiting on two, it opens a short list by due date, and each one opens.
-  const layla = now.getByRole('button', { name: 'Layla Haddad Waits on 2 of yours' });
-  await expect(layla).toHaveAttribute('aria-expanded', 'false');
-  await layla.click();
-  const theirs = now.getByRole('list', { name: 'Layla Haddad: what they wait on from you' });
-  await expect(theirs.getByRole('button')).toHaveCount(2);
-  await expect(theirs.getByRole('button').first()).toContainText('Migrate data and rehearse go-live');
-  await theirs.getByRole('button', { name: /^Hypercare support/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Hypercare support' })).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(mine(page, SDD)).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Who waits for it' })).toBeVisible();
+  // Each row says whose it is, also to someone who hears the page, and opens it (UX-27).
+  const waits = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: REVIEW, exact: true }) }).first();
+  await expect(waits.getByRole('img', { name: 'Salma Rahman' })).toBeVisible();
+  await waits.getByRole('button', { name: REVIEW, exact: true }).click();
+  await closePanel(page, panelOf(page, REVIEW));
+  // What each of their later pieces comes after stands under it, and opens too.
+  const later = main.locator('#mine-later');
+  await expect(later.getByRole('img', { name: 'Layla Haddad' }).first()).toBeVisible();
+  await later.getByRole('button', { name: 'Solution design accepted', exact: true }).first().click();
+  await expect(panelOf(page, 'Solution design accepted')).toBeVisible();
 });
 
-test('in the task panel the percent is set once, beside Status, and an update for someone without an account says whose it is', async ({ page }) => {
-  // Due 11 Apr, so the check-in asks how sure, not when it will land.
+test('in the task panel the percent is set in one place, and an answer for someone without an account says whose it is', async ({ page }) => {
+  // Due 11 Apr, so the question is how sure they are, not when it will land.
   const BOOKING = 'Build appointment booking';
   await signInAs(page, USERS.layla.email, null);
   const before = await planTask(page, BOOKING);
   try {
     await page.goto('/plan/schedule');
     await expect(heading(page, 'Schedule')).toBeVisible();
-    await page.getByRole('button', { name: `Open: ${BOOKING}` }).click();
-    const panel = page.getByRole('dialog', { name: BOOKING });
-    // One percent control, beside Status; the commitment's check-in asks only how sure (UX-26).
-    await expect(panel.getByRole('group', { name: 'Percent done' })).toBeVisible();
-    await expect(panel.getByRole('group', { name: 'Done so far' })).toHaveCount(0);
-    // Its number can be typed on the number keyboard too (UX-54), inside the same control.
-    await expect(panel.getByRole('textbox', { name: 'Percent done' })).toHaveCount(1);
-    await expect(panel.getByRole('group', { name: 'Percent done' }).getByRole('textbox', { name: 'Percent done' })).toBeVisible();
-    // Tariq Habib has no account: the panel says plainly the update is recorded for them, and as told to whom.
-    await expect(panel.getByText('Record an update for Tariq Habib', { exact: true })).toBeVisible();
-    await expect(panel.getByText('One tap records it for Tariq Habib.')).toBeVisible();
-    await panel.getByRole('radio', { name: 'Likely' }).click();
-    await expect(page.getByText('Saved for Tariq Habib: Likely, as told to you today.')).toBeVisible();
-    await expect(panel.getByText('Checked in 10 Mar, as told to Layla Haddad', { exact: true })).toBeVisible();
-    // A quick value is saved a moment later, as one change.
-    await panel.getByRole('button', { name: 'Set to 75%' }).click();
-    await expect.poll(async () => (await planTask(page, BOOKING)).percentComplete).toBe(75);
+    const panel = await openTask(page, BOOKING);
+    // One percent control in the whole panel; the question asks only how sure (UX-26).
+    const share = panel.getByRole('group', { name: 'How much of it is done' });
+    await expect(share).toHaveCount(1);
+    await expect(panel.getByRole('button', { name: /%/ })).toHaveCount(1);
+    await expect(share.getByRole('button', { name: /%/ })).toHaveText(/0%/);
+    // Nothing outside it says a percent, as words or as a field.
+    const said = await share.getByText(/%/).count();
+    await expect(panel.getByText(/%/)).toHaveCount(said);
+    await expect(panel.getByRole('textbox')).toHaveCount(0);
+    // Tariq Habib has no account: the panel says plainly that the answer is recorded for him, and as told to whom.
+    await panel.getByRole('button', { name: 'Record Tariq Habib’s answer' }).click();
+    const record = panelOf(page, 'Record Tariq Habib’s answer');
+    await record.getByRole('group', { name: 'How sure is Tariq Habib?' }).getByRole('button', { name: /^Likely / }).click();
+    await expect(record.getByText('Recorded today')).toBeVisible();
+    await record.getByRole('button', { name: 'Back to the task' }).click();
+    await unfold(panel, 'What was said');
+    await expect(panel.getByRole('list', { name: 'What was said' }).getByText(/^Likely, told to Layla\sHaddad on 10\sMar$/)).toBeVisible();
+    // A few presses are saved a moment later, as one change.
+    const version = (await planTask(page, BOOKING)).version;
+    for (const _ of [10, 20, 30]) await share.getByRole('button', { name: 'More done' }).click();
+    await expect.poll(async () => (await planTask(page, BOOKING)).percentComplete).toBe(30);
+    expect((await planTask(page, BOOKING)).version).toBe(version + 1);
   } finally {
     await restoreProgress(page, before);
   }
 });
 
-test('a co-manager sees their own commitments on the Overview, one tap from their check-ins', async ({ page }) => {
+test('a co-manager’s own commitments are on My tasks, with nothing asked of them today', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/today');
-  await showMore(page);
-  // Managers owe work too (UX-38).
-  const line = page.getByRole('link', { name: 'Your commitments 2 open · next Train forty client staff as trainers (18 Jul)' });
-  await expect(line).toBeVisible();
-  await line.click();
-  await expect(page).toHaveURL(/\/run\/tasks\?view=mine$/);
-  const panel = page.getByRole('region', { name: 'How sure are you?' });
-  await expect(panel.getByText('Nothing needs a word from you today.')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Later commitments (2)' })).toBeVisible();
+  await expectPage(page, 'Today');
+  // Managers owe work too (UX-38). Neither piece is theirs to act on yet, so Today asks nothing of them.
+  await expect(page.getByText('Train forty client staff as trainers')).toHaveCount(0);
+  await page.goto('/run/tasks?view=mine');
+  // Nothing of hers needs a word today, and what comes next stands under Later.
+  await expect(page.getByRole('main').getByText('Nothing is waiting for you')).toBeVisible();
+  const later = page.locator('#mine-later');
+  await expect(later.getByRole('heading', { level: 3 })).toHaveCount(2);
+  await expect(later.getByRole('button', { name: 'Train forty client staff as trainers', exact: true })).toBeVisible();
 });
 
 test('a client sees how their commitments and ours wait on one another, and never that something of ours is late', async ({ page }) => {
@@ -401,23 +420,25 @@ test('a vendor’s page shows both groups, and says so when one is empty', async
   await expect(page.getByRole('main')).not.toContainText('Integrate with the hospital information system');
 });
 
-test('a client lands on what their side owes most urgently, checks in right there, and sees both sides’ counts', async ({ page }) => {
+test('a client lands on what their side is waiting for, with what each side owes the other, and nothing of ours called late', async ({ page }) => {
   await signInAs(page, USERS.salma.email);
-  await expect(heading(page, 'Today')).toBeVisible();
-  // Their review waits for work of ours, so it is told as waiting; the next step is what they can do now.
-  await expect(page.getByText(REVIEW_WAITS)).toBeVisible();
-  await expect(page.getByText(/^Anonymised test data from the client was first agreed for \d+ \w+ 2027\./)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open Commitments' })).toBeVisible();
-  // The check-in is in place, on their own commitment: not due yet, it asks how sure they are.
-  await expect(page.getByRole('radio', { name: 'Likely' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'When will it land?' })).toHaveCount(0);
-  const sides = page.getByRole('list', { name: 'Between your side and the project team' });
-  // Each line is read as its title and its counts; the badge beside it repeats the count for the eye only.
-  await expect(sides.getByRole('link', { name: /^What your side owes \d+ open commitments?( · \d+ past (its|their) dates?)?$/ })).toBeVisible();
-  await expect(sides.getByRole('link', { name: /^What is owed to your side \d+ open commitments?( · \d+ past (its|their) dates?)?$/ })).toBeVisible();
+  await expectPage(page, 'Today');
+  const main = page.getByRole('main');
+  // Their review waits for our two late designs. That it waits is said; that ours are late, whose they are and what they are called is not.
+  await expect(heading(page, 'Your next step waits for two deliveries')).toBeVisible();
+  await expect(main.getByRole('listitem').filter({ hasText: REVIEW }).first()).toContainText('28 February, as first agreed');
+  await expect(main.getByRole('button', { name: 'Ask Layla when to expect them', exact: true })).toBeVisible();
+  // What they last said of it, with a way to change it: nothing asks them again. It is the day an earlier journey gave, where that ran.
+  const said = main.getByRole('region', { name: 'What you last said' });
+  await expect(said).toContainText(/24\sMarch, said on 10\sMarch|Sure, on 17\sFebruary/);
+  await expect(said.getByRole('button', { name: 'Change your answer' })).toBeVisible();
+  const sides = main.getByRole('region', { name: 'You owe two, Sarab Systems owes you seven' });
+  await expect(sides.getByRole('img', { name: /^Between you and Sarab Systems\./ })).toBeVisible();
+  const text = await main.innerText();
+  for (const ours of [UX, SDD, 'Dana Yassin', 'late', 'risk', 'forecast', 'pace']) expect(text, ours).not.toContain(ours);
   // Deputy does nothing for a client yet, so there is no Deputy card here.
   await expect(page.getByText('It does nothing on your behalf on this project, and it never writes to you.')).toHaveCount(0);
-  await sides.getByRole('link', { name: /^What your side owes/ }).click();
+  await sides.getByRole('link', { name: 'Open Commitments', exact: true }).click();
   await expect(heading(page, 'Commitments')).toBeVisible();
 });
 
@@ -490,11 +511,16 @@ test('the Commitments list stands in groups by cause, its words choose what is l
 
 test('people prompts reach the project manager alone, never the co-manager', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/today');
-  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await showMore(page);
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'People to talk to' })).toHaveCount(0);
-  await expect(decisions(page).getByText(/people? to talk to/)).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
+  await expect(page.getByText(/people to talk to|Prompts about people/i)).toHaveCount(0);
+  // A co-manager may hold a private review, so the way to what is theirs alone can stand there: it says nothing of people.
+  const own = page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true });
+  if (await own.isVisible()) {
+    await own.click();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Private reviews', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Prompts about people' })).toHaveCount(0);
+  }
 
   const answer = await trpc<Prompts>(page.request, 'people.prompts', { projectId: DEMO.project }, 'query');
   expect(answer).toEqual({ visible: false, prompts: [] });
@@ -504,8 +530,8 @@ test('people prompts reach the project manager alone, never the co-manager', asy
 
 test('what the project manager saw stays with them when someone else signs in on the same browser', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await showMore(page);
-  await expect(prompts(page).getByText('Only you can see these.')).toBeVisible();
+  await expectPage(page, 'Today');
+  await openPrompts(page);
   // The app keeps an offline copy of what it read; wait until the prompts are in it.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
 
@@ -519,13 +545,13 @@ test('what the project manager saw stays with them when someone else signs in on
   });
   await page.context().clearCookies();
   await signInAs(page, USERS.hana.email, '/today');
-  await showMore(page);
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrivate: boolean }).sawPrivate)).toBe(false);
 });
 
-test('when commitments do not load, the Overview says so and tries again, never that nothing is waiting', async ({ page }) => {
+test('when commitments do not load, Today says so and tries again, never that nothing is waiting', async ({ page }) => {
   // The commitments answer fails; the rest of the same batch is answered as usual.
   let failing = true;
   await page.route(
@@ -541,23 +567,19 @@ test('when commitments do not load, the Overview says so and tries again, never 
     },
   );
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await showMore(page);
-  const alerts = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  // What needs them is still said and counted. The two drawings that rest on the commitments each say that they didn’t load.
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByText(/^\d+\sthings need you$/)).toBeVisible();
+  const alerts = main.getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alerts).toHaveCount(2, { timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
-  await expect(page.getByText('Nothing is waiting for your decision.')).toHaveCount(0);
-  // One failure, one way to try again, on the Next step that could not be worked out; the disabled button says why it waits.
-  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
-  const prepareNote = page.getByText('To prepare for a meeting, the commitments need to load first. Try again above.');
-  await expect(prepareNote).toBeVisible();
+  await expect(main.getByText(/Nothing needs you|Nothing is waiting/)).toHaveCount(0);
 
+  // It is one failure, so either way of trying again brings both back.
   failing = false;
-  await page.getByRole('button', { name: 'Try again' }).click();
+  await alerts.first().getByRole('button', { name: 'Try again' }).click();
   await expect(alerts).toHaveCount(0);
-  await expect(prepareNote).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'Commitments late or at risk' }).getByRole('listitem').first()).toContainText(SDD);
-  await expect(await waitingForDecision(page, (list) => list.getByText(/people to talk to/))).toBeVisible();
+  await expect(main.getByRole('button', { name: new RegExp(`^${SDD}, Yousef Karim`) })).toBeVisible();
 });
 
 test('every brief for the meetings ahead is listed, and briefs for earlier meetings can still be opened and deleted', async ({ page }) => {
@@ -569,21 +591,18 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
   const earlier = await create('2027-03-01', 'Kick-off review');
   try {
     await page.reload();
-    await showMore(page);
-    const briefs = page.getByRole('list', { name: 'Meeting briefs' });
-    await expect(briefs.getByRole('listitem')).toHaveCount(5);
-    await expect(briefs.getByRole('link', { name: /Stand-up 15 March/ })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Earlier meetings' })).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Show 1 earlier meeting' }).click();
-    await expect(page.getByRole('button', { name: 'Hide earlier meetings', expanded: true })).toBeVisible();
-    await page.getByRole('list', { name: 'Earlier meetings' }).getByRole('link', { name: /Kick-off review/ }).click();
-    await expect(heading(page, 'Kick-off review')).toBeVisible();
-    await page.getByRole('button', { name: 'More actions for this brief' }).click();
-    await page.getByRole('menuitem', { name: 'Delete brief' }).click();
-    await page.getByRole('dialog', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief' }).click();
-    await expect(page).toHaveURL(/\/today$/);
-    await expect(page.getByRole('button', { name: /earlier meeting/ })).toHaveCount(0);
+    const meeting = await openMeeting(page);
+    const briefs = meeting.getByRole('list');
+    await expect(briefs.getByRole('listitem')).toHaveCount(6);
+    await expect(briefs.getByRole('link', { name: 'Stand-up 15 March', exact: true })).toBeVisible();
+    // Those ahead come first, the nearest of them at the top, and the one that was held is last, with its day.
+    await expect(briefs.getByRole('listitem').first()).toContainText('Stand-up 11 March');
+    await expect(briefs.getByRole('listitem').last()).toContainText('Kick-off review');
+    await expect(briefs.getByRole('listitem').last()).toContainText('1 March');
+    await briefs.getByRole('link', { name: 'Kick-off review', exact: true }).click();
+    await expectPage(page, 'Kick-off review');
+    await deleteBrief(page);
+    await expect((await openMeeting(page)).getByRole('listitem')).toHaveCount(5);
   } finally {
     // The earlier brief is deleted through the page above; if a step failed first, it is still here.
     const left = await trpc<{ id: string }[]>(page.request, 'briefs.list', { projectId: DEMO.project }, 'query');
@@ -646,16 +665,27 @@ test('on a phone, Export to Excel says that it is preparing the file, and a seco
   expect(asked).toBe(1);
 });
 
-test('a chosen chip is neutral, raised as the chosen segment is, and never the orange of the main action', async ({ page }) => {
+test('a chosen answer in the task panel is ink, and never the orange of the main action', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   await page.getByRole('button', { name: new RegExp(SDD) }).first().click();
-  const owedTo = page.getByRole('dialog', { name: SDD }).getByRole('radiogroup', { name: 'Owed to' });
-  const chips = owedTo.getByRole('radio');
+  const panel = page.getByRole('dialog', { name: SDD });
+  await unfold(panel, 'Dates');
+  await fact(panel, 'Promised to').click();
+  const owedTo = panel.getByRole('radiogroup', { name: 'Promised to' });
   await expect(owedTo.getByRole('radio', { checked: true })).toHaveCount(1);
-  const looks = await chips.evaluateAll((els) => els.map((el) => ({ chosen: el.getAttribute('aria-checked') === 'true', fill: getComputedStyle(el).backgroundColor })));
-  // White, the chosen segment's fill in the light appearance; the others sit on the grey fill.
-  expect(looks.filter((l) => l.chosen).map((l) => l.fill)).toEqual(['rgb(255, 255, 255)']);
-  for (const look of looks) expect(look.fill).not.toBe('rgb(255, 95, 26)');
+  // Everything each choice is drawn with: its grounds, its words and its lines.
+  const looks = await owedTo.getByRole('radio').evaluateAll((els) =>
+    els.map((el) => ({
+      chosen: el.getAttribute('aria-checked') === 'true',
+      drawn: [el, ...el.querySelectorAll('*')].flatMap((part) => {
+        const { backgroundColor, color, borderTopColor, boxShadow } = getComputedStyle(part);
+        return [backgroundColor, color, borderTopColor, boxShadow];
+      }),
+    })),
+  );
+  expect(looks.length).toBeGreaterThan(1);
+  expect(looks.find((l) => l.chosen)!.drawn).toContain('rgb(29, 29, 31)');
+  for (const look of looks) expect(look.drawn.join(' ')).not.toContain('255, 95, 26');
 });
 
 test('a meeting brief prints and copies as text with Deputy’s coaching line, and without people prompts', async ({ page }) => {
@@ -668,18 +698,16 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
   });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await signInAs(page, USERS.layla.email, '/today');
-  await showMore(page);
-  await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
-  const create = page.getByRole('dialog', { name: 'Prepare for a meeting' });
-  await create.getByRole('textbox', { name: 'Day of the meeting' }).fill('2027-03-15');
-  await create.getByRole('button', { name: 'Prepare the brief' }).click();
+  const create = await openMeeting(page);
+  await create.getByRole('textbox', { name: 'The day' }).fill('15 March 2027');
+  await create.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   const briefId = page.url().split('/').pop()!;
   try {
-    await expect(page.getByRole('region', { name: 'The one difficult topic' }).getByText('A way to open it')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('main').getByText('A way to open it')).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole('button', { name: 'Copy as text' }).click();
-    await expect(page.getByText('The brief is copied as text.')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text.startsWith('Meeting with Qamar Health Cluster\nMeeting brief · 15 Mar 2027\n')).toBe(true);
     expect(text).toContain(`The one difficult topic\n${REVIEW}\nWhy it is hard: `);
@@ -689,7 +717,7 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
     expect(text).not.toContain('Only you can see these');
     expect(text).not.toContain('lowered to');
 
-    await page.getByRole('button', { name: 'Print or save as PDF' }).click();
+    await page.getByRole('button', { name: 'Print', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as Window & { printed?: number }).printed ?? 0)).toBe(1);
     const printed = page.frameLocator('#almodeer-print');
     await expect(printed.locator('html')).toHaveAttribute('dir', 'ltr');

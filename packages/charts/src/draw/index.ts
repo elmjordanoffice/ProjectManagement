@@ -7,3 +7,4 @@ export * from './work';
 export * from './projects';
 export * from './web';
 export * from './waiting';
+export * from './bench';

@@ -1,0 +1,43 @@
+/**
+ * What the brief for a call says beside its questions (docs/ui/house-style.md sections 7 and 20), filled by code from
+ * messages/callDayEn.ts and callDayAr.ts: what each side owes the other, and, for the manager alone, what the client may
+ * raise. A company is named as Today names it: an Arabic page says «العميل» for a client whose name is in Latin letters.
+ */
+import { ARABIC, secondCount } from './counts';
+import { dayWords } from './dayWords';
+import { interpolate, pluralise, type Locale, type Plural } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { isolateName } from './names';
+
+export function callDayWords(locale: Locale, today: string) {
+  const w = (locale === 'ar' ? ar : en).callDay;
+  const { date, party } = dayWords(locale, today);
+  const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
+  return {
+    ...w,
+    toAnswerOf: (n: number) => plural(w.toAnswer, n),
+    writeBackOf: (n: number) => plural(w.writeBack, n, { count: locale === 'en' ? secondCount(locale, n) : ARABIC.feminine[n] ? `ال${ARABIC.feminine[n]}` : String(n) }),
+    weOweOf: (name: string) => interpolate(w.weOwe, { party: party(name, true) }),
+    theyOweOf: (name: string) => interpolate(w.theyOwe, { party: party(name, true) }),
+    allOf: (n: number, last: string) => interpolate(w.all, { count: String(n), date: date(last) }),
+    neededOn: (on: string) => interpolate(w.neededBy, { date: date(on) }),
+    /** A day, or the two the contract holds. */
+    dayOf: (on: string, or: string | null) => (or ? interpolate(w.or, { date: date(on), other: date(or) }) : date(on)),
+    answered: (answer: string) => interpolate(w.answer, { answer }),
+    namedOf: (name: string) => interpolate(w.alone.named, { name: isolateName(locale, name) }),
+    /** The client's own review, to be read out: its days, and what they rest on. */
+    aloudOf: ({ days, from, to, after }: { days: number; from: string; to: string; after: number }) =>
+      plural(w.alone.aloud, days, {
+        count: locale === 'en' ? secondCount(locale, days) : String(days),
+        from: date(from),
+        to: date(to),
+        // English has no form of its own for two, so "both" is asked for by name.
+        when: after === 0 ? '' : locale === 'en' && after === 2 ? w.alone.after.two! : plural(w.alone.after, after, { count: locale === 'en' ? secondCount(locale, after) : String(after) }),
+      }),
+    decideOf: (by: string | null) => (by ? interpolate(w.alone.decide, { date: date(by) }) : w.alone.undated),
+    bringsOf: (on: string) => interpolate(w.alone.brings, { date: date(on) }),
+  };
+}
+
+export type CallDayWords = ReturnType<typeof callDayWords>;

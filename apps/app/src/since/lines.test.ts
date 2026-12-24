@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ISOLATE_END, ISOLATE_START } from '@almodeer/i18n';
-import { WAITING_ID } from '../overview/answers';
 import { lineWords, movedLine, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
 
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
@@ -24,7 +23,7 @@ describe('where a line opens', () => {
     expect(sinceOpen({ budget: true }, 'manager')).toEqual({ href: '/plan/budget' });
     expect(sinceOpen({ budget: true }, 'sponsor')).toEqual({ href: '/sponsor' });
     expect(sinceOpen({ schedule: true }, 'sponsor')).toEqual({ href: '/plan/schedule' });
-    expect(sinceOpen({ deliveries: true }, 'client_rep')).toEqual({ seek: WAITING_ID });
+    expect(sinceOpen({ deliveries: true }, 'client_rep')).toEqual({ href: '/today' });
     expect(sinceOpen({ benefit: 'b1' }, 'sponsor')).toEqual({ href: '/plan/scope/benefits/b1' });
     expect(sinceOpen({ pack: 'p1' }, 'sponsor')).toEqual({ href: '/report/stages/closure/p1' });
   });

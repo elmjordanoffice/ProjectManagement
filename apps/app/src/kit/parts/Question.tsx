@@ -13,7 +13,7 @@ import { useTell } from './tell';
  * stands on. An answered one stays where it is until the page is left, with only the answer in ink, so nothing moves
  * under someone who is on the phone. "Not yet" is recorded and answers nothing: it keeps its ink.
  */
-export function Question({ id, title, size = 'name', source, proof, answers, note, state, recorded }: QuestionProps) {
+export function Question({ id, title, size = 'name', level = size === 'title' ? 2 : 3, source, proof, answers, note, state, recorded }: QuestionProps) {
   const { locale } = useLook();
   const tell = useTell();
   const answered = state === 'answered';
@@ -27,7 +27,7 @@ export function Question({ id, title, size = 'name', source, proof, answers, not
   return (
     <View id={id} role="group" aria-label={title} style={{ alignSelf: 'stretch' }}>
       <Quiet on={answered}>
-        <Words as={size} heading={size === 'title' ? 2 : 3} landing>
+        <Words as={size} heading={level} landing>
           {title}
           {source ? ' ' : null}
           {source ? <SourceLink source={source} /> : null}

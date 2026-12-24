@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, heading, openFromSidebar, setLanguage, signInAs } from './helpers';
+import { DEMO, USERS, ensureReading, heading, openFromSidebar, setLanguage, signInAs, twoLateLead } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -16,9 +16,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
   await page.goto('/today');
-  // Reading the documents is setup work, which the Overview's next step ranks after the delivery:
-  // the two late pieces that hold up the most work come before it (UX-10). The reading starts from Documents.
-  await expect(page.getByTestId('next-step')).toHaveText(/^Two pieces are late: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)\./);
+  // Reading the documents is setup work, which Today ranks after the delivery: the two late pieces
+  // that hold up the most work lead the page (UX-10). The reading starts from Documents.
+  await twoLateLead(page);
   await openFromSidebar(page, 'Plan', 'Documents');
   await expect(heading(page, 'Documents')).toBeVisible();
   // Documents opens on the archive's Files (step 3h-a); the reading is its Contract reading.
@@ -81,9 +81,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(page.getByText('Read the documents again to use your answers.')).toBeVisible();
   await expect(page.getByText(/Answered on/)).toBeVisible();
 
-  // The overview now lists the facts still waiting for a decision.
+  // Today now holds the facts still waiting to be checked.
   await page.goto('/today');
-  await expect(page.getByRole('list', { name: 'Waiting for your decision' }).getByText('30 facts to review', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('region', { name: '30 facts to check in the contract' })).toBeVisible();
 
   // Each document is one compact row of the list, one tap deeper than the thumbnails: its pages and
   // passages, the facts confirmed from it, and when it was read (UX-65).

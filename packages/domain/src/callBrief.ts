@@ -142,8 +142,8 @@ export interface CallTopics {
   reviews: CallReview[];
   /** Decisions the sponsor has been asked for that name the client. */
   decisions: { decisionId: string; question: string; decideBy: string | null }[];
-  /** The key date: in the contract, if the rest goes to plan, and at the pace so far. */
-  keyDate: { name: string | null; contract: string | null; source: string | null; dates: TwoDates } | null;
+  /** The key date: in the contract, if the rest goes to plan, and at the pace so far. `delivered` is there once what it dates was delivered and waits to be accepted: it is said in place of the forecast. */
+  keyDate: { name: string | null; contract: string | null; source: string | null; dates: TwoDates; delivered?: Delivered } | null;
   /** The kept changes that bring it back to the contract's date if the rest goes to plan. */
   bringsBack: { scenarioId: string; name: string; dates: TwoDates }[];
 }
@@ -184,7 +184,7 @@ export function callTopics(input: TopicsInput): CallTopics {
     decisions: name === '' ? [] : input.sponsorAsks.filter((d) => words(d.question).includes(name)),
     keyDate: input.keyDate,
     bringsBack:
-      contract === null || !input.keyDate || input.keyDate.dates.earliest <= contract
+      contract === null || !input.keyDate || input.keyDate.delivered || input.keyDate.dates.earliest <= contract
         ? []
         : input.kept.filter((k) => k.dates.earliest <= contract).sort((a, b) => a.dates.earliest.localeCompare(b.dates.earliest)).map((k) => ({ scenarioId: k.id, name: k.name, dates: k.dates })),
   };

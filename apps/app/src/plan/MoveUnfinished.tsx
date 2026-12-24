@@ -14,15 +14,14 @@ import { interpolate, pluralise } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
-import { local } from '../lib/local';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Notice } from '../plans/Bits';
-import { Button, Card, Divider, ErrorState, Sheet, Skeleton, Tag, Text, useToast } from '../ui';
+import { Button, Divider, ErrorState, Sheet, Skeleton, Tag, Text, useToast } from '../ui';
 import { sprintLabel } from '../sprints/words';
 import { usePlanActions } from './actions';
-import { day, weekStart } from './format';
+import { day } from './format';
 
 type Preview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 
@@ -31,8 +30,6 @@ function usePreview(enabled: boolean) {
   const { project } = useSession();
   return useQuery(trpc.plan.moveUnfinishedPreview.queryOptions({ projectId: project?.id ?? '' }, { enabled: enabled && !!project }));
 }
-
-const dismissKey = (projectId: string) => `moveUnfinished.${projectId}`;
 
 /** A running sprint past its last day is closed first: the move leaves items in sprints where their sprint is (section 17.1). */
 function closeFirstLines(t: ReturnType<typeof useTheme>, preview: Preview): string[] {
@@ -190,56 +187,5 @@ export function MoveUnfinishedSheet({ open, onClose }: { open: boolean; onClose:
         </View>
       ) : null}
     </Sheet>
-  );
-}
-
-/**
- * The Overview's weekly prompt for the project manager and co-manager, while unfinished work sits
- * before today. It says what the plan assumes and what moving the work would do to the key date.
- */
-export function MoveUnfinishedPrompt({ projectId, today }: { projectId: string; today: string }) {
-  const t = useTheme();
-  const phone = t.layout === 'phone';
-  const [dismissed, setDismissed] = useState(() => local.get(dismissKey(projectId)) === weekStart(today));
-  const [open, setOpen] = useState(false);
-  const data = usePreview(!dismissed).data;
-  return (
-    <>
-      {!dismissed && data && data.updates.length > 0 ? (
-        <View testID="move-unfinished-prompt">
-          <Card>
-            <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', gap: space[3] }}>
-              <View style={{ flex: phone ? undefined : 1, gap: space[1] }}>
-                <Text variant="body" weight="500">
-                  {pluralise(t.locale, t.m.plan.movePrompt, data.plannedBeforeToday)}
-                </Text>
-                {data.keyDate ? (
-                  <Text variant="footnote" tone={data.keyDate.after > data.keyDate.deadline ? 'danger' : 'muted'}>
-                    {interpolate(t.m.plan.movePromptKey, { name: data.keyDate.name, date: day(t.locale, data.keyDate.after) })}
-                  </Text>
-                ) : null}
-                {closeFirstLines(t, data).map((line) => (
-                  <Text key={line} variant="footnote" weight="500">
-                    {line}
-                  </Text>
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                <Button
-                  label={t.m.plan.moveNotThisWeek}
-                  variant="quiet"
-                  onPress={() => {
-                    local.set(dismissKey(projectId), weekStart(today));
-                    setDismissed(true);
-                  }}
-                />
-                <Button label={t.m.plan.moveReview} onPress={() => setOpen(true)} />
-              </View>
-            </View>
-          </Card>
-        </View>
-      ) : null}
-      <MoveUnfinishedSheet open={open} onClose={() => setOpen(false)} />
-    </>
   );
 }

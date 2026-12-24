@@ -12,6 +12,7 @@ export * from './commitments';
 export * from './commitmentViews';
 export * from './deadlines';
 export * from './trouble';
+export * from './taskProgress';
 export * from './meetingBrief';
 export * from './peopleSignals';
 export * from './notHeard';

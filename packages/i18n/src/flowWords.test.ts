@@ -166,7 +166,7 @@ describe('the forecast in continuous flow (section 14.4)', () => {
 
   it('names a retrospective of continuous flow and offers it four weeks on', () => {
     expect(both((l) => flowRetrospectiveName(l, 2))).toEqual(['Retrospective 2', 'وقفة التحسين 2']);
-    expect(both((l) => flowRetrospectiveDueText(l, '2027-03-01'))).toEqual(['Four weeks have passed since 1 March 2027: hold a retrospective.', 'مضت أربعة أسابيع منذ 1 مارس 2027: حان وقت وقفة التحسين.']);
+    expect(both((l) => flowRetrospectiveDueText(l, '2027-03-01'))).toEqual(['Four weeks have passed since 1 March 2027.', 'مضت أربعة أسابيع منذ 1 مارس 2027.']);
   });
 });
 

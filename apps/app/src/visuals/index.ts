@@ -11,7 +11,6 @@ export { RiskMap, type MapRisk, type ScaleWords } from './RiskMap';
 export { ThumbnailGrid, type Thumbnail } from './ThumbnailGrid';
 export { TimeBlocks, type TimeItem } from './TimeBlocks';
 export { TodayRing } from './TodayRing';
-export { WorkBar } from './WorkBar';
 export { BenefitLinks, type BenefitNode, type DeliverableNode } from './BenefitLinks';
 export { DateDots, type DateDot } from './DateDots';
 export { Lanes, type Lane, type LaneMark } from './Lanes';

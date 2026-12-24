@@ -7,13 +7,16 @@ import { ScrollView, View, type ViewStyle } from 'react-native';
 import { usePathname } from 'expo-router';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
-import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop } from '../kit';
+import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
-import { BarActionsContext, PageSkeleton, PageTitleContext, isWeb, useDocumentTitle, web, type BarAction } from '../ui';
-import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK } from './nav';
+import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, web, type BarAction } from '../ui';
+import { stayHere, useComing } from './ahead';
+import { Coming } from './Coming';
+import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
+import { usePagePlace } from './usePlaces';
 
 /** The one column every list and working page sits in on a wide screen (UX-61). */
 const PAGE_WIDTH = 1320;
@@ -37,8 +40,9 @@ function useTitle(name: string | null): void {
   const section = sectionFor(pathname);
   const home = spaceHomeOf(pathname);
   const organisation = inOrganisation(pathname);
-  // The person's own settings, the organisation's pages, Knowledge and a new project belong to no open project.
-  const outside = pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === '/projects/new';
+  const all = useAllProjectsShown();
+  // All of the person's projects, their own settings, the organisation's pages, Knowledge and a new project belong to no open project.
+  const outside = all || pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === '/projects/new';
   const place = section
     ? PAGES[section].label(m)
     : home
@@ -56,23 +60,7 @@ function useTitle(name: string | null): void {
                 : undefined;
   // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one.
   const inside = section !== null && pathname !== PAGES[section].href;
-  useDocumentTitle(inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);
-}
-
-/** A page that is opened starts at its top, and takes the keyboard where what was pressed is gone with the page before it. */
-function useFreshPage(scroller: RefObject<ComponentRef<typeof ScrollView> | null>): void {
-  const pathname = usePathname();
-  const was = useRef(pathname);
-  useEffect(() => {
-    if (was.current === pathname) return;
-    was.current = pathname;
-    scroller.current?.scrollTo({ y: 0, animated: false });
-    if (!isWeb) return;
-    const later = requestAnimationFrame(() => {
-      if (document.activeElement === document.body) document.getElementById('main')?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(later);
-  }, [pathname, scroller]);
+  useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);
 }
 
 export function PageHost({ scroller, beside, children }: {
@@ -84,8 +72,9 @@ export function PageHost({ scroller, beside, children }: {
 }) {
   const { appearance, columns, layout, window } = useLook();
   const tabBar = useTabBarTop();
-  const { projectsLoading } = useSession();
+  const { project, projectsLoading } = useSession();
   const pathname = usePathname();
+  const coming = useComing(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -102,7 +91,7 @@ export function PageHost({ scroller, beside, children }: {
     [],
   );
   useTitle(told?.name ?? name);
-  useFreshPage(scroller);
+  usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
   useEffect(() => {
     if (!told && !scroller.current) scroller.current = host.current;
@@ -113,6 +102,7 @@ export function PageHost({ scroller, beside, children }: {
   // A page of the old look starts clear of a phone's bar here, and of its own buttons where it has them; both stand over it once it scrolls.
   const head = useClearOfHead(!told);
   const kept = useKeptClear();
+  const under = useUnderBar();
   // The plan fills the window and scrolls inside its own grid and timeline.
   const fills = !phone && pathname === PAGE_HREF.schedule;
   const whole: ViewStyle = { flex: 1, minHeight: 0 };
@@ -123,8 +113,9 @@ export function PageHost({ scroller, beside, children }: {
     // The last row of a phone's page scrolls clear of its tab bar.
     paddingBottom: phone ? tabBar + space[8] : fills ? space[3] : space[16],
   };
+  const ground = told || appearance === 'dark' ? 'paper' : 'quiet';
   return (
-    <Ground of={told || appearance === 'dark' ? 'paper' : 'quiet'} style={whole}>
+    <Ground of={ground} style={whole}>
       <PageActions actions={buttons} top={head} />
       <ScrollView
         ref={host}
@@ -148,6 +139,7 @@ export function PageHost({ scroller, beside, children }: {
           </UnderTheBar>
         </View>
       </ScrollView>
+      {coming && !projectsLoading ? <Coming over={host} of={ground} room={{ ...room, paddingTop: phone ? under + space[2] : space[8] }} onBack={coming === 'press' ? stayHere : null} /> : null}
     </Ground>
   );
 }

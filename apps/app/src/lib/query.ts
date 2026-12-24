@@ -6,6 +6,7 @@ import superjson from 'superjson';
 import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
+import { cacheOwner, setCacheOwner, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
 import { httpStatus, setRequestOrg } from './trpc';
@@ -58,12 +59,25 @@ export const queryClient: QueryClient = new QueryClient({
  */
 let answersOrg: string | null = null;
 
-/** The offline copy, with the organisation its answers belong to written beside them. */
-type KeptCopy = PersistedClient & { org: string | null };
+/** The account whose answers this tab holds: known once the server has confirmed who is signed in, and null again after signing out. */
+let holder: string | null = null;
+/** Every tab writes the one copy, so each looks, at the moment it writes, whether the device still keeps this account's pages. */
+const mayKeep = () => holder !== null && cacheOwner() === holder;
+
+/** The offline copy, with the account and the organisation its answers belong to written beside them. */
+type KeptCopy = PersistedClient & { org: string | null; user: string | null };
 
 const storage = kv.available
   ? createAsyncStoragePersister({
-      storage: kv,
+      storage: {
+        ...kv,
+        setItem: async (key: string, value: string) => {
+          if (!mayKeep()) return;
+          await kv.setItem(key, value);
+          // Somebody signed out in another tab while it was being written: it goes again.
+          if (!mayKeep()) await kv.removeItem(key);
+        },
+      },
       key: 'almodeer.cache',
       serialize: (data) => superjson.stringify(data),
       deserialize: (text) => superjson.parse(text),
@@ -76,25 +90,33 @@ const storage = kv.available
  * they opened stay readable without a connection. Cleared on sign-out and when someone else signs in.
  * Every tab writes the same copy, so it names the organisation of the answers in it, taken when
  * they are (a write comes up to a second later). Reading it back tells the tab whose answers it
- * starts with.
+ * starts with. It names their account too: one that isn't the account this device keeps pages for is thrown away unread.
  */
 export const persister: Persister | null = storage && {
   persistClient: (client) => {
-    const kept: KeptCopy = { ...client, org: answersOrg };
+    const kept: KeptCopy = { ...client, org: answersOrg, user: holder };
     return storage.persistClient(kept);
   },
   restoreClient: async () => {
     const kept = (await storage.restoreClient()) as KeptCopy | undefined;
-    answersOrg = kept?.org ?? null;
+    if (!kept) return undefined;
+    if (!kept.user || kept.user !== cacheOwner()) {
+      await storage.removeClient();
+      return undefined;
+    }
+    answersOrg = kept.org;
     return kept;
   },
   removeClient: () => storage.removeClient(),
 };
 
-/** Only project answers are kept for offline reading; sign-in state and server settings are always asked afresh. */
+/** Sign-in state and server settings are always asked afresh, and the private review is one person's own: the device never keeps it. */
+const NEVER_KEPT: ReadonlySet<unknown> = new Set(['session', 'serverConfig', 'privateReview']);
+
+/** Only project answers are kept for offline reading. A question to the server names its router first in its key. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
-  return query.state.status === 'success' && root !== 'session' && root !== 'serverConfig';
+  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root);
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -111,13 +133,42 @@ export function refreshKept(): void {
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
 export const CACHE_VERSION = 'phase3-ux-1';
 
-export async function clearLocalData(): Promise<void> {
-  queryClient.clear();
+const leaving = new Set<() => void>();
+
+/** Told when this tab has forgotten the person whose pages it showed: they signed out, here or in another tab, or somebody else signed in there. */
+export function onLeft(leave: () => void): () => void {
+  leaving.add(leave);
+  return () => void leaving.delete(leave);
+}
+
+/** Forgets what this tab holds in memory, and says whether it held anybody's pages. What the device keeps is not touched. */
+function forgetHere(): boolean {
+  const held = holder !== null;
+  holder = null;
   answersOrg = null;
+  queryClient.clear();
+  return held;
+}
+const leaveNow = () => leaving.forEach((leave) => leave());
+
+watchOwner(() => {
+  if (holder === null || mayKeep()) return;
+  forgetHere();
+  leaveNow();
+});
+
+/** Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them has then been told. */
+export async function clearLocalData(): Promise<boolean> {
+  // First, so that no tab writes the copy again from here on.
+  setCacheOwner(null);
+  const held = forgetHere();
   // Filters, saved views and recent palette items say what the person looked at, and so does Today's scope.
   forgetKept();
   local.forget('todayScope:');
   if (persister) await persister.removeClient();
+  // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
+  if (held) leaveNow();
+  return held;
 }
 
 const isAccount = (q: Query) => JSON.stringify(q.queryKey[0]) === JSON.stringify(['me', 'get']);
@@ -136,11 +187,6 @@ export function actIn(orgId: string): void {
   answersOrg = orgId;
 }
 
-/** Whose answers this device is keeping, or null before anyone has signed in on it. */
-export function cacheOwner(): string | null {
-  return local.get('cacheOwner');
-}
-
 /**
  * Answers kept on this device belong to the account that fetched them. When a different account
  * is now signed in (a sign-in link opened on a shared computer, say), everything but the account
@@ -153,7 +199,8 @@ export async function keepFor(userId: string): Promise<void> {
     answersOrg = null;
     if (persister) await persister.removeClient();
   }
-  local.set('cacheOwner', userId);
+  holder = userId;
+  setCacheOwner(userId);
 }
 
 export function useOnline(): boolean {

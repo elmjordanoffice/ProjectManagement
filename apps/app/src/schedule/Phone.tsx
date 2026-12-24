@@ -1,0 +1,417 @@
+import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
+import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import { Diamond, Face } from '../drawings/marks';
+import { useLook } from '../kit/look';
+import { Act } from '../kit/parts';
+import { Target } from '../kit/Target';
+import { Words } from '../kit/Words';
+import { dayNumber, isoOf } from '../plan/scale';
+import { sprintHref } from '../plan/sprintRows';
+import { rowState } from '../plan/todayState';
+import { sprintLabel } from '../sprints/words';
+import { initialsOf } from '../ui';
+import { Icon } from '../ui/Icon';
+import { CaretDownIcon, CaretRightIcon, DotsThreeIcon } from '../ui/icons';
+import { domProps, web } from '../ui/web';
+import { mark } from './mark';
+import type { Lane } from './SprintLane';
+import { nameIn, Parts, runs, useFaces, type Faces } from './type';
+import { RingMark } from './TimelineRow';
+import { byDate, daysOf, endedOn, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
+
+interface PhoneProps {
+  rows: readonly ScheduleRow[];
+  today: string;
+  reading: GanttReading;
+  w: ScheduleWords;
+  onOpen: (id: string) => void;
+  /** The rows chosen, while several are being chosen: a press then chooses a row, and opens it at other times. */
+  picks: ReadonlySet<string> | null;
+  onChoose: (id: string, how: 'toggle') => void;
+  /** On a project that runs sprints, a row's kind, its sprint and its size. */
+  detailOf: ((row: ScheduleRow) => string | null) | null;
+}
+
+const DOT: SayPart = { words: ' · ', tone: 'mute' };
+const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
+const ink = (words: string, weight?: '500' | '600'): SayPart => ({ words, tone: 'ink', ...(weight ? { weight } : {}) });
+const bad = (words: string): SayPart => ({ words, tone: 'lateInk', weight: '600' });
+
+/** The line of a row that says its kind, its sprint and its size, where it has one. */
+const lineOf = (detail: string | null | undefined): SayPart[][] => (detail ? [[quiet(detail)]] : []);
+
+const dueOf = (row: ScheduleRow, w: ScheduleWords): string | null => {
+  const dates = owes(row.task);
+  return dates.length ? w.dueDays(dates) : null;
+};
+
+/* ---------------------------------------------------------------- by date */
+
+/** What a row of the list says under its name: the day it ends, how that stands against its date, and whose it is. */
+/** What a row says under its name, a line for each: what it waits for is long enough that who has it takes a line alone. */
+function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, w }: Pick<PhoneProps, 'reading' | 'today' | 'w'>): SayPart[][] {
+  const { task } = row;
+  // A name stays whole on its line.
+  const who = quiet(row.owners.length ? w.names(row.owners, row.owners.length > 1).replaceAll(' ', row.owners.length > 1 ? ' ' : '\u00A0') : w.phone.nobody);
+  const due = dueOf(row, w);
+  const waits = row.waits.length > 0;
+  if (section === 'done') return [[who]];
+  if (task.delivered) return [[ink(w.delivered(task.delivered, row.party))]];
+  if (section === 'late') return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
+  if (section === 'waiting') return [[ink(w.because(row.waits, true)), ...(due ? [ink(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])], [who]];
+  if (section === 'progress') return [[...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
+  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  if (task.milestone) {
+    if (past) return [[bad(past), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];
+    return [[due ? quiet(w.fill(w.dueStart, { date: due })) : who]];
+  }
+  const end = ink(w.fill(w.to, { date: w.day(daysOf(row, reading)[1]) }));
+  if (past || due) return [[end, ink(w.comma), past ? bad(past) : ink(w.fill(w.due, { date: due! }))], [who]];
+  return [[end, DOT, who]];
+}
+
+/** Room for a ring before a row while several are being chosen. */
+const PICK = 32;
+
+/** A row's whole width is pressed: it opens, or is chosen while several are being chosen. */
+function Press({ row, picked, w, onOpen, onChoose, ...rest }: { row: ScheduleRow; picked: boolean | null; w: ScheduleWords; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] } & Pick<ComponentProps<typeof Target>, 'style' | 'children'>) {
+  const { id, name } = row.task;
+  return picked === null ? <Target to={{ onPress: () => onOpen(id) }} {...mark({ row: id })} ring="inside" {...rest} /> : <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} aria-label={w.named(w.choose, name)} {...mark({ row: id })} ring="inside" {...rest} />;
+}
+
+const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+  const { c, scale, locale } = useLook();
+  const { task } = row;
+  const column = (locale === 'ar' ? 68 : 52) * scale;
+  const [owner] = row.owners;
+  const name = nameIn(faces, task.name, 'note', '600', wide - (big ? 0 : column + 12) - 44 - (picked === null ? 0 : PICK), 2);
+  const line = (locale === 'ar' ? 24 : 21) * scale;
+  return (
+    <View role="listitem" style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }, web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 84px' })]}>
+      <Press row={row} picked={picked} w={w} onOpen={onOpen} onChoose={onChoose} style={({ hovered }) => ({ flexDirection: big ? 'column' : 'row', gap: big ? 2 : 12, paddingVertical: 11, minHeight: 60, backgroundColor: picked ? c.fill : hovered ? c.hover : undefined })}>
+        {picked === null ? null : (
+          <View style={{ width: PICK - 12, height: line, justifyContent: 'center' }}>
+            <RingMark on={picked} />
+          </View>
+        )}
+        <View style={big ? { flexDirection: 'row', alignItems: 'center', gap: 10 } : { width: column }}>
+          <Text style={{ ...faces.of('note', '600', locale), lineHeight: line, color: late ? c.lateInk : c.ink, fontVariant: ['tabular-nums'] }}>{runs(faces, w.day(on), 'note', '600')}</Text>
+          {task.milestone ? (
+            <View style={{ marginTop: big ? 0 : 3 }}>
+              <Diamond state={day === 'late' ? 'forecast' : day} {...(day === 'late' ? { tone: 'late' as const } : {})} />
+            </View>
+          ) : (
+            <Text style={{ ...faces.of('small', '400', locale), color: c.mute }}>{what === 'delivered' ? null : runs(faces, w.phone[what], 'small', '400')}</Text>
+          )}
+        </View>
+        <View style={{ flex: big ? undefined : 1, minWidth: 0 }}>
+          <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '600', name.script), lineHeight: line, color: c.ink, textAlign: faces.dir === 'rtl' ? 'right' : 'left' }}>
+            {name.shown}
+          </Text>
+          {note.map((line, i) => (
+            <Parts key={i} of={line} faces={faces} />
+          ))}
+        </View>
+        {big ? null : <View style={{ width: 32 }}>{owner ? <Face initials={initialsOf(owner)} side={row.sides[0]} size="small" /> : <Face size="small" />}</View>}
+      </Press>
+    </View>
+  );
+});
+
+/** What comes first, first: the day of each thing, then its name, then what a person must know of it. */
+export function ByDate(p: PhoneProps) {
+  const { rows, reading, today, w } = p;
+  const faces = useFaces();
+  const { scale } = useLook();
+  const [wide, setWide] = useState(0);
+  const [doneOpen, setDoneOpen] = useState(false);
+  const sections = useMemo(() => byDate(rows, reading, today), [rows, reading, today]);
+  const title = (section: DateSection) => {
+    if (section.month) return section.month.slice(0, 4) === today.slice(0, 4) ? w.month(section.month, true) : `${w.month(section.month, true)} ${section.month.slice(0, 4)}`;
+    return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
+  };
+  return (
+    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+      {wide
+        ? sections.map((section, i) => {
+            const past = section.id === 'done';
+            return (
+              <View key={section.id} style={{ marginTop: i ? 24 : 20 }}>
+                {past ? (
+                  <Act onPress={() => setDoneOpen(!doneOpen)} opens={{ id: 'schedule-done', open: doneOpen }}>
+                    {w.count(w.phone.doneCount, section.rows.length)}
+                  </Act>
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                    <Words as="name" heading={2}>
+                      {title(section)}
+                    </Words>
+                    {section.month ? null : (
+                      <Words as="note" tone={section.id === 'late' ? 'lateInk' : 'mute'} figures>
+                        {String(section.rows.length)}
+                      </Words>
+                    )}
+                  </View>
+                )}
+                {past && !doneOpen ? null : (
+                  <View role="list" id={past ? 'schedule-done' : undefined}>
+                    {section.rows.map(({ row, on, what }, n) => {
+                      const over = reading === 'today' && !!pastFromToday(row, w);
+                      return (
+                        <DayRow
+                          key={row.task.id}
+                          row={row}
+                          picked={p.picks ? p.picks.has(row.task.id) : null}
+                          on={on}
+                          what={what}
+                          note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
+                          first={n === 0}
+                          late={section.id === 'late'}
+                          day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                          wide={wide}
+                          w={w}
+                          faces={faces}
+                          big={scale >= 1.4}
+                          onOpen={p.onOpen}
+                          onChoose={p.onChoose}
+                        />
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            );
+          })
+        : null}
+    </View>
+  );
+}
+
+/* ---------------------------------------------------------------- by phase */
+
+const LANE = 18;
+
+function Strokes({ of, width, height }: { of: readonly Shape[]; width: number; height: number }) {
+  const { c, rtl } = useLook();
+  return (
+    <View aria-hidden pointerEvents="none" style={{ width, height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        {of.map(({ d, fill, line, width: thick, dash, round }, i) => (
+          <Path key={i} d={d} fill={fill ? (fill === 'ground' ? c.paper : c[fill]) : 'none'} stroke={line ? c[line] : undefined} strokeWidth={line ? thick : undefined} strokeDasharray={dash} strokeLinecap={round ? 'round' : 'butt'} strokeLinejoin="round" />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+const upright = (x: number, height: number, line: 'ink' | 'today', width: number, from = 0): Shape => ({ d: `M${x} ${from}V${height}`, line, width });
+
+/** The day a lane ends, at its end; and what must be known about it under its name. */
+function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'reading' | 'today' | 'w'>): { end: string | null; under: SayPart[] } {
+  const { task } = row;
+  const to = daysOf(row, reading)[1];
+  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  const due = dueOf(row, w);
+  if (endedOn(task)) return { end: w.day(to), under: [] };
+  if (task.delivered) return { end: null, under: [ink(w.delivered(task.delivered, row.party))] };
+  if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past)] };
+  if (task.late && reading === 'plan') return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
+  if (due) return { end: null, under: [ink(w.day(to)), quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] };
+  return { end: w.day(to), under: [] };
+}
+
+const LaneRow = memo(function LaneRow({ row, detail, picked, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+  const { c, locale } = useLook();
+  const { end, under } = laneSays(row, { reading, today, w });
+  const marks = ganttMarks(row.work, scale, LANE / 2, { reading, today: dayNumber(today), reach: 8 });
+  const lines = [...(contract === null ? [] : [upright(scale.at(contract + 1), LANE, 'ink', 1)]), { ...upright(scale.at(dayNumber(today)), LANE, 'today', 2), round: true }];
+  const name = nameIn(faces, row.task.name, 'note', '500', wide - (picked === null ? 0 : PICK) - (end ? faces.wide(end, 'note', '400') + 14 : 0), 2);
+  return (
+    <View role="listitem" style={web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 62px' })}>
+      <Press row={row} picked={picked} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          {picked === null ? null : (
+            <View style={{ width: PICK - 12, height: 20, justifyContent: 'center' }}>
+              <RingMark on={picked} />
+            </View>
+          )}
+          <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '500', name.script), color: c.ink, flex: 1, textAlign: faces.dir === 'rtl' ? 'right' : 'left' }}>
+            {name.shown}
+          </Text>
+          {end ? <Text style={{ ...faces.of('note', '400', locale), color: c.mute }}>{runs(faces, end, 'note', '400')}</Text> : null}
+        </View>
+        {[...(under.length ? [under] : []), ...lineOf(detail)].map((of, i) => (
+          <Parts key={i} of={of} faces={faces} />
+        ))}
+        <View style={{ marginTop: 6 }}>
+          <Strokes width={wide} height={LANE} of={[...lines, ...marks.under, ...marks.over]} />
+        </View>
+      </Press>
+    </View>
+  );
+});
+
+/** Every phase with its work on one scale, which stays in sight while the lanes pass under it. */
+export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contract: { on: string; or?: string | null } | null; lane: Lane | null; onFold: (id: string) => void }) {
+  const { rows, every, contract, reading, today, w, lane } = p;
+  const { c, scale: k } = useLook();
+  const faces = useFaces();
+  const [wide, setWide] = useState(0);
+  const due = contract ? dayNumber(contract.on) : null;
+  const [from, to] = useMemo(
+    () => ganttRange([...every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : [])]), ...(due === null ? [] : [due])], dayNumber(today)),
+    [every, due, today],
+  );
+  const scale = useMemo(() => dayScale(from, to, 0, Math.max(1, wide)), [from, to, wide]);
+  let head: ReactNode = null;
+  if (wide) {
+    const [top, height] = [24 * k, 44 * k];
+    const t0 = scale.at(dayNumber(today));
+    const c0 = due === null ? null : scale.at(due + 1);
+    const said = contract ? w.dueDays(contract.or ? [contract.on, contract.or] : [contract.on]) : '';
+    const apart = c0 === null || Math.abs(c0 - t0) > (faces.wide(said, 'small', '600') + faces.wide(w.axis.today, 'small', '600')) / 2 + 8;
+    // A month in three has room for its name; with very large letters, two in a year.
+    const months: { x: number; on: string }[] = [];
+    for (let day = from; day < to; day++) {
+      const on = isoOf(day);
+      const m = Number(on.slice(5, 7));
+      if (on.endsWith('-01') && (k > 1.5 ? (m - 1) % 6 === 0 : (m - 1) % 3 === 0) && scale.at(day) + faces.wide(w.month(on), 'small', '400') + 5 < wide) months.push({ x: scale.at(day), on });
+    }
+    const lead = months[0] === undefined || months[0].x > faces.wide(w.month(isoOf(from)), 'small', '400') + 10 ? isoOf(from) : null;
+    const over = (x: number, words: string, tone: 'today' | 'ink') => {
+      const room = faces.wide(words, 'small', '600') + 6;
+      return (
+        <View aria-hidden style={{ position: 'absolute', top: 2 * k, start: Math.min(Math.max(0, x - room / 2), wide - room), width: room }}>
+          <Words as="small" weight="600" tone={tone} align="center" piece>
+            {words}
+          </Words>
+        </View>
+      );
+    };
+    head = (
+      <View style={[{ backgroundColor: c.paper, borderBottomWidth: 1, borderColor: c.hair, paddingTop: 4, zIndex: 5 }, web({ position: 'sticky', top: 56 })]}>
+        <View style={{ height, width: wide }}>
+          <Strokes width={wide} height={height} of={[...months.map(({ x }): Shape => ({ d: `M${x} ${top}V${height}`, line: 'hair', width: 1 })), ...(c0 === null ? [] : [upright(c0, height, 'ink', 1.5, top)]), upright(t0, height, 'today', 2, top)]} />
+          {over(t0, w.axis.today, 'today')}
+          {c0 !== null && apart ? over(c0, said, 'ink') : null}
+          {[...(lead ? [{ x: -5, on: lead }] : []), ...months].map(({ x, on }) => (
+            <View key={on} aria-hidden style={{ position: 'absolute', bottom: 2, start: x + 5 }}>
+              <Words as="small" tone="mute" piece>
+                {w.month(on)}
+              </Words>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
+  const groups: { phase: ScheduleRow | null; rows: ScheduleRow[] }[] = [];
+  for (const row of rows) {
+    if (row.phase) groups.push({ phase: row, rows: [] });
+    else if (groups.length) groups.at(-1)!.rows.push(row);
+    else groups.push({ phase: null, rows: [row] });
+  }
+  return (
+    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+      {head}
+      {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
+      {wide
+        ? groups.map(({ phase, rows: under }) => (
+            <View key={phase?.task.id ?? 'none'} role="group" aria-label={phase?.task.name}>
+              {phase ? <PhaseHead row={phase} detail={p.detailOf?.(phase) ?? null} w={w} faces={faces} reading={reading} wide={wide} onFold={p.onFold} onOpen={p.onOpen} /> : null}
+              {under.length ? (
+                <View role="list" aria-label={phase ? undefined : w.byPhase} style={{ paddingBottom: 14 }}>
+                  {under.map((row) => (
+                    <LaneRow key={row.task.id} row={row} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ))
+        : null}
+    </View>
+  );
+}
+
+/** What the dots at the end of a phase take from its line: their button reaches into the page's margin, so that they end where the line does. */
+const DOTS = 18;
+const END = 44 - (44 - DOTS) / 2;
+
+/** A phase over its lanes: its name folds it, and the dots at its end open what is known of it. One that holds nothing yet has only that to open. */
+function PhaseHead({ row, detail, w, faces, reading, wide, onFold, onOpen }: { row: ScheduleRow; detail: string | null; w: ScheduleWords; faces: Faces; reading: GanttReading; wide: number; onFold: (id: string) => void; onOpen: (id: string) => void }) {
+  const { c, scale } = useLook();
+  const { work, task, phase } = row;
+  const [from, to] = reading === 'today' && work.now ? work.now : [work.began ?? work.from, work.ended ?? work.to];
+  const count = phase && phase.done ? w.phase(phase.done, phase.all) : '';
+  const name = nameIn(faces, task.name, 'note', '600', (wide - 28 - (row.holds ? END : 0) - (count ? faces.wide(count, 'note', '400') + 12 : 0)) / 1.15, 2);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderColor: c.hair }}>
+      <View role="heading" aria-level={2} style={{ flex: 1, minWidth: 0 }}>
+        <Target to={{ onPress: () => (row.holds ? onFold(task.id) : onOpen(task.id)) }} ring="inside" aria-expanded={row.holds ? !row.folded : undefined} {...mark({ row: task.id })} style={{ paddingTop: 10, paddingBottom: 9, minHeight: 44 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 12 }}>{row.holds ? <Icon icon={row.folded ? CaretRightIcon : CaretDownIcon} weight="bold" directional={row.folded} size={12} color={c.mute} /> : null}</View>
+            <View style={{ flex: 1 }}>
+              <Words as="body" weight="600">
+                {name.shown}
+              </Words>
+            </View>
+            {count ? (
+              <Words as="note" tone="mute" piece>
+                {count}
+              </Words>
+            ) : null}
+          </View>
+          <View style={{ paddingStart: 20 }}>
+            <Words as="note" tone="mute">
+              {w.between(isoOf(from), isoOf(to))}
+            </Words>
+            {detail ? (
+              <Words as="note" tone="mute">
+                {detail}
+              </Words>
+            ) : null}
+          </View>
+        </Target>
+      </View>
+      {row.holds ? (
+        <Target to={{ onPress: () => onOpen(task.id) }} ring="inside" aria-label={w.named(w.openPhase, task.name)} style={{ width: 44, marginEnd: END - 44, alignItems: 'center', paddingTop: 10 + (24 * scale - DOTS) / 2 }}>
+          <Icon icon={DotsThreeIcon} weight="bold" size={DOTS} color={c.mute} />
+        </Target>
+      ) : null}
+    </View>
+  );
+}
+
+/** The sprints of a project that runs them, each a way to its own page. */
+function SprintRows({ lane, w }: { lane: Lane; w: ScheduleWords }) {
+  const { c, locale } = useLook();
+  return (
+    <View style={{ paddingTop: 14, paddingBottom: 14 }}>
+      <Words as="body" weight="600" heading={2}>
+        {w.sprints.lane}
+      </Words>
+      <View role="list">
+        {lane.sprints.map((s, i) => (
+          <View key={s.id} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
+            <Target to={{ href: sprintHref(s) }} ring="inside" style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <View style={{ flexShrink: 1 }}>
+                <Words as="note" weight={s.state === 'active' ? '600' : '500'}>
+                  {sprintLabel(locale, s)}
+                </Words>
+                <Words as="note" tone="mute">
+                  {w.between(s.startsOn, s.endsOn)}
+                </Words>
+              </View>
+              <Words as="note" tone={s.state === 'active' ? 'ink' : 'mute'}>
+                {w.sprints.states[s.state === 'cancelled' ? 'closed' : s.state]}
+              </Words>
+            </Target>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}

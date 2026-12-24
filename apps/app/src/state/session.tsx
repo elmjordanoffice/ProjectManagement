@@ -3,7 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { heldProjects, type OrgRole, type ProjectRole } from '@almodeer/domain';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
-import { authClient } from '../lib/auth';
+import { signOutOnServer } from '../lib/auth';
 import { local } from '../lib/local';
 import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
@@ -52,9 +52,12 @@ export function markJustSignedIn(): void {
   local.set('justSignedIn', '1');
 }
 
-/** Ends the session on the server and forgets everything this device kept for the person. */
+/** How long signing out waits for the server. After that it is finished later (`lib/auth.ts`), and this device forgets the person all the same. */
+const SIGN_OUT_MS = 3000;
+
+/** Ends the session on the server and forgets everything this device kept for the person. Every tab hears of it and goes to sign-in (`app/(app)/_layout.tsx`). */
 export async function endSession(): Promise<void> {
-  await authClient.signOut();
+  await Promise.race([signOutOnServer().catch(() => undefined), new Promise((late) => setTimeout(late, SIGN_OUT_MS))]);
   setRequestOrg(null);
   await clearLocalData();
 }
@@ -179,11 +182,6 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
     router.replace(todayHref(project?.myRole ?? null, { ...facts, scope: 'all' }, project?.id ?? null) as Href);
   }, [keepScope, router, project, facts]);
 
-  const signOut = useCallback(async () => {
-    await endSession();
-    router.replace('/sign-in');
-  }, [router]);
-
   const value = useMemo<Session>(
     () => ({
       me,
@@ -199,9 +197,9 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
       todayScope,
       todayHref: todayHref(project?.myRole ?? null, facts, project?.id ?? null),
       chooseAllProjects,
-      signOut,
+      signOut: endSession,
     }),
-    [me, org, setOrg, projects, projectsQuery.isPending, project, setProject, held, todayScope, facts, chooseAllProjects, signOut],
+    [me, org, setOrg, projects, projectsQuery.isPending, project, setProject, held, todayScope, facts, chooseAllProjects],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

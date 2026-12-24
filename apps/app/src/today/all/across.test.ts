@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import type { Matter, NotHeardLine, TodayDigest } from '@almodeer/domain';
+import { allDayWords, ar, dayWords, en, type Locale } from '@almodeer/i18n';
+import type { Visit } from '../visit';
+import { beganThisWeek, handledLast, placeOf, rowActs, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
+
+const TODAY = '2027-03-10';
+const at = (locale: Locale): RowAt => ({ locale, m: locale === 'ar' ? ar : en, today: TODAY, say: dayWords(locale, TODAY), all: allDayWords(locale, TODAY) });
+const strip = (s: string) => s.replace(/[\u2066-\u2069\u200e\u200f]/g, '').replaceAll('\u00a0', ' ');
+
+const matter = (kind: Matter['kind'], over: object = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], ...over }) as unknown as Matter;
+const late = matter('late', { state: 'late', on: '2027-02-10', tasks: [{ taskId: 'design' }], next: [] });
+const questions = matter('questions', { key: 'questions:qamar', on: '2027-03-15', person: { name: 'Salma Rahman' }, questions: [{ key: 'q1' }, { key: 'q2' }] });
+const review = matter('sprint', { key: 'review', on: '2027-03-11', card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' } });
+const replan = matter('replan', { replan: { plannedBeforeToday: 8, keyDate: { name: 'Go-live', before: '2027-09-16', after: '2027-09-26' } } });
+
+const visit = (shown: Matter[], settled: string[] = []): Visit =>
+  ({ shown, open: shown, questions: [], isOpen: () => true, settled: (key: string) => settled.includes(key), of: (key: string) => key, act: async (key: string) => key }) as unknown as Visit;
+
+describe('several projects in one list', () => {
+  it('reads late, then dated, then any day, and keeps two projects’ matters of one name apart', () => {
+    const list = together([
+      { projectId: 'qpp', matters: [late, questions, replan] },
+      { projectId: 'wgr', matters: [late, review] },
+    ]);
+    expect(list.map((m) => m.key)).toEqual(['qpp/late', 'wgr/late', 'wgr/review', 'qpp/questions:qamar', 'qpp/replan']);
+    expect(list.map((m) => placeOf(m.key))).toContainEqual({ projectId: 'qpp', key: 'questions:qamar' });
+    expect(list.find((m) => m.kind === 'questions')).toMatchObject({ questions: [{ key: 'qpp/q1' }, { key: 'qpp/q2' }] });
+  });
+
+  it('gives each project its own matters by their own keys, and what it does lands on them', async () => {
+    const own = visitOf(visit(together([{ projectId: 'qpp', matters: [late, questions] }, { projectId: 'wgr', matters: [late] }]), ['wgr/late']), 'wgr');
+    expect(own.shown.map((m) => m.key)).toEqual(['late']);
+    expect([own.settled('late'), own.settled('review')]).toEqual([true, false]);
+    expect(own.of('late')).toBe('wgr/late');
+    expect(await own.act('late', async () => null)).toBe('wgr/late');
+  });
+
+  it('puts what was dealt with at the end, in the order it had', () => {
+    expect(handledLast(visit([late, questions, review], ['late'])).map((m) => m.key)).toEqual(['questions:qamar', 'review', 'late']);
+  });
+});
+
+describe('a matter as a row', () => {
+  const said = (m: Matter, locale: Locale = 'en') => {
+    const { name, notes } = rowSaid(m, at(locale));
+    return [name, ...notes.map((n) => n.words)].map(strip);
+  };
+
+  it('says the next thing and which record it is about', () => {
+    expect(said(review)).toEqual(['Sprint 4 ends tomorrow', 'Its review is still to record']);
+    expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts Go-live on 26 September']);
+    expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?', 'Decided 24 February']);
+    expect(said(review, 'ar')[0]).toBe('تنتهي الدورة 4 غدًا');
+  });
+
+  it('calls one’s own work and a decision asked of the reader by their own names', () => {
+    const own = matter('own', { state: 'late', commitment: { taskId: 't', name: 'Write the solution design', due: '2027-02-14', otherDue: null, lateBy: 24 }, askedBy: null, askedOn: null });
+    expect(rowSaid(own, at('en'))).toMatchObject({ name: 'Write the solution design', record: true, notes: [{ words: '24 days late', late: true }] });
+    const decide = matter('decide', { ask: { question: 'Add a second developer', why: 'It needs 40 days.', remindedOn: null } });
+    expect(rowSaid(decide, at('en'))).toEqual({ name: 'Add a second developer', record: true, notes: [{ words: 'It needs 40 days.', record: true }] });
+  });
+
+  it('opens the matter itself, its project’s Today, or the page that does it', () => {
+    const words = { late: 'When?', open: 'How?' };
+    const opens = (m: Matter, role: 'manager' | 'client_rep' = 'manager') => rowActs(m, at('en'), role, words).map((act) => act.opens);
+    expect(opens(matter('look_back'))).toEqual([{ panel: true }]);
+    expect(opens(questions)).toEqual([{ today: '' }, { href: '/today/brief/call' }]);
+    expect(opens(replan)).toEqual([{ today: '?moves=open' }]);
+    expect(opens(review)).toEqual([{ href: '/run/sprint/4/review' }]);
+    expect(opens(matter('own'))).toEqual([{ panel: true }]);
+    // Whoever is asked from outside answers on the project's own page.
+    expect(opens(matter('own'), 'client_rep')).toEqual([{ today: '' }]);
+    expect(opens(late)).toEqual([]);
+  });
+});
+
+const digest = (id: string, over: Partial<TodayDigest>) => ({ project: { id, name: id }, own: [], notHeard: null, ...over }) as TodayDigest;
+
+describe('what is quieter', () => {
+  it('lists the reader’s own commitments that others wait on, by day, and none that is a matter already', () => {
+    const own = (taskId: string, due: string | null, waiting = 1) => ({ taskId, due, waiting }) as TodayDigest['own'][number];
+    const digests = [digest('qpp', { own: [own('design', '2027-02-10'), own('accept', '2027-03-20'), own('alone', '2027-03-11', 0), own('undated', null)] }), digest('wgr', { own: [own('review', '2027-03-12')] })];
+    expect(waitedOn(digests, [late]).map(({ project, of }) => `${project.id} ${of.taskId}`)).toEqual(['wgr review', 'qpp accept']);
+  });
+
+  it('says a silence once, under the company it is about', () => {
+    const line = (key: string, over: Partial<NotHeardLine>) => ({ key, kind: 'commitment', name: key, neededOn: '2027-03-21', lastWordOn: null, parentKey: null, sentOn: null, ...over }) as NotHeardLine;
+    const lines = [line('build', {}), line('party', { kind: 'party', neededOn: '2027-02-28', lastWordOn: '2027-02-17' }), line('review', { kind: 'review', parentKey: 'party', neededOn: '2027-02-28' })];
+    const heard = silences([digest('qpp', { notHeard: { lines, more: 0 } })]);
+    expect(heard.map(({ of, about }) => [of.key, about])).toEqual([['party', ['review']], ['build', []]]);
+    expect(heard.map(({ of }) => strip(silenceSaid(of, at('en').all)))).toEqual(['Nothing since 17 February', 'No check-in yet']);
+    // Something waited for that isn't in the list still stands on its own.
+    expect(silences([digest('qpp', { notHeard: { lines: [line('review', { kind: 'review', parentKey: 'elsewhere' })], more: 0 } })])).toHaveLength(1);
+  });
+
+  it('calls it a first week only when every project is in one', () => {
+    expect(beganThisWeek([{ startsOn: '2027-03-07' }, { startsOn: '2027-03-10' }], TODAY)).toBe(true);
+    expect(beganThisWeek([{ startsOn: '2027-03-07' }, { startsOn: '2027-01-10' }], TODAY)).toBe(false);
+    expect(beganThisWeek([{ startsOn: '2027-03-17' }], TODAY)).toBe(false);
+    expect(beganThisWeek([{ startsOn: null }], TODAY)).toBe(false);
+  });
+});

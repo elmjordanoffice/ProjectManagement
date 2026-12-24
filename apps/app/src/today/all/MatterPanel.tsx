@@ -1,0 +1,104 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import type { Matter } from '@almodeer/domain';
+import { Act, Loading, NotLoaded, Panel, useLook } from '../../kit';
+import { InProject } from '../../state/session';
+import { useSponsorHome } from '../../status/data';
+import { DayProvider, useDayPage } from '../day';
+import { useDay } from '../dayData';
+import { Forms } from '../Panels';
+import { Decided, TurnedOut } from '../manager/LookBack';
+import { askerOf, Question } from '../mine/Ask';
+import { AskFirst, Asks } from '../sponsor/Asks';
+import type { Visit } from '../visit';
+import type { OverList } from './List';
+
+/** What a row opens over the list, read in its own project and the role held there. The project the bars name doesn't change. */
+export function OverTheList({ over, visitOf, onClose }: { over: OverList | null; visitOf: (projectId: string) => Visit; onClose: () => void }) {
+  // Its words stay while the panel leaves.
+  const [last, setLast] = useState(over);
+  if (over && over !== last) setLast(over);
+  if (!last) return null;
+  return (
+    <InProject projectId={last.projectId}>
+      {'form' in last ? <Forms over={over && last.form} onClose={onClose} /> : <OneMatter key={`${last.projectId} ${last.matter}`} projectId={last.projectId} matter={last.matter} name={last.name} open={over !== null} visit={visitOf(last.projectId)} onClose={onClose} />}
+    </InProject>
+  );
+}
+
+interface OneOf {
+  matter: string;
+  name: string;
+  open: boolean;
+  onClose: () => void;
+}
+
+/** A matter that is answered where it stands: a day for one's own work, a decision, or how one turned out. */
+function OneMatter({ projectId, visit, ...one }: OneOf & { projectId: string; visit: Visit }) {
+  const matter = visit.shown.find((m) => m.key === one.matter);
+  const day = useDay(projectId, { plan: matter?.kind === 'own' || matter?.kind === 'asked' });
+  if (!matter || !day.list) return null;
+  return (
+    <DayProvider day={day} asked={null} elsewhere={visit}>
+      <Answered {...one} of={matter} />
+    </DayProvider>
+  );
+}
+
+function Answered({ of, name, open, onClose }: OneOf & { of: Matter }) {
+  const { over, visit } = useDayPage();
+  const kept = visit.of(of.key).did !== null;
+  // What it did is said in the row, in the place of its button.
+  useEffect(() => {
+    if (kept) onClose();
+  }, [kept, onClose]);
+  if (of.kind === 'decide') {
+    return (
+      <>
+        <Panel open={open && over === null} onClose={onClose} title={name} fills>
+          <Decide of={of} />
+        </Panel>
+        <AskFirst asks={[of.ask]} />
+      </>
+    );
+  }
+  return (
+    <Panel open={open} onClose={onClose} title={name} fills>
+      <View style={{ paddingTop: 8 }}>{of.kind === 'look_back' ? <LookBack of={of} /> : of.kind === 'own' || of.kind === 'asked' ? <OwnWork taskId={of.kind === 'own' ? of.commitment.taskId : of.taskId} onSent={onClose} /> : null}</View>
+    </Panel>
+  );
+}
+
+function OwnWork({ taskId, onSent }: { taskId: string; onSent: () => void }) {
+  const { day } = useDayPage();
+  const { work, plan } = day;
+  const failed = [work, plan].find((read) => read.isError && !read.data);
+  if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
+  const c = work.data?.commitments.find((one) => one.taskId === taskId);
+  if (!work.data || !day.calendar || !c) return <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'button' }]} />;
+  return <Question c={c} by={askerOf(work.data)} narrow onSent={onSent} />;
+}
+
+function Decide({ of }: { of: Extract<Matter, { kind: 'decide' }> }) {
+  const { projectId } = useDayPage();
+  return <Asks of={[of]} managerName={useSponsorHome(projectId).data?.managerName ?? null} titled />;
+}
+
+/** The decision itself, how it turned out, and leaving it for this week. */
+function LookBack({ of }: { of: Extract<Matter, { kind: 'look_back' }> }) {
+  const { layout } = useLook();
+  const { acts, say, visit } = useDayPage();
+  return (
+    <>
+      <Decided matter={of} />
+      <View style={{ marginTop: layout === 'phone' ? 20 : 8 }}>
+        <TurnedOut matter={of} />
+      </View>
+      <View style={{ marginTop: 16, alignItems: 'flex-start' }}>
+        <Act small onPress={() => void visit.act(of.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(of.parts) }))}>
+          {say.notNow.act}
+        </Act>
+      </View>
+    </>
+  );
+}

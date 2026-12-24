@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, searchField, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { chosenBar } from './plan-pages';
 
 /**
  * Finding work (UX-17, UX-18, UX-34, UX-45): search finds tasks, commitments, plans,
  * briefs and risks and offers the common actions; every name opens the same person sheet, and a
- * party's heading its page; icon-only buttons say their name and shortcut; and All tasks, the Board
- * and Commitments share one filter bar that the page's address keeps.
+ * party's heading its page; icon-only buttons say their name and shortcut; and the filters of Tasks
+ * and of Commitments stand in the page's address.
  */
 
 const SDD = 'Write the solution design document';
@@ -17,7 +18,7 @@ const planOf = (page: Page) => trpc<Plan>(page.request, 'plan.get', { projectId:
 
 test('search finds a task by name or row number, opens it in the task panel, and offers it again under Opened lately', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   const sdd = (await planOf(page)).tasks.find((x) => x.name === SDD)!;
 
   // An empty field offers the first of what can be done from anywhere, and names the rest, each one the server would allow.
@@ -53,7 +54,7 @@ test('search finds a task by name or row number, opens it in the task panel, and
 
 test('search finds risks, briefs, plan sections, people and parties; a person opens their sheet', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await page.keyboard.press('Control+k');
 
   // A section of a longer plan opens at that section.
@@ -96,7 +97,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
 
 test('search offers a client representative only their own commitments and none of the plan’s actions', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await page.keyboard.press('Control+k');
   // The keys of the keyboard are all that can be done from here.
   await expect(page.getByRole('option')).toHaveText([/^Keyboard shortcuts/]);
@@ -142,11 +143,10 @@ test('every keyboard shortcut is on one sheet, opened with ? or from search and 
   await expect(searchField(page)).toHaveCount(0);
 
   // An icon-only button says its name on hover, and its shortcut as it is printed on the keyboard.
-  await page.getByRole('button', { name: 'Add milestone' }).hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Add milestone');
-  const sdd = (await planOf(page)).tasks.find((x) => x.name === SDD)!;
-  await page.getByRole('listitem', { name: `Row ${sdd.row}, ${SDD}` }).getByText(SDD).click();
-  const indent = page.getByRole('button', { name: 'Indent' });
+  await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toHaveText('More');
+  await page.getByRole('checkbox', { name: `Choose ${SDD}` }).click();
+  const indent = chosenBar(page).getByRole('button', { name: 'Indent' });
   await expect(indent).toBeEnabled();
   await indent.hover();
   await expect(page.getByRole('tooltip')).toHaveText('Indent · Alt+Shift+→');
@@ -169,8 +169,7 @@ test('in Arabic the shortcuts sheet mirrors the outline arrows, and the hover la
   // Indenting moves a row in towards the reading direction: left in Arabic.
   await expect(sheet.getByRole('listitem', { name: /Alt\+Shift\+←$/ }).first()).toBeVisible();
   await page.keyboard.press('Escape');
-  const sdd = (await planOf(page)).tasks.find((x) => x.name === SDD)!;
-  await page.getByRole('listitem', { name: `الصف ${sdd.row}، ${SDD}` }).getByText(SDD).click();
+  await page.getByRole('checkbox', { name: new RegExp(SDD) }).click();
   const indent = page.locator('[aria-keyshortcuts="Alt+Shift+ArrowLeft"]');
   const name = await indent.getAttribute('aria-label');
   await indent.hover();
@@ -244,91 +243,106 @@ test('Commitments by party lists what each outside party owes us and what we owe
   await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
 });
 
-test('All tasks filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {
+test('the List’s filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   const plan = await planOf(page);
   const yousef = plan.people.find((p) => p.name === USERS.yousef.name)!.id;
-  const bar = page.getByRole('group', { name: 'Filters' });
-  await expect(bar.getByRole('switch')).toHaveText(['Late', 'Critical', 'Waiting', 'Late or at risk']);
+  // The words over the list each say how many they leave. The rest stand in one panel.
+  const late = page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: /^Late \d+$/ });
+  await expect(late).toHaveAccessibleName('Late 5');
+  const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
+  await filter.click();
+  const panel = page.getByRole('dialog', { name: 'Which tasks' });
+  const group = (name: string) => panel.getByRole('group', { name, exact: true });
+  await expect(group('Only those that').getByRole('checkbox')).toHaveCount(3);
+  for (const words of ['decide the end date', 'wait for other work', 'are late or at risk']) await expect(group('Only those that').getByRole('checkbox', { name: words, exact: true })).toBeVisible();
 
-  // Person (several may be chosen) and a switch together.
-  await bar.getByRole('button', { name: 'Person' }).click();
-  // A menu takes keys, Escape among them, once it has opened.
-  await expect(page.getByRole('dialog', { name: 'Person' })).toBeVisible();
-  const menu = page.getByRole('menu', { name: 'Person' });
-  await menu.getByRole('menuitemcheckbox', { name: USERS.yousef.name }).click();
-  await expect(menu.getByRole('menuitemcheckbox', { name: USERS.yousef.name })).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
-  await expect(bar.getByRole('button', { name: `Person: ${USERS.yousef.name}` })).toBeVisible();
+  // Person (several may be chosen) and a word together.
+  const his = group('Whose work').getByRole('checkbox', { name: USERS.yousef.name });
+  await his.click();
+  await expect(his).toBeChecked();
   await expect(page).toHaveURL(new RegExp(`people=${yousef}`));
-  await bar.getByRole('switch', { name: 'Late', exact: true }).click();
+  await panel.getByRole('button', { name: /^Show \d+ tasks$/ }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(filter).toBeFocused();
+  await expect(page.getByRole('group', { name: 'Whose work' }).getByRole('button', { name: `YK, ${USERS.yousef.name}` })).toHaveAttribute('aria-pressed', 'true');
+  await late.click();
   await expect(page).toHaveURL(/filter=late/);
   await expect(page.getByText(SDD).first()).toBeVisible();
-  await expect(page.getByText(/^Showing \d+ of \d+$/)).toBeVisible();
-  // Every row left is Yousef's and late. On a wide screen the list is a table grouped by phase (UX-48).
-  const shown = page.getByRole('table', { name: 'All tasks' }).getByRole('rowgroup').getByRole('row');
-  expect(await shown.count()).toBeGreaterThan(0);
+  // Every row left is Yousef's and late: the word counts them beside how many it was. On a wide screen the list is a table grouped by phase (UX-48).
+  const names = page.getByRole('table', { name: 'Every task, by phase' }).getByRole('checkbox', { name: /^Done: / });
+  await expect(names).toHaveCount(1);
+  await expect(names).toHaveAccessibleName(`Done: ${SDD}`);
+  await expect(late).toHaveAccessibleName('Late 1');
 
   // A reload keeps the filter; so does coming back to the page without one in the address.
   await page.reload();
-  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
+  await expect(late).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/today');
   await page.goto('/run/tasks?view=list');
-  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
+  await expect(late).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/filter=late/);
 
   // Saved as a view, kept on this device, and shown again with one press.
-  await bar.getByRole('button', { name: 'Save view' }).click();
-  const save = page.getByRole('dialog', { name: 'Save this view' });
-  await save.getByRole('textbox', { name: 'Name' }).fill('Yousef late');
-  await save.getByRole('button', { name: 'Save view' }).click();
-  await expect(page.getByText('Saved “Yousef late”.')).toBeVisible();
-  await bar.getByRole('button', { name: 'Clear filters' }).click();
+  await filter.click();
+  const save = group('Save this view');
+  await save.getByRole('textbox', { name: 'Its name' }).fill('Yousef late');
+  await save.getByRole('button', { name: 'Save this view' }).click();
+  const view = group('Saved views').getByRole('checkbox', { name: 'Yousef late', exact: true });
+  await expect(view).toBeChecked();
+  await expect(view).toBeFocused();
+  await panel.getByRole('button', { name: 'Show all', exact: true }).click();
   await expect(page).not.toHaveURL(/filter=/);
-  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: false })).toBeVisible();
-  const views = page.getByRole('list', { name: 'Saved views' });
-  await views.getByRole('button', { name: 'Yousef late', exact: true }).click();
-  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
-  await expect(views.getByRole('button', { name: 'Yousef late', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await views.getByRole('button', { name: 'Remove the saved view Yousef late' }).click();
-  await expect(views).toHaveCount(0);
+  if (!(await panel.isVisible())) await filter.click();
+  await expect(view).not.toBeChecked();
+  await view.click();
+  await expect(view).toBeChecked();
+  await expect(page).toHaveURL(/filter=late/);
+  await expect(page).toHaveURL(new RegExp(`people=${yousef}`));
+  await panel.getByRole('button', { name: 'Remove Yousef late', exact: true }).click();
+  await expect(group('Saved views')).toHaveCount(0);
 
   // Nobody assigned: nothing is waiting for someone, which is good news and says so.
-  await bar.getByRole('button', { name: 'Clear filters' }).click();
-  await bar.getByRole('button', { name: 'Person' }).click();
-  await expect(page.getByRole('dialog', { name: 'Person' })).toBeVisible();
-  await page.getByRole('menu', { name: 'Person' }).getByRole('menuitemcheckbox', { name: 'No one assigned' }).click();
+  await panel.getByRole('button', { name: 'Show all', exact: true }).click();
+  if (!(await panel.isVisible())) await filter.click();
+  await group('Whose work').getByRole('checkbox', { name: 'No one yet' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu', { name: 'Person' })).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
   const unassigned = plan.tasks.filter((x) => !x.summary && x.assignees.length === 0).length;
-  if (unassigned === 0) await expect(page.getByText('Every task has someone on it')).toBeVisible();
+  if (unassigned === 0) await expect(page.getByText('Every task has someone', { exact: true })).toBeVisible();
 });
 
-test('the Board groups by person or phase, and Back returns to the view before', async ({ page }) => {
+test('the Board stands in rows by person or by phase, and Back returns to the view before', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
-  await page.getByRole('radiogroup', { name: 'Tasks' }).getByRole('radio', { name: 'Board' }).click();
+  const views = page.getByRole('group', { name: 'How to see it' });
+  await views.getByRole('button', { name: 'Board', exact: true }).click();
   await expect(page).toHaveURL(/view=board/);
-  const bar = page.getByRole('group', { name: 'Filters' });
-  // The Board's columns are the status, so it has no Status filter.
-  await expect(bar.getByRole('button', { name: 'Status' })).toHaveCount(0);
-  await bar.getByRole('button', { name: 'Group by' }).click();
-  await page.getByRole('menu', { name: 'Group by' }).getByRole('menuitemradio', { name: 'Person' }).click();
+  const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
+  const panel = page.getByRole('dialog', { name: 'Which tasks' });
+  await filter.click();
+  // The Board's columns are the states, so it is not narrowed by one.
+  await expect(panel.getByRole('group', { name: 'Due', exact: true })).toBeVisible();
+  await expect(panel.getByRole('group', { name: 'State', exact: true })).toHaveCount(0);
+  const rows = panel.getByRole('group', { name: 'The board’s rows' });
+  await rows.getByRole('checkbox', { name: 'By person' }).click();
   await expect(page).toHaveURL(/group=person/);
-  const lane = page.getByRole('region', { name: USERS.yousef.name });
-  await expect(lane.getByRole('heading', { name: USERS.yousef.name })).toBeVisible();
-  await expect(lane.getByRole('list', { name: `${USERS.yousef.name}: In progress` })).toBeVisible();
-  await bar.getByRole('button', { name: 'Group by: Person' }).click();
-  await page.getByRole('menu', { name: 'Group by' }).getByRole('menuitemradio', { name: 'Phase' }).click();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  const board = page.getByRole('main');
+  await expect(board.getByRole('heading', { name: USERS.yousef.name, level: 2 })).toBeVisible();
+  await expect(board.getByRole('region', { name: `${USERS.yousef.name}: In progress` })).toContainText(SDD);
+  await filter.click();
+  await rows.getByRole('checkbox', { name: 'By phase' }).click();
   await expect(page).toHaveURL(/group=phase/);
-  await expect(page.getByRole('region').filter({ has: page.getByRole('list', { name: /: Not started$/ }) }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(board.getByRole('region', { name: 'Design: In progress' })).toContainText(SDD);
 
   // Back goes to the view before, not to the filter before.
   await page.goBack();
   await expect(page).toHaveURL(/view=list/);
-  await expect(page.getByRole('radio', { name: 'All tasks', checked: true })).toBeVisible();
+  await expect(views.getByRole('button', { name: 'List', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goForward();
   await expect(page).toHaveURL(/view=board/);
   await expect(page).toHaveURL(/group=phase/);
@@ -348,9 +362,9 @@ test('the Commitments list keeps its own filters: they combine, live in the addr
   const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
   await expect(rows).toHaveCount(2);
 
-  // All tasks keeps its own filter: none was chosen there.
+  // Tasks keeps its own filter: none was chosen there.
   await page.goto('/run/tasks?view=list');
-  await expect(page.getByRole('group', { name: 'Filters' }).getByRole('switch', { name: 'Late', exact: true, checked: false })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Late 5', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/run/commitments?view=list');
   await expect(page.getByRole('button', { name: 'Filter, 2 on', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(BOOKING) })).toHaveCount(0);

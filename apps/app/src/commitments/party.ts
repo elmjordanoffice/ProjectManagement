@@ -3,8 +3,8 @@
  * most urgent, which they own that are at risk, and how the commitments on their page wait on one another. The server
  * sends what they owe and what they are owed, and nothing else of ours (`betweenSides`, packages/domain).
  */
-import { calendarDaysBetween, type Confidence, type YouAreOwed, type YouOwe } from '@almodeer/domain';
-import { comesFirstText, contractDateText, dueDayText, interpolate, pluralise, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
+import type { Confidence, YouAreOwed, YouOwe } from '@almodeer/domain';
+import { comesFirstText, contractDateText, dueDayText, interpolate, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
 import { day } from '../plan/format';
 
 /** What their side owes, as far as these rules read it. */
@@ -66,36 +66,10 @@ export function partyDate(m: Messages, locale: Locale, c: { due: string; agreed:
 /** What a commitment of the person's side that can't start yet waits for: "two deliveries from the project team", with their own side's pieces by name. */
 export const waitsForPieces = (locale: Locale, c: Pick<OwesRow, 'heldUpBy' | 'needs'>): string => comesFirstText(locale, c.heldUpBy.map((h) => h.name), c.needs);
 
-/**
- * The same in a sentence that names it: "Client review of the design waits for two deliveries from the project team.
- * Nothing is needed from you yet." While a piece of their own side is among them, the last sentence is left out, since
- * that piece may be theirs to do.
- */
-export function waitingSentence(m: Messages, locale: Locale, c: OwesRow): string {
-  const waits = interpolate(m.overview.guestWaitsFor, { name: c.name, pieces: waitsForPieces(locale, c) });
-  return c.heldUpBy.length > 0 ? waits : `${waits} ${m.overview.guestNothingYet}`;
-}
-
 /** Who waits on a row, as a sentence: "The project team waits on it.", with their own people by name and never ours (E165). Null when nobody waits. */
 export function waitsOnItSentence(locale: Locale, c: PartyRow): string | null {
   const text = waitsOnItText(locale, c.waiting.map((w) => w.name), c.relation === 'owes' && c.teamWaits);
   return text ? `${text}.` : null;
-}
-
-/**
- * The guest's Next step, in words: "Client review of the design is 10 days past its date. The project
- * team waits on it." Days are calendar days, as a client counts them; who waits is said only when
- * someone does. Work of theirs that is held up says what it waits for instead.
- */
-export function urgentSentence(m: Messages, locale: Locale, c: OwesRow, today: string): string {
-  if (heldUp(c, today)) return waitingSentence(m, locale, c);
-  const when =
-    c.overdue && c.due
-      ? pluralise(locale, m.overview.guestOverdue, calendarDaysBetween(c.due, today), { name: c.name })
-      : c.due
-        ? interpolate(c.agreed ? m.overview.guestAgreed : m.overview.guestDue, { name: c.name, date: dueDayText(locale, c.due, c.otherDue, 'medium') })
-        : interpolate(m.overview.guestNoDate, { name: c.name });
-  return [when, waitsOnItSentence(locale, c)].filter(Boolean).join(' ');
 }
 
 export interface LinkedRow {

@@ -1,15 +1,17 @@
-import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { Animated as Pulled, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { useContext, useEffect, useId, useRef, useState, type ComponentRef } from 'react';
+import { Animated as Pulled, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners, growthOf, styleOf } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
-import { XIcon } from '../../ui/icons';
-import { web } from '../../ui/web';
+import { CaretLeftIcon, DotsThreeIcon, XIcon } from '../../ui/icons';
+import { Icon } from '../../ui/Icon';
+import { domProps, isWeb, web } from '../../ui/web';
 import { VERY_LARGE } from '../frame/fold';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
 import { MovedContext } from '../frame/openers';
+import { useKeysRoom } from '../frame/useKeysRoom';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words, type TextNode } from '../Words';
@@ -20,9 +22,11 @@ import { Field } from './Fields';
 import { useFold } from './Fold';
 import { putOn } from './landing';
 import { Layer } from './Layer';
+import { Menu } from './Menu';
 import { Row, Rows } from './Rows';
 import { useTell } from './tell';
 import { usePull, type Pull } from './usePull';
+import { useWayBack } from './wayBack';
 
 const WIDTH = { desktop: 420, tablet: 460 } as const;
 /** Between the panel and the window's edges, off a phone. */
@@ -37,6 +41,8 @@ const READ = 0.78;
 const FILLED = 0.88;
 /** A finger here moves the sheet, not the page behind it, and a pointer selects no words on the way. */
 const PULLED = web({ touchAction: 'none', userSelect: 'none' });
+/** Between the foot of a sheet and the keys under it, and round the field that is written in. */
+const CLEAR = 8;
 /** The words fade out before the foot, so no line is cut through. */
 const FADE = 28;
 const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
@@ -53,7 +59,7 @@ export function Panel({ open, ...rest }: PanelProps) {
  * The panel while it is open. `inFrame` is Deputy's, which may stand open from one page to the next: on a desktop it has
  * its own place in the frame beside the page, and one left open the last time takes the keyboard from nobody.
  */
-export function Opened({ onClose, title, mark, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
+export function Opened({ onClose, title, named = false, onTitle, sub, mark, back, more, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
   inFrame?: boolean;
   /** What its close button says where "Close" isn't enough. */
   shut?: string;
@@ -61,6 +67,7 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
   const { c, dir, rtl, layout, locale, window, scale } = useLook();
   const insets = useContext(SafeAreaInsetsContext);
   const heading = useRef<TextNode>(null);
+  const body = useRef<ComponentRef<typeof ScrollView>>(null);
   const phone = layout === 'phone';
   // Beside a page on a wide window, which stays bright and in use; over everything on a smaller one.
   const over = layout !== 'desktop';
@@ -70,7 +77,13 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
   const held = foot && scale < VERY_LARGE ? foot : null;
   const last = foot && !held ? foot : null;
   const share = fills ? FILLED : READ;
-  const pull = usePull(share, onClose);
+  const keys = useKeysRoom(phone);
+  // While something is written in it, it has all of the window that the keys leave.
+  const pull = usePull(keys.open ? 1 : share, onClose, body);
+  useEffect(() => {
+    if (keys.open && isWeb && holds(body.current)) document.activeElement?.scrollIntoView({ block: 'nearest' });
+  }, [keys.open, window.height]);
+  useWayBack(phone && !!back, () => back?.onPress());
   // A title's first line, with the room its close button takes. What stands beside the title keeps to the middle of it.
   const letters = styleOf('name', locale, layout).line * growthOf('name', scale);
   const line = Math.max(SHUT, letters);
@@ -90,13 +103,31 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
     };
   }, [here, moved]);
 
-  const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    body.current?.scrollTo({ y: 0, animated: false });
+    // A field to fill in, or what a press led to, may have the keyboard already.
+    if (heading.current && !holds(body.current)) putOn(heading.current);
+  }, [step]);
+
+  // Words alone, longer than the panel, are scrolled by the keyboard once it can stand on them.
+  const [stop, setStop] = useState(false);
+  const measured = () => setStop(isWeb && longWords(body.current?.getScrollableNode() as HTMLElement | null | undefined));
+
+  const under = keys.open ? CLEAR : PAD + (phone ? (insets?.bottom ?? 0) : 0);
   // The frame keeps clear of the screen's own edges by itself.
   const edges = here ? { top: IN, bottom: IN } : { top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0) };
+  const titled = (
+    <Words as="name" heading={2} landing ref={heading} record={named ? 'whole' : undefined} style={{ paddingVertical: (line - letters) / 2 }}>
+      {title}
+    </Words>
+  );
   const width = WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5);
   return (
     <Layer modal={over} here={here} onClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' })]}>
+      <KeyboardAvoidingView behavior={isWeb ? undefined : 'padding'} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' }), keys.behind ? { paddingBottom: keys.behind } : null]}>
         {over ? <Pressable aria-hidden tabIndex={-1} accessible={false} onPress={onClose} style={[{ position: 'absolute', inset: 0, backgroundColor: c.scrim }, web({ cursor: 'default' })]} /> : null}
         {/* From Deputy's button, at the foot of the page's reading side. */}
         <Grown
@@ -118,17 +149,38 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
               <InPanel.Provider value>
                 {phone ? <Handle pull={pull} /> : null}
                 <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
-                  {mark ? <View style={{ height: line, justifyContent: 'center' }}>{mark}</View> : null}
-                  <Words as="name" heading={2} landing ref={heading} style={{ flex: 1, paddingVertical: (line - letters) / 2 }}>
-                    {title}
-                  </Words>
-                  <View style={{ height: line, justifyContent: 'center', marginHorizontal: -6 }}>
+                  {back ? (
+                    <View style={{ height: line, justifyContent: 'center', marginStart: -12, marginEnd: -6 }}>
+                      <Round icon={CaretLeftIcon} label={back.words} onPress={back.onPress} size={18} directional />
+                    </View>
+                  ) : mark ? (
+                    <View style={{ height: line, justifyContent: 'center' }}>{mark}</View>
+                  ) : null}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    {onTitle ? (
+                      <Target to={{ onPress: onTitle.onPress }} aria-label={onTitle.words} style={({ hovered }) => ({ marginHorizontal: -6, paddingHorizontal: 6, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+                        {titled}
+                      </Target>
+                    ) : (
+                      titled
+                    )}
+                    {/* Its title alone while something is written: the field needs the room. */}
+                    {keys.open ? null : typeof sub === 'string' ? (
+                      <Words as="note" tone="mute">
+                        {sub}
+                      </Words>
+                    ) : (
+                      sub
+                    )}
+                  </View>
+                  <View style={{ height: line, flexDirection: 'row', alignItems: 'center', marginHorizontal: -6 }}>
+                    {more?.some((group) => group.length) ? <Menu label={partsWords(locale).ways} groups={more} button={(way) => <More {...way} />} /> : null}
                     <Round icon={XIcon} label={shut ?? partsWords(locale).close} onPress={onClose} size={18} />
                   </View>
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
                 <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
-                  <ScrollView keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
+                  <ScrollView ref={body} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain', scrollPaddingTop: AIR + CLEAR, scrollPaddingBottom: FADE + CLEAR })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
                     {children}
                     {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
                   </ScrollView>
@@ -142,6 +194,27 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
     </Layer>
   );
 }
+
+function More({ opens, onPress }: { opens: { menu: true; open: boolean }; onPress: () => void }) {
+  const { c, locale } = useLook();
+  return (
+    <Target
+      to={{ onPress }}
+      aria-label={partsWords(locale).ways}
+      aria-expanded={opens.open}
+      {...domProps({ 'aria-haspopup': 'menu' })}
+      style={({ hovered }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered || opens.open ? c.hover : undefined })}
+    >
+      <Icon icon={DotsThreeIcon} weight="bold" size={22} color={c.ink} />
+    </Target>
+  );
+}
+
+/** It is longer than its place and holds nothing the keyboard could go to. */
+const longWords = (part: HTMLElement | null | undefined) => !!part && part.scrollHeight > part.clientHeight + 1 && !part.querySelector('a[href], button, input, textarea, [tabindex="0"]');
+
+/** The keyboard is somewhere in this part of the page. */
+const holds = (part: unknown) => isWeb && (part as HTMLElement | null)?.contains(document.activeElement) === true;
 
 /** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. */
 function Handle({ pull }: { pull: Pull }) {
@@ -170,7 +243,8 @@ export function ListPanel({ open, onClose, title, note, groups }: ListPanelProps
 
 const plain = (words: string) => words.toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u0652]/g, '');
 
-function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>) {
+/** What `ListPanel` shows, for a panel that has a step of its own for it. */
+export function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>) {
   const { locale } = useLook();
   const w = partsWords(locale);
   const tell = useTell();

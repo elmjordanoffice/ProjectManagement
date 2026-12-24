@@ -25,7 +25,6 @@ import {
   todayRingWords,
   weekday,
   weekLoad,
-  workBarWords,
 } from './names';
 
 const EN = { m: en, locale: 'en' as const };
@@ -36,25 +35,6 @@ describe('the Today ring’s words', () => {
   it('states how many are handled, in both languages', () => {
     expect(todayRingWords(EN, 3, 7)).toEqual({ value: '3 of 7', name: '3 of 7 handled today' });
     expect(todayRingWords(AR, 3, 7)).toEqual({ value: '3 من 7', name: 'أُنجز اليوم 3 من 7' });
-  });
-});
-
-describe('the work bar’s words', () => {
-  const demo = { done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 };
-
-  it('reads the demo as the design system words it', () => {
-    const words = workBarWords(EN, demo);
-    expect(words.summary).toBe('Done 4, on track 0, late 5, at risk 3. 16 start later.');
-    expect([words.done, words.onTrack, words.trouble, words.later]).toEqual(['Done 4', 'On track 0', '5 late, 3 at risk', '16 start later']);
-    expect(workBarWords(AR, demo).summary).toBe('أُنجز 4، وفي موعدها 0، وفات موعد 5، وفي خطر 3. و16 تبدأ لاحقًا.');
-    expect(workBarWords(AR, demo).trouble).toBe('فات موعد 5، في خطر 3');
-  });
-
-  it('leaves out what starts later when nothing does, and picks the plural for one', () => {
-    expect(workBarWords(EN, { ...demo, later: 0 }).later).toBeNull();
-    expect(workBarWords(EN, { ...demo, later: 0 }).summary.endsWith('at risk 3.')).toBe(true);
-    expect(workBarWords(EN, { ...demo, later: 1 }).later).toBe('1 starts later');
-    expect(workBarWords(AR, { ...demo, later: 2 }).later).toBe('اثنان يبدآن لاحقًا');
   });
 });
 

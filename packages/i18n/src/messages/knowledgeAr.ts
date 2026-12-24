@@ -23,7 +23,6 @@ export const knowledgeAr: typeof knowledgeEn = {
     contacts: plural({ one: 'جهة اتصال واحدة', two: 'جهتا اتصال', few: '{count} جهات اتصال', many: '{count} جهة اتصال', other: '{count} جهة اتصال' }),
     questions: plural({ one: 'سؤال واحد من العملاء', two: 'سؤالان من العملاء', few: '{count} أسئلة من العملاء', many: '{count} سؤالًا من العملاء', other: '{count} سؤال من العملاء' }),
     templateFiles: plural({ one: 'ملف قالب واحد', two: 'ملفا قالب', few: '{count} ملفات قوالب', many: '{count} ملف قالب', other: '{count} ملف قالب' }),
-    more: plural({ one: 'درس آخر', two: 'درسان آخران', few: '{count} دروس أخرى', many: '{count} درسًا آخر', other: '{count} درس آخر' }),
   },
 
   lessons: {

@@ -74,16 +74,12 @@ export const notHeardAr: typeof notHeardEn = {
   saved: 'حُفظ، مع من ردّ ومتى.',
   // A noun rather than a verb, so the line takes no gender from the manager who asked.
   askNote: 'طلبُ إفادة من {manager} عن {task}.',
-  checkInNow: 'تحديد مدى الثقة',
   messageTitle: 'طلب إفادة: {party}',
   messageIntro: 'لم تصلنا بعد إفادة عن الأمور التالية، ونرجو موافاتنا بما استجدّ:',
   messageLine: '«{name}»: مطلوب بحلول {date}',
   messageLineSince: '«{name}»: مطلوب بحلول {date}، وآخر ما سجّلناه كان في {last}',
   messageActions: { approve: 'اعتماد', markSent: 'وسمها بأنها أُرسلت اليوم' },
   messageStatuses: { draft: 'مسودة', approved: 'معتمدة', sent: 'مرسَلة', cancelled: 'ملغاة' },
-  todayTitle: 'لم يصلنا بعد',
-  todayOpen: 'فتح «لم يصلنا بعد»',
-  todayMore: plural({ one: 'وأمر واحد آخر', two: 'وأمران آخران', few: 'و {count} أمور أخرى', many: 'و {count} أمرًا آخر', other: 'و {count} أمر آخر' }),
   partiesQuiet: 'أطراف انقطع خبرها',
 };
 

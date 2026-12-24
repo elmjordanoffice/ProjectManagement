@@ -1,34 +1,20 @@
 /**
- * The visuals under Today's cards, and the ones Plan's and Run's homes open with (docs/redesign.md
- * section 3): the work bar, the milestone track, the people who need the reader and the next thing
- * coming. Each sits on a card whose title states its answer, draws only what the reader already
- * reads, and opens what is behind it. A visual whose data the reader's role does not read is not
- * drawn at all.
+ * The visual Plan's home opens with (docs/redesign.md section 3), the milestone track, and the card that it and the
+ * other pages' visuals sit on: its title states the answer, and it draws only what the reader already reads. A visual
+ * whose data the reader's role does not read is not drawn at all.
  */
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import type { WorkPartKind } from '@almodeer/charts';
-import { interpolate } from '@almodeer/i18n';
-import { partyColor, space } from '@almodeer/tokens';
-import { useCommitments, type BriefListItem, type PeoplePrompt } from '../commitments/data';
-import { waitingOnMe } from '../commitments/waiting';
-import { useTRPC } from '../lib/trpc';
-import type { DatesView } from '../living/data';
-import { useDecisionLog } from '../money/data';
-import { usePersonSheet } from '../people/PersonSheet';
+import { space } from '@almodeer/tokens';
 import { usePlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
-import { day } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
-import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Icon, Skeleton, Text } from '../ui';
-import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
-import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
-import { milestoneTrackEmpty, peopleTitle } from '../visuals/names';
-import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, workSentence, trackMilestones, trackTitle, upcoming, workState, type WorkState } from './answers';
+import { Button, Card, Skeleton, Text } from '../ui';
+import { ArrowRightIcon } from '../ui/icons';
+import { MilestoneTrack } from '../visuals';
+import { milestoneTrackEmpty } from '../visuals/names';
+import { clauseOf, trackMilestones, trackTitle } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
@@ -94,51 +80,6 @@ export function LoadingCard({ grow }: { grow?: boolean }) {
 }
 
 /**
- * The work bar's figures, from the commitments and the plan's start dates, for those who read both.
- * The sponsor counts the dated reasons only. 'loading' while either loads; null for a role that reads
- * neither, or when one failed to load.
- */
-export function useWork(): { state: WorkState; waiting: { personId: string; taskIds: string[] }[] } | null | 'loading' {
-  const { projectRole } = useSession();
-  const commitments = useCommitments();
-  const plan = usePlan();
-  const data = commitments.data;
-  const snapshot = plan.data;
-  return useMemo(() => {
-    if (!data || !snapshot) return commitments.isLoading || plan.isLoading ? 'loading' : null;
-    const state = workState(data.commitments, data.today, projectRole === 'sponsor');
-    return { state, waiting: waitingOnMe(data, state.troubleIds) };
-  }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
-}
-
-/**
- * Where a part of the bar opens the commitments behind it: the list kept to that part by the same
- * rule the bar counts by (workPlace), so it holds exactly the commitments the part counts.
- */
-export function partList(...parts: WorkPartKind[]): Href {
-  return `/run/commitments?view=list&work=${parts.join(',')}`;
-}
-
-/**
- * The work bar, titled with how many of the commitments planned to have started are late and at risk: its answer on
- * Today.
- */
-export function WorkCard({ grow }: { grow?: boolean }) {
-  const t = useTheme();
-  const router = useRouter();
-  const work = useWork();
-  if (work === 'loading') return <LoadingCard grow={grow} />;
-  if (!work) return null;
-  const { state } = work;
-  const title = workSentence(t.m, t.locale, state);
-  return (
-    <VisualCard title={title} testID="work-card" grow={grow}>
-      {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
-    </VisualCard>
-  );
-}
-
-/**
  * The milestone track, with the contract date, for those who read the Schedule; a milestone opens its
  * task. Its title says when the project is expected to finish, each date with what it rests on and its
  * distance from the contract date. On Plan's home (`answer`) the title is Plan's sentence instead, and
@@ -171,132 +112,6 @@ export function TrackCard({ answer, since }: { answer?: string; since?: ReactNod
           dates="expected"
           onMilestonePress={(id) => sheet.open(id)}
         />
-      ) : null}
-    </VisualCard>
-  );
-}
-
-/**
- * The people who need the reader: those waiting on the reader's late or at-risk commitments and, for the
- * project manager alone, the people their prompts are about, each in a ring of their planned week
- * where the reader sees it. A person opens their sheet; the managers find everyone in the Workload.
- */
-export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]; grow?: boolean }) {
-  const t = useTheme();
-  const trpc = useTRPC();
-  const router = useRouter();
-  const persons = usePersonSheet();
-  const { project, projectRole } = useSession();
-  const commitments = useCommitments();
-  const work = useWork();
-  const manages = projectRole === 'manager' || projectRole === 'co_manager';
-  const reads = manages || projectRole === 'team';
-  const plan = usePlan();
-  const today = commitments.data?.today;
-  // Asked only of those the server gives a workload to, as Team asks it (workloadScope).
-  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: today, weeks: 1 }, { enabled: !!project && reads && !!today && !!plan.data?.workload }));
-  const data = commitments.data;
-  if (!reads || work === null || !data) return null;
-  if (work === 'loading') return <LoadingCard grow={grow} />;
-  const byId = new Map(data.people.map((p) => [p.id, p]));
-  const cells = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
-  // The people Run's sentence counts, then the people prompts, as the row above them counts those.
-  const need = new Map<string, { count: number; reason: string; prompted: boolean }>();
-  for (const w of work.waiting) need.set(w.personId, { count: w.taskIds.length, reason: t.m.todayScreen.waitsOnYou, prompted: false });
-  // People prompts are the project manager's alone; the server gives them to nobody else.
-  for (const p of prompts) {
-    const before = need.get(p.personId);
-    const kind = t.m.peoplePrompts.kinds[p.kind];
-    // Too much work is said with its week, before anything else about the person: their ring shows this week alone.
-    const overload = p.facts.kind === 'overloaded' && p.facts.weeks[0] ? interpolate(t.m.todayScreen.reasonWeek, { reason: kind, date: day(t.locale, p.facts.weeks[0].start, 'short') }) : null;
-    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: overload ?? before?.reason ?? kind, prompted: !!overload || !before || before.prompted });
-  }
-  const people: PersonNeed[] = [...need.entries()].flatMap(([id, n]) => {
-    const person = byId.get(id);
-    if (!person) return [];
-    const cell = cells.get(id);
-    return [{ id, name: person.name, color: partyColor[person.partyKind as keyof typeof partyColor], assigned: cell?.assignedDays ?? null, capacity: cell?.capacityDays ?? null, attention: n.count, reason: n.reason }];
-  });
-  if (people.length === 0) return null;
-  const title = peopleTitle(t, work.waiting.filter((w) => byId.has(w.personId)).length, new Set(prompts.filter((p) => byId.has(p.personId)).map((p) => p.personId)).size);
-  // A prompt's reason is the project manager's private word, so it carries the note that says so, as the prompts do everywhere.
-  const promptShown = people.some((p) => need.get(p.id)?.prompted);
-  return (
-    <VisualCard title={title} testID="people-card" grow={grow} more={manages ? { label: t.m.todayScreen.seeWorkload, onPress: () => router.push('/run/tasks?view=workload') } : undefined}>
-      <PeopleNeedingMe people={people} title={title} onPersonPress={(id) => persons.open(id)} />
-      {promptShown ? <PrivateNote /> : null}
-    </VisualCard>
-  );
-}
-
-/** "Only you can see these.", with the lock, wherever the people prompts' reasons show. */
-function PrivateNote() {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-      <Icon icon={LockSimpleIcon} size={14} color={t.c.inkMuted} />
-      <Text variant="footnote" tone="muted">
-        {t.m.peoplePrompts.private}
-      </Text>
-    </View>
-  );
-}
-
-/** How many days of the coming week the time blocks show. */
-const WEEK = 7;
-
-/** Where each thing coming opens. */
-function comingHref(id: string): Href {
-  const [kind, ...rest] = id.split(':');
-  if (kind === 'brief') return `/today/brief/${rest.join(':')}` as Href;
-  if (kind === 'decision') return `/run/decisions/${rest.join(':')}` as Href;
-  return '/plan/contract?view=dates';
-}
-
-/**
- * The next thing coming, for the managers: the contract's dates, the meetings with a brief and the
- * decisions with a day to them, as time blocks for the week from today. With nothing in that week the
- * blocks are not drawn and the title still names the next date. A contract date gone by and not marked
- * is said apart, under its own words.
- */
-export function NextCard({ dates, briefs }: { dates: DatesView | undefined; briefs: readonly BriefListItem[] | undefined }) {
-  const t = useTheme();
-  const router = useRouter();
-  const plan = usePlan();
-  const today = dates?.today ?? plan.data?.today;
-  const decisions = useDecisionLog().data?.decisions;
-  const items = useMemo(() => comingItems(t.m, t.locale, { dates, briefs, decisions }), [dates, briefs, decisions, t.locale, t.m]);
-  if (!today || (!dates && !briefs)) return null;
-  const coming = upcoming(items, today);
-  const days = daysFrom(today, WEEK);
-  // Days nobody works, by the project's calendar, drawn as filled columns.
-  const calendar = plan.data?.calendar;
-  const daysOff = calendar ? days.filter((d) => !calendar.workingWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) || calendar.holidays.includes(d)) : [];
-  const thisWeek = coming.filter((i) => i.date <= days.at(-1)!);
-  const title = nextTitle(t.m, t.locale, coming[0], today);
-  const none = noneThisWeek(t.m, { dates, briefs, decisions });
-  const passed = passedLine(t.m, t.locale, dates?.groups.passed ?? []);
-  return (
-    <VisualCard title={title} testID="next-card" more={{ label: t.m.today.comingUpSeeAll, onPress: () => router.push('/plan/contract?view=dates') }}>
-      {thisWeek.length > 0 ? (
-        <TimeBlocks
-          days={days}
-          items={thisWeek.map((i) => ({ id: i.id, date: i.date, title: i.title, mine: true }))}
-          today={today}
-          daysOff={daysOff}
-          title={title}
-          skipEmptyDays
-          onItemPress={(id) => router.push(comingHref(id))}
-        />
-      ) : coming.length > 0 && none ? (
-        <Text variant="body" tone="muted">
-          {none}
-        </Text>
-      ) : null}
-      {passed ? (
-        <Text variant="footnote" weight="500" tone="danger" autoDirection testID="next-passed">
-          {passed}
-        </Text>
       ) : null}
     </VisualCard>
   );
