@@ -3,7 +3,6 @@
  * space and page is navOrder's to say, and the number on Today is how many matters the server counts (matters/data.ts).
  */
 import { useMemo } from 'react';
-import { usePathname } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { runsProject } from '@almodeer/domain';
 import { pluralise, type Messages } from '@almodeer/i18n';
@@ -19,6 +18,7 @@ import { useSession, type Organisation } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
+import { useHeading } from './ahead';
 import { aroundOf, countedOf, goLiveOf, hereOf, type WentLive } from './frameFacts';
 import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { groupsOf, REHEARSAL } from './navOrder';
@@ -99,7 +99,8 @@ function useGoLive(): ReturnType<typeof goLiveOf> {
 
 export function useFrameFacts(waiting: number): FrameFacts {
   const { m } = useTheme();
-  const pathname = usePathname();
+  // A link that is pressed is the current one at once, also while its page is on its way.
+  const heading = useHeading();
   const { me, org, orgRole, project, projects, projectsLoading: loading, held } = useSession();
   const inOrganisation = useInOrganisation();
   const allShown = useAllProjectsShown();
@@ -111,7 +112,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
   const spaces = useMemo(() => (inOrganisation ? organisation : loading ? [] : own), [inOrganisation, organisation, loading, own]);
-  const here = useMemo(() => hereOf(pathname, spaces), [pathname, spaces]);
+  const here = useMemo(() => hereOf(heading, spaces), [heading, spaces]);
   const lastIn = useSpaces(here.space);
   return useMemo(() => {
     return {

@@ -1212,6 +1212,14 @@ Tests: `apps/app/src/kit/parts/cut.test.ts`, `pnpm --filter @almodeer/e2e acts`,
 
 Tests: `folding.test.ts` and `keysRoom.test.ts` in `apps/app/src/kit/frame`, `apps/app/src/kit/parts/pull.test.ts`, `apps/e2e/tests/feel.spec.ts`.
 
+### 7.5 Pages that are there before they are asked for
+
+- **What comes near a press is fetched** (`kit/ways.ts`, `shell/ahead.ts`). Every link is a `Target`. A pointer that rests on one for 65 ms, the keyboard for 150 ms, or the press going down fetches the page's code and the answers it asks for first. `shell/pages.ts` has a row for each page with both, and its test compares them with the pages there are. An answer less than half a minute old isn't asked for again. The code of the pages likely next, a phone's spaces or a desktop's pages of the open space, comes one at a time once the page has been still for a second. Where the browser was told to save data, only what is pressed is fetched.
+- **The page before stays until the next can be drawn**, 300 ms at most, and the link is the current one from the moment of the press. A page whose code is slower opens with the shape of what is coming. Another press, or the way back, takes the first one's place. The page is drawn in a transition: React would otherwise leave it out for 300 ms after its code is there.
+- **A short wait is not drawn** (`kit/longWait.ts`). The blocks in place of what is loading have their room at once and are seen after 300 ms.
+
+Tests: `pages.test.ts`, `fetched.test.ts` and `places.test.ts` in `apps/app/src/shell`, `apps/e2e/tests/feel.spec.ts`.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.

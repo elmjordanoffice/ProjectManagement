@@ -11,6 +11,7 @@ import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFr
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, web, type BarAction } from '../ui';
+import { useCodeOf } from './ahead';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
@@ -72,6 +73,7 @@ export function PageHost({ scroller, beside, children }: {
   const tabBar = useTabBarTop();
   const { project, projectsLoading } = useSession();
   const pathname = usePathname();
+  const there = useCodeOf(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -126,8 +128,8 @@ export function PageHost({ scroller, beside, children }: {
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>
-                  {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                  {projectsLoading ? <PageSkeleton rows={3} /> : children}
+                  {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. It waits for its own code as well, in the shape of what is coming and not as a blank. */}
+                  {projectsLoading || !there ? <PageSkeleton rows={3} /> : children}
                 </BarActionsContext.Provider>
               </PageTitleContext.Provider>
             </View>

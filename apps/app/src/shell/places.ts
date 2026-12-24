@@ -72,6 +72,8 @@ export class Places {
       } else this.here = known ? this.again(known, entry) : { ...fresh(path, entry), from: path };
       return this.here;
     }
+    // Until the browser is on the next page, the one before it may be drawn once more.
+    if (this.here.entry === null && entry !== null && entry === this.before.entry) return this.before;
     this.before = this.here;
     const { next } = this;
     this.next = null;
@@ -124,6 +126,6 @@ export class Places {
     this.entries.clear();
     this.spaces.clear();
     this.next = null;
-    this.here = fresh(this.here.path);
+    this.here = this.before = fresh(this.here.path);
   }
 }

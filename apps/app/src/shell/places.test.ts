@@ -46,6 +46,22 @@ describe('where a person was', () => {
     expect(open('/run/commitments').here).toMatchObject({ y: 0, back: false });
   });
 
+  it('stays the same while the page before is drawn again on the way to the next', () => {
+    const { places, open, go } = visit();
+    const { here } = open('/run/commitments');
+    places.keep(700);
+    places.inSpace('run');
+    open('/plan');
+    places.goTo('run');
+    const next = places.at('/run/commitments');
+    const again = places.at('/plan');
+    expect(again.back).toBe(false);
+    expect(places.at('/run/commitments')).toBe(next);
+    expect(next.y).toBe(700);
+    expect(next.from).toBe('/plan');
+    expect(go(-1)).toMatchObject({ y: here.y, back: true });
+  });
+
   it('is one place for each time a page was opened, not one for its address', () => {
     const { places, open, go } = visit();
     open('/run/commitments');

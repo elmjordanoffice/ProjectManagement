@@ -28,6 +28,7 @@ import { Projects } from './Projects';
 import { Search } from './Search';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
 import { ShortcutsSheet } from './Shortcuts';
+import { usePagesAhead } from './ahead';
 import { useByPath } from './useByPath';
 import { useDeputyWork } from './useDeputyWork';
 import { useFrameFacts } from './useFrameFacts';
@@ -150,6 +151,9 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const work = useDeputyWork();
   const facts = useFrameFacts(work.waiting);
   const byPath = useByPath();
+  // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
+  const own = facts.spaces.find((space) => space.id === facts.here.space);
+  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []));
   const asks = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
 
   const beside = deputy && facts.deputy !== null && layout === 'desktop';

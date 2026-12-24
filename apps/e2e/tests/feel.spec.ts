@@ -38,6 +38,9 @@ test.describe('signing out', () => {
     await signInAs(page, USERS.layla.email, '/today');
     await onToday(page);
     const other = await page.context().newPage();
+    // Two pages, so that there is one of theirs to go back to.
+    await other.goto('/today');
+    await onToday(other);
     await other.goto('/plan/schedule');
     await expect(other).toHaveTitle(/^Schedule/);
     await expect.poll(() => keptCopy(other), { timeout: 15_000 }).toContain('Qamar patient portal');
@@ -53,8 +56,7 @@ test.describe('signing out', () => {
     expect(await leftOver(other)).toEqual([]);
     // Back shows nothing of theirs either.
     await other.goBack();
-    // The page before is loaded anew, which takes a busy machine a while.
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible({ timeout: 30_000 });
+    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
     await expect(other.getByText('Qamar patient portal')).toHaveCount(0);
   });
 
@@ -266,7 +268,7 @@ test.describe('a bar on the Schedule', () => {
     await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
     await expect(page.getByText('Working out the plan')).toBeVisible();
     save.open();
-    await expect(page.getByText(`${HYPERCARE} now starts no earlier than`)).toBeVisible();
+    await expect(page.getByText(`${HYPERCARE} now starts no earlier than`).first()).toBeVisible();
     await expect(page.getByText('Working out the plan')).toHaveCount(0);
     expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
     await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
@@ -583,7 +585,7 @@ test.describe('a long list on a phone', () => {
     await openTasks(page);
     // One control's height between the page's title and the first row.
     const at = (await control(page).boundingBox())!;
-    const first = (await page.getByRole('main').getByRole('listitem').first().boundingBox())!;
+    const first = (await page.getByRole('main').getByRole('group', { name: 'Every task, by phase' }).boundingBox())!;
     expect(at.height).toBeGreaterThanOrEqual(44);
     expect(first.y - at.y - at.height).toBeLessThanOrEqual(24);
     await expect(page.getByRole('main').getByRole('group', { name: 'How to see it' })).toHaveCount(0);
@@ -669,5 +671,77 @@ test.describe('a long list on a phone', () => {
     await expect(sheet.getByRole('heading', { name: 'Write the solution design document' })).toBeInViewport();
     await page.setViewportSize({ width: 390, height: 664 });
     await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(100);
+  });
+});
+
+test.describe('a page that is there before it is asked for', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+  /** What the browser has asked for whose address says this. */
+  function asked(page: Page, says: RegExp) {
+    const all: string[] = [];
+    page.on('request', (request) => {
+      if (says.test(decodeURIComponent(request.url()))) all.push(request.url());
+    });
+    return all;
+  }
+  const CODE = /\/budget-[0-9a-f]+\.js/;
+  /** Plan's home, still, with the row of the Budget on it. */
+  async function atPlan(page: Page) {
+    await signInAs(page, USERS.layla.email, '/plan');
+    const row = page.locator('#main a[href="/plan/budget"]').first();
+    await expect(row).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await page.mouse.move(5, 60);
+    // What is likely next has come by now: the spaces in the bar, and no page of theirs.
+    await page.waitForTimeout(2500);
+    const { x, y, width, height } = (await row.boundingBox())!;
+    return { row, over: () => page.mouse.move(x + width / 2, y + height / 2), off: () => page.mouse.move(5, 60) };
+  }
+
+  test('is fetched when a pointer rests on its link and not when it crosses it, and a press then opens it with nothing left to fetch and never a blank', async ({ page }) => {
+    const code = asked(page, CODE);
+    const answers = asked(page, /budget\.page/);
+    const { row, over, off } = await atPlan(page);
+    await over();
+    await page.waitForTimeout(20);
+    await off();
+    await page.waitForTimeout(300);
+    expect([code.length, answers.length]).toEqual([0, 0]);
+    await over();
+    await expect.poll(() => [code.length, answers.length]).toEqual([1, 1]);
+    await page.waitForTimeout(1000);
+    // Every frame from the press on, whether there is anything on the page.
+    await page.evaluate(() => {
+      const w = window as unknown as { blank: number };
+      w.blank = 0;
+      const look = () => {
+        if (!document.getElementById('main')?.innerText.trim()) w.blank += 1;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await row.click();
+    await expect(heading(page, 'Budget')).toBeVisible();
+    await page.waitForTimeout(300);
+    expect([code.length, answers.length]).toEqual([1, 1]);
+    expect(await page.evaluate(() => (window as unknown as { blank: number }).blank)).toBe(0);
+  });
+
+  test('is on its way at once where its code is slow: its link is the one you are on, the page before it stays a moment, and then what is coming has its shape', async ({ page }) => {
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    await page.route(/\/_expo\/static\/js\/web\/index-/, async (route) => {
+      await slow;
+      await route.continue();
+    });
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    await expect(heading(page, 'Schedule')).toBeVisible();
+    const run = page.getByRole('navigation').getByRole('link', { name: 'Run', exact: true });
+    await run.click();
+    await expect(run).toHaveAttribute('aria-current', /true|page/, { timeout: 200 });
+    await expect(page).toHaveURL(/\/run$/);
+    await expect(page.getByRole('main').getByLabel('Loading')).toBeVisible();
+    come();
+    await expect(page.getByRole('list', { name: 'Pages in Run' })).toBeVisible();
   });
 });
