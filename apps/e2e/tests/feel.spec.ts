@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { USERS, expectAccessible, heading, setLanguage, signInAs } from './helpers';
+import { USERS, expectAccessible, heading, projectButton, setLanguage, signInAs } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -514,6 +514,45 @@ test.describe('what is closed', () => {
       await gone(page);
       expect((await left(page)).filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
     });
+  });
+});
+
+test.describe('Enter and Space', () => {
+  test('press a menu’s row, a checkbox and a radio, in the new pages and in the older ones', async ({ page }) => {
+    const broke: string[] = [];
+    page.on('pageerror', (error) => broke.push(error.message));
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const open = page.getByRole('main').locator('[role="checkbox"][aria-checked="false"]').last();
+    await expect(open).toBeVisible();
+    const task = page.getByRole('main').getByRole('checkbox', { name: (await open.getAttribute('aria-label'))!, exact: true });
+    await task.focus();
+    await page.keyboard.press('Enter');
+    await expect(task).toHaveAttribute('aria-checked', 'true');
+    await task.focus();
+    await page.keyboard.press('Space');
+    await expect(task).toHaveAttribute('aria-checked', 'false');
+    for (const key of ['Enter', 'Space']) {
+      await projectButton(page, 'Qamar patient portal').focus();
+      await page.keyboard.press(key);
+      const row = page.getByRole('menuitem', { name: 'New project' });
+      await expect(row).toBeVisible();
+      await row.focus();
+      await page.keyboard.press(key);
+      const sheet = page.getByRole('dialog', { name: 'New project' });
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+    }
+    await page.goto('/plan/team');
+    await page.getByRole('button', { name: 'Invite someone' }).focus();
+    await page.keyboard.press('Enter');
+    const roles = page.getByRole('dialog').getByRole('radio');
+    for (const [key, name] of [['Enter', /^Client representative/], ['Space', /^Observer/]] as const) {
+      await roles.filter({ hasText: name }).focus();
+      await page.keyboard.press(key);
+      await expect(roles.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
+    }
+    expect(broke).toEqual([]);
   });
 });
 

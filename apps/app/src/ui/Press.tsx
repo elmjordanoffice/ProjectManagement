@@ -1,6 +1,7 @@
 import { forwardRef, useId, type ComponentRef, type ReactNode } from 'react';
 import {
   Pressable,
+  type GestureResponderEvent,
   type PressableProps,
   type PressableStateCallbackType,
   type StyleProp,
@@ -8,10 +9,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { corner, motion } from '@almodeer/tokens';
+import { bySpace } from '../kit/bySpace';
 import { pressed } from '../kit/pressed';
 import { whenOf, whereOf } from '../kit/where';
 import { useTheme } from '../theme/ThemeProvider';
-import { web } from './web';
+import { isWeb, web } from './web';
 
 export interface PressState {
   pressed: boolean;
@@ -49,6 +51,14 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
     const focused = ws.focused ?? false;
     return { pressed: s.pressed, hovered: ws.hovered ?? false, focused, focusVisible: focused && t.keyboard };
   };
+  const { onKeyDown } = rest as { onKeyDown?: (e: KeyboardEvent & GestureResponderEvent) => void };
+  const press =
+    onPress &&
+    ((e: GestureResponderEvent) => {
+      if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
+      pressed.note(own, null, whereOf(e));
+      onPress(e);
+    });
   return (
     <Pressable
       ref={ref}
@@ -56,14 +66,8 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
       aria-disabled={disabled || undefined}
       {...(href ? ({ href } as object) : {})}
       {...rest}
-      onPress={
-        onPress &&
-        ((e) => {
-          if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
-          pressed.note(own, null, whereOf(e));
-          onPress(e);
-        })
-      }
+      {...((isWeb && press && !disabled ? { onKeyDown: (e: KeyboardEvent & GestureResponderEvent) => (onKeyDown?.(e), bySpace(press)(e)) } : {}) as object)}
+      onPress={press}
       style={(s) => {
         const state = read(s);
         const given = typeof style === 'function' ? style(state) : style;
