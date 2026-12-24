@@ -29,6 +29,8 @@ function certificate(name: string, by: string, names: string): void {
 /** PostgreSQL behind TLS: answers the driver's question whether it encrypts, then passes everything on to the test database. */
 class Encrypted {
   encrypted = 0;
+  /** How many times something came from a client, whatever it held. */
+  came = 0;
   private readonly server: net.Server;
 
   constructor(cert: string, says: 'S' | 'N' = 'S') {
@@ -44,6 +46,7 @@ class Encrypted {
           this.encrypted += 1;
           const database = net.connect(Number(port || 5432), hostname);
           database.on('error', () => secure.destroy());
+          secure.on('data', () => (this.came += 1));
           secure.pipe(database).pipe(secure);
         });
       });
@@ -110,6 +113,34 @@ describe('an encrypted connection to the database', () => {
     }
     expect(managed.encrypted).toBe(2);
     expect(await answer(connection(`${managed.url()}?sslmode=verify-full&sslrootcert=${file('authority.pem')}`))).toBe('1');
+  });
+
+  it('carries questions asked together in one trip, as a connection without encryption does', async () => {
+    const pool = createPool(connection(managed.url(), ca('authority')), 1);
+    try {
+      const client = await pool.connect();
+      try {
+        const question = (n: number) => client.query('select $1::int as n, $2::text as words', [n, 'x'.repeat(200)]);
+        const numbers = Array.from({ length: 30 }, (_, n) => n);
+        const trips = async (ask: () => Promise<pg.QueryResult[]>) => {
+          const before = managed.came;
+          expect((await ask()).map((r) => r.rows[0].n)).toEqual(numbers);
+          return managed.came - before;
+        };
+        expect(await trips(() => Promise.all(numbers.map(question)))).toBe(1);
+        expect(
+          await trips(async () => {
+            const answers = [];
+            for (const n of numbers) answers.push(await question(n));
+            return answers;
+          }),
+        ).toBe(30);
+      } finally {
+        client.release();
+      }
+    } finally {
+      await pool.end();
+    }
   });
 
   it('is refused when nobody vouches for the certificate, or someone else does', async () => {
