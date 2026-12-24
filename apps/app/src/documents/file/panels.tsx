@@ -249,6 +249,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
   const send = useMutation({
     mutationFn: async () => {
+      const goOn = atPress();
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused((was) => (was?.again ? null : was));
       const r = await uploadArchiveFile(f.projectId, file!, { lifecycle: form.of.lifecycle, tags: [], roles: [], parties: [], description: said, supersedes: f.id });
@@ -256,7 +257,8 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         form.letGo();
         return r.id;
       }
-      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
+      const words = m.archive.add.errors[r.error];
+      goOn(() => setRefused({ words, needsWords: r.error === 'description_needed', again: r.error === 'failed' }), words, 'error');
       // The page behind it then shows the newer version, and the way to it.
       if (r.error === 'already_replaced') await refresh();
       return null;
