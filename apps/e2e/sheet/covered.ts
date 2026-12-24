@@ -5,6 +5,7 @@
  *   node sheet/covered.ts                    every story, on a desktop and a phone
  *   node sheet/covered.ts p2-sprint chain    only the stories with one of these in their names
  *   node sheet/covered.ts --part=1/4         one part of them, for machines that share it
+ *   node sheet/covered.ts --wide=320,375     at other widths than a desktop's and a phone's
  *
  * Two faults are named: a button or link with something else at its middle, pressed itself or not, and one whose cover, by which
  * a whole row or card is pressed, reaches past that row. A button that stands inside it, as the tick on a picture that opens, may
@@ -18,7 +19,9 @@ import { shareOf } from './part.ts';
 import { atRest, openStory, steady, storyNames } from './picture.ts';
 
 const AT_ONCE = 3;
-const WIDTHS = [1440, 390] as const;
+const WIDTHS = [1440, 390];
+/** Narrower than this is a phone, which is pressed with a finger. */
+const PHONE = 600;
 
 interface Found {
   faults: string[];
@@ -91,7 +94,9 @@ const faultsOf = (page: Page): Promise<Found> =>
   });
 
 async function main() {
-  const { named: asked, mine } = shareOf(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const { named: asked, mine } = shareOf(args);
+  const widths = args.find((one) => one.startsWith('--wide='))?.slice('--wide='.length).split(',').map(Number) ?? WIDTHS;
   const sheet = await buildSheet();
   const browser: Browser = await chromium.launch(steady);
   const said: string[] = [];
@@ -100,11 +105,11 @@ async function main() {
   let count = 0;
   try {
     const stories = (await storyNames(browser, sheet)).filter((story) => !asked.length || asked.some((part) => story.includes(part))).filter((_, at) => mine(at));
-    const jobs = stories.flatMap((story) => WIDTHS.map((width) => ({ story, width })));
+    const jobs = stories.flatMap((story) => widths.map((width) => ({ story, width })));
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
-          const page = await openStory(browser, sheet, { ...job, lang: 'en', look: 'light', text: 100, height: 900, still: true, sharp: false, touch: job.width === 390 }).catch((error: Error) => error);
+          const page = await openStory(browser, sheet, { ...job, lang: 'en', look: 'light', text: 100, height: 900, still: true, sharp: false, touch: job.width < PHONE }).catch((error: Error) => error);
           if (page instanceof Error) {
             // What is wrong in one story is said, and the others are still asked.
             said.push(page.message);
