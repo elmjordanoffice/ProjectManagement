@@ -27,7 +27,7 @@ export const portfolioPageEn = {
   needs: {
     days: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }),
     see: 'See this project',
-    seeSaid: 'See {project}',
+    seeSaid: 'See this project: {project}',
     noManager: 'Waits for a project manager',
     noManagerWhy: 'Nothing is worked out for it until someone manages it.',
     /** Behind the first one: what of its work is late. */

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { readyOf, stageSaid, stagesPageWords } from '@almodeer/i18n';
+import { readyOf, stageNote, stageSaid, stagesPageWords } from '@almodeer/i18n';
 import { most } from '@almodeer/tokens';
 import { Stones } from '../drawings';
 import { Target, useLook, usePage, Words } from '../kit';
@@ -101,7 +101,7 @@ function Standing({ now, checks, pageOf }: PathProps) {
             {stage.is === 'along' ? null : <View style={{ flex: 1, width: LINE[stage.is], backgroundColor: stage.is === 'ahead' ? c.planned : c.ink }} />}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Stage stage={stage} href={hrefOf(stage, checks, pageOf)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stage.checks ? readyOf(locale, stage.checks) : null} />
+            <Stage stage={stage} href={hrefOf(stage, checks, pageOf)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stageNote(locale, stage)} />
             {stage.checks && under ? (
               <View style={{ marginTop: 4 }}>
                 <Checked of={stage.checks} size={1.05} />
@@ -179,7 +179,8 @@ function Stage({ stage, href, note, end }: { stage: PathStage; href: string | nu
       </View>
     );
   return (
-    <Target to={{ href }} aria-label={said} style={row}>
+    // Where its count stands under it, its own words name it.
+    <Target to={{ href }} aria-label={note ? undefined : said} style={row}>
       {({ hovered }) => words(hovered)}
     </Target>
   );
