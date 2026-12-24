@@ -27,12 +27,12 @@ import { untilHere } from '../ui/untilHere';
 const FEW = 3;
 
 /** The questions the sponsor was asked and hasn't answered, the one with the nearest day first. */
-export function Asks({ asks, sponsor, today }: { asks: readonly SponsorAsk[]; sponsor: string | null; today: string }) {
+export function Asks({ asks, sponsor, today, size }: { asks: readonly SponsorAsk[]; sponsor: string | null; today: string; /** The whole width where nothing stands beside it. */ size: 'lead' | 'full' }) {
   const { locale } = useLook();
   const { asks: w } = reportHomeWords(locale);
   const title = asksTitle(locale, asks.length, sponsor);
   return (
-    <Tile tone="risk" size="lead" name={title} who={sponsor ? { name: sponsor, initials: initialsOf(sponsor), side: 'us' } : undefined} open={{ href: '/run/decisions', words: w.open }}>
+    <Tile tone="risk" size={size} name={title} who={sponsor ? { name: sponsor, initials: initialsOf(sponsor), side: 'us' } : undefined} open={{ href: '/run/decisions', words: w.open }}>
       <Rows label={title}>
         {asks.slice(0, FEW).map((ask) => (
           <DatedRow

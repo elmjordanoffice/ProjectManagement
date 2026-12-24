@@ -72,6 +72,8 @@ export type GoProps = SecondProps & {
   arrow?: boolean;
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
+  /** Where that stands already, by its id: under the field it is about. Then it isn't said again beside the button. */
+  whyAt?: string;
   /** Where a press goes until then: to what is missing. */
   missing?: () => void;
 };
