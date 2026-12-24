@@ -55,6 +55,7 @@ export * from './tileWords';
 export * from './planWords';
 export * from './clausePlace';
 export * from './healthPageWords';
+export * from './portfolioPageWords';
 export * from './scopePageWords';
 export * from './benefitPageWords';
 export * from './stagesPageWords';

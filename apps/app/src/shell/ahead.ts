@@ -54,7 +54,7 @@ const STILL = 1000;
 export function usePagesAhead(likely: readonly string[]): void {
   const trpc = useTRPC();
   const client = useQueryClient();
-  const { project, projectRole: role } = useSession();
+  const { project, projectRole: role, orgRole } = useSession();
   const projectId = project?.id;
   const pathname = usePathname();
 
@@ -64,10 +64,10 @@ export function usePagesAhead(likely: readonly string[]): void {
       if (page === null || (how === 'rests' && sparing())) return;
       if (isWeb) void fetched.fetch(page);
       if (!projectId) return;
-      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
+      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role, orgRole }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
     };
     ways.go = (href, leave) => fetched.go(isWeb ? pageAt(href) : null, leave);
-  }, [trpc, client, projectId, role]);
+  }, [trpc, client, projectId, role, orgRole]);
 
   // There, or somewhere else, which may be the same page read another way.
   const read = Object.entries(useGlobalSearchParams()).join('&');

@@ -83,7 +83,7 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       r.client,
       m.stages[r.stage],
       approachName(language, r.approach),
-      r.status ? m.reporting.status.words[shownStatus(r.status, r.doneOn !== null)] : r.needsManager ? m.portfolio.export.noFigures : m.portfolio.finish.noStatus,
+      r.status ? m.reporting.status.words[shownStatus(r.status, r.doneOn !== null)] : r.needsManager ? m.portfolio.export.noFigures : m.portfolio.filters.noStatus,
       date(r.since),
       r.doneOn || r.deliveredOn ? null : date(r.likely),
       r.doneOn ? null : date(r.deliveredOn ?? null),

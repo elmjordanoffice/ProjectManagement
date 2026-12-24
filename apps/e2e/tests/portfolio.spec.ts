@@ -8,11 +8,11 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * Journeys PF1 to PF3, the portfolio (docs/closure-and-portfolio.md sections 6 and 12.3; gate items 24
  * to 26 and 29 to 31), on a database made afresh with the seed, Wadi Ghaim refill app and Qamar lab
  * results app with its knowledge and its benefits, as `pnpm db:seed` leaves them, on Wednesday 10 March
- * 2027. Noura Al-Faisal, the portfolio lead, lands on Organisation → Projects, reads its sentence and the
- * finish of each project against its contract date, filters by stage, opens the Qamar patient portal's
+ * 2027. Noura Al-Faisal, the portfolio lead, lands on Organisation → Projects, reads what needs attention and
+ * where each project finishes against its contract date, filters by stage, opens the Qamar patient portal's
  * page in counts and Qamar lab results app's with its closure work and benefits (Phase 5's join), reads
  * it on a phone, exports the portfolio in English and Arabic, and, once Qamar lab results app is
- * archived, reads its benefits in the Archived view. Layla Haddad, Yousef Karim, Omar Saleh and Salma
+ * archived, reads what is kept of its benefits. Layla Haddad, Yousef Karim, Omar Saleh and Salma
  * Rahman are offered no portfolio. Each screen passes axe.
  */
 test.describe.configure({ mode: 'serial' });
@@ -25,7 +25,11 @@ async function open(browser: Browser, who: keyof typeof USERS, path: string, opt
   return page;
 }
 
-const rows = (page: Page) => page.getByTestId('finish-row');
+/** A project where it finishes: its name first, then how it stands and its dates. */
+const rows = (page: Page) => page.getByRole('main').getByRole('link', { name: /(In the contract|Went live|الموعد في العقد|بدأ التشغيل)/ });
+const heading = (page: Page, name: string, level?: number) => page.getByRole('main').getByRole('heading', { name: spaced(name), level });
+/** Dates and names keep to one line by spaces that don't break. */
+const spaced = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
 let QLR = '';
 
 test.beforeAll(async ({ browser }) => {
@@ -40,38 +44,48 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('PF1: Noura lands on the portfolio, reads its sentence and each finish against its contract date, and filters by stage', async ({ browser }) => {
+test('PF1: Noura lands on the portfolio, reads what needs attention and where each project finishes, and filters by stage', async ({ browser }) => {
   const page = await open(browser, 'noura', '/');
   await expect(page).toHaveURL(/\/organisation\/projects$/);
-  await expect(page.getByTestId('organisation-sentence')).toHaveText('3 projects: 1 at risk; 1 likely to finish after its contract date; 1 finished after it.', { timeout: 30_000 });
-  await expect(page.getByTestId('finish-title')).toHaveText('1 likely to finish after its contract date; 1 finished after it.');
+  await expect(heading(page, 'One project needs attention', 1)).toBeVisible({ timeout: 30_000 });
+  // The one that does stands first, with how late it is heading and what of that only waits.
+  await expect(heading(page, 'Qamar patient portal')).toBeVisible();
+  await expect(heading(page, '99 days late at the pace so far')).toBeVisible();
   // Worst first, as the sponsor's list orders them: at risk, then on track by the nearest contract date.
   await expect(rows(page)).toHaveCount(3);
-  // Each row is named by what it shows: the project, its status and its dates in words.
-  // Spaces may be kept unbroken inside a date, so any space matches.
-  const named = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}$`);
-  await expect(rows(page).nth(0)).toHaveAccessibleName(named('Qamar patient portal At risk Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027 · After its contract date'));
-  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 28 Oct 2026 · contract 30 Sep 2026 · After its contract date'));
-  await expect(rows(page).nth(2)).toHaveAccessibleName(named('Wadi Ghaim refill app On track Likely 15 Jul 2027 at the pace so far · contract 29 Jul 2027'));
-  // The desktop's columns beside each row: open commitments late by their dates, risks needing attention, open decisions.
-  await expect(page.getByRole('group', { name: 'Late by their dates: 5' })).toHaveCount(1);
-  await expect(page.getByRole('group', { name: 'Open decisions: 2' })).toHaveCount(1);
-  await expect(page.getByText('Late by their dates', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('portfolio-worked-out')).toHaveText(/^Worked out on 10 March 2027, \d\d:\d\d\.$/);
+  await expect(rows(page).nth(0)).toHaveAccessibleName(spaced('Qamar patient portal: At risk, 8 December 99 days late at the pace so far, In the contract: 31 August'));
+  await expect(rows(page).nth(1)).toHaveAccessibleName(spaced('Qamar lab results app: Went live, Live 28 Oct 2026 28 days late'));
+  await expect(rows(page).nth(2)).toHaveAccessibleName(spaced('Wadi Ghaim refill app: On track, 15 July 14 days before its contract date at the pace so far, In the contract: 29 July'));
+  // What stands open, counted from dates and records: late work and how much of it only waits, decisions, risks.
+  const main = page.getByRole('main');
+  await expect(main.getByText('commitments are past their dates')).toBeVisible();
+  await expect(main.getByText('3 of them only wait for earlier work')).toBeVisible();
+  await expect(main.getByText('open decisions', { exact: true })).toBeVisible();
+  await expect(main.getByText('No risk is confirmed yet')).toBeVisible();
+  await expect(main.getByText(/^Worked out on 10 March 2027, \d\d:\d\d\.?$/)).toBeVisible();
   await expectAccessible(page);
 
   // Filters by stage, status, client and how the work runs; none by person.
-  const filters = page.getByRole('group', { name: 'Filter the projects' });
-  await expect(filters.getByRole('button')).toHaveText(['Management stage', 'Status', 'Client', 'How the work runs']);
-  await filters.getByRole('button', { name: 'Management stage' }).click();
-  await page.getByRole('menuitemradio', { name: 'Closing' }).click();
+  await main.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Filter the projects' });
+  await expect(filters.getByRole('heading', { level: 3 })).toHaveText(['Status', 'Management stage', 'Client', 'How the work runs']);
+  await expectAccessible(page);
+  await filters.getByRole('radio', { name: 'Closing' }).click();
   await expect(page).toHaveURL(/stage=closing/);
+  await filters.getByRole('button', { name: 'Show 1 project' }).click();
   await expect(rows(page)).toHaveCount(1);
-  await expect(page.getByText('Showing 1 of 3 projects.')).toBeVisible();
-  // The project in Closing is Qamar lab results app, finished past its contract date: the sentence says so, as its row does (E144).
-  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project: 1 finished after its contract date.');
-  await page.getByRole('button', { name: 'Clear the filters' }).click();
+  await expect(main.getByText('Filtered: Closing')).toBeVisible();
+  // The project in Closing is Qamar lab results app, live past its contract date (E144): nothing is left to need attention.
+  await expect(rows(page)).toHaveAccessibleName(/^Qamar lab results app/);
+  await main.getByRole('button', { name: 'Show every project' }).click();
   await expect(rows(page)).toHaveCount(3);
+
+  // Project by project, in a table: a leader sees which project the late work is in.
+  await main.getByRole('link', { name: 'See it project by project' }).first().click();
+  await expect(page).toHaveURL(/view=open/);
+  const table = page.getByRole('table', { name: 'What stands open' });
+  await expect(table.getByRole('row').filter({ hasText: 'Qamar patient portal' })).toContainText('No register yet');
+  await expectAccessible(page);
   await page.context().close();
 });
 
@@ -81,7 +95,7 @@ test('PF1: Layla, Yousef, Omar and Salma are offered no portfolio, and land on t
     // The three who work on several projects land on Today across them (docs/one-today.md); the sponsor on theirs.
     await expect(page).toHaveURL(who === 'omar' ? /\/sponsor$/ : /\/today\/all$/);
     await page.goto('/organisation/projects');
-    await expect(page.getByText('Only the organisation’s owners, admins and portfolio leads open this page.')).toBeVisible();
+    await expect(page.getByText('This isn’t here, or it isn’t shared with you.')).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
     await page.context().close();
   }
@@ -91,31 +105,28 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   const page = await open(browser, 'noura', '/organisation/projects');
   await rows(page).first().click();
   await expect(page).toHaveURL(/\/organisation\/projects\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Qamar patient portal' })).toBeVisible();
-  await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
-    'At risk since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after its contract date, 31 August 2027.',
-    { timeout: 30_000 },
-  );
-  // Under the sentence, only when it was worked out; the commitments' card is titled with its answer.
-  await expect(page.getByTestId('portfolio-status')).toHaveText(/^Last changed 10 March 2027, \d\d:\d\d$/);
-  await expect(page.getByTestId('commitments-title')).toHaveText('5 of 24 open commitments are late by their dates; 3 at risk.');
-  await expect(page.getByTestId('portfolio-commitments')).toContainText('Late is past the due date; at risk is planned to finish after it, held up by late work, or behind the plan. Counted from the dates only, never from anyone’s check-in.');
-  await expect(page.getByTestId('portfolio-registers')).toContainText('No register entry confirmed yet.');
-  await expect(page.getByTestId('portfolio-decisions')).toContainText('2 open decisions, none past its decide-by date.');
-  // Three blocks under the visual; the budget, the stage and who to ask under "Show more".
-  await expect(page.getByTestId('portfolio-budget')).toHaveCount(0);
-  await page.getByTestId('portfolio-more').click();
-  await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 406,500.00');
-  await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 3,908,653.85');
-  await expect(page.getByTestId('portfolio-stage')).toContainText('Management stage: Starting up. 1 of 5 readiness items are ready.');
-  await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Layla Haddad');
-  // Phase 5's join: no closure block in Starting up with no pack sent; on the seed alone no benefit is confirmed.
-  await expect(page.getByTestId('portfolio-closure')).toHaveCount(0);
-  await expect(page.getByTestId('portfolio-benefits')).toContainText('No benefit confirmed yet.');
+  await expect(heading(page, 'At risk since 8 March', 1)).toBeVisible({ timeout: 30_000 });
+  const main = page.getByRole('main');
+  await expect(main.getByText('Qamar patient portal, for Qamar Health Cluster')).toBeVisible();
+  await expect(heading(page, '99 days late at the pace so far')).toBeVisible();
+  await expect(main.getByText('Layla Haddad manages this project')).toBeVisible();
+  await expect(main.getByText('of 24 open commitments are past their dates')).toBeVisible();
+  await expect(main.getByText('No register entry is confirmed yet')).toBeVisible();
+  await expect(main.getByText('None is past the day it is needed')).toBeVisible();
+  // The forecast of cost stands without the budget, and says so (E126).
+  await expect(main).toContainText('406,500');
+  await expect(main.getByText('It ends at SAR 3,908,654 if costs carry on as they have so far.')).toBeVisible();
+  await expect(main.getByText('The budget itself is for the project’s managers, so this doesn’t say how the forecast compares with it.')).toBeVisible();
+  await expect(main.getByText('Starting up', { exact: true })).toBeVisible();
+  await expect(main.getByText('1 of 5 checks ready')).toBeVisible();
+  // Phase 5's join: no closure tile in Starting up with no pack sent; on the seed alone no benefit is confirmed.
+  await expect(heading(page, 'Closure')).toHaveCount(0);
+  await expect(main.getByText('No benefit confirmed yet')).toBeVisible();
+  await expect(main.getByText(/^Last changed 10 March 2027, \d\d:\d\d · Worked out on 10 March 2027, \d\d:\d\d$/)).toBeVisible();
   // Nothing on it names anyone else on the project.
   for (const name of ['Hana Aziz', 'Yousef Karim', 'Omar Saleh', 'Dana Yassin', 'Tariq Habib']) await expect(page.getByText(name)).toHaveCount(0);
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await main.getByRole('link', { name: 'Back to Projects' }).click();
   await expect(page).toHaveURL(/\/organisation\/projects$/);
   await page.context().close();
 });
@@ -123,41 +134,36 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
 test('PF2: Qamar lab results app’s page, in Closing: closure work and its packs, and its benefits counted by state', async ({ browser }) => {
   const page = await open(browser, 'noura', '/organisation/projects');
   await rows(page).nth(1).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Qamar lab results app' })).toBeVisible();
-  await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
-    // A finished project reads the day it was delivered against its contract date, never "On track" (E144, E164).
-    'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
-    { timeout: 30_000 },
-  );
-  const closure = page.getByTestId('portfolio-closure');
-  await expect(closure).toContainText('Closure work');
-  await expect(closure).toContainText('2 of 4 done');
-  await expect(closure).toContainText('None sent yet');
-  await expect(page.getByTestId('portfolio-benefits')).toContainText('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
-  // In Closing, closure, benefits and the register entries come first; who to ask is under "Show more".
-  await expect(page.getByTestId('portfolio-registers')).toContainText('Lessons');
-  await page.getByTestId('portfolio-more').click();
+  // A finished project reads the day it went live against its contract date, never "On track" (E144, E164).
+  await expect(heading(page, 'Live since 28 Oct 2026', 1)).toBeVisible({ timeout: 30_000 });
+  const main = page.getByRole('main');
+  await expect(main.getByText('28 days late')).toBeVisible();
+  await expect(heading(page, 'Closure')).toBeVisible();
+  await expect(main.getByText('2 of 4 done')).toBeVisible();
+  await expect(main.getByText('None sent yet')).toBeVisible();
+  await expect(main.getByText('3 benefits: 1 met, 1 short of its target, 1 too early to say.')).toBeVisible();
+  await expect(main.getByText('4 confirmed in the project')).toBeVisible();
   // Counts only: no benefit's title, and no one but the project manager.
   for (const text of ['Fewer calls to clinics', 'Patients see their results sooner', 'Omar Saleh', 'Salma Rahman', 'Yousef Karim']) await expect(page.getByText(text)).toHaveCount(0);
-  await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Hana Aziz');
+  await expect(main.getByText('Hana Aziz manages this project')).toBeVisible();
   await expectAccessible(page);
   await page.context().close();
 });
 
-test('PF2: on a phone, one block per project with its dates in words, and the project’s page; in Arabic too', async ({ browser }) => {
+test('PF2: on a phone, each project with its dates in words, and the project’s page; in Arabic too', async ({ browser }) => {
   const page = await open(browser, 'noura', '/', { phone: true });
   await expect(page).toHaveURL(/\/organisation\/projects$/);
-  await expect(rows(page).first()).toContainText('Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027');
-  await expect(rows(page).first()).toContainText('After its contract date');
+  await expect(rows(page).first()).toHaveAccessibleName(spaced('8 December 99 days late at the pace so far, In the contract: 31 August'), { timeout: 30_000 });
   await expectAccessible(page);
-  await rows(page).first().click();
-  await expect(page.getByTestId('commitments-title')).toHaveText('5 of 24 open commitments are late by their dates; 3 at risk.', { timeout: 30_000 });
+  await page.getByRole('main').getByRole('link', { name: 'See Qamar patient portal' }).click();
+  await expect(page.getByRole('main').getByText('of 24 open commitments are past their dates')).toBeVisible({ timeout: 30_000 });
   await expectAccessible(page);
   await page.context().close();
 
   const ar = await open(browser, 'noura', '/', { locale: 'ar', dark: true });
-  await expect(ar.getByTestId('organisation-sentence')).toHaveText('3 مشاريع: مشروع واحد معرّض للخطر؛ ويُتوقَّع الانتهاء بعد موعد العقد في مشروع واحد؛ وانتهى مشروع واحد بعده.', { timeout: 30_000 });
-  await expect(ar.getByTestId('finish-title')).toHaveText('يُتوقَّع الانتهاء بعد موعد العقد في مشروع واحد؛ وانتهى مشروع واحد بعده.');
+  await expect(heading(ar, 'مشروع واحد بحاجة إلى انتباه', 1)).toBeVisible({ timeout: 30_000 });
+  await expect(heading(ar, '99 يومًا من التأخير بالوتيرة الحالية')).toBeVisible();
+  await expect(rows(ar)).toHaveCount(3);
   await expectAccessible(ar);
   await ar.context().close();
 });
@@ -165,14 +171,14 @@ test('PF2: on a phone, one block per project with its dates in words, and the pr
 test('PF3: Noura exports the portfolio as Excel in English and as PDF in Arabic', async ({ browser }) => {
   const page = await open(browser, 'noura', '/organisation/projects');
   await expect(rows(page)).toHaveCount(3, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Export the projects' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Export the projects' });
   await expect(sheet).toContainText('It holds no person’s name, no entry’s title and no amount of money.');
   await expectAccessible(page);
   const excel = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Download' }).click();
   expect((await excel).suggestedFilename()).toBe('Projects 2027-03-10 EN.xlsx');
-  await page.getByRole('button', { name: 'Export the projects' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await sheet.getByRole('radio', { name: 'PDF' }).click();
   await sheet.getByRole('radio', { name: 'العربية' }).click();
   const pdf = page.waitForEvent('download');
@@ -181,21 +187,25 @@ test('PF3: Noura exports the portfolio as Excel in English and as PDF in Arabic'
   await page.context().close();
 });
 
-test('PF3: once Qamar lab results app is archived, the Archived view counts its benefits by state, in English and Arabic', async ({ browser }) => {
+test('PF3: once Qamar lab results app is archived, what is kept of it counts its benefits by state, in English and Arabic', async ({ browser }) => {
   const ctx = await browser.newContext();
   const hana = await ctx.newPage();
   await signInAs(hana, USERS.hana.email, null);
   await trpc(hana.request, 'archive.archive', { projectId: QLR, note: 'Handed over; closing the project.' }, 'mutation');
   await ctx.close();
   const page = await open(browser, 'noura', '/organisation/projects?view=archived');
-  const card = page.getByRole('listitem').filter({ hasText: 'Qamar lab results app (QLR)' });
-  await expect(card.getByTestId('archived-benefits')).toHaveText('3 benefits: 1 met, 1 short of its target, 1 too early to say.', { timeout: 30_000 });
+  await page.getByRole('main').getByRole('button', { name: /^Qamar lab results app/ }).click({ timeout: 30_000 });
+  const kept = page.getByRole('dialog', { name: 'Qamar lab results app' });
+  await expect(kept.getByText('3 benefits: 1 met, 1 short of its target, 1 too early to say.')).toBeVisible();
+  // A portfolio lead reads what is kept, and neither restores a project nor asks for it to be deleted.
+  await expect(kept.getByRole('button', { name: /Restore|Delete/ })).toHaveCount(0);
   await expectAccessible(page);
   await page.context().close();
   const ar = await open(browser, 'noura', '/organisation/projects?view=archived', { locale: 'ar' });
-  const benefits = ar.getByTestId('archived-benefits').first();
-  await expect(benefits).toContainText('3 منافع', { timeout: 30_000 });
-  for (const part of ['منفعة واحدة تحققت', 'ومنفعة واحدة دون المستهدف', 'ومنفعة واحدة من السابق لأوانه الحكم عليها']) await expect(benefits).toContainText(part);
+  await ar.getByRole('main').getByRole('button', { name: /Qamar lab results app/ }).click({ timeout: 30_000 });
+  const arabic = ar.getByRole('dialog');
+  await expect(arabic).toContainText('3 منافع');
+  for (const part of ['منفعة واحدة تحققت', 'ومنفعة واحدة دون المستهدف', 'ومنفعة واحدة من السابق لأوانه الحكم عليها']) await expect(arabic).toContainText(part);
   await expectAccessible(ar);
   await ar.context().close();
 });

@@ -212,4 +212,6 @@ export interface CountListProps {
 /** `FootLinks`: the quiet ways on at a page's foot. */
 export interface FootLinksProps {
   ways: readonly Way[];
+  /** One quiet line under them: when the page's numbers were worked out. */
+  note?: string | null;
 }

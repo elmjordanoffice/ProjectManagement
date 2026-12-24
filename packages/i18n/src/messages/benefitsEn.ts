@@ -82,10 +82,6 @@ export const benefitsEn = {
   /** "2.0 days", "45%": a value with its unit. */
   withUnit: '{value} {unit}',
   periods: { quarter: 'Q{q} {year}' },
-  page: {
-    /** Under the refusal: who reads a benefit (section 5.9). */
-    refusedBody: 'A benefit is read by the project’s managers, the sponsor, its owner and the people named in it.',
-  },
   record: {
     refusals: {
       periodNotEnded: 'A value can only be recorded for a period that has ended.',

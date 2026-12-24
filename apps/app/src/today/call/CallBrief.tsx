@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { callDayWords, dayWords, headlines, isolate, personName } from '@almodeer/i18n';
 import type { CallAnswer, CallBrief as Call } from '@almodeer/domain';
-import { BackTo, Band, Brief, Col, Cols, LargeThing, Loading, Locked, MessageButton, NotLoaded, NotShared, Pile, useInFrame, useLook, usePage, Words, type Way } from '../../kit';
+import { BackTo, Band, Brief, Col, Cols, LargeThing, Loading, Locked, MessageButton, NotLoaded, Pile, useInFrame, useLook, usePage, Words, type Way } from '../../kit';
 import { Quiet } from '../../kit/look';
 import { isManagerRole } from '../../commitments/data';
+import { NoPage } from '../../shell/NoPage';
 import { useSession, type ProjectSummary } from '../../state/session';
 import { lookFamily } from '../../theme/fonts';
 import { DayProvider, useDayPage } from '../day';
@@ -41,8 +42,7 @@ export function NotYours() {
   const { locale } = useLook();
   const back = useToToday();
   const { call } = dayWords(locale, '').questions;
-  useInFrame({ name: call, back: { words: back.words, href: back.href! } });
-  return <Brief name={call} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  return <NoPage name={call} back={{ words: back.words, href: back.href! }} />;
 }
 
 function ForManagers({ project }: { project: ProjectSummary }) {

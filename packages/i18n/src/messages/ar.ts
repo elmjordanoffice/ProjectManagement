@@ -37,6 +37,7 @@ import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
 import { healthPageAr } from './healthPageAr';
+import { portfolioPageAr } from './portfolioPageAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -3202,6 +3203,7 @@ export const ar: Messages = {
   budgetPage: budgetPageAr,
   exportPanel: exportPanelAr,
   healthPage: healthPageAr,
+  portfolioPage: portfolioPageAr,
   scopePage: scopePageAr,
   benefitPage: benefitPageAr,
   stagesView: stagesViewAr,

@@ -917,6 +917,10 @@ export const headlines = {
     ),
     /** Every project is On track. */
     all: fixed(['Every project', 'is on track'], ['المشاريع كلها', 'في المسار الصحيح']),
+    /** None is At risk or Off track, and one at least isn't On track yet. */
+    calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
+    /** Every one of them has finished. */
+    done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
     /** The first project began this week. */
     began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
     /** No projects. */
@@ -1035,8 +1039,6 @@ export const headlines = {
     missing: fixed(['This isn’t here,', 'or isn’t shared'], ['هذا غير موجود', 'أو لم يُشارَك معك']),
     /** A link to a task that was deleted, for someone who could see it. */
     gone: fixed(['This task', 'was deleted'], ['حُذفت', 'هذه المهمة']),
-    /** The budget, for someone whose role doesn't see it. */
-    refused: fixed(['The budget isn’t', 'shared with you'], ['لم تُشارَك', 'الميزانية معك']),
     little: tooEarly,
   },
 };

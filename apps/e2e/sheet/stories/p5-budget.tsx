@@ -3,7 +3,7 @@ import { BudgetTable } from '@/money/budget/BudgetTable';
 import { BudgetView, type BudgetViewProps } from '@/money/budget/BudgetView';
 import { CostsView } from '@/money/budget/CostsView';
 import { ForecastView } from '@/money/budget/ForecastView';
-import { NotYours } from '@/money/budget/NotYours';
+import { NoPage } from '@/shell/NoPage';
 import type { Stories } from '../story';
 import { useSay } from '../story';
 import { manager, whole } from './frame';
@@ -33,7 +33,7 @@ const stories: Stories = {
   many: view(many),
   archived: view(budget({ readOnly: true, finished: true })),
   loading: whole({ facts, behind: <Waits /> }),
-  refused: whole({ facts, behind: <NotYours /> }),
+  refused: whole({ facts, behind: <NoPage name="Budget" back={{ words: 'Plan', href: '/plan' }} /> }),
   behind: view(budget({ today: '2027-04-06', lines: within.page.lines.map((line) => [line.name, Number(line.plannedMinor) / 100, Number(line.spentMinor) / 100, line.percent]) })),
   forecast: whole({ facts, behind: <ForecastView seen={usual} acts={ACTS} back={HOME} pages={PAGES} /> }),
   'forecast-many': whole({ facts, behind: <ForecastView seen={many} acts={ACTS} back={HOME} pages={PAGES} /> }),

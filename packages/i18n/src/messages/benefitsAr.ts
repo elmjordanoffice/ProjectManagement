@@ -126,9 +126,6 @@ export const benefitsAr = {
   },
   withUnit: '{value} {unit}',
   periods: { quarter: 'الربع {q} من {year}' },
-  page: {
-    refusedBody: 'يقرأ المنفعةَ مديرا المشروع والراعي والمسؤول عنها ومن ذُكر فيها.',
-  },
   record: {
     refusals: {
       periodNotEnded: 'لا تُسجَّل قيمة إلا عن فترة انتهت.',

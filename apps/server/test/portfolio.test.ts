@@ -8,8 +8,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioCounts, portfolioFinish, portfolioStatus, stateCounts } from '@almodeer/domain';
-import { closureLines, finishTitle, portfolioBenefitsLine, portfolioSentence, projectSentence } from '@almodeer/i18n';
+import { datedCommitments, portfolioFinish, portfolioStatus, stateCounts } from '@almodeer/domain';
+import { closureLines, portfolioBenefitsLine } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
 import { playedPortfolio, type PlayedPortfolio, type Who } from './portfolio-setup';
@@ -52,11 +52,6 @@ describe('the list, worst first, and each finish against its contract date (gate
       ['QLR', 'on_track', '2026-11-04', '2026-10-28', '2026-10-28', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
-    const counts = portfolioCounts(rows);
-    // Likely after and finished after are two facts, so the page never adds them into one number.
-    expect(counts).toMatchObject({ n: 3, off: 0, risk: 1, noStatus: 0, likelyAfter: 1, finishedAfter: 1, likelyBy: 1, unknown: 0 });
-    expect(portfolioSentence('en', { ...counts, allOnTrack: false })).toBe('3 projects: 1 at risk; 1 likely to finish after its contract date; 1 finished after it.');
-    expect(finishTitle('en', counts)).toBe('1 likely to finish after its contract date; 1 finished after it.');
   });
 
   it('carries each row’s counts for the desktop’s columns, and no budget', async () => {
@@ -88,9 +83,7 @@ describe('a finished project in the portfolio (E144)', () => {
     expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-04', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
     expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28, deliveredDays: null });
     expect(portfolioStatus(qlr.row)).toBe('finished');
-    expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
-      'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
-    );
+    expect(qlr.today).toBe('2027-03-10');
     // "Last changed" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
     // done day as its finish, read on 10 March 2027 with nothing changed since.
     expect(qlr.row.updated?.on).toBe('2026-11-10');

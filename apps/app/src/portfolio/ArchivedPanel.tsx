@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { formatDate, interpolate, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
+import { useArchiveRefresh } from '../archive/data';
+import { Act, Acts, Choices, Facts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, Words } from '../kit';
+import { useSaving } from '../lib/useSaving';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { useSaid } from '../plan/said';
+import type { ArchivedList, ArchivedRow } from './Archived';
+
+/** The longest reason the server keeps. */
+const MOST = 500;
+
+export interface ArchivedPanelProps {
+  row: ArchivedRow;
+  list: Pick<ArchivedList, 'canRestore' | 'canDelete' | 'today'>;
+  onClose: () => void;
+  /** Reads the archived projects again. */
+  onAgain: () => Promise<unknown>;
+}
+
+type Step = 'see' | 'restore' | 'delete';
+
+/** One archived project: how long it is kept, what became of its benefits, and what an owner or an admin can do with it. */
+export function ArchivedPanel(props: ArchivedPanelProps) {
+  const [step, setStep] = useState<Step>('see');
+  const back = () => setStep('see');
+  if (step === 'restore') return <Restore {...props} onBack={back} />;
+  return step === 'delete' ? <Remove {...props} onBack={back} /> : <See {...props} onStep={setStep} />;
+}
+
+function See({ row, list: { canRestore, canDelete }, onClose, onAgain, onStep }: ArchivedPanelProps & { onStep: (step: Step) => void }) {
+  const { locale, m } = useLook();
+  const client = useTRPCClient();
+  const refresh = useArchiveRefresh();
+  const say = useSaid();
+  const { busy, error, save } = useSaving();
+  const w = m.archive.retention;
+  const day = (on: string) => formatDate(locale, on, 'long');
+  const { deletion } = row;
+  const keep = () =>
+    save(async () => {
+      await client.retention.cancelDeletion.mutate({ projectId: row.id });
+      await Promise.all([onAgain(), refresh()]);
+      say.success(w.cancelled);
+    });
+  return (
+    <Panel
+      open
+      step="see"
+      onClose={onClose}
+      title={row.name}
+      named
+      sub={<Facts of={[row.code, row.past ? w.past : '']} />}
+      foot={
+        deletion && canDelete ? (
+          <>
+            {error ? <NotSaved error={error} /> : null}
+            <Go wide waiting={busy} onPress={keep}>
+              {w.cancel}
+            </Go>
+          </>
+        ) : canRestore && !deletion ? (
+          <Second wide onPress={() => onStep('restore')}>
+            {portfolioPageWords(locale).archived.restore}
+          </Second>
+        ) : undefined
+      }
+    >
+      <View style={{ gap: 14 }}>
+        {deletion ? <Words weight="600">{interpolate(w.requested, { date: day(deletion.on), after: day(deletion.after) })}</Words> : null}
+        <Words>{interpolate(w.archivedOn, { date: day(row.archivedOn), name: row.archivedBy ?? '' })}</Words>
+        <Words>{row.keepUntil ? interpolate(w.keepUntil, { date: day(row.keepUntil) }) : w.keptUntilDeleted}</Words>
+        <Words>{portfolioBenefitsLine(locale, row.benefits)}</Words>
+        {canDelete && !deletion ? (
+          <Acts>
+            <Act onPress={() => onStep('delete')}>{w.delete}</Act>
+          </Acts>
+        ) : null}
+      </View>
+    </Panel>
+  );
+}
+
+interface StepProps extends ArchivedPanelProps {
+  onBack: () => void;
+}
+
+/** Restoring one: why, and who manages it from now on. */
+function Restore({ row, onClose, onAgain, onBack }: StepProps) {
+  const { locale, m, layout } = useLook();
+  const client = useTRPCClient();
+  const refresh = useArchiveRefresh();
+  const say = useSaid();
+  const { data, error: unread, refetch } = useQuery(useTRPC().archive.restoreSheet.queryOptions({ projectId: row.id }));
+  const { busy, error, save } = useSaving();
+  const [why, setWhy] = useState('');
+  const [manager, setManager] = useState<string | null>(null);
+  const w = m.archive.restoring;
+  const { why: first } = portfolioPageWords(locale).archived;
+  const chosen = manager ?? data?.managers[0]?.userId ?? null;
+  const note = why.trim();
+  const restore = () =>
+    save(async () => {
+      await client.archive.restore.mutate({ projectId: row.id, note, guests: [], managerId: chosen });
+      say.success(w.restored);
+      onClose();
+      await Promise.all([refresh(), onAgain()]);
+    });
+  return (
+    <Panel
+      open
+      step="restore"
+      fills={layout === 'phone'}
+      onClose={onClose}
+      back={{ words: row.name, onPress: onBack }}
+      title={w.title}
+      sub={row.name}
+      foot={
+        <>
+          {error ? <NotSaved error={error} /> : null}
+          <Go wide waiting={busy} notYet={!note ? first.reason : !chosen ? first.manager : null} onPress={restore}>
+            {w.confirm}
+          </Go>
+        </>
+      }
+    >
+      <View style={{ gap: 22 }}>
+        <Field label={w.reason} kind="lines" value={why} onChange={(typed) => setWhy(typed.slice(0, MOST))} />
+        {data ? (
+          <View style={{ gap: 8 }}>
+            <Words as="note" weight="600" heading={3}>
+              {w.manager}
+            </Words>
+            <Choices label={w.manager} choices={data.managers.map(({ userId, name }) => ({ id: userId, words: name }))} chosen={chosen} onChoose={setManager} />
+            <Words as="note" tone="mute">
+              {w.managerHint}
+            </Words>
+          </View>
+        ) : unread ? (
+          <NotLoaded error={unread} onRetry={() => void refetch()} />
+        ) : (
+          <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} />
+        )}
+      </View>
+    </Panel>
+  );
+}
+
+/** Asking for one to be deleted for good. An owner types its code, and any owner can cancel it for thirty days. */
+function Remove({ row, onClose, onAgain, onBack }: StepProps) {
+  const { locale, m, layout } = useLook();
+  const client = useTRPCClient();
+  const say = useSaid();
+  const { busy, error, save } = useSaving();
+  const [[why, code], setTyped] = useState(['', '']);
+  const w = m.archive.retention;
+  const { why: first } = portfolioPageWords(locale).archived;
+  const note = why.trim();
+  const ask = () =>
+    save(async () => {
+      await client.retention.requestDeletion.mutate({ projectId: row.id, code: code.trim(), note });
+      say.success(w.requestedToast);
+      onClose();
+      await onAgain();
+    });
+  return (
+    <Panel
+      open
+      step="delete"
+      fills={layout === 'phone'}
+      onClose={onClose}
+      back={{ words: row.name, onPress: onBack }}
+      title={interpolate(w.deleteTitle, { project: row.name })}
+      foot={
+        <>
+          {error ? <NotSaved error={error} /> : null}
+          <Go wide waiting={busy} notYet={!note ? first.reason : code.trim().toUpperCase() !== row.code ? first.code : null} onPress={ask}>
+            {w.confirmDelete}
+          </Go>
+        </>
+      }
+    >
+      <View style={{ gap: 22 }}>
+        <View style={{ gap: 10 }}>
+          <Words>{w.deleteNote}</Words>
+          <Words weight="600">{w.exportFirst}</Words>
+        </View>
+        <Field label={w.reason} kind="lines" value={why} onChange={(typed) => setTyped([typed.slice(0, MOST), code])} />
+        <Field label={interpolate(w.typeCode, { code: row.code })} value={code} onChange={(typed) => setTyped([why, typed.slice(0, 10)])} />
+      </View>
+    </Panel>
+  );
+}

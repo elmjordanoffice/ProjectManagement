@@ -248,7 +248,7 @@ test('an organisation owner without a project role lands on the portfolio, and s
   await signInAs(page, USERS.faris.email);
   // With no project role, the owner lands on the portfolio (Phase 5c, decision E125), and opens the project's Today from there.
   await expect(page).toHaveURL(/\/organisation\/projects$/);
-  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project: 1 at risk; 1 likely to finish after its contract date.');
+  await expect(heading(page, 'One project needs attention')).toBeVisible();
   await page.goto('/today');
   await expectPage(page, 'Today');
   // The owner reads neither the plan nor the commitments, so the page is how the project stands, since when, and whom to ask.
@@ -414,7 +414,7 @@ async function landOnToday(page: Page, who: Who) {
   await signInFresh(page, who);
   if (who === 'faris') {
     await expect(page, who).toHaveURL(/\/organisation\/projects$/);
-    await expect(page.getByTestId('organisation-sentence'), who).toBeVisible();
+    await expect(heading(page, 'One project needs attention'), who).toBeVisible();
     await page.goto('/today');
   }
   await expectPage(page, 'Today', who);

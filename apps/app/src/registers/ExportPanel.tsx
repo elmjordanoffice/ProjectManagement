@@ -22,6 +22,8 @@ export interface ExportPanelProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** What the file holds and what it leaves out, in a sentence or two. */
+  holds?: string;
   /** Leaving the internal entries out is offered. */
   external?: boolean;
   /** The kinds of file it comes as; all three where nothing is said. */
@@ -29,7 +31,7 @@ export interface ExportPanelProps {
   link: (asked: ExportAsked) => Promise<{ url: string }>;
 }
 
-export function ExportPanel({ open, onClose, title, external = false, formats = ['xlsx', 'docx', 'pdf'], link }: ExportPanelProps) {
+export function ExportPanel({ open, onClose, title, holds, external = false, formats = ['xlsx', 'docx', 'pdf'], link }: ExportPanelProps) {
   const { locale, m } = useLook();
   const e = { ...m.registerPages.exports, ...m.exportPanel };
   const [format, setFormat] = useState<ExportFormat>(formats[0]!);
@@ -64,6 +66,7 @@ export function ExportPanel({ open, onClose, title, external = false, formats = 
       }
     >
       <View style={{ gap: 22 }}>
+        {holds ? <Words tone="mute">{holds}</Words> : null}
         <Asked name={e.format}>
           <Answers
             label={e.format}

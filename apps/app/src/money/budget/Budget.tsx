@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { Coming, useLook, useTilesInFrame } from '../../kit';
+import { NoPage } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
 import { useManagesProject } from '../data';
 import { BudgetTable } from './BudgetTable';
@@ -7,7 +8,6 @@ import { BudgetView } from './BudgetView';
 import type { BudgetOpen, BudgetPages } from './contract';
 import { CostsView } from './CostsView';
 import { ForecastView } from './ForecastView';
-import { NotYours } from './NotYours';
 import { useBudgetActs, useBudgetPage } from './useBudgetPage';
 
 const HOME = '/plan/budget';
@@ -16,11 +16,12 @@ const PAGES: BudgetPages = { forecast: `${HOME}?view=forecast`, costs: `${HOME}?
 /** Budget as it is opened: `?line=` opens a line's sheet, and `?view=` one of the pages behind it. One with nothing to show yet leads to Budget itself. */
 export default function Budget() {
   const { view, line } = useLocalSearchParams<{ view?: string; line?: string }>();
+  const { m } = useLook();
   const manages = useManagesProject();
   const { project } = useSession();
   const { seen, failed, retry } = useBudgetPage();
   const acts = useBudgetActs();
-  if (!manages) return <NotYours />;
+  if (!manages) return <NoPage name={m.money.budget.title} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   if (!seen) return <Waiting failed={failed} onRetry={retry} />;
   const behind = { seen, acts, back: HOME };
   if (view === 'table' && seen.page.lines.length) return <BudgetTable {...behind} />;
