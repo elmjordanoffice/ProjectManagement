@@ -37,7 +37,7 @@ describe('the words of the Conversation page', () => {
   it('say what waits: everything to a manager, their own words to the team', () => {
     expect([0, 1, 2].map((n) => en.waitLine(n, 'record', false))).toEqual(['Nothing here waits to be recorded', '1 thing said here is not recorded yet', '2 things said here are not recorded yet']);
     expect(en.waitLine(2, 'record', true)).toBe('2 not recorded yet');
-    expect(en.waitLine(1, 'propose', true)).toBe('1 thing you said may be a commitment');
+    expect([false, true].map((short) => en.waitLine(1, 'propose', short))).toEqual(['1 thing you said may be a commitment', '1 to confirm']);
     expect([1, 2, 3].map((n) => ar.waitLine(n, 'record', false))).toEqual(['أمر واحد قيل هنا ولم يُسجَّل بعد', 'أمران قيلا هنا ولم يُسجَّلا بعد', '3 أمور قيلت هنا ولم تُسجَّل بعد']);
   });
 

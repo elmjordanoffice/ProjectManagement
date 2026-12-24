@@ -1,25 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { readsTeamChannel, type RecordKind } from '@almodeer/domain';
 import { talkWords } from '@almodeer/i18n';
-import { Act, Acts, Filter, Ground, Loading, Menu, NotLoaded, NotSaved, NotShared, Target, Tool, UnderTheBar, useInFrame, useLook, useScroller, useTabBarTop, useTell, Workbench, Words, type MenuWay } from '../kit';
+import { Act, Acts, Filter, Ground, Loading, Menu, NotLoaded, NotSaved, NotShared, Target, Tool, UnderTheBar, useInFrame, useLook, useScroller, useTabBarTop, useTell, Workbench, Words, type MenuWay, type Press } from '../kit';
 import { PageArea, usePageWidth } from '../kit/Brief';
 import { Fade } from '../kit/Fade';
+import type { Follow } from '../kit/frame/room';
+import { useFolding } from '../kit/frame/useFolding';
 import { useKeysRoom } from '../kit/frame/useKeysRoom';
 import { BenchLine } from '../kit/Workbench';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useSession, type ProjectSummary } from '../state/session';
 import { Icon } from '../ui/Icon';
-import { ArrowUpRightIcon, CaretRightIcon, ChatCircleTextIcon, DotsThreeIcon, ListChecksIcon, MagnifyingGlassIcon, MegaphoneIcon, PushPinIcon, QuotesIcon } from '../ui/icons';
+import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleTextIcon, DotsThreeIcon, EyeIcon, EyeSlashIcon, ListChecksIcon, MagnifyingGlassIcon, MegaphoneIcon, PushPinIcon, QuotesIcon } from '../ui/icons';
 import { useChannel, useKept, type RecordedView } from './data';
 import { announcements, everyMessage, type Held, type Said } from './hold';
 import { Announce, FilesAndPins, Find, Photo, Remove, SaidElsewhere } from './Panels';
 import { lineOf } from './record';
 import { Recorded } from './Recorded';
 import { SaidWords } from './Saying';
-import { APART, CARDS, Stream, type StreamHandle } from './Stream';
+import { APART, CARDS, LEAN, Stream, type StreamHandle } from './Stream';
 import { TalkContext, useActs, useTalk, type Answering, type Opened, type Talk } from './talk';
 import { TurnInto } from './TurnInto';
 import { Write } from './Write';
@@ -191,30 +194,39 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
   const tabs = useTabBarTop();
   // Where letters are large or the window low, the head goes with the messages and the writing box keeps its place.
   const goes = scale >= LARGE || window.height < LOW;
+  const reading = waiting.data?.deputy.reading;
+  const stopped = reading?.failed && !reading.running;
   const waits = !waiting.data || !does ? null : cards.length ? (
     <Acts>
       <Act small onPress={goNext}>
-        {w.waitLine(cards.length, does, layout === 'tablet')}
+        {w.waitLine(cards.length, does, layout !== 'desktop')}
       </Act>
     </Acts>
-  ) : empty ? null : (
+  ) : empty || (phone && !reading?.running && !stopped) ? null : (
     <Words as="note" tone="mute">
-      {waiting.data.deputy.reading?.running ? w.records.waiting.reading : waiting.data.deputy.reading?.failed ? w.records.waiting.stopped : w.waitLine(0, does, false)}
+      {reading?.running ? w.records.waiting.reading : stopped ? w.records.waiting.stopped : w.waitLine(0, does, false)}
     </Words>
   );
+  // A phone has one line for all of it, and only what Deputy left undone takes one of its own.
+  const under = phone && !cards.length && stopped;
+  const line = (
+    <>
+      <BenchLine name={w.conversation.title} beside={waits && !under ? <View style={{ flexShrink: 1 }}>{waits}</View> : null} end={<Tools shows={shows} show={show} empty={empty} />} />
+      {under ? <View style={{ paddingBottom: 8 }}>{waits}</View> : null}
+      <View style={{ height: 1, backgroundColor: c.hair }} />
+    </>
+  );
+  const notices = shows === 'messages' ? <Notices /> : null;
   const top = (
     <View>
-      <BenchLine
-        name={w.conversation.title}
-        beside={phone ? null : waits}
-        end={<Tools shows={shows} show={show} empty={empty} />}
-      />
-      {phone && waits ? <View style={{ marginTop: -4, marginBottom: 6 }}>{waits}</View> : null}
-      <View style={{ height: 1, backgroundColor: c.hair }} />
-      {shows === 'messages' ? <Notices /> : null}
+      {line}
+      {notices}
     </View>
   );
-  const archived = held.archived;
+  const streams = shows === 'messages' && !empty;
+  // On a phone the line goes as one reads back and comes as one turns to the newest again. What is announced and not read yet stays.
+  const folds = phone && streams && !goes;
+  const { archived } = held;
   const below = (
     <View style={beside ? { flexDirection: 'row', gap: APART, alignItems: 'flex-start' } : null}>
       <View style={beside ? { flex: 1, minWidth: 0 } : null}>
@@ -231,10 +243,10 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
       <PageArea page={page}>
         <Ground of="paper" style={{ flex: 1, direction: dir }}>
           <UnderTheBar held={phone}>
-            <View style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + 14) : 18 }, side]}>
+            <View style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 18 }, side]}>
               <View onLayout={measure} style={{ flex: 1, minHeight: 0 }}>
-                {goes ? null : top}
-                {shows === 'recorded' || empty ? (
+                {goes || folds ? null : top}
+                {!streams ? (
                   <Flow head={goes ? top : null}>
                     {shows === 'recorded' ? (
                       <>
@@ -252,7 +264,9 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
                     )}
                   </Flow>
                 ) : (
-                  <Stream channel={channel} handle={stream} head={goes ? top : null} />
+                  <Folding on={folds && !keys.open} line={line} notices={notices}>
+                    {(cover, follow) => <Stream channel={channel} handle={stream} head={goes ? top : null} cover={cover} follow={follow} />}
+                  </Folding>
                 )}
                 {archived || shows === 'recorded' ? null : (
                   <View style={{ paddingTop: 8 }}>
@@ -269,6 +283,30 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
         </Ground>
       </PageArea>
     </TalkContext.Provider>
+  );
+}
+
+/**
+ * On a phone the page's line stands over the messages and folds as one reads back, so they have its room; it comes as one
+ * turns towards the newest, and for the keyboard. What is announced and not read yet moves up under the bar and stays.
+ */
+function Folding({ on, line, notices, children }: { on: boolean; line: ReactNode; notices: ReactNode; children: (cover: number, follow: Follow) => ReactNode }) {
+  const { c } = useLook();
+  const [tall, setTall] = useState({ line: 0, whole: 0 });
+  const { away, unfold, follow } = useFolding(on, tall.line, true);
+  const goes = useAnimatedStyle(() => ({ transform: [{ translateY: -away.get() }] }));
+  return (
+    <View style={{ flex: 1, minHeight: 0 }}>
+      {children(on ? tall.whole : 0, follow)}
+      {on ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, start: -LEAN, end: -LEAN, overflow: 'hidden' }}>
+          <Animated.View onFocus={unfold} onLayout={(e) => setTall((was) => ({ ...was, whole: e.nativeEvent.layout.height }))} style={[{ paddingHorizontal: LEAN, backgroundColor: c.paper }, goes]}>
+            <View onLayout={(e) => setTall((was) => ({ ...was, line: e.nativeEvent.layout.height }))}>{line}</View>
+            {notices}
+          </Animated.View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -304,20 +342,31 @@ function Over({ opened: { what, kind }, onClose }: { opened: { what: Opened; kin
   }
 }
 
-/** The line's other end: the two views, announcing for the manager, and everything done with the channel as a whole. */
+/** Whether Deputy reads the channel, as something to choose. */
+function useDeputyWay(): MenuWay {
+  const { w, held, acts } = useTalk();
+  const { deputyReads } = held.channel;
+  return { words: deputyReads ? w.readBy.stop : w.readBy.start, icon: deputyReads ? EyeSlashIcon : EyeIcon, onPress: () => void acts.deputyReads(!deputyReads) };
+}
+
+/** The line's other end: the two views, announcing for the manager, and everything done with the channel as a whole. A phone has all of it in the one menu, with what is announced and was read. */
 function Tools({ shows, show, empty }: { shows: 'messages' | 'recorded'; show: (next: 'messages' | 'recorded') => void; empty: boolean }) {
   const { layout } = useLook();
-  const { w, held, open } = useTalk();
+  const { w, held, open, to } = useTalk();
   const { may, teamsUrl } = held.channel;
+  const deputy = useDeputyWay();
   const phone = layout === 'phone';
   const groups: MenuWay[][] = [
     phone && !empty ? [shows === 'messages' ? { words: w.menu.recorded, icon: ListChecksIcon, onPress: () => show('recorded') } : { words: w.menu.messages, icon: ChatCircleTextIcon, onPress: () => show('messages') }] : [],
+    phone ? announcements(held).lines.map((said) => ({ words: w.announcedUntil(said.announcement!.until), icon: MegaphoneIcon, onPress: () => to(said.id) })) : [],
     [
+      ...(phone && may.run ? [{ words: w.announce, icon: MegaphoneIcon, onPress: () => open({ is: 'announce' as const }) }] : []),
       ...(may.write ? [{ words: w.conversation.said.action, icon: QuotesIcon, onPress: () => open({ is: 'said' }) }] : []),
       { words: w.menu.files, icon: PushPinIcon, onPress: () => open({ is: 'files' }) },
       { words: w.menu.find, icon: MagnifyingGlassIcon, onPress: () => open({ is: 'find' }) },
       ...(teamsUrl ? [{ words: w.conversation.details.openInTeams, icon: ArrowUpRightIcon, directional: true, onPress: () => void Linking.openURL(teamsUrl) }] : []),
     ],
+    phone && may.run ? [deputy] : [],
   ];
   return (
     <>
@@ -333,7 +382,7 @@ function Tools({ shows, show, empty }: { shows: 'messages' | 'recorded'; show: (
           onChoose={show}
         />
       )}
-      {!may.run ? null : layout === 'desktop' ? (
+      {!may.run || phone ? null : layout === 'desktop' ? (
         <View style={{ marginStart: 18, marginEnd: 6 }}>
           <Acts>
             <Act small onPress={() => open({ is: 'announce' })}>
@@ -351,8 +400,9 @@ function Tools({ shows, show, empty }: { shows: 'messages' | 'recorded'; show: (
   );
 }
 
-/** What was announced and still stands: whole until the reader has seen it, and then one line that goes to it. */
+/** What was announced and still stands: whole until the reader has seen it, and then one line that goes to it, which a phone has in its menu. */
 function Notices() {
+  const { layout } = useLook();
   const { held } = useTalk();
   const { whole, lines } = announcements(held);
   return (
@@ -360,7 +410,7 @@ function Notices() {
       {whole.map((said) => (
         <Notice key={said.id} said={said} />
       ))}
-      {lines.map((said) => (
+      {(layout === 'phone' ? [] : lines).map((said) => (
         <NoticeLine key={said.id} said={said} />
       ))}
     </>
@@ -393,10 +443,10 @@ function Notice({ said }: { said: Said }) {
 }
 
 function NoticeLine({ said }: { said: Said }) {
-  const { c, layout, locale, scale } = useLook();
+  const { c, locale, scale } = useLook();
   const { w, to } = useTalk();
   // Beside its day there is room for the start of its words.
-  const beside = layout !== 'phone' && scale < LARGE;
+  const beside = scale < LARGE;
   const words = lineOf(locale, said, w.conversation.message.closedRecord);
   return (
     <Target to={{ onPress: () => to(said.id) }} ring="inside" style={{ borderBottomWidth: 1, borderColor: c.hair, minHeight: 46, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -438,14 +488,24 @@ function First() {
   );
 }
 
-/** Who reads what is written here, before it is written. */
+/** Who reads what is written here, before it is written. On a phone the line itself opens the choice of whether Deputy does. */
 function ReadBy() {
   const { w, held, beside, acts } = useTalk();
+  const deputy = useDeputyWay();
   const { layout } = useLook();
   const { deputyReads, may } = held.channel;
   const others = held.readers.filter((r) => r.personId !== held.me.personId).map((r) => r.name);
   const long = layout !== 'phone' && others.length <= 6;
   const why = acts.why('deputy');
+  if (layout === 'phone') {
+    const words = deputyReads ? w.readBy.teamAndDeputy : w.readBy.team;
+    return (
+      <>
+        {may.run ? <Menu label={words} groups={[[deputy]]} button={(way) => <ReadByLine words={words} to={way} />} /> : <ReadByLine words={words} />}
+        {why ? <NotSaved {...why} /> : null}
+      </>
+    );
+  }
   return (
     <View style={beside ? { gap: 0 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 20, minHeight: 44 }}>
       <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
@@ -453,12 +513,32 @@ function ReadBy() {
       </Words>
       {may.run ? (
         <Acts>
-          <Act small onPress={() => void acts.deputyReads(!deputyReads)}>
-            {deputyReads ? w.readBy.stop : w.readBy.start}
+          <Act small onPress={deputy.onPress}>
+            {deputy.words}
           </Act>
         </Acts>
       ) : null}
       {why ? <NotSaved {...why} /> : null}
     </View>
+  );
+}
+
+function ReadByLine({ words, to }: { words: string; to?: Press }) {
+  const { c } = useLook();
+  const line = (
+    <>
+      <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
+        {words}
+      </Words>
+      {to ? <Icon icon={CaretDownIcon} weight="bold" size={10} color={c.mute} /> : null}
+    </>
+  );
+  const stands = { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 } as const;
+  return to ? (
+    <Target to={to} style={stands}>
+      {line}
+    </Target>
+  ) : (
+    <View style={stands}>{line}</View>
   );
 }

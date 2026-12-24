@@ -53,7 +53,7 @@ export function talkWords(locale: Locale, today: string, timeZone: string) {
     /** After the name of who said it, for words added by hand. */
     elsewhere: (where: SaidPlace, on: string, by: string | null) => interpolate(w.elsewhere[where], { date: date(on), by: nameOf(by) }),
     /** What waits, as the page's line says it to a manager, or to somebody of their own words. */
-    waitLine: (n: number, does: 'record' | 'propose' | null, short: boolean) => (n === 0 ? w.noneWaits : pluralise(locale, does === 'propose' ? w.yours : short ? w.waitsShort : w.waits, n)),
+    waitLine: (n: number, does: 'record' | 'propose' | null, short: boolean) => (n === 0 ? w.noneWaits : pluralise(locale, does === 'propose' ? (short ? w.yoursShort : w.yours) : short ? w.waitsShort : w.waits, n)),
     kindOf: (kind: RecordKindWord, proposedBy: string | null) => (proposedBy ? interpolate(w.proposed[kind], { name: nameOf(proposedBy) }) : w.kinds[kind]),
     byDay: (on: string) => interpolate(w.by, { date: day(on) }),
     announcedBy: todayTalkWords(locale, today).announcedBy,

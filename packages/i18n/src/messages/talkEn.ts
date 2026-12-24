@@ -14,6 +14,7 @@ export const talkEn = {
   /** The same where a window has less room. */
   waitsShort: plural({ one: '1 not recorded yet', other: '{count} not recorded yet' }),
   yours: plural({ one: '1 thing you said may be a commitment', other: '{count} things you said may be commitments' }),
+  yoursShort: plural({ one: '1 to confirm', other: '{count} to confirm' }),
   noneWaits: 'Nothing here waits to be recorded',
   announce: 'Announce',
   more: 'More',

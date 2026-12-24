@@ -3,6 +3,7 @@ import { ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type 
 import { useQueryClient } from '@tanstack/react-query';
 import { corners, movement } from '@almodeer/tokens';
 import { Act, Acts, edge, Target, useLook, useScroller, Words } from '../kit';
+import type { Follow } from '../kit/frame/room';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { Icon } from '../ui/Icon';
 import { ArrowDownIcon } from '../ui/icons';
@@ -25,7 +26,8 @@ const OVER = 40;
 const NEAR = 80;
 /** This near its top, older messages are read. */
 const EARLY = 600;
-const LEAN = 14;
+/** How far a lit message's ground reaches past its words, on both sides. */
+export const LEAN = 14;
 
 type Node = ComponentRef<typeof View>;
 
@@ -60,7 +62,7 @@ export interface StreamHandle {
 }
 
 /** The messages, the oldest first, with what waits to be recorded level with the words it came from. */
-export function Stream({ channel, handle, head }: { channel: Channel; handle: { current: StreamHandle | null }; /** The page's own head, where there is no room to keep it in sight. */ head: ReactNode }) {
+export function Stream({ channel, handle, head, cover, follow }: { channel: Channel; handle: { current: StreamHandle | null }; /** The page's own head, where there is no room to keep it in sight. */ head: ReactNode; /** How much of its top something stands over. */ cover: number; /** Told what scrolls. */ follow: Follow }) {
   const { c, still } = useLook();
   const { w, held, projectId, waiting, beside } = useTalk();
   const client = useTRPCClient();
@@ -72,7 +74,15 @@ export function Stream({ channel, handle, head }: { channel: Channel; handle: { 
   const unsent = useOutbox(projectId).filter((one) => !known.has(one.id));
   const { content, place, topOf, firstUnder, laid, focus } = usePlaces();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const scroller = useScroller(scroll);
+  const scroller = useScroller(
+    useCallback(
+      (node: ComponentRef<typeof ScrollView> | null) => {
+        scroll.current = node;
+        follow(node);
+      },
+      [follow],
+    ),
+  );
   /** What the reader has before them: how far down, whether that is the newest end, and the first message that begins there. */
   const at = useRef({ y: 0, whole: 0, view: 0, near: true, on: null as { id: string; top: number } | null });
   const over = useRef(0);
@@ -92,7 +102,7 @@ export function Stream({ channel, handle, head }: { channel: Channel; handle: { 
     if (!node) return;
     const { scrollTop: y, scrollHeight: whole, clientHeight: view } = node;
     const id = firstUnder(y - ahead());
-    at.current = { y, whole, view, near: whole - y - view < NEAR, on: id === null ? null : { id, top: topOf(id) ?? 0 } };
+    at.current = { y, whole, view, near: whole - y - view < NEAR, on: id === null ? null : { id, top: ahead() + (topOf(id) ?? 0) } };
   }, [box, firstUnder, topOf, ahead]);
   const move = useCallback(
     (y: number | null, soft: boolean) => {
@@ -106,10 +116,10 @@ export function Stream({ channel, handle, head }: { channel: Channel; handle: { 
     (id: string, soft: boolean) => {
       const top = topOf(id);
       if (top === null) return;
-      move(ahead() + top - OVER, soft && !still);
+      move(ahead() + top - OVER - cover, soft && !still);
       focus(id);
     },
-    [topOf, move, ahead, focus, still],
+    [topOf, move, ahead, focus, still, cover],
   );
   useLayoutEffect(() => {
     handle.current = { bring };
@@ -129,15 +139,15 @@ export function Stream({ channel, handle, head }: { channel: Channel; handle: { 
       const top = start === null ? null : topOf(start);
       if (start !== null && top === null) return;
       begun.current = true;
-      return move(top === null ? null : ahead() + top - OVER, false);
+      return move(top === null ? null : ahead() + top - OVER - cover, false);
     }
     const node = box();
     if (!node || (node.scrollHeight === at.current.whole && node.clientHeight === at.current.view)) return;
     const { near, on, y } = at.current;
     if (near && !held.hasNewer) return move(null, false);
     const top = on && topOf(on.id);
-    if (on && top !== null) move(y + top - on.top, false);
-  }, [held, topOf, ahead, move, box]);
+    if (on && top !== null) move(y + ahead() + top - on.top, false);
+  }, [held, topOf, ahead, move, box, cover]);
   useLayoutEffect(() => {
     const before = was.current;
     was.current = { count, first: held.messages[0]?.id, unsent: unsent.length };
@@ -196,9 +206,8 @@ export function Stream({ channel, handle, head }: { channel: Channel; handle: { 
           setTall(height);
           settle();
         }}
-        // A lit message's ground reaches past the words on both sides.
-        style={[{ flex: 1, marginHorizontal: -LEAN }, web({ overflowAnchor: 'none' })]}
-        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: LEAN, paddingBottom: 24 }}
+        style={[{ flex: 1, marginHorizontal: -LEAN }, web({ overflowAnchor: 'none', scrollPaddingTop: cover ? cover + 16 : undefined })]}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: cover, paddingHorizontal: LEAN, paddingBottom: 24 }}
       >
         {head}
         <View ref={content} onLayout={(e) => void (over.current = e.nativeEvent.layout.y)} style={beside ? { flexDirection: 'row', gap: APART } : null}>
