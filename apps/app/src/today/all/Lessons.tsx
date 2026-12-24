@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import type { TodayDigest, TodayProject } from '@almodeer/domain';
-import { Act, Acts, Answers, Done, Heading, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { Act, Acts, Answers, Done, Loading, NotLoaded, NotSaved, Panel, Tile, useLook, Words } from '../../kit';
 import { useRefreshKnowledge } from '../../knowledge/data';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import type { RowAt } from './across';
@@ -20,7 +21,7 @@ type Told = Record<string, { said: Said; riskId: string | null }>;
 const idOf = (of: Offered) => `${of.project.id} ${of.lessonId}`;
 
 /** A lesson of an earlier project that fits one of these, the best of each first. Answered, it stays with its answer until the page is left. */
-export function FromEarlier({ digests, at }: { digests: readonly TodayDigest[]; at: RowAt }) {
+export function LessonTile({ digests, at, size }: { digests: readonly TodayDigest[]; at: RowAt; size: TileSize }) {
   const { layout } = useLook();
   const { all } = at;
   const offers = digests.flatMap(({ project, offers: of }) => (of?.lesson ? [{ project, lessonId: of.lesson.lessonId, title: of.lesson.title, from: of.lesson.projectName, score: of.lesson.score, more: of.moreLessons }] : [])).sort((a, b) => b.score - a.score);
@@ -34,25 +35,14 @@ export function FromEarlier({ digests, at }: { digests: readonly TodayDigest[]; 
   const more = waiting - (offers.some((offer) => idOf(offer) === idOf(first)) ? 1 : 0);
   const tell = (of: Offered, said: Told[string]) => setTold((was) => ({ ...was, [idOf(of)]: said }));
   return (
-    <View role="region" aria-label={all.lesson.title}>
-      <Heading
-        end={
-          more > 0 ? (
-            <Act small onPress={() => setOpen(true)}>
-              {all.moreLessons(more)}
-            </Act>
-          ) : undefined
-        }
-      >
-        {all.lesson.title}
-      </Heading>
-      <View style={{ marginTop: 12 }}>
+    <Tile size={size} name={all.lesson.title} open={more > 0 ? { words: all.moreLessons(more), onPress: () => setOpen(true) } : undefined}>
+      <View style={{ marginTop: 6 }}>
         <Lesson of={first} told={told[idOf(first)] ?? null} onTold={(said) => tell(first, said)} at={at} folded={layout === 'phone'} />
       </View>
       <Panel open={open} onClose={() => setOpen(false)} title={all.lesson.all}>
         {open ? <EveryLesson of={offers.map(({ project }) => project)} told={told} onTold={tell} at={at} /> : null}
       </Panel>
-    </View>
+    </Tile>
   );
 }
 

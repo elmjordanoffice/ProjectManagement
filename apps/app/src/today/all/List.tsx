@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react';
+import { isValidElement, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { Matter, MatterTask, OpenQuestion, ProjectRole } from '@almodeer/domain';
+import type { Matter, OpenQuestion, ProjectRole } from '@almodeer/domain';
 import { interpolate, mineDayWords, slipLateness } from '@almodeer/i18n';
-import { Face, Tick } from '../../drawings';
-import { Act, Acts, Done, Facts, Go, Lines, NotSaved, SourceLink, useLook, usePage, Words, type ActProps, type Press } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, Words, type LeadLineProps, type Press } from '../../kit';
+import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
 import { faceOf } from '../faces';
 import { useAsk, type LateMatter } from '../manager/ask';
 import { questionTitle, sourcesOf } from '../manager/asking';
+import { matterSays, spoken } from '../says';
 import type { Visit } from '../visit';
 import { rowActs, rowSaid, type RowAt, type RowNote, type RowOpens } from './across';
 import { useOpens } from './useOpens';
@@ -16,128 +18,206 @@ import { useOpens } from './useOpens';
 /** What a row opens over the list, for its own project. */
 export type OverList = { projectId: string } & ({ matter: string; name: string } | { form: Over });
 
-interface RowOf {
+export interface MatterOf {
   matter: Matter;
   project: { id: string; name: string; role: ProjectRole | null };
   /** The project's own part of what was done on this visit. */
   visit: Visit;
   at: RowAt;
   me: string;
-  /** The first of the list. When it is late it carries its proof and the page's one orange button. */
-  first: boolean;
   open: (over: OverList) => void;
 }
 
-/** The day, the project, what it is, why, and what to do about it. */
-export function MatterRow(row: RowOf) {
-  return row.matter.kind === 'chain' || row.matter.kind === 'late' ? <LateRow {...row} matter={row.matter} /> : <PlainRow {...row} />;
+const isLate = (matter: Matter): matter is LateMatter => matter.kind === 'chain' || matter.kind === 'late';
+
+/** How many late tasks the dark tile shows; the others are behind its second button. */
+const PROVED = 2;
+
+/** What comes first of everything that needs the reader, on whichever project: the page's one dark tile and its one orange action. */
+export function FirstTile({ of, size }: { of: MatterOf; size: TileSize }) {
+  const { layout } = useLook();
+  const phone = layout === 'phone';
+  const whose = (
+    <Words as="note" tone="mute" record style={phone ? { marginTop: 14 } : { marginBottom: 8 }}>
+      {of.project.name}
+    </Words>
+  );
+  return (
+    <Tile tone="lead" size={size}>
+      {phone ? null : whose}
+      {isLate(of.matter) ? <LateFirst {...of} matter={of.matter} /> : <PlainFirst {...of} />}
+      {/* Over the rest it would push the action under a small phone's tab bar. */}
+      {phone ? whose : null}
+    </Tile>
+  );
 }
 
-/** The column of days, and what stands between it and the names. */
-const DAYS = 112;
-const GAP = 20;
+/** The figure and what it counts, where the first thing is a number of late tasks or of facts; otherwise its own words. */
+function lineOf(matter: Matter, at: RowAt, waiting: number): LeadLineProps {
+  const { say } = at;
+  if (matter.kind === 'chain') return say.waitsOn(matter.holds, matter.tasks.length);
+  if (matter.kind === 'late') return say.lateTasks(matter.tasks.length);
+  if (matter.kind === 'facts') return say.factsToCheck(matter.count);
+  return { words: spoken(matterSays(matter, at, waiting)) };
+}
 
-function Laid({ row: { matter, project, at, first }, name, record = false, notes, children, acts, under }: { row: RowOf; name: string; record?: boolean; notes?: ReactNode; children?: ReactNode; acts: ReactNode; /** What a press failed with. */ under?: ReactNode }) {
-  const { c, layout, scale } = useLook();
+/** Late work: who has it, how late it is, and the question that would move it. */
+function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: LateMatter }) {
+  const { layout, locale } = useLook();
+  const { say } = at;
+  const opens = useOpens()(project.id);
+  const late = useLate({ matter, project, visit, at, me });
+  const { tasks } = matter;
   const phone = layout === 'phone';
-  // In large letters a tablet has no room for three columns: the name would be cut to make room for what can be done.
-  const stacked = phone || scale >= (layout === 'tablet' ? 1.25 : 1.6);
+  return (
+    <>
+      <LeadLine {...lineOf(matter, at, 0)} />
+      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), open: opens.task(t.taskId) }))} />
+      {late.under}
+      <LeadFoot>
+        {late.said ? (
+          <Done words={late.said} landing={matter.key} />
+        ) : late.act ? (
+          <Go arrow {...late.act.to} wide={phone} landing={matter.key}>
+            {late.act.words}
+          </Go>
+        ) : null}
+        <Second {...(tasks.length === 1 ? opens.task(tasks[0]!.taskId) : opens.href(`${PAGE_HREF.commitments}?view=list&filter=risk`))} wide={phone}>
+          {say.openTasks(tasks.length)}
+        </Second>
+      </LeadFoot>
+    </>
+  );
+}
+
+function PlainFirst(of: MatterOf) {
+  const { matter, project, visit, at } = of;
+  const { layout, rtl } = useLook();
+  const { say } = at;
+  const acts = useDayActs(project.id, at.today);
+  const { said, waiting, ways, did, error } = useMatter(of);
+  const phone = layout === 'phone';
+  const [first, ...more] = ways;
+  return (
+    <>
+      <LeadLine {...lineOf(matter, at, waiting.length)} />
+      <View style={{ marginTop: 14, gap: 2 }}>
+        {said.record ? (
+          <Words as="name" record="whole" heading={3} balance>
+            {said.name}
+          </Words>
+        ) : null}
+        {waiting[0] ? <FirstQuestion of={waiting[0]} at={at} /> : notesOf(said.notes, rtl)}
+      </View>
+      {error ? <NotSaved error={error} /> : null}
+      <LeadFoot>
+        {did ? (
+          <Done {...did} landing={matter.key} />
+        ) : (
+          <>
+            {first ? (
+              <Go arrow {...first.to} wide={phone} landing={matter.key} said={at.all.aboutOf(first.words, said.name)}>
+                {first.words}
+              </Go>
+            ) : null}
+            {more.map(({ words, to }) => (
+              <Second key={words} {...to} wide={phone} said={at.all.aboutOf(words, said.name)}>
+                {words}
+              </Second>
+            ))}
+            {matter.parts.length ? (
+              <Third landing={first ? undefined : matter.key} onPress={() => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }))}>
+                {say.notNow.act}
+              </Third>
+            ) : null}
+          </>
+        )}
+      </LeadFoot>
+    </>
+  );
+}
+
+/** How many rows stand before the rest are asked for. */
+const SHOWN = 3;
+
+/** Everything else that needs the reader, in one list by day, whichever project it stands on. What was dealt with keeps its place. */
+export function OthersTile({ of, size, whole, onWhole }: { of: readonly MatterOf[]; size: TileSize; whole: boolean; onWhole: () => void }) {
+  const [first] = of;
+  if (!first) return null;
+  const { all, say } = first.at;
+  // The way to one more would take as much room as the one does.
+  const shown = whole || of.length === SHOWN + 1 ? of : of.slice(0, SHOWN);
+  const left = of.length - shown.length;
+  const name = say.othersNeed(of.length);
+  return (
+    <Tile size={size} name={name}>
+      <Rows label={name}>
+        {shown.map((one) => (isLate(one.matter) ? <LateRow key={`${one.project.id}/${one.matter.key}`} {...one} matter={one.matter} /> : <PlainRow key={`${one.project.id}/${one.matter.key}`} {...one} />))}
+      </Rows>
+      {left > 0 ? (
+        <Acts>
+          <Act small onPress={onWhole}>
+            {all.moreThings(left)}
+          </Act>
+        </Acts>
+      ) : null}
+    </Tile>
+  );
+}
+
+/** From this width a row has what can be done at its end; in a narrower tile it stands under it. */
+const ROOMY = 720;
+
+/** The thing, why, whose project it is on and its day; then what to do about it. */
+function Laid({ of: { matter, project, at }, name, notes, acts, under }: { of: MatterOf; name: ReactNode; /** Its facts, or a line of its own. */ notes: readonly RowNote[] | ReactElement; acts: ReactNode; /** What a press failed with. */ under?: ReactNode }) {
+  const { rtl, scale } = useLook();
+  const { width } = usePage();
+  const roomy = width / scale >= ROOMY;
+  const whose: RowNote = { words: project.name, record: true };
   const day = (
-    <Words as={phone ? 'note' : 'body'} weight="600" tight style={stacked ? undefined : { width: DAYS * scale }}>
+    <Words as="note" weight="600" tone={matter.state === 'late' ? 'lateInk' : 'mute'} align="end" piece style={roomy ? { minWidth: 76 * scale } : undefined}>
       {at.all.day(matter)}
     </Words>
   );
-  const whose = (
-    <Words as="small" weight="400" tone="mute" record style={stacked ? { flexShrink: 1 } : undefined}>
-      {project.name}
-    </Words>
-  );
-  const what = (
-    <>
-      <Words as="name" heading={2} record={record ? 'whole' : undefined} balance>
-        {name}
-      </Words>
-      {notes ? <View style={{ maxWidth: 640 * scale }}>{notes}</View> : null}
-      {children}
-    </>
-  );
-  const rule = first ? { paddingBottom: phone ? 16 : 18 } : { borderTopWidth: 1, borderColor: c.hair, paddingVertical: phone ? 16 : 18 };
-  if (stacked) {
-    return (
-      <View role="listitem" style={[rule, { gap: 2 }]}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
-          {day}
-          {whose}
-        </View>
-        {what}
-        {/* The orange button keeps clear of what it asks about. */}
-        <View style={children ? { marginTop: 18, marginBottom: 8 } : { marginTop: 6 }}>{acts}</View>
-        {under}
-      </View>
-    );
-  }
   return (
-    <View role="listitem" style={[rule, { flexDirection: 'row', alignItems: 'baseline', gap: GAP }]}>
-      {day}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        {whose}
-        {what}
-        {under}
-      </View>
-      <View style={{ marginVertical: -10, maxWidth: '46%' }}>{acts}</View>
+    <View style={{ paddingBottom: roomy ? 0 : 6 }}>
+      <Row
+        name={name}
+        note={isValidElement(notes) ? <Lines of={[notes, notesOf([whose], rtl)]} /> : notesOf([...(notes as readonly RowNote[]), whose], rtl)}
+        end={
+          roomy ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginVertical: -8 }}>
+              {acts}
+              {day}
+            </View>
+          ) : (
+            day
+          )
+        }
+      />
+      {roomy ? null : <View style={{ marginTop: -6 }}>{acts}</View>}
+      {under}
     </View>
   );
 }
 
-function Notes({ of }: { of: readonly RowNote[] }) {
-  const { rtl } = useLook();
-  if (!of.length) return null;
-  const say = (note: RowNote) => (
-    <Words key={note.words} as="note" tone={note.late ? 'lateInk' : 'mute'} weight={note.late ? '600' : undefined} record={note.record}>
-      {note.words}
-    </Words>
-  );
-  const facts = <Facts of={of.filter((note) => !rtl || !note.record).map(say)} />;
-  // What somebody typed runs its own way, so in Arabic it has a line to itself.
-  return rtl && of.some((note) => note.record) ? <Lines of={[...of.filter((note) => note.record).map(say), of.some((note) => !note.record) ? facts : null]} /> : facts;
-}
-
-/** The page's one orange button, or a row's plain one. */
-function Does({ orange, ...act }: ActProps & { orange: boolean }) {
-  const { layout } = useLook();
-  const phone = layout === 'phone';
-  return orange ? <Go {...act} wide={phone} /> : <Act {...act} small={phone} />;
-}
-
-function PlainRow(row: RowOf) {
-  const { matter, project, visit, at, open } = row;
-  const { locale } = useLook();
-  const opens = useOpens()(project.id);
-  const waiting = matter.kind === 'questions' ? visit.questions.filter((q) => !visit.settled(q.key)) : [];
-  const said = rowSaid(matter, at, waiting.length);
-  const { did, error } = visit.of(matter.key);
-  const mine = mineDayWords(locale, at.today).row;
-  const does = (to: RowOpens): Press => {
-    if ('today' in to) return opens.today(to.today);
-    if ('href' in to) return opens.href(to.href);
-    if ('task' in to) return opens.task(to.task);
-    return { onPress: () => open({ projectId: project.id, ...('form' in to ? { form: to.form === 'value' ? { value: to.benefitId } : to.form } : { matter: matter.key, name: said.name }) }) };
-  };
+function PlainRow(of: MatterOf) {
+  const { matter, at } = of;
+  const { said, waiting, ways, did, error } = useMatter(of);
   return (
     <Laid
-      row={row}
-      name={said.name}
-      record={said.record}
-      notes={waiting[0] ? <FirstQuestion of={waiting[0]} at={at} /> : <Notes of={said.notes} />}
+      of={of}
+      name={said.record ? said.name : <Words weight="600">{said.name}</Words>}
+      notes={waiting[0] ? <FirstQuestion of={waiting[0]} at={at} /> : said.notes}
       acts={
         did ? (
           <Done {...did} landing={matter.key} />
         ) : (
           <Acts>
-            {rowActs(matter, at, project.role, { late: mine.sayWhen, open: mine.asIs }).map(({ words, opens: to }, i) => (
-              <Does key={words} orange={row.first && matter.state === 'late' && i === 0} {...does(to)} {...(i ? {} : { landing: matter.key })} said={at.all.aboutOf(words, said.name)}>
+            {ways.map(({ words, to }, i) => (
+              <Act key={words} small {...to} {...(i ? {} : { landing: matter.key })} said={at.all.aboutOf(words, said.name)}>
                 {words}
-              </Does>
+              </Act>
             ))}
           </Acts>
         )
@@ -145,6 +225,93 @@ function PlainRow(row: RowOf) {
       under={error ? <NotSaved error={error} /> : null}
     />
   );
+}
+
+/** Late work on another project: asked about from the row itself. */
+function LateRow(of: MatterOf & { matter: LateMatter }) {
+  const { matter, at } = of;
+  const { all } = at;
+  const { locale } = useLook();
+  const { said, act, under } = useLate(of);
+  const { name } = rowSaid(matter, at);
+  const { tasks } = matter;
+  const late = tasks.slice(0, PROVED).map((t) => ({ words: t.owners[0] ? all.lateOf(t.owners[0].name, t.daysLate) : slipLateness(locale, t.daysLate) }));
+  const notes: RowNote[] = said ? [{ words: all.askedOf(tasks.length) }] : [...late, ...(tasks.length > late.length ? [{ words: all.moreOf(tasks.length - late.length) }] : [])];
+  return (
+    <Laid
+      of={of}
+      name={<Words weight="600">{name}</Words>}
+      notes={notes}
+      acts={
+        said ? (
+          <Done words={said} landing={matter.key} />
+        ) : act ? (
+          <Acts>
+            <Act small {...act.to} landing={matter.key} said={all.aboutOf(act.words, name)}>
+              {act.words}
+            </Act>
+          </Acts>
+        ) : null
+      }
+      under={under}
+    />
+  );
+}
+
+/** What is said of a matter that isn't late work, the ways to deal with it, and what was done. */
+function useMatter({ matter, project, visit, at, open }: MatterOf) {
+  const opens = useOpens()(project.id);
+  const waiting = matter.kind === 'questions' ? visit.questions.filter((q) => !visit.settled(q.key)) : [];
+  const said = rowSaid(matter, at, waiting.length);
+  const mine = mineDayWords(at.locale, at.today).row;
+  const does = (to: RowOpens): Press => {
+    if ('today' in to) return opens.today(to.today);
+    if ('href' in to) return opens.href(to.href);
+    if ('task' in to) return opens.task(to.task);
+    return { onPress: () => open({ projectId: project.id, ...('form' in to ? { form: to.form === 'value' ? { value: to.benefitId } : to.form } : { matter: matter.key, name: said.name }) }) };
+  };
+  const ways = rowActs(matter, at, project.role, { late: mine.sayWhen, open: mine.asIs }).map(({ words, opens: to }) => ({ words, to: does(to) }));
+  return { said, waiting, ways, ...visit.of(matter.key) };
+}
+
+/** Asking whoever has late work for a date, or giving one for the reader's own, and who couldn't be reached. */
+function useLate({ matter, project, visit, at, me }: Pick<MatterOf, 'project' | 'visit' | 'at' | 'me'> & { matter: LateMatter }): { said: string | null; act: { words: string; to: Press } | null; under: ReactNode } {
+  const { say } = at;
+  const acts = useDayActs(project.id, at.today);
+  const opens = useOpens()(project.id);
+  const { ask, error, inPerson, toAsk, names, said, unreached, yours } = useAsk({ matter, acts, visit, say, today: at.today, me });
+  const task = yours[0] ?? matter.tasks[0]!;
+  return {
+    said,
+    act: toAsk.length ? { words: say.askFor(names), to: { onPress: () => void ask() } } : { words: yours.length ? say.ask.yours : say.openTasks(1), to: opens.task(task.taskId) },
+    under: (
+      <>
+        {unreached ? (
+          <Acts>
+            <Words as="note">{say.noAccount(unreached)}</Words>
+            <Act small onPress={() => void inPerson()}>
+              {say.ask.inPerson}
+            </Act>
+          </Acts>
+        ) : null}
+        {error ? <NotSaved error={error} /> : null}
+      </>
+    ),
+  };
+}
+
+/** What is said of a matter, as its row takes it: facts beside each other. */
+function notesOf(of: readonly RowNote[], rtl: boolean) {
+  if (!of.length) return null;
+  const say = (note: RowNote) => (
+    <Words key={note.words} as="note" tone={note.late ? 'lateInk' : 'mute'} weight={note.late ? '600' : undefined} record={note.record}>
+      {note.words}
+    </Words>
+  );
+  // What somebody typed runs its own way, so in Arabic it has a line to itself.
+  if (!rtl || !of.some((note) => note.record)) return <Facts of={of.map(say)} />;
+  const lines = of.reduce<RowNote[][]>((all, note) => (note.record || !all.length || all.at(-1)![0]!.record ? [...all, [note]] : [...all.slice(0, -1), [...all.at(-1)!, note]]), []);
+  return <Lines of={lines.map((line) => (line[0]!.record ? say(line[0]!) : <Facts key={line[0]!.words} of={line.map(say)} />))} />;
 }
 
 /** The question that comes before the others, and where the contract raises it. */
@@ -163,106 +330,8 @@ function FirstQuestion({ of, at: { locale, say, all } }: { of: OpenQuestion; at:
   );
 }
 
-/** How many late tasks stand in the first row; the others are counted. */
-const PROVED = 3;
-
-/** Late work: asked about from the row itself. What was asked waits for someone else, so its proof steps back. */
-function LateRow(row: RowOf & { matter: LateMatter }) {
-  const { matter, project, visit, at, me, first } = row;
-  const { say, all, locale } = at;
-  const { layout } = useLook();
-  const acts = useDayActs(project.id, at.today);
-  const opens = useOpens()(project.id);
-  const { ask, error, inPerson, toAsk, names, said, unreached, yours } = useAsk({ matter, acts, visit, say, today: at.today, me });
-  const { name } = rowSaid(matter, at);
-  const { tasks } = matter;
-  const proved = first && !said;
-  const late = tasks.slice(0, 2).map((t) => ({ words: t.owners[0] ? all.lateOf(t.owners[0].name, t.daysLate) : slipLateness(locale, t.daysLate) }));
-  const notes: RowNote[] = said ? [{ words: all.askedOf(tasks.length) }] : proved ? [] : [...late, ...(tasks.length > late.length ? [{ words: all.moreOf(tasks.length - late.length) }] : [])];
-  const task = yours[0] ?? tasks[0]!;
-  return (
-    <Laid
-      row={row}
-      name={name}
-      notes={<Notes of={notes} />}
-      acts={
-        said ? (
-          <Done words={said} landing={matter.key} />
-        ) : toAsk.length ? (
-          <Does orange={first} onPress={() => void ask()} landing={matter.key} said={all.aboutOf(say.askFor(names), name)}>
-            {say.askFor(names)}
-          </Does>
-        ) : (
-          <Does orange={first && yours.length > 0} {...opens.task(task.taskId)}>
-            {yours.length ? say.ask.yours : say.openTasks(1)}
-          </Does>
-        )
-      }
-      under={
-        <>
-          {unreached ? (
-            <Acts>
-              <Words as="note">{say.noAccount(unreached)}</Words>
-              <Act small onPress={() => void inPerson()}>
-                {say.ask.inPerson}
-              </Act>
-            </Acts>
-          ) : null}
-          {error ? <NotSaved error={error} /> : null}
-        </>
-      }
-    >
-      {proved ? (
-        <View role="list" style={{ marginTop: 10, gap: layout === 'phone' ? 14 : 10 }}>
-          {tasks.slice(0, PROVED).map((t) => (
-            <Proof key={t.taskId} task={t} me={me} />
-          ))}
-          {tasks.length > PROVED ? (
-            <Words as="note" tone="mute">
-              {all.moreOf(tasks.length - PROVED)}
-            </Words>
-          ) : null}
-        </View>
-      ) : null}
-    </Laid>
-  );
-}
-
-/** Who has a late task, a red tick for each day of it, and the words for both. */
-function Proof({ task, me }: { task: MatterTask; me: string }) {
-  const { layout, locale } = useLook();
-  const { wide } = usePage();
-  const phone = layout === 'phone';
-  const who = task.owners[0];
-  const ticks = <Tick days={task.daysLate} tone="late" pitch={phone ? 4 : 5} />;
-  const late = (
-    <Words as="note" weight="600" tone="lateInk" piece>
-      {slipLateness(locale, task.daysLate)}
-    </Words>
-  );
-  const name = (
-    <Words as="note" tone="mute" record style={{ flexShrink: 1 }}>
-      {task.name}
-    </Words>
-  );
-  return (
-    <View role="listitem" aria-label={[who?.name, task.name, slipLateness(locale, task.daysLate)].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Face {...faceOf(who, me)} size="small" />
-      {wide && !phone ? (
-        <>
-          {ticks}
-          {late}
-          {name}
-        </>
-      ) : (
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          {name}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 }}>
-            {ticks}
-            {late}
-          </View>
-        </View>
-      )}
-    </View>
-  );
-}
+/** Whether the list was opened whole. It then needs the page's width, and so does the tile over it. */
+export const useWholeList = () => {
+  const [whole, setWhole] = useState(false);
+  return { whole, onWhole: () => setWhole(true) };
+};

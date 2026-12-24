@@ -20,8 +20,8 @@ const PHONES = [
   [430, 739],
   [375, 553],
 ] as const;
-/** Today for the people who run a project, for someone on the team and for the sponsor, wherever something needs them. */
-const STORIES = ['p1-today/trouble', 'p1-today/asides', 'p1-today/delivered', 'p1-today/many', 'p1-today/retrospective', 'p1-mine/late', 'p1-mine/asked', 'p1-mine/two', 'p1-mine/word', 'p1-sponsor/decide', 'p1-sponsor/own', 'p1-sponsor/news', 'p1-sponsor/value'];
+/** Today for the people who run a project, for someone on the team, for the sponsor and over several projects, wherever something needs them. */
+const STORIES = ['p1-today/trouble', 'p1-today/asides', 'p1-today/delivered', 'p1-today/many', 'p1-today/retrospective', 'p1-mine/late', 'p1-mine/asked', 'p1-mine/two', 'p1-mine/word', 'p1-sponsor/decide', 'p1-sponsor/own', 'p1-sponsor/news', 'p1-sponsor/value', 'p1-all/day', 'p1-all/longer', 'p1-all/failed', 'p1-all/team', 'p1-all/sponsor'];
 
 async function main() {
   const only = process.argv[2] ?? '';

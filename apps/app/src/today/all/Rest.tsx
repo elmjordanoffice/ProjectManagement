@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Matter, ProjectRole } from '@almodeer/domain';
-import { benefitDueLine, slipLateness } from '@almodeer/i18n';
-import { Act, Acts, Band, Col, Cols, DatedRow, Facts, Heading, Lines, Loading, Locked, NotLoaded, Panel, Pile, Row, Rows, useLook, usePage, Words } from '../../kit';
+import { benefitDueLine, slipLateness, type AllDayWords } from '@almodeer/i18n';
+import type { TileSize } from '@almodeer/tokens';
+import { Act, Acts, DatedRow, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, Tile, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { InProject } from '../../state/session';
 import { SinceLines } from '../Panels';
+import { FootWays } from '../Parts';
 import { useSince } from '../useSince';
 import { silences, silenceSaid, waitedOn, type RowAt } from './across';
-import { FromEarlier } from './Lessons';
+import { LessonTile } from './Lessons';
 import type { OverList } from './List';
 import type { AllDay } from './useAllDay';
 import { useOpens, type OpensOf } from './useOpens';
@@ -21,62 +23,37 @@ interface RestOf {
   matters: readonly Matter[];
   open: (over: OverList) => void;
 }
+interface Part<T> extends Pick<RestOf, 'today' | 'at'> {
+  of: readonly T[];
+  size: TileSize;
+}
 
 /** What is quieter than the list, and its ways out: whom the reader keeps waiting, who hasn't been heard from, and a lesson that fits. */
 export function Rest(rest: RestOf) {
   const { of, today, at, matters } = rest;
-  const { layout } = useLook();
-  const { wide } = usePage();
   const waits = waitedOn(of.digests, matters);
   const unheard = silences(of.digests);
   const lesson = of.digests.some((d) => d.offers?.lesson);
-  const left = waits.length > 0 || unheard.length > 0 || of.archived.length > 0;
-  // A lesson that was answered on this visit is still there, so the part that holds it stays once it has been.
+  // A lesson that was answered on this visit is still there, so its tile stays once it has been.
   const [had, setHad] = useState(lesson);
   if (lesson && !had) setHad(true);
-  const parts = left || had || of.quiet.error !== null || of.quiet.loading;
+  const { quiet } = of;
+  const parts: ((size: TileSize) => ReactNode)[] = quiet.loading
+    ? []
+    : [
+        ...(waits.length ? [(size: TileSize) => <Waits key="waits" of={waits} today={today} at={at} size={size} />] : []),
+        ...(unheard.length ? [(size: TileSize) => <Unheard key="unheard" of={unheard} today={today} at={at} size={size} />] : []),
+        ...(of.archived.length ? [(size: TileSize) => <Archived key="archived" size={size} {...rest} />] : []),
+        ...(had ? [(size: TileSize) => <LessonTile key="lesson" digests={of.digests} at={at} size={size} />] : []),
+      ];
   return (
-    <Band close={!parts}>
-      {of.quiet.loading ? (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 2 }]} />
-      ) : (
-        <Cols>
-          {left ? (
-            <Col of={had ? 7 : 12}>
-              <Pile>
-                {waits.length ? <Waits of={waits} today={today} at={at} /> : null}
-                {unheard.length ? <Unheard of={unheard} today={today} at={at} /> : null}
-                {of.archived.length ? <Archived {...rest} /> : null}
-              </Pile>
-            </Col>
-          ) : null}
-          {had ? (
-            <Col of={left ? 5 : 7}>
-              <View style={{ paddingStart: wide && left ? 40 : 0 }}>
-                <FromEarlier digests={of.digests} at={at} />
-              </View>
-            </Col>
-          ) : null}
-        </Cols>
-      )}
-      {of.quiet.error ? (
-        <View style={{ marginTop: left || had ? 32 : 0 }}>
-          <NotLoaded error={of.quiet.error} onRetry={of.quiet.again} />
-        </View>
+    <>
+      {parts.map((part, i) => part(i === parts.length - 1 && i % 2 === 0 ? 'full' : 'half'))}
+      {quiet.loading || quiet.error ? (
+        <Tile size="full">{quiet.loading ? <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 2 }]} /> : <NotLoaded error={quiet.error} onRetry={quiet.again} />}</Tile>
       ) : null}
-      <View style={{ marginTop: parts ? (layout === 'phone' ? 36 : 44) : 12 }}>
-        <Foot {...rest} />
-      </View>
-    </Band>
-  );
-}
-
-function Quiet({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
-  return (
-    <View role="region" aria-label={title}>
-      <Heading end={end}>{title}</Heading>
-      <View style={{ marginTop: 4 }}>{children}</View>
-    </View>
+      <Foot {...rest} />
+    </>
   );
 }
 
@@ -87,94 +64,86 @@ const Whose = ({ children }: { children: string }) => (
   </Words>
 );
 
-/** The reader's own work that others wait on. How many wait is said and never who: nobody's name goes with them from one project to another. */
-function Waits({ of, today, at: { all, locale } }: { of: ReturnType<typeof waitedOn>; today: string; at: RowAt }) {
-  const { layout, scale } = useLook();
-  const opens = useOpens();
-  const phone = layout === 'phone';
+/** How many rows stand in a tile before the rest are asked for. */
+const SHOWN = 3;
+
+/** The rows of a tile, and the rest of them once they are asked for. One more than its few is no fewer lines than the way to it. */
+function Few({ all, children }: { all: AllDayWords; children: readonly ReactNode[] }) {
+  const [every, setEvery] = useState(false);
+  const shown = every || children.length === SHOWN + 1 ? children : children.slice(0, SHOWN);
   return (
-    <Quiet title={all.waits.title}>
-      <Rows>
-        {of.map(({ project, of: c }) => {
-          const act = (
-            <Act small={phone} {...opens(project.id).task(c.taskId)} said={all.aboutOf(all.waits.needs, c.name)}>
-              {all.waits.needs}
-            </Act>
-          );
-          return (
-            <DatedRow
-              key={`${project.id} ${c.taskId}`}
-              when={{ on: c.due!, or: c.otherDue }}
-              today={today}
-              name={c.name}
-              note={
-                <Lines
-                  of={[
-                    <Facts
-                      key="facts"
-                      of={[
-                        c.overdue ? (
-                          <Words key="late" as="note" weight="600" tone="lateInk">
-                            {slipLateness(locale, c.lateBy)}
-                          </Words>
-                        ) : null,
-                        all.waiting(c.waiting),
-                      ].filter(Boolean)}
-                    />,
-                    <Whose key="project">{project.name}</Whose>,
-                  ]}
-                />
-              }
-              // The row is as tall as its words, whatever the hand is given to press; under them, it needs the room.
-              {...(phone || scale >= 1.6 ? { acts: act } : { end: <View style={{ marginVertical: -12 }}>{act}</View> })}
-            />
-          );
-        })}
-      </Rows>
-    </Quiet>
+    <>
+      <Rows>{shown}</Rows>
+      {children.length > shown.length ? (
+        <Acts>
+          <Act small onPress={() => setEvery(true)}>
+            {all.moreThings(children.length - shown.length)}
+          </Act>
+        </Acts>
+      ) : null}
+    </>
   );
 }
 
-/** How many silences stand on the page before the rest are asked for. */
-const SHOWN = 4;
-
-function Unheard({ of, today, at: { all, m } }: { of: ReturnType<typeof silences>; today: string; at: RowAt }) {
-  const { layout } = useLook();
+/** The reader's own work that others wait on. How many wait is said and never who: nobody's name goes with them from one project to another. */
+function Waits({ of, today, at: { all, locale }, size }: Part<ReturnType<typeof waitedOn>[number]>) {
   const opens = useOpens();
-  const [every, setEvery] = useState(false);
-  const shown = every ? of : of.slice(0, SHOWN);
+  return (
+    <Tile size={size} name={all.waits.title}>
+      <Few all={all}>
+        {of.map(({ project, of: c }) => (
+          <DatedRow
+            key={`${project.id} ${c.taskId}`}
+            when={{ on: c.due!, or: c.otherDue }}
+            today={today}
+            name={c.name}
+            note={
+              <Lines
+                of={[
+                  <Facts
+                    key="facts"
+                    of={[
+                      c.overdue ? (
+                        <Words key="late" as="note" weight="600" tone="lateInk">
+                          {slipLateness(locale, c.lateBy)}
+                        </Words>
+                      ) : null,
+                      all.waiting(c.waiting),
+                    ].filter(Boolean)}
+                  />,
+                  <Whose key="project">{project.name}</Whose>,
+                ]}
+              />
+            }
+            open={opens(project.id).task(c.taskId)}
+            caret
+          />
+        ))}
+      </Few>
+    </Tile>
+  );
+}
+
+function Unheard({ of, today, at: { all, m }, size }: Part<ReturnType<typeof silences>[number]>) {
+  const opens = useOpens();
   const only = of.every(({ project }) => project.id === of[0]!.project.id) ? of[0]!.project.id : null;
   const page = (projectId: string) => opens(projectId).href(PAGE_HREF.notHeard);
   return (
-    <Quiet
-      title={m.notHeard.title}
-      end={
-        only ? (
-          <Act small={layout === 'phone'} {...page(only)} said={all.aboutOf(all.silence.page, m.notHeard.title)}>
-            {all.silence.page}
-          </Act>
-        ) : undefined
-      }
-    >
-      <Rows>
-        {shown.map(({ project, of: line, about }) => (
-          <DatedRow key={`${project.id} ${line.key}`} when={{ on: line.neededOn }} today={today} name={line.name} note={<Lines of={[about.length ? <Facts key="about" of={about.map((name) => <Whose key={name}>{name}</Whose>)} /> : null, silenceSaid(line, all), <Whose key="project">{project.name}</Whose>]} />} open={page(project.id)} />
+    <Tile size={size} name={m.notHeard.title} open={only ? { words: all.aboutOf(all.silence.page, m.notHeard.title), ...page(only) } : undefined}>
+      <Few all={all}>
+        {of.map(({ project, of: line, about }) => (
+          <DatedRow key={`${project.id} ${line.key}`} when={{ on: line.neededOn }} today={today} name={line.name} note={<Lines of={[about.length ? <Facts key="about" of={about.map((name) => <Whose key={name}>{name}</Whose>)} /> : null, silenceSaid(line, all), <Whose key="project">{project.name}</Whose>]} />} open={page(project.id)} caret />
         ))}
-      </Rows>
-      {of.length > shown.length ? (
-        <Act small onPress={() => setEvery(true)}>
-          {all.moreSilent(of.length - shown.length)}
-        </Act>
-      ) : null}
-    </Quiet>
+      </Few>
+    </Tile>
   );
 }
 
 /** Values still due on projects that are archived. They need nobody by a day, so they are not counted. */
-function Archived({ of, at: { all, locale }, today, open }: RestOf) {
+function Archived({ of, at: { all, locale }, today, open, size }: RestOf & { size: TileSize }) {
   return (
-    <Quiet title={all.archived}>
-      <Rows>
+    <Tile size={size} name={all.archived}>
+      <Few all={all}>
         {of.archived.flatMap(({ project, due }) =>
           due.map((value) => (
             <DatedRow
@@ -184,64 +153,68 @@ function Archived({ of, at: { all, locale }, today, open }: RestOf) {
               name={<Words weight="500">{benefitDueLine(locale, value.title, value.every, value.period)}</Words>}
               note={<Whose>{project.name}</Whose>}
               open={{ onPress: () => open({ projectId: project.id, form: { value: value.benefitId } }) }}
+              caret
             />
           )),
         )}
-      </Rows>
-    </Quiet>
+      </Few>
+    </Tile>
   );
 }
 
 const MANAGES = ['manager', 'co_manager'];
 
-/** What only the reader may see, folded and by project; and what changed. */
+/** What only the reader may see, for a screen that is shared; and what changed. */
 function Foot({ of, at }: RestOf) {
-  const { all, say } = at;
-  const opens = useOpens();
-  const [news, setNews] = useState(false);
-  const reviews = of.digests.flatMap(({ project, reviews: ready }) => ready.map((review) => ({ project, review })));
-  const since = (
-    <Act small onPress={() => setNews(true)}>
-      {say.foot.since}
-    </Act>
-  );
+  const { say } = at;
+  const [over, setOver] = useState<'private' | 'news' | null>(null);
+  const shut = () => setOver(null);
+  const manages = of.projects.some((p) => p.myRole !== null && MANAGES.includes(p.myRole));
   return (
     <>
-      {of.projects.some((p) => p.myRole !== null && MANAGES.includes(p.myRole)) ? (
-        <Locked end={since}>
-          <View style={{ paddingStart: 32 }}>
-            {reviews.length || of.people.length ? (
-              <Rows>
-                {reviews.map(({ project, review }) => (
-                  <Row
-                    key={review.id}
-                    name={review.milestone ?? <Words weight="600">{all.review}</Words>}
-                    note={<Lines of={[review.milestone ? all.review : null, <Whose key="project">{project.name}</Whose>]} />}
-                    open={opens(project.id).href('/today/review')}
-                    caret
-                  />
-                ))}
-                {of.people.map((project) => (
-                  <Row key={project.id} name={<Words weight="600">{say.foot.people}</Words>} note={<Whose>{project.name}</Whose>} open={opens(project.id).today('?people=open')} caret />
-                ))}
-              </Rows>
-            ) : (
-              <Words as="note" tone="mute" style={{ paddingVertical: 10 }}>
-                {all.nothingPrivate}
-              </Words>
-            )}
-          </View>
-        </Locked>
-      ) : (
-        <Acts>{since}</Acts>
-      )}
-      <News of={of} open={news} onClose={() => setNews(false)} at={at} />
+      <FootWays ways={[manages ? { words: say.tiles.private, onPress: () => setOver('private') } : null, { words: say.foot.since, onPress: () => setOver('news') }]} />
+      <Private of={of} open={over === 'private'} onClose={shut} at={at} />
+      <News of={of} open={over === 'news'} onClose={shut} at={at} />
     </>
   );
 }
 
+interface PanelOf {
+  of: AllDay;
+  open: boolean;
+  onClose: () => void;
+  at: RowAt;
+}
+
+/** The reader's private reviews and the prompts about people, each under the project it is of. */
+function Private({ of, open, onClose, at: { all, say } }: PanelOf) {
+  const opens = useOpens();
+  const reviews = of.digests.flatMap(({ project, reviews: ready }) => ready.map((review) => ({ project, review })));
+  return (
+    <Panel open={open} onClose={onClose} title={say.tiles.private}>
+      <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
+        {reviews.length || of.people.length ? say.tiles.privateNote : all.nothingPrivate}
+      </Words>
+      <Rows>
+        {reviews.map(({ project, review }) => (
+          <Row
+            key={review.id}
+            name={review.milestone ?? <Words weight="600">{all.review}</Words>}
+            note={<Lines of={[review.milestone ? all.review : null, <Whose key="project">{project.name}</Whose>]} />}
+            open={opens(project.id).href('/today/review')}
+            caret
+          />
+        ))}
+        {of.people.map((project) => (
+          <Row key={project.id} name={<Words weight="600">{say.foot.people}</Words>} note={<Whose>{project.name}</Whose>} open={opens(project.id).today('?people=open')} caret />
+        ))}
+      </Rows>
+    </Panel>
+  );
+}
+
 /** What changed on each project since the reader last cleared its list, project by project. */
-function News({ of, open, onClose, at: { m, say } }: { of: AllDay; open: boolean; onClose: () => void; at: RowAt }) {
+function News({ of, open, onClose, at: { m, say } }: PanelOf) {
   const opens = useOpens();
   const live = of.digests.filter((d) => d.since).map(({ project, role }) => ({ id: project.id, name: project.name, role }));
   // The projects it opened with: one whose list was cleared stays until the panel is left.

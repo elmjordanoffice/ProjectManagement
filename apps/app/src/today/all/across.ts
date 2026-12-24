@@ -166,12 +166,6 @@ export function silenceSaid(line: NotHeardLine, all: AllDayWords): string {
   return all.silent(line.kind === 'commitment' ? 'checkIn' : 'word', line.lastWordOn);
 }
 
-/** The rows in their order. What was dealt with on this visit waits for someone else, or for nobody, and goes to the end. */
-export function handledLast(visit: Visit): Matter[] {
-  const handled = (m: Matter) => Number(visit.settled(m.key) || !visit.isOpen(m.key));
-  return [...visit.shown].sort((a, b) => handled(a) - handled(b));
-}
-
 /** Whether every project began in the last seven days, so that there is nothing to need anyone yet. */
 export const beganThisWeek = (projects: readonly { startsOn: string | null }[], today: string): boolean =>
   projects.every(({ startsOn }) => startsOn !== null && startsOn <= today && calendarDaysBetween(startsOn, today) < 7);
