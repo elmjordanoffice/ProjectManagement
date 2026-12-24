@@ -81,6 +81,12 @@ export function usePagePlace(scroller: RefObject<ComponentRef<typeof ScrollView>
   const bringing = useRef(false);
   const node = useCallback(() => (scroller.current?.getScrollableNode() as unknown as HTMLElement | undefined) ?? null, [scroller]);
 
+  // The browser is there a moment after the page is drawn, and may be taken back before anything is scrolled or pressed on it.
+  useEffect(() => {
+    const there = setTimeout(() => places.at(pathname));
+    return () => clearTimeout(there);
+  }, [here, pathname]);
+
   // Another project's pages have places of their own.
   const of = useRef(project);
   useEffect(() => {

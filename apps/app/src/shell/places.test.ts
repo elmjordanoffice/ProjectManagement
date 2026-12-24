@@ -11,6 +11,13 @@ function visit() {
   places.keep(0);
   return {
     places,
+    /** A page is opened, and nothing scrolls or is pressed on it: it only looks once more when the browser is there. */
+    press: (path: string) => {
+      places.at(path);
+      entries.splice(at + 1, Infinity, { id: `e${(made += 1)}`, path });
+      at += 1;
+      places.at(path);
+    },
     open: (path: string) => {
       const here = places.at(path);
       const { y } = here;
@@ -60,6 +67,14 @@ describe('where a person was', () => {
     expect(next.y).toBe(700);
     expect(next.from).toBe('/plan');
     expect(go(-1)).toMatchObject({ y: here.y, back: true });
+  });
+
+  it('comes back also from a page that nothing was noted on', () => {
+    const { places, open, press, go } = visit();
+    open('/plan');
+    places.keep(1078);
+    press('/plan/rehearsal');
+    expect(go(-1)).toMatchObject({ y: 1078, back: true });
   });
 
   it('is one place for each time a page was opened, not one for its address', () => {

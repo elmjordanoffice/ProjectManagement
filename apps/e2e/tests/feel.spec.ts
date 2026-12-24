@@ -346,9 +346,16 @@ test.describe('the way back on a phone', () => {
     await signInAs(page, USERS.layla.email, '/plan');
     const row = page.locator('#main a[href^="/plan/"]').last();
     await expect(row).toBeVisible();
-    await row.scrollIntoViewIfNeeded();
-    const y = await placeOf(page);
-    expect(y).toBeGreaterThan(100);
+    // What comes above it as the page is filled moves it down, until all of it is there.
+    let y = -1;
+    await expect
+      .poll(async () => {
+        await row.scrollIntoViewIfNeeded();
+        const was = y;
+        y = await placeOf(page);
+        return y > 100 && y === was;
+      }, { intervals: [500] })
+      .toBe(true);
     return { row, y };
   }
   const backAt = (page: Page, y: number) => expect.poll(async () => Math.abs((await placeOf(page)) - y)).toBeLessThanOrEqual(2);

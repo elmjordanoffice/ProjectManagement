@@ -3,7 +3,7 @@
  * first answers are fetched; the code of the pages that are likely next comes once this one is still.
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import { usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
 import { ways } from '../kit/ways';
 import { useTRPC } from '../lib/trpc';
@@ -69,13 +69,9 @@ export function usePagesAhead(likely: readonly string[]): void {
     ways.go = (href, leave) => fetched.go(isWeb ? pageAt(href) : null, leave);
   }, [trpc, client, projectId, role]);
 
-  // There, or somewhere else.
-  useEffect(stayHere, [pathname]);
-  useEffect(() => {
-    if (!isWeb) return;
-    window.addEventListener('popstate', stayHere);
-    return () => window.removeEventListener('popstate', stayHere);
-  }, []);
+  // There, or somewhere else, which may be the same page read another way.
+  const read = Object.entries(useGlobalSearchParams()).join('&');
+  useEffect(stayHere, [pathname, read]);
 
   const next = likely.join();
   useEffect(() => {
