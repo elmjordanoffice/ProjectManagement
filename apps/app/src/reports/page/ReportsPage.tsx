@@ -11,6 +11,7 @@ import { useReportsList } from '../data';
 import { CUSTOM_PAGE } from './hrefs';
 import { ListOfReports } from './ListOfReports';
 import { NewReport } from './NewReport';
+import { useOwed } from './Owed';
 import { ReportsView } from './ReportsView';
 import { ToYou } from './ToYou';
 
@@ -23,6 +24,7 @@ export function ReportsPage() {
   useTilesInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
   const drafts = useReportsList('drafts', manages);
   const sent = useReportsList('sent');
+  const owed = useOwed(manages);
   const [making, setMaking] = useState(params.new === '1');
   if (params.view === 'custom') return <Redirect href={CUSTOM_PAGE} />;
   const failed = drafts.error ?? sent.error;
@@ -39,7 +41,7 @@ export function ReportsPage() {
   const of = { today: sent.data.today, waiting: drafts.data?.reports ?? [], sent: sent.data.reports, rules: drafts.data?.rules ?? [] };
   return (
     <>
-      {manages ? <ReportsView of={of} others={sent.data.others} onNew={() => setMaking(true)} /> : <ToYou of={of} others={sent.data.others} />}
+      {manages ? <ReportsView of={of} others={sent.data.others} owed={owed} onNew={() => setMaking(true)} /> : <ToYou of={of} others={sent.data.others} />}
       <ListOfReports open={shown} of={of} others={sent.data.others} onClose={() => show(null)} />
       {making ? <NewReport today={of.today} onClose={() => (setMaking(false), router.setParams({ new: undefined }))} /> : null}
     </>

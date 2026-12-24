@@ -22,6 +22,9 @@ export type OpenRecord = Extract<RecordCard, { open: true }>;
 export type Prefill = AppRouterOutputs['conversationRecords']['prefill'];
 export type Details = AppRouterOutputs['conversation']['details'];
 
+/** More of what is there: it is being read, or why it couldn't be. */
+export type More = 'reading' | { error: unknown };
+
 /** While Deputy reads what is new, the page asks again this often. */
 const READING_MS = 2_000;
 
@@ -34,7 +37,6 @@ export function useChannel(projectId: string, around: string | null) {
   // It is joined to from then on, so nothing but coming here reads it anew: that would take away what was read further back.
   const options = trpc.conversation.page.queryOptions({ projectId, ...(around ? { around } : {}) }, { staleTime: Infinity, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false });
   const page = useQuery(options);
-  const [more, setMore] = useState<'older' | 'newer' | null>(null);
   const key = JSON.stringify(options.queryKey);
   const change = useCallback((next: (held: Held) => Held) => qc.setQueryData(options.queryKey, (was: Held | undefined) => was && next(was)), [qc, key]);
 
@@ -85,28 +87,42 @@ export function useChannel(projectId: string, around: string | null) {
     [projectId, org.id, news, heldProposals],
   );
 
+  /** What more is being read, or couldn't be: the page's two ends, and the replies under a message by its id. */
+  const [more, setMore] = useState<Readonly<Record<string, More | undefined>>>({});
+  const reading = useRef(new Set<string>());
+  const readMore = useCallback(async (of: string, read: () => Promise<void>) => {
+    if (reading.current.has(of)) return;
+    reading.current.add(of);
+    const say = (now: More | undefined) => setMore((was) => ({ ...was, [of]: now }));
+    say('reading');
+    try {
+      await read();
+      say(undefined);
+    } catch (error) {
+      say({ error });
+    } finally {
+      reading.current.delete(of);
+    }
+  }, []);
   const further = useCallback(
-    async (end: 'older' | 'newer') => {
+    (end: 'older' | 'newer') => {
       const held = qc.getQueryData(options.queryKey);
       const from = end === 'older' ? held?.messages[0]?.number : held?.messages.at(-1)?.number;
       if (!held || from === undefined || !(end === 'older' ? held.hasOlder : held.hasNewer)) return;
-      setMore(end);
-      try {
+      void readMore(end, async () => {
         const got = await client.conversation.page.query({ projectId, channelId: held.channel.id, ...(end === 'older' ? { before: from } : { after: from }) });
         change((was) => joinPage(was, got, end));
-      } finally {
-        setMore(null);
-      }
+      });
     },
-    [client, qc, key, projectId, change],
+    [client, qc, key, projectId, change, readMore],
   );
   const earlier = useCallback(
-    async (messageId: string, before: number) => {
-      const got = await client.conversation.replies.query({ messageId, before });
-      change((was) => joinReplies(was, messageId, got.replies));
-      return got.hasOlder;
-    },
-    [client, change],
+    (messageId: string, before: number) =>
+      void readMore(messageId, async () => {
+        const got = await client.conversation.replies.query({ messageId, before });
+        change((was) => joinReplies(was, messageId, got.replies));
+      }),
+    [client, change, readMore],
   );
 
   return { page, news, further, more, earlier, change, reread: () => qc.invalidateQueries({ queryKey: options.queryKey }) };

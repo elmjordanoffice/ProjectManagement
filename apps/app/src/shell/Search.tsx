@@ -136,7 +136,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
         onClose();
         if (elsewhere) setProject(elsewhere, { stay: true });
       };
-      if (target.kind === 'href' && !elsewhere) return { href: target.href, onPress: leave };
+      if (target.kind === 'href' && !elsewhere) return { href: target.href, before: leave };
       return {
         onPress: () => {
           leave();

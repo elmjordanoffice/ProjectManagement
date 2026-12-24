@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLanding, useLook } from '../kit';
+import { useFollow, useLanding, useLook } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { sinceOpen, type SinceLineView } from '../since/lines';
 import { PAGE_HREF } from '../shell/navOrder';
@@ -16,6 +16,7 @@ export function useSince({ away, go, open, openTask, pick, projectId, shut, spac
   const { projectRole, setProject } = useSession();
   const { still } = useLook();
   const land = useLanding();
+  const press = useFollow();
   const trpc = useTRPC();
   const qc = useQueryClient();
   const input = { projectId, space };
@@ -46,8 +47,7 @@ export function useSince({ away, go, open, openTask, pick, projectId, shut, spac
     // The sponsor reads the status and the money on this page: what is behind them is its own panel.
     if ('href' in to && to.href === PAGE_HREF.sponsorHome) return away ? setProject(projectId) : open('know');
     shut();
-    if ('task' in to) openTask(to.task).onPress?.();
-    else go({ href: to.href }).onPress?.();
+    press('task' in to ? openTask(to.task) : go({ href: to.href }));
   };
   return { list, first, follow, markAll: { run: () => (newest ? markAll.mutate({ ...input, newest }) : undefined), waiting: markAll.isPending, error: markAll.error, offered: newest !== null } };
 }

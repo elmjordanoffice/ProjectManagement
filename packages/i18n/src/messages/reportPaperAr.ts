@@ -2,7 +2,7 @@ import type { reportPaperEn } from './reportPaperEn';
 
 /** A report as a paper, in Arabic: the same shape as `reportPaperEn.ts`. */
 export const reportPaperAr: typeof reportPaperEn = {
-  steps: { label: 'مراحل التقرير', prepared: 'الإعداد', approve: 'الاعتماد', approved: 'الاعتماد', give: { client: 'التسليم إلى العميل', sponsor: 'التسليم إلى الراعي', team: 'التسليم إلى الفريق' }, sent: 'الإرسال' },
+  steps: { label: 'مراحل التقرير', prepared: 'الإعداد', approve: 'الاعتماد', approved: 'الاعتماد', give: { client: 'التسليم إلى العميل', sponsor: 'التسليم إلى الراعي', team: 'التسليم إلى الفريق' }, given: 'التسليم' },
   sheet: {
     for: { party: 'إلى {name}', sponsor: 'إلى الراعي', team: 'إلى فريق المشروع' },
     nothing: 'لا جديد في هذه الفترة: {parts}.',
@@ -70,6 +70,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     out: 'استبعاده',
     included: 'يخرج مع التقرير بحسب القرار.',
     typed: 'يظهر هنا {value} لأن {name} غيّره. في السجلات {counted}.',
+    typedAlone: 'يظهر هنا {value} لأنه غُيّر باليد. في السجلات {counted}.',
     share: 'إضافة واحد منها',
     left: 'استبعد {name}: {parts}.',
   },
@@ -79,6 +80,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     says: 'في التقرير',
     counted: 'في السجلات {value}.',
     by: 'غيّره باليد {name}.',
+    byHand: 'غُيّر باليد.',
     fixed: 'هذا الرقم يتبع السجلات دائمًا.',
     source: 'فتح مصدره',
     other: 'كتابة قيمة أخرى',

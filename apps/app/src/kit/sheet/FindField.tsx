@@ -27,14 +27,14 @@ export interface FindFieldProps {
 
 /** Finds words in the paper that is open. It marks every place and leaves the rest of the paper where it is. */
 export function FindField({ label, value, onChange, found, at, onMove, onClear, onClose, focused = false }: FindFieldProps) {
-  const { c, dir, rtl, letters, locale, focusRing, layout, scale } = useLook();
+  const { c, dir, rtl, letters, locale, focusRing, layout, scale, touch } = useLook();
   const w = paperWords(locale).find;
   const [on, setOn] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const phone = layout === 'phone';
   const looking = value.trim() !== '';
   const small = (icon: typeof CaretUpIcon, said: string, onPress: () => void, off = false) => (
-    <Target to={{ onPress }} off={off} aria-label={said} style={({ hovered }) => ({ width: phone ? 40 : 32, height: phone ? 44 : 36, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered && !off ? c.hover : undefined })}>
+    <Target to={{ onPress }} off={off} aria-label={said} style={({ hovered }) => ({ width: phone ? 44 : 32, height: phone || touch ? 44 : 36, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered && !off ? c.hover : undefined })}>
       <Icon icon={icon} weight="bold" size={14} color={off ? c.planned : c.ink} />
     </Target>
   );
@@ -42,7 +42,7 @@ export function FindField({ label, value, onChange, found, at, onMove, onClear, 
     <View
       {...domProps({ role: 'search' })}
       style={[
-        { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingStart: 14, paddingEnd: looking || onClose ? 6 : 14, borderRadius: corners.field, backgroundColor: c.field },
+        { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: phone ? 0 : 2, paddingStart: 14, paddingEnd: !looking && !onClose ? 14 : phone ? 0 : 6, borderRadius: corners.field, backgroundColor: c.field },
         phone ? { alignSelf: 'stretch' } : { width: layout === 'tablet' ? 190 : 260 * Math.min(scale, 1.2), flexShrink: 1 },
         on ? edge(c.focus, focusRing) : edge(c.control),
       ]}

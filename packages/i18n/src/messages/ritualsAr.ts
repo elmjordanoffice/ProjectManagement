@@ -44,6 +44,7 @@ export const ritualsAr: typeof ritualsEn = {
     // {item} comes with its marks, «…», set apart with the item's name in its own direction (design system section 11).
     returnTitle: 'إعادة {item}',
     recordTitle: 'تسجيل إجابة {name}',
+    recordAlone: 'تسجيل الإجابة',
     outcome: 'الإجابة',
     evidence: 'طريقة الإبلاغ',
     note: 'ملاحظة، إن وُجدت',

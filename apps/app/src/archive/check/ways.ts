@@ -6,7 +6,7 @@ import { registerHref } from '../../registers/registerHref';
 
 export type CheckLine = ArchiveCheck['lines'][number];
 
-export type WayTo = { key: string; words: string } & ({ is: 'page'; href: string } | { is: 'task'; id: string } | { is: 'signed'; id: string; name: string });
+export type WayTo = { key: string; words: string; /** What it settles, as a list of several calls it. */ name: string; /** Somebody typed the name. */ typed: boolean } & ({ is: 'page'; href: string } | { is: 'task'; id: string } | { is: 'signed'; id: string });
 
 /** What a plan is called inside a sentence: the check holds only its kind. */
 const planIn = (m: Messages, kind: string): string => m.planKindsInSentence[kind as keyof Messages['planKindsInSentence']] ?? kind;
@@ -28,19 +28,20 @@ interface Of {
 export function waysOf({ locale, m, hrefOf }: Of, { check, items }: CheckLine): WayTo[] {
   const w = archivePageWords(locale).ways;
   const open = (name: string) => interpolate(w.open, { name: isolate(name) });
-  const page = (href: string, words: string): WayTo[] => [{ key: check, is: 'page', href, words }];
+  const page = (href: string, words: string): WayTo[] => [{ key: check, is: 'page', href, words, name: words, typed: false }];
+  const called = (i: CheckLine['items'][number]) => ({ key: i.id, name: i.label, typed: true });
   const ways: Record<Check, () => WayTo[]> = {
     contract_missing: () => page('/plan/documents?add=contract', w.contract),
-    plan_not_approved: () => items.map((i) => ({ key: i.id, is: 'page', href: `/plan/plans/${i.label}`, words: interpolate(w.open, { name: planIn(m, i.label) }) })),
-    acceptance_missing: () => items.map((i) => ({ key: i.id, is: 'task', id: i.id, words: open(i.label) })),
+    plan_not_approved: () => items.map((i) => ({ key: i.id, name: m.planKinds[i.label as keyof Messages['planKinds']] ?? i.label, typed: false, is: 'page', href: `/plan/plans/${i.label}`, words: interpolate(w.open, { name: planIn(m, i.label) }) })),
+    acceptance_missing: () => items.map((i) => ({ ...called(i), is: 'task', id: i.id, words: open(i.label) })),
     final_payment_unclaimed: () => page('/plan/contract', w.payment),
-    signed_copy_missing: () => items.map((i) => ({ key: i.id, is: 'signed', id: i.id, name: i.label, words: items.length > 1 ? interpolate(w.signedOf, { name: isolate(i.label) }) : w.signed })),
-    outgoing_unsent: () => items.map((i) => ({ key: i.id, is: 'page', href: hrefOf(i.id), words: open(i.label) })),
+    signed_copy_missing: () => items.map((i) => ({ ...called(i), is: 'signed', id: i.id, words: items.length > 1 ? interpolate(w.signedOf, { name: isolate(i.label) }) : w.signed })),
+    outgoing_unsent: () => items.map((i) => ({ ...called(i), is: 'page', href: hrefOf(i.id), words: open(i.label) })),
     closure_report_missing: () => page('/report/reports', w.report),
     lessons_unconfirmed: () => page(registerHref('lessons', items.length === 1 ? items[0]!.id : undefined), w.lessons),
     // They wait in several registers, and the check doesn't say in which.
     drafts_left: () => [],
-    items_open: () => items.map((i) => (i.kind === 'commitment' ? { key: i.id, is: 'task', id: i.id, words: open(i.label) } : { key: i.id, is: 'page', href: registerHref('raid', i.id), words: open(i.label) })),
+    items_open: () => items.map((i) => (i.kind === 'commitment' ? { ...called(i), is: 'task', id: i.id, words: open(i.label) } : { ...called(i), is: 'page', href: registerHref('raid', i.id), words: open(i.label) })),
   };
   return ways[check]();
 }

@@ -44,6 +44,7 @@ export const benefitPageEn = {
     why: 'Why: {why}',
     correct: 'Change its words',
     setAside: 'Set aside',
+    asideDone: 'Set aside',
     confirmed: plural({ one: '1 benefit confirmed', other: '{count} benefits confirmed' }),
   },
   add: 'Add a benefit',

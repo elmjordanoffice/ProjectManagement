@@ -55,6 +55,7 @@ export const sponsorAr: typeof sponsorEn = {
     label: 'ملاحظة بجانب الحالة',
     readers: 'يقرأ هذه الملاحظة المدير المشارك والفريق والراعي والمراقبون في هذا المشروع.',
     write: 'إضافة الملاحظة',
+    added: 'أُضيفت الملاحظة',
     tooLong: 'تتسع الملاحظة لـ500 حرف على الأكثر.',
   },
   comments: {
@@ -63,6 +64,7 @@ export const sponsorAr: typeof sponsorEn = {
     none: 'لا تعليق بعد.',
     label: 'تعليقك',
     add: 'إضافة تعليق',
+    added: 'أُضيف التعليق',
     reply: 'ردّ',
     replyLabel: 'ردّك على {name}',
     replyingTo: 'ردًّا على {name}',

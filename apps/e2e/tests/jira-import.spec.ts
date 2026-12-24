@@ -272,7 +272,7 @@ test.describe('F14 and F15', () => {
     let again = await chooseFile(page, CSV);
     await matchAsF14(page, again);
     await again.getByRole('button', { name: 'Import 24 items' }).click();
-    await expect(page.getByText('24 items imported from Jira.')).toBeVisible();
+    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
     expect((await importedFrom(page)).items).toEqual(ITEMS);
     again = await chooseFile(page, CSV);
     await expect(again.getByTestId('jira-already-here')).toHaveText('24 issues are already here.');
@@ -300,7 +300,7 @@ test.describe('F14 and F15', () => {
     await expect(sheet.getByTestId('jira-left-out')).toHaveText(jiraLeftOutText('en', { comments: 12, attachments: 3, labels: 40, components: 0, priorities: 0, timeTracking: 0, watchers: 0 }));
     await matchAsF14(page, sheet);
     await sheet.getByRole('button', { name: 'Import 24 items' }).click();
-    await expect(page.getByText('24 items imported from Jira.')).toBeVisible();
+    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
     const after = await importedFrom(page);
     expect(after.items).toEqual(ITEMS);
     expect(after.inSprint).toBe(0);

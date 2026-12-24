@@ -8,6 +8,7 @@ import { Reach, Signs } from '../../drawings';
 import { Act, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, Panel, Row, Rows, Second, Acts, Tool, useInFrame, useLook, Words } from '../../kit';
 import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSaid } from '../../plan/said';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { NotYours, useToToday } from '../../today/call/CallBrief';
 import { Icon } from '../../ui/Icon';
@@ -87,6 +88,8 @@ function TheReview({ review }: { review: PrivateReview }) {
   const back = useFrame(w.name);
   const keeping = useKeep(review);
   const [removing, setRemoving] = useState(false);
+  // Once it is deleted there is nothing here to stay for, whether or not the panel that asked still stands.
+  const atPress = useGoOn();
   useEffect(() => {
     // Opening it marks it read, so what waits to be read on Today is counted again.
     void qc.invalidateQueries(trpc.privateReview.list.pathFilter());
@@ -156,7 +159,7 @@ function TheReview({ review }: { review: PrivateReview }) {
         <Habits review={review} w={w} keeping={keeping} />
       </Band>
       {quiet ? <Band ground="quiet">{foot}</Band> : null}
-      {removing ? <Remove id={review.id} name={name} w={w} onClose={() => setRemoving(false)} /> : null}
+      {removing ? <Remove id={review.id} name={name} w={w} atPress={atPress} onClose={() => setRemoving(false)} /> : null}
     </Brief>
   );
 }
@@ -244,7 +247,7 @@ function Foot({ review, w }: { review: PrivateReview; w: ReviewPageWords }) {
 }
 
 /** It asks once, because a review that is deleted can't be brought back. */
-function Remove({ id, name, w, onClose }: { id: string; name: string; w: ReviewPageWords; onClose: () => void }) {
+function Remove({ id, name, w, atPress, onClose }: { id: string; name: string; w: ReviewPageWords; atPress: ReturnType<typeof useGoOn>; onClose: () => void }) {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
@@ -256,9 +259,10 @@ function Remove({ id, name, w, onClose }: { id: string; name: string; w: ReviewP
     if (busy) return;
     setBusy(true);
     setError(null);
+    const goOn = atPress();
     try {
       await client.privateReview.remove.mutate({ id });
-      router.replace('/today' as Href);
+      goOn(() => router.replace('/today' as Href));
       say.success(w.remove.done);
       void qc.invalidateQueries(trpc.privateReview.list.pathFilter());
     } catch (e) {
@@ -293,7 +297,9 @@ function NoneYet() {
   const { project } = useSession();
   const trpc = useTRPC();
   const next = useQuery(trpc.privateReview.next.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
-  return next.isPending ? <OnItsWay top={null} /> : <StillToCome next={next.data ?? null} />;
+  // Null is the server's own word that no milestone is left to wait for.
+  if (next.data !== undefined) return <StillToCome next={next.data} />;
+  return <OnItsWay top={next.isError ? <NotLoaded error={next.error} onRetry={() => void next.refetch()} /> : null} />;
 }
 
 function StillToCome({ next }: { next: AppRouterOutputs['privateReview']['next'] }) {

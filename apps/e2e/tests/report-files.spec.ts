@@ -349,9 +349,9 @@ test.describe('C5: the live link', () => {
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
       // Under Milestones and under what we owe them, in the same words, by its date alone: a client is never told that work of ours is late.
-      await expect(reader.getByText(/^Due 7\sMarch 2027 \(Annex B, M2\)\.$/)).toHaveCount(2);
+      await expect(reader.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/)).toHaveCount(2);
       await expect(reader.getByText(/\bLate\./)).toHaveCount(0);
-      await expect(reader.getByText(/^Done on 10\sMarch 2027\.$/)).toHaveCount(0);
+      await expect(reader.getByText(/^Done on 10\sMarch\s2027\.$/)).toHaveCount(0);
     });
 
     const hana = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -363,11 +363,11 @@ test.describe('C5: the live link', () => {
       await expect(co.getByRole('heading', { name: 'Today’s figures' })).toBeVisible();
       await expect(co.getByText(/^What the records say now\. The copy that was sent on 10\sMarch stands as it was/)).toBeVisible();
       // Done on the day Layla marked it, not on the day the plan had for it, and no line calls it due or late any more.
-      await expect(co.getByText(/^Done on 10\sMarch 2027\.$/).first()).toBeVisible();
-      await expect(co.getByText(/^Due 7\sMarch 2027 \(Annex B, M2\)/)).toHaveCount(0);
+      await expect(co.getByText(/^Done on 10\sMarch\s2027\.$/).first()).toBeVisible();
+      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)/)).toHaveCount(0);
       // Going back leads to the copy that was sent.
       await co.getByRole('link', { name: 'Back to the copy' }).click();
-      await expect(co.getByText(/^Due 7\sMarch 2027 \(Annex B, M2\)\.$/).first()).toBeVisible();
+      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/).first()).toBeVisible();
     } finally {
       await hana.close();
     }

@@ -72,7 +72,13 @@ export function Given(props: GivenProps) {
         ) : null}
       </Block>
     );
-  return page.status === 'approved' ? <ToGive {...props} /> : <Has {...props} />;
+  return (
+    <>
+      {/* "Reopen" is in the page's menu. */}
+      {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null}
+      {page.status === 'approved' ? <ToGive {...props} /> : <Has {...props} />}
+    </>
+  );
 }
 
 /** Its link and its file, to take along. The first of them is orange until one was taken. */

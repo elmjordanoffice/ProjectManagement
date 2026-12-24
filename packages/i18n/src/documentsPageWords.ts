@@ -11,7 +11,7 @@ import { slipDay, type SlipReader } from './slipWords';
 
 export const documentsPageWords = (locale: Locale): typeof documentsPageEn => (locale === 'ar' ? documentsPageAr : documentsPageEn);
 
-export type FileState = Exclude<keyof typeof documentsPageEn.state, 'toSend'>;
+export type FileState = Exclude<keyof typeof documentsPageEn.state, 'toSend' | 'toGive'>;
 
 /** Whether a file's name ends in that day already, in either language: "Client progress report, 10 March 2027". Then its state is said without it. */
 export const namesItsDay = (name: string, on: string): boolean => LOCALES.some((locale) => name.replace(/\s/g, ' ').endsWith(formatDate(locale, on, 'long').replace(/\s/g, ' ')));

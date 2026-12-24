@@ -977,6 +977,23 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'archive: where a check names six papers, the action leads to their list and not into the first of them, and each opens from there',
+    story: 'p4-archive/six',
+    width: 390,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'See which 6', 'عرضها كلها'), exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const name = pick(lang, 'Milestones with no acceptance', 'معالم بلا قبول مسجَّل');
+      await page.waitForFunction((wanted) => document.activeElement?.textContent === wanted, name, { timeout: 3000 });
+      if (!(await page.getByRole('heading', { name, exact: true }).evaluate((el) => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom < window.innerHeight))) return 'the list isn’t in sight';
+      const rows = page.getByRole('list', { name, exact: true }).getByRole('listitem');
+      if ((await rows.count()) !== 6) return `${await rows.count()} are named`;
+      await page.keyboard.press('Tab');
+      const { name: first } = await focused(page);
+      return asWritten(first).includes('Project kick-off') ? null : `the next stop is "${first}"`;
+    },
+  },
+  {
     name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
     story: 'p4-file/readersMeanwhile',
     width: 1440,

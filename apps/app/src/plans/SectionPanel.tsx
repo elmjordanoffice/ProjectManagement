@@ -5,8 +5,8 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isIsoDate, LIMITS, type ColumnDef, type EntryCheck, type EntryOrigin, type ListItem, type PlanRef, type SectionValue, type TableRow } from '@almodeer/domain';
-import { formatDate, interpolate, planPageWords, type Locale } from '@almodeer/i18n';
-import { Act, Acts, ChangedMeanwhile, DayField, Field, NotSaved, Panel, Second, useLanding, useLook, Words } from '../kit';
+import { formatDate, interpolate, type Locale, planPageWords } from '@almodeer/i18n';
+import { Act, Acts, ChangedMeanwhile, DayField, Field, NotSaved, Panel, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { parseDay } from '../lib/dates';
 import { Named } from '../documents/FileFields';
 import { newId } from './data';
@@ -134,6 +134,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
   const { locale } = useLook();
   const { desk } = useOnSheet();
   const land = useLanding();
+  const tell = useTell();
   const w = planPageWords(locale).edit;
   const takeOut = useTakeOut(desk);
   const [added, setAdded] = useState<string | null>(null);
@@ -173,7 +174,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
               )}
               <From refs={entry.refs} origin={entry.origin} check={entry.check} why={entry.why}>
                 {i ? (
-                  <Act small said={`${w.up}: ${name}`} landing={`up:${entry.id}`} onPress={() => write(moved(entries, i))}>
+                  <Act small said={`${w.up}: ${name}`} landing={`up:${entry.id}`} onPress={() => (write(moved(entries, i)), tell(w.moved))}>
                     {w.up}
                   </Act>
                 ) : null}

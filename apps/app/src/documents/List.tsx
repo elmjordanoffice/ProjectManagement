@@ -33,7 +33,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
   const rest = useRest();
   const rows = sorted(locale, files, sort.by, sort.up);
   const shown = all || rows.length <= MOST + 1 ? rows : rows.slice(0, MOST);
-  const stateOf = (f: Held) => (f.toSend ? w.state.toSend : (of.readingOf(f) ?? w.state[f.state]));
+  const stateOf = (f: Held) => (f.toGo ? w.state[f.toGo] : (of.readingOf(f) ?? w.state[f.state]));
   const narrow = layout === 'phone' || scale >= 1.5;
   const press = (by: SortBy) => setSort({ by, up: sort.by === by ? !sort.up : by === 'name' });
   const more =
@@ -62,7 +62,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
           ))}
           {shown.map((f, i) => (
             <Line key={f.id} landing={`listed:${f.id}`} first={!i && !gaps.length} role="listitem">
-              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[...(f.about ? [f.about] : []), [f.what, of.readingOf(f) ?? (f.toSend ? w.state.toSend : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
+              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[...(f.about ? [f.about] : []), [f.what, of.readingOf(f) ?? (f.toGo ? w.state[f.toGo] : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
             </Line>
           ))}
         </View>
