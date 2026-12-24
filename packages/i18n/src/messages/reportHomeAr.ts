@@ -19,6 +19,7 @@ export const reportHomeAr: typeof reportHomeEn = {
     title: { zero: 'لا قرار بانتظار {name}', one: 'قرار واحد بانتظار {name}', two: 'قراران بانتظار {name}', few: '{count} قرارات بانتظار {name}', many: '{count} قرارًا بانتظار {name}', other: '{count} قرار بانتظار {name}' },
     alone: { zero: 'لا قرار بانتظار الراعي', one: 'قرار واحد بانتظار الراعي', two: 'قراران بانتظار الراعي', few: '{count} قرارات بانتظار الراعي', many: '{count} قرارًا بانتظار الراعي', other: '{count} قرار بانتظار الراعي' },
     open: 'فتح القرارات',
+    name: 'القرارات التي بانتظار الراعي',
   },
   open: { reports: 'فتح التقارير', health: 'فتح صحة المشروع', stages: 'فتح المراحل' },
   key: { late: 'لم يتحقق', risk: 'للمتابعة', done: 'سليم', none: 'لا بيانات' },

@@ -1,7 +1,7 @@
 import { ar, en, newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
 import { told, undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 
@@ -94,7 +94,7 @@ test('F1: Layla starts Wadi Ghaim refill app in three steps, its contract fillin
   // Step 3: Layla manages it; Hana, Reem for the client, and Bilal, who has no email.
   await expect(step(page, 'Who is on it?')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Sarab Systems' }).getByText('Layla Haddad')).toBeVisible();
-  await addPerson(page, 'Sarab Systems', { name: 'Hana Aziz', email: 'hana@sarab.example', role: /^Co-manager\b/ });
+  await addPerson(page, 'Sarab Systems', { name: 'Hana Aziz', email: 'hana@sarab.example', role: new RegExp(`^${drawn('Co-manager')}\\b`) });
   await addPerson(page, 'Wadi Ghaim Pharmacies', { name: 'Reem Khatib', email: 'reem@wadi-ghaim.example', role: /^Client representative\b/ });
   await addPerson(page, 'Wadi Ghaim Pharmacies', { name: 'Bilal Saad', title: 'Pharmacy operations lead', role: /^Client representative\b/ });
   await expect(page.getByRole('list', { name: 'Sarab Systems' }).getByRole('listitem')).toHaveCount(2);
@@ -124,7 +124,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   const card = page.getByTestId('choose-approach');
   await expect(card.getByRole('heading', { name: 'Choose how the work will run' })).toBeVisible();
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
-  await expect(card.getByText('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).')).toBeVisible();
+  await expect(card.getByText(drawn('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).'))).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
   await expect(card.getByText(/^Test text: what Deputy would suggest here was written by hand/)).toBeVisible();
   // Each clause opens its passage, the quote marked.

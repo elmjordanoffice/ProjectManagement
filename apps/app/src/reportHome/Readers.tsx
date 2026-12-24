@@ -1,12 +1,14 @@
 import type { Stage } from '@almodeer/domain';
 import { reportHomeWords, sponsorDayWords } from '@almodeer/i18n';
-import { Coming, Go, NotLoaded, PageHead, Tile, TilePage, useLook } from '../kit';
+import { Coming, Go, PageHead, Tile, TilePage, useLook } from '../kit';
+import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { reportPage } from '../reports/page/hrefs';
 import { useSession } from '../state/session';
 import { useSponsorHome, useStatus } from '../status/data';
 import { reasonsOf, standsSaid, stoodOf } from '../today/sponsor/sponsor';
+import { untilHere } from '../ui/untilHere';
 import { Against } from './Against';
 import { lanesOf } from './compose';
 import { Missing, SentReports, StagesTile } from './Tiles';
@@ -23,7 +25,7 @@ export function Readers({ stage }: { stage: Stage }) {
   // The budget is the sponsor's to read. Nobody else here is told that there is one.
   const home = useSponsorHome(projectRole === 'sponsor' ? (project?.id ?? null) : null);
   const all = [status, sent, readiness, home];
-  if (!status.data || all.some((read) => read.isLoading)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void status.refetch()} />;
+  if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void status.refetch()} />;
 
   const view = status.data;
   const today = view.updated.on;
@@ -47,12 +49,17 @@ export function Readers({ stage }: { stage: Stage }) {
           </Go>
         ) : null}
       </Against>
-      {latest ? <SentReports of={{ today, waiting: [], sent: sent.data!.reports, rules: [] }} size="full" /> : null}
-      {sent.isError && !sent.data ? (
-        <Tile size="full" name={m.reports.page.title}>
-          <NotLoaded error={sent.error} onRetry={() => void sent.refetch()} />
+      {projectRole === 'sponsor' && !home.data ? (
+        <Tile size="full" name={w.foot.budget}>
+          {untilHere(home)}
         </Tile>
       ) : null}
+      {latest ? <SentReports of={{ today, waiting: [], sent: sent.data!.reports, rules: [] }} size="full" /> : null}
+      {sent.data ? null : (
+        <Tile size="full" name={m.reports.page.title}>
+          {untilHere(sent, 3)}
+        </Tile>
+      )}
       {known ? <Missing stage={stage} size="lead" /> : null}
       <StagesTile stage={stage} size={known ? 'beside' : 'full'} />
     </TilePage>

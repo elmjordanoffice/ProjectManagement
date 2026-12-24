@@ -51,6 +51,8 @@ const stories: Stories = {
   off: show(change({ deputy: { available: false, read: true, running: false, failed: null } })),
   late: show(change({ words: LONG, request: { receivedOn: '2027-02-18', assessBy: '2027-03-04', from: { id: 'faris', name: 'Faris Nasser' } as never } })),
   'no-rule': show(change({ request: { assessBy: null, assessRule: null } }), { edge: { ...edge, within: null, weighAt: null, signAt: null, missing: null } }),
+  /** What the contract gives a request couldn't be read. */
+  'edge-unread': show(change({ request: { assessBy: null, assessRule: null } }), { edge: null, askers: [] }),
   'co-manager': show(change({ canDecide: false, isPm: false, reading: reading() })),
   unread: show(change({ scope: [], deputy: { available: true, read: false, running: false, failed: null } }), { edge: composeEdge([], dates(false), [], null) }),
   waiting: show(change({ status: 'waiting', decisions: [decided('ask_client', 'Which children: under eighteen, or anyone in their care?')], reading: reading() })),

@@ -26,7 +26,7 @@ export function rhythmWords(locale: Locale, every: Every | null, typed: string |
   return typed ? isolateName(locale, typed) : null;
 }
 
-export function Owed({ today, rules, readOnly }: { today: string; rules: readonly ReportRule[]; readOnly: boolean }) {
+export function Owed({ today, rules, readOnly }: { today: string; rules: /** Null where they couldn't be read: then no day is said. */ readonly ReportRule[] | null; readOnly: boolean }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const trpc = useTRPC();
@@ -64,7 +64,7 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
         <Rows label={w.owed.name}>
           {promised.map((item) => {
             const plan = kept.data!.rules.find((r) => r.itemId === item.id) ?? null;
-            return <PromisedRow key={item.id} item={item} every={plan?.every ?? null} rule={rules.find((r) => r.id === plan?.id) ?? null} today={today} readOnly={readOnly} onSet={() => setSetting(item)} />;
+            return <PromisedRow key={item.id} item={item} every={plan?.every ?? null} rule={rules && (rules.find((r) => r.id === plan?.id) ?? null)} dated={rules !== null} today={today} readOnly={readOnly} onSet={() => setSetting(item)} />;
           })}
         </Rows>
       ) : (
@@ -82,7 +82,7 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
   );
 }
 
-function PromisedRow({ item, every, rule, today, readOnly, onSet }: { item: SchedulableRow; every: Every | null; rule: ReportRule | null; today: string; readOnly: boolean; onSet: () => void }) {
+function PromisedRow({ item, every, rule, dated, today, readOnly, onSet }: { item: SchedulableRow; every: Every | null; rule: ReportRule | null; dated: boolean; today: string; readOnly: boolean; onSet: () => void }) {
   const { locale } = useLook();
   const { owed: w, to } = reportsPageWords(locale);
   const client = useTRPCClient();
@@ -100,7 +100,7 @@ function PromisedRow({ item, every, rule, today, readOnly, onSet }: { item: Sche
       <Words as="note" tone="mute">
         {[rhythmWords(locale, every, item.frequency), whom].filter(Boolean).join(locale === 'ar' ? '، ' : '. ')}
       </Words>
-      {rule?.skipped ? (
+      {!dated ? null : rule?.skipped ? (
         <>
           <Words as="note" style={{ marginTop: 6 }}>
             {w.again}

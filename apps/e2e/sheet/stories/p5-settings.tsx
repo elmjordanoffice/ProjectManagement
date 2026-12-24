@@ -62,6 +62,7 @@ const stories: Stories = {
   }),
   passages: page({ 'approach.get': { ...asks, suggestion: { pending: false, latest: null }, passages: [{ ...cited, words: [] }] } }),
   taken: page({ 'projects.updateDetails': new Refused('BAD_REQUEST'), 'plan.setCalendar': new Refused('BAD_REQUEST') }),
+  planFailed: page({ 'plan.get': new Refused('INTERNAL_SERVER_ERROR') }),
   loading: page({ 'projects.get': undefined }),
   failed: page({ 'projects.get': new Refused('INTERNAL_SERVER_ERROR') }),
 };

@@ -78,8 +78,10 @@ export default {
   archived: page({ ...calm, ...here({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }),
   coManager: page({ ...managed, ...here({ myRole: 'co_manager' }) }),
   /** Every part of the page but the status failed. */
-  parts: page({ ...managed, 'status.health': new Refused('INTERNAL_SERVER_ERROR'), 'reports.list': new Refused('INTERNAL_SERVER_ERROR'), 'readiness.get': new Refused('INTERNAL_SERVER_ERROR') }),
+  parts: page({ ...managed, 'status.health': new Refused('INTERNAL_SERVER_ERROR'), 'reports.list': new Refused('INTERNAL_SERVER_ERROR'), 'readiness.get': new Refused('INTERNAL_SERVER_ERROR'), 'sponsor.home': new Refused('INTERNAL_SERVER_ERROR') }),
   sponsor: page({ ...someone(sponsors), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(omar, { sent: [toSponsor, ...earlier] }), 'reports.reach': { offered: true, manages: false } }),
+  /** The sponsor's budget failed: the drawing has no money in it, and the page says so. */
+  sponsorParts: page({ ...someone(sponsors), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(omar, { sent: [toSponsor, ...earlier] }), 'reports.reach': { offered: true, manages: false }, 'sponsor.home': new Refused('INTERNAL_SERVER_ERROR') }),
   team: page({ ...someone(member), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(salma, { sent: [] }), 'reports.reach': { offered: false, manages: false } }),
   observer: page({ ...someone(dalia), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(salma, { sent: earlier }), 'reports.reach': { offered: true, manages: false } }),
   /** An observer who works elsewhere is told nothing of the status. */

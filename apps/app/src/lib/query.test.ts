@@ -1,3 +1,4 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { asksForFile, onSaveUnanswered, queryClient } from './query';
 
@@ -16,4 +17,19 @@ it('tells the person to look whether a save was made when no answer came, and ne
   await run(asksForFile);
   expect(tell).toHaveBeenCalledTimes(1);
   stop();
+});
+
+it('leaves a read that has just failed alone when another part of the page is drawn from it, and asks again when the page is opened later', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const ask = vi.fn(lost);
+  const drawn = () => new QueryObserver(queryClient, { queryKey: ['stages'], queryFn: ask, retry: false }).subscribe(() => {});
+  const stops = [drawn()];
+  await vi.waitFor(() => expect(queryClient.getQueryState(['stages'])?.status).toBe('error'));
+  stops.push(drawn());
+  expect(ask).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(Date.now() + 6_000);
+  stops.push(drawn());
+  expect(ask).toHaveBeenCalledTimes(2);
+  stops.forEach((stop) => stop());
+  vi.useRealTimers();
 });
