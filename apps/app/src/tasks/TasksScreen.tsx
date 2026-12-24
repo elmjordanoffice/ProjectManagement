@@ -92,7 +92,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
   const add = () => page.setOpen('add');
   const after = kept ? (
     <View style={{ marginTop: 40 }}>
-      <KeptSprints shown />
+      <KeptSprints />
     </View>
   ) : null;
   const count = empty ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);

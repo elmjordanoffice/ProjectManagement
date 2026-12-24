@@ -59,6 +59,9 @@ const own: Answers = {
   'plan.get': { ...plan, canEdit: false, myRole: 'team', myPersonId: YOUSEF.id, workload: 'mine' },
 };
 
+/** The sponsor's: he reads, and answers for none of it. */
+const reader: Answers = { ...manager, 'plan.get': { ...plan, canEdit: false, myRole: 'sponsor', myPersonId: null }, 'commitments.list': { ...commitments(), canRecordFor: false, myPersonId: null } };
+
 /* ---- what the contract says of its acceptance ---- */
 
 type Quote = ForTask['paymentTerms'][number]['quotes'][number];
@@ -208,9 +211,12 @@ const stories: Stories = {
   landedManager: task(DESIGN, { over: { 'commitments.list': landed['commitments.list'] } }),
   done: task(DONE),
   phase: task(PHASE),
-  reader: task(DESIGN, { over: { 'plan.get': { ...plan, canEdit: false, myRole: 'sponsor', myPersonId: null }, 'commitments.list': { ...commitments(), canRecordFor: false, myPersonId: null } } }),
+  reader: task(DESIGN, { by: reader }),
   loading: task(DESIGN, { over: { 'plan.get': undefined } }),
   failed: task(DESIGN, { over: { 'plan.get': new Refused('INTERNAL_SERVER_ERROR') } }),
+  unheard: task(DESIGN, { over: { 'tasks.activity': new Refused('INTERNAL_SERVER_ERROR') } }),
+  filesFailed: task(DESIGN, { over: { 'tasks.activity': new Refused('INTERNAL_SERVER_ERROR') }, press: [FOLDS[3]!] }),
+  filesComing: task(DESIGN, { by: reader, over: { 'tasks.activity': undefined }, press: [FOLDS[3]!] }),
 };
 
 export default stories;

@@ -74,7 +74,7 @@ const tasks = (map: (task: Plan['tasks'][number]) => Plan['tasks'][number] | nul
 const goLive = plan.keyDate!.taskId;
 /** The contract is read and nothing of it is confirmed: its dates stand there, and no work leads to them yet. */
 const dated = (task: Plan['tasks'][number]) => (task.deadlines.length || task.id === goLive ? { ...task, parentId: null, status: 'not_started' as const, doneOn: null, expected: null, atPace: null, late: false } : null);
-const NO_TASKS = { tasks: 0, done: 0, late: 0 };
+const NO_TASKS: Plan['counts'] = { tasks: 0, done: 0, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0, datesMetLate: 0, noDatePassed: false };
 const none = { earliest: null, likely: null, pace: null, chances: null };
 const early: Answers = {
   ...tasks((task) => (task.contractDate && task.status !== 'done' && task.deadlines[0] ? { ...task, expected: task.deadlines[0].date > '2027-03-20' ? task.deadlines[0].date : '2027-03-20', atPace: null } : task)),
@@ -106,7 +106,7 @@ const many: Answers = {
 const calendar = those.manager['dates.view'] as Out['dates']['view'];
 const calendarOf = (groups: Partial<typeof calendar.groups>): Answers => ({ 'dates.view': { ...calendar, groups: { ...calendar.groups, passed: [], ...groups } } });
 const LIVE = '2027-09-28';
-const live: Answers = { ...tasks((task) => ({ ...task, status: 'done', doneOn: task.doneOn ?? (task.id === goLive ? LIVE : (task.deadlines[0]?.date ?? '2027-08-01')) }), { today: '2027-10-04', counts: { tasks: 28, done: 28, late: 0 } }), ...status({ case: 'finished', done: { on: LIVE, days: 28 }, today: '2027-10-04' } as Partial<FinishForecast>), ...whatIf([], { finished: true }), ...calendarOf({ coming_up: [] }) };
+const live: Answers = { ...tasks((task) => ({ ...task, status: 'done', doneOn: task.doneOn ?? (task.id === goLive ? LIVE : (task.deadlines[0]?.date ?? '2027-08-01')) }), { today: '2027-10-04', counts: { ...plan.counts, done: 28, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0 } }), ...status({ case: 'finished', done: { on: LIVE, days: 28 }, today: '2027-10-04' } as Partial<FinishForecast>), ...whatIf([], { finished: true }), ...calendarOf({ coming_up: [] }) };
 const archived: Answers = { 'projects.list': said['projects.list'].map((one) => ({ ...one, archivedOn: '2027-11-30' })), 'plan.get': { ...plan, canEdit: false } };
 const first = { ...those.first, ...whatIf([]) };
 const day1: Answers = {
