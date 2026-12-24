@@ -97,8 +97,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
                 bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} />
               ) : (
                 <>
-                  <SideLight />
-                  {folded ? <Rail {...bars} shared={page?.shared} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
+                  {page?.lit ? null : <SideLight />}
+                  {folded ? <Rail {...bars} shared={page?.shared} lit={page?.lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
                 </>
               )}
               <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>

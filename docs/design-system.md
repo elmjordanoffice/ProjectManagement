@@ -1,6 +1,6 @@
 # Almodeer: design system
 
-Version 3, 6 December 2026, revised on 7 December 2026. Version 3 adds the four spaces (section 8) and the rules for showing data (section 14), from the owner's additions to the brief of 6 December 2026. The revision brings sections 8 and 14 into line with the other additions documents: three things, then "Show more", on Today at every size; the work bar's and timeline's titles; the timeline's contract line and deadline ticks; the words for amber and red; the meeting visuals; Run for an observer invited to a meeting, from step 3d; the health rings' Arabic name, and who sees them; the lifecycle track on Report → Stages; the Arabic word for a milestone; the caption and date on each request on the sponsor's home, and the "Since", "Updated" and "Why" beside the sponsor's status; the titles of the finish forecast and of the sponsor's milestone block; and the work bar's Arabic summary. It also gives the source of the bundled fonts' licences (section 4.1) and of the icons' licence (section 13), and bases the Word and PowerPoint chart format on the `docx` library's own requirement (section 14.6). A second revision on 7 December 2026 lays the foundations of the interface redesign (`docs/redesign.md` section 1): orange becomes the one accent (decision D13, principle 4 and section 3.2), corners are drawn continuous through the shared components (section 5), the elevation levels are applied strictly (section 6.1), and three moves join the motion tokens (section 7). Version 2 (5 December 2026) is the "lit canvas" redesign the owner asked for after Phase 0 (section 2.1). This applies the Almodeer brand (`brand/BRAND.md`, `brand/tokens.css`) to the product. It does not change the brand. Where a brand colour fails contrast in a particular use, section 3.3 says so and proposes the nearest compliant shade for that use only, for the owner to approve.
+Version 3, 6 December 2026, revised on 7 December 2026. Version 3 adds the four spaces (section 8) and the rules for showing data (section 14), from the owner's additions to the brief of 6 December 2026. The revision brings sections 8 and 14 into line with the other additions documents: three things, then "Show more", on Today at every size; the work bar's and timeline's titles; the timeline's contract line and deadline ticks; the words for amber and red; the meeting visuals; Run for an observer invited to a meeting, from step 3d; the health rings' Arabic name, and who sees them; the lifecycle track on Report → Stages; the Arabic word for a milestone; the caption and date on each request on the sponsor's home, and the "Since", "Updated" and "Why" beside the sponsor's status; the titles of the finish forecast and of the sponsor's milestone block; and the work bar's Arabic summary. It also gives the source of the bundled fonts' licences (section 4.1) and of the icons' licence (section 13), and bases the Word and PowerPoint chart format on the `docx` library's own requirement (section 14.6). A second revision on 7 December 2026 lays the foundations of the interface redesign (`docs/redesign.md` section 1): orange becomes the one accent (decision D13, principle 4 and section 3.2), corners are drawn continuous through the shared components (section 5), the elevation levels are applied strictly (section 6.1), and three moves join the motion tokens (section 7). A third revision on 23 December 2026 brings the settled look of brief pages (section 15): pages of tiles, late in crimson, dark as neutral greys with no light behind it, and the orange action in the brand's exact orange in both appearances. Version 2 (5 December 2026) is the "lit canvas" redesign the owner asked for after Phase 0 (section 2.1). This applies the Almodeer brand (`brand/BRAND.md`, `brand/tokens.css`) to the product. It does not change the brand. Where a brand colour fails contrast in a particular use, section 3.3 says so and proposes the nearest compliant shade for that use only, for the owner to approve.
 
 Tokens live in `packages/tokens` as TypeScript and are the only source of colour, type, space, radius, elevation, material and motion values in the app and the exports. No component hard-codes a value.
 
@@ -48,44 +48,46 @@ The brief lists glass, blur, gradients and shadow used as decoration, or anywher
 
 | Role | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | #FFFFFF | #000000 | Window background |
-| `surface` | #F5F5F7 | #1C1C1E | Grouped background, sidebar, panels |
-| `raised` | #FFFFFF | #2C2C2E | Cards and rows on `surface` |
-| `fill` | #E8E8ED | #2C2C2E | Pressed and selected rows, segmented control track, input fill |
+| `bg` | #FFFFFF | #0F0F11 | Window background |
+| `surface` | #F5F5F7 | #19191C | Grouped background, sidebar, panels |
+| `raised` | #FFFFFF | #2E2E34 | Cards and rows on `surface` |
+| `fill` | #E8E8ED | #2E2E34 | Pressed and selected rows, segmented control track, input fill |
 | `ink` | #1D1D1F | #F5F5F7 | Primary text and icons |
-| `ink-muted` | #636366 (proposed, section 3.3) | #A1A1A6 | Secondary text on every surface and the canvas; glass has its own (section 6.2) |
-| `line` | #D2D2D7 | #38383A | Hairlines (decorative separators only; never the only boundary of a control) |
+| `ink-muted` | #636366 (proposed, section 3.3) | #A6A6AE | Secondary text on every surface and the canvas; glass has its own (section 6.2) |
+| `line` | #D2D2D7 | #34343A | Hairlines (decorative separators only; never the only boundary of a control) |
 | `button` | #1D1D1F | #F5F5F7 | The ink fill: the spotlight card, toasts, hover labels and strong badges |
 | `on-button` | #FFFFFF | #1D1D1F | Text on the ink fill |
 | `on-button-muted` | #A1A1A6 | #636366 | Secondary text on the ink spotlight |
-| `canvas` | #F2F2F5 | #0A0A0C | The lit canvas behind everything (section 6.4) |
-| `card` | #FFFFFF | #161618 | Content cards on the canvas |
+| `canvas` | #F2F2F5 | #0F0F11 | The canvas behind everything (section 6.4) |
+| `card` | #FFFFFF | #19191C | Content cards on the canvas |
 | `card-edge` | rgba(29,29,31,.07) | rgba(255,255,255,.07) | The hairline that separates a card from the canvas |
 | `glass-hover`, `glass-selected` | rgba(29,29,31,.05), rgba(255,255,255,.92) | rgba(255,255,255,.06), rgba(255,255,255,.11) | A row under the pointer, and the chosen row of a menu, on pages of the old look |
 
-Dark appearance expresses depth with lighter surfaces: `bg` (#000000), then `surface` (#1C1C1E), then `raised` (#2C2C2E). Text-bearing surfaces stop at #2C2C2E, because muted text loses contrast above it (#A1A1A6 on #3A3A3C is 4.41:1).
+Dark appearance is neutral greys, and expresses depth with lighter ones: `bg` (#0F0F11), then `surface` (#19191C), then `raised` (#2E2E34). Muted text (#A6A6AE) stops at `raised`, where it measures 5.58:1. Nothing glows there, and no large area has a colour: section 15.3 says why.
 
 ### 3.2 Accent and status
 
 | Token | Value | Use |
 |---|---|---|
-| `accent` | #FF5F1A light, #FF7A3D dark | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab). Fills only, never text; orange words on glass use `accentInk` (section 6.2) |
-| `accent-hover` | #F25415 light, #FF8F5C dark | The accent while hovered or pressed |
-| `on-accent` | #1D1D1F in both | The label and icon on the accent. Ink on #FF5F1A measures 5.53:1 and on #FF7A3D 6.49:1; on the hover shades 4.85:1 and 7.48:1. White on #FF5F1A measures 3.04:1, which fails, so labels on orange are never white |
+| `accent` | #FF5F1A | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab). Fills only, never text; orange words on glass use `accentInk` (section 6.2) |
+| `accent-hover` | #F25415 | The accent while hovered or pressed |
+| `on-accent` | #1D1D1F in both | The label and icon on the accent. Ink on #FF5F1A measures 5.53:1, and on the hover shade 4.85:1. White on #FF5F1A measures 3.04:1, which fails, so labels on orange are never white |
 | `deputy` | #FF5F1A | Deputy's mark, button fill and glow edge. Fills only, never text |
 | `deputy-ink` | #C2410C light, #FF7A3D dark | Orange text, only for Deputy's name and links inside Deputy's own messages |
 | `deputy-glow` | #FFB23F → #FF5F1A → #F2386B | The edge of a Deputy card and Deputy's button. Nowhere else |
 | `link` | see 3.3 | Links and the focus ring |
 | `green` | #1E9E4A | On track, done (stone) |
 | `amber` | #E8A100 | At risk (stone, fills only) |
-| `red` | #D92D3A | Blocked, destructive (stone, destructive button fill) |
+| `red` | #DB1F45 | Late, over its budget, blocked, destructive (stone, badge, destructive button fill). In words it is `red-ink`: #B5143A light, #F28C9D dark |
 
-Dark appearance uses the brighter orange for the accent, as Deputy's text already does, so the label reads more easily; Deputy's own stone and glow keep #FF5F1A. In light appearance the orange measures 2.5:1 to 3.0:1 against the grounds beside it (2.49:1 on the segmented track, 3.04:1 on white), so the current place is told by more than its colour: its icon is filled or its label semibold, and screen readers hear that it is current or chosen.
+**Late is crimson, never the brand's own red.** #D92D3A stands so near the orange that a late date read as the action beside it. #DB1F45 is a clear step away, and every late mark, word, drawing and export takes it from one place (`crimson` in `packages/tokens/src/color.ts`). In dark both the mark (#E25C74) and the word (#F28C9D) are softer on a brief page, because a strong red on near-black glares.
+
+The accent is the brand's exact orange in both appearances. In light appearance the orange measures 2.5:1 to 3.0:1 against the grounds beside it (2.49:1 on the segmented track, 3.04:1 on white), so the current place is told by more than its colour: its icon is filled or its label semibold, and screen readers hear that it is current or chosen.
 
 Status colour is never the only signal: every stone has a word beside it ("At risk"), and every state that matters has an icon or text change as well.
 
 **One map of status colours** (UX-46), in `apps/app/src/ui/statusColours.ts`, used by every page, so a colour means one thing everywhere:
-- **red**: late, overdue, will miss, more work than working days, and a high risk or finding;
+- **red** (the crimson of section 3.2): late, overdue, will miss, more work than working days, and a high risk or finding;
 - **amber**: at risk or behind, and a medium risk or finding, nothing else;
 - **green**: done, approved, confirmed, sure and kept;
 - **grey or ink**: neutral states, such as Draft, a second-opinion point still open, Waiting, Ready, No check-in yet, Likely, On track, Full, a low risk and a rejected fact.
@@ -116,13 +118,13 @@ Every text pairing was measured (WCAG 2.2 relative luminance). These brand uses 
 |---|---|---|---|---|
 | Link text on `surface` (light) | #0071E3 | 4.31:1 on #F5F5F7 | #0066CC for all blue text on light grounds (fills, focus ring and buttons keep #0071E3) | 5.11:1 on #F5F5F7, 5.57:1 on white |
 | Muted text in light appearance (version 2): on the canvas where its light is strongest, and on `fill` | #6E6E73 (graphite) | 3.89:1 on the canvas at its strongest light; 4.15:1 on #E8E8ED | #636366 for all muted text in light appearance (graphite stays the brand's colour everywhere else) | 4.5:1 or more at every measured point; 4.90:1 on #E8E8ED |
-| Red text in dark appearance (error messages) | #D92D3A | 3.55:1 on #1C1C1E | #FF6961 for red text on dark grounds (the stone and button fill keep #D92D3A) | 6.03:1 |
-| Red text in light appearance (a date past due, error messages) on `surface` and `fill` (approved 7 December 2026) | #D92D3A | 4.39:1 on #F5F5F7 | #C42532 for red text on light grounds (the stone and button fill keep #D92D3A) | 5.27:1 on #F5F5F7, 4.70:1 on #E8E8ED, 5.74:1 on white |
+| Red text in dark appearance (a date past due, error messages) | #D92D3A | 3.55:1 on #1C1C1E | #F28C9D, crimson in words on dark grounds (the stone and button fill are #DB1F45, section 3.2) | 7.53:1 on #19191C, 5.79:1 on #2E2E34 |
+| Red text in light appearance (a date past due, error messages) on `surface` and `fill` | #D92D3A | 4.39:1 on #F5F5F7 | #B5143A, crimson in words on light grounds. It replaces #C42532, which the owner approved on 7 December 2026 | 6.17:1 on #F5F5F7, 5.50:1 on #E8E8ED, 6.72:1 on white |
 | Orange words on glass, light appearance | #FF5F1A | under 4.5:1 over glass when something dark passes beneath it | `accentInk`: #8F2F08 in a panel or a menu, #772606 in the thinner bars. The chosen tab's picture keeps #FF5F1A over its name in ink, and the main button's fill keeps it under its ink label | 4.5:1 or more over anything beneath (section 6.2) |
 | Green text (rare: "Confirmed") | #1E9E4A | 3.47:1 on white | #167A39 light, #30D158 dark | 5.42:1, 8.42:1 |
 | Amber stone as a graphic | #E8A100 | 2.20:1 on white | The stone keeps #E8A100 and gains a 1 px inner edge of #9A6700, so its outline reaches 4.87:1. Amber is never text; the "At risk" label is ink | 4.87:1 |
 
-Pairings that pass and are used as they are: ink on every surface (13.8:1 or more), white on the blue button (4.70:1), muted text on `bg`, `surface` and `raised` in both appearances (4.66:1 or more), `deputy-ink` on its grounds (4.76:1 or more), dark link #409CFF on #2C2C2E (4.92:1).
+Pairings that pass and are used as they are: ink on every surface (13.8:1 or more), white on the blue button (4.70:1), muted text on `bg`, `surface` and `raised` in both appearances (4.66:1 or more), `deputy-ink` on its grounds (4.76:1 or more), dark link #409CFF on #2E2E34 (4.77:1).
 
 ### 3.4 Increased contrast (unchanged)
 
@@ -223,9 +225,9 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 | Kind | What it is | Blur | Tint, light | Tint, dark | Bends the page at its edge |
 |---|---|---|---|---|---|
-| `side` | The sidebar and the rail | 14 | white 48% | #222226 52% | Yes, its colours together |
-| `tabs` | A phone's tab bar and Deputy's button beside it | 9 | white 46% | #1E1E22 50% | Yes, with a trace of colour |
-| `top` | The two pieces at the head of a phone | 14 | white 60% | #1E1E22 62% | Yes, with a trace of colour |
+| `side` | The sidebar and the rail | 14 | white 70% | #19191C 94% | Yes, its colours together |
+| `tabs` | A phone's tab bar and Deputy's button beside it | 9 | white 86% | #202024 90% | Yes, with a trace of colour |
+| `top` | The two pieces at the head of a phone | 14 | white 86% | #202024 90% | Yes, with a trace of colour |
 | `panel` | Menus, cards that open from a mark, panels, sheets and search | 26 | white 70% | #1E1E22 66% | No: it blurs too widely for a bend to be seen |
 
 **On the web** a pane has six layers, each beside its content and never around it, so what scrolls in a pane leaves its glass where it is:
@@ -241,17 +243,19 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Words on glass** take their colours from the pane and not from the page: grey, red, blue, amber and orange each go a step stronger in a panel, and another in the bars, which are thinner. The names in a phone's two bars are ink. Any part put in a pane gets them from `useLook()` without being told. A drawing in a pane has no ground of its own behind its labels. `pnpm contrast` in `apps/e2e` measures every word and mark on every kind of glass, in both appearances and both languages, over the page and over solid ink, white, orange and violet: 4.5:1 for words, 3:1 for marks that carry meaning. The brand's orange has 2.99:1 on plain white. It is let off beside a word that says the same, and Deputy's stone, which stands alone, keeps at least 2.5:1.
 
-**Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work: from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop.
+**Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work, and in every part of a tile (section 15): from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop.
 
-**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes.
+**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
 
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
 
 **A phone's top bar** is two pieces, one for what is open and one for search and the account, with the way back before them. The page passes under both and fades and blurs as it goes, further in dark, so that the way back, which stands on no glass of its own, is seen over anything at 3 to 1. In dark their shadow is short, because a wide one would grey the page's title right below. Whatever scrolls starts below them, a heading or a table's head that stays while the page scrolls stops below them, and the focused element is scrolled clear of both bars. With larger text a piece grows with its words and the page starts lower.
 
-**The light in the sidebar** is warm at its foot, where Deputy is, and cool at its head. It stands behind the sidebar or the rail alone and has gone out before the page's words, mirrored in Arabic.
+**The light in the sidebar**, in light appearance alone, is warm at its foot, where Deputy is, and cool at its head. It stands behind the sidebar or the rail and has gone out before the page's words, mirrored in Arabic. A page of tiles has light of its own in the window's corners (section 15.2), and the sidebar shows that one instead. In dark there is none of either: the sidebar is a grey a step above the page.
 
-**The main action** has a lit edge on every platform and keeps the brand's orange. A disabled one has no lit edge.
+**The place you are in** is a dark pill with its words in white, in the sidebar, on the rail and in the tab bar. In dark the pill is a grey a step above the bar. The number of things that wait is on orange beside it.
+
+**The main action** keeps the brand's exact orange. In light it has a lit edge and a warm shadow; in dark it is flat, because it is the only strong colour there. A disabled one has neither.
 
 **When it is plain:**
 - Less transparency asked for (`prefers-reduced-transparency`, Reduce Transparency), or a browser that can't blur: a solid ground, #F8F8FA in light and #1D1D20 in dark, with a hairline round it. Nothing shows through, and the layout is the same.
@@ -262,15 +266,15 @@ Glass never appears on content, never stacks on glass, and is never used where i
 
 ### 6.3 Deputy's glow edge
 
-Deputy's cards and its item in the sidebar have a 1.5 px edge in Deputy's gradient (#FFB23F → #FF5F1A → #F2386B). On the rail and on a phone its button is round and shows its stone alone, without the edge. It is drawn as two layers, a gradient behind and the solid card inset by 1.5 px, because a single-layer `background-clip` does not survive React Native Web. Nothing else has a gradient edge.
+Deputy's cards and its item in the sidebar have a 1.5 px edge in Deputy's gradient (#FFB23F → #FF5F1A → #F2386B). On the rail and on a phone its button is round and shows its stone alone, without the edge. In dark the sidebar's item is a plain patch without it, and the stone is the colour there is (section 15.3). It is drawn as two layers, a gradient behind and the solid card inset by 1.5 px, because a single-layer `background-clip` does not survive React Native Web. Nothing else has a gradient edge.
 
 ### 6.4 The lit canvas
 
-Behind the whole interface is a canvas (`canvas`) lit by soft pools of light:
+Behind the pages of the old look is a canvas (`canvas`), lit in light appearance by soft pools of light:
 - blue at the top start, behind navigation;
 - Deputy's orange and pink at the bottom end, where Deputy's button and panel live.
 
-The pools are radial gradients at low strength (light appearance: blue 11%, orange 9%, pink 5%; dark: 22%, 18%, 10%). They drift slowly (28 to 34 seconds a cycle) and mirror in Arabic.
+The pools are radial gradients at low strength (blue 11%, orange 9%, pink 5%). In dark there are none: the canvas is one plain grey. They drift slowly (28 to 34 seconds a cycle) and mirror in Arabic.
 
 Rules:
 - No text sits directly on a pool except page headers, and every text colour used there is measured at the strongest point of each pool.
@@ -864,3 +868,98 @@ The additions ask for each platform's native charting where it meets this standa
 - **Word and PowerPoint.** Each visual is embedded as SVG with a PNG fallback, because the `docx` library, which writes Word files that have no organisation template, refuses an SVG image without one: its SVG image type requires a `fallback` (`apps/server/node_modules/docx/dist/index.d.ts`, `docx` 9.16.2). Our own code, which fills organisation templates and every PowerPoint file (`docs/architecture.md` section 2), embeds the same pair, so every Word and PowerPoint file carries each visual the same way. The PNG is rendered from the same SVG by the Chromium already used for PDFs, at twice the size at which it is placed.
 - **Fonts.** So that labels look the same whatever fonts a reader has installed, the labels in the SVG embedded in Word and PowerPoint are drawn as outlines from the bundled faces (Inter and IBM Plex Sans Arabic, the files the app ships), shaped as Chromium shapes them.
 - **Alternative text.** Every embedded visual carries its text equivalent (section 14.5) as its alternative text, because outlined labels cannot be read aloud or searched.
+
+## 15. Pages of tiles
+
+The settled look of a **brief page**, one that says how things stand and what to do next: Today, a space's home, Health, a person's own page. It replaces the bands and the lit canvas there. A **workbench** (the Schedule, a table, the Board) and **paper** (a contract, a document) keep their calmer layout and take only the colours. The parts are in `apps/app/src/kit/tiles`, their colours, sizes and letters in `packages/tokens/src/tiles.ts`, their geometry in `packages/charts/src/draw/tile`. The page they add up to, with the sample project's own figures, is the story `look-today/page` in `apps/e2e/sheet`; each part by itself, with little, with much and with nothing in it, is in `look-parts/`.
+
+### 15.1 Easy to follow comes first
+
+These bind every page, in both appearances, before anything about its looks:
+
+1. **One order:** what needs the person, then how things stand, then what can wait. A plain heading starts each group.
+2. **One thing a tile.** One name, one number or one sentence, one drawing. If a tile needs a second explanation, that belongs on its own page behind the round arrow.
+3. **At most nine tiles on a page,** fewer when fewer will do. Pace is on Health and the fee is on Contract, not on Today.
+4. **A drawing explains itself** in the words beside it or in a short key under it. If a person has to work it out, use a simpler drawing.
+5. **Words:** 15 points for text, 17 for a tile's name, never under 13 (12 only for tab names, key hints and initials). No light weight under 40 points.
+6. **One dark tile and one orange action a page.**
+7. **On the phone** the page's first action is whole and above the tab bar in Safari's own window (390 by 664, and 375 by 553), in both languages. `pnpm keys` in `apps/e2e` measures it on every page named in `TILE_PAGES` (`sheet/keys.ts`), and a finger's five points on the action must meet nothing else.
+
+### 15.2 Light
+
+The ground is #F1F1F4 with soft light in three corners of the window: blue at the head's start, lilac at its end, peach at the foot's start, mirrored in Arabic. It holds still while the page scrolls, and is gone when less transparency or more contrast is asked for. Tiles are white and hardly stand off it.
+
+**A colour is a meaning, and its word always stands beside it.**
+
+| Tone | Tile | Words of its own | Says |
+|---|---|---|---|
+| `client` | #E6DFFC, and in a stack #DCD3FB then #CFC3F8 | #4A2FB0 (7.0:1 on the tile, 5.5:1 on the nearest card) | The client's: their questions, their answers |
+| `time` | #DCEBFD | #0B5CB8 (5.4:1) | A day that comes, and the wait until it |
+| `risk` | #FFEBB3 | #7D5300 | At risk, or waiting for a decision |
+| `agreed` | #CDF1DD | #0B6B43 (5.4:1) | Chosen, accepted or paid |
+| `late` | #FFE1E7 | #B5143A (5.5:1) | Late, or over its budget |
+| `plain` | #FFFFFF | ink | Nothing by its colour. Most tiles are plain |
+| `lead` | #101014, lit from its corners in ember, plum and blue | white | The one thing that matters most. One a page |
+
+The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
+
+### 15.3 Dark
+
+**Dark is calm.** The ground is #0F0F11, a tile #19191C, a card in it #232327 to #2E2E34, a control up to #3C3C44: neutral greys, each a step nearer the reader. There is no light behind the page or in the sidebar, no glow, no gradient and no coloured tile, whatever its tone. Colour stays in small things that carry a meaning: a word, a date, a stone, a pin, a face, each softer than in light. The orange action is the only strong colour, flat and exact. The lead tile is a grey a step lighter than the rest, so it is still what is seen first. Coloured light and coloured tiles were tried in dark and taken out: on black every one of them shouts, and none is then heard.
+
+### 15.4 The grid
+
+A page is as wide as its window allows, to 1120, and its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+
+| Size | Of twelve | Of six | On a phone |
+|---|---|---|---|
+| `lead`, then `beside` | 7 and 5 | a row each | a row each |
+| `half` | 6 | 3 | a row |
+| `third` | 4, at least 246 high | 3, the last one across | a row |
+| `small` | 3 | 3 | two to a row, one once letters are 1.3 times their size |
+| `full` | 12 | 6 | a row |
+
+They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. A tile is 28 round, 24 inside (the lead one 28) and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
+
+### 15.5 Letters and numerals
+
+| Style | Latin | Arabic | Use |
+|---|---|---|---|
+| `lead` | 28 / 33 (phone 24 / 28) | 28 / 39 (23 / 32) | The page's own line, and the sentence beside the lead figure |
+| `title` | 21 / 27 (20 / 25) | 21 / 31 (20 / 29) | A group's heading, a question to answer |
+| `name` | 17 / 22 | 17 / 26 | A tile's name |
+| `body` | 15 / 21 | 15 / 24 | Text |
+| `note` | 14 / 20 | 14 / 22 | Quieter text |
+| `small` | 13 / 18 | 13 / 21 | The least |
+
+**A figure is large and light:** Inter 300 at 104 points on the lead tile (88 on a phone, 72 in a window under 600 high), 60 for a tile's one number, 44 for a sum. In dark it is 400, because thin white strokes on black are hard to read, and under 40 points it is never lighter than 400. In a sum the last three digits are fainter, 3:1 or more, because the first ones are what is read; with more contrast asked for they are as dark as the second line. The digits always stand in a left-to-right box of their own: inside an Arabic line the browser drops their letter spacing. A figure grows to 1.3 times with the reader's text, and the words beside it grow all the way. It is never wider than its tile: a long sum on a narrow phone with large text is drawn as large as it fits.
+
+### 15.6 The parts
+
+| Part | What it is |
+|---|---|
+| `TilePage`, `PageHead`, `GroupHeading` | The page, the line at its head (on Today with the day in a round), and the heading that starts a group. The question field at the head opens Deputy; on a phone Deputy's own button is beside the tab bar, so the field isn't there |
+| `Tile` | A name, one quieter line, a face where it is somebody's, and the round arrow that opens its page |
+| `LeadLine`, `LateRows`, `LeadFoot` | The lead tile: a figure and the sentence it begins, one or two late things in plain rows, one line of faces, the orange action and a quiet one |
+| `CardStack` | Several of the same thing. The front card is answered in place; an answer brings the next one forward, with the keyboard on it and *Undo* beside what was recorded. A press on a card behind brings it to the front. Three show, however many there are |
+| `CountStones` | A stone for each thing, by how it stands, with a key: fourteen to a row, twenty once there are more than 56. Past a hundred nobody counts, and they are one bar in parts |
+| `TrackBars`, `SumBar` | Bars on a track; one sum in its parts, with what is not used hatched |
+| `PinGrid` | Days pinned on a grid of months, the late stretch hatched. Time runs from right to left in Arabic |
+| `MoveBars` | Tasks where they stood and where they go, the ones that hold the rest in ink |
+| `DayCards` | What comes next, a card a day: three in a row, a column on a phone |
+| `CountList` | When there is time: undated work as a short list of numbers, each with its way in |
+
+Every drawing is one sentence to a screen reader, and that sentence says what the drawing says. Whatever is pressed is 44 or more, the round arrow too, whose round is 36. Each part says in words when it has nothing to show, and keeps its place.
+
+**With more contrast asked for** every tile, card and quiet button has a line of 3:1 round it, fainter digits are not faint and the lights are gone. **With less transparency** the lights are gone and nothing else changes, since nothing on the page is glass.
+
+### 15.7 Refused
+
+- **Achievements, "involvement", hours worked, or any score of a person.** A page says what work needs, never how good somebody is. A person's face stands beside their work and nothing is counted under it.
+- **Coloured tiles, light and glow in dark.** Section 15.3.
+- **Glass on a page.** Glass is for what floats over one: bars, menus, panels and search.
+- **A tile whose colour is only for looks,** or a colour without its word.
+- **Rings, dials and gauges for one number.** The number says it, and a bar compares it better.
+- **Stock photographs, and artwork copied from anywhere.**
+- **A microphone in the question field** until the app hears speech.
+- **A figure nobody recorded.** A tile with nothing to say says so in a sentence.

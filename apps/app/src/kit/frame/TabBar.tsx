@@ -35,7 +35,7 @@ export function TabBar({ facts, opened, onOpen, scroller }: TabBarProps) {
               line={arabic ? 19 : 16}
               countTop={6}
               ring="inside"
-              lit
+              bar="tabs"
               style={() => ({ flex: 1, borderRadius: TAB_BAR.height / 2 - PAD, gap: arabic ? 0 : 2 })}
             />
           );

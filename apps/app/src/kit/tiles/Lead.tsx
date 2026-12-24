@@ -1,0 +1,155 @@
+import { View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
+import { FIGURE_GROWS } from '@almodeer/tokens';
+import { lateTicks } from '@almodeer/charts';
+import { personName } from '@almodeer/i18n';
+import { Face } from '../../drawings/marks';
+import { domProps } from '../../ui/web';
+import { useGround } from '../Ground';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
+import { Digits } from './Figure';
+import { useTileRoom } from './Tile';
+
+/** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
+export function LeadLine({ figure, words }: LeadLineProps) {
+  const { layout, scale } = useLook();
+  const room = useTileRoom();
+  const phone = layout === 'phone';
+  // Larger words than the line beside the figure can hold go under it.
+  const under = !!figure && room.width / Math.min(scale, FIGURE_GROWS * 1.2) < 270;
+  return (
+    <View
+      role="heading"
+      accessible
+      {...domProps({ 'aria-level': 2 })}
+      style={{ flexDirection: under ? 'column' : 'row', alignItems: under ? 'flex-start' : 'center', columnGap: phone ? 14 : 18, rowGap: 8 }}
+    >
+      {figure ? <Digits size="lead">{figure}</Digits> : null}
+      <Words as="lead" weight="500" balance style={{ flexShrink: 1, maxWidth: figure ? 290 * Math.max(1, scale) : 560 }}>
+        {words}
+      </Words>
+    </View>
+  );
+}
+
+const TICKS = { width: 140, height: 18 } as const;
+
+/**
+ * The one or two late things a lead tile is about: who has it, what it is, and how late, a tick for each day. On a phone
+ * the days stand after the person's name, and their number says what the ticks did.
+ */
+export function LateRows({ rows }: { rows: readonly LateRow[] }) {
+  const { layout, scale } = useLook();
+  const { width } = useTileRoom();
+  const wide = width / scale >= 480;
+  return (
+    <View role="list" style={{ marginTop: layout === 'phone' ? 8 : 14 }}>
+      {rows.map((row) => (
+        <View key={row.id} role="listitem">
+          <Late row={row} wide={wide} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Late({ row: { who, name, days, late, open }, wide }: { row: LateRow; wide: boolean }) {
+  const { layout, locale } = useLook();
+  const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
+  const inside = (
+    <>
+      <Face {...who} size="tile" />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Words weight="600" record tight>
+          {name}
+        </Words>
+        <Words as="note" tone="mute">
+          {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
+          {personName(locale, who.name)}
+          {wide ? null : locale === 'ar' ? '، ' : ', '}
+          {wide ? null : (
+            <Words weight="600" tone="lateInk" piece>
+              {late}
+            </Words>
+          )}
+        </Words>
+      </View>
+      {wide ? <DayTicks days={days} /> : null}
+      {wide ? (
+        <Words as="note" weight="600" tone="lateInk" align="end" piece style={{ minWidth: 100 }}>
+          {late}
+        </Words>
+      ) : null}
+    </>
+  );
+  return open ? (
+    <Target to={open} style={style}>
+      {inside}
+    </Target>
+  ) : (
+    <View style={style}>{inside}</View>
+  );
+}
+
+/** One tick for each late day, growing stronger to today. The words at its end say the number. */
+function DayTicks({ days }: { days: number }) {
+  const { c, rtl } = useLook();
+  const { ticks, tick, bar } = lateTicks(days, TICKS.width);
+  return (
+    <View aria-hidden style={{ width: TICKS.width, height: TICKS.height, flexShrink: 0, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+      <Svg width={TICKS.width} height={TICKS.height}>
+        {bar ? <Rect y={6} width={TICKS.width} height={6} rx={3} fill={c.late} /> : null}
+        {ticks.map(({ x, opacity }) => (
+          <Rect key={x} x={x} width={tick} height={TICKS.height} rx={tick / 2} fill={c.late} opacity={opacity} />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+/** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
+export function LeadFoot({ children, behind }: LeadFootProps) {
+  const { layout } = useLook();
+  const phone = layout === 'phone';
+  const acts = <View style={phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{children}</View>;
+  return (
+    <View style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+      {phone ? acts : null}
+      {behind ? <Behind {...behind} /> : null}
+      {phone ? null : acts}
+    </View>
+  );
+}
+
+const OVER = 5;
+
+function Behind({ people, more, words }: NonNullable<LeadFootProps['behind']>) {
+  const { c, letters } = useLook();
+  const ground = useGround();
+  // The line of the tile's own colour that keeps two faces apart where one stands over the other.
+  const apart = { borderRadius: 20, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View aria-hidden style={{ flexDirection: 'row' }}>
+        {people.map((who, i) => (
+          <View key={`${who.name}-${i}`} style={[apart, i ? { marginStart: -OVER } : null]}>
+            <Face {...who} size="close" />
+          </View>
+        ))}
+        {more ? (
+          <View style={[apart, people.length ? { marginStart: -OVER } : null, { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
+            <Words hidden as="small" weight="600" grows={1} style={{ color: c.onFaceUs, fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: 13, lineHeight: 16, writingDirection: 'ltr' }}>
+              {`+${more}`}
+            </Words>
+          </View>
+        ) : null}
+      </View>
+      <Words as="note" tone="mute" balance style={{ flex: 1 }}>
+        {words}
+      </Words>
+    </View>
+  );
+}
