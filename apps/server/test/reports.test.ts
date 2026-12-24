@@ -184,9 +184,27 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     const status = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'status')!;
     // No status is recorded on this branch's test database yet: code worked it out from the records, read-only.
     expect(status.lines[0]!.text).toBe('At risk, since 8 March 2027.');
-    expect(status.lines.map((x) => x.text)).toContain('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.');
+    expect(status.lines.map((x) => x.text)).toContain('Solution design accepted is past its date in the contract and is not done or accepted.');
     const budget = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'budget')!;
     expect(budget.lines[0]!.text).toBe('SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.');
+  });
+
+  it('gives each date of a milestone once: when it is due under Milestones, when it is expected under its own heading, and its name alone in the status', async () => {
+    const { id } = await create({ kind: 'steering_pack' });
+    const linesOf = async () => new Map((await get(id)).laid[0]!.blocks.map((b) => [b.key as string, b.lines.map((x) => x.text)]));
+    const both = await linesOf();
+    expect(both.get('status')).toContain('Solution design accepted is past its date in the contract and is not done or accepted.');
+    expect(both.get('milestones')![0]).toBe('Solution design accepted: due 7 March 2027 (Annex B, M2). Late.');
+    expect(both.get('milestones_expected')![0]).toBe('Solution design accepted: expected 4 April 2027 if the rest goes to plan.');
+    // One that Milestones doesn't reach keeps its due date beside the day it is expected.
+    expect(both.get('milestones_expected')!.at(-1)).toContain('(Annex B, M5)');
+    expect([...both.values()].flat().filter((x) => x.includes('Annex B, M2'))).toHaveLength(1);
+    // Without Milestones the dates stand where they are left.
+    const { version } = await get(id);
+    await l.api('layla').reports.setBlocks.mutate({ id, version, add: [], remove: ['milestones'] });
+    const left = await linesOf();
+    expect(left.get('status')).toContain('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.');
+    expect(left.get('milestones_expected')![0]).toBe('Solution design accepted: expected 4 April 2027 if the rest goes to plan. Due 7 March 2027 (Annex B, M2).');
   });
 
   it('carries the same figures for the client and for the team, worded for each', async () => {

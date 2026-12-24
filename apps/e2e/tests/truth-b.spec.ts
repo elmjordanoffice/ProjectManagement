@@ -203,7 +203,7 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
 
   // Deputy's covering letter goes into the draft first: it can't be approved while that is being written.
   await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Send without it' }).click();
+  await page.getByRole('button', { name: 'Go without it' }).click();
   await page.getByRole('button', { name: 'Approve the pack' }).click();
   await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
   await fromMore(page, 'Its links');

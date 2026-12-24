@@ -1,21 +1,48 @@
+import { useSyncExternalStore } from 'react';
+
 /** Stands in for the app's router in the sheet. Where a press led is on the page's root, for whoever tests it: `data-went`. */
 export const went = (href: unknown): void => {
   document.documentElement.dataset.went = String(href);
 };
 
-const router = { navigate: went, push: went, replace: went, back: () => went('back'), canGoBack: () => true, setParams: () => undefined };
+type Params = Record<string, string>;
+interface Place {
+  path: string;
+  params: Params;
+}
 
 /** The address a story's page stands at. */
-let place: { path: string; params: Record<string, string> } = { path: '/', params: {} };
-export const standAt = (path: string, params: Record<string, string> = {}): void => {
+let place: Place = { path: '/', params: {} };
+const watching = new Set<() => void>();
+export const standAt = (path: string, params: Params = {}): void => {
   place = { path, params };
 };
+const usePlace = (): Place =>
+  useSyncExternalStore(
+    (tell) => {
+      watching.add(tell);
+      return () => watching.delete(tell);
+    },
+    () => place,
+  );
+
+/** What a page writes in its own address holds, as in the app: a panel that is opened by it closes when another takes its place. */
+const setParams = (some: Record<string, unknown>): void => {
+  const params = Object.fromEntries(Object.entries({ ...place.params, ...some }).flatMap(([name, value]) => (value === undefined ? [] : [[name, String(value)]])));
+  place = { ...place, params };
+  for (const tell of watching) tell();
+};
+
+const router = { navigate: went, push: went, replace: went, back: () => went('back'), canGoBack: () => true, setParams };
 
 export const useRouter = () => router;
-export const usePathname = () => place.path;
-export const useLocalSearchParams = () => place.params;
-export const useGlobalSearchParams = () => place.params;
-export const useUnstableGlobalHref = () => (Object.keys(place.params).length ? `${place.path}?${new URLSearchParams(place.params)}` : place.path);
+export const usePathname = () => usePlace().path;
+export const useLocalSearchParams = () => usePlace().params;
+export const useGlobalSearchParams = () => usePlace().params;
+export const useUnstableGlobalHref = () => {
+  const { path, params } = usePlace();
+  return Object.keys(params).length ? `${path}?${new URLSearchParams(params)}` : path;
+};
 export const useFocusEffect = () => undefined;
 export function Redirect({ href }: { href: unknown }) {
   went(href);

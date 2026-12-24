@@ -174,6 +174,8 @@ const WRITES = new Set([
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
+  'take_back_delivery',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
@@ -269,6 +271,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_party_terms: one('select * from app.my_party_terms($1)', [project]),
     deleted_task: each('select * from app.deleted_task($1)', tasks),
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
+    // Whether an invitation sent to their own confirmed address was withdrawn, and of anybody else's only no (migration 0186).
+    invitation_withdrawn: one('select app.invitation_withdrawn($1) as r', [project]),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),
     // The next progress report's date, for the owner's "Still likely" (migration 0024): a date, nothing of the rules behind it.
     next_report_date: one('select app.next_report_date($1, $2) as r', [project, TODAY]),

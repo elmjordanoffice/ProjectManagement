@@ -39,7 +39,12 @@ afterAll(async () => p?.close());
 /** The delivery as the task's own sheet reads it. */
 const delivery = async () => (await p.api('layla').acceptance.forTask.query({ taskId })).delivery;
 afterEach(async () => {
-  const d = await delivery();
+  let d = await delivery();
+  // What the client asked for doesn't go with the delivery: an answer Layla wrote down is taken back first.
+  if (d?.actions.takeBack === 'answer') {
+    await p.api('layla').acceptance.takeBack.mutate({ id: d.id, version: d.version, what: 'answer' });
+    d = await delivery();
+  }
   if (d) await p.api('layla').acceptance.remove.mutate({ id: d.id, version: d.version });
 });
 

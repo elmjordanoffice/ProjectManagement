@@ -37,16 +37,28 @@ function joinTo(letter: string, value: string): string {
 }
 
 /**
+ * Whether a name comes apart in a sentence of the other language: words of its own language alone, with a number or a stop at either
+ * end, which would read as the sentence's. "Release 2" before «3 أيام» reads "3 Release 2 أيام".
+ */
+const comesApart = (sentence: string, value: string): boolean => {
+  const [own, other] = STRONG_RTL.test(sentence) ? [STRONG_RTL, STRONG_LTR] : [STRONG_LTR, STRONG_RTL];
+  return own.test(sentence) && value.includes(' ') && other.test(value) && !own.test(value) && !value.includes(FSI) && !(other.test(value[0]!) && other.test(value.at(-1)!));
+};
+
+/**
  * Fills a message's placeholders. A name quoted «…» in an Arabic sentence is also isolated, so an
  * English task name keeps its own direction and never pulls the sentence's punctuation to the wrong
- * end of the line (UX-49). «بـ{…}» and «لـ{…}» are joined to an Arabic word that comes in (`joinTo`).
+ * end of the line (UX-49), and so is one that would come apart there (`comesApart`). «بـ{…}» and
+ * «لـ{…}» are joined to an Arabic word that comes in (`joinTo`).
  */
 export function interpolate(template: string, params: Record<string, string | number> = {}): string {
+  const sentence = template.replace(/\{\w+\}/g, '');
+  const whole = (value: string) => (comesApart(sentence, value) ? `${FSI}${value}${PDI}` : value);
   return template.replace(/(^|[^\p{L}\p{M}])(و?[بل])\u0640\{(\w+)\}|(«)?\{(\w+)\}(»)?/gu, (match, before: string | undefined, letter: string | undefined, joined: string, open: string | undefined, key: string, close: string | undefined) => {
-    if (letter) return joined in params ? `${before}${joinTo(letter, String(params[joined]))}` : match;
+    if (letter) return joined in params ? `${before}${joinTo(letter, whole(String(params[joined])))}` : match;
     if (!(key in params)) return match;
     const value = String(params[key]);
-    if (!(open && close)) return `${open ?? ''}${value}${close ?? ''}`;
+    if (!(open && close)) return `${open ?? ''}${whole(value)}${close ?? ''}`;
     // A value already isolated (isolate below) is not marked twice.
     return value.startsWith(FSI) && value.endsWith(PDI) ? `«${value}»` : `«${FSI}${value}${PDI}»`;
   });

@@ -5,6 +5,7 @@ import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, foldTag, MAX
 import { documentsPageWords, interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, Choices, DayField, edge, Field, Lands, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
+import { dayOrNone } from '../lib/dates';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
 
@@ -17,6 +18,7 @@ export interface KeptFields {
   kind: ArchiveFileKind;
   lifecycle: SettableLifecycle;
   title: string;
+  /** As it was typed: `day` is what it says. */
   datedOn: string;
   description: string;
   tags: string[];
@@ -26,7 +28,12 @@ export interface KeptFields {
 
 export function useKeptFields(kind: ArchiveFileKind, known: Partial<KeptFields> = {}) {
   const [of, set] = useState<KeptFields>({ kind, lifecycle: defaultLifecycle(kind), title: '', datedOn: '', description: '', tags: [], roles: [], parties: [], ...known });
-  return { of, put: (some: Partial<KeptFields>) => set((was) => ({ ...was, ...some })) };
+  return {
+    of,
+    /** The day it is dated, as the server keeps it; undefined while what stands there is no day. */
+    day: dayOrNone(of.datedOn),
+    put: (some: Partial<KeptFields>) => set((was) => ({ ...was, ...some })),
+  };
 }
 export type KeptForm = ReturnType<typeof useKeptFields>;
 

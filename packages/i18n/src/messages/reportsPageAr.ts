@@ -14,7 +14,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     noneForYou: 'لا تقرير موجَّهًا إليك بعد',
   },
   line: 'التقارير. لا يخرج أي منها قبل أن يعتمده مدير المشروع.',
-  lineReader: 'التقارير. يظهر التقرير هنا بعد إرساله إليك.',
+  lineReader: 'التقارير. يظهر التقرير هنا بعد تسليمه إليك.',
   lead: {
     late: { zero: 'يوم من التأخر', one: 'يوم من التأخر', two: 'يومان من التأخر', few: 'أيام من التأخر', many: 'يومًا من التأخر', other: 'يوم من التأخر' },
     wasDue: 'كان مستحقًا في {date}.',
@@ -26,7 +26,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     firstNote: 'يُكتب من الخطة كما هي اليوم، ولا يقرؤه أحد قبلك.',
     approved: 'اعتُمد في {date}، ولم يصل إلى أحد بعد.',
     approvedToday: 'اعتُمد اليوم، ولم يصل إلى أحد بعد.',
-    byLink: 'فُتح رابطه، ولم يُسجَّل مُرسَلًا بعد.',
+    byLink: 'فُتح رابطه، ولم يُسجَّل مُسلَّمًا بعد.',
     waitsFor: 'بانتظار اعتماده من {name}.',
     waits: 'بانتظار اعتماده من مدير المشروع.',
   },
@@ -82,8 +82,8 @@ export const reportsPageAr: typeof reportsPageEn = {
     all: 'عرضها كلها',
     to: 'إلى {names}',
     on: 'سُلِّم في {date}',
-    by: 'سُجّل مُرسَلًا: {name}',
-    byLink: 'فُتح برابطه، ولم يُسجَّل مُرسَلًا',
+    by: 'سُجّل مُسلَّمًا: {name}',
+    byLink: 'فُتح برابطه، ولم يُسجَّل مُسلَّمًا',
   },
   others: {
     name: 'مستندات أخرى أُرسلت',
@@ -101,7 +101,7 @@ export const reportsPageAr: typeof reportsPageEn = {
   },
   reader: {
     earlier: 'ما سبقه',
-    empty: 'تظهر هنا تقارير المشروع بعد إرسالها إليك.',
+    empty: 'تظهر هنا تقارير المشروع بعد تسليمها إليك.',
   },
   groups: { out: 'ما سُلِّم، وما يأتي', time: 'عند اتساع الوقت' },
   foot: { communication: 'خطة التواصل', documents: 'المستندات', health: 'صحة المشروع' },

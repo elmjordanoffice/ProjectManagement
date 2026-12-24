@@ -76,7 +76,7 @@ const review: ForTask['rules'][number] = {
 };
 const term: ForTask['paymentTerms'][number] = { fact: { id: 'term', label: '20% of the fee' } as ForTask['paymentTerms'][number]['fact'], clause: '8.2', quotes: [quote('8.2', 16, 'The Client pays twenty percent of the fee on acceptance of the solution design.', 'twenty percent of the fee on acceptance of the solution design')] };
 const owed: ForTask = { today: TODAY, task: { id: ACCEPTED, name: 'Solution design accepted', partyId: 'client', partyName: 'Qamar Health Cluster' }, rules: [review], presetRuleId: 'review', paymentTerms: [term], delivery: null, isProjectManager: true };
-const NONE_YET: Delivery['actions'] = { share: false, record: false, deliverAgain: false, countAsAccepted: false, remove: false };
+const NONE_YET: Delivery['actions'] = { share: false, record: false, deliverAgain: false, countAsAccepted: false, takeBack: null, remove: false };
 const delivery = (over: Partial<Delivery>): ForTask => ({
   ...owed,
   delivery: {
