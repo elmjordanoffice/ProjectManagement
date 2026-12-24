@@ -5,14 +5,18 @@
 import { useMutation } from '@tanstack/react-query';
 import { formatDate, interpolate, isolateName, personName, reportPaperWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { Act, NotSaved, Paper, useLook, Words } from '../../kit';
+import { useLook } from '../../kit/look';
+import { Paper } from '../../kit/Paper';
+import { Act } from '../../kit/parts/Buttons';
+import { NotSaved } from '../../kit/parts/States';
+import { Words } from '../../kit/Words';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPCClient } from '../../lib/trpc';
 import { Gone, OtherLanguage } from '../../links/Gone';
 import { useOpenOnce } from '../../links/useOpenOnce';
 import { Launch } from '../../shell/Launch';
-import { useDocumentTitle } from '../../ui';
+import { useDocumentTitle } from '../../ui/web';
 import { sheetOfLink } from './parts';
 import { ReportSheet, toOf } from './ReportSheet';
 

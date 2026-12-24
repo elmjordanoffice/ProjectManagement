@@ -1,6 +1,9 @@
 import { View } from 'react-native';
 import { interpolate, isolateName, reportPaperWords, wholeName, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Ground, Go, useLook, Words } from '../kit';
+import { Ground } from '../kit/Ground';
+import { useLook } from '../kit/look';
+import { Act, Acts, Go } from '../kit/parts/Buttons';
+import { Words } from '../kit/Words';
 import { domProps } from '../ui/web';
 import { useTheme } from '../theme/ThemeProvider';
 
