@@ -9,8 +9,8 @@ import { Field } from './Fields';
  * A day typed as text and read by code: "2027-03-24", "24/3/2027" or "24 March 2027", with either script's digits. While
  * it is typed the help under it says which day was read, or gives an example, so nobody learns the format from an error;
  * then the field itself holds the day in words. What isn't one calendar day says so once the person has left the field.
- * The day that was read stays under it after that: were its line taken away as they left, what they press next would move
- * from under the press, and nothing would happen.
+ * The day that was read stays under it after that: were its line taken away as they left, everything below would move up
+ * as it is pressed, and a list opened there would stand a line away from its field.
  */
 export function DayField({ label, beside, value, onChange, help, error }: DayFieldProps) {
   const { locale, m } = useLook();
