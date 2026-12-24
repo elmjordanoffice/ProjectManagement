@@ -232,7 +232,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const refresh = useArchiveRefresh();
   const form = useKeptFields(detailsOf(f).kind);
   const [file, setFile] = useState<PickedFile | null>(null);
-  const [refused, setRefused] = useState<{ words: string; needsWords: boolean } | null>(null);
+  const [refused, setRefused] = useState<{ words: string; needsWords: boolean; again: boolean } | null>(null);
   const picture = !!file && /\.(png|jpe?g|heic)$/i.test(file.name);
   const needsWords = picture || !!refused?.needsWords;
   const said = form.of.description.trim();
@@ -245,9 +245,11 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
   const send = useMutation({
     mutationFn: async () => {
+      // Pressed again after an upload that was cut off: what was said of that one is over.
+      setRefused((was) => (was?.again ? null : was));
       const r = await uploadArchiveFile(f.projectId, file!, { lifecycle: form.of.lifecycle, tags: [], roles: [], parties: [], description: said, supersedes: f.id });
       if (r.ok) return r.id;
-      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed' });
+      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
       // The page behind it then shows the newer version, and the way to it.
       if (r.error === 'already_replaced') await refresh();
       return null;
@@ -272,7 +274,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         <>
           {send.error ? <NotSaved error={send.error} /> : null}
           <Acts>
-            <Go waiting={send.isPending} notYet={!file ? page.add.first : refused && !refused.needsWords ? refused.words : needsWords && !said ? page.add.linesFirst : null} onPress={() => send.mutate()}>
+            <Go waiting={send.isPending} notYet={!file ? page.add.first : refused && !refused.needsWords && !refused.again ? refused.words : needsWords && !said ? page.add.linesFirst : null} onPress={() => send.mutate()}>
               {w.go}
             </Go>
           </Acts>

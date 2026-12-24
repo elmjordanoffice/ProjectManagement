@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, expectPage, heading, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, expectPage, heading, openSpace, presetLook, said, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { qamarLabId } from './qamar-lab';
@@ -22,6 +22,8 @@ import { moveDay } from './wadi-ghaim';
  * - H6: Hana tags the hosting letter, filters by the tag, and keeps "Results screen.png" in the archive.
  * - H7: Yousef finds the user guide by "released" in the project's search and in the search across
  *   every project, "All my projects", under QLR.
+ * - H8: an upload that was cut off is tried again where it stands, and one that is done after Hana has left
+ *   the page leaves her where she is, and says so.
  *
  * They run in order, each building on the one before; archived.spec.ts follows on the same database.
  */
@@ -290,4 +292,37 @@ test('H7: Yousef finds the user guide by a word inside it, in the project and ac
   const guide = everywhere.hits.filter((h) => h.project?.id === QLR && JSON.stringify(h.hit).includes('User guide'));
   expect(guide.length).toBeGreaterThan(0);
   expect(guide.every((h) => h.project?.archived === false)).toBe(true);
+});
+
+test('H8: a version whose upload was cut off is added with a second press, and one that arrives after Hana has gone to Today leaves her there and says so', async ({ browser }) => {
+  const page = await open(browser, 'hana', '/plan/documents');
+  await file(page, /^Hosting approval letter/).first().click();
+  await expectPage(page, 'Hosting approval letter');
+  // The upload is answered here, so the project's files stay as the journeys before left them.
+  let cutOff = true;
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await page.route('**/api/projects/*/archive', async (route) => {
+    if (cutOff) return route.abort('connectionreset');
+    await arrived;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '01a5f8c2-0000-7000-8000-00000000c0de' }) });
+  });
+  await page.getByRole('button', { name: 'Add a new version' }).click();
+  const sheet = page.getByRole('dialog', { name: 'A new version' });
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: /^Choose the file/ }).click();
+  await (await chooser).setFiles(`${FIXTURES}qlr-hosting-approval.pdf`);
+  const add = sheet.getByRole('button', { name: 'Add this version' });
+  await add.click();
+  await expect(sheet.getByRole('alert')).toHaveText('The file wasn’t added. Try again.');
+  await expect(add).toBeEnabled();
+  cutOff = false;
+  await add.click();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  // It is still on its way, and Hana doesn't wait for it.
+  await openSpace(page, 'Today');
+  await expect(page).toHaveURL(/\/today(\?|$)/);
+  arrive();
+  await expect(said(page, 'The new version is here')).toBeVisible();
+  await expect(page).toHaveURL(/\/today(\?|$)/);
 });
