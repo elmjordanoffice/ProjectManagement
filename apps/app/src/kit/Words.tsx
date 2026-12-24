@@ -69,7 +69,7 @@ const TIGHT: Record<'row' | 'panel', Record<Locale, number>> = { row: { en: 22, 
 /** The arm of a kaf reaches past the edge its line starts on, so a heading that begins with one starts that much further in. */
 const KAF = 0.14;
 
-const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replaceAll('-', '-\u2060');
+const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replace(/-(?!\u2060)/g, '-\u2060');
 
 /** The letters a name of a person's own is set in: those of its language, whichever the page is in. */
 export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (textDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');

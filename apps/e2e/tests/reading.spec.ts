@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
+import { DEMO, USERS, drawn, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -34,7 +34,7 @@ test('before anybody has read the contract, its page answers with the dates it w
   await page.goto('/plan/contract');
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
   await expect(page.getByText(/^The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
-  const goLive = page.getByRole('listitem').filter({ hasText: /Go-live shall take place no later than 31\sAugust\s2027/ });
+  const goLive = page.getByRole('listitem').filter({ hasText: /Go-\u2060?live shall take place no later than 31\sAugust\s2027/ });
   await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -102,7 +102,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   const change = page.getByRole('dialog', { name: 'Change the fact' });
   await change.getByLabel('Date', { exact: true }).fill('2027-06-31');
   await change.getByRole('button', { name: 'Save' }).click();
-  await expect(change.getByText('Enter a real date as year-month-day, for example 2027-06-15.')).toBeVisible();
+  await expect(change.getByText(drawn('Enter a real date as year-month-day, for example 2027-06-15.'))).toBeVisible();
   await change.getByLabel('Date', { exact: true }).fill('2027-06-15');
   await change.getByRole('button', { name: 'Save' }).click();
   await expect(change).toBeHidden();

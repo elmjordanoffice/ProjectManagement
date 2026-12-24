@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 /** A name as it is read aloud: without the marks that keep its words together or apart. */
 export const bare = (words: string) =>
   words
-    .replace(/[\u2066-\u2069]/g, '')
+    .replace(/[\u2060\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 const called = (el: HTMLElement) => {
@@ -41,7 +41,7 @@ export function usePressed(press: readonly RegExp[]) {
     const tick = setInterval(() => {
       const next = press[at];
       if (!next) return clearInterval(tick);
-      const found = Array.from(document.querySelectorAll<HTMLElement>('button, main a, [role="menuitem"]')).find((x) => next.test(x.getAttribute('aria-label') ?? '') || next.test(x.textContent ?? ''));
+      const found = Array.from(document.querySelectorAll<HTMLElement>('button, main a, [role="menuitem"]')).find((x) => next.test(bare(x.getAttribute('aria-label') ?? '')) || next.test(bare(x.textContent ?? '')));
       if (!found) return;
       found.click();
       at += 1;
