@@ -86,38 +86,8 @@ export const notHeardEn = {
   partiesQuiet: 'Parties gone quiet',
 };
 
+/** What a private review's records are called, in the words Deputy reads them in for "Suggest a habit". The page's own words are in `reviewEn`. */
 export const privateReviewEn = {
-  title: 'Your private review',
-  listTitle: 'Your private reviews',
-  listSentence: plural({ one: 'Only you can read this review.', other: 'Only you can read these {count} reviews.' }),
-  listEmpty: 'A review is prepared for you when a milestone is done, or its date passes with it not done.',
-  listDone: 'Done on {date}',
-  listPassed: 'Not done by its date, {date}',
-  sentenceDone: 'Since {last}, {milestone} was done on {date}.',
-  sentencePassed: 'Since {last}, {milestone} was due on {date} and is not done.',
-  /** A review is kept as it was prepared: once the milestone is done, or its project is no longer seen, it says only what was so on the day. */
-  sentencePassedThen: 'Since {last}, {milestone} was due on {date} and was not done by then.',
-  sentenceClosing: 'Since {last}, the project came to its close on {date}.',
-  projectStart: 'the project’s start',
-  onlyYou: 'Only you can see this review. No one else reads it, whatever their role, and it cannot be exported, printed or shared.',
-  sections: {
-    early: 'Caught early',
-    late: 'Caught late',
-    decisions: 'How your decisions turned out',
-    habit: 'One habit to work on',
-    ownWords: 'Your own words',
-    /** The section that opens a review when a habit was chosen last time, named short for the phone's pager. */
-    lastTime: 'Last time',
-  },
-  hints: {
-    early: 'Where the first sign came at least 10 working days before the date or the event.',
-    late: 'Where the first sign came fewer than 10 working days before, or none came.',
-  },
-  none: {
-    early: 'Nothing gave 10 working days’ warning this time.',
-    late: 'Nothing was caught late this time.',
-    decisions: 'You took no decision in this period.',
-  },
   facts: {
     risk_before: 'A risk raised on {sign}, before it happened on {event}.',
     risk_before_issue: 'A risk raised on {sign}, before the issue on {event}.',
@@ -146,8 +116,6 @@ export const privateReviewEn = {
   outcomeUnnamed: 'How it turned out was recorded on {date}.',
   noOutcome: 'No outcome recorded yet.',
   lookBack: 'Look back on {date}.',
-  lookBackPassed: 'The look-back date was {date}; no outcome is recorded.',
-  recordOutcome: 'Record how it turned out',
   habits: {
     raise_duty_as_risk: 'Raise a client’s duty as a risk on the day it is made.',
     ask_before_review_ends: 'Ask for word a week before a review period ends.',
@@ -156,48 +124,11 @@ export const privateReviewEn = {
     decide_slips_early: 'Decide a slip at least two weeks before its date.',
     record_outcomes: 'Record each decision’s outcome at its look-back date.',
   },
-  habitIntro: 'Drawn from what this review holds, below. Choosing is optional.',
-  /** The habits' list, named for a screen reader as for the eye. */
-  habitChoose: 'Choose one, or write your own',
-  /** Beside each habit offered: the records it is drawn from. */
-  habitFrom: 'From: {records}',
-  habitNoneOffered: 'Nothing in this review calls for one of the usual habits. You can write one of your own, if you like.',
-  habitOwn: 'In your own words',
-  habitOwnHint: 'At most 200 characters.',
-  lastTime: 'Last time you chose: {habit}',
-  lastTimeBearing: 'Since then, these bear on it:',
-  lastTimeNothing: 'Nothing since then bears on it.',
-  ownWordsHint: 'For you alone. Deputy never reads them. At most 4,000 characters.',
-  save: 'Save',
-  saved: 'Saved',
-  delete: 'Delete this review',
-  deleteConfirm: 'Delete your private review of {milestone}? It cannot be brought back.',
-  deleted: 'Your review is deleted.',
-  closing: 'The project’s close',
-  archivedNote: 'The project is archived. Your review stays yours to read or delete.',
-  loadError: 'Your private review couldn’t load.',
-  listLoadError: 'Your private reviews couldn’t load.',
-  milestoneSheet: 'Your private review',
-  /** "Suggest a habit" (section 9.3): offered with Deputy on, when the review has something caught late or a decision. */
+  /** What is said where Deputy's suggestion isn't to be had, or was written by hand (section 9.3). */
   suggest: {
-    button: 'Suggest a habit',
-    intro: 'Deputy can suggest one habit from this review’s facts. It reads only those facts, never your own words.',
-    working: 'Deputy is reading this review’s facts…',
     failed: 'Deputy couldn’t suggest a habit this time. Try again in a moment.',
-    retry: 'Try again',
     dropped: 'Deputy’s suggestion held a date, a figure or a name the review’s facts don’t, so it isn’t shown. Ask again, or choose or write a habit yourself.',
-    again: 'Ask for another',
-    title: 'Deputy suggests',
-    from: 'From this review: {facts}',
     handWritten: 'A demo suggestion, written by hand until Deputy is connected.',
-    option: 'Suggested by Deputy',
     notAsked: 'Deputy couldn’t be asked just now. Try again in a moment.',
-  },
-  /** On a phone, one section per screen. */
-  pager: {
-    label: 'The review’s sections',
-    position: 'Section {n} of {total}',
-    next: 'Next: {section}',
-    back: 'Back: {section}',
   },
 };

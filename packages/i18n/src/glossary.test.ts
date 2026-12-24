@@ -66,8 +66,6 @@ const RULES: Rule[] = [
   { idea: 'past its date', use: 'فات موعده', rejects: /(?:^|\s)تجاوز[تا]?\s[^.،:]*موعد/ },
   // The review card names who owes an obligation "الملتزم به"; a bare "على:" said the same thing another way.
   { idea: 'owed by', use: 'الملتزم به', rejects: /^على: / },
-  // The private review's own words are «تدوينك الخاص»: «ملاحظات» is the second opinion's points (docs/foresight.md section 16.2).
-  { idea: 'the private review’s own words', use: 'تدوينك الخاص', rejects: /ملاحظات/, allowed: (key) => !key.startsWith('privateReview.') },
   { idea: 'our side of the contract', use: 'مزوّد الخدمة', rejects: /المورّد|المورد/, allowed: (key) => !key.startsWith('itemValues.owedBy.') },
   { idea: 'a plan, beside the Documents page', use: 'خطة، المستندات', rejects: /وثائق|وثيقة/ },
   // The portfolio counts and never rates: «تقييم» reads as a rating (docs/closure-and-portfolio.md section 14.2).
@@ -97,12 +95,11 @@ const RULES: Rule[] = [
   // All my projects has one name, the one search already uses for the same projects (docs/one-today.md section 13.2).
   { idea: 'All my projects', use: 'كل مشاريعي', rejects: /(?:جميع|كافة) مشاريعي/ },
   // One word for each fact about a date (docs/architecture.md section 3.19). «متأخر» is kept for behind the plan's pace,
-  // «متأخرة عن وتيرتها», for later than the baseline, and for what the private review caught late: other ideas.
+  // «متأخرة عن وتيرتها», and for later than the baseline: other ideas.
   {
     idea: 'late',
     use: 'فات موعده',
     rejects: /متأخّ?ر(?!(?:ة|ان|تان)? (?:[^.،؛]* )?عن (?:وتير|خط الأساس))/,
-    allowed: (key) => key === 'privateReview.sections.late' || key === 'privateReview.none.late',
   },
   { idea: 'due date', use: 'موعد الاستحقاق', rejects: /تاريخ (?:ال)?استحقاق/ },
   { idea: 'due line', use: 'الاستحقاق {date}', rejects: /موعد استحقاق «\{name\}» \{/ },
@@ -243,7 +240,6 @@ describe('the Arabic glossary', () => {
       ['agile.sprint.name', 'سبرنت {number}'],
       ['agile.kinds.epic', 'ملحمة'],
       ['agile.burndown.title.running', 'المتبقي 9 نقاط، وأمام الدورة يوما عمل.'],
-      ['privateReview.sections.ownWords', 'ملاحظاتك'],
       ['portfolio.project.question', 'تقييم المشروع'],
       ['closure.package.action', 'تنزيل الحقيبة'],
       // The words Phase 5's screen review found (20 December 2026).

@@ -31,6 +31,7 @@ export * from './foresightWords';
 export * from './whatIfWords';
 export * from './rehearsalWords';
 export * from './reviewWords';
+export * from './reviewPageWords';
 export * from './portfolioWords';
 export * from './benefitWords';
 export * from './closureWords';

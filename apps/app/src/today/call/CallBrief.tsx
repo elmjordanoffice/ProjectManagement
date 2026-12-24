@@ -31,18 +31,17 @@ export function useToToday(): Way {
  * days late. What the client may raise is behind the locked row, and isn't asked for until that is opened.
  */
 export function CallBrief() {
+  const { locale } = useLook();
   const { project, projectRole } = useSession();
-  if (!project || !isManagerRole(projectRole)) return <NotYours />;
+  if (!project || !isManagerRole(projectRole)) return <NotYours name={dayWords(locale, '').questions.call} />;
   return <ForManagers key={project.id} project={project} />;
 }
 
 /** The same words to whoever it isn't for, as for a page that isn't there. */
-export function NotYours() {
-  const { locale } = useLook();
+export function NotYours({ name }: { name: string }) {
   const back = useToToday();
-  const { call } = dayWords(locale, '').questions;
-  useInFrame({ name: call, back: { words: back.words, href: back.href! } });
-  return <Brief name={call} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  useInFrame({ name, back: { words: back.words, href: back.href! } });
+  return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
 }
 
 function ForManagers({ project }: { project: ProjectSummary }) {

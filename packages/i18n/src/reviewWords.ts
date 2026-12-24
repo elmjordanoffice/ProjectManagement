@@ -1,8 +1,8 @@
 /**
  * The private milestone review's words (docs/foresight.md section 9), composed from the facts
  * packages/domain keeps; nothing here computes a figure. Each fact reads as a record's sign and its
- * dates, never whose. The same words show on the review and are what Deputy reads for "Suggest a
- * habit" (section 13.2), so every date it repeats can be checked against them.
+ * dates, never whose. They are what Deputy reads for "Suggest a habit" (section 13.2), so every date it
+ * repeats can be checked against them; the page draws the same facts (`reviewPageWords`).
  */
 import { formatDate, interpolate, type Locale } from './format';
 import { ar } from './messages/ar';
@@ -67,8 +67,8 @@ export function reviewOutcomeLine(locale: Locale, d: Pick<ReviewDecisionForWords
 
 /**
  * A decision of the period, as Deputy reads it: when it was taken, how it turned out or that nothing is
- * recorded yet, and its look-back date. The words stay as the recorded evaluation read them; the page reads
- * `reviewDecisionShown`, which knows what day it is.
+ * recorded yet, and its look-back date. The words stay as the recorded evaluation read them; the page's own
+ * line (`reviewPageWords`) knows what day it is.
  */
 export function reviewDecisionLine(locale: Locale, d: ReviewDecisionForWords): string {
   const w = words(locale);
@@ -79,19 +79,6 @@ export function reviewDecisionLine(locale: Locale, d: ReviewDecisionForWords): s
   ]
     .filter(Boolean)
     .join(' ');
-}
-
-/** A decision of the period on the review's page: once its look-back date has come, it says so and that nothing is recorded, never to look ahead to it. */
-export function reviewDecisionShown(locale: Locale, d: ReviewDecisionForWords, today: string): string {
-  if (d.outcomeOn || !d.lookBackOn || d.lookBackOn > today) return reviewDecisionLine(locale, d);
-  const w = words(locale);
-  return `${interpolate(w.decision, { date: long(locale, d.decidedOn) })} ${interpolate(w.lookBackPassed, { date: long(locale, d.lookBackOn) })}`;
-}
-
-/** The answer-first sentence of a review prepared because a milestone's date passed with it not done. `stillOpen`: it is not done today either. */
-export function reviewPassedSentence(locale: Locale, r: { last: string; milestone: string; on: string; stillOpen: boolean }): string {
-  const w = words(locale);
-  return interpolate(r.stillOpen ? w.sentencePassed : w.sentencePassedThen, { last: r.last, milestone: r.milestone, date: long(locale, r.on) });
 }
 
 /**

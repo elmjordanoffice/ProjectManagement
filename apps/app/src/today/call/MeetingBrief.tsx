@@ -31,7 +31,7 @@ export function MeetingBrief({ id }: { id: string }) {
   const manager = isManagerRole(projectRole);
   const brief = useMeeting(id, manager);
   const back = useToToday();
-  if (!manager) return <NotYours />;
+  if (!manager) return <NotYours name={callDayWords(locale, '').meeting.name} />;
   if (brief.data) return <TheMeeting brief={brief.data} />;
   return <NoMeeting name={callDayWords(locale, '').meeting.name} back={back} read={brief} />;
 }

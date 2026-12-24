@@ -854,8 +854,15 @@ export const headlines = {
       ({ n }) => ['This milestone', `came ${inLine(n, 'day', 'days')} late`],
       ({ n }) => ['جاء المَعلَم', `متأخرًا ${counted(n, DAY_LONG)}`],
     ),
-    /** Reached by its date. */
+    /** Reached on its date. */
     met: fixed(['This milestone', 'was met on its date'], ['أُنجز المَعلَم', 'في موعده']),
+    /** Reached before its date. */
+    early: form<{ n: number }>(
+      ({ n }) => ['This milestone', `came ${inLine(n, 'day', 'days')} early`],
+      ({ n }) => ['جاء المَعلَم', `مبكرًا ${counted(n, DAY_LONG)}`],
+    ),
+    /** Reached, where the date it had isn't known. */
+    reached: fixed(['This milestone', 'was reached'], ['أُنجز', 'هذا المَعلَم']),
     /** No milestone has come yet. */
     none: fixed(['Your first review', 'is still to come'], ['مراجعتك الأولى', 'لم يحن موعدها']),
   },
