@@ -228,6 +228,8 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     return () => window.removeEventListener('keydown', press, true);
   }, [open, shut]);
 
+  /** The fact a panel is open on, as it stands. */
+  const factNow = (fact: Fact) => read.facts?.find((f) => f.id === fact.id) ?? fact;
   const checks = (p: Passage) => (beside.get(p.id)?.facts ?? []).some((f) => isOpen(f.fact));
   const settles = (p: Passage) => pointsHere({ beside: beside.get(p.id) ?? NOTHING_READ, answered }, p.id).some((x) => !x.settled);
   /** The next clause that waits, after the one that is open. */
@@ -439,8 +441,8 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
           );
         })}
       </Paper>
-      {sheet?.is === 'change' ? <ChangeFact fact={sheet.fact} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
-      {sheet?.is === 'leave' ? <LeaveOut fact={sheet.fact} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
+      {sheet?.is === 'change' ? <ChangeFact fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
+      {sheet?.is === 'leave' ? <LeaveOut fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
     </ClauseSources>
   );
 

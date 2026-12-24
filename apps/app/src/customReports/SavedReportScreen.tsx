@@ -69,9 +69,11 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
   const { project } = useSession();
   const refresh = useRefreshSaved();
   const tell = useTell();
-  const [name, setName] = useState(of.name);
+  const form = useWrittenOver(of.version, { name: of.name }, { name: { label: s.name, said: of.name } });
+  const { name } = form.draft;
   const rename = useMutation({
-    mutationFn: () => client.customReports.rename.mutate({ projectId: project!.id, id: of.id, name: name.trim(), version: of.version }),
+    mutationFn: () => client.customReports.rename.mutate({ projectId: project!.id, id: of.id, name: name.trim(), version: form.version }),
+    onError: (error) => (form.failed(error), void refresh()),
     onSuccess: async () => {
       await refresh();
       tell(c.renamed);
@@ -92,11 +94,12 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
               {c.rename}
             </Go>
           </Acts>
-          {rename.error ? <NotSaved error={rename.error} /> : null}
+          {rename.error ? <NotSaved error={rename.error} why={form.why} /> : null}
         </>
       }
     >
-      <Field focused label={s.name} value={name} onChange={(text) => setName(text.slice(0, 200))} onSubmit={() => name.trim() && rename.mutate()} />
+      <Field focused label={s.name} help={form.help('name')} value={name} onChange={(text) => form.set({ name: text.slice(0, 200) })} onSubmit={() => name.trim() && rename.mutate()} />
+      {form.under('name', true)}
     </Panel>
   );
 }

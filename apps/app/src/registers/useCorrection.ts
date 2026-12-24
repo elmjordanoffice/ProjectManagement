@@ -21,6 +21,17 @@ export function useKeptCorrection<D extends object>(place: string, version: numb
   return { ...useHeld<D>([held, change], version, now), done: () => change(() => began) };
 }
 
+/** What a person judges by, in a panel that takes one decision: the record as it was when the panel opened, until they are told that it has changed. */
+export function useTold<T extends { version: number }>(now: T) {
+  const [of, setOf] = useState(now);
+  const [waits, setWaits] = useState(false);
+  if (waits && now.version > of.version) {
+    setOf(now);
+    setWaits(false);
+  }
+  return { of, refused: () => setWaits(true) };
+}
+
 function useHeld<D extends object>([held, change]: readonly [Held<D>, (to: (was: Held<D>) => Held<D>) => void], version: number, now: D) {
   const [news, setNews] = useState<News<keyof D> | 'to come' | null>(null);
   if (news === 'to come' && version > held.told.version) {
