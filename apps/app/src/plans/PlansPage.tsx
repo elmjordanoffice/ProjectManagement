@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isRegisterPlan, PLAN_REGISTER } from '@almodeer/domain';
 import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planPageWords, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
+import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
@@ -135,6 +135,7 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
   const { layout, locale } = useLook();
   const w = plansPageWords(locale).go;
   const { ask, why } = usePlanWork();
+  const tell = useTell();
   const { next, missing } = data;
   const wide = layout === 'phone';
   const busy = data.plans.some((p) => p.action.key === 'drafting');
@@ -160,7 +161,7 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
       case 'ask':
       case 'askAgain':
         return (
-          <Go wide={wide} waiting={ask.isPending} onPress={() => next.of.current && ask.mutate(next.of.current.id)}>
+          <Go wide={wide} waiting={ask.isPending} onPress={() => next.of.current && ask.mutate(next.of.current.id, { onSuccess: () => tell(planPageWords(locale).told[data.deputy ? 'asked' : 'checked']) })}>
             {next.action.key === 'askAgain' ? w.askAgain : data.deputy ? w.ask : w.askAlone}
           </Go>
         );

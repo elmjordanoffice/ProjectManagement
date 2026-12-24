@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { isolateName, pluralise, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Go, Panel, Rows, Second, useLook, Words } from '../../kit';
+import { Act, Acts, Go, Panel, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import type { Check } from '../data';
 import { Refused } from '../Refused';
@@ -11,9 +11,12 @@ export function DraftsPanel({ drafts, acts, onClose, onDone }: { drafts: readonl
   const { locale } = useLook();
   const w = scopePageWords(locale).drafts;
   const { busy, error, save } = useSaving();
+  const tell = useTell();
   const confirmed = (some: readonly Check[]) => async () => {
     await acts.confirmDrafts(some);
-    if (some.length === drafts.length) onDone(pluralise(locale, w.confirmed, some.length));
+    const said = pluralise(locale, w.confirmed, some.length);
+    if (some.length === drafts.length) onDone(said);
+    else tell(said);
   };
   return (
     <Panel
@@ -41,7 +44,7 @@ export function DraftsPanel({ drafts, acts, onClose, onDone }: { drafts: readonl
                 <Second waiting={busy} onPress={() => save(confirmed([draft]))}>
                   {pluralise(locale, w.all, 1)}
                 </Second>
-                <Act waiting={busy} onPress={() => save(() => acts.setAsideDraft(draft))}>
+                <Act waiting={busy} onPress={() => save(async () => (await acts.setAsideDraft(draft), tell(w.asideDone)))}>
                   {w.setAside}
                 </Act>
               </Acts>
@@ -52,7 +55,7 @@ export function DraftsPanel({ drafts, acts, onClose, onDone }: { drafts: readonl
                 onPress={() =>
                   save(async () => {
                     await acts.setAsideDraft(draft);
-                    onClose();
+                    onDone(w.asideDone);
                   })
                 }
               >

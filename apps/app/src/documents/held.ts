@@ -23,8 +23,8 @@ export interface Held {
   /** What a paper that is only numbered is for: the sum a payment request asks for, and the milestone it is due by. */
   about: string | null;
   state: FileState;
-  /** It was approved and hasn't gone yet. */
-  toSend: boolean;
+  /** It was approved and hasn't gone yet: how that is said of it. */
+  toGo: 'toSend' | 'toGive' | null;
   /** The day its state names. */
   on: string;
   /** Where it opens; null for a task's file, which its task or `KeepTaskFile` opens. */
@@ -48,6 +48,9 @@ const SHELF_OF: Record<string, Shelf> = {
 /** The order of the shelves; a tablet has less room beside Payments, so Delivery comes before our plans there. */
 export const SHELVES: Record<'wide' | 'narrow', readonly Shelf[]> = { wide: ['agreed', 'paid', 'plans', 'out', 'other'], narrow: ['agreed', 'paid', 'out', 'plans', 'other'] };
 const STAGES = ['initiating', 'planning', 'executing', 'closing'] as const;
+
+/** What its own page has a person give to its readers. Anything else that goes out is sent. */
+const GIVEN = new Set(['report', 'closure_pack']);
 
 const bare = (sentence: string) => sentence.replace(/[.\s]+$/, '');
 
@@ -85,14 +88,15 @@ const isPicture = (i: ArchiveItem) => !!i.contentType?.startsWith('image/') || /
 
 export function heldOf(locale: Locale, m: Messages, i: ArchiveItem, cover?: FirstWords): Held {
   const what: What = i.type === 'plan' ? 'plan' : i.type === 'task_file' || i.type === 'conversation_file' ? 'task_file' : ((i.subKind ?? 'other') as What);
+  const given = i.type === 'outgoing' && GIVEN.has(i.subKind ?? '');
   return {
     id: i.id,
     shelf: i.type === 'source' ? 'agreed' : i.type === 'plan' ? 'plans' : i.type === 'task_file' || i.type === 'conversation_file' ? 'other' : (SHELF_OF[i.subKind ?? ''] ?? 'other'),
     what: documentsPageWords(locale).what[what],
     ...nameOf(locale, m, i, cover),
     about: i.type === 'outgoing' && i.subKind === 'payment_request' ? [cover?.sum && sumWords(locale, cover.sum.minor, cover.sum.digits, cover.sum.currency), isolate(i.title)].filter(Boolean).join(' · ') : null,
-    state: i.lifecycle,
-    toSend: i.type === 'outgoing' && i.lifecycle === 'approved',
+    state: given && i.lifecycle === 'sent' ? 'given' : i.lifecycle,
+    toGo: i.type === 'outgoing' && i.lifecycle === 'approved' ? (given ? 'toGive' : 'toSend') : null,
     on: i.datedOn,
     href: hrefOf(i),
     taskId: i.taskId,
@@ -133,10 +137,13 @@ export function named(files: readonly Held[], typed: string): Held[] {
   });
 }
 
+/** A paper that was given stands beside one that was sent. */
+const STATES: readonly FileState[] = FILE_LIFECYCLES.flatMap((state) => (state === 'sent' ? [state, 'given' as const] : [state]));
+
 /** What can be narrowed by: every state, tag and author that some file has. */
 export function waysToNarrow(files: readonly Held[]): { states: FileState[]; tags: string[]; people: string[] } {
   const once = <T,>(all: readonly T[]) => [...new Set(all)];
-  return { states: FILE_LIFECYCLES.filter((state) => files.some((f) => f.state === state)), tags: once(files.flatMap((f) => f.item.tags)), people: once(files.flatMap((f) => (f.item.addedBy ? [f.item.addedBy] : []))) };
+  return { states: STATES.filter((state) => files.some((f) => f.state === state)), tags: once(files.flatMap((f) => f.item.tags)), people: once(files.flatMap((f) => (f.item.addedBy ? [f.item.addedBy] : []))) };
 }
 
 export type SortBy = 'name' | 'date';

@@ -3,9 +3,9 @@
  * person in words, the scale words of a risk, its sources, and what a proposed change would change.
  * Kept apart from the components so they can be tested without a renderer.
  */
-import { impactWord, likelihoodWord, type RegisterKind, type RiskPoint, type RiskRating } from '@almodeer/domain';
-import { formatDate, interpolate, sourceLabel, type Locale, type Messages } from '@almodeer/i18n';
-import type { Entry } from './data';
+import { impactWord, likelihoodWord, type RaciLetter, type RegisterKind, type RiskPoint, type RiskRating } from '@almodeer/domain';
+import { formatDate, interpolate, sourceLabel, teamPageWords, type Locale, type Messages } from '@almodeer/i18n';
+import type { Entry, Proposal } from './data';
 
 export interface Words {
   m: Messages;
@@ -37,13 +37,28 @@ export function sourcesText(w: Words, e: Pick<Entry, 'id' | 'refs'>, clauses: Re
 /** One part of a proposed change to an entry, in words: what it changes, as it reads now and as proposed. */
 export interface ChangeLine {
   key: string;
-  label: string;
+  /** Null where the change is to one thing only, which the row's own name already says. */
+  label: string | null;
   now: string;
   proposed: string;
 }
 
 const DATE_FIELDS = new Set(['confirmBy', 'neededBy', 'targetDate']);
 const NAMED_FIELDS = new Set(['whoCanConfirm', 'onPersonId', 'onPartyId']);
+
+/** What a proposed column or field holds, in words. Somebody who has left since is said to have left, never that there is no one. */
+function valuesIn(w: Words, names: ReadonlyMap<string, string>) {
+  const { form, notOnProject } = w.m.registerPages;
+  const { none } = form;
+  const who = (v: unknown) => (typeof v === 'string' && v ? (names.get(v) ?? notOnProject) : none);
+  return {
+    none,
+    who,
+    date: (v: unknown) => (typeof v === 'string' && v ? formatDate(w.locale, v) : none),
+    list: (v: unknown) => (Array.isArray(v) && v.length ? v.map(who).join(w.locale === 'ar' ? '، ' : ', ') : none),
+    words: (v: unknown) => (typeof v === 'string' && v.trim() ? v : none),
+  };
+}
 
 /** A field's label: the issue's impact is its own word, and a dependency's party and person are named as such. */
 function fieldLabel(w: Words, kind: RegisterKind, key: string): string {
@@ -65,14 +80,10 @@ export function entryChangeLines(
   entry: Pick<Entry, 'kind' | 'title' | 'description' | 'owner' | 'named' | 'status' | 'reviewOn' | 'closedOn' | 'fields'>,
   changes: Record<string, unknown>,
   names: ReadonlyMap<string, string>,
-): ChangeLine[] {
+): (ChangeLine & { label: string })[] {
   const p = w.m.registerPages;
-  const none = p.form.none;
-  const date = (v: unknown) => (typeof v === 'string' && v ? formatDate(w.locale, v) : none);
-  const who = (v: unknown) => (typeof v === 'string' && v ? (names.get(v) ?? none) : none);
-  const list = (v: unknown) => (Array.isArray(v) && v.length ? v.map(who).join(w.locale === 'ar' ? '، ' : ', ') : none);
-  const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v : none);
-  const lines: ChangeLine[] = [];
+  const { none, date, who, list, words } = valuesIn(w, names);
+  const lines: (ChangeLine & { label: string })[] = [];
   const add = (key: string, label: string, now: string, proposed: string) => {
     if (now !== proposed) lines.push({ key, label, now, proposed });
   };
@@ -85,7 +96,7 @@ export function entryChangeLines(
         add(column, p.form.description, words(entry.description), words(value));
         break;
       case 'owner_person_id':
-        add(column, p.form.owner, personWord(w, entry.owner), typeof value === 'string' && names.has(value) ? names.get(value)! : p.noOwner);
+        add(column, p.form.owner, personWord(w, entry.owner), value ? who(value) : p.noOwner);
         break;
       case 'named_person_ids':
         add(column, p.form.named, entry.named.length ? entry.named.map((n) => personWord(w, n)).join(w.locale === 'ar' ? '، ' : ', ') : none, list(value));
@@ -119,4 +130,41 @@ export function entryChangeLines(
     }
   }
   return lines;
+}
+
+/**
+ * The same for the other rows a change can be proposed to: a person or a group on the stakeholder register, a letter of the
+ * responsibilities, a line of the communication plan and a check. Who a message is for is one line, though the row holds a
+ * party and a group apart, and so is what a check rests on.
+ */
+export function rowChangeLines(w: Words, { now: held, changes }: Pick<Proposal, 'now' | 'changes'>, names: ReadonlyMap<string, string>): ChangeLine[] {
+  const p = w.m.registerPages;
+  const { none, date, who, list, words } = valuesIn(w, names);
+  const { letterOf } = teamPageWords(w.locale, '');
+  const known = (of: Record<string, string>) => (v: unknown) => (typeof v === 'string' && v ? (of[v] ?? v) : none);
+  const level = known(w.m.plans.levels);
+  const audience = (of: Record<string, unknown>) => (of.audience_party_id ? who(of.audience_party_id) : words(of.audience_group));
+  const linesOf = (of: Record<string, unknown>): [key: string, label: string | null, value: string][] => [
+    ['role', p.columns.role, words(of.role)],
+    ['influence', p.columns.influence, level(of.influence)],
+    ['interest', p.columns.interest, level(of.interest)],
+    ['relationship_owner_id', p.columns.relationshipOwner, who(of.relationship_owner_id)],
+    ['letter', null, of.letter ? letterOf(of.letter as RaciLetter) : none],
+    ['what', p.columns.what, words(of.what)],
+    ['audience', p.columns.audience, audience(of)],
+    ['purpose', p.columns.purpose, words(of.purpose)],
+    ['frequency', p.columns.frequency, words(of.frequency)],
+    ['channel', p.columns.channel, words(of.channel)],
+    ['owner_person_id', p.columns.owner, of.owner_person_id ? who(of.owner_person_id) : p.noOwner],
+    ['named_person_ids', p.form.named, list(of.named_person_ids)],
+    ['kind', p.columns.messageKind, known(p.communication.kinds)(of.kind)],
+    ['language', p.columns.language, known(p.communication.languages)(of.language)],
+    ['check_text', p.columns.check, words(of.check_text)],
+    ['status', p.columns.status, known(p.deliverables.checkStatuses)(of.status)],
+    ['evidence', p.columns.evidence, of.evidence_acceptance_id || of.evidence_document_id ? p.yes : p.no],
+    ['evidence_note', p.deliverables.evidenceNote, words(of.evidence_note)],
+    ['checked_on', p.columns.checkedOn, date(of.checked_on)],
+  ];
+  const now = linesOf(held ?? {});
+  return linesOf({ ...held, ...changes }).flatMap(([key, label, proposed], i) => (now[i]![2] === proposed ? [] : [{ key, label, now: now[i]![2], proposed }]));
 }

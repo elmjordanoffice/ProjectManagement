@@ -90,7 +90,7 @@ export async function openTaskPanel(page: Page, ar: boolean, task: string): Prom
     await show(page, w.byDate);
     const row = page.getByRole('main').getByRole('button', { name: new RegExp(exactly(task)) }).first();
     // What is done stands folded at the end of the list.
-    const folded = page.locator('[aria-controls="schedule-done"][aria-expanded="false"]');
+    const folded = page.getByRole('main').getByRole('button', { name: forms(w.phone.doneCount), expanded: false });
     await expect(row.or(folded).first()).toBeVisible();
     if (!(await row.isVisible())) await folded.click();
     await row.click();

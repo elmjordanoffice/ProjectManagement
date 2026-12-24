@@ -1,15 +1,14 @@
 import { createContext, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type PressableStateCallbackType, type StyleProp, type View, type ViewStyle } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
 import { corner, movement } from '@almodeer/tokens';
 import { isWeb, web } from '../ui/web';
 import { bySpace } from './bySpace';
+import { useFollow } from './follow';
 import type { Press } from './hand';
 import { useLook } from './look';
-import { cameFrom } from './parts/wayBack';
 import { pressed } from './pressed';
 import { useNow } from './useNow';
-import { both, useNear, ways } from './ways';
+import { both, useNear } from './ways';
 import { whenOf, whereOf } from './where';
 
 export interface TargetState {
@@ -52,7 +51,7 @@ const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey 
 /** Whatever is pressed in the new look: every button, link, row and mark is one of these, so a pointer, a finger and the keyboard find them all alike. */
 export function Target({ to, off = false, lacks, ring = 'around', gives = false, inWords = false, style, children, role, ref, ...rest }: TargetProps) {
   const { c, focusRing, keyboard, still } = useLook();
-  const router = useRouter();
+  const follow = useFollow();
   const link = to.href !== undefined;
   const byArrows = useContext(ByArrows);
   const node = useRef<TargetNode>(null);
@@ -79,19 +78,11 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const press = useNow((e: GestureResponderEvent) => {
     if (pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
     pressed.note(own, node.current, whereOf(e), rest);
-    if (to.href === undefined) {
-      if (off) lacks?.();
-      else to.onPress();
-      return;
-    }
-    if (!off && forBrowser(e)) return;
-    e.preventDefault();
-    if (off) return;
-    to.onPress?.();
-    if (to.back && cameFrom.there(to.href)) return window.history.back();
-    // A place on this page is one the press has gone to already.
-    const { href } = to;
-    if (!href.startsWith('#')) ways.go(href, (ready) => router[ways.beside(href) ? 'push' : 'navigate'](href as Href, { inTransition: ready }));
+    if (link) {
+      if (!off && forBrowser(e)) return;
+      e.preventDefault();
+    } else if (off) lacks?.();
+    if (!off) follow(to);
   });
   return (
     <Pressable

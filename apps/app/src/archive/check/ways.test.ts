@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archiveCheckLine, messages } from '@almodeer/i18n';
+import { archiveCheckLine, archivePageWords, messages } from '@almodeer/i18n';
 import { namedLine, sorted, waysOf, type CheckLine } from './ways';
 
 const line = (check: CheckLine['check'], items: [kind: string, id: string, label: string][], state: CheckLine['state'] = 'gap') => ({ check, state, answer: null, items: items.map(([kind, id, label]) => ({ kind, id, label })) }) as CheckLine;
@@ -22,6 +22,18 @@ describe('where a check of the archive is settled', () => {
   it('names the paper of a signed copy only where there are two to tell apart', () => {
     expect(ways(line('signed_copy_missing', [['outgoing', 'a', 'CR-2']]))[0]!.words).toBe('Add the signed copy');
     expect(ways(line('signed_copy_missing', [['outgoing', 'a', 'CR-2'], ['outgoing', 'b', 'CR-3']])).map((w) => w.words)).toEqual(['Add the signed copy of \u2068CR-2\u2069', 'Add the signed copy of \u2068CR-3\u2069']);
+  });
+  it('calls each paper by its own name where they are listed, and a plan by the name the app gives it', () => {
+    expect(ways(line('acceptance_missing', [['task', 't', 'Project kick-off'], ['task', 'u', 'Go-live']])).map((w) => [w.name, w.typed])).toEqual([['Project kick-off', true], ['Go-live', true]]);
+    expect(ways(line('plan_not_approved', [['plan', 'p', 'scope'], ['plan', 'q', 'risks']])).map((w) => [w.name, w.typed])).toEqual([['Scope statement', false], ['Risk register', false]]);
+  });
+  it('has a name over every check that can hold several papers', () => {
+    const several = ['plan_not_approved', 'acceptance_missing', 'signed_copy_missing', 'outgoing_unsent', 'items_open'] as const;
+    for (const check of several) {
+      expect(ways(line(check, [['entry', 'a', 'One'], ['entry', 'b', 'Two']]))).toHaveLength(2);
+      for (const locale of ['en', 'ar'] as const) expect(archivePageWords(locale).several[check]).toBeTruthy();
+    }
+    for (const check of ['contract_missing', 'final_payment_unclaimed', 'closure_report_missing', 'lessons_unconfirmed', 'drafts_left'] as const) expect(ways(line(check, [['entry', 'a', 'One'], ['entry', 'b', 'Two']])).length).toBeLessThan(2);
   });
   it('calls a plan by its name, in both languages, and counts several', () => {
     const one = line('plan_not_approved', [['plan', 'p', 'scope']]);

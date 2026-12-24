@@ -18,7 +18,6 @@ import { useRefreshReports, type ReportRule } from '../data';
 import { ScheduleRowSheet, type SchedulableRow } from '../ScheduleRowSheet';
 import { everyWords, type Every } from './words';
 
-
 /** "Every two weeks", as the plan says it in either language, or its own words where code can't read them. */
 export function rhythmWords(locale: Locale, every: Every | null, typed: string | null): string | null {
   const read = every ?? (typed ? (readTiming(typed, /[\u0600-\u06ff]/.test(typed) ? 'ar' : 'en').proposal.every ?? null) : null);
@@ -26,22 +25,42 @@ export function rhythmWords(locale: Locale, every: Every | null, typed: string |
   return typed ? isolateName(locale, typed) : null;
 }
 
-export function Owed({ today, rules, readOnly }: { today: string; rules: /** Null where they couldn't be read: then no day is said. */ readonly ReportRule[] | null; readOnly: boolean }) {
-  const { locale } = useLook();
-  const w = reportsPageWords(locale);
+/** What the project promised to report, asked for with the reports themselves: where it is nothing, the page is laid out without it. */
+export function useOwed(reads = true) {
   const trpc = useTRPC();
   const { project } = useSession();
   const of = { projectId: project?.id ?? '' };
-  const on = { enabled: !!project };
+  const on = { enabled: reads && !!project };
   const items = useQuery(trpc.communication.items.queryOptions(of, on));
   const kept = useQuery(trpc.reports.rules.queryOptions(of, on));
   const questions = useQuery(trpc.matters.questions.queryOptions(of, on));
-  const asked = (questions.data?.questions ?? []).filter((q) => q.options?.some((o) => o.id === 'two_weekly')).map((q) => askQuestion(locale, today, q, { missing: [], nameOf: () => null }));
+  const promised = (items.data?.items ?? []).filter((i) => i.kind === 'report');
+  const rhythms = (questions.data?.questions ?? []).filter((q) => q.options?.some((o) => o.id === 'two_weekly'));
+  return { items, kept, questions, promised, rhythms, nothing: !!items.data && !!questions.data && !promised.length && !rhythms.length };
+}
+
+/** Nothing is owed: one line across the page, with the way to where it would be promised. */
+export function NothingOwed() {
+  const { locale } = useLook();
+  const { owed: w } = reportsPageWords(locale);
+  return (
+    <Tile tone="client" size="full">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 4 }}>
+        <Words style={{ flexShrink: 1 }}>{w.none}</Words>
+        <Act href="/plan/stakeholders?view=communication">{w.plan}</Act>
+      </View>
+    </Tile>
+  );
+}
+
+export function Owed({ of: { items, kept, questions, promised, rhythms }, today, rules, readOnly }: { of: ReturnType<typeof useOwed>; today: string; rules: /** Null where they couldn't be read: then no day is said. */ readonly ReportRule[] | null; readOnly: boolean }) {
+  const { locale } = useLook();
+  const w = reportsPageWords(locale);
+  const asked = rhythms.map((q) => askQuestion(locale, today, q, { missing: [], nameOf: () => null }));
   const answering = useAnswering(asked);
   const [setting, setSetting] = useState<SchedulableRow | null>(null);
   const waits = untilHere([items, kept, questions], 2);
   const point = answering.points[0];
-  const promised = (items.data?.items ?? []).filter((i) => i.kind === 'report');
 
   if (point && !point.settled) {
     const q = point.asked.of;
@@ -60,23 +79,14 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: /** Nul
   }
   return (
     <Tile tone="client" size="beside" name={w.owed.name} under={w.owed.under}>
-      {waits ?? (promised.length ? (
+      {waits ?? (
         <Rows label={w.owed.name}>
           {promised.map((item) => {
             const plan = kept.data!.rules.find((r) => r.itemId === item.id) ?? null;
             return <PromisedRow key={item.id} item={item} every={plan?.every ?? null} rule={rules && (rules.find((r) => r.id === plan?.id) ?? null)} dated={rules !== null} today={today} readOnly={readOnly} onSet={() => setSetting(item)} />;
           })}
         </Rows>
-      ) : (
-        <>
-          <Words tone="mute" style={{ marginTop: 6, marginBottom: 14 }}>
-            {w.owed.none}
-          </Words>
-          <Acts>
-            <Second href="/plan/stakeholders?view=communication">{w.owed.plan}</Second>
-          </Acts>
-        </>
-      ))}
+      )}
       {setting ? <ScheduleRowSheet row={setting} onClose={() => setSetting(null)} /> : null}
     </Tile>
   );

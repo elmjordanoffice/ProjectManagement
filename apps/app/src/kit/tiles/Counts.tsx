@@ -151,6 +151,8 @@ const TRACK = 10;
 const TWO_BARS = 720;
 const BARS_APART = 40;
 
+const PRESSED = { minHeight: 44, justifyContent: 'center', paddingVertical: 5 } as const;
+
 /** How much of each there is, on a track of the whole. The amount beside the name says it, so the bar is only for the eye. */
 export function TrackBars({ rows, none }: TrackBarsProps) {
   const { scale } = useLook();
@@ -163,11 +165,14 @@ export function TrackBars({ rows, none }: TrackBarsProps) {
       {rows.map(({ open, ...row }) => (
         <View key={row.id} role="listitem" style={two ? { width: Math.floor((width - BARS_APART) / 2) } : null}>
           {open ? (
-            <Target to={open} style={{ minHeight: 44, justifyContent: 'center', paddingVertical: 5 }}>
+            <Target to={open} style={PRESSED}>
               {({ hovered }) => <Bar {...row} hovered={hovered} />}
             </Target>
           ) : (
-            <Bar {...row} />
+            // Among bars that are pressed, one that isn't stands as far from them as they do from each other.
+            <View style={opens ? PRESSED : null}>
+              <Bar {...row} />
+            </View>
           )}
         </View>
       ))}

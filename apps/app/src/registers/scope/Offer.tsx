@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { offerDone, offerSaid, offerTitle, pluralise, scopeCount, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Done, Go, Second, useLanding, useLook, Words } from '../../kit';
+import { Act, Acts, Done, Go, Second, useLanding, useLook, useTell, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import { Clause } from '../clauses';
 import { Refused } from '../Refused';
@@ -89,12 +89,13 @@ function Drafts({ count, first, onRead, onAll }: { count: number; first: boolean
   const { locale } = useLook();
   const w = scopePageWords(locale).drafts;
   const { busy, error, save } = useSaving();
+  const tell = useTell();
   const Button = first ? Go : Second;
   return (
     <Asks name={pluralise(locale, w.title, count)} error={error}>
       <Acts>
         <Button onPress={onRead}>{pluralise(locale, w.read, count)}</Button>
-        <Act waiting={busy} onPress={() => save(onAll)}>
+        <Act waiting={busy} onPress={() => save(async () => (await onAll(), tell(pluralise(locale, w.confirmed, count))))}>
           {pluralise(locale, w.all, count)}
         </Act>
       </Acts>

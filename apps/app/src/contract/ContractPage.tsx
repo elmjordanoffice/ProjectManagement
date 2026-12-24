@@ -79,6 +79,26 @@ function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
   return questions.questions.map((q) => askQuestion(locale, dates.today, q, { missing: view.missing, nameOf }));
 }
 
+/** What the page says, and beside it, where the page is wide, what comes first and the way there: neither leaves half of it empty. */
+function Beside({ says, fills, children }: { says: ReactNode; /** Whether there are words to stand beside it, and not a button alone. */ fills: boolean; children: ReactNode }) {
+  const { wide } = usePage();
+  if (!wide || !says || !fills)
+    return (
+      <View>
+        {says}
+        {children}
+      </View>
+    );
+  return (
+    <Cols>
+      <Col of={7}>{says}</Col>
+      <Col of={5}>
+        <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>{children}</View>
+      </Col>
+    </Cols>
+  );
+}
+
 /**
  * Before the facts are checked nothing rests on the contract, so the page says what comes first. From the moment its words
  * are out of the file it speaks with the contract's own dates, and what Deputy has found is there with each of its steps.
@@ -139,13 +159,21 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
     <Brief
       name={name}
       top={
-        <View>
-          {says ? <LargeThing says={says} /> : null}
-          {dated ? (
-            <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-              {nextWords(locale, today, days)}
-            </Words>
-          ) : null}
+        <Beside
+          fills={!!lines}
+          says={
+            says ? (
+              <>
+                <LargeThing says={says} />
+                {dated ? (
+                  <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
+                    {nextWords(locale, today, days)}
+                  </Words>
+                ) : null}
+              </>
+            ) : null
+          }
+        >
           {lines ? (
             <View aria-live="polite" style={{ marginTop: says ? (dated ? 14 : 8) : 0, maxWidth: 640 }}>
               <Words as={says ? 'body' : 'title'} heading={says ? undefined : 1} tone={says && !dated ? 'mute' : 'ink'}>
@@ -173,7 +201,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
             )}
             {reading.error ? <NotSaved error={reading.error} /> : null}
           </View>
-        </View>
+        </Beside>
       }
     >
       {points ? (

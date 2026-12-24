@@ -158,7 +158,7 @@ export function Nothing({ words, start }: NothingProps) {
       <Words tone="mute">{words}</Words>
       {start ? (
         <View style={{ marginTop: 14 }}>
-          <Go {...(start.href === undefined ? { onPress: start.onPress } : { href: start.href, onPress: start.onPress })}>{start.words}</Go>
+          <Go {...(start.href === undefined ? { onPress: start.onPress } : { href: start.href, before: start.before })}>{start.words}</Go>
         </View>
       ) : null}
     </View>

@@ -29,7 +29,7 @@ export function KeptList({ page }: { page: WhatIf }) {
     return (
       <Target
         key={option.key}
-        to={{ href: hrefOf(option) as string, onPress: () => see(option) }}
+        to={{ href: hrefOf(option) as string, before: () => see(option) }}
         ring="inside"
         {...domProps({ 'aria-current': open ? 'true' : undefined })}
         style={({ hovered }) => ({ marginStart: -14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.card, borderWidth: 2, borderColor: open ? c.ink : 'transparent', backgroundColor: hovered && !open ? c.hover : 'transparent', gap: 3 })}
@@ -77,7 +77,7 @@ export function KeptMenu({ page }: { page: WhatIf }) {
           {w.name1(chosen.name)}
         </Drop>
       )}
-      groups={listed(options).map(({ of }) => of.map((option) => ({ words: option.name, note: underOf(page, option), on: option.key === chosen.key, onPress: () => see(option) })))}
+      groups={listed(options).map(({ of }) => of.map((option) => ({ words: option.name, record: true, note: underOf(page, option), on: option.key === chosen.key, onPress: () => see(option) })))}
     />
   );
 }

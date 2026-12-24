@@ -6,7 +6,7 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import type { KnowledgeKind } from '@almodeer/domain';
 import { foundAbout, joinList, knowledgePageWords, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Col, Cols, Filter, Heading, Showing, Stuck, useLanding, useLook, usePage, Words } from '../../kit';
+import { Act, Acts, Col, Cols, Filter, Heading, Showing, Stuck, useFound, useLanding, useLook, usePage, Words } from '../../kit';
 import { FindBox, NoCover } from '../../kit/sheet';
 import { Target } from '../../kit/Target';
 import type { OrgLesson } from '../data';
@@ -65,14 +65,15 @@ export function Library({ lessons, items, above, today, address, onOpen, onAdd }
   );
   const shape = { today, onOpen };
 
+  const hits = looking ? found(all, at.words, at.tag) : [];
+  const about = joinList(locale, [at.words.trim(), at.tag].filter((x, i, xs): x is string => !!x && xs.indexOf(x) === i));
+  const says = foundAbout(locale, about, hits.length);
+  useFound(looking ? about : '', says);
+
   let body: ReactNode;
   if (looking) {
-    const hits = found(all, at.words, at.tag);
-    const typed = at.words.trim();
-    const about = joinList(locale, [typed, at.tag].filter((x, i, xs): x is string => !!x && xs.indexOf(x) === i));
-    const says = foundAbout(locale, about, hits.length);
     body = (
-      <View aria-live="polite" style={{ marginTop: phone ? 32 : 44, gap: 24 }}>
+      <View style={{ marginTop: phone ? 32 : 44, gap: 24 }}>
         <Words as="title" heading={1}>
           {says}
         </Words>

@@ -40,13 +40,15 @@ function useDecide(e: Entry) {
 }
 
 /** One entry, open on its page: what comes next, what is done about it, where it stands, and what it is tied to. */
-export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside, onOpen, onStay, onTask }: {
+export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAdd, onBeside, onOpen, onStay, onTask }: {
   page: LogPage;
   e: Entry;
   w: RiskPageWords;
   changes: EntryChanges;
   /** It was added on this visit, so it can still be taken back. */
   justAdded: string | null;
+  /** Why it couldn't be taken back. */
+  undoFailed: unknown;
   onUndoAdd: () => void;
   onBeside: (what: Beside) => void;
   onOpen: (id: string) => void;
@@ -83,6 +85,7 @@ export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside,
       {justAdded ? (
         <View style={{ marginBottom: 12 }}>
           <Done words={justAdded} undo={onUndoAdd} landing={`added:${e.id}`} />
+          <Failed error={undoFailed} w={w} />
         </View>
       ) : null}
       {/* Its number comes with the entry itself, once it is one. */}

@@ -15,7 +15,7 @@ export const readingAr: typeof readingEn = {
       password: 'الملف محمي بكلمة مرور. تلزم نسخة بلا كلمة مرور.',
       too_large: 'حجم الملف أكبر من 50 ميغابايت.',
       too_many_pages: 'عدد صفحات الملف أكثر من 600 صفحة.',
-      unsupported: 'لا يمكن قراءة إلا ملفات PDF وWord ‏(.docx).',
+      unsupported: 'لا يمكن قراءة إلا ملفات PDF و Word ‏(.docx).',
       unreadable: 'الملف تالف، أو ليس ملف PDF أو Word صالحًا.',
       empty: 'لا يحتوي الملف على أي نص.',
     },
@@ -24,7 +24,7 @@ export const readingAr: typeof readingEn = {
   upload: {
     noFile: 'يلزم اختيار ملف أولًا.',
     tooLarge: 'حجم الملف أكبر من 50 ميغابايت.',
-    unsupported: 'لا يمكن إضافة إلا ملفات PDF وWord ‏(.docx). ملفات .doc القديمة تُحفظ أولًا بصيغة .docx.',
+    unsupported: 'لا يمكن إضافة إلا ملفات PDF و Word ‏(.docx). ملفات .doc القديمة تُحفظ أولًا بصيغة .docx.',
     duplicate: 'هذا الملف موجود في المشروع من قبل.',
     failed: 'لم يُضَف الملف. يلزم التحقق من الاتصال ثم إعادة المحاولة.',
   },

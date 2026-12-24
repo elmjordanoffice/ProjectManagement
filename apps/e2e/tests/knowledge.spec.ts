@@ -217,7 +217,7 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
     await expect(p.getByRole('button', { name: 'Add it' })).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
     await check.fill('24 March 2028');
   });
-  await expect(page.getByText(/The next check is on 24\sMarch 2028/)).toBeVisible();
+  await expect(page.getByText(/The next check is on 24\sMarch\s2028/)).toBeVisible();
   await add('term', async (p) => {
     // What is still needed is said beside the action, and the action waits for it.
     await expect(p.getByText('Needs the word in English, the word in Arabic and what it means')).toBeVisible();

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, foldTag, MAX_DESCRIPTION, MAX_TAG_LENGTH, MAX_TAGS, suggestTags, type ArchiveFileKind, type SettableLifecycle } from '@almodeer/domain';
 import { documentsPageWords, interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { Act, Acts, Choices, DayField, edge, Field, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
+import { Act, Acts, Choices, DayField, edge, Field, Lands, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
 import { dayOrNone } from '../lib/dates';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
@@ -113,7 +113,7 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
   return (
     <View role="group" aria-label={label}>
       {of.map(({ id, words, record = false, face, on, off = false, note }, i) => (
-        <View key={id} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
+        <Lands key={id} at={`tick:${id}`} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
           <Target to={{ onPress: () => onFlip(id) }} off={off} role="checkbox" aria-checked={on} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
             <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
             {face}
@@ -128,7 +128,7 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
               ) : null}
             </View>
           </Target>
-        </View>
+        </Lands>
       ))}
     </View>
   );

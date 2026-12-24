@@ -17,7 +17,7 @@ const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, wi
   `<line x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}" stroke="${stroke}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
 const path = (d: string, stroke: string, width: number, dash?: string) => (d ? `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>` : '');
 /** Words at the place the layout gave them. */
-const label = (at: ChartLabel, words: string, opts: { size?: number; fill?: string; weight?: number } = {}) => text(at.x, at.y, words, { ...opts, anchor: at.anchor });
+const labelIn = (c: ColorRoles) => (at: ChartLabel, words: string, opts: { size?: number; fill?: string; weight?: number } = {}) => text(at.x, at.y, words, { fill: c.inkMuted, ...opts, anchor: at.anchor });
 /** A mark's height on the axis either side of it: a sprint's end, the planned date. */
 const TICK = 3;
 
@@ -37,6 +37,7 @@ export interface BurndownWords {
 /** The sprint burndown: what is left by working day, the straight line from the start, additions as steps up, today marked. */
 export function burndownSvg(o: BurndownInput & { width: number; words: BurndownWords; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
+  const label = labelIn(c);
   const layout = layoutBurndown({
     ...o,
     drawing: drawingFor(o.width),
@@ -64,7 +65,7 @@ export function burndownSvg(o: BurndownInput & { width: number; words: BurndownW
   if (layout.now) parts.push(`<circle cx="${layout.now.x}" cy="${layout.now.y}" r="${MARK.labelGap}" fill="${o.late ? c.red : c.ink}"/>`);
   if (layout.late) parts.push(label(layout.late, o.words.late, { fill: c.red }));
   for (const t of layout.ticks) parts.push(label(t.label, o.words.day(t.day, t.full)));
-  return doc(o.width, layout.height, parts.join(''), o.title);
+  return doc(o.width, layout.height, parts.join(''), o.title, c);
 }
 
 export interface VelocityWords {
@@ -87,6 +88,7 @@ export interface VelocityWords {
  */
 export function velocitySvg(o: VelocityInput & { width: number; words: VelocityWords; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
+  const label = labelIn(c);
   const drawing = drawingFor(o.width);
   const layout = layoutVelocity({
     ...o,
@@ -119,7 +121,7 @@ export function velocitySvg(o: VelocityInput & { width: number; words: VelocityW
     parts.push(line(plot.x, layout.average.y, plot.x + plot.width, layout.average.y, c.inkMuted, STROKE.reference));
     if (o.words.average) parts.push(label(layout.average.label, o.words.average));
   }
-  return doc(o.width, layout.height, parts.join(''), o.title);
+  return doc(o.width, layout.height, parts.join(''), o.title, c);
 }
 
 export interface BurnupWords {
@@ -144,6 +146,7 @@ export interface BurnupWords {
 /** The release's progress: its scope as a step line, what was done to today, the forecast dashed to the likely date, the due date as a reference line, the sprints' ends on the axis. */
 export function burnupSvg(o: BurnupInput & { width: number; words: BurnupWords; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
+  const label = labelIn(c);
   const lines = [o.words.likely ?? '', ...(o.likely && o.due && o.likely > o.due ? [o.words.late] : [])];
   const width = (s: string | null | undefined) => (s ? estimateTextWidth(s, CAPTION) : 0);
   const sprintName = (n: number) => o.words.sprints?.find((s) => s.number === n)?.name ?? '';
@@ -187,5 +190,5 @@ export function burnupSvg(o: BurnupInput & { width: number; words: BurnupWords; 
     if (o.words.likely) parts.push(label(layout.likely.label, o.words.likely, { fill, weight: 600 }));
     if (layout.likely.red) parts.push(label({ ...layout.likely.label, y: layout.likely.label.y + LINE }, o.words.late, { fill: c.red }));
   }
-  return doc(o.width, layout.height, parts.join(''), o.title);
+  return doc(o.width, layout.height, parts.join(''), o.title, c);
 }

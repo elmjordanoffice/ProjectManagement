@@ -17,7 +17,8 @@ export const closureAr: typeof closureEn = {
   question: 'هل التسليم جاهز؟',
   phrases: {
     items: plural({ zero: 'لا عناصر', one: 'عنصر واحد', two: 'عنصران', few: '{count} عناصر', many: '{count} عنصرًا', other: '{count} عنصر' }),
-    flags: plural({ zero: 'لا تنبيهات', one: 'تنبيه واحد', two: 'تنبيهان', few: '{count} تنبيهات', many: '{count} تنبيهًا', other: '{count} تنبيه' }),
+    // After «في» alone, so two is «تنبيهين».
+    flags: plural({ zero: 'لا تنبيهات', one: 'تنبيه واحد', two: 'تنبيهين', few: '{count} تنبيهات', many: '{count} تنبيهًا', other: '{count} تنبيه' }),
     milestones: plural({ zero: 'لا معالم', one: 'مَعلَم واحد', two: 'مَعلَمان', few: '{count} معالم', many: '{count} مَعلَمًا', other: '{count} مَعلَم' }),
     opens: plural({ zero: 'لم يُفتح', one: 'فُتح مرة واحدة', two: 'فُتح مرتين', few: 'فُتح {count} مرات', many: 'فُتح {count} مرة', other: 'فُتح {count} مرة' }),
   },

@@ -168,8 +168,11 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   // Our duties, whose dates Contract → Dates works out from the contract's rules.
   const ours = raw.duties.filter((d) => DUTY_KINDS.has(d.kind) && (d.owedBy === 'supplier' || d.owedBy === 'both'));
   const [{ rows: plan }, finished, delivered, titles, due, spent] = await Promise.all([
-    tx.execute<{ id: string; name: string; marked: string | null }>(sql`select id, name, actual_finish_on::text as marked from plan_task where project_id = ${projectId}`),
-    // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
+    tx.execute<{ id: string; name: string; begun: string | null; marked: string | null }>(
+      sql`select id, name, actual_start_on::text as begun, actual_finish_on::text as marked from plan_task where project_id = ${projectId}`,
+    ),
+    // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done, and for
+    // how long the work that waited for a task has been free to go ahead (E180).
     doneDays(tx, projectId),
     // The day each milestone that waits for its party was delivered: its date is neither missed nor going to be (E168).
     deliveredMilestones(tx, projectId),
@@ -187,6 +190,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
       : null,
   ]);
   const names = new Map(plan.map((r) => [r.id, r.name]));
+  const begun = new Map(plan.map((r) => [r.id, r.begun]));
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
   const acceptedOn = new Map(raw.acceptances.filter((a) => isAccepted(a.status)).map((a) => [a.taskId, a.acceptedOn]));
   const accepted = new Set(acceptedOn.keys());
@@ -223,7 +227,9 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         percentComplete: t.percentComplete,
         status: t.status,
         owedToParty: t.owedToParty,
+        ...(begun.get(t.id) ? { startedOn: begun.get(t.id)! } : {}),
         ...(finished.has(t.id) ? { finishedOn: finished.get(t.id) ?? null } : {}),
+        ...(finished.has(t.id) && (doneFrom.get(t.id) ?? null) !== (finished.get(t.id) ?? null) ? { countedDoneOn: doneFrom.get(t.id) ?? null } : {}),
         ...(finished.has(t.id) && acceptedOn.has(t.id) ? { acceptedOn: acceptedOn.get(t.id)! } : {}),
         ...delivered.get(t.id),
       })),

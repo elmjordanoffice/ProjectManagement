@@ -42,8 +42,8 @@ export function Menu({ button, label, groups, many = false, inWords = false }: M
             .map((group, i) => (
               <View key={group[0]!.words}>
                 {i ? <MenuRule /> : null}
-                {group.map(({ words, note, end, icon, directional, said, on, quiet, off, ...to }) => (
-                  <MenuRow key={words} words={words} note={note} end={end} icon={icon} directional={directional} said={said} chosen={on} quiet={quiet} off={off} to={closing(to as Press, many && on !== undefined ? stay : shut)} />
+                {group.map(({ words, note, end, icon, directional, said, record, on, quiet, off, ...to }) => (
+                  <MenuRow key={words} words={words} note={note} end={end} icon={icon} directional={directional} said={said} record={record} chosen={on} quiet={quiet} off={off} to={closing(to as Press, many && on !== undefined ? stay : shut)} />
                 ))}
               </View>
             ))}

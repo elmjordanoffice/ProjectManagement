@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { benefitName, benefitPageWords, interpolate, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Go, Panel, Rows, Second, useLook, Words } from '../kit';
+import { Act, Acts, Go, Panel, Rows, Second, useLook, useTell, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import type { Entry } from '../registers/data';
 import type { BenefitsActs } from './contract';
@@ -22,18 +22,22 @@ export function DraftsPanel({ drafts: all, only = null, acts, onChange, onClose,
   const { locale } = useLook();
   const w = benefitPageWords(locale).drafts;
   const { busy, error, save } = useSaving();
+  const tell = useTell();
   const [alone, setAlone] = useState(only !== null && all.some(({ id }) => id === only));
   const drafts = alone ? all.filter(({ id }) => id === only) : all;
   const title = pluralise(locale, w.title, drafts.length);
   const confirm = (some: readonly Entry[]) => () =>
     save(async () => {
       await acts.confirm(some);
-      if (some.length === drafts.length) onDone(pluralise(locale, w.confirmed, some.length));
+      const said = pluralise(locale, w.confirmed, some.length);
+      if (some.length === drafts.length) onDone(said);
+      else tell(said);
     });
   const aside = (draft: Entry) => () =>
     save(async () => {
       await acts.setAside(draft, null);
-      if (drafts.length === 1) onClose();
+      if (drafts.length === 1) onDone(w.asideDone);
+      else tell(w.asideDone);
     });
   if (!drafts.length) return null;
   return (

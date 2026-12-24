@@ -219,7 +219,7 @@ export function WaitsRuns({ promises, pieces, words }: Omit<WaitsWebProps, 'head
 }
 
 function Branches({ label, pieces, into = false, late }: { label: string; pieces: readonly WebPiece[]; /** They come in from above. */ into?: boolean; late: (piece: WebPiece) => boolean }) {
-  const { c } = useLook();
+  const { c, locale } = useLook();
   const line = (on: boolean) => ({ width: on ? 2.5 : 1.5, colour: on ? c.late : c.planned });
   // The late ones stand last on the way in, so their line meets the block with nothing of another's over it.
   const order = into ? [...pieces].sort((a, b) => Number(late(a)) - Number(late(b))) : pieces;
@@ -263,7 +263,7 @@ function Branches({ label, pieces, into = false, late }: { label: string; pieces
                   </Words>
                   <Words as="note">{piece.state}</Words>
                   <Words as="small" style={HEARD}>
-                    {piece.answer ? '' : piece.people.map((p) => p.name).join(', ')}
+                    {piece.answer ? '' : piece.people.map((p) => p.name).join(locale === 'ar' ? '، ' : ', ')}
                   </Words>
                 </View>
               </Target>

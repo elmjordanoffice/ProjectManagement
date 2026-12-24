@@ -29,6 +29,8 @@ export default {
   lateDraft: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: one.map((r) => ({ ...r, ruleId: every.id, occursOn: '2027-03-08', late: true })), rules: [{ ...every, late: ['2027-03-08'] }, committee] }) }),
   /** Whoever set the days has left the project. */
   left: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: [], rules: [{ ...every, skipped: true }, committee] }) }),
+  /** The project promised no report, so nothing stands beside the first tile. */
+  nothingOwed: page({ ...settled, 'communication.items': { items: [] }, ...listed(waiting, { waiting: one }) }),
   coManager: page({ ...as({ myRole: 'co_manager' }), ...settled, ...listed(waiting, { waiting: one }) }),
   archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }), ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: [], others: papers }) }),
   /** The list behind a tile. */
