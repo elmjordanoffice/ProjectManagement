@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { interpolate, isolateName } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, NotShared, PageHead, Panel, Second, Tile, TilePage, useLook, useTell, useTilesInFrame, Words } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { PaperMore } from '../kit/sheet';
@@ -73,7 +74,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
   const { project } = useSession();
   const refresh = useRefreshSaved();
   const tell = useTell();
-  const form = useWrittenOver(of.version, { name: of.name }, { name: { label: s.name, said: of.name } });
+  const form = useWrittenOver('savedReport', of.id, of.version, { name: of.name }, { name: { label: s.name, said: of.name } });
   const { name } = form.draft;
   const rename = useMutation({
     mutationFn: () => client.customReports.rename.mutate({ projectId: project!.id, id: of.id, name: name.trim(), version: form.version }),
@@ -85,6 +86,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
     },
     meta: { saysWhy: true },
   });
+  const go = () => name.trim() && void rename.mutateAsync().then(form.done, () => undefined);
   return (
     <Panel
       open
@@ -94,7 +96,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
       foot={
         <>
           <Acts>
-            <Go waiting={rename.isPending} notYet={name.trim() ? null : s.needsName} onPress={() => rename.mutate()}>
+            <Go waiting={rename.isPending} notYet={name.trim() ? null : s.needsName} onPress={go}>
               {c.rename}
             </Go>
           </Acts>
@@ -102,7 +104,8 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
         </>
       }
     >
-      <Field focused label={s.name} help={form.help('name')} value={name} onChange={(text) => form.set({ name: text.slice(0, 200) })} onSubmit={() => name.trim() && rename.mutate()} />
+      <Brought of={form} changed={form.clashes.length > 0} />
+      <Field focused label={s.name} help={form.help('name')} value={name} onChange={(text) => form.set({ name: text.slice(0, 200) })} onSubmit={go} />
       {form.under('name', true)}
     </Panel>
   );

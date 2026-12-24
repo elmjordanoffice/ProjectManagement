@@ -3,13 +3,14 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { groupGaps, type RaidKind } from '@almodeer/domain';
 import { commentMeta, commentReaders, formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
+import { useDraft, useForm } from '../../drafts/useDraft';
 import { Face } from '../../drawings';
 import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLanding, useLook, useTell, Words } from '../../kit';
 import { toChoose } from '../../lib/toChoose';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
-import { useComments, useRefreshStatus } from '../../status/data';
-import { useDraft } from '../../task/drafts';
+import { NOTHING_SAID, useComments, useRefreshStatus } from '../../status/data';
 import { useDismissGaps, useGaps, useReopenGap, type Entry, type GapList, type OpenGap } from '../data';
 import { gapLine, groupLine } from '../gapWords';
 import { Failed } from './Part';
@@ -52,24 +53,35 @@ export function GivePanel({ e, page, w, changes, onClose }: Small & { e: Entry |
 }
 
 /** Sets an entry aside: it leaves every list, and why stays in the project's history. */
-export function AsidePanel({ e, w, changes, onClose, onDone }: Omit<Small, 'page'> & { e: Pick<Entry, 'id' | 'version'> | null; changes: EntryChanges; onDone: (id: string) => void }) {
-  const [why, setWhy] = useState('');
+export function AsidePanel({ e, ...rest }: Omit<AsideProps, 'e'> & { e: AsideProps['e'] | null }) {
+  return e ? <Aside key={e.id} e={e} {...rest} /> : null;
+}
+
+interface AsideProps extends Omit<Small, 'page'> {
+  e: Pick<Entry, 'id' | 'version'>;
+  changes: EntryChanges;
+  onDone: (id: string) => void;
+}
+
+function Aside({ e, w, changes, onClose, onDone }: AsideProps) {
+  const reason = useDraft('entryAside', e.id, '');
+  const why = reason.written;
   const tell = useTell();
-  if (!e) return null;
   const { aside } = changes;
   const press = () => {
     if (aside.isPending) return;
-    aside.mutate(
-      { of: e, reason: why.trim() || null },
-      {
-        onSuccess: () => {
-          setWhy('');
-          onClose();
-          tell(w.asideDone);
-          onDone(e.id);
+    void aside
+      .mutateAsync(
+        { of: e, reason: why.trim() || null },
+        {
+          onSuccess: () => {
+            onClose();
+            tell(w.asideDone);
+            onDone(e.id);
+          },
         },
-      },
-    );
+      )
+      .then(reason.letGo, () => undefined);
   };
   return (
     <Panel
@@ -87,8 +99,9 @@ export function AsidePanel({ e, w, changes, onClose, onDone }: Omit<Small, 'page
       }
     >
       <Words tone="mute">{w.asidePanel.body}</Words>
-      <View style={{ marginTop: 20 }}>
-        <Field kind="lines" label={w.asidePanel.reason} value={why} onChange={setWhy} />
+      <View style={{ marginTop: 20, gap: 12 }}>
+        <Brought of={reason} />
+        <Field kind="lines" label={w.asidePanel.reason} value={why} onChange={reason.write} />
       </View>
     </Panel>
   );
@@ -109,27 +122,27 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
   const tell = useTell();
-  const [body, setBody] = useDraft(`${of.subjectId} comment`);
-  const [to, setTo] = useState<{ id: string; name: string } | null>(null);
+  const form = useForm('thread', of.subjectId, NOTHING_SAID);
+  const { body } = form.written;
   const box = `comment ${of.subjectId}`;
   const land = useLanding();
   /** The box is under everything that was said, so whoever answers one of them is taken to it. */
-  const answer = (one: typeof to) => {
-    setTo(one);
+  const answer = (to: string | null) => {
+    form.set({ to });
     land(box);
   };
   const add = useMutation({
     meta: { saysWhy: true },
-    mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }),
+    mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }).then(form.letGo),
     onSuccess: async () => {
-      setBody('');
-      setTo(null);
       await refresh();
       tell(w.commented);
     },
   });
   const said = thread.data?.comments ?? [];
   const byId = new Map(said.map((x) => [x.id, x]));
+  const over = byId.get(form.written.to ?? '');
+  const to = over ? { id: over.id, name: over.authorName } : null;
   return (
     <Panel
       open
@@ -167,7 +180,7 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
                     {commentMeta(locale, x)}
                   </Words>
                   {!x.mine && thread.data?.canWrite ? (
-                    <Act small said={interpolate(c.replyLabel, { name: x.authorName })} onPress={() => answer({ id: x.id, name: x.authorName })}>
+                    <Act small said={interpolate(c.replyLabel, { name: x.authorName })} onPress={() => answer(x.id)}>
                       {c.reply}
                     </Act>
                   ) : null}
@@ -179,7 +192,8 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
       ) : null}
       {thread.data?.canWrite ? (
         <View style={{ marginTop: 20, gap: 8 }}>
-          <Field landing={box} kind="lines" label={to ? interpolate(c.replyLabel, { name: to.name }) : c.label} help={commentReaders(locale, { kind: 'risk' })} value={body} onChange={setBody} />
+          <Brought of={form} sends />
+          <Field landing={box} kind="lines" label={to ? interpolate(c.replyLabel, { name: to.name }) : c.label} help={commentReaders(locale, { kind: 'risk' })} value={body} onChange={(words) => form.set({ body: words })} />
           {to ? (
             <View style={{ alignItems: 'flex-start' }}>
               <Act small onPress={() => answer(null)}>

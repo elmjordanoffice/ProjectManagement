@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { ATTITUDES, LEVELS, stakeholderQuarter, type Attitude, type Level } from '@almodeer/domain';
 import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { Face } from '../drawings';
 import { Act, Acts, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
 import { toChoose } from '../lib/toChoose';
@@ -128,15 +129,14 @@ const NONE = 'none';
 export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: StakeholderRow | null; onDone: () => void }) {
   const { locale } = useLook();
   const f = w.person;
-  const [personId, setPersonId] = useState<string | null>(null);
-  const [grouped, setGrouped] = useState(false);
-  const [partyId, setPartyId] = useState<string | null>(null);
-  const [group, setGroup] = useState('');
-  const correction = useCorrection<PlaceDraft>(of?.version ?? 0, placeDraftOf(of));
+  const correction = useCorrection<PlaceDraft>('stakeholder', of?.id ?? null, of?.version ?? 0, placeDraftOf(of));
   const { draft, set, stands: now } = correction;
   const { influence, interest } = draft;
+  const { person: personId, grouped, party: partyId, group } = draft.who;
+  const about = (part: Partial<PlaceDraft['who']>) => set({ who: { ...draft.who, ...part } });
   const level = (l: Level | null) => (l ? f.ratings[l] : null);
   const stands = useStands<PlaceDraft>(correction, {
+    who: { label: f.whom, said: null },
     influence: { label: f.influence, said: level(now.influence) },
     interest: { label: f.interest, said: level(now.interest) },
     part: { label: f.part, said: now.part.trim() },
@@ -146,12 +146,14 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
   const { place } = acts;
   const listed = new Set([...read.people, ...read.drafts.people].map((r) => r.person?.id));
   const people = toChoose(peopleOf(read.parties)).filter((p) => !listed.has(p.id));
-  const who = grouped ? (partyId && group.trim() ? { kind: 'group' as const, partyId, name: group.trim() } : null) : personId ? { kind: 'person' as const, personId } : null;
+  const who = grouped ? (partyId && group.trim() ? { kind: 'group' as const, partyId, name: group.trim() } : null) : personId && people.some((p) => p.id === personId) ? { kind: 'person' as const, personId } : null;
   const missing = tried && !of && !who ? f.missing : null;
   const press = () => {
     setTried(true);
     if ((!of && !who) || place.isPending) return;
-    place.mutate({ of: of && { id: of.id, version: correction.version }, who, ratings: ratingsFrom(draft) }, { onSuccess: onDone, onError: (why) => void (of && httpStatus(why) === 409 && correction.refused()) });
+    void place
+      .mutateAsync({ of: of && { id: of.id, version: correction.version }, who, ratings: ratingsFrom(draft) }, { onSuccess: onDone, onError: (why) => void (of && httpStatus(why) === 409 && correction.refused()) })
+      .then(correction.done, () => undefined);
   };
   const quarter = stakeholderQuarter(influence, interest);
   return (
@@ -172,19 +174,20 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
       }
     >
       <View style={{ gap: 24, paddingBottom: 12 }}>
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         {of ? null : grouped ? (
           <>
-            <PickField label={f.groupOf} groups={[read.parties.map((p) => ({ id: p.id, words: p.name, record: true }))]} chosen={partyId} onChoose={setPartyId} error={missing && !partyId ? missing : null} />
-            <Field label={f.groupName} value={group} onChange={(v) => setGroup(v.slice(0, 200))} error={missing && partyId ? missing : null} />
+            <PickField label={f.groupOf} groups={[read.parties.map((p) => ({ id: p.id, words: p.name, record: true }))]} chosen={partyId} onChoose={(party) => about({ party })} error={missing && !partyId ? missing : null} />
+            <Field label={f.groupName} value={group} onChange={(v) => about({ group: v.slice(0, 200) })} error={missing && partyId ? missing : null} />
           </>
         ) : people.length ? (
           <Asks label={f.whom} error={missing}>
-            <WhoPick label={f.whom} people={people} chosen={personId} onChoose={setPersonId} others={w.others} />
+            <WhoPick label={f.whom} people={people} chosen={personId} onChoose={(person) => about({ person })} others={w.others} />
           </Asks>
         ) : null}
         {of ? null : (
           <View style={{ alignItems: 'flex-start', marginTop: -10 }}>
-            <Act small onPress={() => setGrouped(!grouped)}>
+            <Act small onPress={() => about({ grouped: !grouped })}>
               {grouped ? f.one : f.group}
             </Act>
           </View>

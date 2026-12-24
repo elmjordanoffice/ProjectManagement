@@ -361,10 +361,12 @@ function AddFeedback({ view, w, reviewId }: ReviewPage & { reviewId: string }) {
   const person = view.people.find((p) => p.id === from);
   return (
     <TypedLine
+      list={`feedback ${reviewId}`}
       label={r.addFeedback}
       says={w.ritual.line}
       most={MOST}
-      add={(line) => client.sprintReview.addFeedback.mutate({ projectId, reviewId, line, fromPersonId: from })}
+      as={from}
+      add={(line, by) => client.sprintReview.addFeedback.mutate({ projectId, reviewId, line, fromPersonId: by })}
       end={
         <Menu
           label={r.from}

@@ -61,12 +61,14 @@ export function messageFrom(d: MessageDraft, of: Item | null, rhythm: Rhythm | n
 }
 
 export interface PlaceDraft {
+  /** Whom a new one is about: a person of the project, or a group of one party and what it is called. */
+  who: { person: string | null; grouped: boolean; party: string | null; group: string };
   influence: Level | null;
   interest: Level | null;
   part: string;
   owner: string | null;
 }
 
-export const placeDraftOf = (of: StakeholderRow | null): PlaceDraft => ({ influence: of?.influence ?? null, interest: of?.interest ?? null, part: of?.role ?? '', owner: of?.relationshipOwner?.id ?? null });
+export const placeDraftOf = (of: StakeholderRow | null): PlaceDraft => ({ who: { person: null, grouped: false, party: null, group: '' }, influence: of?.influence ?? null, interest: of?.interest ?? null, part: of?.role ?? '', owner: of?.relationshipOwner?.id ?? null });
 
 export const ratingsFrom = ({ influence, interest, part, owner }: PlaceDraft): AppRouterInputs['stakeholders']['update']['ratings'] => ({ role: text(part), influence, interest, relationshipOwnerId: owner });

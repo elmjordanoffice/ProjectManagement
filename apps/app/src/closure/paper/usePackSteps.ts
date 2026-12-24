@@ -59,7 +59,20 @@ export function usePackSteps(pack: ManagerPack) {
     write: useMutation({ mutationFn: () => client.draftLetter.mutate({ id: pack.id }), ...said }),
     /** `version`: the one it was written over. */
     letter: useMutation({ mutationFn: (of: { language: Locale; sentences: Sentences; version: number }) => client.editLetter.mutate({ id: pack.id, ...of }), ...said }),
-    answerBy: useMutation({ mutationFn: (on: string) => onNow((was) => client.setAnswerBy.mutate({ ...was, on })), ...said }),
+    /** `over`: the day it takes the place of, as the person saw it, or null where a colleague's day has just been shown to them. The client reads this day, so it is asked once more only over that one. */
+    answerBy: useMutation({
+      mutationFn: async ({ on, version, over }: { on: string; version: number; over: string | null }) => {
+        try {
+          return await client.setAnswerBy.mutate({ id: pack.id, version, on });
+        } catch (e) {
+          if (errorCode(e) !== 'changedElsewhere' || over === null) throw e;
+          const read = await now();
+          if (!read.actions.edit || read.answerBy !== over) throw e;
+          return client.setAnswerBy.mutate({ id: read.id, version: read.version, on });
+        }
+      },
+      ...said,
+    }),
     files: useMutation({ mutationFn: ({ items, adds }: { items: readonly PickedItem[]; adds: boolean }) => onNow(put(items, adds)), ...said }),
     newer: useMutation({ mutationFn: (of: { itemId: string; newerId: string }) => onNow((on) => client.useNewerVersion.mutate({ ...on, ...of })), ...said }),
     line: useMutation({ mutationFn: ({ id, back }: { id: string; back: boolean }) => onNow(line(id, back)), ...said }),
