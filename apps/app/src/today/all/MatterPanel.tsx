@@ -9,7 +9,7 @@ import { useDay } from '../dayData';
 import { Forms } from '../Panels';
 import { Decided, TurnedOut } from '../manager/LookBack';
 import { askerOf, Question } from '../mine/Ask';
-import { AskFirst, Asks } from '../sponsor/Asks';
+import { AskFirst, DecideHere } from '../sponsor/Decide';
 import type { Visit } from '../visit';
 import type { OverList } from './List';
 
@@ -81,7 +81,7 @@ function OwnWork({ taskId, onSent }: { taskId: string; onSent: () => void }) {
 
 function Decide({ of }: { of: Extract<Matter, { kind: 'decide' }> }) {
   const { projectId } = useDayPage();
-  return <Asks of={[of]} managerName={useSponsorHome(projectId).data?.managerName ?? null} titled />;
+  return <DecideHere matter={of} managerName={useSponsorHome(projectId).data?.managerName ?? null} />;
 }
 
 /** The decision itself, how it turned out, and leaving it for this week. */

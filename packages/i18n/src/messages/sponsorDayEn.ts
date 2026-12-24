@@ -12,10 +12,14 @@ export const sponsorDayEn = {
   by: 'By {date}',
   /** Of a day that has passed. */
   needed: 'Needed by {date}',
-  inDays: plural({ one: 'in 1 day', other: 'in {count} days' }),
-  ago: plural({ one: '1 day ago', other: '{count} days ago' }),
-  today: 'today',
   answer: 'Your answer',
+  /** After the days that are left: "5 days left for your decision". */
+  left: plural({ one: 'day left for your decision', other: 'days left for your decision' }),
+  over: plural({ one: 'day since your decision was needed', other: 'days since your decision was needed' }),
+  isToday: 'Your decision is needed today',
+  undated: 'A decision waits for you',
+  decide: 'Give your decision',
+  decided: 'What you decided',
   /** The answers code gives, and what each is called once it is given. A question with its own options has them as they were written. */
   options: { approve: 'Approve', decline: 'Decline', take_on: 'I’ll take this on', back_to_project: 'Back to the project' },
   given: { approve: 'Approved', decline: 'Declined', take_on: 'You take this on', back_to_project: 'Back to the project' },
@@ -29,7 +33,7 @@ export const sponsorDayEn = {
   /** What a button is about, for whoever hears two decisions one after the other. */
   about: '{act}: {question}',
   ask: 'Ask a question first',
-  status: { how: 'How we know', report: 'Latest report' },
+  status: { title: 'Status', how: 'How we know', report: 'Latest report' },
   /** The panel of the working. The last line is true of every reader: the rule may count a person's own word, and nobody is shown it here. */
   know: { why: 'Why it’s {status}', from: 'From the project’s dates, costs and records. What someone said about their own work isn’t shown here.' },
   dates: { title: 'The contract’s other dates', all: 'Every date', plan: 'If the rest goes to plan', pace: 'At the pace so far' },

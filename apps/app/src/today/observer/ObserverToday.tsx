@@ -15,7 +15,7 @@ import { NoDay, SmallFoot } from '../was/Parts';
 import { Around } from '../party/Around';
 import { ANY_DAY, usePartyWords } from '../party/usePartyDay';
 import { stoodOf } from '../sponsor/sponsor';
-import { Standing, useStanding } from '../sponsor/Standing';
+import { Standing, useStanding } from '../was/Standing';
 
 /** What someone who follows the project may read of it, each part waiting or failing by itself. */
 function useFollowed(projectId: string) {

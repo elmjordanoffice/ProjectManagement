@@ -57,13 +57,13 @@ export function useSinceWay(): Way {
   return { words: say.foot.since, onPress: () => open('since') };
 }
 
-/** The ways out of a Today that manages nothing: their other projects, and the private reviews of whoever holds one. */
-export function useOutWays(): (Way | null)[] {
+/** The ways out of a Today that manages nothing: their other projects, unless they stand on the page, and the private reviews of whoever holds one. */
+export function useOutWays(projects = true): (Way | null)[] {
   const { locale } = useLook();
   const { go, say, today } = useDayPage();
   const { chooseAllProjects, held } = useSession();
   const reviews = usePrivateReviews();
-  const others = held.offered ? held.projects.length - 1 : 0;
+  const others = projects && held.offered ? held.projects.length - 1 : 0;
   return [others > 0 ? { words: mineDayWords(locale, today).others(others), onPress: chooseAllProjects } : null, reviews.data?.length ? { words: say.foot.reviews, ...go({ href: '/today/review' }) } : null];
 }
 

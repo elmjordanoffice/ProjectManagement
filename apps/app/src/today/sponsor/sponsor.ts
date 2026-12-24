@@ -9,18 +9,21 @@ export type ValueMatter = Extract<Matter, { kind: 'value' }>;
 /** A value due that didn't come among the matters: an archived project has none, and a manager's own aren't the sponsor's. It has nothing that could be put off. */
 export const valueDue = (value: ValueMatter['value']): ValueMatter => ({ kind: 'value', key: `value:${value.benefitId}`, parts: [], state: 'open', on: value.since, value });
 
-/** What still waits first, then what was sent on this visit: each group in the server's order. */
-export const waitingFirst = <T extends { key: string }>(of: readonly T[], settled: (key: string) => boolean): T[] => [...of.filter((one) => !settled(one.key)), ...of.filter((one) => settled(one.key))];
+/** Questions asked one at a time: which one that is, which others wait, and what was answered on this visit. */
+export interface InTurn<T> {
+  /** The one that is asked about, or the last that was answered. */
+  one: T;
+  waits: boolean;
+  others: T[];
+  told: T[];
+}
 
-/** What the page leads with: the decisions, a value of the sponsor's own, or how the project stands. */
-export type SponsorLead = { kind: 'decide'; n: number } | { kind: 'value'; matter: ValueMatter } | { kind: 'status' };
-
-export function sponsorLead(matters: readonly Matter[], settled: (key: string) => boolean): SponsorLead {
-  const open = matters.filter((m) => !settled(m.key));
-  const n = open.filter((m) => m.kind === 'decide').length;
-  if (n) return { kind: 'decide', n };
-  const value = open.find((m): m is ValueMatter => m.kind === 'value');
-  return value ? { kind: 'value', matter: value } : { kind: 'status' };
+export function inTurn<T extends { key: string }>(of: readonly T[], answered: (key: string) => boolean, picked: string | null): InTurn<T> | null {
+  const waiting = of.filter((q) => !answered(q.key));
+  const told = of.filter((q) => answered(q.key));
+  const current = waiting.find((q) => q.key === picked) ?? waiting[0];
+  const one = current ?? told.at(-1);
+  return one ? { one, waits: current !== undefined, others: waiting.filter((q) => q !== current), told } : null;
 }
 
 /** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
@@ -72,6 +75,13 @@ export function otherDates(milestones: SponsorHome['milestones'], paceWords: str
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
     .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+}
+
+/** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */
+export function nextDates(dates: readonly ContractDay[], room: number): ContractDay[] {
+  const open = dates.filter((d) => !d.met).slice(0, room);
+  const met = dates.filter((d) => d.met);
+  return [...met.slice(met.length - Math.min(met.length, room - open.length)), ...open];
 }
 
 /** Every milestone as the list of dates takes them: what was met without a date in the contract stands by the day it was met, and go-live is the last. */

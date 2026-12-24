@@ -5,10 +5,10 @@ import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipSum,
 import { Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Way } from '../kit';
 import { useFinish } from '../plan/finish';
 import { PAGE_HREF } from '../shell/navOrder';
-import { useBudgetSummary, useStatus } from '../status/data';
+import { useBudgetSummary, useStatus, type BudgetSummary } from '../status/data';
 import { useDayPage } from './day';
 import type { Commitment } from '../commitments/data';
-import { costOf, countsOf, goLiveOf, type GoLive } from './standing';
+import { costOf, countsOf, goLiveOf, type Cost, type GoLive } from './standing';
 
 /** What a tile stands on while it isn't here: on its way, or not to be had. */
 interface Read {
@@ -26,7 +26,7 @@ interface OwnStands {
   open: Way;
 }
 
-interface Standing {
+export interface Standing {
   key: string;
   tile: (size: TileSize) => ReactNode;
 }
@@ -36,7 +36,6 @@ interface Standing {
  * for someone on the team: the commitments are theirs alone, and nothing is said of the money.
  */
 export function useStands(own: OwnStands | null = null): Standing[] {
-  const { locale } = useLook();
   const { day, go, projectId, say } = useDayPage();
   const status = useStatus(projectId);
   const { finish } = useFinish(projectId);
@@ -66,36 +65,7 @@ export function useStands(own: OwnStands | null = null): Standing[] {
         </Tile>
       );
     })),
-    ...standing('cost', budget, t.cost, cost && ((size) => {
-      const { digits, currency } = budget.data!.money;
-      const { ends, spent, over, inside, begun } = cost;
-      const sum = (minor: bigint) => slipSum(locale, minor, digits, currency);
-      const open: Way = { words: t.openBudget, href: PAGE_HREF.budget };
-      const against = over > 0n ? interpolate(t.costOver, { amount: say.amount(over, digits) }) : ends === null ? (begun ? t.costEarly : t.costNone) : inside > 0n ? interpolate(t.costInside, { amount: say.amount(inside, digits) }) : t.costOn;
-      return (
-        <Tile key="cost" size={size} name={ends === null ? t.budget : t.cost} open={open}>
-          <Figure size="sum" value={say.amount(ends ?? cost.budget, digits)} unit={say.currency(currency)} />
-          <Words as="note" weight={over > 0n ? '600' : undefined} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
-            {against}
-          </Words>
-          {ends === null ? null : (
-            <Words as="note" tone="mute">
-              {t.costBasis}
-            </Words>
-          )}
-          <SumBar
-            parts={[
-              { id: 'spent', share: Number(spent < cost.budget ? spent : cost.budget), is: 'done' },
-              { id: 'left', share: Number(cost.budget > spent ? cost.budget - spent : 0n), is: 'unused' },
-              { id: 'over', share: Number(over), is: 'late' },
-            ]}
-            said={interpolate(over > 0n && ends !== null ? t.costSaidOver : t.costSaid, { spent: sum(spent), budget: sum(cost.budget), over: sum(over) })}
-            start={<Amount of={t.spent} amount={say.amount(spent, digits)} />}
-            end={<Amount of={t.ofBudget} amount={say.amount(cost.budget, digits)} />}
-          />
-        </Tile>
-      );
-    })),
+    ...standing('cost', budget, t.cost, cost && ((size) => <CostTile key="cost" size={size} of={cost} money={budget.data!.money} open={{ words: t.openBudget, href: PAGE_HREF.budget }} />)),
   ];
 }
 
@@ -114,10 +84,43 @@ export function Stands({ of, name, beside, first }: { of: readonly Standing[]; /
   );
 }
 
-function Waits({ size, name, read }: { size: TileSize; name: string; read?: Read }) {
+/** One of them that isn't here: on its way, or not to be had. */
+export function Waits({ size, name, read }: { size: TileSize; name: string; read?: Read }) {
   return (
     <Tile size={size} name={name}>
       {read ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 110 }]} />}
+    </Tile>
+  );
+}
+
+/** Where the cost ends against the budget, with what is spent of it. */
+export function CostTile({ size, of: { ends, budget, spent, over, inside, begun }, money: { digits, currency }, open }: { size: TileSize; of: Cost; money: BudgetSummary['money']; open?: Way }) {
+  const { locale } = useLook();
+  const { say } = useDayPage();
+  const t = say.tiles;
+  const sum = (minor: bigint) => slipSum(locale, minor, digits, currency);
+  const against = over > 0n ? interpolate(t.costOver, { amount: say.amount(over, digits) }) : ends === null ? (begun ? t.costEarly : t.costNone) : inside > 0n ? interpolate(t.costInside, { amount: say.amount(inside, digits) }) : t.costOn;
+  return (
+    <Tile size={size} name={ends === null ? t.budget : t.cost} open={open}>
+      <Figure size="sum" value={say.amount(ends ?? budget, digits)} unit={say.currency(currency)} />
+      <Words as="note" weight={over > 0n ? '600' : undefined} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
+        {against}
+      </Words>
+      {ends === null ? null : (
+        <Words as="note" tone="mute">
+          {t.costBasis}
+        </Words>
+      )}
+      <SumBar
+        parts={[
+          { id: 'spent', share: Number(spent < budget ? spent : budget), is: 'done' },
+          { id: 'left', share: Number(budget > spent ? budget - spent : 0n), is: 'unused' },
+          { id: 'over', share: Number(over), is: 'late' },
+        ]}
+        said={interpolate(over > 0n && ends !== null ? t.costSaidOver : t.costSaid, { spent: sum(spent), budget: sum(budget), over: sum(over) })}
+        start={<Amount of={t.spent} amount={say.amount(spent, digits)} />}
+        end={<Amount of={t.ofBudget} amount={say.amount(budget, digits)} />}
+      />
     </Tile>
   );
 }
@@ -136,7 +139,7 @@ function Amount({ of, amount }: { of: string; amount: string }) {
   );
 }
 
-function GoLiveTile({ size, of, open }: { size: TileSize; of: GoLive; open?: Way }) {
+export function GoLiveTile({ size, of, open }: { size: TileSize; of: GoLive; open?: Way }) {
   const { locale } = useLook();
   const { say, today } = useDayPage();
   const at = { locale, today };

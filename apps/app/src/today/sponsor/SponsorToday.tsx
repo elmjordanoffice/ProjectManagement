@@ -1,29 +1,36 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { headlines } from '@almodeer/i18n';
-import { dueSince, type Matter } from '@almodeer/domain';
-import { BackTo, Band, Brief, Heading, LargeThing, Loading, NotLoaded, Pile, useInFrame, useLook, Words } from '../../kit';
+import { partsWords } from '@almodeer/i18n';
+import { dueSince, finishOf, type Matter } from '@almodeer/domain';
+import type { TileSize } from '@almodeer/tokens';
+import { BackTo, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
 import { HowWeKnow } from '../../status/HowWeKnow';
 import { useBenefits, useBenefitsDue } from '../../benefits/data';
 import { useSponsorHome, type SponsorHome } from '../../status/data';
-import { WriteNote } from '../../status/WriteNote';
+import { useNoteTile } from '../../status/WriteNote';
 import { SPACE_HOME } from '../../shell/navOrder';
+import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
 import { domProps } from '../../ui/web';
-import { AsideActs, AsideBody } from '../was/AsideParts';
-import { DayProvider, useDayPage, useSays } from '../day';
+import { AsideTile } from '../AsideParts';
+import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
 import { Ends } from '../Ends';
+import { firstGroup } from '../manager/layout';
+import { OthersTile } from '../manager/Others';
 import { Panels } from '../Panels';
-import { AsidePart, NoDay, SmallFoot, useStrip } from '../was/Parts';
-import { AskFirst, Asks, useSponsorWords } from './Asks';
-import { DatesAndRisks, useNews } from './Rest';
-import { sponsorLead, valueDue, waitingFirst, type DecideMatter } from './sponsor';
-import { Standing, standsAlone, useStanding, useStart, WaysIn } from './Standing';
+import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
+import { spoken } from '../says';
+import { CostTile, GoLiveTile, Stands, Waits, type Standing } from '../Stands';
+import { costOf, goLiveOf } from '../standing';
+import { AnswerTile, AskFirst, DecideTile, useDecisions, useSponsorWords } from './Decide';
+import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
+import { otherDates, valueDue, type DecideMatter, type ValueMatter } from './sponsor';
+import { StatusTile, useStanding } from './Standing';
 
 /**
- * Today for the sponsor: what waits for their decision, answered where it stands; how the project stands against what was
- * promised; the contract's other dates and what could move them; then their other projects.
+ * Today for the sponsor: what waits for their decision, one asked at a time and answered beside it; how the project
+ * stands against what was promised; the contract's other dates and what could move them; then their other projects.
  */
 export function SponsorToday({ projectId }: { projectId: string }) {
   const { m } = useLook();
@@ -62,123 +69,110 @@ export function SponsorPreview({ projectId }: { projectId: string }) {
   const day: Day = { ...read, list: { ...read.list, role: 'sponsor', matters: [...matters, ...values] } };
   return (
     <DayProvider key={projectId} day={day} asked={null}>
-      <TheDay home={home} preview={{ of: name, sponsor: home.data.sponsorName }} />
+      <TheDay home={home} preview={name} />
     </DayProvider>
   );
 }
 
 /** What is there to be read and not pressed. */
-const Inert = ({ on, children }: { on: boolean; children: ReactNode }) => (on ? <View {...domProps({ inert: true })} pointerEvents="none">{children}</View> : children);
+const Inert = ({ on, children }: { on: boolean; children: ReactNode }) =>
+  on ? (
+    <View {...domProps({ inert: true })} pointerEvents="none" style={{ display: 'contents' }}>
+      {children}
+    </View>
+  ) : (
+    children
+  );
 
-function TheDay({ home, preview }: { home: ReturnType<typeof useSponsorHome>; preview?: { of: string; sponsor: string | null } }) {
-  const { layout, m } = useLook();
+type Home = ReturnType<typeof useSponsorHome>;
+
+/** How the project stands against what was promised: its status and why, when it goes live, and what it costs. */
+function useSponsorStands({ data, isError, error, refetch }: Home, { leads, preview }: { leads: boolean; preview: boolean }): Standing[] {
+  const say = useSponsorWords();
+  if (!data) return [{ key: 'status', tile: (size) => <Waits key="status" size={size} name={say.status.title} read={isError ? { data, isLoading: false, isError, error, refetch } : undefined} /> }];
+  const goLive = goLiveOf(data.status.forecast ? finishOf(data.status.forecast) : null);
+  const cost = costOf(data.budget);
+  return [
+    { key: 'status', tile: (size) => <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} /> },
+    ...(goLive ? [{ key: 'goLive', tile: (size: TileSize) => <GoLiveTile key="goLive" size={size} of={goLive} /> }] : []),
+    ...(cost ? [{ key: 'cost', tile: (size: TileSize) => <CostTile key="cost" size={size} of={cost} money={data.budget!.money} /> }] : []),
+  ];
+}
+
+function TheDay({ home, preview }: { home: Home; /** What the managers' view of it is called. */ preview?: string }) {
+  const { layout, locale, m } = useLook();
   const { me, over, projectId, say: words, shut, today, visit } = useDayPage();
   const { held, projectRole } = useSession();
   const say = useSponsorWords();
-  const phone = layout === 'phone';
-  const name = preview?.of ?? m.nav.spaces.today;
-  const report = { words: m.nav.spaces.report, href: SPACE_HOME.report! };
-  useInFrame({ name, back: preview ? report : null });
-  const strip = useStrip();
-  const lead = sponsorLead(visit.shown, visit.settled);
-  const asks = waitingFirst(visit.shown.filter((matter): matter is DecideMatter => matter.kind === 'decide'), visit.settled);
-  const others = held.projects.filter((p) => p.id !== projectId);
-  const values = visit.shown.filter((matter) => matter.kind === 'value' && !(lead.kind === 'value' && lead.matter.key === matter.key));
-  const data = home.data;
-  const start = useStart();
-  const news = useNews({ preview: !!preview });
-  // A project whose plan and money aren't in yet has nothing under its large thing.
-  const alone = lead.kind === 'status' && !preview && !!data && standsAlone(data, start);
+  const { data } = home;
+  const read = preview !== undefined;
+  const back = read ? { words: m.nav.spaces.report, href: SPACE_HOME.report! } : null;
+  useTilesInFrame({ name: preview ?? m.nav.spaces.today, back });
+  const ask = useAsk();
+  const decisions = useDecisions(visit.shown.filter((matter): matter is DecideMatter => matter.kind === 'decide'));
+  const values = visit.shown.filter((matter): matter is ValueMatter => matter.kind === 'value');
+  // A benefit of their own whose value is due has a tile of its own only where no decision waits.
+  const [value, ...more] = decisions ? [] : values;
+  const { own, stacked } = firstGroup(more, 1);
+  const n = visit.open.length;
+  const stands = useSponsorStands(home, { leads: !read && !n && data !== undefined, preview: read });
+  const note = useNoteTile(projectId, { shown: read, canWrite: projectRole === 'manager' });
+  const risks = useRisks(data);
+  const news = useNews(read);
+  const others = read ? [] : held.projects.filter((p) => p.id !== projectId);
+  const since = useSinceWay();
+  const ways = [news.length ? null : since, useStandupWay(), ...useOutWays(false)];
+  const half: TileSize = risks.length && news.length ? 'half' : 'full';
+  const date = words.day(today);
+  const line = layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);
   return (
     <>
-      <Brief
-        name={words.greet(new Date().getHours(), preview ? (preview.sponsor ?? '') : me)}
-        beside={words.day(today)}
-        home={!preview || phone}
-        back={preview ? <BackTo {...report} /> : undefined}
-        ends={(others.length && !preview) || !data ? 'quiet' : 'paper'}
-        end={strip ?? (phone ? <View /> : undefined)}
-        top={
-          <>
-            {preview ? (
-              <View style={{ marginBottom: 20 }}>
-                <Words weight="600">{say.preview.banner}</Words>
-                <Words as="note" tone="mute">
-                  {say.preview.inert}
-                </Words>
-              </View>
-            ) : null}
-            <Inert on={!!preview}>
-              {lead.kind === 'decide' ? <Decide n={lead.n} /> : lead.kind === 'value' ? <Value matter={lead.matter} /> : <Stands home={data!} />}
-              {asks.length ? <Asks of={asks} managerName={data?.managerName ?? null} /> : null}
-            </Inert>
-            {values.length ? (
-              <View style={{ marginTop: phone ? 36 : 44 }}>
-                <Pile>
-                  {values.map((matter) => (
-                    <AsidePart key={matter.key} matter={matter} />
-                  ))}
-                </Pile>
-              </View>
-            ) : null}
-          </>
+      <TilePage
+        head={
+          preview !== undefined ? (
+            <PageHead title={preview} line={say.preview.inert} back={<BackTo {...back!} />} onAsk={ask} />
+          ) : n || !data ? (
+            <PageHead on={today} title={n ? partsWords(locale).needs(n) : words.tiles.clear} line={line} onAsk={ask} />
+          ) : (
+            <StandsHead home={data} on={today} line={line} onAsk={ask} />
+          )
         }
       >
-        {alone ? null : (
-          <Band ground="quiet">
-            {data ? <Standing home={data} leads={lead.kind === 'status'} preview={!!preview} /> : home.isError ? <NotLoaded error={home.error} onRetry={() => void home.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 260 }]} />}
-            {preview && data ? (
-              <View style={{ marginTop: phone ? 36 : 44 }}>
-                <WriteNote projectId={projectId} canWrite={projectRole === 'manager'} />
-              </View>
-            ) : null}
-          </Band>
-        )}
-        {data ? (
-          <Band>
-            <DatesAndRisks home={data} />
-            {preview ? null : (
-              <SmallFoot others={false} since={!news.length}>
-                {alone ? <WaysIn small /> : null}
-              </SmallFoot>
-            )}
-          </Band>
-        ) : null}
-        {others.length && !preview ? (
-          <Band ground="quiet" close={!data}>
-            <View role="region" aria-label={say.otherProjects(others.length)}>
-              <Heading>{say.otherProjects(others.length)}</Heading>
-              <View style={{ marginTop: 16 }}>
-                <Ends of={others} today={today} label={say.otherProjects(others.length)} />
-              </View>
+        <Inert on={read}>
+          {decisions ? (
+            <>
+              <DecideTile of={decisions} managerName={data?.managerName ?? null} />
+              <AnswerTile of={decisions} values={values} managerName={data?.managerName ?? null} />
+            </>
+          ) : value ? (
+            <>
+              <AsideTile matter={value} lead />
+              {own.map((matter, i) => (matter.kind === 'value' ? <AsideTile key={matter.key} matter={matter} size={i ? undefined : 'beside'} /> : null))}
+              {stacked.length ? <OthersTile matters={stacked} size={own.length ? undefined : 'beside'} /> : null}
+            </>
+          ) : null}
+        </Inert>
+        <Stands of={stands} beside={null} first={!decisions && !value} />
+        {note}
+        {data && otherDates(data.milestones, '').length ? <DatesTile home={data} /> : null}
+        {risks.length ? <RisksTile of={risks} size={half} /> : null}
+        {news.length ? <NewsTile of={news} size={half} /> : null}
+        {others.length ? (
+          <Tile size="full" name={say.otherProjects(others.length)}>
+            <View style={{ marginTop: 12 }}>
+              <Ends of={others} today={today} label={say.otherProjects(others.length)} />
             </View>
-          </Band>
+          </Tile>
         ) : null}
-      </Brief>
+        {read ? null : <FootWays ways={ways} />}
+      </TilePage>
       {data ? <HowWeKnow open={over === 'know'} onClose={shut} view={data.status} budget={data.budget} /> : null}
-      <AskFirst asks={asks.map(({ ask }) => ask)} />
+      {decisions ? <AskFirst asks={[decisions.one, ...decisions.others].map((matter) => matter.ask)} /> : null}
     </>
   );
 }
 
-function Decide({ n }: { n: number }) {
-  const { locale } = useLook();
-  return <LargeThing says={headlines.sponsor.decide({ locale, today: useDayPage().today }, { n })} />;
-}
-
-const Stands = ({ home }: { home: SponsorHome }) => <LargeThing says={useStanding(home)} />;
-
-/** A benefit of the sponsor's own whose value is due, where no decision waits. */
-function Value({ matter }: { matter: Extract<Matter, { kind: 'value' }> }) {
-  const { layout } = useLook();
-  const says = useSays();
-  return (
-    <>
-      <LargeThing says={says(matter)} />
-      <AsideBody matter={matter} lead above={layout === 'phone' ? 20 : 18} />
-      <View style={{ marginTop: 24 }}>
-        <AsideActs matter={matter} lead />
-      </View>
-    </>
-  );
+/** With nothing that needs them, how the project stands is what the page says. */
+function StandsHead({ home, ...head }: { home: SponsorHome; on: string; line: string; onAsk?: () => void }) {
+  return <PageHead {...head} title={spoken(useStanding(home))} />;
 }
