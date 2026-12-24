@@ -90,8 +90,8 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
             )}
             <GroupHeading>{w.tiles.next}</GroupHeading>
             {others.length ? <Lacking of={others} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} /> : null}
-            <NextDays {...{ at, next, waits, tableHref }} onRecord={record} />
-            {lead ? null : <ValuesIn seen={seen} />}
+            {next.length || lead ? <NextDays {...{ at, next, waits, tableHref }} size={lead ? 'full' : 'lead'} onRecord={record} /> : null}
+            {lead ? null : <ValuesIn seen={seen} first={next.length ? undefined : waits ? w.first : w.next.none} />}
           </>
         ) : lead ? null : (
           <Tile size="full">
