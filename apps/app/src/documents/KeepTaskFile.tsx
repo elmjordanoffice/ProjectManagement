@@ -7,6 +7,7 @@ import { Act, Acts, Field, Go, NotSaved, Panel, useLook, useTell, Words } from '
 import { useTRPC } from '../lib/trpc';
 import { KindField, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
 import type { Held } from './held';
+import { tagsOf, tagWaits } from './tags';
 
 export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags: { project: string[]; organisation: string[] }; onTask: () => void; onClose: () => void }) {
   const { locale, m } = useLook();
@@ -35,6 +36,7 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
   const needed = picture || refused || bytes.data?.textState === 'scan' || bytes.data?.textState === 'image';
   const title = of.title.trim();
   const said = of.description.trim();
+  const waits = tagWaits(of);
   return (
     <Panel
       open
@@ -47,8 +49,8 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
           <Acts>
             <Go
               waiting={keep.isPending}
-              notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : null}
-              onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, description: said || null, tags: of.tags, roles: of.roles })}
+              notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : waits ? m.archive.add.errors[waits] : null}
+              onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, description: said || null, tags: tagsOf(of), roles: of.roles })}
             >
               {w.go}
             </Go>

@@ -14,6 +14,7 @@ import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
+import { tagsOf, tagWaits } from './tags';
 
 /** What is being added: the contract, a file it names, or something else, which may be known to be a meeting's minutes. */
 export type Adding = { is: 'contract' } | { is: 'named'; file: string } | { is: 'other'; kind?: 'minutes' };
@@ -100,7 +101,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       }
       const { of } = form;
       const about = needsWords || of.description ? { description: of.description } : {};
-      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: of.datedOn || null, tags: of.tags, roles: of.roles, parties: of.parties, ...about });
+      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: of.datedOn || null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
       if (r.ok) return { id: r.id, name: said, read: false };
       setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed' });
       return null;
@@ -113,6 +114,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
     },
   });
 
+  const waits = tagWaits(form.of);
   const wait = !file
     ? w.add.first
     : refused && !refused.needsWords
@@ -121,7 +123,9 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         ? w.add.named
         : needsWords && !form.of.description.trim()
           ? w.add.linesFirst
-          : null;
+          : !reads && waits
+            ? m.archive.add.errors[waits]
+            : null;
   const title = adding.is === 'contract' ? w.go.contract : named ? interpolate(w.go.add, { file: named }) : w.go.file;
   return (
     <Panel

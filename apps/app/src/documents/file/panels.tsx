@@ -14,6 +14,7 @@ import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
 import { useProject } from '../../screens/hooks';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
+import { tagsOf, tagWaits } from '../tags';
 import { alike, detailsOf, type FileChange, type FileDetails } from './change';
 import type { Seer } from './seers';
 import { SeerFace } from './SeerFace';
@@ -125,14 +126,15 @@ export function WordsPanel({ f, steps, onClose }: Of) {
 }
 
 export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: string[]; organisation: string[] } }) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const w = filePageWords(locale).what;
-  const form = useWrittenOver('file', `${f.id} tags`, f.version, { tags: f.tags }, { tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
+  const form = useWrittenOver('file', `${f.id} tags`, f.version, { tags: f.tags, tag: '' }, { tag: { label: w.tags, said: null }, tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
+  const waits = tagWaits(form.draft);
   return (
-    <ChangePanel title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: all.tags })} go={w.saveTags} said={w.savedTags} onClose={onClose}>
+    <ChangePanel title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: tagsOf(all) })} needs={waits && m.archive.add.errors[waits]} go={w.saveTags} said={w.savedTags} onClose={onClose}>
       <View>
         {/* The same tags in another order are no change. */}
-        <TagsField form={{ of: form.draft, put: (some) => form.set({ tags: alike(some.tags, f.tags) ? f.tags : some.tags }) }} tags={tags} />
+        <TagsField form={{ of: form.draft, put: ({ tags: next, ...some }) => form.set({ ...some, ...(next ? { tags: alike(next, f.tags) ? f.tags : next } : {}) }) }} tags={tags} />
         {form.under('tags')}
       </View>
     </ChangePanel>

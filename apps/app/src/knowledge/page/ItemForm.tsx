@@ -11,6 +11,7 @@ import { allOf, documentsPageWords, joinList, knowledgePageWords, shownOfLine, s
 import { dropped } from '../../documents/AddPanel';
 import { Brought } from '../../drafts/Brought';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
+import { tagsOf, tagWaits } from '../../documents/tags';
 import { Act, Acts, DayField, Field, Loading, useLanding, useLook, useRest, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
@@ -26,12 +27,13 @@ import { EMPTY, fieldsOf, lacks, type Typed } from './ways';
 /** How many files are offered before the rest are asked for. */
 const FILES = 4;
 
-/** What is typed, with the template's file and the files it goes with. */
+/** What is typed, with the template's file and the files it goes with, and a tag that isn't added yet. */
 interface Written extends Typed {
+  tag: string;
   file: FileFacts | null;
   links: readonly KnowledgeLink[];
 }
-const NONE: Written = { ...EMPTY, file: null, links: [] };
+const NONE: Written = { ...EMPTY, tag: '', file: null, links: [] };
 
 /** What the item holds now, for whoever changes it. */
 function writtenOf({ item, links }: ItemDetail): Written {
@@ -48,6 +50,7 @@ function writtenOf({ item, links }: ItemDetail): Written {
     askAbout: text('askAbout'),
     client: text('client'),
     tags: item.tags,
+    tag: '',
     reviewOn: item.reviewOn ?? '',
     file: item.kind === 'template_file' ? (item.fields as unknown as FileFacts) : null,
     links: links.flatMap((l) => (l.reads && l.targetId ? [{ type: l.type, id: l.targetId }] : [])),
@@ -64,7 +67,7 @@ export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
     title: kind === 'term' ? of.english.trim() || of.arabic.trim() : of.title.trim(),
     body: kind === 'contact' ? '' : of.body.trim(),
     fields: fieldsOf(kind, of, of.file),
-    tags: [...of.tags],
+    tags: tagsOf(of),
     reviewOn: (reviewed && dayOrNone(of.reviewOn)) || null,
     links: linked ? [...of.links] : [],
   });
@@ -77,7 +80,7 @@ export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
     linked,
     type: correction.set,
     lacks: lacks(kind, typed, typed.file !== null),
-    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success, reviewOn: reviewed && dayOrNone(typed.reviewOn) === undefined },
+    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success, reviewOn: reviewed && dayOrNone(typed.reviewOn) === undefined, tag: tagWaits(typed) },
     input: inputOf(typed),
     /** What it says without what was typed. Nothing where its file was replaced: the page can't put the one before back. */
     was: 'file' in changed ? null : inputOf(stands),
@@ -106,6 +109,7 @@ function useLabels(kind: KnowledgeKind): Record<keyof Written, string> {
     askAbout: w.ask,
     client: w.client,
     tags: documentsPageWords(locale).tags.label,
+    tag: documentsPageWords(locale).tags.label,
     reviewOn: w.review,
     file: m.knowledge.library.fields.file,
     links: w.links,
@@ -165,7 +169,7 @@ export function ItemFields({ form, tags, stands }: { form: ItemForm; /** The tag
         : null}
       {kind === 'client_question' ? [field('title', title, { kind: 'lines' }), field('client', short), field('body', body.client_question, { kind: 'lines' })] : null}
       {kind === 'template_file' ? [part('file', <TemplateFile form={form} />), field('title', title), field('body', body.template_file, { kind: 'lines' })] : null}
-      {part('tags', <TagsField form={{ of: { tags: [...typed.tags] }, put: type }} tags={{ project: [], organisation: tags }} />)}
+      {part('tags', <TagsField form={{ of: typed, put: type }} tags={{ project: [], organisation: tags }} />)}
       {form.reviewed ? part('reviewOn', <DayField label={labels.reviewOn} help={w.reviewHelp} value={typed.reviewOn} onChange={(reviewOn) => type({ reviewOn })} />) : null}
       {form.linked ? part('links', <Files form={form} />) : null}
     </View>
