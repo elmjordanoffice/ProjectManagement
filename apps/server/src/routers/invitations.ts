@@ -65,7 +65,7 @@ export const invitationsRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       }
       const member = await tx.execute(sql`select 1 from project_member pm join app_user u on u.id = pm.user_id
-                                           where pm.project_id = ${input.projectId} and u.email = ${input.email}`);
+                                           where pm.project_id = ${input.projectId} and u.email = ${input.email} and pm.access_ended_at is null`);
       if (member.rows.length > 0) throw new TRPCError({ code: 'CONFLICT', message: 'alreadyMember' });
       const open = await tx.execute(sql`select 1 from invitation where project_id = ${input.projectId} and email = ${input.email}
                                          and accepted_at is null and revoked_at is null and expires_at > now()`);

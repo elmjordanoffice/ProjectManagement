@@ -2,6 +2,9 @@ import { useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { sponsorDayWords } from '@almodeer/i18n';
+import { NO_ANSWER } from '../../decisions/draft';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
@@ -170,7 +173,7 @@ export function AnswerTile({ of, values, managerName }: { of: Decisions; /** Wha
           <Rows>
             {others.map((matter) => (
               <Place key={matter.key} id={matter.ask.id}>
-                <Row name={matter.ask.question} note={<When matter={matter} />} open={{ onPress: () => pick(matter.key) }} caret />
+                <Row name={matter.ask.question} whole note={<When matter={matter} />} open={{ onPress: () => pick(matter.key) }} caret />
               </Place>
             ))}
             {values.map((matter) => (
@@ -189,8 +192,10 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
   const { acts, visit } = useDayPage();
   const say = useSponsorWords();
   const { ask } = matter;
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
+  const form = useForm('sponsorAnswer', ask.id, NO_ANSWER);
+  const reason = form.written.why;
+  const chosen = ask.options.some((o) => o.id === form.written.chosen) ? form.written.chosen : null;
+  const setChosen = (id: string) => form.set({ chosen: id });
   const { busy, chosen: pressed, error } = visit.of(matter.key);
   const options = ask.options.map((option) => ({ id: option.id, ...say.option(option) }));
   const guides = chosen === 'back_to_project';
@@ -200,6 +205,7 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
     if (!given || !reason.trim()) return;
     void visit.act(matter.key, async () => {
       await acts.decide({ id: ask.id, version: ask.version, optionId: given.id, reason: reason.trim() });
+      form.letGo();
       onSent?.();
       return { words: say.sent(given.given, managerName) };
     });
@@ -214,7 +220,8 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
       )}
       <Unfolds open={!!chosen} style={{ marginTop: 14 }}>
         <View ref={opened} style={{ gap: 14 }}>
-          <Field label={guides ? say.guidance : say.reason} value={reason} onChange={(typed) => setReason(typed.replace(ONE_LINE, ' ').slice(0, MAX))} onSubmit={send} error={oneLine ? (guides ? say.notYet.guidance : say.notYet.reason) : null} />
+          <Brought of={form} sends />
+          <Field label={guides ? say.guidance : say.reason} value={reason} onChange={(typed) => form.set({ why: typed.replace(ONE_LINE, ' ').slice(0, MAX) })} onSubmit={send} error={oneLine ? (guides ? say.notYet.guidance : say.notYet.reason) : null} />
           <Acts>
             <Go onPress={send} waiting={busy && pressed !== LEFT} wide={layout === 'phone'} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>
               {say.send(managerName)}

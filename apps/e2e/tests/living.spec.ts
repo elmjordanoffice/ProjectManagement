@@ -576,6 +576,49 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
   await expect(sheet).toBeHidden();
 });
 
+test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
+  type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
+  type View = { groups: Record<string, { rule: Rule | null }[]>; versions: Record<string, number> };
+  await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
+  const stands = async () => {
+    const view = await trpc<View>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
+    const rule = Object.values(view.groups).flat().find((r) => r.rule?.label === REPORT)!.rule!;
+    return { rule, version: view.versions[rule.id]! };
+  };
+  const elsewhere = async (change: Partial<Rule>) => {
+    const { rule, version } = await stands();
+    await trpc(page.request, 'dates.save', { projectId: DEMO.project, id: rule.id, version, rule: { ...rule, factId: rule.fact.id, silenceFactId: null, ...change } }, 'mutation');
+  };
+  const { remindDays, owedBy } = (await stands()).rule;
+  const [theirs, mine] = [remindDays + 4, remindDays + 1];
+  await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
+  const sheet = page.getByRole('dialog', { name: `Change the rule for “${REPORT}”` });
+  await sheet.getByRole('button', { name: 'Reminder: higher' }).click();
+  await expect(sheet.getByText(`Starts ${mine} working days before`)).toBeVisible();
+  await elsewhere({ remindDays: theirs });
+  const confirm = sheet.getByRole('button', { name: 'Confirm the rule' });
+  await confirm.click();
+  await expect(sheet.getByRole('alert')).toContainText('Someone changed “Reminder” while you were writing.');
+  await expect(sheet.getByText(`Now: Starts ${theirs} working days before`, { exact: true })).toBeVisible();
+  expect((await stands()).rule.remindDays).toBe(theirs);
+  await confirm.click();
+  await expect(sheet).toBeHidden();
+  expect((await stands()).rule.remindDays).toBe(mine);
+
+  // What the person here didn't touch is kept as somebody else left it, and theirs is taken with one press.
+  await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
+  await sheet.getByRole('button', { name: 'Reminder: higher' }).click();
+  await elsewhere({ remindDays, owedBy: 'both' });
+  await confirm.click();
+  await expect(sheet.getByRole('alert')).toContainText('Someone changed “Reminder” while you were writing.');
+  await expect(sheet.getByRole('group', { name: 'Who owes it' }).getByRole('button', { name: 'Both sides' })).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Use what stands now: Reminder' }).click();
+  await confirm.click();
+  await expect(sheet).toBeHidden();
+  expect((await stands()).rule).toMatchObject({ remindDays, owedBy: 'both' });
+  await elsewhere({ owedBy });
+});
+
 test('J2: the client accepts a delivery in Almodeer, and the project manager approves, downloads and marks sent the request it releases', async ({ page, browser }) => {
   test.setTimeout(480_000);
   // The design document is written.
@@ -933,6 +976,72 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   await expect(page.getByRole('button', { name: /^Mark as sent/ })).toHaveCount(0);
   row = (await outgoingList(page.request)).find((r) => r.id === eventRequestId)!;
   expect(await trpcRefusal(page.request, 'outgoing.markSent', { id: eventRequestId, version: row.version, sentOn: '2027-03-10', share: [] }, 'mutation')).toEqual(REFUSED);
+});
+
+test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page }) => {
+  test.setTimeout(180_000);
+  const CHANGES = 'Name who signs for the hospital.';
+  const taken = taskPanelWords('en', '2027-03-10').path.back;
+  await signInAs(page, USERS.layla.email, null);
+  let panel = await openMilestone(page, KICKOFF);
+  await panel.getByRole('button', { name: 'Record the delivery' }).click();
+  const first = panelOf(page, 'When was it delivered?');
+  await first.getByRole('textbox', { name: 'The day' }).fill('2027-01-17');
+  await first.getByRole('radiogroup', { name: 'The payment it releases' }).getByRole('radio', { name: 'None', exact: true }).click();
+  await first.getByRole('button', { name: 'Save 17 January', exact: true }).click();
+  await expect(way(panel, 'Delivered')).toContainText(/On 17\sJanuary/);
+
+  // The client wrote back outside Almodeer, and the project manager records what they asked for.
+  await panel.getByRole('button', { name: 'Record the answer', exact: true }).click();
+  const answer = page.getByRole('dialog', { name: /^What did .*answer\?$/ });
+  await answer.getByRole('button', { name: 'Changes asked for', exact: true }).click();
+  await answer.getByRole('textbox', { name: 'The day of the answer' }).fill('2027-01-24');
+  await answer.getByRole('textbox', { name: 'What has to change' }).fill(CHANGES);
+  await answer.getByRole('button', { name: 'Save the answer', exact: true }).click();
+  await expect(way(panel, 'In review')).toContainText(/Changes asked on 24\sJanuary/);
+  await expect(panel.getByText(CHANGES)).toBeVisible();
+
+  // Delivered again, by mistake: the new delivery takes the first one's place, with a review of its own and nothing asked of it.
+  await panel.getByRole('button', { name: 'Record the new delivery', exact: true }).click();
+  const again = panelOf(page, 'When was it delivered again?');
+  await expect(again.getByText(CHANGES)).toBeVisible();
+  await again.getByRole('textbox', { name: 'The day' }).fill('2027-02-07');
+  await again.getByRole('button', { name: 'Save 7 February', exact: true }).click();
+  await expect(way(panel, 'Delivered')).toContainText(/Delivery 2, on 7\sFebruary/);
+  await expect(panel.getByText(CHANGES)).toHaveCount(0);
+
+  // Undo stands beside it: the first delivery comes back with its day, the day of the answer and its words, and it is said aloud.
+  await way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true }).click();
+  const stands = async () => {
+    await expect(way(panel, 'Delivered')).toContainText(/On 17\sJanuary/);
+    await expect(way(panel, 'In review')).toContainText(/Changes asked on 24\sJanuary/);
+    await expect(panel.getByText(CHANGES)).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Record the new delivery', exact: true })).toBeVisible();
+    await expect(way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  };
+  await stands();
+  await expect(page.getByRole('status').filter({ hasText: taken.delivery.told })).toBeAttached();
+  // Not only on the page: it was put back in the project.
+  panel = await openMilestone(page, KICKOFF);
+  await stands();
+
+  // What the client answered doesn't go with the delivery by one press: the answer is taken back by its name first, then the delivery.
+  const takeBack = async (what: 'answer' | 'remove') => {
+    await panel.getByRole('button', { name: 'More', exact: true }).click();
+    if (what === 'answer') await expect(page.getByRole('menuitem', { name: taken.remove.words, exact: true })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: taken[what].words, exact: true }).click();
+    const question = panelOf(page, taken[what].title);
+    await expect(question.getByText(taken[what].body)).toBeVisible();
+    await question.getByRole('button', { name: taken[what].words, exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: taken[what].told })).toBeAttached();
+  };
+  await takeBack('answer');
+  await expect(way(panel, 'In review')).toContainText(/The review ended on 31\sJanuary with no answer/);
+  await expect(panel.getByText(CHANGES)).toHaveCount(0);
+  await takeBack('remove');
+  // The kick-off is as it was before, with no delivery, as the next journey needs it.
+  await expect(way(panel, 'Delivered')).toContainText('Not yet');
+  await expect(panel.getByRole('button', { name: 'Record the delivery' })).toBeVisible();
 });
 
 test('J3: the co-manager records a delivery; asking the client and counting silence as acceptance are the project manager’s', async ({ page, browser }) => {

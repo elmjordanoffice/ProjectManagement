@@ -30,7 +30,7 @@ export const sponsorDayAr: typeof sponsorDayEn = {
   status: { title: 'الحالة', how: 'كيف عرفنا ذلك', report: 'آخر تقرير' },
   know: { why: 'سبب الحالة: {status}', from: 'من مواعيد المشروع وتكاليفه وسجلاته. ولا يظهر هنا ما قاله أي شخص عن عمله.' },
   dates: { title: 'مواعيد العقد الأخرى', all: 'كل المواعيد', plan: 'إذا سار باقي العمل وفق الخطة', pace: 'بالوتيرة الحالية' },
-  worse: { title: 'ما قد يزيد الأمر سوءًا', nothing: 'لا خطة للتعامل معه بعد', owner: 'المسؤول عن متابعته: {name}', noOwner: 'لا مسؤول عن متابعته بعد', review: 'موعد مراجعته {date}', all: 'كل المخاطر ({count})' },
+  worse: { title: 'ما قد يزيد الأمر سوءًا', nothing: 'لا خطة للتعامل معه بعد', noOwner: 'لا مسؤول عن متابعته بعد', review: 'موعد مراجعته {date}', all: 'كل المخاطر ({count})' },
   since: { title: 'منذ آخر زيارة', all: 'كل ما تغيّر' },
   others: {
     title: plural({ one: 'مشروعك الآخر', two: 'مشروعاك الآخران', few: 'مشاريعك الـ{count} الأخرى', other: 'مشاريعك الـ{count} الأخرى' }),

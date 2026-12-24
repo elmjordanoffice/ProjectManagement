@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { agreeLetter, isolateName, questionLetter, sponsorLetter, type Locale, type RehearsalPageWords } from '@almodeer/i18n';
 import { Act, Tries, useLook, useTell, Words, type Person } from '../../kit';
+import { toChoose } from '../../lib/toChoose';
 import { useLetter } from '../../matters/letter';
 import { askQuestion, type OpenQuestion } from '../../matters/questions';
 import { sideOf } from '../../registers/log/who';
@@ -90,7 +91,7 @@ function doing({ change, item, picture, page, w }: Side & { change: Change; pict
 }
 
 /** Everyone the page's letters may go to, with whose side they stand on. */
-const everyone = (page: RoomPage) => page.parties.flatMap((party) => party.people.map((p) => ({ ...p, party })));
+const everyone = (page: RoomPage) => page.parties.flatMap((party) => toChoose(party.people).map((p) => ({ ...p, party })));
 const personAt = (name: string, side: Person['side']): Person => ({ name, initials: initialsOf(name), side });
 /** The contract's language, which its people read, where a question quotes it. */
 const languageOf = (page: RoomPage, locale: Locale): Locale => page.questions?.questions.find((q) => q.quotes.length)?.quotes[0]!.language ?? locale;

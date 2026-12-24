@@ -60,8 +60,8 @@ function useClose(): () => void {
 function Head({ title, close }: { title?: string; close: string }) {
   const { layout } = useLook();
   const x = <Tool icon={XIcon} label={close} onPress={useClose()} />;
-  if (layout !== 'phone') return <AloneHead start={x} />;
-  return <AloneHead middle={title ? <Words weight="600">{title}</Words> : null} end={x} />;
+  const name = title ? <Words weight="600">{title}</Words> : null;
+  return layout === 'phone' ? <AloneHead middle={name} end={x} /> : <AloneHead start={x} middle={name} />;
 }
 
 function Offered({ setup }: { setup: NewProjectSetup }) {

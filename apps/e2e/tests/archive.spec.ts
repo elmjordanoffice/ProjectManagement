@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, expectPage, heading, openSpace, presetLook, said, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, expectPage, heading, openSpace, presetLook, projectButton, said, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { qamarLabId } from './qamar-lab';
@@ -24,6 +24,7 @@ import { moveDay } from './wadi-ghaim';
  *   every project, "All my projects", under QLR.
  * - H8: an upload that was cut off is tried again where it stands, and one that is done after Hana has left
  *   the page leaves her where she is, and says so.
+ * - H9: a file gone back to after another project was opened still names the people of its own.
  *
  * They run in order, each building on the one before; archived.spec.ts follows on the same database.
  */
@@ -324,8 +325,28 @@ test('H8: a version whose upload was cut off is added with a second press, and o
   await expect(sheet.getByRole('alert')).toHaveCount(0);
   // It is still on its way, and Hana doesn't wait for it.
   await openSpace(page, 'Today');
-  await expect(page).toHaveURL(/\/today(\?|$)/);
+  // All my projects: Hana is on two, and has chosen neither for Today on this device (docs/one-today.md section 4.2).
+  await expect(page).toHaveURL(/\/today\/all$/);
   arrive();
   await expect(said(page, 'The new version is here')).toBeVisible();
-  await expect(page).toHaveURL(/\/today(\?|$)/);
+  await expect(page).toHaveURL(/\/today\/all$/);
+});
+
+test('H9: a file Hana goes back to, after she opened another project, still says who of its own project sees it', async ({ browser }) => {
+  const page = await open(browser, 'hana', '/plan/documents');
+  await file(page, /^Acceptance certificate/).first().click();
+  await expectPage(page, 'Acceptance certificate');
+  const at = page.url();
+  // The sponsor and the client of this project.
+  const seers = page.getByRole('main').getByRole('listitem').filter({ hasText: /Omar\sSaleh|Salma\sRahman/ });
+  await expect(seers).toHaveCount(2);
+  await openSpace(page, 'Today');
+  await projectButton(page, 'Qamar lab results app').click();
+  await page.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(at);
+  await expectPage(page, 'Acceptance certificate');
+  await expect(seers).toHaveCount(2);
+  await page.context().close();
 });

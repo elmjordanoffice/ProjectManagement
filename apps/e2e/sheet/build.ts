@@ -7,7 +7,7 @@
  * The parts are the app's own React Native components. A browser gets them through react-native-web, as Metro gives
  * them to the web app; what Metro and Babel do for the few packages that need it is done here.
  */
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -85,6 +85,10 @@ const forWeb: Plugin = {
   },
 };
 
+/** What a page may ask of the app itself: its name and which version this is. */
+const { name, slug, version } = (JSON.parse(readFileSync(path.join(app, 'app.json'), 'utf8')) as { expo: { name: string; slug: string; version: string } }).expo;
+const env = { NODE_ENV: 'production', EXPO_OS: 'web', EXPO_PUBLIC_API_URL: 'http://sheet', APP_MANIFEST: { name, slug, version } };
+
 const options = (): BuildOptions => ({
   stdin: { contents: entry(), resolveDir: here, sourcefile: 'sheet.tsx', loader: 'tsx' },
   bundle: true,
@@ -105,7 +109,7 @@ const options = (): BuildOptions => ({
   // Web forms first, as Metro resolves them.
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'],
   loader: { '.js': 'jsx', '.ttf': 'file', '.woff2': 'file', '.png': 'file' },
-  define: { __DEV__: 'false', global: 'globalThis', 'process.env': '{"NODE_ENV":"production","EXPO_OS":"web","EXPO_PUBLIC_API_URL":"http://sheet"}' },
+  define: { __DEV__: 'false', global: 'globalThis', 'process.env': JSON.stringify(env) },
   plugins: [forWeb, worklets()],
 });
 

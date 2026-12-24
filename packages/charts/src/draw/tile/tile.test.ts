@@ -98,6 +98,20 @@ describe('pins on a grid of months', () => {
       }
   });
 
+  it('keeps every day’s line clear of round corners, and no further out than that', () => {
+    const lastOfMonth = { today: '2027-03-10', pins: [{ id: 'contract', on: '2027-08-31' }, { id: 'pace', on: '2027-08-25' }] };
+    const firstOfMonth = { today: '2027-04-01', pins: [{ id: 'contract', on: '2027-08-31' }] };
+    for (const width of [260, 320, 364, 553, 1072])
+      for (const input of [lastOfMonth, firstOfMonth, GO_LIVE]) {
+        const { today, pins } = layPins(input, { width, sizeOf, corner: 28 });
+        const lines = [today.x, ...pins.map((pin) => pin.x)];
+        expect(Math.min(...lines), `${width}`).toBeGreaterThanOrEqual(28);
+        expect(Math.max(...lines), `${width}`).toBeLessThanOrEqual(width - 28);
+      }
+    expect(layPins(lastOfMonth, { width: 553, sizeOf, corner: 28 }).pins[0]!.x).toBeGreaterThan(553 - 28 - 6);
+    expect(layPins(lastOfMonth, { width: 0, sizeOf, corner: 28 }).pins).toHaveLength(2);
+  });
+
   it('hatches the late days alone, darker the later they are', () => {
     const [contract, pace] = ['contract', 'pace'].map((id) => laid.pins.find((pin) => pin.id === id)!.x);
     expect(laid.hatch.length).toBeGreaterThan(20);

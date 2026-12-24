@@ -15,6 +15,7 @@ import { initialsOf, Tooltip } from '../ui';
 import { Icon } from '../ui/Icon';
 import { ArrowClockwiseIcon, PlusIcon } from '../ui/icons';
 import { Bricks } from './Bricks';
+import { LARGE } from './Points';
 import type { BoardItem, Item, Work } from './useWork';
 
 type Sized = Pick<Item, 'estimate' | 'status' | 'kind' | 'carriedFrom' | 'addedOn'>;
@@ -58,13 +59,16 @@ export function SizeRow({ item, w, kept = true, flow = false }: { item: Sized; w
 /** Who has it, their faces beside their names, or the place nobody has yet. */
 export function OwnersOf({ names, page, small = false }: { names: readonly string[]; page: Pick<Work, 'w' | 'voices'>; small?: boolean }) {
   const { w, voices } = page;
+  const { scale } = useLook();
+  const said = names.length ? w.names(names) : w.board.nobody;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}>
       <View aria-hidden style={{ flexDirection: 'row', gap: 4 }}>
         {names.length ? names.slice(0, 2).map((name) => <Face key={name} initials={initialsOf(name)} side={voices.side(name)} size="small" />) : <Face size="small" />}
       </View>
       <Words as={small ? 'small' : 'note'} tone={names.length ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
-        {names.length ? w.names(names) : w.board.nobody}
+        {/* A long name is wider than a card once the letters are large, so there it takes a second line. */}
+        {scale >= LARGE ? said.replaceAll('\u00a0', ' ') : said}
       </Words>
     </View>
   );

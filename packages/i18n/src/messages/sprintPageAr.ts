@@ -34,6 +34,7 @@ export const sprintPageAr: typeof sprintPageEn = {
     save: 'حفظ',
     again: 'إعادة المحاولة',
     drop: 'تركه',
+    closed: 'أُغلق التطبيق قبل أن يُحفظ هذا. يُرجى التأكد من عدم وجوده قبل إعادة المحاولة.',
   },
 
   ritual: {

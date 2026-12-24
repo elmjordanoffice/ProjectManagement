@@ -199,8 +199,9 @@ function stretched(days: number, doneHundredths: number, plannedDays: number): n
 
 /**
  * The Schedule "Move unfinished work to after today" sets, with every unfinished task's remaining
- * working days stretched by one over the pace, scheduled again. Returns the key task's finish, or the
- * Schedule's finish with no key date.
+ * working days stretched by one over the pace, scheduled again. Work under way keeps what is done where
+ * it was, and holds none of the days gone again where slower work before it now puts it later (E180).
+ * Returns the key task's finish, or the Schedule's finish with no key date.
  */
 export function replayFinish(moved: MoveResult, input: Pick<MoveInput, 'projectStart' | 'calendar' | 'links' | 'today' | 'keep'>, keyId: string | null, pace: { doneHundredths: number; plannedDays: number }): string {
   const { calendar } = input;
@@ -208,6 +209,8 @@ export function replayFinish(moved: MoveResult, input: Pick<MoveInput, 'projectS
   const after = new Map(moved.after.tasks.map((t) => [t.id, t]));
   // Each task's duration as the plan holds it, before the move lengthened late work.
   const original = new Map(moved.before.tasks.map((t) => [t.id, t.duration]));
+  /** The work under way that runs from before today: the start its length was counted from, and what is left of it. */
+  const goesOn = new Map<string, { start: string; left: number }>();
   const rows: MoveTaskInput[] = moved.tasks.map((row) => {
     const t = after.get(row.id);
     if (!t || t.summary || keep.has(row.id) || row.status === 'done' || t.percentComplete >= 100 || row.duration === 0) return row;
@@ -215,12 +218,25 @@ export function replayFinish(moved: MoveResult, input: Pick<MoveInput, 'projectS
       // Work under way keeps what is done where it was; what is left by its percent, as "Move unfinished
       // work" counts it, runs from today at the stretch's pace.
       const elapsed = Math.max(0, calendar.workdaysBetween(t.start, moved.from));
-      const left = Math.max(1, Math.ceil((original.get(row.id)! * (100 - t.percentComplete)) / 100));
-      return { ...row, duration: elapsed + stretched(left, pace.doneHundredths, pace.plannedDays) };
+      const left = stretched(Math.max(1, Math.ceil((original.get(row.id)! * (100 - t.percentComplete)) / 100)), pace.doneHundredths, pace.plannedDays);
+      goesOn.set(row.id, { start: t.start, left });
+      return { ...row, duration: elapsed + left };
     }
     return { ...row, duration: stretched(row.duration, pace.doneHundredths, pace.plannedDays) };
   });
-  const result = schedule({ projectStart: input.projectStart, calendar, statusDate: input.today, tasks: rows, links: input.links });
+  const run = () => schedule({ projectStart: input.projectStart, calendar, statusDate: input.today, tasks: rows, links: input.links });
+  let result = run();
+  // Each start only moves later here, so this ends.
+  for (;;) {
+    const later = result.tasks.filter((t) => goesOn.has(t.id) && t.start > goesOn.get(t.id)!.start);
+    if (later.length === 0) break;
+    for (const t of later) {
+      const work = goesOn.get(t.id)!;
+      work.start = t.start;
+      rows.find((r) => r.id === t.id)!.duration = (t.start < moved.from ? calendar.workdaysBetween(t.start, moved.from) : 0) + work.left;
+    }
+    result = run();
+  }
   return keyId ? result.tasks.find((t) => t.id === keyId)!.finish : result.projectFinish;
 }
 

@@ -19,6 +19,8 @@ export interface Held<D extends object> {
   seen: Partial<D>;
   /** The record as it was when the panel opened, or when the person was last told. */
   told: { version: number; now: D };
+  /** What was saved over that version, until the record has been read again. */
+  sent?: { part: Partial<D>; over: number };
 }
 
 const plain = (v: unknown) => JSON.stringify(typeof v === 'string' ? v.trim() : (v ?? null));
@@ -46,6 +48,9 @@ export function saved<D extends object>({ mine }: Held<D>, part: Partial<D>, ver
   return { mine: rest, from: stood, seen: stood, told: { version, now } };
 }
 
+/** The same once the record is newer than what was saved over; until then it waits. */
+export const settled = <D extends object>(held: Held<D>, version: number, now: D): Held<D> => (held.sent && version > held.sent.over ? saved(held, held.sent.part, version, now) : held);
+
 /** What of the person's own differs from what stands. */
 export const toSend = <D extends object>({ mine }: Held<D>, now: D): Partial<D> => pick(mine, (k) => !same(mine[k], now[k]));
 
@@ -60,3 +65,9 @@ export function tell<D extends object>(held: Held<D>, version: number, now: D): 
   const theirs = keysOf<D>(now).filter((k) => !(k in held.mine) && !same(held.told.now[k], now[k]));
   return { held: { ...held, seen: pick(now, (k) => k in held.mine), told: { version, now } }, news: { both: changedSince(held, held.seen, now), theirs } };
 }
+
+/**
+ * What a person set earlier, opened once more: they are told now of what has changed since, as it stands under theirs. A new
+ * record has nobody else's words in it, so it only goes on from what the panel starts with today.
+ */
+export const again = <D extends object>(held: Held<D>, version: number, now: D): Held<D> => (version ? tell(settled(held, version, now), version, now).held : set(beganAt(version, now), held.mine, now));

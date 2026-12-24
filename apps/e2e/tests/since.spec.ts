@@ -282,7 +282,7 @@ test.describe('C12, since you last looked', () => {
       const before = await prepared.count();
       await prepared.first().click();
       await expect(page).toHaveURL(/\/report\/reports\/[^/]+$/);
-      await expect(page.getByRole('heading', { level: 1 })).toContainText('Weekly status');
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(m.reporting.reportKinds.weekly_status);
       await page.goto('/today');
       panel = await openSince(page, locale);
       await expect(prepared).toHaveCount(before - 1);

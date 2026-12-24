@@ -4,8 +4,9 @@
  * a page that is open shows what came of it. Kept while the app is open, as its draft is.
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import type { Made } from './data';
+import { holds } from '../lib/renew';
 import type { Draft, Form } from './draft';
+import type { Made } from './project';
 import type { SoFarFacts } from './SoFar';
 
 /** What was started, as it was sent. */
@@ -64,3 +65,6 @@ export const leftOf = ({ notUploaded, notInvited }: Made): { files: string[]; pe
   files: notUploaded.map(({ name }) => name),
   people: notInvited.map(({ name }) => name),
 });
+
+// What was left out is known here alone until it is tried again.
+holds(() => [...all.values()].some((going) => going.state === 'started' && Object.values(leftOf(going.started.made)).some((names) => names.length > 0)));

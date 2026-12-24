@@ -45,7 +45,7 @@ export function sponsorDayWords(locale: Locale, today: string) {
     send: (manager: string | null) => interpolate(w.send, { name: calls(manager) }),
     about: (act: string, question: string) => interpolate(w.about, { act, question }),
     why: (status: string) => interpolate(w.know.why, { status: locale === 'en' ? status.toLowerCase() : status }),
-    owner: (name: string) => interpolate(w.worse.owner, { name: personName(locale, name) }),
+    person: (name: string) => personName(locale, name),
     review: (on: string) => interpolate(w.worse.review, { date: date(on) }),
     allRisks: (n: number) => interpolate(w.worse.all, { count: formatNumber(locale, n) }),
     otherProjects: (n: number) => pluralise(locale, w.others.title, n, locale === 'en' ? { count: secondCount(locale, n) } : undefined),

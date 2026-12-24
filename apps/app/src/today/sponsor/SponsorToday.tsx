@@ -113,7 +113,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const values = visit.shown.filter((matter): matter is ValueMatter => matter.kind === 'value');
   // A benefit of their own whose value is due has a tile of its own only where no decision waits.
   const [value, ...more] = decisions ? [] : values;
-  const { own, stacked } = firstGroup(more, 1);
+  const { own, stacked } = firstGroup(more, 1, today);
   const n = visit.open.length;
   const stands = useSponsorStands(home, { leads: !read && !n && data !== undefined, preview: read });
   const note = useNoteTile(projectId, { shown: read, canWrite: projectRole === 'manager' });

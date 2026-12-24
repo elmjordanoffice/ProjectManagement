@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { mentionMatches, mentionQuery, mentionRuns } from '@almodeer/domain';
 import { Writing } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { toChoose } from '../lib/toChoose';
 import { FaceOf } from './parts';
 import { useTaskPage } from './useTask';
 import { sideOf } from './view';
@@ -14,7 +15,7 @@ export function MentionInput({ label, value, onChange, onSend, end, focused = fa
   const { w, snapshot } = useTaskPage();
   const [caret, setCaret] = useState(value.length);
   const query = mentionQuery(value, caret);
-  const matches = useMemo(() => (query ? mentionMatches(snapshot.people, query.query) : []), [query, snapshot.people]);
+  const matches = useMemo(() => (query ? mentionMatches(toChoose(snapshot.people), query.query) : []), [query, snapshot.people]);
   const naming = matches.length > 0 || mentionRuns(value, snapshot.people).some((run) => run.personId);
   return (
     <Writing

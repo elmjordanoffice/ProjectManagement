@@ -65,7 +65,7 @@ export function PastTile({ late, asks }: { late: readonly Owe[]; /** Those the r
 /** Someone of the reader's own side: ink for the reader. */
 const you = (name: string, me: string) => ({ ...faceOf({ name, side: 'client' }, me), side: name === me ? ('you' as const) : ('client' as const) });
 
-/** What the reader's next piece needs first, the piece itself, and what comes after their part. */
+/** What the reader's next piece needs first, the piece itself, and what comes after their part. When to expect the first is the tile's own button. */
 function Way({ next, waits }: { next: Owe; /** The amber word that says it can't start yet; where the tile says so already, it isn't said again. */ waits: boolean }) {
   const { me } = useDayPage();
   const { between, sides } = usePartySides();
@@ -80,7 +80,7 @@ function Way({ next, waits }: { next: Owe; /** The amber word that says it can't
   return (
     <Steps
       steps={[
-        { id: 'needs', who: us, name: say.needs(next.needs), note: note(say.canSay(next.needs, between.managerName)) },
+        { id: 'needs', who: us, name: say.needs(next.needs), note: null },
         {
           id: next.taskId,
           who: you(me, me),

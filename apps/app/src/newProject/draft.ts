@@ -5,8 +5,9 @@
 import { useSyncExternalStore } from 'react';
 import type { PickedFile } from '../lib/files';
 import { onLeft } from '../lib/query';
+import { holds } from '../lib/renew';
 import type { readContract, Unreadable } from './data';
-import { emptyForm, fillFromContract, type ContractClause, type FileRow, type NewProjectForm } from './form';
+import { emptyForm, fillFromContract, isBegun, type ContractClause, type FileRow, type NewProjectForm } from './form';
 
 export type Form = NewProjectForm<PickedFile>;
 export type File = FileRow<PickedFile>;
@@ -47,6 +48,7 @@ export function keepDraft(key: string, draft: Draft | null): void {
 }
 
 onLeft(() => [...drafts.keys()].forEach((key) => keepDraft(key, null)));
+holds(() => [...drafts.values()].some(({ form }) => isBegun(form, form.ourParty)));
 
 /** One person's draft in one organisation. */
 export const draftKey = (orgId: string, userId: string) => `${orgId} ${userId}`;

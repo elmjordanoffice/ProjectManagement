@@ -69,6 +69,7 @@ export const tasksPageEn = {
     outside: 'Not in a phase',
     addTo: 'Add a task to {name}',
     added: '{name} is added',
+    notAdded: 'It isn’t added.',
     adding: 'A new task in {name}',
     write: 'Its name',
     next: 'Enter adds it, and the next can be written',

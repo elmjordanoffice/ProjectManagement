@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { COMMUNICATION_KINDS } from '@almodeer/domain';
 import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { Act, Answers, Field, Go, Panel, PickField, useLook, Words } from '../kit';
 import { httpStatus } from '../lib/trpc';
 import type { Item } from '../registers/data';
@@ -10,7 +11,6 @@ import { Drafted } from '../registers/log/Part';
 import { WhoPick } from '../registers/log/WhoPick';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
-import { useDraft } from '../task/drafts';
 import { GROUP, messageDraftOf, messageFrom, RHYTHMS, type MessageDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
 import type { StakeActs, StakesRead } from './useStakes';
@@ -84,33 +84,30 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
   const { locale, m } = useLook();
   const p = m.registerPages;
   const f = w.message;
-  const [typed, setTyped] = useDraft('message:new');
   const rhythm = RHYTHMS.find((id) => of?.frequency && oftenOf(locale, m, of.frequency) === f.every[id]) ?? null;
-  const correction = useCorrection<MessageDraft>(of?.version ?? 0, messageDraftOf(of, { rhythm, duty: of && read.dutyOf(of), to }), of ? undefined : { what: typed });
+  const correction = useCorrection<MessageDraft>('plannedMessage', of ? of.id : to && `new ${to}`, of?.version ?? 0, messageDraftOf(of, { rhythm, duty: of && read.dutyOf(of), to }));
   const { draft, set, stands: now } = correction;
   const { what, to: whom, often } = draft;
-  const [more, setMore] = useState(!!of);
+  const [more, setMore] = useState(!!of || !!correction.back);
   const [tried, setTried] = useState(false);
   const { plan } = acts;
-  const type = (v: string) => {
-    set({ what: v.slice(0, 300) });
-    if (!of) setTyped(v.slice(0, 300));
-  };
   const press = () => {
     setTried(true);
     if (!what.trim() || plan.isPending) return;
-    plan.mutate(
-      { of: of && { id: of.id, version: correction.version }, item: messageFrom(draft, of, rhythm, f.every) },
-      {
-        onSuccess: () => (setTyped(''), onDone()),
-        onError: (why) => {
-          if (!of || httpStatus(why) !== 409) return;
-          correction.refused();
-          // What stands now may be under a field that is folded away.
-          setMore(true);
+    void plan
+      .mutateAsync(
+        { of: of && { id: of.id, version: correction.version }, item: messageFrom(draft, of, rhythm, f.every) },
+        {
+          onSuccess: onDone,
+          onError: (why) => {
+            if (!of || httpStatus(why) !== 409) return;
+            correction.refused();
+            // What stands now may be under a field that is folded away.
+            setMore(true);
+          },
         },
-      },
-    );
+      )
+      .then(correction.done, () => undefined);
   };
   const nameOf = (id: string | null) => read.parties.flatMap((x) => x.people).find((x) => x.id === id)?.name;
   const stands = useStands<MessageDraft>(correction, {
@@ -143,8 +140,9 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
     >
       <View style={{ gap: 24, paddingBottom: 12 }}>
         {of ? null : <Words tone="mute">{f.waits}</Words>}
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         <View>
-          <Field kind="lines" label={f.what} value={what} onChange={type} focused={!of} error={tried && !what.trim() ? f.whatMissing : null} help={stands.help('what')} />
+          <Field kind="lines" label={f.what} value={what} onChange={(v) => set({ what: v.slice(0, 300) })} focused={!of} error={tried && !what.trim() ? f.whatMissing : null} help={stands.help('what')} />
           {stands.under('what', true)}
         </View>
         <Asks label={f.whom} under={whom.party === GROUP ? null : stands.under('to')}>

@@ -202,12 +202,13 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
   ).rows;
   const facts: BriefFact[] = factRows.map((r) => ({ id: r.id, ...parseItem(r.kind, r.fields), label: factLabel(r.source, language) }) as BriefFact);
 
+  // Whoever was removed is given nothing more to do, so Deputy drafts with those who are on the project.
   const people: BriefPerson[] = (
     await tx.execute<{ id: string; name: string; organisation: string; party_kind: PartyKind; role_title: string | null; project_role: ProjectRole | null }>(
       sql`select pe.id, pe.name, pa.name as organisation, pa.kind as party_kind, pe.role_title, pm.role as project_role
           from person pe join party pa on pa.id = pe.party_id
           left join project_member pm on pm.person_id = pe.id and pm.project_id = pe.project_id
-          where pe.project_id = ${projectId}
+          where pe.project_id = ${projectId} and (pe.user_id is null or app.has_account(pe.id))
           order by coalesce(array_position(${sql.param(ROLE_ORDER)}::text[], pm.role::text), 99),
                    array_position(${sql.param(PARTY_ORDER)}::text[], pa.kind::text), pe.name, pe.id`,
     )

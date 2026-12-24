@@ -76,8 +76,9 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
   const p = w.person;
   if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
   if (beside) return <InvitationPanel of={invitations.data?.find((i) => i.id === beside.id) ?? null} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
-  // Whether our own people can sign in isn't a guest's to be told.
-  const shut = person.hasAccount || orgRole === 'guest' || asks ? null : sent ? stateOf(sent, w) : w.noAccount;
+  // Whether our own people can sign in isn't a guest's to be told; that somebody is gone from the project is.
+  const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
+  const shut = person.hasAccount || asks || (orgRole === 'guest' && person.onProject) ? null : sent ? stateOf(sent, w) : none;
   return (
     <Panel open onClose={onClose} title={person.name} named mark={<Face {...faceOf(person, party.kind, me.user.email)} size="medium" />} sub={<Facts of={rolesOf(m, person)} />}>
       <View style={{ gap: 30, paddingBottom: 16 }}>

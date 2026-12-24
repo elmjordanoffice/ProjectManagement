@@ -1,5 +1,5 @@
 /** What the pages on screen ask for again after a change, whichever page it was made on (lib/query.ts). */
-import type { MutationKey, QueryClient } from '@tanstack/react-query';
+import type { MutationKey, Query, QueryClient } from '@tanstack/react-query';
 import { httpStatus } from './trpc';
 
 /**
@@ -9,6 +9,22 @@ import { httpStatus } from './trpc';
  */
 export function rereadAfterConflict(qc: QueryClient, error: unknown): Promise<void> | undefined {
   return httpStatus(error) === 409 ? qc.invalidateQueries() : undefined;
+}
+
+/** The server heard the question and said no: the record is gone, or it is no longer theirs to read. */
+function refused(error: unknown): boolean {
+  const status = httpStatus(error);
+  return status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/**
+ * A page that has its answer keeps it, with whatever is being typed on it, when the same is asked again and no answer comes: it
+ * is as if it hadn't been asked, and the next look asks once more. Without this, a connection that drops for a moment makes
+ * "couldn't load" of a page that stands there whole. Only what was never read is an error, and what the server now refuses.
+ * The cache calls it (lib/query.ts) before anything on screen has heard of the failure.
+ */
+export function staysRead(error: unknown, query: Query<unknown, unknown>): void {
+  if (query.state.data !== undefined && !refused(error)) query.setState({ status: 'success', error: null });
 }
 
 /** Whose change it was: the router's name and the change's own. */
