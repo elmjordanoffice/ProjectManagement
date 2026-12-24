@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { allDayWords, dayWords, headlines } from '@almodeer/i18n';
 import { Stones } from '../../drawings';
 import { Band, Brief, Heading, LargeThing, Loading, NotLoaded, useInFrame, useLook, Words } from '../../kit';
+import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
 import { Ends } from '../Ends';
 import { TodaySources } from '../TodaySources';
@@ -40,7 +41,7 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
   const phone = layout === 'phone';
   const at = useMemo<RowAt>(() => ({ locale, m, today, say: dayWords(locale, today), all: allDayWords(locale, today) }), [locale, m, today]);
   const { all, say } = at;
-  const visit = useVisit(of.matters);
+  const visit = useVisit(of.matters, useDid());
   const [over, setOver] = useState<OverList | null>(null);
   const shut = useCallback(() => setOver(null), []);
   const name = m.todayAll.allProjects;

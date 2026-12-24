@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Matter, OpenQuestion } from '@almodeer/domain';
 import type { Did } from '../kit';
+import type { useDid } from '../state/history';
 
 /** What was done with a matter, or one of its questions, on this visit. */
 export interface Handled {
@@ -20,8 +21,19 @@ export interface Handled {
 
 const UNTOUCHED: Handled = { busy: false, did: null, still: false, chosen: null, kept: null, error: null };
 
-/** What a press sends, and what the page says once it is kept. `undo` puts it back, and the page with it. Null where nothing was done and somebody else has said why. */
-export type Doing = () => Promise<{ words: string; kept?: string; still?: boolean; undo?: () => Promise<unknown> } | null>;
+/** What a press did, and what the page says of it. Where there is a way back it is a step of the app's one history. */
+export interface Done {
+  words: string;
+  kept?: string;
+  still?: boolean;
+  /** Puts it back on the server. The step is kept here, and doing it again is the same press. */
+  undo?: () => Promise<unknown>;
+  /** The press that undoes a change whose step is kept already, such as the plan's. */
+  step?: () => void;
+}
+
+/** What a press sends. Null where nothing was done and somebody else has said why. */
+export type Doing = () => Promise<Done | null>;
 
 /** Kept in the order in which each was first seen, with the newest of each. */
 export function remember<T>(seen: Map<string, T>, live: readonly T[], keyOf: (one: T) => string): Map<string, T> {
@@ -53,7 +65,7 @@ const questionKey = (q: OpenQuestion) => q.key;
  * keeps its place on the page, with what was done and the way back, until the page is left (docs/ui/house-style.md
  * section 8). The count is always the server's: what is drawn here never adds to it or takes from it.
  */
-export function useVisit(live: readonly Matter[]) {
+export function useVisit(live: readonly Matter[], /** Keeps the way back in the app's one history. */ keep: ReturnType<typeof useDid>) {
   const [handled, setHandled] = useState<Record<string, Handled & { at: readonly Matter[] }>>({});
   const questions = questionsIn(live);
   // Remembering what was drawn is what keeps a settled matter in its place.
@@ -84,17 +96,28 @@ export function useVisit(live: readonly Matter[]) {
         set(key, { ...UNTOUCHED });
         return;
       }
-      const { words, kept = null, still = false, undo } = done;
+      const { words, kept = null, still = false } = done;
+      const said = { busy: false, still, kept, chosen, error: null };
+      let { undo } = done;
       const back = async () => {
-        set(key, { busy: true, error: null });
+        set(key, { busy: true });
         try {
           await undo!();
           set(key, { ...UNTOUCHED });
-        } catch (error) {
-          set(key, { busy: false, error });
+        } catch (refused) {
+          // The history says why. It stands as it was done, with no way back any more.
+          set(key, { ...said, did: { words } });
+          throw refused;
         }
       };
-      set(key, { busy: false, still, kept, did: { words, ...(undo ? { undo: () => void back() } : {}) } });
+      const again = async () => {
+        const redone = await doing();
+        undo = redone?.undo;
+        set(key, { ...said, did });
+      };
+      const press = done.step ?? (undo && keep(words, back, again));
+      const did: Did = { words, ...(press ? { undo: press } : {}) };
+      set(key, { ...said, did });
     } catch (error) {
       set(key, { ...UNTOUCHED, error });
     }

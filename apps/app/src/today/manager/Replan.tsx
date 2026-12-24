@@ -58,24 +58,9 @@ function ReplanActs({ matter, moves }: { matter: ReplanMatter; moves: NonNullabl
   const move = () =>
     visit.act(matter.key, async () => {
       keepMoves(moves.of);
-      let done: Awaited<ReturnType<typeof acts.move>>;
-      try {
-        done = await acts.move(moves.of);
-      } catch (refused) {
-        keepMoves(null);
-        throw refused;
-      }
-      if (!done) {
-        // The plan has changed since, which a toast has said; it is drawn as it is now.
-        keepMoves(null);
-        return null;
-      }
-      const { moved, saved } = done;
-      const undo = async () => {
-        await saved.undo();
-        keepMoves(null);
-      };
-      return { words: say.tasksMoved(moved), undo };
+      const done = await acts.move(moves.of);
+      // Null where the plan has changed since, which a toast has said.
+      return done && { words: say.tasksMoved(done.moved), step: done.saved.undo };
     });
   const leave = () => visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }));
   return (

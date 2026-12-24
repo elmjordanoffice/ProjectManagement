@@ -5,6 +5,7 @@ import type { Matter } from '@almodeer/domain';
 import { useLook, type Headline, type Press } from '../kit';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useReadableContract } from '../screens/hooks';
+import { useDid } from '../state/history';
 import { useSession } from '../state/session';
 import { useClientLetter, type Letter } from './letter';
 import { useVisit, type Visit } from './visit';
@@ -67,7 +68,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
   const sheet = useTaskSheet();
   const { project, today, role, matters } = day.list!;
   const acts = useDayActs(project.id, today);
-  const here = useVisit(matters ?? NONE);
+  const here = useVisit(matters ?? NONE, useDid());
   const visit = elsewhere ?? here;
   const [over, setOver] = useState<Over | null>(null);
   // It opens once for each time it is asked for, so the same address opens it again.
@@ -90,7 +91,9 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
   };
   const work = day.work.data;
   const from = work ? { list: work, length: day.lengthOf, me: me.user.name, open: openTask } : null;
-  const preview = moved ?? day.moves.data;
+  // Work that was moved is drawn as it moved, until it is put back.
+  const replan = visit.shown.find((matter) => matter.kind === 'replan');
+  const preview = (replan && (visit.of(replan.key).busy || visit.settled(replan.key)) ? moved : null) ?? day.moves.data;
   const asking = visit.shown.find((matter) => matter.kind === 'questions');
   const language = useReadableContract()?.language ?? locale;
   const theirs = useMemo(() => dayWords(language, today), [language, today]);
