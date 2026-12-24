@@ -260,6 +260,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     migrations_applied: one('select * from app.migrations_applied() as name'),
     my_org_ids: one('select * from app.my_org_ids()'),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
+    // The number a paper carries, worked out from what it is given: it reads no table (migration 0173).
+    paper_number: one('select app.paper_number($1, $2, 1) as r', ['change_request', JSON.stringify({ request: { number: 3 } })]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
     my_party_deadlines: one('select * from app.my_party_deadlines($1)', [project]),
     my_party_delivered: one('select * from app.my_party_delivered($1)', [project]),
