@@ -133,6 +133,8 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const row = (group: Group) => (item: BacklogItem, index: number) => {
     const sprints = can.plan && item.status !== 'done' ? page.sprints : [];
     const ways: MenuWay[][] = [
+      // A phone's row has no room for whose it is, so what nobody has is given from its menu.
+      layout === 'phone' && onGive && !item.owners.length && item.status !== 'done' ? [{ words: w.give.go, onPress: () => onGive(item) }] : [],
       sprints.map((s) => ({ words: w.of(item.sprint?.id === s.id ? b.row.out : b.row.into, s), onPress: () => put(item, item.sprint?.id === s.id ? null : s.id) })),
       can.order ? movesAt(index, group.items.length).map((how) => ({ words: b.row[how], onPress: () => move(item, how) })) : [],
     ].filter((ways) => ways.length);
