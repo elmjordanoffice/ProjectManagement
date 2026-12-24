@@ -105,7 +105,8 @@ describe('reading the registers', () => {
 
   it('an entry shows the check-in it was drafted from to the managers only; the sponsor reads the issue without it', async () => {
     const layla = await api('layla').registers.entry.query({ entryId: FIXTURE.issue });
-    expect(layla.checkin).toMatchObject({ id: SEEDED.danaCheckin, person: 'Dana Yassin', checkedOn: '2027-03-04' });
+    expect(layla.checkin).toMatchObject({ id: SEEDED.danaCheckin, task: 'UX design and clickable prototype', person: 'Dana Yassin', checkedOn: '2027-03-04' });
+    expect(layla.checkin!.note).toMatch(/another round/);
     const omar = await api('omar').registers.entry.query({ entryId: FIXTURE.issue });
     expect(omar.entry.title).toBe(TITLES.bookingFlow);
     expect(omar.checkin).toBeNull();
@@ -167,6 +168,21 @@ describe('adding, confirming, correcting and setting aside', () => {
     await expect(
       api('layla').registers.create.mutate({ projectId: P, kind: 'risk', entry: entryInput({ ownerPersonId: PEOPLE.salma }), fields: emptyFields('risk') }),
     ).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+  });
+
+  it('lists every draft of an entry in its own words, to the managers alone, and takes setting one aside back', async () => {
+    const drafts = async () => (await api('layla').registers.drafts.query({ projectId: P })).drafts;
+    const before = await drafts();
+    expect(before.length).toBeGreaterThan(0);
+    for (const who of ['yousef', 'omar', ...NO_READERS] as const) await expect(api(who).registers.drafts.query({ projectId: P }), who).rejects.toSatisfy(refused);
+    const [first] = before;
+    const { version } = (await api('layla').registers.entry.query({ entryId: first!.id })).entry;
+    expect((await api('layla').registers.entry.query({ entryId: first!.id })).entry).toMatchObject({ state: 'draft', title: first!.title, kind: first!.kind });
+    await api('layla').registers.setAside.mutate({ table: 'register_entry', id: first!.id, version, reason: null });
+    expect((await drafts()).map((d) => d.id)).not.toContain(first!.id);
+    await expect(api('hana').registers.putBack.mutate({ entryId: first!.id })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await api('layla').registers.putBack.mutate({ entryId: first!.id });
+    expect(await drafts()).toEqual(before);
   });
 
   it('the co-manager confirms a draft as themselves; it is numbered and counts from then on', async () => {

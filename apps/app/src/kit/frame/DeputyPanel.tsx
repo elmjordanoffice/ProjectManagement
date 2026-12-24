@@ -7,8 +7,9 @@ import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon } from '../../ui/icons';
 import type { Press } from '../hand';
 import { useLook } from '../look';
+import { usePlace } from '../parts/landing';
 import { Opened } from '../parts/Panel';
-import { Target } from '../Target';
+import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { AskField } from './AskField';
 import type { DeputyPanelProps, Draft } from './contract';
@@ -17,7 +18,7 @@ import type { DeputyPanelProps, Draft } from './contract';
 const MOST = 10;
 
 /** Deputy's panel: what it drafted and waits for a person, questions that fit the page, what it did, and the field. It drafts and finds; a person decides. */
-export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, children }: DeputyPanelProps) {
+export function DeputyPanel({ onClose, drafts, reading, questions, onAsk, did, how, one }: DeputyPanelProps) {
   const { c, locale, m } = useLook();
   const w = frameWords(locale).deputy;
   const [all, setAll] = useState(false);
@@ -27,22 +28,27 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
   return (
     <Opened
       inFrame
-      title={m.deputy.title}
-      mark={<DeputyStone size={22} />}
       shut={m.deputy.close}
       onClose={onClose}
-      foot={
-        <>
-          {onAsk ? <AskField label={w.field} ask={w.ask} onAsk={onAsk} /> : null}
-          <Words as="small" weight="500" tone="mute">
-            {w.foot}
-          </Words>
-        </>
-      }
+      {...(one ?? {
+        title: m.deputy.title,
+        step: 'all',
+        mark: <DeputyStone size={22} />,
+        foot: (
+          <>
+            {onAsk ? <AskField label={w.field} ask={w.ask} onAsk={onAsk} /> : null}
+            <Words as="small" weight="500" tone="mute">
+              {w.foot}
+            </Words>
+          </>
+        ),
+      })}
     >
-      {children ?? (
+      {one ? (
+        one.children
+      ) : (
         <>
-          {drafts.length ? null : (
+          {drafts.length || reading ? null : (
             <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
               <Stone state="done" />
               <Words weight="500">{w.clear}</Words>
@@ -56,8 +62,9 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
               {ready.length > shown.length ? <Row to={{ onPress: () => setAll(true) }} words={pluralise(locale, w.more, ready.length - shown.length)} icon={CaretDownIcon} /> : null}
             </Group>
           ) : null}
+          {reading}
           {working.length ? (
-            <Group title={w.working} apart={ready.length > 0}>
+            <Group title={w.working} apart={ready.length > 0 || !!reading}>
               {working.map((draft, i) => (
                 <DraftRow key={draft.id} draft={draft} first={i === 0} />
               ))}
@@ -100,6 +107,7 @@ const line = (colour: string) => ({ borderTopWidth: 1, borderColor: colour });
 
 function DraftRow({ draft, first }: { draft: Draft; first: boolean }) {
   const { c } = useLook();
+  const node = usePlace<TargetNode>(draft.landing);
   const words = (
     <>
       <View style={{ flex: 1 }}>
@@ -117,7 +125,7 @@ function DraftRow({ draft, first }: { draft: Draft; first: boolean }) {
   return (
     <View role="listitem" style={first ? null : line(c.hair)}>
       {draft.open ? (
-        <Target to={draft.open} style={look}>
+        <Target ref={node} to={draft.open} style={look}>
           {words}
         </Target>
       ) : (

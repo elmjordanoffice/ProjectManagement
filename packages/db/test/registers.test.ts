@@ -401,6 +401,25 @@ describe('who writes', () => {
     });
   });
 
+  it('a draft set aside by a slip is put back by whoever set it aside, within a day, and what was once confirmed stays set aside', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const back = (id: string) => q('select app.put_back_draft($1)', [id]);
+      await q("update register_entry set state = 'set_aside' where id = $1", [FIXTURE.draftAssumption]);
+      await actAs(q, U.hana.id);
+      await expect(back(FIXTURE.draftAssumption)).rejects.toThrow(/only whoever set/);
+      await actAs(q, U.yousef.id);
+      await expect(back(FIXTURE.draftAssumption)).rejects.toThrow(/draft not found/);
+      await actAs(q, U.layla.id);
+      await back(FIXTURE.draftAssumption);
+      expect(await q('select state, set_aside_by, set_aside_at from register_entry where id = $1', [FIXTURE.draftAssumption])).toEqual([{ state: 'draft', set_aside_by: null, set_aside_at: null }]);
+      // Among the drafts again, there is nothing to put back.
+      await expect(back(FIXTURE.draftAssumption)).rejects.toThrow(/only whoever set/);
+      await q("update register_entry set state = 'set_aside', set_aside_reason = 'A duplicate of R2.' where id = $1", [FIXTURE.risk('integration')]);
+      await expect(back(FIXTURE.risk('integration'))).rejects.toThrow(/never once it was confirmed/);
+    });
+  });
+
   it('a Deputy draft a manager changes becomes theirs and loses Deputy’s reason; an origin cannot be made up', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

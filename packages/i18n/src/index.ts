@@ -32,6 +32,7 @@ export * from './whatIfWords';
 export * from './rehearsalWords';
 export * from './reviewWords';
 export * from './heardWords';
+export * from './deputyDraftWords';
 export * from './reviewPageWords';
 export * from './portfolioWords';
 export * from './benefitWords';

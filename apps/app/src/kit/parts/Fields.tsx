@@ -1,10 +1,10 @@
-import { useId, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import { isolate, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { MagnifyingGlassIcon } from '../../ui/icons';
-import { domProps, web } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
 import { Words, type TextNode } from '../Words';
@@ -33,6 +33,13 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
   const ltr = kind === 'number' || kind === 'email' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
   const lines = kind === 'lines';
   const text = letters('body');
+  // Words that are already there are gone on with, as on a phone: a browser puts the caret before them.
+  const goesOn = focused && lines;
+  useEffect(() => {
+    if (!goesOn || !isWeb) return;
+    const field = input.current as unknown as HTMLTextAreaElement | null;
+    field?.setSelectionRange(field.value.length, field.value.length);
+  }, [goesOn]);
   return (
     <View style={{ alignSelf: 'stretch' }}>
       {unlabelled ? null : (

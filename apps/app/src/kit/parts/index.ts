@@ -4,6 +4,7 @@ export { BackTo } from './BackTo';
 export { useBringUp } from './bringUp';
 export { Act, Acts, Done, Go, Second } from './Buttons';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
+export { Fact } from './Fact';
 export { DayChoice } from './DayChoice';
 export { DayField } from './DayField';
 export { Field, Reason } from './Fields';
