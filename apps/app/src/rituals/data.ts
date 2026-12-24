@@ -5,7 +5,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useLook } from '../kit/look';
+import { puttingBack } from '../lib/putBack';
 import { errorCode, useTRPC } from '../lib/trpc';
+import { useSaid } from '../plan/said';
+import { useRefreshSprints } from '../sprints/data';
+import type { Save } from '../sprints/useWork';
 import { useSession } from '../state/session';
 
 export type ReleasesView = AppRouterOutputs['agileCharts']['releases'];
@@ -47,3 +52,13 @@ export function ritualsErrorText(m: Messages, error: unknown): string {
 
 /** The same, as `useSave` asks for it. */
 export const ritualsWhy = ({ m }: { m: Messages }, error: unknown): string => ritualsErrorText(m, error);
+
+/** Removes a line of a record with one press, and says so with Undo, which puts the same line back where it stood. */
+export function useRemoving(save: Save) {
+  const refresh = useRefreshSprints();
+  const say = useSaid();
+  const { m } = useLook();
+  const undo = (run: () => void) => ({ label: m.plan.undo, run });
+  return (remove: () => Promise<unknown>, putBack: () => Promise<unknown>) =>
+    save.run(remove, undefined, () => say.success(m.rituals.retro.removed, undo(puttingBack(m, () => putBack().then(refresh), (tone, words, again) => say[tone](words, again && undo(again))))));
+}

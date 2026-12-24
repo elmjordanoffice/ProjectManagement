@@ -216,6 +216,16 @@ describe('the PM\'s view', () => {
     await client(cookie).me.updatePreferences.mutate({ vibration: true });
   });
 
+  it('keeps whether keys work by themselves, which they do until it is turned off, and leaves it alone when something else is saved', async () => {
+    const chosen = async () => (await client(cookie).me.get.query())?.user.oneKeyShortcuts;
+    expect(await chosen()).toBe(true);
+    await client(cookie).me.updatePreferences.mutate({ oneKeyShortcuts: false });
+    expect(await chosen()).toBe(false);
+    await client(cookie).me.updatePreferences.mutate({ locale: 'en' });
+    expect(await chosen()).toBe(false);
+    await client(cookie).me.updatePreferences.mutate({ oneKeyShortcuts: true });
+  });
+
   it('cannot act in an organisation they do not belong to', async () => {
     await expect(client(cookie, '01a2309f-0000-7000-8000-000000000001').projects.list.query()).rejects.toSatisfy(
       (e) => code(e) === 'FORBIDDEN',

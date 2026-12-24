@@ -15,8 +15,7 @@ import { useHere } from '../../shell/usePlaces';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from '../../ui/icons';
-import { useGaps, useRefreshRegisters, useRegisterReach, type Entry } from '../data';
-import { viewsOffered } from '../views';
+import { useGaps, usePageViews, useRefreshRegisters, type Entry } from '../data';
 import { useTableSaid } from '../useTableSaid';
 import { sourcesText } from '../words';
 import { ByContract } from './ByContract';
@@ -38,14 +37,15 @@ const LISTED: Record<TableShow, Show> = { all: 'all', risk: 'risks', issue: 'iss
 /** Every entry of the log in one table, or the open risks on their map: for reading across, choosing several at once, and taking them out as a file. */
 export default function TablePage() {
   const { m, locale } = useLook();
-  const { projectRole } = useSession();
-  const reach = useRegisterReach();
-  const offered = viewsOffered('risks', projectRole, reach.data?.views ?? null).length > 0;
-  const { page, failed } = useLog(offered);
+  const views = usePageViews('risks');
+  const offered = views.offered.length > 0;
+  const log = useLog(offered);
+  const { page } = log;
+  const failed = views.failed ?? log.failed;
   const today = page?.log.today ?? '';
   const w = useMemo(() => riskPageWords(locale, today), [locale, today]);
   if (page) return <Loaded page={page} w={w} />;
-  const waits = offered || reach.isLoading;
+  const waits = offered || views.waits || !!failed;
   // Someone the log isn't shared with has no list to go back to either.
   const back = waits ? { words: w.title, href: LOG } : { words: m.nav.spaces.plan, href: '/plan' };
   return (
@@ -80,13 +80,15 @@ function useColumnChoice(): [readonly ColumnId[], (id: ColumnId) => void] {
 }
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
-  const { c, m, layout } = useLook();
+  const { c, m, layout, scale } = useLook();
   const router = useRouter();
   const tell = useTell();
   const params = useLocalSearchParams<{ show?: string; as?: string; by?: string }>();
   const show = tableShowFrom(params.show);
   const map = params.as === 'map';
   const phone = layout === 'phone';
+  /** The kinds and the tools stand on one line. In large letters each has a line of its own, as on a tablet. */
+  const inLine = layout === 'desktop' && scale < 1.25;
   const { log } = page;
   const says = useEntrySays(page, w);
   const changes = useEntryChanges();
@@ -146,7 +148,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const toConfirm = { id: 'confirm' as TableShow, words: w.log.confirm, count: counts.confirm };
   // Beside each other a line parts what isn't in the log yet from what is; under each other its place at the end says so.
   const byKind =
-    layout === 'desktop' ? (
+    inLine ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 1 }}>
         <Filter label={w.log.kinds} kinds={kinds} chosen={show} onChoose={choose} />
         {waiting ? (
@@ -216,7 +218,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             </Words>
           ) : phone ? (
             looking
-          ) : layout === 'desktop' ? (
+          ) : inLine ? (
             <>
               {byKind}
               <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}>

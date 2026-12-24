@@ -7,6 +7,7 @@ import { chancesLine, formatNumber, sentenceBits, type WhatIfPageWords } from '@
 import { styleOf } from '@almodeer/tokens';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf } from '../drawings/chain/shared';
+import { useToldChange } from '../drawings/told';
 import { useLook } from '../kit/look';
 import { Either } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -20,9 +21,13 @@ const ROW = 51;
 
 /** The end date the change gives, which answers what it asks: how it stands to the contract's, what it was, and why it stays where it does. Beside it, which of the two forecasts it and every date under it are. */
 export function Headline({ page }: { page: WhatIf }) {
-  const { w, answer, base, setBase, settled, plan, result } = page;
+  const { answer, result } = page;
+  return answer && result ? <Answered page={page} answer={answer} result={result} /> : null;
+}
+
+function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates; result: NonNullable<WhatIf['result']> }) {
+  const { w, base, setBase, settled, plan } = page;
   const { layout, scale } = useLook();
-  if (!answer || !result) return null;
   const { key } = answer;
   const at = base === 'pace' ? 'likely' : 'earliest';
   const [now, was] = [key.dates[at], key.asIs[at]];
@@ -32,6 +37,10 @@ export function Headline({ page }: { page: WhatIf }) {
   const stands = now ? standsOf(w, answer, now) : null;
   const tone = stands?.late ? 'lateInk' : 'ink';
   const why = stays && base === 'plan' && page.chosen?.state !== 'moved' ? whyStays(plan, result) : null;
+  const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
+  const before = now && was && !stays ? w.fill(w.answer.was, { date: w.long(was) }) : null;
+  // Whoever moves the change without seeing the page hears what it comes to, once it is worked out.
+  useToldChange(now ? [line.map((bit) => ('part' in bit ? w.long(now) : bit.words)).join(''), stands?.words, before].filter(Boolean).join(w.comma) : w.answer.noPace, settled);
   return (
     <View style={{ gap: phone ? 14 : 8 }}>
       <View aria-busy={!settled} style={{ gap: 4 }}>
@@ -39,7 +48,7 @@ export function Headline({ page }: { page: WhatIf }) {
           <Words as="title" heading={2}>
             {now ? (
               <>
-                {sentenceBits(w.keyed(says, key.name)).map((bit, i) =>
+                {line.map((bit, i) =>
                   'part' in bit ? (
                     <Words key={i} tone={tone} piece>
                       {w.long(now)}
@@ -59,7 +68,7 @@ export function Headline({ page }: { page: WhatIf }) {
               w.keyName(key.name)
             )}
           </Words>
-          {now && was && !stays ? <Words tone="mute">{w.fill(w.answer.was, { date: w.long(was) })}</Words> : null}
+          {before ? <Words tone="mute">{before}</Words> : null}
         </View>
         {!now ? (
           <Words as="note" tone="mute">
@@ -99,6 +108,10 @@ function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'ke
   return { words: past === 0 ? w.answer.onContract : w.count(past < 0 ? w.answer.before : w.answer.after, Math.abs(past)), late: past > 0 };
 }
 
+/** How many of the contract's dates would be missed, and how many commitments land after their days. */
+export const missedWords = (w: WhatIfPageWords, count: number) => (count ? w.count(w.answer.missed, count) : w.answer.missedNone);
+export const lateWords = (w: WhatIfPageWords, count: number, all: number) => (!count ? w.answer.lateNone : count < all ? w.count(w.answer.late, count, { all }) : all === 1 ? w.answer.lateOne : w.fill(w.answer.lateAll, { count: all }));
+
 /** How many contract dates and commitments the change leaves after their days, each with what it was. */
 export function Counts({ page }: { page: WhatIf }) {
   const { w, answer, base, result, settled } = page;
@@ -107,8 +120,8 @@ export function Counts({ page }: { page: WhatIf }) {
   const all = result.commitments.dates?.length ?? 0;
   const asIs = countAsIs(result, milestones, base);
   const lines = [
-    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missed[base] ? w.count(w.answer.missed, missed[base]) : w.answer.missedNone, all: 0 },
-    late[base] === null || !all ? null : { now: late[base], was: asIs.late, words: !late[base] ? w.answer.lateNone : late[base] === all ? (all === 1 ? w.answer.lateOne : w.fill(w.answer.lateAll, { count: all })) : w.count(w.answer.late, late[base], { all }), all },
+    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missedWords(w, missed[base]), all: 0 },
+    late[base] === null || !all ? null : { now: late[base], was: asIs.late, words: lateWords(w, late[base], all), all },
   ].filter((line) => line !== null);
   return (
     <View aria-busy={!settled} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 6 }}>

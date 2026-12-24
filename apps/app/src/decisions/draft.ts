@@ -21,3 +21,10 @@ export const questionFrom = ({ question, context, decideBy, task, involved }: Qu
   taskId: task,
   involved: [...involved],
 });
+
+/** The sponsor's answer as far as it is given, the same on their Today and on the decision's page. */
+export interface AnswerDraft {
+  chosen: string | null;
+  why: string;
+}
+export const NO_ANSWER: AnswerDraft = { chosen: null, why: '' };

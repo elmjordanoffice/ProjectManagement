@@ -6,11 +6,13 @@ import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { interpolate, isolateName } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, NotShared, PageHead, Panel, Second, Tile, TilePage, useLook, useTell, useTilesInFrame, Words } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { PaperMore } from '../kit/sheet';
 import { useWrittenOver } from '../registers/Stands';
 import { CUSTOM_PAGE } from '../reports/page/hrefs';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useOpened, useRefreshSaved, type OpenedReport } from './data';
 import { Refusal, ResultView } from './ResultView';
@@ -21,6 +23,8 @@ export default function SavedReportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const opened = useOpened(id ?? '');
   const [open, setOpen] = useState<'rename' | 'remove' | null>(null);
+  // Once it is removed there is nothing here to stay for, whether or not the panel that asked still stands.
+  const atPress = useGoOn();
   const back = { words: c.back, href: CUSTOM_PAGE };
   const of = opened.data;
   useTilesInFrame({ name: of?.report.name ?? c.back, back });
@@ -58,7 +62,7 @@ export default function SavedReportScreen() {
         {report.query ? <ResultView outcome={run} query={report.query} /> : <Refusal refusals={[]} outdated />}
       </TilePage>
       {open === 'rename' ? <Rename of={report} onClose={() => setOpen(null)} /> : null}
-      {open === 'remove' ? <Remove of={report} onClose={() => setOpen(null)} /> : null}
+      {open === 'remove' ? <Remove of={report} atPress={atPress} onClose={() => setOpen(null)} /> : null}
     </>
   );
 }
@@ -70,7 +74,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
   const { project } = useSession();
   const refresh = useRefreshSaved();
   const tell = useTell();
-  const form = useWrittenOver(of.version, { name: of.name }, { name: { label: s.name, said: of.name } });
+  const form = useWrittenOver('savedReport', of.id, of.version, { name: of.name }, { name: { label: s.name, said: of.name } });
   const { name } = form.draft;
   const rename = useMutation({
     mutationFn: () => client.customReports.rename.mutate({ projectId: project!.id, id: of.id, name: name.trim(), version: form.version }),
@@ -82,6 +86,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
     },
     meta: { saysWhy: true },
   });
+  const go = () => name.trim() && void rename.mutateAsync().then(form.done, () => undefined);
   return (
     <Panel
       open
@@ -91,7 +96,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
       foot={
         <>
           <Acts>
-            <Go waiting={rename.isPending} notYet={name.trim() ? null : s.needsName} onPress={() => rename.mutate()}>
+            <Go waiting={rename.isPending} notYet={name.trim() ? null : s.needsName} onPress={go}>
               {c.rename}
             </Go>
           </Acts>
@@ -99,14 +104,15 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
         </>
       }
     >
-      <Field focused label={s.name} help={form.help('name')} value={name} onChange={(text) => form.set({ name: text.slice(0, 200) })} onSubmit={() => name.trim() && rename.mutate()} />
+      <Brought of={form} changed={form.clashes.length > 0} />
+      <Field focused label={s.name} help={form.help('name')} value={name} onChange={(text) => form.set({ name: text.slice(0, 200) })} onSubmit={go} />
       {form.under('name', true)}
     </Panel>
   );
 }
 
 /** It leaves the list for everyone, so it asks first. */
-function Remove({ of, onClose }: { of: OpenedReport['report']; onClose: () => void }) {
+function Remove({ of, atPress, onClose }: { of: OpenedReport['report']; atPress: ReturnType<typeof useGoOn>; onClose: () => void }) {
   const { m } = useLook();
   const c = m.customReports.saved;
   const client = useTRPCClient();
@@ -116,9 +122,12 @@ function Remove({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
   const tell = useTell();
   const remove = useMutation({
     mutationFn: () => client.customReports.remove.mutate({ projectId: project!.id, id: of.id }),
-    onSuccess: async () => {
-      tell(c.removed);
-      router.replace(CUSTOM_PAGE);
+    onMutate: atPress,
+    onSuccess: async (_gone, _given, goOn) => {
+      goOn(() => {
+        tell(c.removed);
+        router.replace(CUSTOM_PAGE);
+      }, c.removed);
       await refresh();
     },
     meta: { saysWhy: true },

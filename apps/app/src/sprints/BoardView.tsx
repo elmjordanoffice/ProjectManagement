@@ -151,7 +151,7 @@ function InColumn({ page, column }: { page: Work; column: Column }) {
   const left = column.items.length - LONG;
   return (
     <View style={{ gap: done ? 0 : 12 }}>
-      {done ? <AcceptBox page={page} low={!phone} /> : null}
+      {done ? <AcceptBox page={page} column={!phone} /> : null}
       {done && flow && column.items.length ? (
         <Words as="note" tone="mute" style={{ paddingTop: page.waiting.length ? 14 : 0, paddingBottom: 4 }}>
           {w.board.doneLately}

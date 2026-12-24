@@ -3,10 +3,11 @@
  * count, up to two ways to group them, the days it covers and what to keep to. Only what goes with everything chosen is
  * offered, so whatever is chosen can be made; the server checks it again before it runs.
  */
-import { useState } from 'react';
 import { View } from 'react-native';
 import { QUERY_LIMITS, type Dimension, type FilterName, type Measure, type Period, type ReportQueryDraft } from '@almodeer/domain';
 import { Named, Ticks } from '../documents/FileFields';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Acts, DayField, Go, Panel, PickField, useLook, Words } from '../kit';
 import { enteredDay } from '../lib/dates';
 import { dimensionName, dimensionsFor, filtersFor, measureAreas, measureName, namesOf, needsPeriod, periodText, valueLabel, type Catalogue } from './words';
@@ -14,6 +15,17 @@ import { dimensionName, dimensionsFor, filtersFor, measureAreas, measureName, na
 const RELATIVE = ['this:week', 'this:month', 'this:quarter', 'this:year', 'last:week', 'last:month', 'last:quarter', 'last:year'] as const;
 type PeriodChoice = (typeof RELATIVE)[number] | 'named' | 'range';
 type Unit = 'week' | 'month' | 'quarter' | 'year';
+
+interface Chosen {
+  /** The report it was chosen over. */
+  over: string;
+  measures: Measure[];
+  dimensions: Dimension[];
+  filters: Partial<Record<FilterName, string[]>>;
+  choice: PeriodChoice;
+  from: string;
+  to: string;
+}
 
 function choiceOf(period: Period | null): PeriodChoice {
   if (!period) return 'this:year';
@@ -29,14 +41,20 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
   const w = { m, locale };
   const was = initial?.period ?? null;
   const range = was?.kind === 'range' ? was : null;
-  const [measures, setMeasures] = useState<Measure[]>((initial?.measures ?? []) as Measure[]);
-  const [dimensions, setDimensions] = useState<Dimension[]>((initial?.dimensions ?? []) as Dimension[]);
-  const [filters, setFilters] = useState<Partial<Record<FilterName, string[]>>>(Object.fromEntries((initial?.filters ?? []).map((x) => [x.name, x.values])));
-  const [choice, setChoice] = useState<PeriodChoice>(choiceOf(was));
+  const begun: Chosen = {
+    over: JSON.stringify(initial),
+    measures: (initial?.measures ?? []) as Measure[],
+    dimensions: (initial?.dimensions ?? []) as Dimension[],
+    filters: Object.fromEntries((initial?.filters ?? []).map((x) => [x.name, x.values])),
+    choice: choiceOf(was),
+    from: range?.from ?? '',
+    to: range?.to ?? '',
+  };
+  // What was chosen over another report than the one it opens on now isn't put over this one.
+  const form = useForm<Chosen>('reportQuery', null, begun, { brings: (chosen) => (chosen.over === begun.over ? chosen : begun) });
+  const { measures, dimensions, filters, choice, from, to } = form.written;
   /** A month or a quarter that was asked for by name. */
   const named = was && was.kind !== 'relative' && was.kind !== 'range' ? was : null;
-  const [from, setFrom] = useState(range?.from ?? '');
-  const [to, setTo] = useState(range?.to ?? '');
 
   const dated = needsPeriod(measures);
   const names = namesOf(catalogue);
@@ -55,11 +73,9 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
   // What no longer goes with everything chosen is let go, so the form never holds what can't be made.
   const chooseMeasure = (id: Measure) => {
     const next = flip(measures, id);
-    setMeasures(next);
     const groups = dimensionsFor(next);
-    setDimensions((d) => d.filter((x) => groups.includes(x)));
     const kept = new Set(filtersFor(next, catalogue).map((x) => x.name));
-    setFilters((all) => Object.fromEntries(Object.entries(all).filter(([name]) => kept.has(name as FilterName))));
+    form.set({ measures: next, dimensions: dimensions.filter((x) => groups.includes(x)), filters: Object.fromEntries(Object.entries(filters).filter(([name]) => kept.has(name as FilterName))) });
   };
   const run = () => {
     onRun({
@@ -71,6 +87,7 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
       period: period(),
       sort: null,
     });
+    form.letGo();
     onClose();
   };
   const full = measures.length >= QUERY_LIMITS.measures;
@@ -92,6 +109,7 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
       }
     >
       <View style={{ gap: 32 }}>
+        <Brought of={form} />
         {measureAreas(catalogue).map((area, i) => (
           <Named key={area.area} title={f.areas[area.area]} note={i ? undefined : f.measuresHint}>
             <Ticks label={f.areas[area.area]} of={area.measures.map((id) => ({ id, words: measureName(w, id), on: measures.includes(id), off: full && !measures.includes(id) }))} onFlip={(id) => chooseMeasure(id as Measure)} />
@@ -102,7 +120,7 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
             <Ticks
               label={f.groupBy}
               of={groups.map((id) => ({ id, words: upper(dimensionName(w, id)), on: dimensions.includes(id), off: dimensions.length >= QUERY_LIMITS.dimensions && !dimensions.includes(id) }))}
-              onFlip={(id) => setDimensions((d) => flip(d, id as Dimension))}
+              onFlip={(id) => form.set({ dimensions: flip(dimensions, id as Dimension) })}
             />
           </Named>
         ) : null}
@@ -118,12 +136,12 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
                 [...(named ? [{ id: 'named' as const, words: periodText(w, named, null) }] : []), { id: 'range' as const, words: f.range }],
               ]}
               chosen={choice}
-              onChoose={setChoice}
+              onChoose={(next) => form.set({ choice: next })}
             />
             {choice === 'range' ? (
               <>
-                <DayField label={f.from} value={from} onChange={setFrom} />
-                <DayField label={f.to} value={to} onChange={setTo} />
+                <DayField label={f.from} value={from} onChange={(next) => form.set({ from: next })} />
+                <DayField label={f.to} value={to} onChange={(next) => form.set({ to: next })} />
               </>
             ) : null}
           </View>
@@ -137,7 +155,7 @@ export function QueryForm({ onClose, catalogue, initial, onRun }: { onClose: () 
           const on = filters[x.name] ?? [];
           return (
             <Named key={x.name} title={`${f.keep}: ${dimensionName(w, x.name)}`}>
-              <Ticks label={name} of={x.values.map((v) => ({ id: v, words: valueLabel(w, x.name, v, names), on: on.includes(v) }))} onFlip={(v) => setFilters((all) => ({ ...all, [x.name]: flip(all[x.name] ?? [], v) }))} />
+              <Ticks label={name} of={x.values.map((v) => ({ id: v, words: valueLabel(w, x.name, v, names), on: on.includes(v) }))} onFlip={(v) => form.set({ filters: { ...filters, [x.name]: flip(on, v) } })} />
             </Named>
           );
         })}

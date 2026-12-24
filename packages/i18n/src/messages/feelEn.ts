@@ -38,7 +38,7 @@ export const feelEn = {
   newVersion: 'Almodeer has a new version',
   newVersionBody: 'It has to load again to open this.',
   /** Beside that, where something stands in a field that is kept nowhere. */
-  notKept: 'What you typed on this page and didn’t save is lost when it does.',
+  notKept: 'What you typed and didn’t save is lost when it does.',
   loadAgain: 'Load it again',
   /** Such a part has been on its way for long. */
   slowPart: 'This is taking longer than usual',

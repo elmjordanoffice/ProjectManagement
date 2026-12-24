@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { DEMO as SEED } from '../../../packages/db/seed/demo';
 
 /**
  * The Schedule, a task's panel and Tasks, as the journeys find their way in them: a task's line on the timeline, its row and
@@ -14,9 +15,10 @@ export const asShown = (words: string): RegExp => new RegExp(`^${exactly(words.r
 /** A task's line on the timeline: its name, its dates and how it stands are one button. */
 export const line = (page: Page, name: string): Locator => page.getByRole('list', { name: 'Timeline' }).getByRole('button', { name: new RegExp(`^${exactly(name)}\\. `) });
 
-/** The Schedule opens as its table, which holds every figure of the plan. */
+/** The Schedule opens as its table, which holds every figure of the plan, whoever of the demo signs in: the view is kept under the person. */
 export async function asTable(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('almodeer.scheduleView', 'table'));
+  const people = Object.values(SEED.users).map((user) => user.id);
+  await page.addInitScript((people) => people.forEach((person) => localStorage.setItem(`almodeer.kept.${person}.none.scheduleView`, 'table')), people);
 }
 
 /** A task's row in the Schedule's table. */

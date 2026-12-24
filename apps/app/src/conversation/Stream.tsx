@@ -13,7 +13,7 @@ import { Card } from './Card';
 import type { Channel, More } from './data';
 import { levels, opensAt, rowsOf, type Row } from './hold';
 import { Message, UnsentMessage } from './Message';
-import { outbox, useOutbox } from './outbox';
+import { outbox, useOutboxPlace } from './outbox';
 import { useTalk } from './talk';
 
 /** The column of cards beside the messages, and what parts the two. */
@@ -74,10 +74,11 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo(() => rowsOf(held, opened), [held, opened]);
   const known = useMemo(() => new Set(rows.flatMap((r) => (r.kind === 'message' ? [r.said.id] : []))), [rows]);
-  const sent = useOutbox(projectId);
+  const outgoing = useOutboxPlace();
+  const sent = outbox.useAll(outgoing);
   const unsent = sent.filter((one) => !known.has(one.id));
   // One whose answer was lost may have arrived all the same: it is a message like any other from now on.
-  useEffect(() => sent.forEach((one) => known.has(one.id) && outbox.take(projectId, one.id)), [sent, known, projectId]);
+  useEffect(() => sent.forEach((one) => known.has(one.id) && outbox.take(outgoing, one.id)), [sent, known, outgoing]);
   const { content, place, topOf, firstUnder, laid, focus } = usePlaces();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const scroller = useScroller(

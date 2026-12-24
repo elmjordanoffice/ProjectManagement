@@ -95,7 +95,8 @@ export type CheckedHabit =
   | { ok: true; habit: string; reasoning: string; facts: string[]; fixed: HabitKey | null }
   | { ok: false; why: HabitDrop };
 
-const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** One line of words alone: the marks that hold a name apart where it is drawn say nothing to a model. */
+const oneLine = (s: string) => s.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 
 const SECTION_WORDS: Record<HabitFactInput['section'], string> = { early: 'caught early', late: 'caught late', decision: 'a decision of theirs' };
 

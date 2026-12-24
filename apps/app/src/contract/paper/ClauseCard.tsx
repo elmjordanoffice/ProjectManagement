@@ -18,6 +18,7 @@ import {
   interpolate,
   isolate,
   isolateName,
+  madeWords,
   ofHundred,
   paperWords,
   pluralise,
@@ -37,6 +38,7 @@ import { useLetter } from '../../matters/letter';
 import type { AskedQuestion } from '../../matters/questions';
 import { fieldRows } from '../../screens/reading/fields';
 import { PAGE_HREF } from '../../shell/nav';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { Stone } from '../../drawings/marks';
 import { Icon, initialsOf } from '../../ui';
@@ -236,10 +238,11 @@ function MoreWays({ of, asked, said }: { of: CardOf; asked: AskedQuestion; said:
   const w = contractPaperWords(locale).point;
   const trpc = useTRPC();
   const router = useRouter();
+  const atPress = useGoOn();
   const refresh = useRefreshContract();
   const [open, setOpen] = useState<'write' | 'aside' | null>(null);
   const finding = asked.of.findings[0];
-  const decide = useMutation(trpc.decisions.fromIssue.mutationOptions({ onSuccess: ({ id }) => router.push(`${PAGE_HREF.decisions}/${id}`) }));
+  const decide = useMutation(trpc.decisions.fromIssue.mutationOptions({ onMutate: atPress, onSuccess: ({ id }, _given, goOn) => goOn(() => router.push(`${PAGE_HREF.decisions}/${id}`), madeWords(locale).decision) }));
   const { answered } = of;
   const writes = asked.answers.length > 0 || asked.by === 'file';
   return (
@@ -259,7 +262,7 @@ function MoreWays({ of, asked, said }: { of: CardOf; asked: AskedQuestion; said:
           saving={answered.saving === asked.key}
           failed={answered.failed?.key === asked.key ? answered.failed.error : null}
           onClose={() => setOpen(null)}
-          onRecord={(words, fromClient) => answered.answer(asked, { words, fromClient })}
+          onRecord={(words, fromClient, sent) => answered.answer(asked, { words, fromClient, sent })}
         />
       ) : null}
       {open === 'aside' ? <Aside asked={asked} onClose={() => setOpen(null)} onDone={() => void refresh()} /> : null}

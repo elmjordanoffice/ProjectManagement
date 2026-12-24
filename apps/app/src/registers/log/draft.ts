@@ -12,6 +12,8 @@ const ALL_TEXTS = Object.values(TEXTS).flat() as TextId[];
 export const DAY = { risk: null, issue: null, assumption: 'confirmBy', dependency: 'neededBy' } as const;
 
 export interface EntryDraft extends Record<TextId, string> {
+  /** What a new one is. An entry that is there keeps its own. */
+  kind: RaidKind;
   title: string;
   about: string;
   rating: RatingSoFar;
@@ -35,6 +37,7 @@ export function draftOf(kind: RaidKind, entry: Entry | null, task: string | null
   const fields = (entry?.fields ?? {}) as Record<string, unknown>;
   const day = DAY[kind];
   return {
+    kind,
     ...(Object.fromEntries(ALL_TEXTS.map((k) => [k, text(fields[k])])) as Record<TextId, string>),
     title: entry?.title ?? '',
     about: entry?.description ?? '',

@@ -47,6 +47,10 @@ type AcceptanceRow = {
   defects_on: string | null;
   defects_note: string | null;
   answered_by_name: string | null;
+  /** The client answered in the app themselves. */
+  answered_in_app: boolean;
+  /** The round before this one is kept, for its Undo (app.take_back_delivery). */
+  replaces_kept: boolean;
   deemed_on: string | null;
   deemed_fact_id: string | null;
   deemed_fact_key: string | null;
@@ -64,7 +68,8 @@ async function readAcceptance(tx: Tx, where: { id: string } | { taskId: string }
   return (
     await tx.execute<AcceptanceRow>(
       sql`select a.id, a.project_id, a.task_id, a.party_id, a.round, a.delivered_on::text, a.review_rule_id, a.review_due::text, a.status, a.shared_at,
-                 a.accepted_on::text, a.evidence, a.evidence_note, a.defects_on::text, a.defects_note, u.name as answered_by_name, a.deemed_on::text,
+                 a.accepted_on::text, a.evidence, a.evidence_note, a.defects_on::text, a.defects_note, u.name as answered_by_name,
+                 a.answered_by is not null as answered_in_app, a.replaced is not null as replaces_kept, a.deemed_on::text,
                  a.deemed_fact_id, a.deemed_fact_key, a.deemed_fact_hash, a.deemed_fact_label,
                  a.pay_fact_id, a.pay_fact_key, a.pay_fact_hash, a.pay_fact_label, a.version
           from acceptance a left join app_user u on u.id = a.answered_by where ${filter}`,
@@ -169,6 +174,9 @@ export const acceptanceRouter = router({
               shared: a.shared_at !== null,
               frozen: request !== undefined && request.status !== 'draft',
               silenceCounts: silence?.state === 'current',
+              round: a.round,
+              replacesKept: a.replaces_kept,
+              answeredInApp: a.answered_in_app,
             },
             now,
             { manages: true, isProjectManager },
@@ -379,14 +387,37 @@ export const acceptanceRouter = router({
     }),
   ),
 
-  /** Removes a delivery recorded in error, before it is accepted. The project manager only. */
+  /**
+   * Takes back what was recorded last of a delivery, where it was a mistake: a delivery made again, so the one before it stands as
+   * it stood, or an answer a manager recorded for the client, so the delivery waits for one again. A delivery the client was asked
+   * about, and an answer they gave in the app, stay. The manager or co-manager, who record both.
+   */
+  takeBack: orgProcedure.input(rowInput.extend({ what: z.enum(['delivery', 'answer']) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = await mustRead(tx, input.id);
+      await requireManager(tx, a.project_id);
+      if (input.what === 'delivery') return { version: (await tx.execute<{ v: number }>(sql`select app.take_back_delivery(${a.id}, ${input.version}) as v`)).rows[0]!.v };
+      if (a.status !== 'defects' || a.answered_in_app) throw bad('noLongerValid');
+      const rows = (
+        await tx.execute<{ version: number }>(sql`
+          update acceptance set status = 'delivered', defects_on = null, defects_note = null, updated_at = now(), version = version + 1
+          where id = ${a.id} and version = ${input.version} and status = 'defects' and answered_by is null returning version`)
+      ).rows;
+      return { version: await expectUpdated(tx, rows, 'acceptance', a.id) };
+    }),
+  ),
+
+  /**
+   * Removes a delivery recorded in error: the first, while nobody has answered it. What the client said of it, in any round, isn't
+   * removed with it: an answer recorded by mistake is taken back first. The project manager only.
+   */
   remove: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const a = await mustRead(tx, input.id);
       await requireProjectManager(tx, a.project_id);
-      if (a.status !== 'delivered' && a.status !== 'defects') throw bad('alreadyAnswered');
+      if (a.status !== 'delivered' || a.round > 1) throw bad('alreadyAnswered');
       const rows = (
-        await tx.execute<{ id: string }>(sql`delete from acceptance where id = ${a.id} and version = ${input.version} and status in ('delivered', 'defects') returning id`)
+        await tx.execute<{ id: string }>(sql`delete from acceptance where id = ${a.id} and version = ${input.version} and status = 'delivered' and round = 1 returning id`)
       ).rows;
       if (rows.length === 0) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
       return { ok: true };

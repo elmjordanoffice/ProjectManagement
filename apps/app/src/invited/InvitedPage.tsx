@@ -165,9 +165,10 @@ function SignOut() {
 
 /**
  * A link that opens nothing for this account. Which of the reasons it is isn't said, because that would tell a stranger
- * something about somebody else's invitation. An address that the sign-in didn't confirm is the reader's own matter.
+ * something about somebody else's invitation. That theirs was withdrawn is said to whom it was sent (`withdrawn`), and an
+ * address that the sign-in didn't confirm is the reader's own matter.
  */
-export function Shut({ me, back }: { me: Me; /** Where another account comes back to. */ back: string }) {
+export function Shut({ me, back, withdrawn = false }: { me: Me; /** Where another account comes back to. */ back: string; withdrawn?: boolean }) {
   const { layout } = useLook();
   const w = useInvitedWords();
   const router = useRouter();
@@ -187,7 +188,7 @@ export function Shut({ me, back }: { me: Me; /** Where another account comes bac
         says={
           <View style={{ gap: 16 }}>
             <LargeThing says={says} />
-            <Words style={{ maxWidth: 480 }}>{me.user.emailVerified ? w.shut : w.unconfirmedAt(me.user.email)}</Words>
+            <Words style={{ maxWidth: 480 }}>{withdrawn ? w.withdrawn : me.user.emailVerified ? w.shut : w.unconfirmedAt(me.user.email)}</Words>
           </View>
         }
         about={
@@ -210,10 +211,18 @@ export function Shut({ me, back }: { me: Me; /** Where another account comes bac
         }
         acts={
           <Ways>
-            <Second wide={layout === 'phone'} waiting={leaving} onPress={() => void another()}>
-              {w.another}
-            </Second>
-            <Act href="/">{w.toApp}</Act>
+            {withdrawn ? (
+              <Second wide={layout === 'phone'} href="/">
+                {w.toApp}
+              </Second>
+            ) : (
+              <>
+                <Second wide={layout === 'phone'} waiting={leaving} onPress={() => void another()}>
+                  {w.another}
+                </Second>
+                <Act href="/">{w.toApp}</Act>
+              </>
+            )}
           </Ways>
         }
       />

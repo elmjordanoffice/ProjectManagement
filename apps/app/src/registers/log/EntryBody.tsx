@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, type RaidKind } from '@almodeer/domain';
 import { deliveredText, formatDate, interpolate, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
 import { DayRuler, Face, RatingPick, RatingSquare, type Grade, type RatingSoFar } from '../../drawings';
+import { Brought } from '../../drafts/Brought';
+import { useDraft } from '../../drafts/useDraft';
 import { Act, Answers, Done, Facts, Quote, Reason, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { KNOWLEDGE_HOME } from '../../knowledge/place';
 import { own } from '../../knowledge/words';
@@ -130,6 +132,7 @@ export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said:
     if (on) return say('still', on);
     setAsking(true);
   };
+  const note = useDraft('entryNote', e.id, '');
   const answers = ANSWERS[kind].map((id) => ({ id: id as AnswerSaid, words: does[WORD_OF[id]] }));
   const calendar = page.plan?.calendar;
   let body: ReactNode;
@@ -150,8 +153,9 @@ export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said:
           </View>
         )}
         {said ? (
-          <View style={{ marginTop: 14 }}>
-            <Reason key={`${e.id}:${said}`} label={w.note.label} help={w.note.help} kept={status.isSuccess && mine ? (status.variables?.note ?? null) : null} saving={status.isPending} onSave={(note) => status.mutate({ of: e, status: said === 'still' ? null : e.status, note })} />
+          <View style={{ marginTop: 14, gap: 8 }}>
+            <Brought of={note} />
+            <Reason key={`${e.id}:${said}`} typed={note} label={w.note.label} help={w.note.help} kept={status.isSuccess && mine ? (status.variables?.note ?? null) : null} saving={status.isPending} onSave={(words) => void status.mutateAsync({ of: e, status: said === 'still' ? null : e.status, note: words }).then(note.letGo, () => undefined)} />
           </View>
         ) : null}
       </>

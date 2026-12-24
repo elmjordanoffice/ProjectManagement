@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
 import type { LessonPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, Facts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useProjectCurrency } from '../knowledge/cost';
 import { costFromDraft } from '../knowledge/costDraft';
@@ -16,7 +17,6 @@ import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
 import { useDid } from '../state/history';
-import { useDraft } from '../task/drafts';
 import { asSent, draftOf, type LessonDraft } from './draft';
 import { costOf, written } from './read';
 import { useOrigins, type LessonActs, type LessonsRead } from './useLessons';
@@ -305,12 +305,10 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
   const k = m.knowledge;
   const people = usePeople();
   const currency = useProjectCurrency();
-  const [kept, setKept] = useDraft('lesson:new');
-  const correction = useCorrection<LessonDraft>(of?.version ?? 0, draftOf(of ?? null, (list) => both(list, locale === 'ar')), of ? undefined : { title: kept });
+  const correction = useCorrection<LessonDraft>('lesson', of?.id ?? null, of?.version ?? 0, draftOf(of ?? null, (list) => both(list, locale === 'ar')));
   const { draft, set } = correction;
-  const { cost } = draft;
-  const [scope, setScope] = useState<LessonScope>(DEFAULT_LESSON_SCOPE);
-  const [more, setMore] = useState(!!of);
+  const { cost, scope } = draft;
+  const [more, setMore] = useState(!!of || !!correction.back);
   const [tried, setTried] = useState(false);
   const sum = costFromDraft(cost, currency);
   const save = of ? acts.correct : acts.write;
@@ -318,26 +316,33 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
     setTried(true);
     if (sum === undefined) setMore(true);
     if (!draft.title.trim() || sum === undefined || save.isPending) return;
-    const done = () => (setKept(''), onDone(), onClose());
+    const close = () => (onDone(), onClose());
     if (!of) {
       const { entry, fields, tags } = asSent(draft, sum);
-      acts.write.mutate({ entry: { title: '', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal', ...entry }, fields, tags: tags ?? [], scope }, { onSuccess: done });
+      void acts.write
+        .mutateAsync({ entry: { title: '', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal', ...entry }, fields, tags: tags ?? [], scope }, { onSuccess: close })
+        .then(correction.done, () => undefined);
       return;
     }
     const { changed, version } = correction;
-    if (!Object.keys(changed).length) return done();
-    acts.correct.mutate(
-      { e: { id: of.id, version }, ...asSent(changed, sum) },
-      {
-        onSuccess: done,
-        onError: (why) => {
-          if (httpStatus(why) !== 409) return;
-          correction.refused();
-          // What stands now may be under a field that is folded away.
-          setMore(true);
+    if (!Object.keys(changed).length) {
+      correction.done();
+      return close();
+    }
+    void acts.correct
+      .mutateAsync(
+        { e: { id: of.id, version }, ...asSent(changed, sum) },
+        {
+          onSuccess: close,
+          onError: (why) => {
+            if (httpStatus(why) !== 409) return;
+            correction.refused();
+            // What stands now may be under a field that is folded away.
+            setMore(true);
+          },
         },
-      },
-    );
+      )
+      .then(correction.done, () => undefined);
   };
   const now = correction.stands;
   const known = costFromDraft(now.cost, currency);
@@ -352,6 +357,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
     cost: { label: k.costOrSaving.label, said: costSaid && [costSaid.amount, costSaid.how].filter(Boolean).join(' · ') },
     tags: { label: k.tags.label, said: now.tags.trim() },
     owner: { label: p.owner, said: holder ?? null },
+    scope: { label: k.scope.question, said: k.scope[now.scope === 'organisation' ? 'shared' : 'kept'] },
   });
   const lines = (id: 'happened' | 'learned' | 'next' | 'about', label: string, most: number) => (
     <View>
@@ -359,11 +365,6 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
       {stands.under(id, true)}
     </View>
   );
-  const type = (typed: string) => {
-    const title = typed.slice(0, 300);
-    set({ title });
-    if (!of) setKept(title);
-  };
   const c = k.costOrSaving;
   return (
     <Panel
@@ -381,8 +382,9 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
       }
     >
       <View style={{ gap: 24, paddingBottom: 12 }}>
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         <View>
-          <Field kind="lines" label={p.first} value={draft.title} onChange={type} focused={!of} error={tried && !draft.title.trim() ? p.firstMissing : null} help={stands.help('title')} />
+          <Field kind="lines" label={p.first} value={draft.title} onChange={(v) => set({ title: v.slice(0, 300) })} focused={!of} error={tried && !draft.title.trim() ? p.firstMissing : null} help={stands.help('title')} />
           {stands.under('title', true)}
         </View>
         {lines('happened', p.happened, 1000)}
@@ -391,7 +393,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
         {of ? null : (
           <View>
             <Label>{k.scope.question}</Label>
-            <Scope value={scope} onChange={setScope} />
+            <Scope value={scope} onChange={(to) => set({ scope: to })} />
           </View>
         )}
         <View style={{ gap: 20 }}>

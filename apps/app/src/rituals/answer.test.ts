@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTHING_SAID, saidMeanwhile, whyOf, withTyped, type SaidToday } from './answer';
+import { holdsDay, lineSent, NOTHING_SAID, nothingTyped, rowSent, saidMeanwhile, typing, whyOf, withTyped, type DayTyped, type SaidToday } from './answer';
 
 const now: SaidToday = {
   version: 3,
@@ -29,5 +29,28 @@ describe('an answer to the stand-up, saved whole', () => {
     expect(saidMeanwhile('Theirs.', 'As it was.', '')).toBe('Theirs.');
     // Nobody typed, nobody wrote, it was taken away, or both say the same.
     for (const [said, before, typed] of [['Theirs.', null, null], ['As it was.', 'As it was.', 'Mine.'], [null, 'As it was.', 'Mine.'], ['Mine.', null, 'Mine. ']] as const) expect(saidMeanwhile(said, before, typed)).toBeNull();
+  });
+});
+
+describe('what is typed of a day and not sent', () => {
+  const day = nothingTyped('2027-02-01');
+  const row = (said: string | null, words: string): DayTyped => ({ ...day, rows: { hours: { said, words } } });
+
+  it('knows what each field began from, however much is typed in it', () => {
+    const first = typing(null, 'Dra', 'As it was.');
+    expect(typing(first, 'Drawing', 'Theirs.')).toEqual({ words: 'Drawing', over: 'As it was.' });
+  });
+
+  it('waits where something is stuck, or where a risk has words, and not where a word was only pressed', () => {
+    expect([row('stuck', ''), row('at_risk', 'A day of Rami’s'), { ...day, line: typing(null, '', 'Mine.') }].map(holdsDay)).toEqual([true, true, true]);
+    expect([day, row('at_risk', ' '), row('sure', 'No longer asked'), row(null, 'Taken back')].map(holdsDay)).toEqual([false, false, false, false]);
+  });
+
+  it('lets go of what was sent, and keeps what was typed since', () => {
+    expect(rowSent(row('at_risk', 'A day of Rami’s '), 'hours', 'A day of Rami’s').rows).toEqual({});
+    expect(rowSent(row('at_risk', 'Two days'), 'hours', 'A day').rows).toEqual({ hours: { said: 'at_risk', words: 'Two days' } });
+    const typed = { ...day, line: typing(null, 'Testing it, and the map.', null) };
+    expect(lineSent(typed, 'Testing it, and the map.').line).toBeNull();
+    expect(lineSent(typed, 'Testing it.').line).toEqual({ words: 'Testing it, and the map.', over: 'Testing it.' });
   });
 });

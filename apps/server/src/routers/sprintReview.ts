@@ -6,7 +6,7 @@
  * Who may call each route:
  * - `get`: those who read the plan: the managers, the team and the sponsor. A client's or vendor's
  *   representative is refused: what reaches them goes through a report the project manager approves.
- * - `save`, `addFeedback`, `removeFeedback`, `feedbackToBacklog`: the managers and the team lead.
+ * - `save`, `addFeedback`, `removeFeedback`, `putBackFeedback`, `feedbackToBacklog`: the managers and the team lead.
  * - `feedbackToRequest`: the managers, who keep the change log.
  * - `answer`: the product owner (ours, or the client's for items shared with their party); the project
  *   manager while no product owner is named (`app.accept_item`).
@@ -163,11 +163,18 @@ export const sprintReviewRouter = router({
     }),
   ),
 
-  /** Removes a line of feedback that became nothing yet. */
+  /** Removes a line of feedback that became nothing yet. Whoever removed it can put it back for a day. */
   removeFeedback: orgProcedure.input(projectInput.extend({ feedbackId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const removed = await tx.execute(sql`delete from review_feedback where id = ${input.feedbackId} and project_id = ${input.projectId} returning id`);
-      if (removed.rows.length === 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await tx.execute(sql`select app.remove_line('feedback', ${input.feedbackId})`);
+      return { ok: true };
+    }),
+  ),
+
+  /** Puts back a line of feedback the caller removed, where it stood. */
+  putBackFeedback: orgProcedure.input(projectInput.extend({ feedbackId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await tx.execute(sql`select app.put_line_back(${input.feedbackId})`);
       return { ok: true };
     }),
   ),

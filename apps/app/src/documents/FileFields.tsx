@@ -1,12 +1,15 @@
 /** What is said of a file that is only kept: what it is, its words, its date, its state, its tags, and who reads it. */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, foldTag, MAX_DESCRIPTION, MAX_TAG_LENGTH, MAX_TAGS, suggestTags, type ArchiveFileKind, type SettableLifecycle } from '@almodeer/domain';
+import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, MAX_TAG_LENGTH, suggestTags, type ArchiveFileKind, type SettableLifecycle } from '@almodeer/domain';
 import { documentsPageWords, interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Choices, DayField, edge, Field, Lands, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
+import { dayOrNone } from '../lib/dates';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
+import { tagStops, type Tagged } from './tags';
 
 export const ROLES = ['team', 'sponsor', 'observer'] as const;
 export type Role = (typeof ROLES)[number];
@@ -17,18 +20,37 @@ export interface KeptFields {
   kind: ArchiveFileKind;
   lifecycle: SettableLifecycle;
   title: string;
+  /** The name its file gave it, which nobody typed. */
+  named: string;
+  /** As it was typed: `day` is what it says. */
   datedOn: string;
   description: string;
   tags: string[];
+  /** One that is typed and not added yet. */
+  tag: string;
   roles: Role[];
   parties: string[];
 }
 
-export function useKeptFields(kind: ArchiveFileKind, known: Partial<KeptFields> = {}) {
-  const [of, set] = useState<KeptFields>({ kind, lifecycle: defaultLifecycle(kind), title: '', datedOn: '', description: '', tags: [], roles: [], parties: [], ...known });
-  return { of, put: (some: Partial<KeptFields>) => set((was) => ({ ...was, ...some })) };
+/**
+ * What is said of a file that is about to be kept, a draft under what it is said of (`record`). The file itself is chosen again
+ * where the panel was closed. What was only chosen, such as its kind, is there again with the words and not without them.
+ */
+export function useKeptFields<More extends object = object>(record: string, kind: ArchiveFileKind, known: Partial<KeptFields> = {}, more?: More) {
+  const start = { kind, lifecycle: defaultLifecycle(kind), title: '', named: '', datedOn: '', description: '', tags: [], tag: '', roles: [], parties: [], ...known, ...more } as KeptFields & More;
+  const { written, set, letGo, back } = useForm<KeptFields & More>('file', record, start, {
+    holds: ({ title, named, datedOn, description, tags, tag, roles, parties }) => title.trim() !== named.trim() || [datedOn, description, tag].some((typed) => typed.trim() !== '') || [tags, roles, parties].some((all) => all.length > 0),
+  });
+  return {
+    of: written,
+    /** The day it is dated, as the server keeps it; undefined while what stands there is no day. */
+    day: dayOrNone(written.datedOn),
+    put: set,
+    letGo,
+    back,
+  };
 }
-export type KeptForm = ReturnType<typeof useKeptFields>;
+export type KeptForm = Pick<ReturnType<typeof useKeptFields>, 'of' | 'put'>;
 
 /** A name over what is chosen under it. */
 export function Named({ title, note, children }: { title: string; note?: string | undefined; children: ReactNode }) {
@@ -128,35 +150,32 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
 }
 
 /** Up to ten tags, none twice. What the project uses is offered first, then what the organisation does. */
-export function TagsField({ form: { of, put }, tags }: { form: { of: { tags: readonly string[] }; put: (some: { tags: string[] }) => void }; tags: { project: string[]; organisation: string[] } }) {
+export function TagsField({ form: { of, put }, tags }: { form: { of: Tagged; put: (some: { tags?: string[]; tag?: string }) => void }; tags: { project: string[]; organisation: string[] } }) {
   const { c, locale, m, layout } = useLook();
   const w = documentsPageWords(locale).tags;
   const e = m.archive.add.errors;
   const land = useLanding();
-  const [typed, setTyped] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<ReturnType<typeof tagStops>>(null);
   const add = (raw: string) => {
     const tag = raw.trim();
     if (!tag) return;
-    const wrong = tag.length > MAX_TAG_LENGTH ? e.tagTooLong : of.tags.some((t) => foldTag(t) === foldTag(tag)) ? e.duplicateTag : of.tags.length >= MAX_TAGS ? e.tooManyTags : null;
-    setError(wrong);
-    if (wrong) return;
-    setTyped('');
-    put({ tags: [...of.tags, tag] });
+    const why = tagStops(of.tags, tag);
+    setWrong(why);
+    if (!why) put({ tags: [...of.tags, tag], tag: '' });
   };
-  const offered = suggestTags(typed, tags.project, tags.organisation, [...of.tags]);
+  const offered = suggestTags(of.tag, tags.project, tags.organisation, [...of.tags]);
   return (
     <View style={{ gap: 12 }}>
       <Field
         label={w.label}
         help={w.help}
-        error={error}
-        value={typed}
-        onChange={(v) => (setTyped(v.slice(0, MAX_TAG_LENGTH + 1)), setError(null))}
-        onSubmit={() => add(typed)}
+        error={wrong && e[wrong]}
+        value={of.tag}
+        onChange={(v) => (put({ tag: v.slice(0, MAX_TAG_LENGTH + 1) }), setWrong(null))}
+        onSubmit={() => add(of.tag)}
         end={
-          typed.trim() ? (
-            <Act small onPress={() => add(typed)}>
+          of.tag.trim() ? (
+            <Act small onPress={() => add(of.tag)}>
               {w.add}
             </Act>
           ) : undefined

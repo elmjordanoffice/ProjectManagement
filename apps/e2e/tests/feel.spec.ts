@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
 import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
@@ -21,7 +22,7 @@ const keptCopy = (page: Page) =>
 
 /** What this device still keeps of whoever used it: nothing may be left but the few names that say nothing of anybody (`STAYS` in lib/local.ts). */
 const leftOver = (page: Page) => page.evaluate((stays) => Object.keys(localStorage).filter((key) => !stays.includes(key.replace(/^almodeer\./, ''))), STAYS);
-const STAYS = ['locale', 'appearance', 'sidebar', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed'];
+const STAYS = ['locale', 'appearance', 'sidebar', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed', 'sessionEnded'];
 
 /** Today is there: its largest words are what needs the reader, so its name is the tab's. */
 async function onToday(page: Page) {
@@ -98,7 +99,7 @@ test.describe('an answer given without a connection', () => {
 
   /** Yousef has the handbook open, loses the connection, and says that it is at risk. */
   async function atRiskOffline(page: Page) {
-    await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
+    await signInAs(page, USERS.yousef.email, null);
     await page.goto(`/run/tasks?view=mine&task=${await handbook(page)}`);
     const panel = page.getByRole('dialog', { name: HANDBOOK });
     const answers = panel.getByRole('group', SURE);
@@ -135,7 +136,7 @@ test.describe('an answer given without a connection', () => {
     await page.goto('about:blank');
     await page.context().setOffline(false);
     await page.goto('/today');
-    await expect(page.getByText(`An answer you gave offline couldn’t be recorded: ${HANDBOOK}`)).toBeVisible();
+    await expect(page.getByText(interpolate(en.waiting.refused, { task: isolate(HANDBOOK) }))).toBeVisible();
     await page.getByRole('button', { name: 'See why' }).click();
     const panel = page.getByRole('dialog', { name: HANDBOOK });
     const why = panel.getByRole('alert').filter({ hasText: 'Something newer had been recorded by the time it went.' });
@@ -163,6 +164,40 @@ test.describe('an answer given without a connection', () => {
     await page.context().setOffline(false);
     await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
   });
+});
+
+test('a session that ran out says so at sign-in, and gives the page and the words back to the same person alone', async ({ page }) => {
+  await page.clock.install();
+  await signInAs(page, USERS.layla.email, null);
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+  const at = '/run/tasks?view=list';
+  const address = `${at}&task=${tasks.find((t) => t.name === HANDBOOK)!.id}`;
+  const words = 'Dana has the files';
+  const comment = page.getByRole('dialog', { name: HANDBOOK }).getByRole('combobox', { name: 'Write a comment' });
+  const runsOut = async () => {
+    await comment.fill(words);
+    await page.context().clearCookies();
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByText('Your session ended. Sign in to carry on from the same page.')).toBeVisible();
+    await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
+    // The comment she hasn't sent, named for her, and nothing else.
+    expect((await leftOver(page)).map((key) => key.replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'id'))).toEqual(['almodeer.kept.id.id.id.draft.comment.id']);
+  };
+  await page.goto(address);
+  await runsOut();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: /^Layla Haddad/ }).click();
+  // The task that stood open over the page is open again, with the words in it.
+  await expect(comment).toHaveValue(words);
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(at);
+
+  await runsOut();
+  await page.getByRole('button', { name: /^Yousef Karim/ }).click();
+  await onToday(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto(address);
+  await expect(comment).toHaveValue('');
 });
 
 test('a tab stays on the project it was opened on when another tab chooses another one, and a tab opened after that begins there', async ({ page, context }) => {
@@ -234,8 +269,10 @@ async function held(page: Page, path: string, answer?: (route: Route) => Promise
  * sooner takes the last of them with it, and leaves the plan otherwise than it was found.
  */
 const landed = (page: Page) => page.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
-test.afterEach(async ({ page }, { status, expectedStatus }) => {
+test.afterEach(async ({ page, context }, { status, expectedStatus }) => {
   if (status === expectedStatus && !page.isClosed()) await landed(page);
+  // What a page still reads as its test ends has nowhere to go once the browser is closed.
+  for (const open of [context, ...context.pages()]) await open.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 const refusal = (code: string, status: number) => (route: Route) =>
@@ -386,10 +423,14 @@ const DAY = 13;
 
 /** The Schedule with its weeks in sight, and the last phase's bars in it. */
 async function openWeeks(page: Page, locale: 'en' | 'ar' = 'en') {
+  const words = { en: scheduleWords('en', '2027-03-10'), ar: scheduleWords('ar', '2027-03-10') };
+  const shows = (at: 'en' | 'ar') => page.getByRole('button', { name: `${words[at].zoomSaid}: ` });
   await signInAs(page, USERS.layla.email, '/plan/schedule');
-  await page.evaluate(() => localStorage.setItem(`almodeer.kept.${localStorage.getItem('almodeer.cacheOwner')}.none.scheduleZoom`, 'weeks'));
+  await shows('en').click();
+  await page.getByRole('menuitemradio', { name: words.en.zoom.weeks, exact: true }).click();
   await setLanguage(page.request, locale);
   await page.reload();
+  await expect(shows(locale)).toHaveText(words[locale].zoom.weeks);
   const grip = row(page, HYPERCARE).locator('[data-grip^="bar:"]');
   await grip.scrollIntoViewIfNeeded();
   await expect.poll(async () => near(await barAt(page, HYPERCARE), await barAt(page, HYPERCARE))).toBe(true);
@@ -521,6 +562,87 @@ test.describe('a bar on the Schedule', () => {
       await page.keyboard.press('Control+z');
       await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
     });
+});
+
+/** Whether a key by itself does something anywhere in the app, as the person keeps it with their account. */
+async function oneKeyShortcuts(page: Page, on: boolean) {
+  await signInAs(page, USERS.layla.email, null);
+  await trpc(page.request, 'me.updatePreferences', { oneKeyShortcuts: on }, 'mutation');
+}
+
+test.describe('a key by itself', () => {
+  test.afterEach(({ page }) => oneKeyShortcuts(page, true));
+  const list = (page: Page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  const help = (page: Page) => list(page).getByRole('listitem', { name: /^Show these shortcuts/ });
+
+  test('lists the shortcuts, until its switch in Settings is off, and the list opens from there as before', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/settings');
+    const own = page.getByRole('switch', { name: 'Single-key shortcuts' });
+    await expect(own).toBeChecked();
+    await page.keyboard.press('?');
+    await expect(help(page)).toHaveAccessibleName('Show these shortcuts: ?. Works with no other key. You can turn it off in Settings.');
+    // It is a panel as every other is: read by the keyboard, and closed by Escape.
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(list(page)).toHaveCount(0);
+
+    const kept = page.waitForResponse((r) => r.url().includes('me.updatePreferences') && r.ok());
+    await own.click();
+    await expect(own).not.toBeChecked();
+    await kept;
+    await page.keyboard.press('?');
+    await page.waitForTimeout(600);
+    await expect(list(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Every shortcut' }).click();
+    await expect(help(page)).toHaveAccessibleName('Show these shortcuts. Turned off in Settings');
+    await page.keyboard.press('Escape');
+
+    // It is the person's, on every page and after the app was loaded again.
+    await page.goto('/run/tasks?view=list');
+    await expect(page.getByRole('main').getByRole('checkbox').first()).toBeVisible();
+    await page.keyboard.press('?');
+    await page.waitForTimeout(600);
+    await expect(list(page)).toHaveCount(0);
+  });
+
+  test('moves a bar of the Schedule from anywhere on the page, and only from its own row while its switch is off', async ({ page }) => {
+    const later = async (was: { x: number }) => (await barAt(page, HYPERCARE)).x - was.x;
+    const back = async (was: { x: number }) => {
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    };
+    /** The row is still the page's own, but the keyboard has left it. */
+    const leave = async (grip: Locator) => {
+      const at = page.locator(`[data-row="${(await grip.getAttribute('data-grip'))!.split(':')[1]!}"]`);
+      await at.focus();
+      await at.evaluate((el: HTMLElement) => el.blur());
+      return at;
+    };
+    await leave(await openWeeks(page));
+    const was = await barAt(page, HYPERCARE);
+    await page.keyboard.press(']');
+    await expect.poll(() => later(was)).toBeGreaterThan(DAY / 2);
+    await back(was);
+    await landed(page);
+
+    await oneKeyShortcuts(page, false);
+    const row = await leave(await openWeeks(page));
+    const stood = await barAt(page, HYPERCARE);
+    await page.keyboard.press(']');
+    await page.waitForTimeout(600);
+    expect(near(await barAt(page, HYPERCARE), stood)).toBe(true);
+    // With the keyboard on it, it is the row's own key.
+    await row.focus();
+    await page.keyboard.press(']');
+    await expect.poll(() => later(stood)).toBeGreaterThan(DAY / 2);
+    await back(stood);
+  });
+
+  test('is still there to be turned off on a computer whose page is made four times as large', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 225 });
+    await signInAs(page, USERS.layla.email, '/settings');
+    await expect(page.getByRole('switch', { name: 'Single-key shortcuts' })).toBeVisible();
+  });
 });
 
 /** How far down the page is scrolled: whatever scrolls it is the tallest thing in it that can. */
@@ -1019,16 +1141,19 @@ test.describe('a long list on a phone', () => {
     });
 
   /** React tells whoever asks what it drew: from here on it counts its parts, and answers with the most of them that were drawn at once since it was last asked. */
-  async function counted(page: Page): Promise<() => Promise<number>> {
+  async function counted(page: Page): Promise<() => Promise<{ all: number; rows: number }>> {
     await page.addInitScript(() => {
-      interface Fiber { tag: number; flags: number; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null }
-      const drawn: number[] = [];
+      interface Fiber { tag: number; flags: number; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null; stateNode: unknown }
+      const drawn: { all: number; rows: number }[] = [];
       const COMPONENTS = [0, 11, 15];
-      const count = (fiber: Fiber | null): number => {
-        let sum = 0;
+      const isRow = ({ tag, stateNode }: Fiber) => tag === 5 && (stateNode as HTMLElement).getAttribute('role') === 'listitem';
+      const count = (fiber: Fiber | null, sum = { all: 0, rows: 0 }, inRow = false) => {
         for (let at = fiber; at; at = at.sibling) {
-          if (at.alternate && COMPONENTS.includes(at.tag) && at.flags & 1) sum += 1;
-          if (at.child !== at.alternate?.child) sum += count(at.child);
+          if (at.alternate && COMPONENTS.includes(at.tag) && at.flags & 1) {
+            sum.all += 1;
+            if (inRow) sum.rows += 1;
+          }
+          if (at.child !== at.alternate?.child) count(at.child, sum, inRow || isRow(at));
         }
         return sum;
       };
@@ -1037,7 +1162,11 @@ test.describe('a long list on a phone', () => {
         __REACT_DEVTOOLS_GLOBAL_HOOK__: { supportsFiber: true, renderers: new Map(), inject: () => 1, onCommitFiberUnmount: () => undefined, onPostCommitFiberRoot: () => undefined, onCommitFiberRoot: (_: number, root: { current: Fiber }) => drawn.push(count(root.current)) },
       });
     });
-    return () => page.evaluate(() => Math.max(0, ...(window as unknown as { drawn: number[] }).drawn.splice(0)));
+    return () =>
+      page.evaluate(() => {
+        const times = (window as unknown as { drawn: { all: number; rows: number }[] }).drawn.splice(0);
+        return { all: Math.max(0, ...times.map((time) => time.all)), rows: Math.max(0, ...times.map((time) => time.rows)) };
+      });
   }
 
   test('folds its bars without drawing the page again', async ({ page }) => {
@@ -1045,32 +1174,38 @@ test.describe('a long list on a phone', () => {
     const most = await counted(page);
     await openTasks(page);
     // Opening the page draws hundreds of its parts, which is how the count is known to work.
-    expect(await most()).toBeGreaterThan(250);
+    expect((await most()).all).toBeGreaterThan(250);
     await read(page, 20, 15);
     await expect.poll(async () => (await bars(page)).tabs).toBe(64);
     await read(page, -10, 12);
     await expect.poll(async () => (await bars(page)).bar).toBe(0);
-    expect(await most()).toBeLessThan(250);
+    expect((await most()).all).toBeLessThan(250);
   });
 
   test('is not drawn again when only the frame round it learns something', async ({ page }) => {
     const most = await counted(page);
-    // When the project will be finished is the frame's to say, and comes after the page's own answers.
+    // How many things need the person is the frame's to say, on Today's tab.
     let come = () => {};
     const late = new Promise<void>((resolve) => (come = resolve));
-    await page.route(/status\.finishes/, async (route) => {
+    await page.route(/matters\.list/, async (route) => {
       await late;
       await route.continue();
     });
     await openTasks(page);
     await page.waitForLoadState('load');
     // The page's own answers may come twice; then nothing is drawn any more.
-    await expect.poll(async () => (await page.waitForTimeout(800), most()), { timeout: 20_000 }).toBe(0);
-    const head = page.getByRole('banner');
-    const before = await head.innerText();
+    await expect.poll(async () => (await page.waitForTimeout(800), (await most()).all), { timeout: 20_000 }).toBe(0);
+    const today = page.getByRole('navigation').last().getByRole('link', { name: /^Today/ });
+    await expect(today).not.toContainText(/\d/);
     come();
-    await expect.poll(() => head.innerText()).not.toBe(before);
-    expect(await most()).toBeLessThan(150);
+    await expect(today).toContainText(/\d/);
+    // The bars at both ends are drawn, with what holds the list between them, and no row of it.
+    const now = await most();
+    expect(now.rows).toBe(0);
+    expect(now.all).toBeLessThan(250);
+    // A narrower screen draws every row, which is how the count of rows is known to work.
+    await page.setViewportSize({ width: 380, height: 844 });
+    await expect.poll(async () => (await most()).rows).toBeGreaterThan(50);
   });
 
   test('starts under one control, whose sheet has the views and what is kept, and Back closes it', async ({ page }) => {

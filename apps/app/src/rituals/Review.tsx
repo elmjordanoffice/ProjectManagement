@@ -26,7 +26,7 @@ import { useSave, useSprintWords } from '../sprints/useWork';
 import { LEVEL } from '../tasks/pieces';
 import { Icon } from '../ui/Icon';
 import { ArrowRightIcon, ArrowUUpLeftIcon, CheckIcon, DotsThreeIcon, FileTextIcon, TrashIcon } from '../ui/icons';
-import { ritualsWhy, useProjectId, type ReviewView } from './data';
+import { ritualsWhy, useProjectId, useRemoving, type ReviewView } from './data';
 import { AnswersPanel, DetailsPanel, ReturnPanel, useRecord, type DoneItem, type ReviewPage } from './ReviewPanels';
 import { TypedLine } from './TypedLine';
 
@@ -317,6 +317,7 @@ function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['
   const client = useTRPCClient();
   const projectId = useProjectId();
   const save = useSave(ritualsWhy);
+  const remove = useRemoving(save);
   const { review: words } = m.agile;
   const { review: r, retro } = m.rituals;
   const from = view.people.find((p) => p.id === line.from);
@@ -328,7 +329,7 @@ function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['
       ...(can.toBacklog ? [{ words: words.toBacklog, icon: ArrowRightIcon, directional: true, onPress: () => save.run(() => client.sprintReview.feedbackToBacklog.mutate(at), r.madeItem) }] : []),
       ...(can.toRequest ? parties.map((party) => ({ words: w.fill(words.requestFrom, { party: w.own(party.name) }), icon: FileTextIcon, onPress: () => save.run(() => client.sprintReview.feedbackToRequest.mutate({ ...at, partyId: party.id, language: locale }), r.madeRequest) })) : []),
     ],
-    can.toBacklog ? [{ words: retro.remove, icon: TrashIcon, onPress: () => save.run(() => client.sprintReview.removeFeedback.mutate(at), retro.removed) }] : [],
+    can.toBacklog ? [{ words: retro.remove, icon: TrashIcon, onPress: () => remove(() => client.sprintReview.removeFeedback.mutate(at), () => client.sprintReview.putBackFeedback.mutate(at)) }] : [],
   ].filter((group) => group.length);
   return (
     <View role="listitem" style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 6, gap: 4 }}>
@@ -360,10 +361,12 @@ function AddFeedback({ view, w, reviewId }: ReviewPage & { reviewId: string }) {
   const person = view.people.find((p) => p.id === from);
   return (
     <TypedLine
+      list={`feedback ${reviewId}`}
       label={r.addFeedback}
       says={w.ritual.line}
       most={MOST}
-      add={(line) => client.sprintReview.addFeedback.mutate({ projectId, reviewId, line, fromPersonId: from })}
+      as={from}
+      add={(line, by) => client.sprintReview.addFeedback.mutate({ projectId, reviewId, line, fromPersonId: by })}
       end={
         <Menu
           label={r.from}

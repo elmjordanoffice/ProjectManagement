@@ -4,11 +4,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { cleanWords, CONVERSATION_LIMITS, mentionMatches, mentionQuery, wordsLength } from '@almodeer/domain';
 import { interpolate, isolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, NotSaved, Target, useLook, useTell, Words, Writing } from '../kit';
 import { Round } from '../kit/parts/Choosing';
 import { pickDocument } from '../lib/files';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useKeptDraft } from '../task/drafts';
 import { FaceOf } from '../task/parts';
 import { Icon } from '../ui/Icon';
 import { ArrowUpIcon, PaperclipIcon, XIcon } from '../ui/icons';
@@ -20,15 +21,12 @@ import { useTalk, type Answering } from './talk';
 
 /** From here on, how many letters are left is said. */
 const NEARLY = 200;
-const NOTHING: Written = { text: '', named: [], files: [] };
-const some = ({ text, files }: Written): boolean => text !== '' || files.length > 0;
+export const NOTHING: Written = { text: '', named: [], files: [] };
+/** Records are named in the words: without any, there is nothing of them. */
+const said = (it: Written) => JSON.stringify(it.text ? it : { ...it, named: [] });
 
-/** What is being written in a place, kept when the page is left. */
-export function useWritten(place: string) {
-  const [written, change] = useKeptDraft(place, NOTHING, some);
-  const write = (next: Partial<Written>) => change((now) => ({ ...now, ...next }));
-  return { written, write, clear: () => change(() => NOTHING) };
-}
+/** What is being written in a place of the conversation, with all else that is set there. */
+export const useWritten = <T extends Written>(place: string, start: T) => useForm<T>('message', place, start, { holds: (it) => said(it) !== said(start) });
 
 /** The words of a message with the people "@" offers and the records "#" does. */
 export function Wording({ label, labelled, written, write, onSend, end, focused, field, onEscape }: { label: string; labelled?: boolean; written: Pick<Written, 'text' | 'named'>; write: (next: { text: string; named?: Named[] }) => void; onSend?: () => void; end?: ReactNode; focused?: boolean; field?: Ref<{ focus: () => void }>; onEscape?: () => boolean }) {
@@ -106,31 +104,34 @@ export function Attaching({ files, onOut }: { files: readonly Attached[]; onOut:
   ) : null;
 }
 
-/** Attaching: picks a file, sends it up, and says why where that didn't work. */
-export function useAttaching(written: Written, write: (next: Partial<Written>) => void) {
+/**
+ * Attaching: picks a file, sends it up, and says why where that didn't work. A file goes with what it was chosen for, though
+ * another place is written in by the time it is there; `change` is that of the place that is open.
+ */
+export function useAttaching(place: string, { files }: Written, change: (to: (now: Written) => Written) => void) {
   const { w, projectId, held } = useTalk();
   const tell = useTell();
   const client = useTRPCClient();
-  const [sending, setSending] = useState<string | null>(null);
-  const [why, setWhy] = useState<string | null>(null);
-  const now = useRef(written.files);
-  useEffect(() => {
-    now.current = written.files;
-  }, [written.files]);
+  // By the place each was chosen in.
+  const [going, setGoing] = useState<Readonly<Record<string, string | null>>>({});
+  const [refused, setRefused] = useState<{ at: string; why: string } | null>(null);
+  const sending = going[place] ?? null;
+  const setSending = (name: string | null) => setGoing((all) => ({ ...all, [place]: name }));
+  const setWhy = (why: string | null) => setRefused(why === null ? null : { at: place, why });
   const f = w.conversation.files;
   const attach = async () => {
     setWhy(null);
-    if (now.current.length >= CONVERSATION_LIMITS.files) return setWhy(w.conversation.refusals.tooManyFiles);
+    if (files.length >= CONVERSATION_LIMITS.files) return setWhy(w.conversation.refusals.tooManyFiles);
     const picked = await pickDocument(['*/*']);
     if (!picked) return;
     const name = isolate(picked.name);
     setSending(name);
     tell(interpolate(f.uploading, { name }));
     // The files of one message lie in one channel: the first says which, where the team hasn't written in it yet.
-    const sent = await upload(projectId, held.channel.id ?? now.current[0]?.channelId ?? null, picked);
+    const sent = await upload(projectId, held.channel.id ?? files[0]?.channelId ?? null, picked);
     setSending(null);
     if (sent.ok) {
-      write({ files: [...now.current, sent.file] });
+      change((now) => ({ ...now, files: [...now.files, sent.file] }));
       tell(interpolate(f.attached, { name }));
     } else {
       tell('');
@@ -138,11 +139,11 @@ export function useAttaching(written: Written, write: (next: Partial<Written>) =
     }
   };
   const out = (file: Attached) => {
-    write({ files: now.current.filter((one) => one.id !== file.id) });
+    change((now) => ({ ...now, files: now.files.filter((one) => one.id !== file.id) }));
     // Nobody else ever saw it. If the server can't be told now, it sweeps what was never sent.
     client.conversation.dropFile.mutate({ fileId: file.id }).catch(() => undefined);
   };
-  return { attach, out, sending: sending && interpolate(f.uploading, { name: sending }), why, clear: () => setWhy(null) };
+  return { attach, out, sending: sending && interpolate(f.uploading, { name: sending }), why: refused?.at === place ? refused.why : null };
 }
 
 /** Where a message is written: its words, its files, and whom it answers. */
@@ -151,25 +152,28 @@ export function Write({ to }: { to: Answering }) {
   const { w, projectId, acts, answer } = useTalk();
   const client = useTRPCClient();
   const field = useRef<{ focus: () => void }>(null);
-  const place = `${projectId} ${to ? `${to.how} ${to.said.id}` : 'message'}`;
-  const { written, write, clear } = useWritten(place);
-  const attaching = useAttaching(written, write);
+  const place = to ? `${to.how} ${to.said.id}` : 'message';
+  const editing = to?.how === 'edit' ? to.said : null;
+  const closed = w.conversation.message.closedRecord;
+  // One that is being changed begins with its own words.
+  const start = useMemo((): Written => {
+    if (!editing) return NOTHING;
+    const titles = editing.records.map((r, i) => ({ title: recordTitle(locale, r, closed), ref: r.open ? { type: r.type, id: r.id } : { keep: i } }));
+    return { ...NOTHING, ...toField(editing.words ?? '', titles) };
+  }, [editing, locale, closed]);
+  const form = useWritten(place, start);
+  const { written, set: write, letGo: clear } = form;
+  const attaching = useAttaching(place, written, form.change);
   const [saving, setSaving] = useState(false);
   // Why it couldn't be saved, said where it was written only.
   const [refused, setRefused] = useState<{ at: string; error?: unknown; why?: string } | null>(null);
-  const editing = to?.how === 'edit' ? to.said : null;
   const b = w.conversation.box;
-  const closed = w.conversation.message.closedRecord;
 
-  // Its own words come back into the field to be changed, once: what was typed over them since stays.
   const begun = useRef<string | null>(null);
   useEffect(() => {
     if (begun.current === place) return;
     begun.current = place;
     if (to) field.current?.focus();
-    if (!editing || some(written)) return;
-    const titles = editing.records.map((r, i) => ({ title: recordTitle(locale, r, closed), ref: r.open ? { type: r.type, id: r.id } : { keep: i } }));
-    write(toField(editing.words ?? '', titles));
   });
 
   const sent = useMemo(() => toSend(written.text, written.named), [written.text, written.named]);
@@ -220,6 +224,7 @@ export function Write({ to }: { to: Answering }) {
         </View>
       ) : null}
       {refused?.at === place ? <NotSaved error={refused.error} why={refused.why} /> : attaching.why ? <NotSaved why={attaching.why} /> : null}
+      <Brought of={form} sends />
       <Attaching files={written.files} onOut={attaching.out} />
       {attaching.sending ? (
         <Words as="small" tone="mute">

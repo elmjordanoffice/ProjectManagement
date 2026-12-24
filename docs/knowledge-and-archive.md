@@ -302,9 +302,10 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 "Archive the project" «أرشفة المشروع», for the project manager only, on the archive check, once the project's stage is Closing. One sheet:
 - the checks' state and, with gaps, a one-line reason, required, up to 500 characters;
 - who will keep reading the project: "People on our side keep reading what they read now, read-only. {Party}'s representatives lose access." with the guests named;
+- the invitations to the project that nobody has accepted yet, when there are any: "2 open invitations are withdrawn, and don't come back if the project is restored." «تُسحب دعوتان لم تُقبلا بعد، ولا تعودان إذا استُعيد المشروع.»;
 - "Archive" «أرشفة».
 
-`app.archive_project(project, note)` records an `archived` event with the gaps' counts, sets the project's archived time, and ends the guests' access (section 10.3), in one transaction.
+`app.archive_project(project, note)` records an `archived` event with the gaps' counts, sets the project's archived time, ends the guests' access (section 10.3), and withdraws the project's open invitations, each with its own line in the audit trail, in one transaction. Whoever was invited reads at their link that the invitation was withdrawn; to anybody else the link says no more than it did.
 
 ### 10.2 Read-only, at the database
 
@@ -328,7 +329,7 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 
 ### 10.5 Restoring
 
-"Restore the project" «استعادة المشروع», on an archived project, for its project manager; and for an owner or admin, from Organisation → Projects, who names a project manager as when creating a project, and is not added to it. A reason is required. The sheet lists the guests whose access ended at archiving, none ticked; only those ticked are brought back. `app.restore_project` records a `restored` event. The project returns to Closing, writes are allowed, the status rule runs again on next read, and the history keeps every archiving and restoring.
+"Restore the project" «استعادة المشروع», on an archived project, for its project manager; and for an owner or admin, from Organisation → Projects, who names a project manager as when creating a project, and is not added to it. A reason is required. The sheet lists the guests whose access ended at archiving, none ticked; only those ticked are brought back, and an invitation withdrawn at archiving is sent anew. `app.restore_project` records a `restored` event. The project returns to Closing, writes are allowed, the status rule runs again on next read, and the history keeps every archiving and restoring.
 
 ### 10.6 Keeping and deleting archived projects
 

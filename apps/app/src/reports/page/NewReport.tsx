@@ -4,10 +4,11 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { reportAudience } from '@almodeer/domain';
-import { audienceName, interpolate, reportKindName, reportsPageWords, slipDay, type ReportKindWord } from '@almodeer/i18n';
+import { audienceName, interpolate, madeWords, reportKindName, reportsPageWords, slipDay, type ReportKindWord } from '@almodeer/i18n';
 import { Named } from '../../documents/FileFields';
 import { Acts, Choices, Go, Loading, NotLoaded, NotSaved, Panel, PickField, useLook, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { useRefreshReports, type ReportListRow } from '../data';
 import { reportPage } from './hrefs';
@@ -24,6 +25,7 @@ export function NewReport({ today, onClose }: { today: string; onClose: () => vo
   const trpc = useTRPC();
   const client = useTRPCClient();
   const router = useRouter();
+  const atPress = useGoOn();
   const refresh = useRefreshReports();
   const why = useReportRefusal();
   const { project } = useSession();
@@ -43,10 +45,13 @@ export function NewReport({ today, onClose }: { today: string; onClose: () => vo
   const nobody = audience === 'client' && !party;
   const create = useMutation({
     mutationFn: () => client.reports.create.mutate({ projectId, kind, audience, partyId: party?.id ?? null, language, milestoneTaskId }),
-    onSuccess: async (made) => {
+    onMutate: atPress,
+    onSuccess: async (made, _given, goOn) => {
       await refresh();
-      onClose();
-      router.push(reportPage(made.id));
+      goOn(() => {
+        onClose();
+        router.push(reportPage(made.id));
+      }, madeWords(locale).report);
     },
     meta: { saysWhy: true },
   });
