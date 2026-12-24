@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, firstName, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
 import { useStartReading } from '../contract/useContract';
 import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, useGrows, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
@@ -274,7 +274,7 @@ function AskForIt({ file, data }: { file: MissingFile; data: Shelved }) {
   const { button, panel } = useLetter(`file:${project!.id}:${file.name}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language: file.language, ...letter });
   return (
     <>
-      {button({ as: 'act', small: layout === 'phone', name: person ? interpolate(ask.file, { name: isolateName(locale, person.split(' ')[0]!) }) : ask.anyone })}
+      {button({ as: 'act', small: layout === 'phone', name: person ? interpolate(ask.file, { name: isolateName(locale, firstName(person)) }) : ask.anyone })}
       {panel}
     </>
   );

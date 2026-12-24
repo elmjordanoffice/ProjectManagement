@@ -14,7 +14,7 @@ import { planningPageAr } from './messages/planningPageAr';
 import { planningPageEn } from './messages/planningPageEn';
 import { sprintPageAr } from './messages/sprintPageAr';
 import { sprintPageEn } from './messages/sprintPageEn';
-import { isolateName, joinList, names as nameList, personName } from './names';
+import { firstName, isolateName, joinList, names as nameList, personName } from './names';
 import { noBreak } from './reportingWords';
 import { scheduleWords } from './scheduleWords';
 
@@ -49,7 +49,7 @@ export function sprintPageWords(locale: Locale, today: string) {
     named: (text: string, name: string, params: Record<string, string | number> = {}) => interpolate(text, { ...params, name: isolateName(locale, name) }),
     person: (text: string, name: string, params: Record<string, string | number> = {}) => interpolate(text, { ...params, name: personName(locale, name) }),
     /** Someone by the name they are called: "Record Reem’s answer". */
-    first: (text: string, name: string) => interpolate(text, { name: personName(locale, name.trim().split(/\s+/)[0]!) }),
+    first: (text: string, name: string) => interpolate(text, { name: personName(locale, firstName(name)) }),
     own: (name: string) => isolateName(locale, name),
     names: (list: readonly string[]) => nameList(locale, list),
     join: (list: readonly string[]) => joinList(locale, list),

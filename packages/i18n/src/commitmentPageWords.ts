@@ -6,7 +6,7 @@
 import { askDateWords } from './askDateWords';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
-import { isolateName, joinList, names, personName } from './names';
+import { firstName, isolateName, joinList, names, personName } from './names';
 import { slipLateness } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
@@ -163,7 +163,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
   const count = (n: number) => formatNumber(locale, n);
   const name = (text: string) => isolateName(locale, text);
   /** A person as a sentence calls them: by their first name, where it has one that tells them apart from their family's. */
-  const first = (full: string) => personName(locale, full.trim().split(/\s+/)[0] ?? full);
+  const first = (full: string) => personName(locale, firstName(full));
   const ago = (on: string) => {
     const since = daysFrom(on, today);
     return since <= 0 ? w.ago.today : since === 1 ? w.ago.yesterday : pluralise(locale, w.ago.days, since);

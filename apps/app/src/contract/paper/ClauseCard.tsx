@@ -13,6 +13,7 @@ import {
   contractPaperWords,
   factLine,
   feeLine,
+  firstName,
   formatDate,
   interpolate,
   isolate,
@@ -222,7 +223,7 @@ function AskOne({ asked, data, language }: { asked: AskedQuestion; data: Contrac
   const { button, panel } = useLetter(`contract:${project!.id}:${asked.key}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language, ...letter });
   return (
     <>
-      {button({ as: 'act', small: true, name: person ? interpolate(ask[asked.answers.length ? 'which' : asked.by === 'file' ? 'file' : 'any'], { name: isolateName(locale, person.split(' ')[0]!) }) : ask.anyone })}
+      {button({ as: 'act', small: true, name: person ? interpolate(ask[asked.answers.length ? 'which' : asked.by === 'file' ? 'file' : 'any'], { name: isolateName(locale, firstName(person)) }) : ask.anyone })}
       {panel}
     </>
   );
