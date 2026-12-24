@@ -138,7 +138,11 @@ describe('what a row says', () => {
 
 it('counts what each filter leaves, and names each row the plan can’t keep', () => {
   const p = plan([task({ late: true, assignees: [{ personId: 'p', allocation: 100 }] }), task({ id: 'b', behind: true, start: '2027-03-01', deadlines: [{ date: '2027-04-18', source: null }] }), task({ id: 'c', status: 'done' })], {
-    issues: [{ code: 'link_conflict', taskId: 'b', linkId: 'l' }],
+    issues: [
+      { code: 'link_conflict', taskId: 'b', linkId: 'l' },
+      // Done before its links allowed: nothing to fix.
+      { code: 'link_conflict', taskId: 'c', linkId: 'k' },
+    ],
   } as Partial<PlanSnapshot>);
   const conflicts = conflictsOf(p);
   expect(conflicts.get('b')).toEqual({ why: 'link', linkId: null });

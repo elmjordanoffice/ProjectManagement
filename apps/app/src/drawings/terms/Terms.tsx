@@ -227,11 +227,12 @@ function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: 
           const met = share.met ?? date?.met ?? false;
           const late = date && !met ? lateOf(date, of.today) : 0;
           return (
-            <View key={share.id} role="listitem" style={{ flexDirection: 'row', columnGap: 14 }}>
+            <View key={share.id} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}>
               <Words weight="600" figures piece style={{ flexShrink: 0, minWidth: 52 * scale }}>
                 {ofHundred(locale, facts.shares[i]!.part)}
               </Words>
-              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
+              {/* Under the share where its longest word has no room beside it. */}
+              <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 * scale, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
                 <Words style={{ flexShrink: 1 }}>{share.trigger}</Words>
                 {met ? (
                   <Words as="note" tone="mute">

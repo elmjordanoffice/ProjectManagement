@@ -118,7 +118,7 @@ const given = waiting(TODAY, 3);
 /* ---- what was said today ---- */
 
 type Said = Extract<Activity['items'][number], { kind: 'checkin' }>;
-const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedBy: null, expectedOn: null, on: TODAY, ...over });
+const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedOn: null, recordedBy: null, expectedOn: null, on: TODAY, ...over });
 const activity = (id: string, item: Said) => (input: { taskId: string }) => (input.taskId === id ? { ...(said.activity[id] ?? { files: [] }), items: [...(said.activity[id]?.items ?? []), item] } : { items: [], files: [] });
 /** Two comments, the first the reader's own, removed and put back. */
 const commented = (): Answers => {
