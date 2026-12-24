@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { commentMeta, commentReaders, interpolate } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
-import { useDraft } from '../task/drafts';
 import type { CommentTarget } from './Comments';
-import { useComments, useRefreshStatus } from './data';
+import { NOTHING_SAID, useComments, useRefreshStatus } from './data';
 
 const MAX = 2000;
 
@@ -18,14 +18,15 @@ export function Talk({ target }: { target: CommentTarget }) {
   const refresh = useRefreshStatus();
   const subject = { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId };
   const thread = useComments(subject);
-  const [body, setBody] = useDraft(`${target.subjectId} comment`);
-  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const form = useForm('thread', target.subjectId, NOTHING_SAID);
+  const { body } = form.written;
+  const over = thread.data?.comments.find((x) => x.id === form.written.to);
+  const replyTo = over ? { id: over.id, name: over.authorName } : null;
   const add = useMutation({
     mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
     meta: { saysWhy: true },
     onSuccess: () => {
-      setBody('');
-      setReplyTo(null);
+      form.letGo();
       return refresh();
     },
   });
@@ -46,7 +47,7 @@ export function Talk({ target }: { target: CommentTarget }) {
                   {[commentMeta(locale, x), parent ? interpolate(w.replyingTo, { name: parent.authorName }) : null].filter(Boolean).join(' · ')}
                 </Words>
                 {canWrite && !x.mine ? (
-                  <Act small onPress={() => setReplyTo({ id: x.id, name: x.authorName })} said={interpolate(w.replyLabel, { name: x.authorName })}>
+                  <Act small onPress={() => form.set({ to: x.id })} said={interpolate(w.replyLabel, { name: x.authorName })}>
                     {w.reply}
                   </Act>
                 ) : null}
@@ -59,13 +60,14 @@ export function Talk({ target }: { target: CommentTarget }) {
       )}
       {canWrite ? (
         <View style={{ gap: 12 }}>
-          <Field label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => setBody(words.slice(0, MAX))} />
+          <Brought of={form} sends />
+          <Field label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
           <Acts>
             <Second onPress={() => (body.trim() ? add.mutate() : undefined)} waiting={add.isPending}>
               {replyTo ? w.reply : w.add}
             </Second>
             {replyTo ? (
-              <Act small onPress={() => setReplyTo(null)}>
+              <Act small onPress={() => form.set({ to: null })}>
                 {w.cancelReply}
               </Act>
             ) : null}

@@ -4,12 +4,15 @@ import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReportFormat, ReportLanguage } from '@almodeer/domain';
 import { formatDate, interpolate, personName, reportPaperWords } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Answers, Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSaid } from '../../plan/said';
+import { useStands } from '../../registers/Stands';
+import { useCorrection } from '../../registers/useCorrection';
 import { useDid } from '../../state/history';
 import { templateLabel, templatesFor } from '../delivery/words';
 import type { LaidFigure, ManagedReport, ReportWords } from '../data';
@@ -135,27 +138,37 @@ export function FiguresPanel({ page, steps, name, figures, onClose }: PanelOf & 
 const MOST_POINTS = 8;
 const MOST = 2000;
 
+interface Opening {
+  summary: string;
+  points: readonly string[];
+}
+
 /** The words a report opens with, in its own language. */
-export function WordsPanel({ steps, language, words, onClose }: Omit<PanelOf, 'page'> & { language: 'en' | 'ar'; words: ReportWords | null | undefined }) {
+export function WordsPanel({ page, steps, language, words, onClose }: PanelOf & { language: 'en' | 'ar'; words: ReportWords | null | undefined }) {
   const { locale } = useLook();
   const all = reportPaperWords(locale);
   const w = all.words;
   const refused = useReportRefusal();
   const tell = useTell();
-  const [summary, setSummary] = useState(words?.summary?.text ?? '');
-  const [points, setPoints] = useState<readonly string[]>(words?.points.map((p) => p.text) ?? []);
+  const correction = useCorrection<Opening>('reportWords', `${page.id} ${language}`, page.version, { summary: words?.summary?.text ?? '', points: words?.points.map((p) => p.text) ?? [] });
+  const { draft, stands: now, set } = correction;
+  const { summary, points } = draft;
+  const stands = useStands(correction, { summary: { label: w.summary, said: now.summary }, points: { label: w.points, said: now.points.join(' · ') } });
   const { words: save } = steps;
   const keep = () =>
-    save.mutate(
-      { language, summary: summary.trim() || null, points: points.map((p) => p.trim()).filter(Boolean) },
-      {
-        onSuccess: () => {
-          tell(all.told.saved);
-          onClose();
+    void save
+      .mutateAsync(
+        { version: correction.version, language, summary: summary.trim() || null, points: points.map((p) => p.trim()).filter(Boolean) },
+        {
+          onSuccess: () => {
+            tell(all.told.saved);
+            onClose();
+          },
+          onError: correction.refused,
         },
-      },
-    );
-  const at = (i: number, text: string | null) => setPoints((was) => (text === null ? was.filter((_, j) => j !== i) : was.map((p, j) => (j === i ? text.slice(0, MOST) : p))));
+      )
+      .then(correction.done, () => undefined);
+  const at = (i: number, text: string | null) => set({ points: text === null ? points.filter((_, j) => j !== i) : points.map((p, j) => (j === i ? text.slice(0, MOST) : p)) });
   return (
     <Panel
       open
@@ -169,12 +182,16 @@ export function WordsPanel({ steps, language, words, onClose }: Omit<PanelOf, 'p
               {w.keep}
             </Go>
           </Acts>
-          {save.error ? <NotSaved error={save.error} why={refused(save.error)} /> : null}
+          {save.error ? <NotSaved error={save.error} why={stands.why ?? refused(save.error)} /> : null}
         </>
       }
     >
       <View style={{ gap: 20 }}>
-        <Field kind="lines" focused label={w.summary} value={summary} onChange={(said) => setSummary(said.slice(0, MOST))} />
+        <Brought of={correction} changed={correction.clashes.length > 0} />
+        <View>
+          <Field kind="lines" focused label={w.summary} value={summary} onChange={(said) => set({ summary: said.slice(0, MOST) })} help={stands.help('summary')} />
+          {stands.under('summary', true)}
+        </View>
         <View style={{ gap: 12 }}>
           <Words as="note" weight="600" heading={3}>
             {w.points}
@@ -191,11 +208,12 @@ export function WordsPanel({ steps, language, words, onClose }: Omit<PanelOf, 'p
           ))}
           {points.length < MOST_POINTS ? (
             <Acts>
-              <Act small onPress={() => setPoints((was) => [...was, ''])}>
+              <Act small onPress={() => set({ points: [...points, ''] })}>
                 {w.add}
               </Act>
             </Acts>
           ) : null}
+          {stands.under('points')}
         </View>
       </View>
     </Panel>

@@ -3,13 +3,14 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
+import { forgetDrafts } from '../drafts/store';
 import { onChangeEnded } from './heard';
-import { forgetDrafts, takeDrafts } from '../task/drafts';
-import { forgetAllButWaiting, forgetKept, forgetOthers } from './kept';
+import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept';
 import { kv } from './kv';
 import { cacheOwner, setCacheOwner, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
+import { tab } from './tab';
 import { httpStatus, setRequestOrg } from './trpc';
 
 /** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
@@ -171,20 +172,23 @@ watchOwner(() => {
   forgetHere();
   // What this tab still wrote under their name while the other one was forgetting it.
   forgetAllButWaiting();
+  tab.forget();
   leaveNow();
 });
 
 /**
  * Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them
- * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`).
+ * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`, `drafts/`).
  */
 export async function clearLocalData({ signedOut = false } = {}): Promise<boolean> {
   // First, so that no tab writes the copy again from here on.
   setCacheOwner(null);
   const held = forgetHere();
   // The project they were in, the views they saved, the letters they were writing: everything here that was theirs.
-  if (signedOut) forgetKept();
-  else forgetAllButWaiting();
+  if (signedOut) {
+    forgetKept();
+    tab.forget();
+  } else forgetAllButWaiting();
   if (persister) await persister.removeClient();
   // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
   if (held) leaveNow();
@@ -221,9 +225,9 @@ export async function keepFor(userId: string): Promise<void> {
   }
   // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
   forgetOthers(userId);
+  tab.forget((key) => isKeptFor(userId, key));
   holder = userId;
   setCacheOwner(userId);
-  takeDrafts(userId);
 }
 
 export function useOnline(): boolean {

@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { changeParts, type ChangeStatus } from '@almodeer/domain';
 import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipLateness, daysPast, weighBy } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Stones } from '../../drawings';
 import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, Row, Rows, useLanding, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
@@ -15,14 +16,14 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { Clause } from '../clauses';
 import { ExportPanel } from '../ExportPanel';
 import { Two } from '../Two';
-import { useDraft } from '../../task/drafts';
 import { useSaid } from '../useSaid';
 import { Refused } from '../Refused';
+import type { Correcting } from '../useCorrection';
 import { requestStones, standingRequest } from './compose';
 import { Contracted } from './Contracted';
 import type { ChangesActs, ChangesSeen, RequestInput } from './contract';
 import { DayPanel } from './DayPanel';
-import { LONGEST, RequestPanel } from './RequestPanel';
+import { LONGEST, RequestPanel, useRequestForm, type RequestDraft } from './RequestPanel';
 import { ScopeFrame, type ScopeViews } from './ScopeFrame';
 import { RequestSteps } from './RequestSteps';
 
@@ -42,13 +43,14 @@ export interface ChangesViewProps {
 
 export function ChangesView({ seen, acts, views, tableHref, opens = null, recorded = null }: ChangesViewProps) {
   const { locale, m, layout } = useLook();
-  const { projectId, today, readOnly, log, askers, edge } = seen;
+  const { today, readOnly, log, askers, edge } = seen;
   const w = scopePageWords(locale);
   const land = useLanding();
   const [open, setOpen] = useState<Open>(opens);
   const [asking, setAsking] = useState(false);
   const [just, setJust] = useState(recorded);
-  const [words, setWords] = useDraft(`${projectId} request`);
+  // The box on the page and the panel with everything a request holds write the same one.
+  const written = useRequestForm(null, today);
   const { tell, said } = useSaid('changes-said');
   const now = standingRequest(log, just);
   const boxed = !readOnly && (asking || !now);
@@ -56,7 +58,6 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
   const phone = layout === 'phone';
   const record = async (input: RequestInput) => {
     const { id } = await acts.record(input);
-    setWords('');
     setAsking(false);
     setOpen(null);
     setJust(id);
@@ -72,7 +73,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
             <View style={{ marginTop: phone ? 20 : 28 }}>
               <Two apart={44}>
                 {boxed ? (
-                  <Ask words={words} onWords={setWords} today={today} onRecord={record} onMore={() => setOpen('new')} onBack={now ? () => setAsking(false) : undefined} />
+                  <Ask of={written} today={today} onRecord={record} onMore={() => setOpen('new')} onBack={now ? () => setAsking(false) : undefined} />
                 ) : now ? (
                   <Standing request={now} seen={seen} just={now.id === just} said={said} onWords={() => setOpen('words')} onDay={() => setOpen('day')} />
                 ) : (
@@ -92,15 +93,15 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
           </View>
         </Band>
       </ScopeFrame>
-      {open === 'new' ? <RequestPanel request={null} words={words} today={today} askers={askers} onSave={record} onClose={() => setOpen(null)} /> : null}
+      {open === 'new' ? <RequestPanel request={null} today={today} askers={askers} onSave={record} onClose={() => setOpen(null)} /> : null}
       {open === 'words' && now ? (
         <RequestPanel
           key={now.id}
           request={now}
           today={today}
           askers={askers}
-          onSave={async ({ words: text, receivedOn, fromPersonId }) => {
-            await acts.reword(now, { words: text, receivedOn, fromPersonId });
+          onSave={async (input, version) => {
+            await acts.reword({ id: now.id, version }, input);
             setOpen(null);
             tell(w.ask.wordsSaved);
           }}
@@ -127,11 +128,12 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
 const RECORDED = 'request-recorded';
 
 /** Where a request is written down as it came: its words, and one press where it came today from the client. */
-function Ask({ words, onWords, today, onRecord, onMore, onBack }: { words: string; onWords: (words: string) => void; today: string; onRecord: (input: RequestInput) => Promise<void>; onMore: () => void; onBack: (() => void) | undefined }) {
+function Ask({ of, today, onRecord, onMore, onBack }: { of: Correcting<RequestDraft>; today: string; onRecord: (input: RequestInput) => Promise<void>; onMore: () => void; onBack: (() => void) | undefined }) {
   const { locale, m, layout } = useLook();
   const w = scopePageWords(locale).ask;
   const { busy, error, save } = useSaving();
   const [empty, setEmpty] = useState(false);
+  const { words } = of.draft;
   const text = words.trim();
   const more = (
     <Acts>
@@ -152,10 +154,11 @@ function Ask({ words, onWords, today, onRecord, onMore, onBack }: { words: strin
     <View style={{ gap: 14 }}>
       <View style={{ gap: 12 }}>
         <Heading size="name">{w.title}</Heading>
-        <Field label={w.title} unlabelled kind="lines" placeholder={w.placeholder} value={words} onChange={(typed) => (setEmpty(false), onWords(typed.slice(0, LONGEST)))} error={empty ? w.missing : null} />
+        <Brought of={of} />
+        <Field label={w.title} unlabelled kind="lines" placeholder={w.placeholder} value={words} onChange={(typed) => (setEmpty(false), of.set({ words: typed.slice(0, LONGEST) }))} error={empty ? w.missing : null} />
       </View>
       <View style={layout === 'phone' ? { gap: 10 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 10 }}>
-        <Go wide={layout === 'phone'} waiting={busy} onPress={() => (text ? save(() => onRecord({ words: text, receivedOn: today, origin: 'client', fromPersonId: null })) : setEmpty(true))}>
+        <Go wide={layout === 'phone'} waiting={busy} onPress={() => (text ? save(() => onRecord({ words: text, receivedOn: today, origin: 'client', fromPersonId: null }).then(of.done)) : setEmpty(true))}>
           {w.record}
         </Go>
         {more}

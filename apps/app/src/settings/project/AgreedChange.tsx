@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { formatDate, interpolate, isolateName, pluralise, settingsPageWords } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Choices, DayField, Field, Go, Loading, NotSaved, useLook, Words } from '../../kit';
 import { Label } from '../../approach/Label';
 import { parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
 import { errorCode, useTRPC } from '../../lib/trpc';
-import { useDraft } from '../../task/drafts';
 import { useWhatIfPlan } from '../../whatIf/data';
 import { Card } from './Changing';
 import { useProjectChanges, type Project } from './data';
@@ -29,10 +30,8 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
   const { busy, error, save } = useSaving();
   const read = useQuery(trpc.projects.people.queryOptions({ projectId: id }));
   const people = read.data?.parties.filter((p) => p.kind === 'client').flatMap((p) => p.people) ?? [];
-  const [typed, setTyped] = useState('');
-  const [who, setWho] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [said, setSaid] = useDraft(`agreed:${id}`);
+  const form = useForm('agreedChange', id, { typed: '', who: null as string | null, name: '', said: '' });
+  const { typed, who, name, said } = form.written;
   const day = parseDay(typed);
   const wrong = day && day === finishesOn ? w.sameDate : day && startsOn && day < startsOn ? interpolate(w.beforeStart, { date: formatDate(locale, startsOn, 'long') }) : null;
   const named = !people.length || who === SOMEONE;
@@ -49,7 +48,8 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
   const asked = interpolate(w.who, { client: isolateName(locale, clientName) });
   return (
     <Card place="agreed" name={w.title} note={w.note}>
-      <DayField label={w.date} value={typed} onChange={setTyped} error={wrong} />
+      <Brought of={form} />
+      <DayField label={w.date} value={typed} onChange={(day) => form.set({ typed: day })} error={wrong} />
       {day && !wrong ? <Lands on={day} /> : null}
       <View>
         {read.isLoading ? <Loading blocks={[{ kind: 'rows', count: 2 }]} /> : null}
@@ -60,17 +60,17 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
               label={asked}
               choices={[...people.map((p) => ({ id: p.id, words: isolateName(locale, p.name), note: p.roleTitle ?? undefined })), { id: SOMEONE, words: w.someone }]}
               chosen={who}
-              onChoose={setWho}
+              onChoose={(id) => form.set({ who: id })}
             />
           </>
         ) : null}
         {named && !read.isLoading ? (
           <View style={{ marginTop: people.length ? 14 : 0 }}>
-            <Field label={people.length ? w.name : asked} value={name} onChange={(words) => setName(words.slice(0, 200))} />
+            <Field label={people.length ? w.name : asked} value={name} onChange={(words) => form.set({ name: words.slice(0, 200) })} />
           </View>
         ) : null}
       </View>
-      <Field label={w.said} kind="lines" value={said} onChange={(words) => setSaid(words.slice(0, 2000))} />
+      <Field label={w.said} kind="lines" value={said} onChange={(words) => form.set({ said: words.slice(0, 2000) })} />
       {error ? <NotSaved error={error} why={why} /> : null}
       <Acts>
         <Go
@@ -79,7 +79,7 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
           onPress={() =>
             save(async () => {
               await changes.agree({ finishesOn: day!, agreedBy: by!, said: said.trim(), language: locale });
-              setSaid('');
+              form.letGo();
               one.made('finish', w.done);
             })
           }

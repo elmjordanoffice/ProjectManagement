@@ -8,6 +8,7 @@ import { useSession } from '../state/session';
 import { isRunning, planErrorText, type KickoffDrafts, type KickoffState } from './data';
 import { contentWith, keptOf, lacks, tidySlides, type Content, type Kept } from './kickoffContent';
 import { useRefreshPlans } from './usePlansPage';
+import { useDraftName } from '../drafts/useDraft';
 import { keepUnsaved, useWriting, type Writing } from './useWriting';
 import { planWriter, type PlanWriter } from './writer';
 
@@ -44,7 +45,7 @@ export function useKickoffDesk({ kind, draft, run }: KickoffDraft & { draft: Dra
   const refresh = useRefreshPlans();
   const latest = useRef({ refresh, draft });
   latest.current = { refresh, draft };
-  const place = `kickoff:${projectId}:${kind}`;
+  const place = useDraftName('kickoffWords', kind);
   const writer = useMemo(() => {
     // The server keeps a paper as a whole, so each save has the other words as they were last kept.
     let known: { of: Content; kept: Kept } | null = null;

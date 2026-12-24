@@ -21,7 +21,7 @@ import { useSaving, type Refused } from './saving';
 import { Quoted } from './Saying';
 import { useTalk } from './talk';
 import { useSeats } from './TurnInto';
-import { Wording, useWritten } from './Write';
+import { NOTHING, Wording, useWritten } from './Write';
 
 /** The foot of a panel that is filled in: why it wasn't saved, the one button, and what it does. */
 function Foot({ refused, children, does }: { refused: Refused | null; children: ReactNode; does?: string }) {
@@ -46,14 +46,14 @@ export function SaidElsewhere({ onClose }: { onClose: () => void }) {
   const client = useTRPCClient();
   const { spot, goTo } = useSpots();
   const { busy, refused, save } = useSaving();
-  const { written, write, clear } = useWritten(`${projectId} said`);
+  const yesterday = addCalendarDays(held.today, -1);
+  const form = useWritten('said', { ...NOTHING, who: null as string | null, where: 'teams' as SaidWhere, day: held.today as string | null, other: null as string | null });
+  const { written, set: write, letGo: clear } = form;
+  const { who, where, day } = written;
+  // A day that was today or yesterday when it was chosen is a day like any other since.
+  const other = written.other ?? (day === held.today || day === yesterday ? null : day);
   // Sent again, it is the same one.
   const [id] = useState(uuidv7);
-  const [who, setWho] = useState<string | null>(null);
-  const [where, setWhere] = useState<SaidWhere>('teams');
-  const yesterday = addCalendarDays(held.today, -1);
-  const [day, setDay] = useState<string | null>(held.today);
-  const [other, setOther] = useState<string | null>(null);
   const on = other === null ? day : parseDay(other);
   const { said } = w.conversation;
   const sending = toSend(written.text, written.named);
@@ -86,14 +86,15 @@ export function SaidElsewhere({ onClose }: { onClose: () => void }) {
       }
     >
       <View style={{ gap: 22 }}>
+        <Brought of={form} />
         <View ref={spot('words')}>
           <Over>{said.words}</Over>
           <Wording labelled label={said.words} written={written} write={write} />
         </View>
         <View ref={spot('who')}>
-          <ByWhom label={said.who} people={people} chosen={who} onChoose={setWho} />
+          <ByWhom label={said.who} people={people} chosen={who} onChoose={(id) => write({ who: id })} />
         </View>
-        <PickField label={said.where} groups={[SAID_WHERE.map((place) => ({ id: place, words: said.places[place] }))]} chosen={where} onChoose={setWhere} />
+        <PickField label={said.where} groups={[SAID_WHERE.map((place) => ({ id: place, words: said.places[place] }))]} chosen={where} onChoose={(place) => write({ where: place })} />
         <View ref={spot('day')} style={{ gap: 14 }}>
           <View>
             <Over>{said.on}</Over>
@@ -105,13 +106,10 @@ export function SaidElsewhere({ onClose }: { onClose: () => void }) {
                 { id: 'another', words: w.turn.another },
               ]}
               chosen={other === null ? day : 'another'}
-              onAnswer={(id) => {
-                setOther(id === 'another' ? '' : null);
-                if (id !== 'another') setDay(id);
-              }}
+              onAnswer={(id) => write(id === 'another' ? { other: '' } : { other: null, day: id })}
             />
           </View>
-          {other === null ? null : <DayField label={said.on} value={other} onChange={setOther} />}
+          {other === null ? null : <DayField label={said.on} value={other} onChange={(typed) => write({ other: typed })} />}
         </View>
       </View>
     </Panel>
@@ -125,11 +123,13 @@ export function Announce({ onClose }: { onClose: () => void }) {
   const calendar = useCalendar(usePlan().data);
   const { spot, goTo } = useSpots();
   const { busy, refused, save } = useSaving();
-  const { written, write, clear } = useWritten(`${projectId} announcing`);
   const [id] = useState(uuidv7);
-  const [until, setUntil] = useState<string | null>(announcementLastDay(held.today));
+  const last = announcementLastDay(held.today);
+  const form = useWritten('announcing', { ...NOTHING, until: last as string | null });
+  const { written, set: write, letGo: clear } = form;
+  const until = written.until !== null && written.until < held.today ? last : written.until;
   const farthest = addCalendarDays(held.today, CONVERSATION_LIMITS.announcementDaysAtMost);
-  const days = useMemo(() => [addCalendarDays(held.today, 3), announcementLastDay(held.today), farthest], [held.today, farthest]);
+  const days = useMemo(() => [addCalendarDays(held.today, 3), last, farthest], [held.today, last, farthest]);
   const a = w.announcing;
   const sending = toSend(written.text, written.named);
   const go = async () => {
@@ -156,11 +156,12 @@ export function Announce({ onClose }: { onClose: () => void }) {
       }
     >
       <View style={{ gap: 22 }}>
+        <Brought of={form} sends />
         <View ref={spot('words')}>
           <Over>{a.words}</Over>
           <Wording labelled label={a.words} written={written} write={write} />
         </View>
-        {calendar ? <ByWhen label={a.last} value={until} days={days} onChange={setUntil} first={held.today} last={farthest} calendar={calendar} /> : null}
+        {calendar ? <ByWhen label={a.last} value={until} days={days} onChange={(on) => write({ until: on })} first={held.today} last={farthest} calendar={calendar} /> : null}
       </View>
     </Panel>
   );

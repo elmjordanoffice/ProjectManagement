@@ -259,7 +259,7 @@ function MoreWays({ of, asked, said }: { of: CardOf; asked: AskedQuestion; said:
           saving={answered.saving === asked.key}
           failed={answered.failed?.key === asked.key ? answered.failed.error : null}
           onClose={() => setOpen(null)}
-          onRecord={(words, fromClient) => answered.answer(asked, { words, fromClient })}
+          onRecord={(words, fromClient, sent) => answered.answer(asked, { words, fromClient, sent })}
         />
       ) : null}
       {open === 'aside' ? <Aside asked={asked} onClose={() => setOpen(null)} onDone={() => void refresh()} /> : null}

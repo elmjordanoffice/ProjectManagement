@@ -8,6 +8,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { SPONSOR_ASKS, type SponsorAsk } from '@almodeer/domain';
 import { joinList, type DecisionPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Answers, Field, Go, Loading, NotLoaded, Panel, PickField, useLook, useTell, Words } from '../kit';
 import { httpStatus, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useRefreshMoney } from '../money/data';
@@ -18,9 +20,8 @@ import { useStands, type Stands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
-import { useDraft } from '../task/drafts';
 import { questionDraftOf, questionFrom, type QuestionDraft } from './draft';
-import { Label, NearDay, Refused, useNearDay, useNearDayOf, useDecisionWords, weekStart } from './parts';
+import { Label, NearDay, Refused, useNearDayOf, useDecisionWords, weekStart } from './parts';
 import type { DecisionActs, DecisionRead } from './useDecision';
 
 /** The most options a decision holds. */
@@ -31,6 +32,16 @@ type Fold = 'about' | 'background' | 'thens';
 
 /** What a question is about, its background and who is asked about it: what is folded until it is wanted. */
 type Written = Pick<QuestionDraft, 'task' | 'context' | 'involved'>;
+
+/** A new question, as far as it is written. */
+interface NewQuestion extends QuestionDraft {
+  options: readonly { label: string; then: string }[];
+  /** Who is to decide it, and what is asked of them; null while the panel's own answer stands. */
+  who: string | null;
+  asked: SponsorAsk | null;
+}
+const OPTION = { label: '', then: '' };
+const NOTHING: NewQuestion = { question: '', context: '', decideBy: null, task: null, involved: [], options: [OPTION, OPTION], who: null, asked: null };
 
 function Folded({ id, title, open, onPress, children }: { id: Fold; title: string; open: boolean; onPress: () => void; children: ReactNode }) {
   return (
@@ -110,15 +121,11 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
   const { project, projectRole } = useSession();
   const leads = projectRole === 'manager';
   const calendar = plan.data ? calendarOf(plan.data.calendar.workingWeekdays, plan.data.calendar.holidays) : EVERY_DAY;
-  const [question, setQuestion] = useDraft('decision:new');
-  const [options, setOptions] = useState([
-    { label: '', then: '' },
-    { label: '', then: '' },
-  ]);
-  const [who, setWho] = useState<string | null>(null);
-  const [asked, setAsked] = useState<SponsorAsk | null>(null);
-  const by = useNearDay(today, null, weekStart(today, calendar));
-  const [written, setWritten] = useState<Written>({ task: null, context: '', involved: [] });
+  const form = useForm<NewQuestion>('question', null, NOTHING);
+  const { question, options, who, asked, decideBy } = form.written;
+  // A day that has passed since it was chosen is no day to decide by.
+  const by = useNearDayOf(today, decideBy && decideBy >= today ? decideBy : null, weekStart(today, calendar), (on) => form.set({ decideBy: on }));
+  const [another, setAnother] = useState(false);
   const sponsors = useQuery(trpc.decisions.sponsors.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   const everyone = peopleOf(people.data?.parties ?? []);
   const manager = people.data?.parties.flatMap((p) => p.people).find((p) => p.projectRole === 'manager') ?? null;
@@ -131,14 +138,14 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
   // With something to choose between it is a choice; with nothing, an approval, until the person says otherwise.
   const asks: SponsorAsk = asked ?? (given.length ? 'decide' : 'approve');
   const missing = !question.trim() ? w.missing.question : sponsor && asks === 'decide' && !given.length ? w.missing.options : sponsor && asks !== 'decide' && given.length ? m.money.errors.askOwnOptions : null;
-  const set = (i: number, change: Partial<(typeof options)[number]>) => setOptions(options.map((o, j) => (j === i ? { ...o, ...change } : o)));
+  const set = (i: number, change: Partial<(typeof options)[number]>) => form.set({ options: options.map((o, j) => (j === i ? { ...o, ...change } : o)) });
   const save = useMutation({
     mutationKey: [['decisions', 'create']],
     meta: { saysWhy: true },
     mutationFn: async () => {
       const added = await client.decisions.create.mutate({
         projectId: project!.id,
-        ...questionFrom({ question, decideBy: by.on, ...written }),
+        ...questionFrom({ ...form.written, decideBy: by.on }),
         options: given.map((o) => ({ label: o.label.trim(), consequence: o.then.trim() || null })),
         ask: sponsor ? { personId: sponsor.id, asks } : null,
       });
@@ -149,7 +156,7 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
     },
     onSuccess: ({ id, sent }) => {
       tell(sent && sponsor ? w.askedOf(sponsor.name) : w.panel.added);
-      setQuestion('');
+      form.letGo();
       onClose();
       onAdded(id);
     },
@@ -172,14 +179,15 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
       }
     >
       <View style={{ gap: 28, paddingBottom: 12 }}>
-        <Field kind="lines" label={w.panel.question} value={question} onChange={(typed) => setQuestion(typed.slice(0, 500))} focused />
+        <Brought of={form} />
+        <Field kind="lines" label={w.panel.question} value={question} onChange={(typed) => form.set({ question: typed.slice(0, 500) })} focused />
         <View style={{ gap: 20 }}>
           {options.map((o, i) => (
-            <Field key={i} label={labels[i] ?? w.nextOption(i + 1)} value={o.label} onChange={(typed) => set(i, { label: typed.slice(0, 500) })} focused={i > 1 && i === options.length - 1} />
+            <Field key={i} label={labels[i] ?? w.nextOption(i + 1)} value={o.label} onChange={(typed) => set(i, { label: typed.slice(0, 500) })} focused={another && i === options.length - 1} />
           ))}
           {options.length < MOST ? (
             <View style={{ alignItems: 'flex-start', marginTop: -10 }}>
-              <Act small onPress={() => setOptions([...options, { label: '', then: '' }])}>
+              <Act small onPress={() => (setAnother(true), form.set({ options: [...options, OPTION] }))}>
                 {w.another}
               </Act>
             </View>
@@ -197,12 +205,12 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
           <View style={{ gap: 16 }}>
             <View>
               <Label>{w.panel.who}</Label>
-              <WhoPick label={w.panel.who} people={seats} chosen={sponsor?.id ?? manager?.id ?? null} onChoose={(id) => setWho(id)} others={w.others} />
+              <WhoPick label={w.panel.who} people={seats} chosen={sponsor?.id ?? manager?.id ?? null} onChoose={(id) => form.set({ who: id })} others={w.others} />
             </View>
             {sponsor ? (
               <View>
                 <Label>{w.panel.asks.label}</Label>
-                <Answers label={w.panel.asks.label} answers={SPONSOR_ASKS.map((id) => ({ id, words: w.panel.asks[id], does: w.panel.asksDoes[id] }))} chosen={asks} onAnswer={setAsked} />
+                <Answers label={w.panel.asks.label} answers={SPONSOR_ASKS.map((id) => ({ id, words: w.panel.asks[id], does: w.panel.asksDoes[id] }))} chosen={asks} onAnswer={(id) => form.set({ asked: id })} />
                 <Words as="note" tone="mute" style={{ marginTop: 8 }}>
                   {[asks === 'decide' ? null : w.panel.noOptions, leads ? w.panel.waits : w.ready.note.them].filter(Boolean).join(' ')}
                 </Words>
@@ -215,10 +223,10 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
           <NearDay of={by} label={w.panel.when} today={today} calendar={calendar} w={w} />
         </View>
         <About
-          of={written}
-          set={(part) => setWritten({ ...written, ...part })}
+          of={form.written}
+          set={form.set}
           w={w}
-          starts={[]}
+          starts={form.back ? ['about', 'background', 'thens'] : []}
           thens={given.length ? options.map((o, i) => (o.label.trim() ? <Field key={i} kind="lines" label={o.label.trim()} value={o.then} onChange={(typed) => set(i, { then: typed.slice(0, 1000) })} /> : null)) : undefined}
         />
       </View>
@@ -233,7 +241,7 @@ export function ChangePanel({ read, acts, w, onClose }: { read: DecisionRead; ac
   const plan = usePlan();
   const people = usePeople();
   const { decision, today } = read.of;
-  const correction = useCorrection<QuestionDraft>(decision.version, questionDraftOf(decision));
+  const correction = useCorrection<QuestionDraft>('question', decision.id, decision.version, questionDraftOf(decision));
   const { draft, set, stands: now } = correction;
   const by = useNearDayOf(today, draft.decideBy, weekStart(today, read.calendar), (decideBy) => set({ decideBy }));
   const { update } = acts;
@@ -247,10 +255,9 @@ export function ChangePanel({ read, acts, w, onClose }: { read: DecisionRead; ac
   });
   const save = () => {
     if (!draft.question.trim() || update.isPending) return;
-    update.mutate(
-      { version: correction.version, ...questionFrom(draft) },
-      { onSuccess: () => (tell(w.panel.saved), onClose()), onError: (why) => void (httpStatus(why) === 409 && correction.refused()) },
-    );
+    void update
+      .mutateAsync({ version: correction.version, ...questionFrom(draft) }, { onSuccess: () => (tell(w.panel.saved), onClose()), onError: (why) => void (httpStatus(why) === 409 && correction.refused()) })
+      .then(correction.done, () => undefined);
   };
   return (
     <Panel
@@ -268,6 +275,7 @@ export function ChangePanel({ read, acts, w, onClose }: { read: DecisionRead; ac
       }
     >
       <View style={{ gap: 28, paddingBottom: 12 }}>
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         <View>
           <Field kind="lines" label={w.panel.question} value={draft.question} onChange={(typed) => set({ question: typed.slice(0, 500) })} help={stands.help('question')} />
           {stands.under('question', true)}

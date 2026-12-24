@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { interpolate, isolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { NotSaved } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
@@ -12,7 +14,6 @@ import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { fileSize, MAX_COMMENT_FILES, uploadAttachment } from '../plan/attachments';
 import { Icon } from '../ui/Icon';
 import { ArrowUpIcon, FileIcon, PaperclipIcon, XIcon } from '../ui/icons';
-import { useDraft } from './drafts';
 import { MentionInput } from './MentionInput';
 import { useTaskPage } from './useTask';
 
@@ -61,6 +62,8 @@ export function File({ file, onRemove, onFail }: { file: Sent; onRemove?: () => 
   );
 }
 
+const NOTHING: { words: string; files: Sent[] } = { words: '', files: [] };
+
 /** Where a comment is written, at the panel's foot. Sending it opens what was said. */
 export function CommentFoot() {
   const { c, m, scale } = useLook();
@@ -68,8 +71,8 @@ export function CommentFoot() {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const [words, setWords] = useDraft(`${task.id} comment`);
-  const [files, setFiles] = useState<Sent[]>([]);
+  const form = useForm('comment', task.id, NOTHING);
+  const { words, files } = form.written;
   const [attaching, setAttaching] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   const a = m.task.activity;
@@ -77,8 +80,7 @@ export function CommentFoot() {
     mutationFn: (body: string) => client.tasks.addComment.mutate({ taskId: task.id, body, files: files.map((f) => f.id) }),
     meta: { saysWhy: true },
     onSuccess: (_id, body) => {
-      setWords('');
-      setFiles([]);
+      form.letGo();
       toggle('said', true);
       void qc.invalidateQueries(trpc.tasks.activity.pathFilter());
       void qc.invalidateQueries(trpc.plan.pathFilter());
@@ -102,13 +104,14 @@ export function CommentFoot() {
     setAttaching(true);
     const sent = await uploadAttachment(task.id, picked);
     setAttaching(false);
-    if (sent.ok) setFiles((list) => [...list, { id: sent.id, fileName: sent.fileName, fileSize: sent.fileSize }]);
+    if (sent.ok) form.change((now) => ({ ...now, files: [...now.files, { id: sent.id, fileName: sent.fileName, fileSize: sent.fileSize }] }));
     else setWhy(sent.error === 'tooLarge' ? a.tooLarge : m.plan.errors.generic);
   };
   const across = 44 * Math.min(scale, 1.2);
   return (
     <View style={{ gap: 6 }}>
       {send.error ? <NotSaved error={send.error} /> : why ? <NotSaved why={why} /> : null}
+      <Brought of={form} sends />
       {files.length ? (
         <View role="list" aria-label={a.attached}>
           {files.map((file) => (
@@ -117,7 +120,7 @@ export function CommentFoot() {
                 file={file}
                 onFail={setWhy}
                 onRemove={() => {
-                  setFiles((list) => list.filter((f) => f.id !== file.id));
+                  form.change((now) => ({ ...now, files: now.files.filter((f) => f.id !== file.id) }));
                   void client.tasks.removeAttachment.mutate({ attachmentId: file.id }).catch(() => undefined);
                 }}
               />
@@ -130,7 +133,7 @@ export function CommentFoot() {
         value={words}
         onChange={(next) => {
           if (send.error) send.reset();
-          setWords(next);
+          form.set({ words: next });
         }}
         onSend={go}
         end={

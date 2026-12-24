@@ -186,9 +186,9 @@ function Day({ page, mine, told = false, earliest, waits, beside }: { page: Task
   const { today, calendar, go } = useTaskPage();
   const answer = useAnswer(mine);
   const why = useWhy(mine);
-  const [on, setOn] = useState<string | null>(null);
+  const on = why.on && why.on >= today ? why.on : null;
   const [again, setAgain] = useState(false);
-  const [says, setSays] = useState(false);
+  const [says, setSays] = useState(!!why.words);
   const l = w.mine;
   if (told && !again && !answer.pending && mine.expectedOn) {
     return (
@@ -209,7 +209,6 @@ function Day({ page, mine, told = false, earliest, waits, beside }: { page: Task
     answer.land(value, why.given, () => {
       why.clear();
       setAgain(false);
-      setOn(null);
       go({ at: 'task' });
     });
   };
@@ -219,8 +218,9 @@ function Day({ page, mine, told = false, earliest, waits, beside }: { page: Task
       <Words weight="600" heading={3}>
         {l.land}
       </Words>
+      <Brought of={why.form} sends />
       <View style={{ marginTop: 22 }}>
-        <DayRuler centred today={today} value={value} onChange={setOn} label={l.day} last={isoOf(dayNumber(today) + YEAR)} says={first ? means : undefined} calendar={calendar} notes={first ? [{ on: first, words: l.note }] : []} />
+        <DayRuler centred today={today} value={value} onChange={(day) => why.form.set({ on: day })} label={l.day} last={isoOf(dayNumber(today) + YEAR)} says={first ? means : undefined} calendar={calendar} notes={first ? [{ on: first, words: l.note }] : []} />
       </View>
       {says ? (
         <View style={{ marginTop: 18 }}>

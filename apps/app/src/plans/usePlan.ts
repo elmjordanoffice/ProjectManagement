@@ -9,7 +9,8 @@ import { useLook } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
-import { draftAt } from '../task/drafts';
+import { draftAt } from '../drafts/store';
+import { useDraftName } from '../drafts/useDraft';
 import { isRunning, planErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
 import { theNumber } from './points';
 import { useClauses, type ClausesOf } from './useClauses';
@@ -112,7 +113,7 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
   }, []);
 
   // By the plan, not its version: what a version was approved without comes back in the next one.
-  const place = `plan:${project?.id ?? ''}:${kind}`;
+  const place = useDraftName('planWords', kind);
   /** Only a person who has written here settles a check by it: opening a page changes nothing. */
   const typed = useRef(false);
   const writer = useMemo(

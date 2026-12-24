@@ -331,7 +331,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
           spot={spots.spot}
         />
       </Paper>
-      {open?.is === 'words' ? <WordsPanel steps={steps} language={laid.language} words={page.words[laid.language]} onClose={shut} /> : null}
+      {open?.is === 'words' ? <WordsPanel page={page} steps={steps} language={laid.language} words={page.words[laid.language]} onClose={shut} /> : null}
       {open?.is === 'add' ? <AddPanel page={page} steps={steps} onClose={shut} /> : null}
       {open?.is === 'cancel' ? <CancelPanel steps={steps} onClose={shut} /> : null}
       {open?.is === 'links' ? <LinksPanel page={page} steps={steps} made={made} onLink={link} onStopped={(id) => setMade((was) => (was?.id === id ? null : was))} onClose={shut} /> : null}

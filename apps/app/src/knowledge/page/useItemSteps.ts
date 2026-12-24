@@ -51,7 +51,7 @@ export function useItemSteps(item: LibraryItem) {
   });
   const change = useMutation({
     ...saysWhy,
-    mutationFn: ({ to }: { to: KnowledgeInput; was: KnowledgeInput }) => knowledge.save.mutate({ ...at, item: to }),
+    mutationFn: ({ to, version }: { to: KnowledgeInput; was: KnowledgeInput; version: number }) => knowledge.save.mutate({ id: item.id, version, item: to }),
     onSuccess: async (_, { to, was }) => {
       await refresh();
       undoing(w.add.saved, async () => knowledge.save.mutate({ id: item.id, version: await now(), item: was }), async () => knowledge.save.mutate({ id: item.id, version: await now(), item: to }));

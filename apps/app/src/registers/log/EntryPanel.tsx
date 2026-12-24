@@ -7,11 +7,11 @@ import { corners } from '@almodeer/tokens';
 import { calendarOf, lastDay } from '../../commitments/page/useSayWhen';
 import { DayRuler, RatingPick, useRatingWords } from '../../drawings';
 import { Act, Answers, DayField, Field, Filter, Go, NotSaved, Panel, PickField, useLook, useTell, Words } from '../../kit';
+import { Brought } from '../../drafts/Brought';
 import { own } from '../../knowledge/words';
 import { parseDay } from '../../lib/dates';
 import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
-import { useDraft } from '../../task/drafts';
 import { useReadEntriesAgain, type Entry } from '../data';
 import { useStands } from '../Stands';
 import { useCorrection } from '../useCorrection';
@@ -31,7 +31,7 @@ export type EntryAsked = { kind: RaidKind; entry?: undefined; taskId?: string | 
 
 /**
  * Adding an entry, and correcting one. One line is enough to add it; how bad it is, who watches it and what it threatens
- * come after, and the rest is folded. What was typed stays when a save fails.
+ * come after, and the rest is folded. What was typed stays when a save fails, and when the panel is closed.
  */
 export function EntryPanel({ asked, onClose, onAdded, ...rest }: { asked: EntryAsked | null; page: LogPage; w: RiskPageWords; changes: EntryChanges; onClose: () => void; onAdded: (added: { id: string; version: number; kind: RaidKind; number: number | null }) => void }) {
   return asked ? <Asking key={asked.entry?.id ?? 'new'} asked={asked} onClose={onClose} onAdded={onAdded} {...rest} /> : null;
@@ -48,17 +48,17 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   const of = asked.entry ?? null;
   // As it stands now: somebody else may change it while the panel is open.
   const entry = of && ([...page.log.entries, ...page.log.drafts].find((e) => e.id === of.id) ?? of);
-  const [kind, setKind] = useState<RaidKind>(entry ? (entry.kind as RaidKind) : asked.kind!);
   const ties = entry ? page.log.links.filter((l) => l.from.id === entry.id && l.to.type === 'plan_task') : [];
-  const [written, setWritten] = useDraft('entry:new');
+  // A new one that was begun is back where it was: for its kind, and for the task it was to be about.
   const correction = useCorrection<EntryDraft>(
+    'entry',
+    entry ? entry.id : `new ${asked.kind!} ${asked.taskId ?? ''}`.trim(),
     entry?.version ?? 0,
-    draftOf(kind, entry, ties[0]?.to.id ?? asked.taskId ?? null, (day) => formatDate(locale, day, 'long')),
-    entry ? undefined : { title: written },
+    draftOf(entry ? (entry.kind as RaidKind) : asked.kind!, entry, ties[0]?.to.id ?? asked.taskId ?? null, (at) => formatDate(locale, at, 'long')),
   );
   const { draft, set } = correction;
-  const { rating, day, status, task } = draft;
-  const [more, setMore] = useState(!!entry);
+  const { kind, rating, day, status, task } = draft;
+  const [more, setMore] = useState(!!entry || !!correction.back);
   const [tried, setTried] = useState(false);
 
   const closing = !!entry && status !== ENTRY_STATUSES_3B[kind][0];
@@ -90,10 +90,9 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       return row;
     },
     onSuccess: (row) => {
-      if (row) {
-        setWritten('');
-        onAdded({ ...row, kind });
-      } else tell(p.saved);
+      correction.done();
+      if (row) onAdded({ ...row, kind });
+      else tell(p.saved);
       onClose();
     },
     onError: (why) => {
@@ -103,10 +102,6 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       setMore(true);
     },
   });
-  const type = (words: string) => {
-    set({ title: words });
-    if (!entry) setWritten(words);
-  };
   const press = () => {
     setTried(true);
     if (draft.title.trim() && !badClosed && project && !save.isPending) save.mutate();
@@ -120,6 +115,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   const rated = useRatingWords();
   const stands = useStands<EntryDraft>(correction, {
     ...(Object.fromEntries((Object.keys(LABELS) as TextId[]).map((id) => [id, { label: LABELS[id], said: now[id].trim() }])) as Record<TextId, { label: string; said: string | null }>),
+    kind: { label: p.kind, said: m.registerPages.kinds[now.kind] },
     title: { label: p.first[kind], said: now.title },
     about: { label: p.description, said: now.about.trim() },
     rating: { label: p.bad, said: now.rating.likelihood && now.rating.impact ? rated.said({ likelihood: now.rating.likelihood, impact: now.rating.impact }) : null },
@@ -187,9 +183,10 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
     >
       <View style={{ gap: 28, paddingBottom: 12 }}>
         <View style={{ gap: 14 }}>
-          {entry ? null : <Filter label={p.kind} kinds={RAID_KINDS.map((id) => ({ id, words: m.registerPages.kinds[id] }))} chosen={kind} onChoose={setKind} />}
+          <Brought of={correction} changed={correction.clashes.length > 0} />
+          {entry ? null : <Filter label={p.kind} kinds={RAID_KINDS.map((id) => ({ id, words: m.registerPages.kinds[id] }))} chosen={kind} onChoose={(id) => set({ kind: id })} />}
           <View>
-            <Field key={kind} kind="lines" label={p.first[kind]} value={draft.title} onChange={type} focused={!entry} error={tried && !draft.title.trim() ? p.firstMissing : null} help={stands.help('title')} />
+            <Field key={kind} kind="lines" label={p.first[kind]} value={draft.title} onChange={(title) => set({ title })} focused={!entry} error={tried && !draft.title.trim() ? p.firstMissing : null} help={stands.help('title')} />
             {stands.under('title', true)}
           </View>
           {kind === 'risk' && !entry ? <Learned title={draft.title} w={w} /> : null}

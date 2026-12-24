@@ -158,10 +158,8 @@ export function useChangesActs(): ChangesActs {
   const { locale } = useTheme();
   const refresh = useRefreshMoney();
   const projectId = project?.id ?? '';
-  const after = async (step: Promise<unknown>) => {
-    await step;
-    await refresh();
-  };
+  // Refused as well: what somebody else changed meanwhile is then on the page.
+  const after = (step: Promise<unknown>) => step.finally(refresh).then(() => undefined);
   return {
     record: async ({ words, receivedOn, origin, fromPersonId }) => {
       const { id, number } = await changes.record.mutate({ projectId, request: words, receivedOn, origin, fromPersonId, language: locale });

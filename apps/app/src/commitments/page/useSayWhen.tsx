@@ -6,11 +6,10 @@ import { useTRPC } from '../../lib/trpc';
 import type { PlanSnapshot } from '../../plan/data';
 import { useSession } from '../../state/session';
 import { useManages } from '../../status/data';
-import { letGo } from '../../task/drafts';
 import { useRefreshCommitments } from '../CheckIn';
 import type { SayFor } from './asks';
 import { Say } from './Say';
-import { landNote, SayWhen } from './SayWhen';
+import { SayWhen } from './SayWhen';
 import { standing, type Pieces } from './view';
 
 /** How far ahead a landing day can be given. */
@@ -40,7 +39,6 @@ export function useSayWhen(w: CommitmentPageWords, pieces: Pieces, plan: PlanSna
     trpc.commitments.expectLanding.mutationOptions({
       meta: { saysWhy: true },
       onSuccess: async (_kept, sent) => {
-        letGo(landNote(sent.taskId));
         await refresh();
         setSaying(null);
         tell(interpolate(w.land.expected, { date: w.longDay(sent.expectedOn) }));
@@ -59,9 +57,9 @@ export function useSayWhen(w: CommitmentPageWords, pieces: Pieces, plan: PlanSna
         calendar={calendarOf(plan.calendar.workingWeekdays, plan.calendar.holidays)}
         saving={land.isPending}
         error={land.error}
-        onSay={({ on: day, note }) => {
+        onSay={({ on: day, note }, sent) => {
           const owner = said && sayFor(said);
-          if (project && said && owner) land.mutate({ projectId: project.id, taskId: said.id, personId: owner, expectedOn: day, percent: null, note, draftId: null });
+          if (project && said && owner) land.mutateAsync({ projectId: project.id, taskId: said.id, personId: owner, expectedOn: day, percent: null, note, draftId: null }).then(sent, () => undefined);
         }}
         onClose={() => {
           setSaying(null);

@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useDraft } from '../drafts/useDraft';
 import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { lostOf } from '../ui/untilHere';
@@ -47,19 +49,21 @@ function Write({ projectId }: { projectId: string }) {
   const w = m.sponsor.note;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
-  const [body, setBody] = useState('');
+  const draft = useDraft('statusNote', null, '');
+  const body = draft.written;
   const write = useMutation({
     mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }),
     meta: { saysWhy: true },
     onSuccess: () => {
-      setBody('');
+      draft.letGo();
       return refresh();
     },
   });
   const long = body.trim().length > MAX;
   return (
     <>
-      <Field label={w.label} unlabelled help={w.readers} error={long ? w.tooLong : null} kind="lines" value={body} onChange={setBody} />
+      <Brought of={draft} sends />
+      <Field label={w.label} unlabelled help={w.readers} error={long ? w.tooLong : null} kind="lines" value={body} onChange={draft.write} />
       <Acts>
         <Second onPress={() => (body.trim() && !long ? write.mutate() : undefined)} waiting={write.isPending}>
           {w.write}

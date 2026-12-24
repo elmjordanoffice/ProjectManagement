@@ -80,11 +80,11 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         foot={
           <>
             <Acts>
-              <Go waiting={steps.change.isPending} notYet={stops(locale, form)} onPress={() => (same ? (form.done(), read()) : steps.change.mutate({ to: form.input, was: form.was }, { onSuccess: () => (form.done(), read()) }))}>
+              <Go waiting={steps.change.isPending} notYet={stops(locale, form)} onPress={() => (same ? (form.done(), read()) : void steps.change.mutateAsync({ to: form.input, was: form.was, version: form.version }, { onSuccess: read, onError: form.refused }).then(form.done, () => undefined))}>
                 {words.add.save}
               </Go>
             </Acts>
-            {steps.change.error ? <NotSaved error={steps.change.error} why={errorCode(steps.change.error) === 'changedElsewhere' ? words.add.meanwhile : undefined} /> : null}
+            {steps.change.error ? <NotSaved error={steps.change.error} why={form.stands.why} /> : null}
           </>
         }
       >

@@ -11,7 +11,7 @@ import { ArrowBendUpLeftIcon, DotsThreeIcon, LinkSimpleIcon, ListChecksIcon, Meg
 import { isWeb } from '../ui/web';
 import { Card } from './Card';
 import type { Said } from './hold';
-import { outbox, type Unsent } from './outbox';
+import type { Unsent } from './outbox';
 import { lineOf } from './record';
 import { Became, FileLine, Files, RecordCards, SaidWords } from './Saying';
 import { threadIn, useTalk } from './talk';
@@ -202,7 +202,7 @@ export function UnsentMessage({ one, name }: { one: Unsent; name: string }) {
               <Act small onPress={() => void acts.sendAgain(one)}>
                 {w.again}
               </Act>
-              <Act small onPress={() => outbox.take(projectId, one.id)}>
+              <Act small onPress={() => acts.takeAway(one)}>
                 {w.conversation.actions.remove}
               </Act>
             </Acts>
