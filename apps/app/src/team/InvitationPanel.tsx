@@ -63,6 +63,7 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
     </View>
   ) : (
     <View style={{ gap: 12 }}>
+      {handed.error ? <NotSaved error={handed.error} /> : null}
       {copied || of.handedOn ? (
         <Second wide landing="copy" onPress={copy}>
           {l.again}
@@ -118,11 +119,6 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
               {l.untold}
             </Words>
           )}
-          {handed.error ? (
-            <View style={{ marginTop: 8 }}>
-              <NotSaved error={handed.error} />
-            </View>
-          ) : null}
         </View>
       </View>
     </Panel>

@@ -13,6 +13,7 @@ import { useUnderBar } from '../kit/frame/room';
 import { useLook } from '../kit/look';
 import { BackTo, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
+import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { chosenFor, estimateOf } from '../lib/instant/kinds/planning';
@@ -295,6 +296,15 @@ function Desk({ data }: { data: Planned }) {
     </Go>
   );
   const beside = (layout === 'tablet' ? 300 : 400) * Math.min(1.3, scale);
+  const failed = start.error ? <NotSaved error={start.error} why={start.why} /> : null;
+  // On a phone the button is in the bar at the foot, so what became of the press stands over it.
+  const below =
+    go && phone ? (
+      <View style={{ rowGap: 10 }}>
+        {failed ? <OnFoot message>{failed}</OnFoot> : null}
+        <FootBar acts={startGo(false)}>{sum}</FootBar>
+      </View>
+    ) : undefined;
   return (
     <Workbench
       name={w.of(w.plan, sprint)}
@@ -311,16 +321,12 @@ function Desk({ data }: { data: Planned }) {
           {go && !phone ? <View style={{ marginStart: 10 }}>{startGo(false)}</View> : null}
         </>
       }
-      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : go && phone ? <FootBar acts={startGo(false)}>{sum}</FootBar> : undefined}
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : below}
       flow
     >
       <RowStyle hover={c.hover} />
       <CardStyle lifted={float} over={c.ink} quiet={false} />
-      {start.error ? (
-        <View style={{ paddingBottom: 12, maxWidth: 640 }}>
-          <NotSaved error={start.error} why={start.why} />
-        </View>
-      ) : null}
+      {failed && !below ? <View style={{ paddingBottom: 12, maxWidth: 640 }}>{failed}</View> : null}
       {lies ? (
         <View ref={area}>
           <View {...mark({ column: 'in' })} style={[{ backgroundColor: c.paper, paddingBottom: 12 }, scale < 1.6 ? web({ position: 'sticky', top: phone ? under : 0, zIndex: 6 }) : null]}>

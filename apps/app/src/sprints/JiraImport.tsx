@@ -112,9 +112,12 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
             {step.at === 'failed' ? w.chooseAnother : w.choose}
           </Go>
         ) : preview.issues ? (
-          <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits || null} onPress={() => bringIn.mutate()}>
-            {jiraImportLabel(locale, preview.issues)}
-          </Go>
+          <>
+            {bringIn.isError ? <NotSaved why={sprintsErrorText({ m }, bringIn.error)} /> : null}
+            <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits || null} onPress={() => bringIn.mutate()}>
+              {jiraImportLabel(locale, preview.issues)}
+            </Go>
+          </>
         ) : (
           <Second wide={layout === 'phone'} onPress={onClose}>
             {m.common.close}
@@ -124,7 +127,6 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
     >
       {step.at === 'preview' ? (
         <View style={{ gap: 26 }}>
-          {bringIn.isError ? <NotSaved why={sprintsErrorText({ m }, bringIn.error)} /> : null}
           <Preview step={step} choices={choices} onChoices={setChoices} onAnother={() => void choose()} undecided={left!} />
         </View>
       ) : step.at === 'reading' ? (

@@ -99,14 +99,16 @@ export function AddEpicPanel({ page, w, onClose }: { page: BacklogPage; w: Sprin
       }
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={name.trim() ? null : epics.name} onPress={add}>
-          {w.add.add}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : epics.name} onPress={add}>
+            {w.add.add}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Field label={epics.name} value={name} onChange={(v) => setName(v.slice(0, 300))} onSubmit={add} focused />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

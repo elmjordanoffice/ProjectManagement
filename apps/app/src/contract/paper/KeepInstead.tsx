@@ -36,11 +36,14 @@ export function KeepInstead({ id, version, onClose }: { id: string; version: num
       onClose={onClose}
       title={w.insteadTitle}
       foot={
-        <Acts>
-          <Go waiting={keep.isPending} notYet={said ? null : contractPaperWords(locale).refused.needs} onPress={() => keep.mutate({ id, version, kind, description: said })}>
-            {w.action}
-          </Go>
-        </Acts>
+        <>
+          {keep.error ? <NotSaved error={keep.error} /> : null}
+          <Acts>
+            <Go waiting={keep.isPending} notYet={said ? null : contractPaperWords(locale).refused.needs} onPress={() => keep.mutate({ id, version, kind, description: said })}>
+              {w.action}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
@@ -54,7 +57,6 @@ export function KeepInstead({ id, version, onClose }: { id: string; version: num
           <Choices label={add.kind} choices={KINDS.map((k) => ({ id: k, words: m.archive.fileKinds[k] }))} chosen={kind} onChoose={setKind} />
         </View>
         <Field label={add.description} help={add.descriptionHint} kind="lines" value={description} onChange={(text) => setDescription(text.slice(0, MAX_DESCRIPTION))} />
-        {keep.error ? <NotSaved error={keep.error} /> : null}
       </View>
     </Panel>
   );
