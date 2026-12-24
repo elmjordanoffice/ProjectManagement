@@ -224,7 +224,7 @@ function Standing({ request, seen: { today, readOnly, edge }, just, said, onWord
 }
 
 /** "To be weighed by 24 March, ten working days from today", with the clause that gives them. */
-export function WeighBy({ request: { assessBy, receivedOn }, edge, today, onDay }: { request: Pick<ChangeItem, 'assessBy' | 'receivedOn'>; edge: Pick<ChangesSeen['edge'], 'within' | 'weighAt'>; today: string; onDay: (() => void) | undefined }) {
+function WeighBy({ request: { assessBy, receivedOn }, edge, today, onDay }: { request: Pick<ChangeItem, 'assessBy' | 'receivedOn'>; edge: Pick<ChangesSeen['edge'], 'within' | 'weighAt'>; today: string; onDay: (() => void) | undefined }) {
   const { locale } = useLook();
   const w = scopePageWords(locale).weigh;
   if (!assessBy)

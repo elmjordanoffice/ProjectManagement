@@ -22,6 +22,8 @@ export interface Headline {
 /** `LargeThing`: the page's one heading of the first level. It keeps the frame's height at every width, and holds Arabic's air itself. */
 export interface LargeThingProps {
   says: Headline;
+  /** The words are a person's own, such as a question they asked: set in their own language, and never cut. */
+  record?: boolean;
   /** In a deck, every card's but the first is a heading of the second level. */
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */

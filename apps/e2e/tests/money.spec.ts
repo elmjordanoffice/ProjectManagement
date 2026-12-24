@@ -189,7 +189,9 @@ async function readRequest(page: Page, id: string): Promise<ChangePage> {
 }
 
 /** A request's own words on its page, in the marks of a quotation. */
-const asked = (page: Page, words: string) => page.getByRole('heading', { level: 2, name: `“${drawn(words)}”`, exact: true });
+const asked = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: drawn(words), exact: true });
+/** How far it has come, in the line under it. */
+const stands = (page: Page, words: string) => page.getByRole('main').getByText(words, { exact: true });
 
 /** The project manager's answer to a request, on its page: one of the three, and why. */
 async function answerIt(page: Page, words: string, option: RegExp, why: string): Promise<void> {
@@ -219,10 +221,11 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await expect(page.getByText('Recorded as CR1', { exact: true })).toBeVisible();
   await expect(page.getByText(/^To be weighed by 24\s+March,\s+10\s+working\s+days\s+from\s+today/)).toBeVisible();
   await page.getByRole('link', { name: 'Compare with the clauses we have', exact: true }).click();
-  await expect(heading(page, 'Your answer by 24 March')).toBeVisible();
   await expect(asked(page, TRAINING)).toBeVisible();
+  await expect(page.getByText(/^Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
   await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
   await expect(page.getByText(drawn('train up to forty (40) Client staff as trainers before Go-live')).first()).toBeVisible();
   await expect(page.getByText('is outside the scope of this Agreement and may be added only through clause 10', { exact: false }).first()).toBeVisible();
@@ -252,7 +255,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await answerIt(page, TRAINING, /^Treat it as a change/, 'Clause 2.3 covers forty trainers; twenty more is new work under clause 10.');
 
   // The change request is composed at once, and waits for its three effects before approval.
-  await expect(heading(page, 'Its change request isn’t whole yet')).toBeVisible();
+  await expect(stands(page, 'Its change request isn’t whole yet')).toBeVisible();
   await expect(page.getByText('Before it can go: its effect on scope, its effect on dates and its effect on the fee.')).toBeVisible();
   await page.getByRole('button', { name: 'Write what is missing', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'The change request' });
@@ -262,10 +265,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await edit.getByRole('textbox', { name: 'Effect on the fee' }).fill('SAR 96,000.00, excluding VAT.');
   await edit.getByRole('button', { name: 'Keep it', exact: true }).click();
   await expect(edit).toBeHidden();
-  await expect(heading(page, 'Its change request waits for approval')).toBeVisible();
+  await expect(stands(page, 'Its change request waits for approval')).toBeVisible();
   await expect(page.getByText('SAR 96,000.00, excluding VAT.')).toBeVisible();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(heading(page, 'Its change request can be sent')).toBeVisible();
+  await expect(stands(page, 'Its change request can be sent')).toBeVisible();
 
   // Taken as a Word file, it holds the change and its effects as approved.
   await page.getByRole('button', { name: 'Take it as a file', exact: true }).click();
@@ -283,13 +286,13 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   const sent = page.getByRole('dialog', { name: 'The day it went' });
   await sent.getByRole('textbox', { name: 'Sent on' }).fill('2027-03-10');
   await sent.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  await expect(heading(page, 'It waits for their signature')).toBeVisible();
+  await expect(stands(page, 'It waits for their signature')).toBeVisible();
   await page.getByRole('button', { name: 'Record the client’s answer', exact: true }).click();
   const answer = page.getByRole('dialog', { name: 'Their answer' });
   await answer.getByRole('button', { name: 'Signed', exact: true }).click();
   await answer.getByRole('textbox', { name: 'The day of their answer' }).fill('2027-03-10');
   await answer.getByRole('button', { name: 'Record the client’s answer', exact: true }).click();
-  await expect(heading(page, 'Signed on 10 March')).toBeVisible();
+  await expect(stands(page, 'Signed on 10 March')).toBeVisible();
 
   // The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope.
   for (const [text, reading, option, reason] of [
@@ -301,7 +304,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
     await expect(page.getByText(reading)).toBeVisible({ timeout: 60_000 });
     await answerIt(page, text, option, reason);
   }
-  await expect(heading(page, 'It is in the contract')).toBeVisible();
+  await expect(stands(page, 'It is in the contract')).toBeVisible();
 
   await page.goto('/plan/scope?view=changes');
   await expect(heading(page, 'Every request has its answer')).toBeVisible();
@@ -373,6 +376,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(page.getByText('Suggested by Deputy')).toHaveCount(3);
   await expect(page.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
   await expect(page.getByText('Deputy never recommends an option.')).toBeVisible();
+  await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
   await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
 
   // Open, it has its own part on Today with the day it is needed by, and stands in Run → Decisions, each opening its page.

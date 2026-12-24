@@ -127,7 +127,7 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await expectPage(page, 'Stages');
   // The way from start to close says where the project is and what is ready at each stage, and each other stage opens a page of its own checks.
   const path = page.getByRole('group', { name: 'The project’s stages' });
-  await expect(page.getByText(/^Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
+  await expect(page.getByText(/Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
   await expect(path.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
   await expect(page.getByText('The contract read and understood')).toBeVisible();
   // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).

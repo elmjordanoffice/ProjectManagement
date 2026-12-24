@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { changeHeadline } from '@almodeer/i18n';
+import { changeStands } from '@almodeer/i18n';
 import type { ChangePage } from '../../../money/data';
 import { standingOf, stepOf } from './standing';
 
-const said = (request: Partial<ChangePage['request']>, document: Partial<NonNullable<ChangePage['document']>> | null = null) =>
-  changeHeadline({ locale: 'en', today: '2027-03-10' }, standingOf({ today: '2027-03-10', request: { assessBy: null, receivedOn: '2027-03-01', ...request } as ChangePage['request'], document: document as ChangePage['document'] })).lines.join(' ').replaceAll('\u00a0', ' ');
+const said = (request: Partial<ChangePage['request']>, document: Partial<NonNullable<ChangePage['document']>> | null = null, daysLeft: ChangePage['daysLeft'] = null) => {
+  const page = { today: '2027-03-10', request: { assessBy: null, receivedOn: '2027-03-01', ...request }, document, daysLeft } as ChangePage;
+  const { words, more } = changeStands({ locale: 'en', today: page.today }, standingOf(page));
+  return `${words}${more ?? ''}`.replaceAll('\u00a0', ' ');
+};
 
 describe('a request on its own page', () => {
   it('says until when it waits for an answer, and by how much that has passed', () => {
-    expect(said({ status: 'assessing', assessBy: '2027-03-24' })).toBe('Your answer by 24 March');
+    expect(said({ status: 'assessing', assessBy: '2027-03-24' }, null, { n: 10, unit: 'working_days' })).toBe('Your answer by 24 March, 10 working days left');
     expect(said({ status: 'assessing', assessBy: '2027-03-10' })).toBe('Your answer is due today');
-    expect(said({ status: 'assessing', assessBy: '2027-03-04' })).toBe('Your answer is 6 days late');
+    expect(said({ status: 'assessing', assessBy: '2027-03-04' })).toBe('Your answer is 6 days late, due 4 March');
     expect(said({ status: 'assessing' })).toBe('It waits for your answer');
   });
   it('says how far its change request has come', () => {

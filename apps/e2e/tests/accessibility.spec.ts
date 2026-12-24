@@ -883,9 +883,9 @@ for (const locale of ['en', 'ar'] as const) {
         }
         const shown = log.log.find((r) => r.status === 'signed') ?? log.log[0]!;
         await page.goto(`/plan/scope/changes/${shown.id}`);
-        // Its page is named by its number and says where it stands; the request follows in its own words.
+        // Its page is named by its number, and headed by the request in its own words.
         await expect(page.getByText(interpolate(m.scopePage.change.name, { label: shown.label })).first()).toBeVisible();
-        await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: drawn(shown.request) })).toBeVisible();
+        await expect(heading(page, drawn(shown.request))).toBeVisible();
         await check(page);
       });
 

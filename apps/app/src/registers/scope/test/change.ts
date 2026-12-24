@@ -77,11 +77,12 @@ export const reading = (more: Partial<Reading> = {}): Reading =>
 export function change({ status = 'assessing', ...more }: Partial<Omit<ChangePage, 'request'>> & { status?: Status; request?: Partial<ChangeItem>; words?: string } = {}): ChangePage {
   const { words = 'Can patients also book for their children?', request: own, ...page } = more;
   const decisions = page.decisions ?? [open()];
+  const asked = request(1, words, { status, ...own });
   return {
     today: TODAY,
     canDecide: decisions.at(-1)!.status === 'open',
     isPm: true,
-    request: request(1, words, { status, ...own }),
+    request: asked,
     decisions,
     currentDecisionId: decisions.at(-1)!.id,
     scope: SCOPE,
@@ -89,6 +90,7 @@ export function change({ status = 'assessing', ...more }: Partial<Omit<ChangePag
     deputy: { available: true, read: true, running: false, failed: null },
     scopePlanChanges: null,
     document: null,
+    daysLeft: status === 'assessing' && asked.assessBy && asked.assessBy > TODAY ? { n: 10, unit: 'working_days' } : null,
     ...page,
   } as ChangePage;
 }

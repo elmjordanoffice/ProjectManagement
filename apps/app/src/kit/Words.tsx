@@ -1,4 +1,4 @@
-import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
@@ -28,6 +28,8 @@ export interface WordsProps {
    * has to decide on it: never cut. Only there may a part of it be set apart, as a person named in a comment is.
    */
   record?: boolean | 'longer' | 'whole' | number;
+  /** Told whether the name is cut, for a way to the whole of it beside it. */
+  onCut?: (cut: boolean) => void;
   /** A name in a row or on a button: the closer line the house style gives it. Closer still in a panel's list. */
   tight?: boolean | 'panel';
   /** Lines of like length, so no word is left alone. Headings and names always are. */
@@ -60,6 +62,9 @@ const TIGHT: Record<'row' | 'panel', Record<Locale, number>> = { row: { en: 22, 
 const KAF = 0.14;
 
 const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replaceAll('-', '-\u2060');
+
+/** The letters a name of a person's own is set in: those of its language, whichever the page is in. */
+export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (textDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');
 
 /**
  * Every word of the new look goes through here. It sets them in their style, keeps a number with its unit and a date
@@ -116,18 +121,21 @@ function Within({ children, as, weight, tone, piece = false, figures, hidden, st
   );
 }
 
-function Line({ children, as = 'body', weight, tone = 'ink', heading, record, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
+function Line({ children, as = 'body', weight, tone = 'ink', heading, record, onCut, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
   const look = useLook();
   const own = { as, weight: weight ?? typeStyles[as].weight };
   const runs = useRuns(own.as, own.weight, piece);
   // A record is one name in one language; a line is the reader's, whatever names stand in it.
   const name = record ? textOf(children) : null;
   const parts = record === 'whole' && Children.toArray(children).some((child) => isValidElement(child));
-  const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
+  const script = name === null ? look.locale : scriptOf(name, look);
   const letters = look.letters(as, { weight: own.weight, script, grows });
   const line = tight ? (TIGHT[tight === 'panel' ? 'panel' : 'row'][script] * letters.fontSize) / 16 : letters.lineHeight;
   const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
+
+  const isCut = cut.shown !== null;
+  useEffect(() => onCut?.(isCut), [onCut, isCut]);
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
   const startsWithKaf = script === 'ar' && (!!heading || as === 'lead' || as === 'title' || as === 'name') && typeof children === 'string' && children.startsWith('ك');

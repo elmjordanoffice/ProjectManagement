@@ -1,19 +1,19 @@
 /**
- * One request for a change (docs/ui/pages/roles.md section 18): the words as they came and the day it is to be answered
- * by; the answer, given here with its reason, and what follows from it; what the contract says of the scope beside it;
+ * One request for a change (docs/ui/pages/roles.md section 18): the words as they came are its title, with the day it is to be
+ * answered by under them; the answer, given here with its reason, and what follows from it; what the contract says of the scope beside it;
  * then the change request itself as the client will read it, and the way a request goes. For the managers, and all of it
  * works with Deputy off.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { changeHeadline, inMarks, interpolate, isolateName, scopePageWords, slipDay } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, Heading, LargeThing, useInFrame, useLook, Words } from '../../../kit';
+import { changeStands, interpolate, isolateName, scopePageWords, slipDay } from '@almodeer/i18n';
+import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
-import { ClauseSources } from '../../clauses';
+import { Clause, ClauseSources } from '../../clauses';
 import { Refused } from '../../Refused';
+import { Subject } from '../../Subject';
 import { Two } from '../../Two';
 import { useSaid } from '../../useSaid';
-import { WeighBy } from '../ChangesView';
 import { DayPanel } from '../DayPanel';
 import { RequestPanel } from '../RequestPanel';
 import { RequestSteps } from '../RequestSteps';
@@ -50,7 +50,10 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
   // What Deputy makes of it helps the answer, so it comes before one; until it has read it, the answer comes first.
   const readFirst = assessing && !!page.reading;
   const phone = layout === 'phone';
-  const deputy = <Reading page={page} readOnly={readOnly} folds={phone && assessing} onAsk={acts.askDeputy} />;
+  const deputy = <Reading page={page} readOnly={readOnly} folds={assessing} onAsk={acts.askDeputy} />;
+  const stands = changeStands({ locale, today }, standingOf(page));
+  // The contract gives it no day, and nobody has set one.
+  const undated = assessing && !request.assessBy;
   const at = { locale, today };
   const close = () => setOpen(null);
   const come = [
@@ -64,22 +67,31 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
         ends={document ? 'paper' : 'quiet'}
         top={
           <>
-            <LargeThing says={changeHeadline(at, standingOf(page))} />
-            <View style={{ marginTop: phone ? 16 : 28, gap: phone ? 2 : 6, maxWidth: 760 }}>
-              <Words as="name" heading={2} record="whole">
-                {inMarks(request.request)}
-              </Words>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18 }}>
-                <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
-                  {come.filter(Boolean).join(' · ')}
+            <Subject key={request.version} words={request.request} whole={w.change.whole} less={w.change.less} />
+            <View style={{ marginTop: phone ? 10 : 18, gap: phone ? 0 : 2 }}>
+              <Words as="name">
+                <Words tone={stands.late ? 'lateInk' : 'ink'} piece>
+                  {stands.words}
                 </Words>
+                {stands.more}
+                {assessing ? <Clause at={edge.weighAt} /> : null}
+              </Words>
+              <Beside words={come.filter(Boolean).join(' · ')}>
                 {assessing && !readOnly ? (
                   <Act small onPress={() => setOpen('words')}>
                     {w.ask.words}
                   </Act>
                 ) : null}
-              </View>
-              {assessing ? <WeighBy request={request} edge={edge} today={today} onDay={readOnly || request.assessRule ? undefined : () => setOpen('day')} /> : null}
+              </Beside>
+              {undated ? (
+                <Beside words={w.weigh.noRule}>
+                  {readOnly ? null : (
+                    <Act small onPress={() => setOpen('day')}>
+                      {w.weigh.set}
+                    </Act>
+                  )}
+                </Beside>
+              ) : null}
             </View>
             <View style={{ marginTop: phone ? 16 : 36 }}>
               <Two apart={44}>
@@ -139,6 +151,16 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
     </ClauseSources>
   );
 }
+
+/** Something said of it, and beside it the way to change that. */
+const Beside = ({ words, children }: { words: string; children: ReactNode }) => (
+  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18 }}>
+    <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
+      {words}
+    </Words>
+    {children}
+  </View>
+);
 
 /** Where the work runs in sprints, a request that is in the contract joins the backlog in one press, and then names what it became. */
 function Backlog({ of: { added }, readOnly, onAdd }: { of: NonNullable<ChangeSeen['backlog']>; readOnly: boolean; onAdd: () => Promise<void> }) {

@@ -17,14 +17,14 @@ type Cited = NonNullable<ChangePage['reading']>['relied'];
 interface ReadingProps {
   page: ChangePage;
   readOnly: boolean;
-  /** What it makes of the request stands in a line, and why is one press away: on a phone, where the answers are to be seen with it. */
+  /** While the request waits for its answer, which is to be seen with it: the clauses are one press away, and on a phone the reason too. */
   folds: boolean;
   onAsk: () => Promise<void>;
 }
 
 /** What Deputy makes of a request, with the clauses it relies on in their own words; or that it is reading, couldn't, or isn't here. It only advises: the answer is a person's. */
 export function Reading({ page: { reading, deputy, decisions, currentDecisionId }, readOnly, folds, onAsk }: ReadingProps) {
-  const { locale, m, letters } = useLook();
+  const { locale, m, letters, layout } = useLook();
   const w = scopePageWords(locale).change;
   const c = m.money.changes;
   const { busy, error, save } = useSaving();
@@ -33,6 +33,7 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
   const was = useRef(running);
   const [why, setWhy] = useState(false);
   const whole = !folds || !reading || why;
+  const line = folds && layout === 'phone';
   const said = reading ? c.deputyReading[reading.reading] : failed ? c.deputyFailed : null;
   // It comes a while after it was asked for, when the keyboard is elsewhere.
   useEffect(() => {
@@ -42,27 +43,30 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
   const open = !readOnly && decisions.find(({ id }) => id === currentDecisionId)?.status === 'open';
   if (!reading && !open) return null;
   const stands = running ? c.deputyChecking : !available ? c.deputyOff : failed ? c.deputyFailed : !read ? m.money.errors.noReading : null;
+  const fold = (
+    <Act small opens={{ id: WHY, open: why }} onPress={() => setWhy(!why)}>
+      {why ? w.less : line ? w.readWhy : w.readClauses}
+    </Act>
+  );
   return (
     <View style={{ gap: 12 }} aria-busy={running}>
       {reading ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
-            <View style={{ flexDirection: 'row', flexShrink: 1, gap: folds ? 8 : 10 }}>
+            <View style={{ flexDirection: 'row', flexShrink: 1, gap: line ? 8 : 10 }}>
               <View style={{ flexShrink: 0, height: letters('name').lineHeight, justifyContent: 'center' }}>
-                <DeputyStone size={folds ? 18 : 22} />
+                <DeputyStone size={line ? 18 : 22} />
               </View>
               <Words as="name" heading={2} style={{ flexShrink: 1 }}>
                 {c.deputyReading[reading.reading]}
               </Words>
             </View>
-            {folds ? (
-              <Act small opens={{ id: WHY, open: why }} onPress={() => setWhy(!why)}>
-                {why ? w.fewer : w.readWhy}
-              </Act>
-            ) : null}
+            {line ? fold : null}
           </View>
+          {line ? null : <Said>{reading.reason}</Said>}
+          {folds && !line ? fold : null}
           <View id={WHY} style={whole ? { gap: 12 } : { display: 'none' }}>
-            <Said>{reading.reason}</Said>
+            {line ? <Said>{reading.reason}</Said> : null}
             <Clauses name={w.relies} of={reading.relied} />
             <Clauses name={w.agreed} of={reading.procedure} />
             <Words as="note" tone="mute">

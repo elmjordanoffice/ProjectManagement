@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aroundClause, changeHeadline, changesHeadline, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
+import { aroundClause, changesHeadline, changeStands, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
 
 const TODAY = '2027-03-10';
 const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069]/g, '');
@@ -92,10 +92,18 @@ describe('the words of a request', () => {
   });
 
   it('name where one stands on its own page', () => {
-    const said = (of: Parameters<typeof changeHeadline>[1], at: typeof EN | typeof AR = EN) => plain(changeHeadline(at, of).lines.join(' '));
-    expect(said({ is: 'yours', by: '2027-03-24' })).toBe('Your answer by 24 March');
-    expect(said({ is: 'yours', by: null })).toBe('It waits for your answer');
-    expect(said({ is: 'past', days: 3 })).toBe('Your answer is 3 days late');
+    const said = (of: Parameters<typeof changeStands>[1], at: typeof EN | typeof AR = EN) => {
+      const { words, more } = changeStands(at, of);
+      return plain(`${words}${more ?? ''}`);
+    };
+    const daysLeft = { n: 10, unit: 'working_days' } as const;
+    expect(said({ is: 'yours', by: '2027-03-24', daysLeft })).toBe('Your answer by 24 March, 10 working days left');
+    expect(said({ is: 'yours', by: '2027-03-24', daysLeft }, AR)).toBe('ردك مطلوب بحلول 24 مارس، بقيت 10 أيام عمل');
+    expect(said({ is: 'yours', by: '2027-03-11', daysLeft: { n: 1, unit: 'calendar_days' } })).toBe('Your answer by 11 March, 1 day left');
+    expect(said({ is: 'yours', by: null, daysLeft: null })).toBe('It waits for your answer');
+    expect(said({ is: 'past', days: 3, by: '2027-03-07' })).toBe('Your answer is 3 days late, due 7 March');
+    expect(said({ is: 'past', days: 3, by: '2027-03-07' }, AR)).toBe('تأخر ردك 3 أيام، وكان موعده 7 مارس');
+    expect([changeStands(EN, { is: 'past', days: 3, by: '2027-03-07' }).late, changeStands(EN, { is: 'today' }).late]).toEqual([true, false]);
     expect(said({ is: 'draft' })).toBe('Its change request isn’t whole yet');
     expect(said({ is: 'signed', on: '2027-03-09' })).toBe('Signed on 9 March');
     expect(said({ is: 'signed', on: '2027-03-09' }, AR)).toBe('وُقّع في 9 مارس');

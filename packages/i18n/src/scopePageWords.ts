@@ -57,14 +57,14 @@ export function changesHeadline(at: HeadlineAt, of: { total: number; waiting: nu
   return of.waiting ? headlines.changes.answer(at, { n: of.waiting }) : headlines.changes.clear(at);
 }
 
-/** Where a request stands, as its page's large thing. */
+/** Where a request stands. */
 export type ChangeStanding =
-  | { is: 'yours'; by: string | null }
-  | { is: 'past'; days: number }
+  | { is: 'yours'; by: string | null; daysLeft: { n: number; unit: 'working_days' | 'calendar_days' } | null }
+  | { is: 'past'; days: number; by: string }
   | { is: 'today' | 'client' | 'draft' | 'ready' | 'approved' | 'sent' | 'inScope' }
   | { is: 'signed' | 'declined' | 'withdrawn'; on: string };
 
-export function changeHeadline(at: HeadlineAt, of: ChangeStanding): HeadlineSaid {
+function changeHeadline(at: HeadlineAt, of: ChangeStanding): HeadlineSaid {
   const { change } = headlines;
   switch (of.is) {
     case 'yours':
@@ -78,6 +78,13 @@ export function changeHeadline(at: HeadlineAt, of: ChangeStanding): HeadlineSaid
     default:
       return change[of.is](at);
   }
+}
+
+/** The line under a request on its own page: "Your answer by 24 March, 10 working days left", or how late it is, or how far it has come. */
+export function changeStands(at: HeadlineAt, of: ChangeStanding): { words: string; late: boolean; more: string | null } {
+  const w = scopePageWords(at.locale).change;
+  const more = of.is === 'yours' && of.daysLeft ? pluralise(at.locale, w.left[of.daysLeft.unit], of.daysLeft.n) : of.is === 'past' ? interpolate(w.due, { day: slipDay(at, of.by) }) : null;
+  return { words: changeHeadline(at, of).lines.join(' '), late: of.is === 'past', more: more && `${at.locale === 'ar' ? '، ' : ', '}${more}` };
 }
 
 /** The offer of the contract's own test: before it is used, and after. */

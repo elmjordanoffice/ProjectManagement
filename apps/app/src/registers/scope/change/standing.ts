@@ -1,13 +1,13 @@
 import { daysPast, type ChangeStanding } from '@almodeer/i18n';
 import type { ChangePage } from '../../../money/data';
 
-/** Where a request stands, for its page's large thing. */
-export function standingOf({ today, request, document }: Pick<ChangePage, 'today' | 'request' | 'document'>): ChangeStanding {
+/** Where a request stands, for the line under it. */
+export function standingOf({ today, request, document, daysLeft }: Pick<ChangePage, 'today' | 'request' | 'document' | 'daysLeft'>): ChangeStanding {
   const { status, assessBy } = request;
   switch (status) {
     case 'assessing':
-      if (!assessBy || assessBy > today) return { is: 'yours', by: assessBy };
-      return assessBy === today ? { is: 'today' } : { is: 'past', days: daysPast(assessBy, today) };
+      if (!assessBy || assessBy > today) return { is: 'yours', by: assessBy, daysLeft };
+      return assessBy === today ? { is: 'today' } : { is: 'past', days: daysPast(assessBy, today), by: assessBy };
     case 'waiting':
       return { is: 'client' };
     case 'in_scope':

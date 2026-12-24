@@ -290,6 +290,14 @@ export const scopePageAr: typeof scopePageEn = {
     fewer: 'عرض أقل',
     deputy: 'قراءة النائب',
     readWhy: 'الأسباب',
+    readClauses: 'البنود التي يستند إليها',
+    whole: 'قراءته كاملًا',
+    less: 'عرض أقل',
+    left: {
+      working_days: { zero: 'اليوم آخر يوم', one: 'بقي يوم عمل واحد', two: 'بقي يوما عمل', few: 'بقيت {count} أيام عمل', many: 'بقي {count} يوم عمل', other: 'بقي {count} يوم عمل' },
+      calendar_days: { zero: 'اليوم آخر يوم', one: 'بقي يوم واحد', two: 'بقي يومان', few: 'بقيت {count} أيام', many: 'بقي {count} يومًا', other: 'بقي {count} يوم' },
+    },
+    due: 'وكان موعده {day}',
     relies: 'ما يستند إليه',
     quotes: {
       zero: 'لا اقتباس يطابق العقد',

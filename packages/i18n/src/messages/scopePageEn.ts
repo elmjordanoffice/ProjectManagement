@@ -264,6 +264,17 @@ export const scopePageEn = {
     fewer: 'Fewer',
     deputy: 'What Deputy makes of it',
     readWhy: 'Why',
+    readClauses: 'The clauses behind it',
+    /** Of a request too long for a phone's title. */
+    whole: 'Read it whole',
+    less: 'Show less',
+    /** After "Your answer by 24 March". */
+    left: {
+      working_days: plural({ one: '1 working day left', other: '{count} working days left' }),
+      calendar_days: plural({ one: '1 day left', other: '{count} days left' }),
+    },
+    /** After "Your answer is 6 days late". */
+    due: 'due {day}',
     relies: 'It relies on',
     /** Of the quotes Deputy relies on: how many are in the contract word for word, and how many were not and are left out. */
     quotes: plural({ one: '1 quote matches the contract', other: '{count} quotes match the contract' }),

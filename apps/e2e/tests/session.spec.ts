@@ -52,9 +52,9 @@ test('someone who joins a company from their personal organisation lands in it, 
   const email = 'noor.hamdan@example.test';
   await signInAs(page, email, '/');
   // The owner of their personal organisation, with no project in it, lands on Organisation → Projects in Today's place
-  // (docs/delivery-and-agile.md section 4.7), the portfolio since Phase 5c: its empty state, "No project yet", with "New
+  // (docs/delivery-and-agile.md section 4.7), the portfolio since Phase 5c: its empty state, "No projects yet", with "New
   // project" under it (docs/closure-and-portfolio.md section 3.5).
-  await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(page).toHaveURL(/\/organisation\/projects$/);
 
   // The app keeps the personal organisation's empty project list. They open the invitation link at
@@ -71,7 +71,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitem', { name: 'Personal' }).click();
   await expect(projectButton(page, 'Personal')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
 
   // And back again, from search.
@@ -134,7 +134,7 @@ test('on a phone, the project’s name in the bar switches organisation, by poin
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main').getByRole('progressbar', { name: 'Loading' })).toBeVisible();
   await page.context().setOffline(false);
-  await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   // With no project there, focus goes to the first thing the menu holds: the way back.
   await projectButton(page, 'Personal').focus();
   await page.keyboard.press('Enter');
@@ -155,7 +155,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await expectPage(other, 'Today');
   await projectButton(other, 'Qamar patient portal').click();
   await other.getByRole('menuitem', { name: 'Personal' }).click();
-  await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 
   // The first tab stays in the company. Changing its appearance asks the server for nothing else:
   // the answers it holds are still the company's, so none is forgotten and fetched again.
@@ -186,7 +186,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await other.reload();
-  await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(projectButton(other, 'Personal')).toBeVisible();
   expect(await other.evaluate(() => (window as unknown as { sawCompany: boolean }).sawCompany)).toBe(false);
 });

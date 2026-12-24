@@ -340,11 +340,11 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   const log = await trpc<{ log: { id: string; request: string; label: string }[] }>(layla.request, 'changes.list', { projectId: project }, 'query');
   const request = log.log.find((r) => r.request === ASKED)!;
   await layla.goto(`/plan/scope/changes/${request.id}`);
-  await expect(layla.getByRole('heading', { level: 2, name: `“${ASKED}”`, exact: true })).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 1, name: ASKED, exact: true })).toBeVisible();
   await layla.getByRole('button', { name: /^Treat it as in scope/ }).click();
   await layla.getByRole('textbox', { name: 'Why' }).fill('Clause 2.1 covers what the patient sees of a refill.');
   await layla.getByRole('button', { name: 'Record the answer', exact: true }).click();
-  await expect(heading(layla, 'It is in the contract')).toBeVisible();
+  await expect(layla.getByRole('main').getByText('It is in the contract', { exact: true })).toBeVisible();
   await layla.getByRole('button', { name: 'Add to the backlog', exact: true }).click();
   await expect(layla.getByText(`Added to the backlog: ${ASKED}`)).toBeVisible();
 
