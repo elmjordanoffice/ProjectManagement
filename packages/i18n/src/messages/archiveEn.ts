@@ -30,7 +30,7 @@ export const archiveEn = {
     readable: '{files} you can read; the latest added on {date}.',
     none: 'No file here yet.',
   },
-  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files' },
+  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
   fileKinds: {
     deliverable: 'Deliverable',
     correspondence: 'Correspondence',

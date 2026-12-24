@@ -123,8 +123,9 @@ export async function buildArchiveExport(
   const m = messages(lang).archive;
   const mAr = messages('ar').archive;
   const pair = (en: string, ar: string) => (both ? `${en} - ${ar}` : lang === 'ar' ? ar : en);
-  const name = (key: 'stages' | 'kinds', k: string) => pair((messages('en').archive[key] as Record<string, string>)[k]!, (mAr[key] as Record<string, string>)[k]!);
-  const stageFolder = (s: Stage) => `${STAGE_ORDER.indexOf(s) + 1} ${name('stages', s)}`;
+  const stageName = (s: Stage) => pair(messages('en').archive.stages[s], mAr.stages[s]);
+  const kindName = (r: ArchiveItemRow) => pair(messages('en').archive.kinds[groupKindOf[r.item_type]], mAr.kinds[groupKindOf[r.item_type]]);
+  const stageFolder = (s: Stage) => `${STAGE_ORDER.indexOf(s) + 1} ${stageName(s)}`;
 
   const zip: Record<string, Uint8Array> = {};
   const used = new Set<string>();
@@ -158,7 +159,7 @@ export async function buildArchiveExport(
   };
   for (const r of rows) {
     if (r.access !== 'content') continue;
-    const folder = `${stageFolder(r.stage)}/${name('kinds', groupKindOf[r.item_type])}`;
+    const folder = `${stageFolder(r.stage)}/${kindName(r)}`;
     let bytes: Uint8Array | null = null;
     let file = '';
     let title = r.title ?? '';
@@ -193,8 +194,8 @@ export async function buildArchiveExport(
       kind:
         r.item_type === 'file'
           ? pair(messages('en').archive.fileKinds[r.sub_kind as keyof typeof m.fileKinds] ?? '', mAr.fileKinds[r.sub_kind as keyof typeof m.fileKinds] ?? '')
-          : name('kinds', groupKindOf[r.item_type]),
-      stage: name('stages', r.stage),
+          : kindName(r),
+      stage: stageName(r.stage),
       lifecycle: pair(messages('en').archive.lifecycle[r.lifecycle as keyof typeof m.lifecycle] ?? r.lifecycle, mAr.lifecycle[r.lifecycle as keyof typeof m.lifecycle] ?? r.lifecycle),
       date: r.dated_on,
       version: r.version_number ? String(r.version_number) : '',

@@ -29,7 +29,7 @@ export const archiveAr: typeof archiveEn = {
     readable: '{files} يمكنك قراءتها، وأحدثها أُضيف في {date}.',
     none: 'لا ملفات هنا بعد.',
   },
-  kinds: { sources: 'العقد والمصادر', plans: 'الخطط', outgoing: 'الصادرة', files: 'الملفات', task_files: 'ملفات المهام' },
+  kinds: { sources: 'العقد والمصادر', plans: 'الخطط', outgoing: 'الصادرة', files: 'الملفات', task_files: 'ملفات المهام', conversation_files: 'في المحادثة' },
   fileKinds: {
     deliverable: 'مُخرَج',
     correspondence: 'مراسلات',
