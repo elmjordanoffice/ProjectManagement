@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { addCalendarDays, uuidv7, type RecordKind } from '@almodeer/domain';
 import { addButton, saidLaterLine } from '@almodeer/i18n';
 import { Act, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, useLook, useTell, Words } from '../kit';
+import { toChoose } from '../lib/toChoose';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useCalendar, usePlan } from '../plan/data';
 import { useSession } from '../state/session';
@@ -141,7 +142,7 @@ function Filled({ filled, kind, onKind, typed, type, spot, onLink }: { filled: P
   const { turn, records } = w;
   const shown = shownOf(filled, typed);
   const { speaker, message, saidLater, on } = filled;
-  const seats = useSeats(speaker ? [speaker.id] : [], ['client', 'vendor']);
+  const seats = toChoose(useSeats(speaker ? [speaker.id] : [], ['client', 'vendor']), [shown.who]);
   const named = filled.date?.on ?? null;
   const days = useMemo(() => daysOffered(held.today, named, calendar), [held.today, named, calendar]);
   const last = addCalendarDays(held.today, FAR);
@@ -228,6 +229,6 @@ export function useSeats(about: readonly string[], last: readonly string[]): Sea
     return (plan?.people ?? [])
       .map((p) => ({ p, at: rank(p) }))
       .sort((a, b) => a.at - b.at)
-      .map(({ p }) => ({ id: p.id, name: p.name, side: sideOf(p, held.me.personId), note: p.partyKind === 'internal' ? p.roleTitle : p.partyName }));
+      .map(({ p }) => ({ id: p.id, name: p.name, side: sideOf(p, held.me.personId), note: p.partyKind === 'internal' ? p.roleTitle : p.partyName, onProject: p.onProject }));
   }, [plan, held.readers, held.me.personId, about.join(), last.join()]);
 }

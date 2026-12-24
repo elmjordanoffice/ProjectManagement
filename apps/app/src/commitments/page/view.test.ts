@@ -40,9 +40,9 @@ const data = (commitments: Commitment[], me = 'layla') =>
     myPersonId: me,
     commitments,
     people: [
-      { id: 'layla', name: 'Layla Haddad', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Project manager', hasAccount: true },
-      { id: 'tariq', name: 'Tariq Habib', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Software engineer', hasAccount: false },
-      { id: 'salma', name: 'Salma Rahman', partyId: 'qamar', partyName: 'Qamar Health Cluster', partyKind: 'client', roleTitle: null, hasAccount: true },
+      { id: 'layla', name: 'Layla Haddad', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Project manager', hasAccount: true, onProject: true },
+      { id: 'tariq', name: 'Tariq Habib', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Software engineer', hasAccount: false, onProject: true },
+      { id: 'salma', name: 'Salma Rahman', partyId: 'qamar', partyName: 'Qamar Health Cluster', partyKind: 'client', roleTitle: null, hasAccount: true, onProject: true },
     ],
     parties: [
       { id: 'us', name: 'Sarab Systems', kind: 'internal' },

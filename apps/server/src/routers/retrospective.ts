@@ -87,7 +87,7 @@ export const retrospectiveRouter = router({
       );
       const people = (
         await tx.execute<{ id: string; name: string }>(
-          sql`select pe.id, pe.name from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${input.projectId} and pa.kind in ('internal', 'sponsor') order by pe.name`,
+          sql`select pe.id, pe.name from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${input.projectId} and pa.kind in ('internal', 'sponsor') and (pe.user_id is null or app.has_account(pe.id)) order by pe.name`,
         )
       ).rows;
       const withTask = (n: (typeof view.lists)[RetroList][number]) => ({

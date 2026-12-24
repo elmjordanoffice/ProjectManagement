@@ -4,8 +4,8 @@ import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery'
 
 /**
  * The history question, journey C6 (docs/reports-and-sponsor.md sections 12.10 and 18.3): Layla
- * prepares the client progress report, approves it and marks it sent on 10 March 2027 to Salma Rahman
- * and Khalid Mansour, and marks a weekly status sent to the team. "What did we tell Qamar in March
+ * prepares the client progress report, approves it and marks it given on 10 March 2027 to Salma Rahman
+ * and Khalid Mansour, and marks a weekly status given to the team. "What did we tell Qamar in March
  * 2027?" then lists the progress report with both recipients, and Payment request 1 under Other
  * documents; the weekly status, which went to our own team, is not listed.
  *
@@ -22,7 +22,7 @@ async function ask(page: Page, words: string) {
   await expect(page.getByText('Deputy is reading your question…')).toBeHidden({ timeout: 30_000 });
 }
 
-test('C6: "What did we tell Qamar in March 2027?" lists the client progress report sent to Salma and Khalid, and Payment request 1 under Other documents, but not the weekly status sent to the team', async ({ page }) => {
+test('C6: "What did we tell Qamar in March 2027?" lists the client progress report given to Salma and Khalid, and Payment request 1 under Other documents, but not the weekly status sent to the team', async ({ page }) => {
   test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email, null);
   await setLook(page.request, 'en', 'light');

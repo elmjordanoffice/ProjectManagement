@@ -11,13 +11,13 @@ import { moveDay } from './wadi-ghaim';
  * to 10 March 2027. Pack 1 is prepared with the go-live photo picked and approved with it included on purpose,
  * as journeys C1 and C2 leave it:
  *
- * - C4: Hana marks it sent, the team's tick refused with its reason and the sponsor's allowed; Salma reads it
+ * - C4: Hana marks it given, the team's tick refused with its reason and the sponsor's allowed; Salma reads it
  *   from Reports and takes the photo through it, while Documents still does not list the photo for
  *   her; Yousef sees nothing of it.
- * - C6: the archive check lists Pack 1 sent and unanswered beneath its ten checks; once QLR is archived, the
+ * - C6: the archive check lists Pack 1 given and unanswered beneath its ten checks; once QLR is archived, the
  *   pack link still serves and Salma reads nothing more; QLR is restored with Salma's access.
  * - C5: on 15 March 2027 Salma returns Pack 1 with comments, handover stays unmet, Hana prepares Pack 2 from it;
- *   Pack 2 approved and sent, Salma accepts the handover with one exception, and Report → Stages reads handover as met.
+ *   Pack 2 approved and given, Salma accepts the handover with one exception, and Report → Stages reads handover as met.
  */
 // A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -70,7 +70,7 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; Salma reads it and downloads the photo through it; Yousef sees nothing', async ({ browser }) => {
+test('C4: Hana marks Pack 1 given with the team refused and the sponsor ticked; Salma reads it and downloads the photo through it; Yousef sees nothing', async ({ browser }) => {
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
   await page.getByRole('button', { name: 'Another day, or other people' }).click();
   const how = page.getByRole('dialog', { name: 'How it was given' });
@@ -88,7 +88,7 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
 
   const salma = await open(browser, 'salma', '/report/reports');
   await salma.getByRole('main').getByRole('link', { name: /Closure pack 1/ }).first().click();
-  // The party gets the one question, by when, and the sheet it was sent, and goes back to Reports.
+  // The party gets the one question, by when, and the sheet it was given, and goes back to Reports.
   await expect(salma.getByRole('heading', { name: 'Do you accept the handover?' })).toBeVisible();
   await expect(salma.getByText('Please answer by 24 March.', { exact: true })).toBeVisible();
   const sheet = salma.getByRole('article', { name: 'Handover and acceptance' });
@@ -116,7 +116,7 @@ test('C6: the archive check lists Pack 1 awaiting an answer; archived, the link 
   await expect(pack).toContainText('Given 10 March and not answered yet. After archiving, an answer can be recorded only once the project is restored.');
   await expect(page.getByRole('list', { name: 'Links that still open' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' })).toContainText(/Opens until \d+\s\w+/);
   await expectAccessible(page);
-  await trpc(page.request, 'archive.archive', { projectId: QLR, note: 'Closing with the handover pack sent.' }, 'mutation');
+  await trpc(page.request, 'archive.archive', { projectId: QLR, note: 'Closing with the handover pack given.' }, 'mutation');
   const anon = await browser.newContext({ viewport: SIZES.desktop, reducedMotion: 'reduce' });
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');

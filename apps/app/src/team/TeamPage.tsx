@@ -19,7 +19,7 @@ import { Duties } from './Duties';
 import { InvitationPanel } from './InvitationPanel';
 import { InvitePanel } from './InvitePanel';
 import { useTeam, useTeamWords, type TeamMissed, type TeamRead } from './useTeam';
-import { teamHeadline, type Member } from './view';
+import { stillOn, teamHeadline, type Member } from './view';
 
 export type TeamView = 'team' | 'duties';
 const HREF: Record<TeamView, Href> = { team: '/plan/team', duties: '/plan/team?view=responsibilities' };
@@ -74,8 +74,8 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
     router.setParams({ invite: undefined });
   }, [asked, router]);
 
-  const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + p.people.filter((x) => !x.hasAccount).length, 0);
-  const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + p.people.length, 0) < 2;
+  const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + stillOn(p).filter((x) => !x.hasAccount).length, 0);
+  const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + stillOn(p).length, 0) < 2;
   const invitation = beside?.what === 'invitation' ? (read.invitations?.find((i) => i.id === beside.id) ?? null) : null;
   const tools = (leads: boolean) => (
     <Tools

@@ -39,6 +39,10 @@ const waiting: Answers = {
 const partly: Answers = { 'invitations.list': new Refused('INTERNAL_SERVER_ERROR'), 'tasks.workload': new Refused('INTERNAL_SERVER_ERROR') };
 /** Everybody has an account, so nobody is left to invite. */
 const everyone: Answers = { 'projects.people': { parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => ({ ...x, hasAccount: true })) })) } };
+/** Yousef was removed: his work is still his by name, he isn't counted, and he can be invited again. */
+const removed: Answers = {
+  'projects.people': { parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => (x.name === 'Yousef Karim' ? { ...x, hasAccount: false, onProject: false, projectRole: null } : x)) })) },
+};
 /** Two people answer for the handbook, and nobody for the training. */
 const unsettled: Answers = {
   'matrix.letters': {
@@ -55,6 +59,7 @@ const training = /^Training materials/;
 export default {
   manager: page(),
   invited: page({ over: waiting }),
+  removed: page({ over: removed }),
   everyone: page({ over: everyone }),
   finished: page({ over: finished }),
   member: page({ who: 'yousef' }),
@@ -65,6 +70,7 @@ export default {
   failedPartly: page({ over: partly }),
 
   person: page({ person: 'Tariq Habib' }),
+  personRemoved: page({ person: 'Yousef Karim', over: removed }),
   personOwn: page({ who: 'yousef', person: 'Yousef Karim' }),
   personClient: page({ person: 'Salma Rahman' }),
   personForClient: page({ who: 'salma', person: 'Layla Haddad' }),

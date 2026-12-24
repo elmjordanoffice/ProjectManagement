@@ -4,6 +4,7 @@ import { corners } from '@almodeer/tokens';
 import { Face } from '../../drawings';
 import { Loading, Menu, NotLoaded, Target, useLook, Words, type Person } from '../../kit';
 import { pressedIn } from '../../kit/parts/Buttons';
+import { toChoose } from '../../lib/toChoose';
 import { usePeople } from '../../screens/hooks';
 import { Icon } from '../../ui';
 import { CheckIcon, PlusIcon } from '../../ui/icons';
@@ -19,6 +20,7 @@ export function OfPeople({ children }: { children: (parties: Parties) => ReactNo
 
 export interface Pickable extends Person {
   id: string;
+  onProject: boolean;
 }
 
 /** Faces to choose one from, the first few in sight and the rest a press away. Pressed again, one lets go. */
@@ -37,11 +39,12 @@ function lineOf(people: readonly Pickable[], room: number, chosen: readonly stri
   return people.filter((p) => chosen.includes(p.id) || free-- > 0);
 }
 
-function Faces({ label, people, chosen, onPress, others, many = false }: { label: string; people: readonly Pickable[]; chosen: readonly string[]; onPress: (id: string) => void; others: string; many?: boolean }) {
+function Faces({ label, people: named, chosen, onPress, others, many = false }: { label: string; people: readonly Pickable[]; chosen: readonly string[]; onPress: (id: string) => void; others: string; many?: boolean }) {
   const { c, scale } = useLook();
   // Who was chosen from the rest keeps a place among the first while the panel is open.
   const [called, setCalled] = useState<readonly string[]>([]);
   const [before] = useState(chosen);
+  const people = toChoose(named, [...before, ...chosen]);
   const large = scale > 1.3;
   const room = large ? 2 : 4;
   const all = people.length <= room + 1;

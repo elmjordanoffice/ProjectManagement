@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, knowledgePageWords, slipDay } from '@almodeer/i18n';
 import { Acts, Choices, Go, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
+import { toChoose } from '../../lib/toChoose';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { useGiveOwner } from './useOfferSteps';
@@ -16,7 +17,7 @@ export function OwnerPanel({ of, today, onClose }: { of: Touch; today: string; o
   const people = usePeople();
   const give = useGiveOwner(of);
   const [chosen, setChosen] = useState<string | null>(null);
-  const ours = (people.data?.parties ?? []).filter((p) => p.kind === 'internal' || p.kind === 'sponsor').flatMap((p) => p.people);
+  const ours = toChoose((people.data?.parties ?? []).filter((p) => p.kind === 'internal' || p.kind === 'sponsor').flatMap((p) => p.people));
   const what = (p: (typeof ours)[number]) => (p.email === me.user.email ? (p.roleTitle ? interpolate(w.youAs, { role: p.roleTitle }) : w.you) : p.roleTitle);
   const go = () => {
     const to = ours.find((p) => p.id === chosen);

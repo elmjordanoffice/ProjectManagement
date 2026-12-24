@@ -95,7 +95,7 @@ async function people(tx: Tx, projectId: string) {
       id: string; name: string; party_id: string; party_kind: PartyKind; organisation: string; role_title: string | null; project_role: string | null; on_project: boolean;
     }>(
       sql`select pe.id, pe.name, pe.party_id, pa.kind as party_kind, pa.name as organisation, pe.role_title, pm.role as project_role,
-                 pe.user_id is null or pm.user_id is not null as on_project
+                 pe.user_id is null or app.has_account(pe.id) as on_project
           from person pe join party pa on pa.id = pe.party_id
           left join project_member pm on pm.project_id = pe.project_id and pm.user_id = pe.user_id
           where pe.project_id = ${projectId} order by pe.created_at, pe.id`,
