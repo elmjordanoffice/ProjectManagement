@@ -5,6 +5,7 @@ import { ENTRY_LIMITS } from '@almodeer/domain';
 import { useTheme } from '../theme/ThemeProvider';
 import { pickDocument } from '../lib/files';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { useKeptKey } from '../lib/useKept';
 import { waiting } from '../lib/waiting';
 import { citedAt } from '../registers/clauseAt';
 import { linksOf } from '../registers/compute';
@@ -159,6 +160,7 @@ export function useBenefitSeen(id: string | null, manages: boolean): { seen: Ben
   const [page, record, gaps] = [useBenefit(id), useEntry(id), useGaps()];
   const { rowOf, links } = useRows();
   const { people, everyone, answerers } = useAnswerers();
+  const letterKept = useKeptKey(`letter.benefit.${id}`);
   const data = page.data;
   const { data: kept, isFetched, isError, error, refetch } = record;
   const seen = useMemo(() => {
@@ -175,8 +177,9 @@ export function useBenefitSeen(id: string | null, manages: boolean): { seen: Ben
       answerers,
       gap: gaps.data?.open.find(isAbout(benefit.id)) ?? null,
       excused: gaps.data?.dismissed.find(isAbout(benefit.id)) ?? null,
+      letterKept,
     };
-  }, [data, links.data, kept, isFetched, isError, error, refetch, gaps.data, everyone, answerers, manages, rowOf]);
+  }, [letterKept, data, links.data, kept, isFetched, isError, error, refetch, gaps.data, everyone, answerers, manages, rowOf]);
   return { seen, ...waiting([page, links, people, ...(manages ? [gaps] : [])], !!seen) };
 }
 

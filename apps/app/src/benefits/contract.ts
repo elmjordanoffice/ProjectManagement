@@ -1,6 +1,7 @@
 import type { BenefitVerdictKey, MeasureChange, Sharing } from '@almodeer/domain';
 import type { DismissedGap, Entry, OpenGap } from '../registers/data';
 import type { ExportAsked } from '../registers/ExportPanel';
+import type { KeptKey } from '../lib/local';
 import type { ClauseAt } from '../registers/clauseAt';
 import type { Back, Keep } from '../registers/useSaid';
 import type { Asked } from '../ui/untilHere';
@@ -97,6 +98,8 @@ export interface BenefitSeen extends Omit<BenefitPage, 'benefit'> {
   gap: OpenGap | null;
   /** Someone said that what it lacks is fine. */
   excused: DismissedGap | null;
+  /** Where this device keeps that the letter to whoever answers for it went. */
+  letterKept: KeptKey;
 }
 
 export interface BenefitActs extends RecordActs {
