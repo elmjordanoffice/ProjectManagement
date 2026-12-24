@@ -451,6 +451,7 @@ Today is a page of tiles (`docs/design-system.md` section 15), rebuilt on 24 Dec
 
 - **One thing is one entry,** whatever its number: 33 facts to check are one sitting of work. Work that something earlier holds up is shown as waiting and is never one of them.
 - **It is counted once.** The page's line, the sidebar, the rail and the phone's tab say its length. Nothing on the page is counted beside it.
+- **The managers' page has four tiles for it at most.** What there is no tile left for stands in one pile, in the list's order. A decision or a request to answer within the week goes before the others, in a tile of its own or in front in the pile, so that its day is in sight however much else there is.
 - **What was done stays in its place** until the page is left, and says what was done, with Undo where it can be undone. The number follows at once.
 - **"Not this week"** «ليس هذا الأسبوع» puts an entry off for the person who pressed it, until next week or until something new is in it: another late task, a day that has passed, a reminder.
 

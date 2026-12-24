@@ -18,15 +18,16 @@ const OWN_TILE: readonly Matter['kind'][] = ['chain', 'late', 'questions', 'fact
 /** What someone here has to decide or answer by a day. */
 const ANSWERED: readonly Matter['kind'][] = ['decision', 'request'];
 
-/** Whether someone here has to decide or answer it within the week. */
-export const isNear = (m: Matter, today: string): boolean => ANSWERED.includes(m.kind) && m.on !== null && m.on >= today && calendarDaysBetween(today, m.on) <= SOON;
+/** What someone here has to decide or answer within the week, or should have by now, the soonest first. */
+export const pressing = (matters: readonly Matter[], today: string): Matter[] =>
+  matters.filter((m) => ANSWERED.includes(m.kind) && m.on !== null && calendarDaysBetween(today, m.on) <= SOON).sort((a, b) => a.on!.localeCompare(b.on!));
 
 export function leadOf({ matters, today, met, hasContract }: { matters: readonly Matter[]; today: string; met: DateMet | null; /** Null while it isn't known, which is never taken for none. */ hasContract: boolean | null }): Lead | null {
   const late = matters.find((m) => m.kind === 'chain') ?? matters.find((m) => m.kind === 'late');
   if (late) return { kind: late.kind === 'chain' ? 'chain' : 'late', key: late.key };
   const passed = matters.find((m) => m.state === 'late' && !OWN_TILE.includes(m.kind));
   if (passed) return { kind: 'aside', key: passed.key };
-  const [near] = matters.filter((m) => isNear(m, today)).sort((a, b) => a.on!.localeCompare(b.on!));
+  const [near] = pressing(matters, today);
   if (near) return { kind: 'aside', key: near.key };
   const facts = matters.find((m) => m.kind === 'facts');
   if (facts) return { kind: 'facts', key: facts.key, count: facts.count };

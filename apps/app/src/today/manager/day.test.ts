@@ -93,7 +93,7 @@ describe('what Today leads with', () => {
 
 describe('the tiles of what needs the manager', () => {
   const kinds = ({ own, stacked }: ReturnType<typeof firstGroup>) => [own.map((m) => m.key), stacked.map((m) => m.key)];
-  const aside = (key: string, state: Matter['state'] = 'open') => matter('entry', { key, state });
+  const aside = (key: string) => matter('entry', { key });
 
   it('are one each while there is room, and the rest stand together in the last', () => {
     expect(kinds(firstGroup([matter('replan'), matter('look_back')], 2, TODAY))).toEqual([['replan', 'look_back'], []]);
@@ -106,14 +106,15 @@ describe('the tiles of what needs the manager', () => {
     expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), matter('replan')], 1, TODAY))).toEqual([['a', 'replan'], ['b', 'c']]);
   });
 
-  it('are first what is past its day, or has to be answered within the week, and in the pile that is in front', () => {
+  it('are first what has to be decided or answered within the week, and in the pile that is in front', () => {
     const willMiss = (key: string) => matter('will_miss', { key, on: '2027-04-01' });
-    const near = matter('decision', { key: 'near', on: '2027-03-11' });
-    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), near], 2, TODAY))).toEqual([['near'], ['a', 'b']]);
-    // A drawing keeps the tile, and the pile starts with what has the day.
-    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), willMiss('c'), near, aside('late', 'late'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['near', 'late', 'a', 'b', 'c']]);
+    const decision = (on: string) => matter('decision', { on, ...(on < TODAY ? { state: 'late' } : {}) });
+    for (const on of ['2027-03-08', '2027-03-15']) expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision(on)], 2, TODAY))).toEqual([['decision'], ['a', 'b']]);
+    // A drawing keeps the tile, and the pile starts with the decision.
+    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-03-15'), aside('late'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['decision', 'a', 'b', 'late']]);
+    expect(kinds(firstGroup([willMiss('a'), matter('request', { on: '2027-03-16' }), decision('2027-03-11')], 3, TODAY))).toEqual([[], ['decision', 'request', 'a']]);
     // One that has the time waits its turn.
-    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), matter('decision', { on: '2027-04-20' })], 2, TODAY))).toEqual([['a'], ['b', 'decision']]);
+    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-04-20')], 2, TODAY))).toEqual([['a'], ['b', 'decision']]);
   });
 
   it('never lose a matter, and are never more than four, however many there are', () => {
