@@ -69,7 +69,7 @@ export function PeopleStep() {
 function HandsOver() {
   const { locale } = useLook();
   const { w } = useStart();
-  return <>{interpolate(w.people.handsOver, { name: personName(locale, useManager().name) })}</>;
+  return <Words>{interpolate(w.people.handsOver, { name: personName(locale, useManager().name) })}</Words>;
 }
 
 /** Whether the client plans the sprints with us. */
