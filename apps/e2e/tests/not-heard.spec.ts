@@ -73,7 +73,7 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
   const dependency = silence(page, DEPENDENCY);
   await expect(dependency.getByRole('heading', { level: 2, name: DEPENDENCY })).toBeVisible();
   await expect(dependency).toContainText('It is needed by 15 March.');
-  await expect(dependency).toContainText(/Last word 24 February, 14 days ago/);
+  await expect(dependency).toContainText('Last word 24 February, 14 days ago');
   // The duty under clause 5.2 stands alone, so it says who owes it. Its silence is counted, and never called late.
   await expect(duty(page)).toContainText(QAMAR);
   await expect(duty(page)).toContainText('It was due by 7 February, and nothing says it was done.');
@@ -121,7 +121,7 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
     await openNotHeard(page);
     const line = silence(page, SDD);
     await expect(line).toContainText('Our own work');
-    await expect(line).toContainText(/Last word 2 March, 22 days ago/);
+    await expect(line).toContainText('Last word 2 March, 22 days ago');
     await line.getByRole('button', { name: `Ask for word, about ${SDD}`, exact: true }).click();
     await expect(line).toContainText('Asked today');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -155,7 +155,7 @@ test('F7: once both designs are done, the stakeholders ring counts Qamar among t
     await expect(party).toContainText('2 things wait for their word.');
     await expect(party).toContainText(REVIEW);
     await expect(party).toContainText('Their work. It was due 28 February');
-    await expect(party).toContainText(/Last word 17 February, 21 days ago/);
+    await expect(party).toContainText('Last word 17 February, 21 days ago');
 
     // The message reaches no one until Layla opens it in their own email and says that it went; then the silence says when they asked.
     await party.getByRole('button', { name: `Write to ${QAMAR}, about ${QAMAR}`, exact: true }).click();
