@@ -293,7 +293,9 @@ function NoneYet() {
   const { project } = useSession();
   const trpc = useTRPC();
   const next = useQuery(trpc.privateReview.next.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
-  return next.isPending ? <OnItsWay top={null} /> : <StillToCome next={next.data ?? null} />;
+  // Null is the server's own word that no milestone is left to wait for.
+  if (next.data !== undefined) return <StillToCome next={next.data} />;
+  return <OnItsWay top={next.isError ? <NotLoaded error={next.error} onRetry={() => void next.refetch()} /> : null} />;
 }
 
 function StillToCome({ next }: { next: AppRouterOutputs['privateReview']['next'] }) {
