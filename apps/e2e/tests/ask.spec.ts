@@ -12,7 +12,8 @@ import { onProject } from './new-projects';
  * (apps/e2e/fixtures/demo-ask.ts). With Deputy off, no "Ask" is offered and search works as before:
  * the end-to-end server always runs with its fixtures, so apps/server/test/ask.test.ts proves that part.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const Q1 = 'How long did Qamar take to approve hosting?';
 const Q3 = 'كم يوم عمل لدى قمر لإعادة شهادة القبول الموقَّعة؟';

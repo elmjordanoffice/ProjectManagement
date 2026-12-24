@@ -25,7 +25,8 @@ import { moveDay } from './wadi-ghaim';
  *
  * They run in order, each building on the one before; archived.spec.ts follows on the same database.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const FIXTURES = new URL('../fixtures/archive/', import.meta.url).pathname;
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } } as const;
