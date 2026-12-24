@@ -323,7 +323,7 @@ describe('the rings and the confidence trend stay with the managers', () => {
     const ringWords = [en, ar].flatMap((m) => {
       const r = m.reporting.rings;
       const h = m.healthPage;
-      return [m.sponsor.report.pages.health, h.areas, h.checked, h.little, ...Object.values(h.key.late), ...Object.values(h.key.no_data), r.allFine, r.tooLittleData, r.noneNeedAttention, ...Object.values(r.withoutData), ...Object.values(r.showMore)].map((w) => w.split('{count}').map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
+      return [m.sponsor.report.pages.health, h.others, h.checked, ...Object.values(h.key.late), ...Object.values(h.key.no_data), r.allFine, r.tooLittleData, r.noneNeedAttention, ...Object.values(r.withoutData), ...Object.values(r.showMore)].map((w) => w.split('{count}').map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
     });
     const held = (text: string) => ringWords.filter((w) => text.includes(w));
     const cases = REPORT_KINDS.flatMap((kind) => REPORT_KIND_INFO[kind].audiences.map((audience) => ({ kind, audience })));
