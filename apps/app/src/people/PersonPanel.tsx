@@ -62,13 +62,13 @@ export function PersonPanel({ personId, onClose }: PersonPanelProps) {
 
 function Shown({ person, party, parties, w, onClose }: { person: Member; party: Party; parties: readonly Party[]; w: TeamPageWords; onClose: () => void }) {
   const { m } = useLook();
-  const { me, orgRole } = useSession();
+  const { me, orgRole, project: here } = useSession();
   const sees = useSeesPlan();
   const project = useProject();
   const invitations = useInvitations();
   const tell = useTell();
   const [beside, setBeside] = useState<{ what: 'invite' } | { what: 'invitation'; id: string } | null>(null);
-  const invites = !!project.data?.can.invite;
+  const invites = !!project.data?.can.invite && !here?.archivedOn;
   const sent = invitationOf(person, invitations.data ?? []);
   const { email } = person;
   const p = w.person;

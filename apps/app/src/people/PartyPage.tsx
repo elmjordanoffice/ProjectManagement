@@ -127,7 +127,7 @@ function Shown({ party, read, w, from, heard, call, owed: { data, tasks } }: Sho
       <Sides today={today} from={start} label={w.betweenOf(party.name)} mine={w.theirs} theirs={w.ours} pieces={pieces.map((p) => ({ ...p, mine: !p.mine }))} onList={() => setBeside({ what: 'list' })} />
     </View>
   ) : null;
-  const ways = <Ways party={party} manages={manages} call={call} w={w} open={beside?.what === 'letter'} onLetter={() => setBeside({ what: 'letter' })} onClose={close} {...(pieces.length ? { onList: () => setBeside({ what: 'list' }) } : null)} />;
+  const ways = <Ways party={party} manages={manages} edits={read.edits} call={call} w={w} open={beside?.what === 'letter'} onLetter={() => setBeside({ what: 'letter' })} onClose={close} {...(pieces.length ? { onList: () => setBeside({ what: 'list' }) } : null)} />;
   return (
     <>
       <Framed
@@ -178,14 +178,14 @@ function listed(pieces: readonly SidesPiece[], w: PartyPageWords, dueOf: (due: S
 }
 
 /** What the manager does from here: write to them, prepare the talk, and read the drawing as a list. */
-function Ways({ party, manages, call, w, open, onLetter, onClose, onList }: { party: Party; manages: boolean; call: CallBrief | null; w: PartyPageWords; open: boolean; onLetter: () => void; onClose: () => void; onList?: () => void }) {
+function Ways({ party, manages, edits, call, w, open, onLetter, onClose, onList }: { party: Party; manages: boolean; edits: boolean; call: CallBrief | null; w: PartyPageWords; open: boolean; onLetter: () => void; onClose: () => void; onList?: () => void }) {
   const { layout, locale } = useLook();
   const phone = layout === 'phone';
   const client = party.kind === 'client';
   const spoken = speaksFor(party);
   const name = w.messageOf(sideOfTheirs(party), spoken?.name ?? '');
   const acts = [
-    manages ? (
+    edits ? (
       <Act key="call" href={client ? '/today/brief/call' : '/today?brief=new'}>
         {client ? w.call : w.meeting}
       </Act>
@@ -196,7 +196,7 @@ function Ways({ party, manages, call, w, open, onLetter, onClose, onList }: { pa
       </Act>
     ) : null,
   ];
-  const message = call?.questions.length ? (
+  const message = edits && call?.questions.length ? (
     <Asking call={call} name={name} wide={phone} open={open} onOpen={onLetter} onClose={onClose} />
   ) : manages && spoken?.email ? (
     <Second wide={phone} onPress={() => void Linking.openURL(mailTo(spoken.email!))}>

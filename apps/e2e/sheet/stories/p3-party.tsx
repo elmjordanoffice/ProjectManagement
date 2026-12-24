@@ -1,6 +1,7 @@
 import PartyPage from '@/people/PartyPage';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { BAYAN, people, QAMAR, reads, type Reader } from '../answers/p3Team';
+import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
@@ -36,6 +37,7 @@ export default {
   sponsor: page({ who: 'omar' }),
   outside: page({ who: 'salma' }),
   gone: page({ of: '01a2309e-0000-7000-8000-000000000000' }),
+  finished: page({ over: finished }),
   loading: page({ over: { 'commitments.list': undefined } }),
   failed: page({ over: { 'commitments.list': new Refused('INTERNAL_SERVER_ERROR') } }),
 };

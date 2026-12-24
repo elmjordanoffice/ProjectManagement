@@ -72,6 +72,8 @@ function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w:
   const refresh = useRefreshKnowledge();
   const tell = useTell();
   const { project } = useSession();
+  // An archived project is read-only, answers to its lessons included.
+  const live = !project?.archivedOn;
   const give = useMutation({
     meta: { saysWhy: true },
     mutationFn: async (answer: 'useful' | 'not_relevant' | 'made_risk') => {
@@ -123,15 +125,19 @@ function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w:
         </Acts>
       ) : (
         <Acts>
-          <Second onPress={press('useful')} waiting={give.isPending && give.variables === 'useful'} landing={landing}>
-            {o.answers.useful}
-          </Second>
-          <Act onPress={press('made_risk')} waiting={give.isPending && give.variables === 'made_risk'} landing={landing}>
-            {o.answers.made_risk}
-          </Act>
-          <Act onPress={press('not_relevant')} waiting={give.isPending && give.variables === 'not_relevant'} landing={landing}>
-            {o.answers.not_relevant}
-          </Act>
+          {live ? (
+            <>
+              <Second onPress={press('useful')} waiting={give.isPending && give.variables === 'useful'} landing={landing}>
+                {o.answers.useful}
+              </Second>
+              <Act onPress={press('made_risk')} waiting={give.isPending && give.variables === 'made_risk'} landing={landing}>
+                {o.answers.made_risk}
+              </Act>
+              <Act onPress={press('not_relevant')} waiting={give.isPending && give.variables === 'not_relevant'} landing={landing}>
+                {o.answers.not_relevant}
+              </Act>
+            </>
+          ) : null}
           <Act href={`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}`} said={`${o.openLesson}: ${offer.title}`}>
             {o.openLesson}
           </Act>
