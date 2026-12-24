@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, View, type ViewStyle } from 'react-native';
-import { usePathname } from 'expo-router';
+import { Redirect, usePathname, type Href } from 'expo-router';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
@@ -14,7 +14,7 @@ import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, we
 import { stayHere, useComing } from './ahead';
 import { Coming } from './Coming';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
-import { inOrganisation, spaceHomeOf } from './navOrder';
+import { inOrganisation, LANDING, needsProject, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
 import { usePagePlace } from './usePlaces';
 
@@ -132,7 +132,7 @@ export function PageHost({ scroller, beside, children }: {
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>
                   {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                  {projectsLoading ? <PageSkeleton rows={3} /> : children}
+                  {projectsLoading ? <PageSkeleton rows={3} /> : !project && needsProject(pathname) ? <Redirect href={LANDING as Href} /> : children}
                 </BarActionsContext.Provider>
               </PageTitleContext.Provider>
             </View>

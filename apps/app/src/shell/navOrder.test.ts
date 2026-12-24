@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, landingFor, PAGE_HREF, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, PAGE_HREF, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -537,5 +537,12 @@ describe('the Organisation area on a phone', () => {
     expect(phoneParent('/knowledge', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
     expect(phoneParent('/knowledge/lessons/l1', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
     expect(phoneParent('/knowledge/library/new', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
+  });
+});
+
+describe('someone with no project yet', () => {
+  it('is kept from the pages that only a project fills, and from nothing else', () => {
+    for (const path of ['/plan', '/plan/team', '/plan/rehearsal', '/plan/documents/d1', '/run/tasks', '/report/stages/closure', '/today/review', '/sponsor']) expect(needsProject(path), path).toBe(true);
+    for (const path of ['/today', '/today/all', '/organisation', '/organisation/projects', '/knowledge', '/knowledge/library/new', '/settings', '/settings/project', '/projects/new']) expect(needsProject(path), path).toBe(false);
   });
 });
