@@ -114,7 +114,9 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
     </>
   ) : (
     <>
-      <WordsOver page={page} />
+      <View style={{ flexShrink: 1 }}>
+        <WordsOver page={page} />
+      </View>
       <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {layout === 'desktop' && faces > 3 ? <Whose page={page} most={faces} /> : null}
         <FilterButton page={page} />

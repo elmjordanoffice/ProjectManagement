@@ -82,12 +82,15 @@ function Press({ row, picked, w, onOpen, onChoose, ...rest }: { row: ScheduleRow
   return picked === null ? <Target to={{ onPress: () => onOpen(id) }} {...mark({ row: id })} ring="inside" {...rest} /> : <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} aria-label={w.named(w.choose, name)} {...mark({ row: id })} ring="inside" {...rest} />;
 }
 
+/** Letters this large leave no room beside a name: what stood there goes under it, and the name takes the lines it needs. */
+const BIG = 1.4;
+
 const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, scale, locale } = useLook();
   const { task } = row;
   const column = (locale === 'ar' ? 68 : 52) * scale;
   const [owner] = row.owners;
-  const name = nameIn(faces, task.name, 'note', '600', wide - (big ? 0 : column + 12) - 44 - (picked === null ? 0 : PICK), 2);
+  const name = nameIn(faces, task.name, 'note', '600', wide - column - 12 - 44 - (picked === null ? 0 : PICK), big ? Infinity : 2);
   const line = (locale === 'ar' ? 24 : 21) * scale;
   return (
     <View role="listitem" style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }, web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 84px' })]}>
@@ -174,7 +177,7 @@ export function ByDate(p: PhoneProps) {
                           wide={wide}
                           w={w}
                           faces={faces}
-                          big={scale >= 1.4}
+                          big={scale >= BIG}
                           onOpen={p.onOpen}
                           onChoose={p.onChoose}
                         />
@@ -224,11 +227,12 @@ function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'rea
 }
 
 const LaneRow = memo(function LaneRow({ row, detail, picked, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
-  const { c, locale } = useLook();
+  const { c, locale, scale: k } = useLook();
+  const big = k >= BIG;
   const { end, under } = laneSays(row, { reading, today, w });
   const marks = ganttMarks(row.work, scale, LANE / 2, { reading, today: dayNumber(today), reach: 8 });
   const lines = [...(contract === null ? [] : [upright(scale.at(contract + 1), LANE, 'ink', 1)]), { ...upright(scale.at(dayNumber(today)), LANE, 'today', 2), round: true }];
-  const name = nameIn(faces, row.task.name, 'note', '500', wide - (picked === null ? 0 : PICK) - (end ? faces.wide(end, 'note', '400') + 14 : 0), 2);
+  const name = nameIn(faces, row.task.name, 'note', '500', wide - (picked === null ? 0 : PICK) - (end ? faces.wide(end, 'note', '400') + 14 : 0), big ? Infinity : 2);
   return (
     <View role="listitem" style={web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 62px' })}>
       <Press row={row} picked={picked} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
@@ -241,9 +245,9 @@ const LaneRow = memo(function LaneRow({ row, detail, picked, scale, contract, re
           <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '500', name.script), color: c.ink, flex: 1, textAlign: faces.dir === 'rtl' ? 'right' : 'left' }}>
             {name.shown}
           </Text>
-          {end ? <Text style={{ ...faces.of('note', '400', locale), color: c.mute }}>{runs(faces, end, 'note', '400')}</Text> : null}
+          {end && !big ? <Text style={{ ...faces.of('note', '400', locale), color: c.mute }}>{runs(faces, end, 'note', '400')}</Text> : null}
         </View>
-        {[...(under.length ? [under] : []), ...lineOf(detail)].map((of, i) => (
+        {[...(under.length ? [under] : []), ...(end && big ? [[quiet(end)]] : []), ...lineOf(detail)].map((of, i) => (
           <Parts key={i} of={of} faces={faces} />
         ))}
         <View style={{ marginTop: 6 }}>
@@ -346,7 +350,8 @@ function PhaseHead({ row, detail, w, faces, reading, wide, onFold, onOpen }: { r
   const { work, task, phase } = row;
   const [from, to] = reading === 'today' && work.now ? work.now : [work.began ?? work.from, work.ended ?? work.to];
   const count = phase && phase.done ? w.phase(phase.done, phase.all) : '';
-  const name = nameIn(faces, task.name, 'note', '600', (wide - 28 - (row.holds ? END : 0) - (count ? faces.wide(count, 'note', '400') + 12 : 0)) / 1.15, 2);
+  const big = scale >= BIG;
+  const name = nameIn(faces, task.name, 'note', '600', (wide - 28 - (row.holds ? END : 0) - (count ? faces.wide(count, 'note', '400') + 12 : 0)) / 1.15, big ? Infinity : 2);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderColor: c.hair }}>
       <View role="heading" aria-level={2} style={{ flex: 1, minWidth: 0 }}>
@@ -358,13 +363,18 @@ function PhaseHead({ row, detail, w, faces, reading, wide, onFold, onOpen }: { r
                 {name.shown}
               </Words>
             </View>
-            {count ? (
+            {count && !big ? (
               <Words as="note" tone="mute" piece>
                 {count}
               </Words>
             ) : null}
           </View>
           <View style={{ paddingStart: 20 }}>
+            {count && big ? (
+              <Words as="note" tone="mute">
+                {count}
+              </Words>
+            ) : null}
             <Words as="note" tone="mute">
               {w.between(isoOf(from), isoOf(to))}
             </Words>
