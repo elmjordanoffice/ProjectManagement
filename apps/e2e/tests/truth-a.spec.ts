@@ -162,6 +162,7 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await page.goto('/run');
   await expect(page.getByRole('heading', { name: '5 commitments are past their dates' })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('3 at risk, can’t start on their dates');
+  await expect(page.getByRole('main')).toContainText(/12\s*were planned to start by now/);
   await page.goto('/run/commitments');
   await expect(page.getByRole('main')).toContainText('24 open: 5 late, 3 at risk');
   await page.goto('/run/tasks?view=list');
