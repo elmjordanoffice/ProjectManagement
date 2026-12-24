@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { headlines, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, Words, type Headline } from '../../kit';
+import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, Words, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';

@@ -33,7 +33,7 @@ const many = (): Answers => {
   const names = ['Qamar lab results app', 'Permits portal', 'Meter readings', 'Clinic booking'];
   const repeat = <T extends { id: string; title: string }>(of: readonly T[], n: number, more: (i: number) => Partial<T>): T[] => Array.from({ length: n }, (_, i) => ({ ...of[i % of.length]!, id: `${of[i % of.length]!.id}-${i}`, title: `${of[i % of.length]!.title.replace(/\.$/, '')}${i < of.length ? '' : `, ${i}`}`, ...more(i) }));
   const items = (['guide', 'template_file', 'contact', 'client_question', 'term'] as const).flatMap((kind, k) => repeat(library.items.filter((i) => i.kind === kind), [38, 96, 41, 27, 64][k]!, () => ({})));
-  return { 'lessons.organisation': { ...lessons, lessons: repeat<Lesson>(lessons.lessons, 57, (i) => ({ projectId: `p${i % 4}`, projectName: names[i % 4]!, clients: [clients[i % 3]!], stage: (['planning', 'executing', 'closing'] as const)[i % 3]!, approach: i % 5 ? 'step_by_step' : 'in_cycles' })) }, 'knowledge.library': { ...library, items } };
+  return { 'lessons.organisation': { ...lessons, lessons: repeat<Lesson>(lessons.lessons, 57, (i) => ({ projectId: `p${i % 4}`, projectName: names[i % 4]!, clients: [clients[i % 3]!], stage: (['planning', 'executing', 'closing'] as const)[i % 3]!, approach: i % 5 ? 'step_by_step' : 'sprints' })) }, 'knowledge.library': { ...library, items } };
 };
 
 const guest: Answers = { 'me.get': ((me) => ({ ...me, organisations: me.organisations.map((o) => ({ ...o, role: 'guest' as const })) }))(knowledge['me.get'] as NonNullable<AppRouterOutputs['me']['get']>) };
