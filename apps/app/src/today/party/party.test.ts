@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
-import { afterOf, askedOf, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
+import { afterOf, askedOf, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
 const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], percentComplete: 0, version: 1, owners: [], ...more });
@@ -76,6 +76,16 @@ describe('a delivery that waits', () => {
     expect(lead(sides([], [accepted]))).toEqual({ kind: 'rest' });
     expect(lead(sides([], [accepted]), [answer], true)).toEqual({ kind: 'clear' });
   });
+});
+
+it('needs no line of time for the one piece the page is about, unless that line says more', () => {
+  const only = (of: Sides, shown: Owe | null = DATA) => onlyOwes(of, shown);
+  expect(only(sides([DATA]))).toBe(true);
+  // Something else on either side, dated or not, one that is done, or a tile about nothing.
+  for (const of of [sides([DATA, REVIEW]), sides([DATA, owe('Kick-off', '2027-01-17', { kept: true })]), sides([DATA], [ACCEPTED]), { ...sides([DATA]), undated: [{ taskId: 'x', name: 'x', mine: true, kept: false }] }]) expect(only(of)).toBe(false);
+  expect(only(sides([DATA]), null)).toBe(false);
+  // Late, or with a second day the contract holds.
+  for (const more of [{ overdue: true }, { otherDue: '2027-05-30' }]) expect(only(sides([{ ...DATA, ...more }]), { ...DATA, ...more })).toBe(false);
 });
 
 it('keeps a piece whose day it isn’t told apart, so no date is made up for it', () => {
