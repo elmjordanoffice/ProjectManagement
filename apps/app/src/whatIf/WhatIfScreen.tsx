@@ -4,11 +4,12 @@
  * in the plan until the bar at the foot moves it there. For the project's managers alone: everyone else is sent to
  * Plan, and the server refuses them anyway.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
-import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfChangeKind, type WhatIfPlan } from '@almodeer/domain';
-import { whatIfPageWords } from '@almodeer/i18n';
+import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
+import { planHomeWords, whatIfPageWords } from '@almodeer/i18n';
+import { Offers } from '../drawings/slip';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, Filter, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
@@ -20,17 +21,19 @@ import { usePlanLive } from '../plan/data';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
 import { ContractDates, Counts, Headline } from './Answer';
-import { newChange, partsOf, type Part } from './changes';
+import { partsOf, type Part } from './changes';
 import { useWhatIfDates, useWhatIfPlan, type WhatIfDates } from './data';
 import { Foot } from './Foot';
+import { ideasOf } from './ideas';
 import { KeptList, KeptMenu } from './KeptList';
+import { changeOf, endIn, landsIn } from './landings';
 import { MoneyPanel } from './MoneyPanel';
 import { DeletePanel, LatePanel, PartPanel, RenamePanel, TasksPanel, TryPanel } from './Panels';
 import { Rest } from './Rest';
 import { Sentence } from './Sentence';
 import { SideBySide } from './SideBySide';
 import { Trying } from './Trying';
-import { useWhatIf, type Option, type View as Shown, type WhatIf } from './useWhatIf';
+import { gainOf, useWhatIf, type Option, type View as Shown, type WhatIf } from './useWhatIf';
 
 /** The list of what is kept, and the air between it and the change. */
 const LIST = 266;
@@ -273,31 +276,27 @@ function One({ page, option, setOpen, replace }: OneProps) {
   );
 }
 
-const ASKED: readonly WhatIfChangeKind[] = ['dependency', 'overlap', 'duration', 'assumption', 'defer', 'daysOff'];
-const QUESTIONS = 4;
-
-/** Nothing kept yet: a few questions from this project's own plan, each worked out by a press. */
+/** Nothing kept yet: a few questions from this project's own plan, each with what it would do, and tried by a press. */
 function Start({ page, begin, first }: { page: WhatIf; begin: (change: WhatIfChange) => void; first: boolean }) {
   const { w, plan } = page;
   const { locale } = useLook();
-  const asked = ASKED.flatMap((kind) => {
-    const change = newChange(kind, plan);
-    const parts = change && partsOf(locale, w, change, plan);
-    if (!change || !parts) return [];
-    const said: Partial<Record<WhatIfChangeKind, ReactNode>> = {
-      dependency: w.named(w.start.dependency, parts.entry?.words ?? ''),
-      overlap: w.fill(w.start.overlap, { task: w.name1(parts.task?.words ?? ''), from: w.name1(parts.from?.words ?? '') }),
-      duration: w.named(w.start.duration, parts.task?.words ?? ''),
-      assumption: w.named(w.start.assumption, parts.entry?.words ?? ''),
-      defer: w.named(w.start.defer, parts.task?.words ?? ''),
-      daysOff: w.start.daysOff,
-    };
-    return [{ kind, change, words: said[kind] }];
-  }).slice(0, QUESTIONS);
+  const { asIs, ideas } = useMemo(() => ideasOf(locale, w, plan), [locale, w, plan]);
+  const moves = planHomeWords(locale, plan.today).moves;
+  const end = endIn(asIs);
+  const open = (kind: string) => begin(ideas.find((idea) => idea.kind === kind)!.change);
   return (
-    <View style={{ maxWidth: 680, gap: 18, paddingTop: 12 }}>
+    <View style={{ gap: 18, paddingTop: 12, maxWidth: 1040 }}>
       <Said title={first ? w.start.title : w.trying.title} body={w.start.body} />
-      <Rows label={w.trying.title}>{asked.map(({ kind, change, words }) => <Row key={kind} plain name={<>{words}</>} caret open={{ onPress: () => begin(change) }} />)}</Rows>
+      {end ? (
+        <Offers today={plan.today} milestones={[end]} lands={landsIn(asIs)} changes={ideas.map(({ kind, words, dates }) => changeOf({ id: kind, words, dates }, asIs, moves))} onOpen={open} />
+      ) : (
+        // Without a day in the contract there is nothing to be late for: what each does to the end is all there is to say.
+        <Rows label={w.trying.title}>
+          {ideas.map(({ kind, words, dates }) => (
+            <Row key={kind} plain name={<Words>{words}</Words>} note={gainOf(w, dates, 'plan')} caret open={{ onPress: () => open(kind) }} />
+          ))}
+        </Rows>
+      )}
     </View>
   );
 }
