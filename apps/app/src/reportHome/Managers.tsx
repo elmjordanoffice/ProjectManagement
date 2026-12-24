@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { Stage } from '@almodeer/domain';
 import { aheadSaid, noStatusSaid, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
-import { Coming, FootLinks, Go, GroupHeading, NotLoaded, PageHead, Second, Tile, TilePage, useLook } from '../kit';
+import { Coming, FootLinks, Go, GroupHeading, PageHead, Second, Tile, TilePage, useLook } from '../kit';
 import { healthAt } from '../health/compose';
 import { healthSeen } from '../health/useHealthPage';
+import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { NewReport } from '../reports/page/NewReport';
@@ -13,6 +14,7 @@ import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useHealth, useSponsorHome, useStatus, useWarning, type StatusView, type Warning } from '../status/data';
 import { forWords } from '../status/words';
+import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
 import { Areas, Asks, ManagedReports, StagesTile } from './Tiles';
@@ -27,21 +29,31 @@ export function Managers({ stage }: { stage: Stage }) {
   const [drafts, sent, readiness] = [useReportsList('drafts'), useReportsList('sent'), useReadiness()];
   // What needs the managers stands first, so the page is drawn once it is known what does, and no tile changes its place.
   const all = [status, warning, health, home, drafts, sent, readiness];
-  if (!status.data || all.some((read) => read.isLoading)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
+  if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
 
   const archived = !!project?.archivedOn;
   const view = status.data;
   const today = view.updated.on;
   const at = { locale, today };
   const start = project?.startsOn ?? null;
-  const sees = sponsorSees(at, view, sent.data?.reports ?? [], start);
+  const sees = sponsorSees(at, view, sent.data?.reports ?? null, start);
   const seen = health.data && healthSeen(health.data, { phase: stage, archived, load: null });
   const budget = seen?.budget ?? null;
   const lanes = lanesOf({ start, today, forecast: view.forecast, budget });
   const areas = seen && healthAt(locale, seen);
   const asks = home.data?.asks ?? [];
   const reports: Reports | null = drafts.data && sent.data ? { today: drafts.data.today, waiting: drafts.data.reports, sent: sent.data.reports, rules: drafts.data.rules } : null;
-  const failed = [drafts, sent].find((read) => read.isError && !read.data);
+  const unasked = untilHere(home, 2);
+  // The reports lead where nothing of the sponsor's stands before them.
+  const second = !!unasked || asks.length > 0;
+  const theirs = (size: 'lead' | 'full') =>
+    reports ? (
+      <ManagedReports of={reports} approves={projectRole === 'manager'} size={size} />
+    ) : (
+      <Tile size={size} name={m.reports.page.title}>
+        {untilHere([drafts, sent], 2)}
+      </Tile>
+    );
   return (
     <>
       <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0 }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
@@ -54,20 +66,20 @@ export function Managers({ stage }: { stage: Stage }) {
           <Second href={PAGE_HREF.sponsorView}>{m.sponsor.report.pages.sponsorView}</Second>
         </Against>
         {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} /> : null}
-        {reports && !asks.length ? <ManagedReports of={reports} approves={projectRole === 'manager'} size="lead" /> : null}
-        <Owed today={today} rules={reports?.rules ?? []} readOnly={archived} />
-        {reports && asks.length ? <ManagedReports of={reports} approves={projectRole === 'manager'} size="full" /> : null}
-        {failed ? (
-          <Tile size={asks.length ? 'full' : 'lead'} name={m.reports.page.title}>
-            <NotLoaded error={failed.error} onRetry={() => void Promise.all([drafts.refetch(), sent.refetch()])} />
+        {unasked ? (
+          <Tile size="lead" name={w.asks.name}>
+            {unasked}
           </Tile>
         ) : null}
+        {second ? null : theirs('lead')}
+        <Owed today={today} rules={reports?.rules ?? null} readOnly={archived} />
+        {second ? theirs('full') : null}
         <GroupHeading>{w.stands}</GroupHeading>
         {areas ? (
           <Areas at={areas} seen={seen} />
         ) : (
           <Tile size="lead" name={m.sponsor.report.pages.health}>
-            <NotLoaded error={health.error} onRetry={() => void health.refetch()} />
+            {untilHere(health, 3)}
           </Tile>
         )}
         <StagesTile stage={stage} size="beside" />

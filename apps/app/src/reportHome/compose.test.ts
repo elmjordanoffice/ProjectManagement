@@ -40,7 +40,7 @@ describe('time, money and work against what was promised', () => {
 
 describe('what the sponsor sees', () => {
   const status = (over: Partial<StatusView>) => ({ status: 'at_risk', shown: 'at_risk', since: '2027-03-08', reasons: [], building: [], forecast: PACE, sponsorName: 'Omar Saleh', updated: { on: EN.today }, ...over }) as unknown as StatusView;
-  const said = (over: Partial<StatusView>, sent: { audience: string; sentOn: string | null }[] = []) => {
+  const said = (over: Partial<StatusView>, sent: { audience: string; sentOn: string | null }[] | null = []) => {
     const { says, under } = sponsorSees(EN, status(over), sent as never, '2027-01-10');
     return [plain(says.lines.join(' ')), under];
   };
@@ -63,6 +63,12 @@ describe('what the sponsor sees', () => {
     const first = { ...track, forecast: empty().forecast as StatusView['forecast'] };
     expect(said(first)).toEqual(['Nothing reported yet', 'none']);
     expect(said(first, [{ audience: 'client', sentOn: '2027-03-09' }])[1]).toBe('none');
+  });
+
+  it('says nothing of the reports that were sent while they could not be read', () => {
+    const first = { ...track, forecast: empty().forecast as StatusView['forecast'] };
+    expect(said(first, null)).toEqual(['Too early to say how it is going', 'none']);
+    expect(said(track, null)).toEqual(['The sponsor sees On track', 'since']);
   });
 
   it('is how the project stands where nobody is named as the sponsor', () => {

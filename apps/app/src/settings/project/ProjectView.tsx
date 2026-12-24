@@ -10,6 +10,7 @@ import { useSaving } from '../../lib/useSaving';
 import { usePlan } from '../../plan/data';
 import { useProject } from '../../screens/hooks';
 import { DeputyStone } from '../../ui';
+import { untilHere } from '../../ui/untilHere';
 import { Held, Section, Sections } from '../Section';
 import type { Project } from './data';
 import { Dates } from './Dates';
@@ -22,13 +23,14 @@ export function ProjectView() {
   const project = useProject();
   const plan = usePlan();
   const one = useOne();
+  const { locale } = useLook();
   if (!project.data) return project.error ? <NotLoaded error={project.error} onRetry={() => void project.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />;
   const p = project.data;
   return (
     <Sections>
       <Details project={p} />
       <Dates project={p} snapshot={plan.data ?? undefined} one={one} />
-      {plan.data ? <Week snapshot={plan.data} one={one} /> : null}
+      {plan.data ? <Week snapshot={plan.data} one={one} /> : plan.isLoading || plan.isError ? <Section name={settingsPageWords(locale).week.title}>{untilHere(plan, 3)}</Section> : null}
       <WayOfWorking />
       <DeputyMay project={p} />
       {p.can.manage ? <Template project={p} /> : null}

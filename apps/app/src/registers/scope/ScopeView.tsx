@@ -155,7 +155,8 @@ function Begin({ found, contract, readOnly }: { found: number; contract: Contrac
         ? w[contract]
         : w.read;
   return (
-    <View style={{ marginTop: 26, gap: 24, maxWidth: 620 }}>
+    // The page ends under it, and what ends the page would lie over the light under its button.
+    <View style={{ marginTop: 26, gap: 24, maxWidth: 620, paddingBottom: 32 }}>
       <Words tone="mute">{says}</Words>
       {found || !readOnly ? (
         <Acts>
