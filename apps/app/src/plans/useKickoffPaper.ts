@@ -8,7 +8,7 @@ import { useSession } from '../state/session';
 import { isRunning, planErrorText, type KickoffDrafts, type KickoffState } from './data';
 import { contentWith, keptOf, lacks, tidySlides, type Content, type Kept } from './kickoffContent';
 import { useRefreshPlans } from './usePlansPage';
-import { useWriting, type Writing } from './useWriting';
+import { keepUnsaved, useWriting, type Writing } from './useWriting';
 import { planWriter, type PlanWriter } from './writer';
 
 export type KickoffPages = Extract<KickoffState, { visible: true }>;
@@ -44,6 +44,7 @@ export function useKickoffDesk({ kind, draft, run }: KickoffDraft & { draft: Dra
   const refresh = useRefreshPlans();
   const latest = useRef({ refresh, draft });
   latest.current = { refresh, draft };
+  const place = `kickoff:${projectId}:${kind}`;
   const writer = useMemo(() => {
     // The server keeps a paper as a whole, so each save has the other words as they were last kept.
     let known: { of: Content; kept: Kept } | null = null;
@@ -71,12 +72,13 @@ export function useKickoffDesk({ kind, draft, run }: KickoffDraft & { draft: Dra
         known = null;
         void latest.current.refresh();
       },
+      onUnsaved: keepUnsaved(place),
     });
-  }, [client, projectId, kind]);
+  }, [client, projectId, kind, place]);
   const of = useMemo(() => contentOf(draft), [draft]);
   const given = useMemo(() => ({ rowVersion: draft.rowVersion, sections: keptOf(of) }), [draft.rowVersion, of]);
-  const { written, flush } = useWriting(writer, given);
   const editable = !draft.sentOn && !isRunning(run?.status) && !project?.archivedOn;
+  const { written, flush } = useWriting(writer, given, { place, may: editable });
   const kept = useMemo(() => (editable ? { ...given.sections, ...written.mine } : given.sections), [editable, given, written.mine]);
   return {
     kind,

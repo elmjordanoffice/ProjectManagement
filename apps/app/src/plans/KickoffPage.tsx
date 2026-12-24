@@ -20,7 +20,7 @@ import { isRunning, runErrorText, useKickoff } from './data';
 import { Head, Say } from './Head';
 import { letterOf, plainText, slidesOf } from './kickoffContent';
 import { NotHere } from './NotHere';
-import { SaveState, unsaved } from './PlanLine';
+import { SaveState, saysMore } from './PlanLine';
 import { NoteName, Ways } from './PointNote';
 import { BothStand } from './SectionPanel';
 import { CitesList, ClausesFrom, useCites } from './sheet/Cites';
@@ -297,7 +297,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
       </Go>
     </View>
   );
-  const saves = editable && (layout === 'desktop' || unsaved(desk)) ? <SaveState desk={desk} needs={lacks} onBoth={toBoth} /> : null;
+  const saves = editable && (layout === 'desktop' || saysMore(desk)) ? <SaveState desk={desk} needs={lacks} onBoth={toBoth} /> : null;
   const refs = draft.email?.refs ?? [];
   // A note about a value stands level with it, so what is only worth knowing leaves the column to it.
   const under = layout !== 'desktop' || (isEmail && inWords(text).length > 0);
