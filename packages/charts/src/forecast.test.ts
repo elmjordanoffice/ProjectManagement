@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutBudgetChart } from './budget';
 import { layoutFinishForecast, layoutTrend } from './forecast';
-import { CHECK_MARK, layoutHealthRings } from './health';
 
 describe('the finish forecast', () => {
   const demo = { today: '2027-03-10', earliest: '2027-09-26', likely: '2027-12-08', latest: '2027-12-08', contract: '2027-08-31', width: 600 };
@@ -75,36 +74,6 @@ describe('the confidence trend', () => {
     const rtl = layoutTrend({ counts: [0, 2], width: 300, height: 120, dir: 'rtl' });
     expect(rtl.points[0]!.x).toBeGreaterThan(rtl.points[1]!.x);
     expect(layoutTrend({ counts: [3, 9], width: 300, height: 120 }).grid.map((g) => g.value)).toEqual([0, 3, 6, 9]);
-  });
-});
-
-describe('the health rings', () => {
-  const sevenChecks = [2, 3, 6, 4, 4, 3, 4];
-
-  it('fit four to a row on a 390 phone, three at 320, and one row of seven wider, never below 44', () => {
-    expect(layoutHealthRings({ checks: sevenChecks, width: 318, drawing: 'phone', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 4, rows: 2, size: 64 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 248, drawing: 'phone', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 3, rows: 3 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 628, drawing: 'tablet', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 7, rows: 1, size: 72 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 1016, drawing: 'desktop', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 7, rows: 1, size: 96 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 200, drawing: 'tablet', labelHeights: sevenChecks.map(() => 40) }).size).toBe(44);
-  });
-
-  it('draw one segment per check, in the reading direction, the check with no data dashed', () => {
-    const l = layoutHealthRings({ checks: sevenChecks, width: 1016, drawing: 'desktop', labelHeights: sevenChecks.map(() => 40), dir: 'rtl' });
-    expect(l.rings.map((r) => r.ring.segments.length)).toEqual(sevenChecks);
-    expect(l.rings[0]!.x).toBeGreaterThan(l.rings[1]!.x);
-    expect(CHECK_MARK.no_data).toEqual({ role: 'inkMuted', dashed: true });
-    expect(CHECK_MARK.late.role).toBe('red');
-  });
-
-  it('keep a gap between neighbouring rings’ words, widen a name no column holds, and size each row by its own tallest words', () => {
-    const l = layoutHealthRings({ checks: sevenChecks, width: 318, drawing: 'phone', labelHeights: [36, 36, 52, 36, 84, 52, 36], labelWidths: [0, 0, 0, 0, 90, 0, 0] });
-    const [first, second] = [l.rings[0]!, l.rings[1]!];
-    expect(second.label.x - (first.label.x + first.label.width)).toBeGreaterThanOrEqual(12);
-    expect(l.rings[4]!.label.width).toBe(90);
-    expect(l.rings[4]!.label.x + l.rings[4]!.label.width / 2).toBeCloseTo(l.rings[4]!.x + l.rings[4]!.width / 2, 0);
-    expect(l.rowHeights).toEqual([64 + 8 + 52, 64 + 8 + 84]);
-    expect(l.rings[4]!.y).toBe(64 + 8 + 52 + 12);
   });
 });
 

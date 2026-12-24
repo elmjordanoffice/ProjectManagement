@@ -46,8 +46,6 @@ export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
 export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBarPart } from './partsBar';
 export { dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';
-export { CHECK_MARK, healthRingColumns, layoutHealthRings, RING_LABEL_GAP } from './health';
-export type { CheckMark, HealthRingsLayout, PlacedHealthRing } from './health';
 export { AGILE_HEIGHTS, layoutBurndown, layoutBurnup, layoutVelocity } from './agile';
 export type { BurndownInput, BurndownLabelWidths, BurndownLayout, BurnupInput, BurnupLabelWidths, BurnupLayout, ChartLabel, PlotBox, VelocityInput, VelocityLabelWidths, VelocityLayout } from './agile';
 export { burndownSvg, burnupSvg, velocitySvg } from './svgAgile';
