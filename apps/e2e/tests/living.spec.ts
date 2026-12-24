@@ -778,7 +778,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   const edit = page.getByRole('dialog', { name: 'Edit the draft' });
   await edit.getByRole('textbox', { name: 'Note', exact: true }).fill(PAYMENT_NOTE);
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved.', { exact: true }).first()).toBeVisible();
   await expect(edit).toBeHidden();
   await expect(page.getByText(PAYMENT_NOTE).first()).toBeVisible();
   await expect(status).toContainText('Draft, not approved');

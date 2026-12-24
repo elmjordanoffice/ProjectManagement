@@ -182,7 +182,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const edit = page.getByRole('dialog', { name: 'Edit Purpose' });
   await edit.getByLabel('Purpose', { exact: true }).fill('Give Qamar Health Cluster’s patients one secure portal for appointments, results, prescriptions and messages, live by the go-live date in the contract.');
   await edit.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByText('Saved.').first()).toBeVisible();
   await expect(page.getByText('Give Qamar Health Cluster’s patients one secure portal for appointments')).toBeVisible();
   await expect(page.getByText('Edited by hand').first()).toBeVisible();
 
