@@ -43,8 +43,8 @@ export const dayEn = {
     inPerson: 'I asked in person',
     askedInPerson: 'Asked {names} in person today',
     yours: 'Say when yours will be done',
-    stands: '{names} asked on {date}',
-    gives: '{name} says {date}',
+    askedOn: 'Asked on {date}',
+    expected: 'Expected {date}',
     open: plural({ one: 'Open the task', other: 'Open the tasks' }),
   },
   questions: {

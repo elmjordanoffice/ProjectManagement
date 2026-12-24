@@ -71,7 +71,7 @@ function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: Late
   return (
     <>
       <LeadLine {...lineOf(matter, at, 0)} />
-      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), open: opens.task(t.taskId) }))} />
+      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), open: opens.task(t.taskId) }))} />
       {late.under}
       <LeadFoot>
         {late.said ? (
