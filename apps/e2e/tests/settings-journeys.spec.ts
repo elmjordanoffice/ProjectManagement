@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, drawn, heading, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
 
 /**
  * Project settings and the person's own Settings (UX-59). Project settings opens from the project's
@@ -185,7 +185,7 @@ test('Settings opens from the account menu: the person changes their name, and f
   await name.fill('Noor Al-Harbi');
   await name.press('Tab');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Noor Al-Harbi/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`^${drawn('Noor Al-Harbi')}`) })).toBeVisible();
   const me = await trpc<{ user: { name: string } }>(page.request, 'me.get', undefined, 'query');
   expect(me.user.name).toBe('Noor Al-Harbi');
 

@@ -180,7 +180,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
   const actions = useActions(onAdd);
   const places = usePlaces(typed);
   const others = useOthers(typed);
-  const own = useProjectRows(typed, useMemo(() => (searches ? (here.data?.hits ?? []) : []), [searches, here.data]));
+  const { rows: own, lists } = useProjectRows(typed, useMemo(() => (searches ? (here.data?.hits ?? []) : []), [searches, here.data]));
   const named = (all: string[]) => joinList(locale, all.length > 4 ? [...all.slice(0, 3), pluralise(locale, frameWords(locale).deputy.more, all.length - 3)] : all);
   const title = (group: Group) => groupLabel(m, locale, group);
   const grouped = (rows: (Row & { of?: string | null })[], per: number): FoundGroup[] =>
@@ -218,11 +218,18 @@ export function Search({ first, sought = null, onAdd, onClose }: {
   const answeredBy = unanswered ? beneath : everywhere ? across : here;
   const state = !typed || (standing && !unanswered) ? null : searchState({ typed, looked: unanswered ? typed : term, row: !everywhere && rowNumberIn(typed) !== null, answer: answeredBy });
   const status = (() => {
+    // The project's own lists are looked through here, and only while its records are.
+    const inLists = !!typed && !standing && !everywhere;
+    const again = () => {
+      if (state === 'failed') void answeredBy.refetch();
+      if (inLists) lists.again();
+    };
     // It says so beside whatever else is listed, since the records are missing from it.
-    if (state === 'failed') return { words: w.failed, ways: [{ onPress: () => void answeredBy.refetch(), words: m.common.retry }] };
+    if (state === 'failed') return { words: w.failed, ways: [{ onPress: again, words: m.common.retry }] };
+    if (inLists && lists.missed.length) return { words: interpolate(w.missed, { parts: joinList(locale, lists.missed.map((part) => w.parts[part])) }), ways: [{ onPress: again, words: m.common.retry }] };
     if (groups.length || standing) return null;
     if (state === 'short') return { words: w.short };
-    if (state === 'done') return { words: interpolate(w.nothing, { words: typed }), ...(everywhere ? { why: w.apart } : { ways: [{ onPress: () => setChosen('all'), words: w.everywhere }] }) };
+    if (state === 'done' && !(inLists && lists.looking)) return { words: interpolate(w.nothing, { words: typed }), ...(everywhere ? { why: w.apart } : { ways: [{ onPress: () => setChosen('all'), words: w.everywhere }] }) };
     return null;
   })();
 

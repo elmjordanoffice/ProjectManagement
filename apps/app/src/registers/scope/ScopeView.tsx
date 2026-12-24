@@ -5,8 +5,9 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
+import { contractPageWords, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
 import { Act, Acts, Band, Done, Go, Menu, Second, useLanding, useLook, Words } from '../../kit';
+import type { ContractStage } from '../../contract/reading';
 import { useSaving } from '../../lib/useSaving';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { Refused } from '../Refused';
@@ -23,10 +24,12 @@ export interface ScopeViewProps {
   views: ScopeViews;
   /** Where the full table is. */
   tableHref: string;
+  /** How far the contract is, asked only while no deliverable is listed. */
+  contract?: ContractStage | null;
   opens?: ScopeOpen;
 }
 
-export function ScopeView({ seen, acts, views, tableHref, opens }: ScopeViewProps) {
+export function ScopeView({ seen, acts, views, tableHref, contract = null, opens }: ScopeViewProps) {
   const { locale, layout } = useLook();
   const { today, deliverables, lacking, excused, accepted, found, notBegun } = seen;
   const { open, said, panels } = usePanels(seen, acts, opens);
@@ -62,7 +65,7 @@ export function ScopeView({ seen, acts, views, tableHref, opens }: ScopeViewProp
               {said ? <View style={{ marginTop: 14 }}>{said}</View> : null}
             </>
           ) : (
-            <Begin found={found} />
+            <Begin found={found} contract={contract} readOnly={seen.readOnly} />
           )
         }
       >
@@ -139,18 +142,28 @@ function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: 
 /** Where what was read from the contract is confirmed. */
 const REVIEW = `${PAGE_HREF.documents}/review`;
 
-/** No deliverable yet: where they come from, and the way there. */
-function Begin({ found }: { found: number }) {
+/** No deliverable yet: whether the contract isn't here, isn't read or gave none, and the way to what comes next. */
+function Begin({ found, contract, readOnly }: { found: number; contract: ContractStage | null; readOnly: boolean }) {
   const { locale, layout } = useLook();
-  const w = scopePageWords(locale).empty;
+  const { empty: w } = scopePageWords(locale);
+  const missing = contract === 'none';
+  const says = found
+    ? w.found
+    : readOnly
+      ? w.archived
+      : contract === 'none' || contract === 'unread' || contract === 'reading' || contract === 'failed'
+        ? w[contract]
+        : w.read;
   return (
     <View style={{ marginTop: 26, gap: 24, maxWidth: 620 }}>
-      <Words tone="mute">{found ? w.found : w.none}</Words>
-      <Acts>
-        <Go href={found ? REVIEW : PAGE_HREF.contract} wide={layout === 'phone'}>
-          {found ? w.foundGo : w.noneGo}
-        </Go>
-      </Acts>
+      <Words tone="mute">{says}</Words>
+      {found || !readOnly ? (
+        <Acts>
+          <Go href={found ? REVIEW : missing ? `${PAGE_HREF.documents}?add=contract` : PAGE_HREF.contract} wide={layout === 'phone'}>
+            {found ? w.foundGo : missing ? contractPageWords(locale).add : w.noneGo}
+          </Go>
+        </Acts>
+      ) : null}
     </View>
   );
 }

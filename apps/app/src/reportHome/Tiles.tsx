@@ -1,7 +1,7 @@
 import { View } from 'react-native';
-import { healthHeadline, healthWhy, asksTitle, managementStage, pluralise, readinessName, reportHomeWords, reportsPageWords, stagesPageWords, interpolate, type HealthAt } from '@almodeer/i18n';
+import { asksTitle, daysLate, healthHeadline, healthWhy, interpolate, managementStage, readinessName, reportHomeWords, reportsPageWords, slipLateness, stagesPageWords, type HealthAt } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { calendarDaysBetween, type Stage } from '@almodeer/domain';
+import type { Stage } from '@almodeer/domain';
 import { Stones } from '../drawings';
 import { areasOf, countAreas, STONE } from '../health/compose';
 import type { HealthSeen } from '../health/contract';
@@ -13,7 +13,7 @@ import { WaitingRow } from '../reports/page/ReportsView';
 import { SentRow } from '../reports/page/ListOfReports';
 import { daysOf, leadOf, othersWaiting, type Reports } from '../reports/page/compose';
 import { REPORTS_PAGE } from '../reports/page/hrefs';
-import { dayCard, reportsTitle } from '../reports/page/words';
+import { dayCard, reportsTitle, sentToYou } from '../reports/page/words';
 import { useReadiness } from '../plans/data';
 import { itemsOf, standingOf } from '../stages/compose';
 import type { Checks, Shown } from '../stages/contract';
@@ -42,7 +42,7 @@ export function Asks({ asks, sponsor, today }: { asks: readonly SponsorAsk[]; sp
             note={
               ask.late && ask.decideBy ? (
                 <Words weight="600" tone="lateInk">
-                  {pluralise(locale, w.late, calendarDaysBetween(ask.decideBy, today))}
+                  {slipLateness(locale, daysLate(ask.decideBy, today))}
                 </Words>
               ) : null
             }
@@ -55,25 +55,26 @@ export function Asks({ asks, sponsor, today }: { asks: readonly SponsorAsk[]; sp
   );
 }
 
-/** The managers' reports: how many wait and for what, or the day of the next. */
+/** The managers' reports: how many wait and for what, or the day of the next. White, so that only the decisions that wait for the sponsor are in yellow. */
 export function ManagedReports({ of, approves, size }: { of: Reports; approves: boolean; size: TileSize }) {
   const { locale, m } = useLook();
   const lead = leadOf(of);
   const waiting = [...('report' in lead && lead.report ? [lead.report] : []), ...othersWaiting(of, lead)];
   // A day that went by with nothing prepared has no report to open, so the days themselves are shown.
   const listed = waiting.length > 0 && !(lead.is === 'late' && !lead.report);
+  const days = daysOf(of, FEW);
   const title = m.reports.page.title;
   return (
-    <Tile size={size} tone={lead.is === 'late' ? 'late' : lead.is === 'approve' || lead.is === 'give' ? 'risk' : 'plain'} name={title} under={reportsTitle(locale, of, lead, approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
+    <Tile size={size} name={title} under={reportsTitle(locale, of, lead, approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
       {listed ? (
         <Rows label={title}>
           {waiting.slice(0, FEW).map((r) => (
             <WaitingRow key={r.id} of={r} today={of.today} />
           ))}
         </Rows>
-      ) : (
-        <DayCards none={reportsPageWords(locale).days.none} cards={daysOf(of, FEW).map((day) => dayCard(locale, day))} />
-      )}
+      ) : days.length ? (
+        <DayCards none={reportsPageWords(locale).days.none} cards={days.map((day) => dayCard(locale, day))} />
+      ) : null}
     </Tile>
   );
 }
@@ -83,7 +84,7 @@ export function SentReports({ of, size }: { of: Reports; size: TileSize }) {
   const { locale, m } = useLook();
   const title = m.reports.page.title;
   return (
-    <Tile size={size} name={title} under={pluralise(locale, reportsPageWords(locale).title.readers, of.sent.length)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
+    <Tile size={size} name={title} under={sentToYou(locale, of)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
       <Rows label={title}>
         {of.sent.slice(0, FEW).map((r) => (
           <SentRow key={r.id} of={r} today={of.today} brief />

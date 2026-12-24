@@ -85,24 +85,13 @@ export const sponsorEn = {
       reportManagers: 'Only the project manager and the co-manager can read this.',
     },
   },
-  /** Report's home (section 4). */
+  /** The two pages of Report for the project managers, and each in a line. */
   report: {
-    eyebrow: 'Report · Management stage {k} of 4 · {stage}',
-    sponsorSees: '{sponsor} sees {status}, since {date}.',
-    projectIs: 'The project is {status}, since {date}.',
-    waiting: plural({ one: '1 report waits for your approval.', other: '{count} reports wait for your approval.' }),
-    nextDue: 'The next report is due on {date}.',
-    noSchedule: 'No report is scheduled yet.',
-    sentToParty: plural({ one: '1 report has been sent to {party}.', other: '{count} reports have been sent to {party}.' }),
-    noneToParty: 'No report has been sent to {party} yet.',
-    stillMissing: 'Still missing for {stage}',
-    nothingMissing: 'Every readiness item for {stage} is ready.',
     pages: { health: 'Project health', sponsorView: 'What the sponsor sees' },
     pageLines: {
       health: 'The seven areas of the project, what needs attention in each, and how the finish is worked out.',
       sponsorView: 'The sponsor’s home as they see it, with a place for your note beside the status.',
     },
-    things: { forecast: 'Finish forecast', budget: 'Budget against work done' },
   },
   /**
    * The project's confidence trend's title, which says which way it moves (docs/design-system.md section 14.4).
@@ -116,15 +105,8 @@ export const sponsorEn = {
     point: plural({ one: 'Week of {date}: 1 at risk or will miss, its owner says', other: 'Week of {date}: {count} at risk or will miss, their owners say' }),
     summary: 'One point a week, from the week of {first} to this week.',
   },
-  /** The finish forecast's and the budget's drawings, for screen readers. */
+  /** The drawing of the project's confidence. */
   visuals: {
-    contractLine: 'Contract date · {date}',
-    contractLineSource: 'Contract date · {date} · {source}',
-    /** A forecast's date, `basis` what it rests on, as finishWords names it: "At the pace so far · 8 Dec 2027". */
-    dateLabel: '{basis} · {date}',
     today: 'Today',
-    budgetForecast: 'Forecast {amount}',
-    budgetSummary: 'Spent {spent}, work done {earned}, budget {budget}.',
-    budgetSummaryForecast: 'Spent {spent}, work done {earned}, forecast {forecast}, budget {budget}.',
   },
 };

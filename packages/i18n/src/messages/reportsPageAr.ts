@@ -43,7 +43,7 @@ export const reportsPageAr: typeof reportsPageEn = {
   period: 'من {from} إلى {to}',
   waiting: {
     name: 'تقارير أخرى بالانتظار',
-    states: { draft: 'بانتظار الاعتماد', approved: 'بانتظار التسليم', late: { zero: 'في موعده', one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' } },
+    states: { draft: 'بانتظار الاعتماد', approved: 'بانتظار التسليم' },
     all: 'كل ما ينتظر',
   },
   rhythm: { then: 'يُحدَّد موعد التقرير التالي بعد حسم ذلك.', line: '{clause}: {every}.', twoWeekly: 'كل أسبوعين', monthly: 'كل شهر' },
