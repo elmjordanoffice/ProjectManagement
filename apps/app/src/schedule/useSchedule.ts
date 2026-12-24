@@ -34,7 +34,7 @@ import { conflictsOf, countsOf, daysOf, onlyToStart, owes, pastFromToday, rowsOf
 
 export type View = 'timeline' | 'table';
 export type PhoneView = 'date' | 'phase';
-export type Opened = 'assign' | 'shift' | 'remove' | 'keys' | 'days' | 'export' | 'import' | 'quickAdd' | 'sprints';
+export type Opened = 'assign' | 'shift' | 'remove' | 'keys' | 'days' | 'export' | 'import' | 'quickAdd' | 'sprints' | 'moves';
 export interface Layers {
   path: boolean;
   links: boolean;
@@ -283,10 +283,17 @@ export function useSchedule(snapshot: PlanSnapshot) {
     setMoved({ count: done.moved, undo: done.saved.undo });
     tell(w.count(w.foot.moved, done.moved));
   };
-  const move: Move | null =
-    canEdit && preview.data
-      ? { count: preview.data.moved.length, kept: preview.data.kept.length, closeFirst: preview.data.closeFirst.map((s) => sprintLabel(locale, s)), waiting: going, go: () => void makeMove() }
-      : null;
+  const what = canEdit ? preview.data : undefined;
+  const move: Move | null = what
+    ? {
+        count: what.moved.length,
+        kept: what.kept.length,
+        closeFirst: what.closeFirst.map((s) => sprintLabel(locale, s)),
+        waiting: going,
+        go: () => void makeMove(),
+        see: what.moved.length || what.missed.length || what.kept.length ? () => setOpen('moves') : null,
+      }
+    : null;
 
   /* ---- adding ---- */
 
@@ -410,6 +417,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
     landing: reading === 'today' ? landing : null,
     lands: landing,
     move,
+    /** What the move would do, task by task. */
+    preview: what,
     moved,
     forgetMoved: () => setMoved(null),
     add,

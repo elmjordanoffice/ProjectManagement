@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, type RaidKind } from '@almodeer/domain';
-import { deliveredText, formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
+import { deliveredText, formatDate, interpolate, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
 import { DayRuler, Face, RatingPick, RatingSquare, type Grade, type RatingSoFar } from '../../drawings';
 import { Act, Answers, Done, Facts, Quote, Reason, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { KNOWLEDGE_HOME } from '../../knowledge/place';
@@ -339,7 +339,7 @@ export function Record({ page, e, detail, w }: Of & { detail: EntryDetail | unde
         <View style={{ marginBottom: 8 }}>
           {sources.map((r) => (
             <Words key={`${r.kind}${r.id}`} record>
-              {r.label}
+              {sourceLabel(locale, r)}
             </Words>
           ))}
         </View>

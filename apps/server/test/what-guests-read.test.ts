@@ -80,6 +80,13 @@ async function everythingFor(who: Who): Promise<Map<string, unknown>> {
     const found = told.get(`search.find ${query}`) as { hits: { kind: string }[] };
     told.set(`search.find ${query}`, found.hits.filter((h) => h.kind !== 'passage' && h.kind !== 'document'));
   }
+  // So do their covers on the shelf. The cover of any other document stays, and is looked through.
+  const shelf = told.get('shelf.covers') as { covers: Record<string, unknown> } | undefined;
+  if (shelf) {
+    const party = who === 'salma' || who === 'rami' ? parties[who] : DEMO.partyClient;
+    const shared = (await owner.query<{ id: string }>('select id from source_document where project_id = $1 and $2::uuid = any (shared_with_parties)', [P, party])).rows.map((r) => r.id);
+    told.set('shelf.covers', { ...shelf, covers: Object.fromEntries(Object.entries(shelf.covers).filter(([id]) => !shared.some((s) => id.includes(s)))) });
+  }
   return told;
 }
 
@@ -134,6 +141,22 @@ describe('a client and a vendor', () => {
     expect(review).toMatchObject({ relation: 'owes', due: '2027-02-28', overdue: false, waitsToStart: true, needs: 2, heldUpBy: [] });
     const vendor = await api('rami').commitments.party.query({ projectId: P });
     expect(vendor.commitments).toEqual([expect.objectContaining({ name: 'Production environment ready', relation: 'owes', needs: 1 })]);
+  });
+
+  it('read a report that gives our dates and never says that something of ours is late', async () => {
+    const layla = api('layla').reports;
+    const { id } = await layla.create.mutate({ projectId: P, language: 'both', kind: 'client_progress', audience: 'client', milestoneTaskId: null });
+    const page = await layla.get.query({ projectId: P, id, locale: 'en' });
+    const lines = (at: 0 | 1, key: string) => page.laid![at]!.blocks.find((b) => b.key === key)!.lines.map((x) => x.text);
+    // Owed to them and past its date: it is in the report by its date, in both lists.
+    for (const key of ['milestones', 'we_owe']) expect(lines(0, key)).toContain('Solution design accepted: due 7 March 2027 (Annex B, M2).');
+    expect([0, 1].flatMap((at) => ['milestones', 'we_owe'].flatMap((key) => lines(at as 0 | 1, key))).filter((x) => /\blate\b|متأخر/i.test(x))).toEqual([]);
+    // Nor by a mark in what is stored, or in the drawing of the milestones.
+    const { content } = (await owner.query<{ content: { blocks: { key: string }[] } }>('select content from outgoing where id = $1', [id])).rows[0]!;
+    expect(JSON.stringify(content.blocks.filter((b) => b.key === 'milestones' || b.key === 'we_owe'))).not.toMatch(/"late"(?!:false)/);
+    // The manager still reads beside the draft when it is now expected.
+    expect(page.notes!.blocks.find((n) => n.block === 'milestones')!.notes[0]).toBe('Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.');
+    await layla.cancel.mutate({ id, version: page.version! });
   });
 
   it('hear of a change to their own work, and of none to ours', async () => {
