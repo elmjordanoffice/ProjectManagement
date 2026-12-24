@@ -186,35 +186,36 @@ const SCREENS: Screen[] = [
   },
 ];
 
-/** The faces the app loads itself (apps/app/app/_layout.tsx); every other face comes from fonts/fonts.conf. */
-const APP_FONTS = [
-  'IBMPlexSansArabic_400Regular',
-  'IBMPlexSansArabic_500Medium',
-  'IBMPlexSansArabic_600SemiBold',
-  'IBMPlexSansArabic_700Bold',
-  'Inter_600SemiBold',
-  'Inter_700Bold',
-];
-
 /**
- * Every one of the app's web fonts that the page's text asks for has loaded. A face loads when text
- * first uses it, so an English page never loads the Arabic ones; one that failed would leave the text
- * in a fallback face, and the page would still pass its other checks.
+ * Every one of the app's own faces (apps/app/src/theme/faces.web.ts) that draws a letter on the page has loaded; every
+ * other face comes from fonts/fonts.conf. A face loads when a letter it is for is first written, so a page without Arabic
+ * never loads the Arabic ones; one that failed would leave the text in a fallback face, and the page would still pass its
+ * other checks.
  */
 async function appFontsLoaded(page: Page) {
-  const notLoaded = () =>
-    page.evaluate(async (appFonts) => {
+  const faces = () =>
+    page.evaluate(async () => {
       await document.fonts.ready;
+      const plain = (family: string) => family.trim().replace(/["']/g, '');
+      const app = new Map(
+        [...document.fonts].map((face) => {
+          const ranges = face.unicodeRange.split(',').map((range) => range.trim().slice(2).split('-').map((x) => parseInt(x, 16)));
+          return [plain(face.family), { loaded: face.status === 'loaded', has: (letter: number) => ranges.some(([first, last]) => letter >= first! && letter <= (last ?? first!)) }] as const;
+        }),
+      );
       const asked = new Set<string>();
       for (const el of document.querySelectorAll('body *')) {
-        if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) continue;
-        for (const family of getComputedStyle(el).fontFamily.split(',')) asked.add(family.trim().replace(/["']/g, ''));
+        const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? '').join('').trim();
+        if (!text || !el.checkVisibility()) continue;
+        const families = getComputedStyle(el).fontFamily.split(',').map(plain);
+        // The first that has the letter draws it. A face that isn't the app's may have any.
+        for (const letter of new Set(text)) asked.add(families.find((family) => app.get(family)?.has(letter.codePointAt(0)!) ?? true) ?? '');
       }
-      const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')));
-      return { asked: appFonts.filter((f) => asked.has(f)), missing: appFonts.filter((f) => asked.has(f) && !loaded.has(f)) };
-    }, APP_FONTS);
-  await expect.poll(async () => (await notLoaded()).missing).toEqual([]);
-  return (await notLoaded()).asked;
+      const ours = [...asked].filter((family) => app.has(family)).sort();
+      return { asked: ours, missing: ours.filter((family) => !app.get(family)!.loaded) };
+    });
+  await expect.poll(async () => (await faces()).missing).toEqual([]);
+  return (await faces()).asked;
 }
 
 /**
