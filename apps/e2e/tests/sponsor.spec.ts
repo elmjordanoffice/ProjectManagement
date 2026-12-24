@@ -384,7 +384,7 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(finish).toContainText(/142\s+×\s+50\s+÷\s+36\.5\s+=\s+194\.5/);
   await expect(finish).toContainText(/to\s+8\s+December,\s+99\s+days\s+late/);
   await expect(finish).toContainText(/26\s+September,\s+26\s+days\s+late/);
-  await finish.getByRole('button', { name: 'What both dates rest on' }).click();
+  await schedule.getByRole('button', { name: 'What both dates rest on' }).click();
   await expect(layla.getByTestId('forecast-method')).toContainText('a pace of 0.73');
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
 
@@ -397,7 +397,8 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(layla.getByTestId('health-budget')).toContainText(/SAR\s+308,654\s+over/);
   await expect(layla.getByRole('link', { name: /^Open Budget/ })).toHaveAttribute('href', /\/plan\/budget$/);
   await openArea('Governance');
-  await expect(heading(layla, 'Decisions and changes are in order')).toBeVisible();
+  await expect(heading(layla, 'Governance')).toBeVisible();
+  await expect(layla.getByRole('main').getByText(/^Decisions and changes are in order/).first()).toBeVisible();
   await openArea('Risk');
   await expect(layla.getByRole('link', { name: /^Open Risks and issues/ })).toBeVisible();
 

@@ -39,7 +39,7 @@ test('F1: Project health works out step 3c\'s two dates and says it is too early
   const early = layla.getByTestId('health-early');
   await expect(early).toContainText(/Needs\s+8\s+stretches\s+of\s+four\s+weeks;\s+five\s+have\s+passed/);
 
-  await finish.getByRole('button', { name: 'What both dates rest on' }).click();
+  await layla.getByRole('main').getByRole('button', { name: 'What both dates rest on' }).click();
   const method = layla.getByTestId('forecast-chances-method');
   await expect(method.getByRole('heading', { name: 'How the chances are worked out' })).toBeVisible();
   await expect(method).toContainText('5 four-week stretches.');
