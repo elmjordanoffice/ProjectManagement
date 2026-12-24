@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, type ViewProps, type ViewStyle } from 'react-native';
-import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeOutDown, interpolate, ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { movement } from '@almodeer/tokens';
 import { useLook } from '../look';
 import { pressed } from '../pressed';
@@ -32,7 +32,7 @@ export interface GrownProps extends Omit<ViewProps, 'style' | 'ref'> {
 
 /**
  * What opens, in the apps: a spring takes it to its place, and what it was opened from stays lit meanwhile. It goes with the
- * window it stands in, which the system fades with everything in it (`Layer`).
+ * window it stands in, which the system fades with everything in it (`Layer`). A message has no window and fades by itself.
  */
 export function Grown({ how, place: _place, corner, middle, dims, ready = true, tall = 0, thrown: _thrown, style, children, ref, ...rest }: GrownProps) {
   const { still, rtl, window } = useLook();
@@ -40,11 +40,12 @@ export function Grown({ how, place: _place, corner, middle, dims, ready = true, 
   useEffect(() => {
     if (!ready) return;
     way.set(still ? withTiming(1, { duration: movement.reducedFade, reduceMotion: ReduceMotion.Never }) : withSpring(1, { duration: moves[how].opens * 1000, dampingRatio: 1, reduceMotion: ReduceMotion.Never }));
-    return pressed.hold();
+    return how === 'message' ? undefined : pressed.hold();
   }, [way, ready, still, how]);
   const [from] = useState(() => towards(how, middle ? pressed.at() : null, middle ?? { x: 0, y: 0 }, rtl));
   const { full, scale } = moves[how];
   const far = (tall || window.height) + 24;
+  const goes = how === 'message' ? FadeOutDown.duration(moves.message.closes * 1000) : undefined;
   const strength = useDerivedValue(() => (still ? way.get() : full ? Math.min(1, way.get() / full) : 1));
   const stands = useAnimatedStyle(() => {
     if (still) return {};
@@ -60,7 +61,7 @@ export function Grown({ how, place: _place, corner, middle, dims, ready = true, 
           <Pressable aria-hidden accessible={false} onPress={dims.onPress} style={{ flex: 1 }} />
         </Animated.View>
       ) : null}
-      <Animated.View {...rest} ref={ref} style={[style, corner ? { transformOrigin: corner } : null, stands]}>
+      <Animated.View {...rest} ref={ref} exiting={goes} style={[style, corner ? { transformOrigin: corner } : null, stands, how === 'message' ? dimmed : null]}>
         {children}
       </Animated.View>
     </StrengthContext.Provider>

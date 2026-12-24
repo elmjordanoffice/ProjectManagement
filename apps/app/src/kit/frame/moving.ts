@@ -11,9 +11,17 @@ const SHADOW = 24;
 
 /** Only it was let go of, and not a part of the page that it stood in: nothing else is held by what went. */
 function alone(top: Element, box: Element): boolean {
+  if (top === box) return true;
   let node = box.closest('[data-layer]');
   while (node && node !== top) node = node.parentElement?.childElementCount === 1 ? node.parentElement : null;
   return node === top;
+}
+
+/** It is seen where it stood, at the size it had, and takes no room from what is still there. */
+function keeps(node: HTMLElement, { x, y, width, height }: DOMRect): void {
+  Object.assign(node.style, { position: 'absolute', boxSizing: 'border-box', inset: '0 auto auto 0', width: `${width}px`, height: `${height}px`, maxWidth: 'none' });
+  const at = node.getBoundingClientRect();
+  node.style.translate = `${x - at.x}px ${y - at.y}px`;
 }
 
 /** How a finger left it: how far down it was pulled, in points, and how fast it went, in points a millisecond. */
@@ -62,6 +70,8 @@ export class Moving {
   private thrown: Thrown = { y: 0, speed: 0 };
   /** What the page let go of, while it is still seen. */
   private seen: Element | null = null;
+  /** Where a message stood in the window: those beside it go to their own places without waiting for it. */
+  private stood: DOMRect | null = null;
   /** Another took its place. While nothing has been drawn since, what was in this one passes into what is in that one. */
   private after: { at: 'once' | 'later'; tall: number } | null = null;
 
@@ -96,6 +106,7 @@ export class Moving {
   /** The page lets go of it. Said while it still stands there. */
   leave(thrown: Thrown | null): void {
     this.ended = this.now();
+    this.stood = this.o?.how === 'message' ? this.o.box.getBoundingClientRect() : null;
     this.thrown = thrown ?? { y: 0, speed: 0 };
     // Everything that was taken away with it is gone by then, and nothing has been drawn without it.
     queueMicrotask(() => this.out());
@@ -159,6 +170,7 @@ export class Moving {
       for (const name of ['id', 'role', 'aria-modal', 'aria-live', 'data-testid']) node.removeAttribute(name);
     }
     home.append(top);
+    if (this.stood && top instanceof HTMLElement) keeps(top, this.stood);
     for (const [node, { x, y }] of this.scrolled) [node.scrollLeft, node.scrollTop] = [x, y];
   }
 

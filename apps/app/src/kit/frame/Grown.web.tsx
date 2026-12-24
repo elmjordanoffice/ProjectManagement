@@ -26,10 +26,12 @@ export function Grown({ how, place, corner, middle, dims, ready = true, tall = 0
     const node = element(box.current);
     if (!ready || !node) return;
     const { middle: at, rtl: turned, ...as } = now.current;
+    // Nothing is behind a message that it could be bent by, so it is all one layer, and nothing was pressed for it.
+    if (as.how === 'message') moving.holds([node]);
     moving.enter({ ...as, box: node, dims: dim.current, from: towards(as.how, at ? pressed.at() : null, at ?? NOWHERE, turned) });
-    const release = pressed.hold();
+    const release = as.how === 'message' ? null : pressed.hold();
     return () => {
-      release();
+      release?.();
       moving.leave(thrown?.() ?? null);
     };
   }, [moving, ready, thrown]);

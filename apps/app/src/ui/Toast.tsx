@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
+import { Grown } from '../kit/frame/Grown';
+import { useStack } from '../kit/frame/useStack';
+import type { TargetNode } from '../kit/Target';
 import { onSaveUnanswered } from '../lib/query';
 import { saveErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
@@ -29,6 +32,7 @@ interface Shown {
 const ShownContext = createContext<Shown>({ items: [], dismiss: () => undefined, sheets: [], enter: () => () => undefined });
 
 const VISIBLE_MS = 5000;
+const NONE: ToastItem[] = [];
 
 /** A page's own words for a save, said this soon after the notice that no answer came, are about the same save. */
 const SAME_SAVE_MS = 1000;
@@ -89,15 +93,21 @@ function Toasts({ here, top = false }: { here: boolean; top?: boolean }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { items, dismiss } = useContext(ShownContext);
+  const stack = useRef<TargetNode>(null);
+  const shown = here ? items : NONE;
+  useStack(stack, top ? 'top' : 'bottom', shown);
   const at = top ? { top: space[4] + insets.top } : { bottom: (t.layout === 'phone' ? 96 : space[6]) + insets.bottom };
   return (
     <View
+      ref={stack}
       aria-live="polite"
       accessibilityLiveRegion="polite"
       pointerEvents="box-none"
       style={{ position: 'absolute', ...at, start: 0, end: 0, alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}
     >
-      {here ? items.map((item) => <ToastView key={item.id} item={item} onDone={() => dismiss(item.id)} />) : null}
+      {shown.map((item) => (
+        <ToastView key={item.id} item={item} onDone={() => dismiss(item.id)} />
+      ))}
     </View>
   );
 }
@@ -111,7 +121,9 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
     return () => clearTimeout(timer);
   }, [paused, onDone]);
   return (
-    <View
+    <Grown
+      how="message"
+      place={`message-${item.id}`}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       style={{
@@ -148,7 +160,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
           </Text>
         </Press>
       ) : null}
-    </View>
+    </Grown>
   );
 }
 

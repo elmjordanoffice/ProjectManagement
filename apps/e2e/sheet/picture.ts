@@ -83,7 +83,7 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
       await page.waitForTimeout(200);
     }
   }
-  const { beside, cut } = await page.evaluate(() => {
+  const reads = () => page.evaluate(() => {
     // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
     // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing.
     const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
@@ -107,6 +107,12 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     });
     return { beside: Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left))), cut: [...new Set(cut)].slice(0, 6) };
   });
+  // On a busy machine what opens may only now be on its way: what is wrong while it moves is looked at again once it stands.
+  let { beside, cut } = await reads();
+  for (let again = 0; again < 3 && (beside > 1 || cut.length > 0); again += 1) {
+    await atRest(page);
+    ({ beside, cut } = await reads());
+  }
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
   wrong.push(...cut);
   if (wrong.length > 0) throw new Error(`${shot.story}, ${shot.lang}, ${shot.look}, ${shot.width}: ${wrong.join('; ')}`);

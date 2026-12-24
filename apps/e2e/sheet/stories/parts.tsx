@@ -58,6 +58,7 @@ import {
   type MessageStep,
   type Source,
 } from '@/kit';
+import { ToastProvider, useToast } from '@/ui';
 import { CopyIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from '@/ui/icons';
 import { headlineExamples } from '../../../../packages/i18n/src/test/headlineExamples';
 import { page, Shelf, useSay, type Stories } from '../story';
@@ -883,6 +884,19 @@ function States() {
   );
 }
 
+/** Each press says something, with the way back beside it. */
+function Told() {
+  const say = useSay();
+  const toast = useToast();
+  const undo = say('Undo', 'تراجع');
+  return (
+    <Acts>
+      <Act onPress={() => toast.success(say('Dana has been asked.', 'أُرسل السؤال إلى دانة.'), { label: undo, run: nothing })}>{say('Ask Dana', 'سؤال دانة')}</Act>
+      <Act onPress={() => toast.success(say('The board has been told.', 'أُبلغ المجلس.'), { label: undo, run: nothing })}>{say('Tell the board', 'إبلاغ المجلس')}</Act>
+    </Acts>
+  );
+}
+
 export default {
   lead: Lead,
   forms: Forms,
@@ -905,4 +919,9 @@ export default {
   message: page(() => <UnderPanel of="message" />),
   mailed: page(() => <UnderPanel of="mailed" />),
   states: States,
+  told: page(() => (
+    <ToastProvider>
+      <Told />
+    </ToastProvider>
+  )),
 } satisfies Stories;

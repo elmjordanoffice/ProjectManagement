@@ -80,6 +80,8 @@ const box = (page: Page): Promise<Box | null> =>
     const glass = [...document.querySelectorAll('[data-glass="panel"], [data-glass="plain"]')].at(-1);
     const pane = glass?.parentElement;
     if (!pane || getComputedStyle(pane).visibility === 'hidden') return null;
+    // One that is only being measured is nowhere yet, and isn't seen.
+    for (let node = pane.parentElement; node; node = node.parentElement) if (getComputedStyle(node).opacity === '0') return null;
     const { left: x, top: y, right: end, bottom: foot } = pane.getBoundingClientRect();
     const gone = pane.closest<HTMLElement>('[data-leaving]');
     const under = document.elementFromPoint((x + end) / 2, Math.min((y + foot) / 2, (y + window.innerHeight) / 2));
@@ -378,7 +380,58 @@ const foldChecks: Check[] = Object.entries(folds).map(([name, of]) => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, another, thrown, whole, ...foldChecks];
+/** Where each message stands and how strong it is. */
+const messages = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[aria-live="polite"][style*="absolute"] > *, [aria-live="polite"] > [data-leaving]')].map((one) => ({
+      says: one.textContent ?? '',
+      y: one.getBoundingClientRect().top,
+      strength: Number(getComputedStyle(one).opacity),
+      leaving: one.inert && one.getAttribute('aria-hidden') === 'true',
+    })),
+  );
+
+const told: Check[] = [false, true].map((still) => ({
+  name: `a message comes from under its place and leaves without moving the others at once${still ? ', with less motion' : ''}`,
+  story: 'parts/told',
+  width: 1440,
+  still,
+  run: async (page, lang) => {
+    await hold(page);
+    const first = pick(lang, 'Dana', 'دانة');
+    let last: Awaited<ReturnType<typeof messages>> = [];
+    const goes = async (): Promise<string | null> => {
+      for (let frame = 0; frame < 45; frame += 1) {
+        const now = await messages(page);
+        for (const one of now) {
+          const was = last.find(({ says }) => says === one.says);
+          if (!was && one.strength > 0.1) return `frame ${frame}: "${one.says}" is there at once`;
+          if (was && !still && Math.abs(one.y - was.y) > STEP.desktop) return `frame ${frame}: "${one.says}" goes ${Math.round(one.y - was.y)} points`;
+          if (was && Math.abs(one.strength - was.strength) > 0.4) return `frame ${frame}: "${one.says}" goes from ${was.strength} to ${one.strength}`;
+        }
+        const lost = last.find(({ says, strength }) => strength > 0.4 && !now.some((one) => one.says === says));
+        if (lost) return `frame ${frame}: "${lost.says}" is gone at once`;
+        last = now;
+        await step(page);
+      }
+      return null;
+    };
+    for (const name of [pick(lang, 'Ask Dana', 'سؤال دانة'), pick(lang, 'Tell the board', 'إبلاغ المجلس')]) {
+      await page.locator(`[role="button"]:has-text("${name}"), button:has-text("${name}")`).first().click();
+      const wrong = await goes();
+      if (wrong) return `"${name}": ${wrong}`;
+    }
+    if (last.length !== 2 || last.some(({ strength }) => strength < 1)) return `${last.length} of 2 messages are there`;
+    const undo = page.locator('[aria-live="polite"]').getByRole('button', { name: pick(lang, 'Undo', 'تراجع') });
+    await undo.last().click();
+    if (!(await messages(page)).some(({ leaving }) => leaving)) return 'one that was let go of can still be reached';
+    const wrong = await goes();
+    if (wrong) return `let go of, ${wrong}`;
+    return last.every(({ says }) => says.includes(first)) && last.length > 0 ? null : `these are left: ${last.map(({ says }) => says).join(', ')}`;
+  },
+}));
+
+const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, another, thrown, whole, ...foldChecks, ...told];
 
 async function main() {
   const asked = process.argv.slice(2);
