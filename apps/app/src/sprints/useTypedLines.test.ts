@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { draftName } from '../drafts/names';
 
+// Whose list it is, the test says by its name.
+vi.mock('../state/session', () => ({ useSessionIfAny: () => null }));
+
 /** The app as it is loaded for whoever is signed in, on a device whose store lives on from one time to the next. */
 async function loaded(device: Map<string, string>) {
   vi.resetModules();
