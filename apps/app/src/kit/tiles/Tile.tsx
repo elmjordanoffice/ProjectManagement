@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns } from '@almodeer/tokens';
 import { Face } from '../../drawings/marks';
@@ -14,6 +14,7 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import type { TileProps } from './contract';
 import { OnTile, useTiled } from './look';
+import { useRealWidth } from './useRealWidth';
 
 const GridContext = createContext<{ width: number; columns: TileColumns } | null>(null);
 const RoomContext = createContext<{ width: number; columns: TileColumns }>({ width: 320, columns: 2 });
@@ -28,19 +29,11 @@ export const useTileRoom = () => useContext(RoomContext);
 export function TileGrid({ children }: { children: ReactNode }) {
   const { scale } = useLook();
   const { space } = useTiled();
-  const page = usePage();
-  const [measured, setMeasured] = useState<{ of: number; width: number } | null>(null);
-  const width = measured?.of === page.width ? measured.width : page.width;
+  const { width, ...measured } = useRealWidth(usePage().width);
   const grid = useMemo(() => ({ width, columns: tileColumns(width, scale) }), [width, scale]);
   return (
     <GridContext.Provider value={grid}>
-      <View
-        onLayout={(e) => {
-          const now = Math.floor(e.nativeEvent.layout.width);
-          if (now > 0 && now !== width) setMeasured({ of: page.width, width: now });
-        }}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.gap }}
-      >
+      <View {...measured} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.gap }}>
         {children}
       </View>
     </GridContext.Provider>
@@ -67,9 +60,11 @@ export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
   if (!grid) throw new Error('Tile outside TileGrid');
   // Three to a row on a desktop stand at one height, whatever each holds.
   const least = size === 'third' && grid.columns !== 2 ? 246 : undefined;
-  const width = tileWidth(size, grid.width, space.gap, scale);
+  const share = tileWidth(size, grid.width, space.gap, scale);
+  // One that has a row to itself is wider than its share.
+  const { width, ...measured } = useRealWidth(share);
   return (
-    <View style={{ flexBasis: width, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
+    <View {...measured} style={{ flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
       <OnTile tone={tone}>
         <Inside {...rest} tone={tone} width={width} columns={grid.columns} />
       </OnTile>
@@ -82,9 +77,7 @@ function Inside({ name, under, who, open, tone = 'plain', width, columns, childr
   const { space, line } = useTiled();
   const lead = tone === 'lead';
   const pad = lead ? space.leadPad : space.pad;
-  const [own, setOwn] = useState<{ of: number; width: number } | null>(null);
-  const across = own?.of === width ? own.width : width;
-  const room = useMemo(() => ({ width: Math.floor(across - pad * 2), columns }), [across, pad, columns]);
+  const room = useMemo(() => ({ width: Math.floor(width - pad * 2), columns }), [width, pad, columns]);
   // A part made for any page asks how wide its page is: in a tile that is the tile.
   const page = useMemo<Page>(() => ({ width: room.width, wide: room.width / scale >= WIDE, pad }), [room, scale, pad]);
   const lit: ViewStyle | null = lead && !plain ? { backgroundImage: leadLight(appearance, rtl) } : null;
@@ -92,10 +85,6 @@ function Inside({ name, under, who, open, tone = 'plain', width, columns, childr
     <RoomContext.Provider value={room}>
       <Ground
         of="paper"
-        onLayout={(e) => {
-          const now = Math.round(e.nativeEvent.layout.width);
-          if (now !== Math.round(across)) setOwn({ of: width, width: now });
-        }}
         style={[{ flexGrow: 1, borderRadius: space.radius, ...corner, padding: pad }, line ? edge(line) : { boxShadow: tileLift[appearance].tile }, lit]}
       >
         {name ? (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corner, pageLight, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatNumber, tileWords } from '@almodeer/i18n';
@@ -18,6 +18,7 @@ import type { PageHeadProps, TilePageProps } from './contract';
 import { Digits } from './Figure';
 import { OnTile, TileLetters, useTiled } from './look';
 import { TileGrid } from './Tile';
+import { useRealWidth } from './useRealWidth';
 
 /** For a page of tiles, in the place of `useInFrame`: a phone's bar then stands on the same ground as the page does. */
 export function useTilesInFrame(page: InFrame): void {
@@ -43,9 +44,7 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
   const scroller = useScroller(scrollRef);
   const kept = useKeptClear();
   const phone = layout === 'phone';
-  const expected = Math.min(TILES_MOST, window.width - start - end);
-  const [measured, setMeasured] = useState<{ of: number; width: number } | null>(null);
-  const width = measured?.of === expected ? measured.width : expected;
+  const { width, ...measured } = useRealWidth(Math.min(TILES_MOST, window.width - start - end));
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
   const light = plain ? undefined : pageLight(appearance, window, rtl);
   return (
@@ -54,13 +53,7 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
         {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: window.width, height: window.height, backgroundImage: light }} /> : null}
         <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
           {phone ? <FrameTop inset={6} /> : null}
-          <View
-            onLayout={(e) => {
-              const now = Math.floor(e.nativeEvent.layout.width);
-              if (now !== width) setMeasured({ of: expected, width: now });
-            }}
-            style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}
-          >
+          <View {...measured} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
             {head}
             <TileGrid>{children}</TileGrid>
           </View>

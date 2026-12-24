@@ -8,6 +8,7 @@ import { Words } from '../Words';
 import type { CountStonesProps, PartState, SumBarProps, TrackBarsProps } from './contract';
 import { useTiled } from './look';
 import { None, useTileRoom } from './Tile';
+import { useRealWidth } from './useRealWidth';
 
 const STONE = 12;
 
@@ -83,18 +84,10 @@ const HATCH = 7;
 /** A bar in its parts, as long as the tile is wide. `hatched` is a part nobody has used. */
 function PartsOf({ parts, height, radius, gap }: { parts: readonly { id: string; share: number; colour: string; hatched?: boolean }[]; height: number; radius: number; gap: number }) {
   const { rtl } = useLook();
-  const room = useTileRoom();
-  const [own, setOwn] = useState<{ of: number; width: number } | null>(null);
-  const width = own?.of === room.width ? own.width : room.width;
+  const { width, ...measured } = useRealWidth(useTileRoom().width);
   const widths = partWidths(parts.map((part) => part.share), width, gap);
   return (
-    <View
-      onLayout={(e) => {
-        const now = Math.floor(e.nativeEvent.layout.width);
-        if (now !== width) setOwn({ of: room.width, width: now });
-      }}
-      style={{ flexDirection: 'row', gap, height, overflow: 'hidden' }}
-    >
+    <View {...measured} style={{ flexDirection: 'row', gap, height, overflow: 'hidden' }}>
       {parts.map(({ id, colour, hatched }, i) => {
         const w = widths[i]!;
         if (w <= 0) return null;
