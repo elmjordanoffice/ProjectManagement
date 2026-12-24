@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { archivePhrase, formatDate, headlines, interpolate, keepingLine, pluralise, portfolioPageWords } from '@almodeer/i18n';
+import { formatDate, headlines, interpolate, keepingLine, portfolioPageWords, tombstoneLine } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Coming, PageHead, Tile, TilePage, TrackBars, useLook, useTilesInFrame, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
@@ -60,16 +60,9 @@ export function Archived() {
         </Tile>
         {tombstones.length ? (
           <Tile size="full" name={w.archived.deleted}>
-            {tombstones.map(({ name, code, deletedOn, by, files, records }) => (
-              <Words key={code + deletedOn} as="note" tone="mute" style={{ marginTop: 10 }}>
-                {interpolate(r.tombstone, {
-                  name,
-                  code,
-                  date: day(deletedOn),
-                  by: by ?? '',
-                  files: archivePhrase(locale, 'files', files),
-                  records: pluralise(locale, r.recordsCount, records),
-                })}
+            {tombstones.map((one) => (
+              <Words key={one.code + one.deletedOn} as="note" tone="mute" style={{ marginTop: 10 }}>
+                {tombstoneLine(locale, one)}
               </Words>
             ))}
           </Tile>

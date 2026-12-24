@@ -3,13 +3,12 @@ import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import type { LinkKind } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Answers, Choices, Either, Field, Go, Menu, Row, Rows } from '../kit/parts';
+import { Act, Acts, Answers, Choices, Either, Field, Go, Menu, Row, Rows, useFound } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
-import { useToldChange } from '../drawings/told';
 import { usePlanActions } from '../plan/actions';
 import type { PlanLink } from '../plan/data';
 import { parseLag } from '../plan/format';
@@ -184,7 +183,7 @@ export function AddLink() {
   const taken = new Set([task.id, ...snapshot.links.flatMap((l) => (way === 'before' ? (l.successorId === task.id ? [l.predecessorId] : []) : l.predecessorId === task.id ? [l.successorId] : []))]);
   const { found, first } = tasksFound(snapshot.tasks.filter((t) => !t.summary && !taken.has(t.id)), query);
   const none = found.length ? null : w.fill(o.unfound, { query: query.trim() });
-  useToldChange(none ?? (first ? w.named(o.enterSaid, first.name, { row: w.number(first.row) }) : ''));
+  useFound(query.trim(), none ?? (first ? w.named(o.enterSaid, first.name, { row: w.number(first.row) }) : null));
   const add = async (id: string) => {
     const made = await change('order', () => actions.addLink(way === 'before' ? { predecessorId: id, successorId: task.id } : { predecessorId: task.id, successorId: id }));
     if (made) seen();

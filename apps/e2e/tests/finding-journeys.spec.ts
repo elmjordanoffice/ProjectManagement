@@ -61,7 +61,9 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await searchField(page).fill('objectives');
   await page.getByRole('option', { name: /^Charter: Objectives/ }).click();
   await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=section-objectives|\/plan\/plans\/charter$/);
-  await expect(heading(page, 'Charter')).toBeVisible();
+  // It isn't written yet in this journey: its page is headed by saying so, and keeps its name in the window's title.
+  await expectPage(page, 'Charter');
+  await expect(page.getByRole('heading', { level: 1, name: /^It isn’t written yet\. / })).toBeVisible();
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');

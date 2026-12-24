@@ -113,7 +113,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
               {one.change}
             </Act>
           )}
-          {phone || !act ? null : <View style={{ marginStart: 12 }}>{act}</View>}
+          {phone || !act ? null : <View style={{ marginStart: scale >= 1.25 ? 0 : 12 }}>{act}</View>}
         </>
       }
       foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : act && phone ? act : undefined}

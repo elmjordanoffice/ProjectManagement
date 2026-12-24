@@ -9,7 +9,7 @@ import { KNOWLEDGE_FIELDS, KNOWLEDGE_LIMITS, REVIEWED_KINDS, type KnowledgeInput
 import { allOf, documentsPageWords, joinList, knowledgePageWords, shownOfLine, slipDay } from '@almodeer/i18n';
 import { dropped } from '../../documents/AddPanel';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
-import { Act, Acts, DayField, Field, Loading, useGrows, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, DayField, Field, Loading, useLanding, useLook, useRest, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
@@ -225,7 +225,7 @@ function Files({ form }: { form: ItemForm }) {
   const trpc = useTRPC();
   const id = useId();
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const files = useQuery(trpc.knowledge.linkable.queryOptions());
   // Those that were chosen when the list came stay first, so none moves under the finger.
   const { links } = form.typed;
@@ -243,7 +243,7 @@ function Files({ form }: { form: ItemForm }) {
       </View>
       {shown.length < sorted.length ? (
         <Acts>
-          <Act small opens={{ id, open: false }} onPress={() => grows(() => setAll(true))}>
+          <Act small opens={{ id, open: false }} onPress={() => rest(`tick:${sorted[shown.length]!.id}`, () => setAll(true))}>
             {allOf(locale, sorted.length)}
           </Act>
         </Acts>

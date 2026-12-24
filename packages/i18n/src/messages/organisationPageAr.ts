@@ -88,7 +88,7 @@ export const organisationPageAr: typeof organisationPageEn = {
     retireIt: 'إيقاف القالب',
   },
   reports: {
-    name: 'ملفات Word وPowerPoint',
+    name: 'ملفات Word و PowerPoint',
     upload: 'إضافة قالب',
     choose: 'اختيار الملف',
     file: 'ما يلزم في الملف',

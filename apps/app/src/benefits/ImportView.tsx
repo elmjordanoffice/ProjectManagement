@@ -3,11 +3,11 @@
  * it would change and what is left out of it, each row by the file's own number. Nothing is recorded before somebody has
  * read that, and an import is undone as one. For the managers.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { BENEFIT_LIMITS, importPeriod, isIsoDate } from '@almodeer/domain';
 import { benefitName, benefitPageWords, benefitPeriod, benefitPlain, benefitWhen, formatNumber, headlines, interpolate, isolate, isolateName, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
-import { Act, Acts, Answers, Band, Brief, Facts, Field, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useInFrame, useLook, Words } from '../kit';
+import { Act, Acts, Answers, Band, Brief, Facts, Field, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useInFrame, useLook, useRest, Words } from '../kit';
 import { Warning } from '../kit/parts/Warning';
 import { useSaving } from '../lib/useSaving';
 import { Two } from '../registers/Two';
@@ -155,9 +155,10 @@ function PastImports({ past, at, onUndo }: { past: ImportSeen['past']; at: SlipR
   const w = benefitPageWords(locale).import;
   return (
     <Some of={past} label={w.past}>
-      {(one) => (
+      {(one, landing) => (
         <Row
           key={one.id}
+          landing={landing}
           plain
           name={one.fileName}
           note={
@@ -204,18 +205,20 @@ function UndoPanel({ of: { fileName }, onUndo, onClose }: { of: Past; onUndo: ()
   );
 }
 
-/** A list that may be long: its first rows, and more of them with each press. */
-function Some<One>({ of, label, children }: { of: readonly One[]; label: string; children: (one: One) => ReactNode }) {
+/** A list that may be long: its first rows, and more of them with each press. Each row takes the key that the keyboard lands on it by. */
+function Some<One>({ of, label, children }: { of: readonly One[]; label: string; children: (one: One, landing: string) => ReactNode }) {
   const { locale } = useLook();
+  const rest = useRest();
+  const id = useId();
   const [shown, setShown] = useState(SHOWN);
   // One row more is no reason for a press.
   const rows = of.length <= shown + 1 ? of : of.slice(0, shown);
   return (
     <View style={{ gap: 12 }}>
-      <Rows label={label}>{rows.map(children)}</Rows>
+      <Rows label={label}>{rows.map((one, i) => children(one, `${id}${i}`))}</Rows>
       {rows.length < of.length ? (
         <Acts>
-          <Act small onPress={() => setShown(shown + MORE)}>
+          <Act small onPress={() => rest(`${id}${rows.length}`, () => setShown(shown + MORE))}>
             {pluralise(locale, benefitPageWords(locale).import.more, of.length - rows.length)}
           </Act>
         </Acts>
@@ -257,7 +260,7 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
         <Heading>{w.adds}</Heading>
         <View style={{ marginTop: 10 }}>
           <Some of={adds} label={w.adds}>
-            {(row) => <Row key={row.index} name={benefitName(row.title ?? row.benefitText)} note={<Facts of={whose(row)} />} end={<Words weight="600">{value(row, row.value!)}</Words>} />}
+            {(row, landing) => <Row key={row.index} landing={landing} name={benefitName(row.title ?? row.benefitText)} note={<Facts of={whose(row)} />} end={<Words weight="600">{value(row, row.value!)}</Words>} />}
           </Some>
         </View>
       </View>
@@ -268,7 +271,7 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
         <View style={{ marginTop: 10, gap: 14 }}>
           {out.length ? (
             <Some of={out} label={w.left}>
-              {(row) => <Row key={row.index} name={row.benefitText.trim() ? row.benefitText : '–'} note={<Lines of={[m.benefits.import.outcomes[row.outcome], refusedRow(at, row, w.row)]} />} />}
+              {(row, landing) => <Row key={row.index} landing={landing} name={row.benefitText.trim() ? row.benefitText : '–'} note={<Lines of={[m.benefits.import.outcomes[row.outcome], refusedRow(at, row, w.row)]} />} />}
             </Some>
           ) : null}
           {same ? <Words tone="mute">{pluralise(locale, w.same, same)}</Words> : null}
@@ -292,9 +295,10 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
             <View style={{ marginTop: phone ? 26 : 32, gap: 14, maxWidth: 760 }}>
               <Heading size="name">{pluralise(locale, w.changes, changes.length)}</Heading>
               <Some of={changes} label={pluralise(locale, w.changes, changes.length)}>
-                {(row) => (
+                {(row, landing) => (
                   <Row
                     key={row.index}
+                    landing={landing}
                     name={benefitName(row.title ?? row.benefitText)}
                     note={<Facts of={[...whose(row), row.replaces && interpolate(w.now, { value: value(row, row.replaces.value) })]} />}
                     end={<Words weight="600">{value(row, row.value!)}</Words>}

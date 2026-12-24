@@ -17,7 +17,7 @@ const UNITS =
 const WORD_END = '(?![A-Za-z\\u0621-\\u064A])';
 
 const DATE = new RegExp(`(\\d) (${MONTHS})${WORD_END}(?: (\\d{4}))?`, 'g');
-const MONTH_AND_YEAR = new RegExp(`(${MONTHS}) (\\d{4})(?!\\d)`, 'g');
+const MONTH_AND_YEAR = new RegExp(`(${MONTHS})[ ${NBSP}](\\d{4})(?!\\d)`, 'g');
 const AMOUNT = new RegExp(`(\\d) (${UNITS})${WORD_END}`, 'g');
 const REFERENCE = /(Clause|Annex|البند|الملحق|SAR|USD|AED) (?=[\dA-Z])/g;
 const PART_OF_ANNEX = /((?:Annex|الملحق)\u00A0[A-Z][,،]) (?=[\dA-Z]|البند)/g;
@@ -37,12 +37,14 @@ export const holdHyphens = (text: string): string =>
 /**
  * A line with what belongs together held together: a number and its unit, a day, its month and its year, a currency and
  * its amount, a clause and its number, two numbers that are one doubt, and a word with a hyphen in it. Every line a
- * person reads goes through it, so a date never ends one line and starts the next.
+ * person reads goes through it, so a date never ends one line and starts the next. `yearApart`: with very large letters on
+ * a phone "5 September 2027" is wider than the line, so there its year may start the next.
  */
-export function keepTogether(text: string): string {
+export function keepTogether(text: string, yearApart = false): string {
   return holdHyphens(text)
-    .replace(DATE, (_, day: string, month: string, year?: string) => `${day}${NBSP}${month}${year ? NBSP + year : ''}`)
-    .replace(MONTH_AND_YEAR, `$1${NBSP}$2`)
+    .replace(DATE, (_, day: string, month: string, year?: string) => `${day}${NBSP}${month}${year ? ` ${year}` : ''}`)
+    // Some dates come with their year held already.
+    .replace(MONTH_AND_YEAR, `$1${yearApart ? ' ' : NBSP}$2`)
     .replace(EITHER, `$1${NBSP}$2${NBSP}`)
     .replace(AMOUNT, (_, figure: string, unit: string) => `${figure}${NBSP}${unit.replaceAll(' ', NBSP)}`)
     .replace(REFERENCE, `$1${NBSP}`)
@@ -57,6 +59,8 @@ const wordsIn = (letters: string) => {
   return new RegExp(`${word}(?:[ \\u00A0]+(?:[\\d&–-]+[ \\u00A0]+)*${word})*`, 'g');
 };
 const OTHER: Record<Locale, RegExp> = { ar: wordsIn(LATIN), en: wordsIn(ARABIC) };
+/** What shows that a line is the reader's own though its words are not: a letter of their language, or a mark that stands between two things it names or before one. */
+const OWN: Record<Locale, RegExp> = { ar: new RegExp(`[${ARABIC}·•→←|،؛]|:\\s*$`), en: new RegExp(`[${LATIN}·•→←|,;]|:\\s*$`) };
 
 export interface ScriptRun {
   text: string;
@@ -69,10 +73,17 @@ export interface ScriptRun {
 /**
  * A line in the reader's language, taken apart where it changes to the other one: a client's English name in an Arabic
  * sentence. Each such part keeps its own letters and direction. A part isolated already (`isolate`, `isolateName`)
- * stands apart as it was given, without its marks, since how it is held apart is up to whoever draws it.
+ * stands apart as it was given, without its marks, since how it is held apart is up to whoever draws it. A line with
+ * nothing of the reader's language in it is one name, with the numbers and the stop it begins or ends with: "2027
+ * Holidays from 16 to 20 May" would come apart around its words and read "May 20 to 16 Holidays from 2027".
  */
 export function scriptRuns(locale: Locale, text: string): ScriptRun[] {
   const other: Locale = locale === 'ar' ? 'en' : 'ar';
+  if (text.search(OTHER[locale]) >= 0 && !text.includes(ISOLATE_START) && !OWN[locale].test(text)) {
+    // The room beside it is the line's.
+    const [before, name, after] = [text.match(/^\s*/)![0], text.trim(), text.match(/\s*$/)![0]];
+    return [...(before ? [{ text: before, script: locale, apart: false }] : []), { text: name, script: other, apart: true }, ...(after ? [{ text: after, script: locale, apart: false }] : [])];
+  }
   return splitIsolates(text).flatMap(({ text: part, isolated }): ScriptRun[] => {
     if (isolated) {
       const plain = part.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');

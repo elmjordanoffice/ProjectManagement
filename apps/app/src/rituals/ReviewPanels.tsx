@@ -88,7 +88,7 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
       open
       fills={phone}
       onClose={onClose}
-      title={w.fill(r.recordTitle, { name: w.own(view.productOwner?.name ?? '') })}
+      title={view.productOwner ? w.fill(r.recordTitle, { name: w.own(view.productOwner.name) }) : r.recordAlone}
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}

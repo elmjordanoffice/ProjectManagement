@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { addCalendarDays, comparedWords } from '@almodeer/domain';
+import { partsWords } from '@almodeer/i18n';
 import { corners, marks } from '@almodeer/tokens';
 import { DayRuler } from '../drawings/chain';
-import { Answers, edge, Field, Target, Unfolds, useLook, Words } from '../kit';
+import { Answers, edge, Field, Target, Unfolds, useFound, useLook, Words } from '../kit';
 import { pressedIn } from '../kit/parts/Buttons';
 import type { DayRulerProps } from '../drawings/chain/contract';
 import { FaceOf } from '../task/parts';
@@ -82,6 +83,7 @@ const plain = (words: string) => comparedWords(words).join(' ');
 /** One person, as a face with their name: those it is most likely to be, and everyone else by name. */
 export function ByWhom({ label, people, chosen, onChoose, nobody }: { label: string; people: readonly Seat[]; chosen: string | null; onChoose: (id: string | null) => void; /** It can be nobody's yet: pressed again, whoever is chosen goes. */ nobody?: boolean }) {
   const { w } = useTalk();
+  const { locale } = useLook();
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState('');
   const near = people.slice(0, FACES);
@@ -94,6 +96,7 @@ export function ByWhom({ label, people, chosen, onChoose, nobody }: { label: str
   };
   const asked = plain(query);
   const found = asked ? people.filter((p) => plain(`${p.name} ${p.note ?? ''}`).includes(asked)) : people;
+  useFound(asked, found.length);
   return (
     <View>
       <Over>{label}</Over>
@@ -110,6 +113,7 @@ export function ByWhom({ label, people, chosen, onChoose, nobody }: { label: str
             <Found key={p.id} seat={p} on={p.id === chosen} onPress={() => choose(p.id)} />
           ))}
         </View>
+        {found.length ? null : <Words tone="mute">{partsWords(locale).nothingFound(query.trim())}</Words>}
       </Unfolds>
     </View>
   );

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Face } from '../drawings/marks';
 import { heardAs } from '../kit/Heard';
-import { Done, Unfolds, useTell } from '../kit/parts';
+import { Act, Done, Unfolds, useTell } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Warning } from '../kit/parts/Warning';
 import { useLook } from '../kit/look';
@@ -112,7 +112,7 @@ const CLEAR = web({ scrollMarginTop: 14, scrollMarginBottom: 34 });
 
 /** What the last change made in this part did, or why it wasn't made. */
 export function Said({ at }: { at: string }) {
-  const { said, saidAt } = useTaskPage();
+  const { w, said, saidAt } = useTaskPage();
   const tell = useTell();
   const here = said && saidAt === at ? said : null;
   const node = useRef<ComponentRef<typeof View>>(null);
@@ -137,6 +137,13 @@ export function Said({ at }: { at: string }) {
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
         {here.words}
       </Words>
+      {here.undo ? (
+        <View style={{ marginVertical: -10 }}>
+          <Act small onPress={here.undo}>
+            {w.schedule.undo}
+          </Act>
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -18,6 +18,7 @@ import {
   interpolate,
   isolate,
   isolateName,
+  madeWords,
   ofHundred,
   paperWords,
   pluralise,
@@ -37,6 +38,7 @@ import { useLetter } from '../../matters/letter';
 import type { AskedQuestion } from '../../matters/questions';
 import { fieldRows } from '../../screens/reading/fields';
 import { PAGE_HREF } from '../../shell/nav';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { Stone } from '../../drawings/marks';
 import { Icon, initialsOf } from '../../ui';
@@ -236,10 +238,11 @@ function MoreWays({ of, asked, said }: { of: CardOf; asked: AskedQuestion; said:
   const w = contractPaperWords(locale).point;
   const trpc = useTRPC();
   const router = useRouter();
+  const atPress = useGoOn();
   const refresh = useRefreshContract();
   const [open, setOpen] = useState<'write' | 'aside' | null>(null);
   const finding = asked.of.findings[0];
-  const decide = useMutation(trpc.decisions.fromIssue.mutationOptions({ onSuccess: ({ id }) => router.push(`${PAGE_HREF.decisions}/${id}`) }));
+  const decide = useMutation(trpc.decisions.fromIssue.mutationOptions({ onMutate: atPress, onSuccess: ({ id }, _given, goOn) => goOn(() => router.push(`${PAGE_HREF.decisions}/${id}`), madeWords(locale).decision) }));
   const { answered } = of;
   const writes = asked.answers.length > 0 || asked.by === 'file';
   return (
@@ -408,6 +411,7 @@ function FactsPart({ of, alone }: { of: CardOf; alone: boolean }) {
   const { beside, data, facts, passage, readOnly } = of;
   const w = contractPaperWords(locale).fact;
   const { today } = data.dates;
+  const tell = useTell();
   const all = beside.facts;
   const toCheck = all.filter((f) => isOpen(f.fact)).map((f) => f.fact);
   const [picked, setPicked] = useState<string | null>(null);
@@ -422,7 +426,9 @@ function FactsPart({ of, alone }: { of: CardOf; alone: boolean }) {
   );
   const keep = async (these: readonly Fact[]) => {
     const left = toCheck.length - these.length;
-    if ((await facts.say(these, { action: 'confirm' })) && !left) of.onChecked();
+    if (!(await facts.say(these, { action: 'confirm' }))) return;
+    if (left) tell(contractPaperWords(locale).told.confirmed);
+    else of.onChecked();
   };
   return (
     <View style={{ gap: 8, ...(alone ? null : { borderTopWidth: 1, borderColor: c.hair, paddingTop: 12 }) }}>

@@ -15,7 +15,6 @@ import {
   approachPassages,
   BUILT_IN_TEMPLATES,
   TEMPLATE_SETTINGS,
-  type BuiltInTemplate,
   type DeliveryApproach,
   type DocumentKind,
   type PartyKind,
@@ -27,6 +26,7 @@ import { z } from 'zod';
 import { requireProjectManager } from '../access';
 import { clockIn, dayOrNone } from '../plan/clock';
 import type { ApproachProposal } from '../approach/suggest';
+import { deputyAtWork } from '../living/actions';
 import { convert, conversionsOf, workOut } from '../approach/convert';
 import { orgProcedure, router } from '../trpc';
 
@@ -80,11 +80,11 @@ async function workExists(tx: Tx, projectId: string): Promise<boolean> {
 }
 
 /**
- * Deputy's latest suggestion for the project and its state, for the managers, who read every job:
+ * Deputy's latest suggestion for the project and its state, for either manager:
  * waiting, nothing kept, or kept with its sentences and the passages they quote.
  */
 async function suggestionFor(tx: Tx, projectId: string) {
-  const pending = (await tx.execute(sql`select 1 from job where kind = 'suggest_approach' and subject_id = ${projectId} and status in ('queued', 'running')`)).rows.length > 0;
+  const pending = await deputyAtWork(tx, 'suggest_approach', projectId);
   const action = (
     await tx.execute<{ id: string; status: 'succeeded' | 'failed'; error: string | null; kept: number; dropped: number; model: string | null; proposal: ApproachProposal | null; event: string | null }>(
       sql`select a.id, a.status, a.error, a.kept, a.dropped, a.model, a.proposal,

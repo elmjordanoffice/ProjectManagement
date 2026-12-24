@@ -52,7 +52,7 @@ function useCell(section: string) {
 }
 
 export function EntriesPart({ section, value, columns: all, names }: TableOf) {
-  const { c, letters, scale } = useLook();
+  const { c, letters, locale, scale } = useLook();
   const { desk, spot } = useOnSheet();
   const margin = useMargin();
   const cell = useCell(section);
@@ -93,7 +93,7 @@ export function EntriesPart({ section, value, columns: all, names }: TableOf) {
                       <Words key={x.key} as="note" tone="mute">
                         {`${names[x.key] ?? x.key} `}
                         <Words tone={tone} weight={x.type === 'level' && tone === 'ink' ? '600' : '500'}>
-                          {under && tone === 'lateInk' ? `${words}, ${under}` : words}
+                          {under && tone === 'lateInk' ? `${words}${locale === 'ar' ? '، ' : ', '}${under}` : words}
                         </Words>
                         {under && tone !== 'lateInk' ? ` (${under})` : ''}
                       </Words>

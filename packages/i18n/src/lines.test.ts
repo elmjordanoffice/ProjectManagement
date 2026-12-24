@@ -46,6 +46,12 @@ describe('what never parts at the end of a line', () => {
     expect(keepTogether(keepTogether('go-live, day-to-day'))).toBe('go-\u2060live, day-\u2060to-\u2060day');
   });
 
+  it('lets a year go to the next line where the letters are very large, and never a day from its month', () => {
+    expect(keepTogether('Finished on 5 September 2027, five days late', true)).toBe('Finished on 5\u00A0September 2027, five days late');
+    expect(keepTogether('ديسمبر 2026', true)).toBe('ديسمبر 2026');
+    expect(keepTogether('31\u00A0December\u00A02026', true)).toBe('31\u00A0December 2026');
+  });
+
   it('puts nothing into an address or a file’s name, which are copied as they stand', () => {
     for (const written of ['https://almodeer.example/r/ab-cd', 'salma@qamar-health.example', 'qamar-health.example', 'plan-v2.pdf', '/p/ab-cd']) expect(keepTogether(`See ${written}`)).toBe(`See ${written}`);
   });
@@ -65,6 +71,21 @@ describe('the parts of a line in the other language', () => {
     expect(show(scriptRuns('ar', 'مهمة Phase 2 design متأخرة'))).toBe('مهمة [en Phase 2 design] متأخرة');
     expect(show(scriptRuns('ar', 'البند B.2، والملحق B'))).toBe('البند [en B.2]، والملحق [en B]');
     expect(show(scriptRuns('ar', 'من Omar.'))).toBe('من [en Omar].');
+  });
+
+  it('are the whole line where it is a name alone, with the numbers and the stop it begins or ends with', () => {
+    for (const name of ['2027 Holidays from 16 to 20 May', 'Please train 60 of our staff.', 'Release 2', '3 (three) booths', 'Is it 45 days?', 'Booking flow…']) expect(show(scriptRuns('ar', name))).toBe(`[en ${name}]`);
+    expect(show(scriptRuns('en', '3 أكشاك في 2027'))).toBe('[ar 3 أكشاك في 2027]');
+    expect(show(scriptRuns('ar', ' Release 2 '))).toBe(' [en Release 2] ');
+  });
+
+  it('leave what is the reader’s own line though its words are not: two names, a name and what follows it, a name before what it says', () => {
+    expect(show(scriptRuns('ar', 'Omar · 3'))).toBe('[en Omar] · 3');
+    expect(show(scriptRuns('ar', 'Omar، Layla'))).toBe('[en Omar]، [en Layla]');
+    expect(show(scriptRuns('ar', '2027-03-10 → Go-live'))).toBe('2027-03-10 → [en Go-live]');
+    expect(show(scriptRuns('ar', 'Word:'))).toBe('[en Word]:');
+    expect(show(scriptRuns('en', 'عمر, ليلى'))).toBe('[ar عمر], [ar ليلى]');
+    expect(scriptRuns('ar', '15/9/2027')).toEqual([{ text: '15/9/2027', script: 'ar', apart: false }]);
   });
 
   it('keep what was already set apart, whole and without its marks', () => {

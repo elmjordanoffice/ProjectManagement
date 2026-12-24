@@ -111,7 +111,7 @@ export const customReportsEn = {
   },
   attention: { yes: 'Needs attention', no: 'Doesn’t need attention' },
   partyKinds: { ours: 'Our organisation', client: 'Client', vendor: 'Vendor' },
-  documentKinds: { payment_request: 'Payment request', change_request: 'Change request' },
+  documentKinds: { payment_request: 'Payment request', change_request: 'Change request', word_request: 'Request for word', closure_pack: 'Closure pack' },
   /** An item with no value for a grouping. */
   none: { party: 'No owner', phase: 'No phase', other: 'Not set' },
   week: 'Week of {date}',
@@ -138,12 +138,15 @@ export const customReportsEn = {
     reports: 'Reports',
     other: 'Other documents',
     sent: '{kind} · sent on {date}',
+    /** A report, whose state every page names by the verb of its own button. */
+    given: '{kind} · given on {date}',
     opened: '{kind} · first opened by link on {date}',
     to: 'To {names}',
     toParty: 'To {party}',
     recipient: '{name} ({party})',
     by: 'Marked as sent by {name}',
-    byLink: 'Opened by its link, not marked as sent',
+    givenBy: 'Marked as given by {name}',
+    byLink: 'Opened by its link, not marked as given',
   },
   save: {
     button: 'Keep this report',

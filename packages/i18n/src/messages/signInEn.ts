@@ -3,6 +3,8 @@ export const signInEn = {
   title: 'Sign in to Almodeer',
   work: 'Sign in with your work account',
   invited: 'You’ve been invited. Sign in with the address the invitation was sent to.',
+  /** They didn't sign out, and there is a page to go on to. */
+  ended: 'Your session ended. Sign in to carry on from the same page.',
   /** No work account can be used: the people of the demo organisation are the only way in, or there is none at all. */
   noWay: {
     demo: 'Signing in with a work account isn’t set up on this server yet. Choose who to sign in as.',

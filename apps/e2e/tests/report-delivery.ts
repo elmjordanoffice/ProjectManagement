@@ -105,7 +105,7 @@ export async function approveOnPage(page: Page, id: string): Promise<void> {
 export async function approveHere(page: Page): Promise<void> {
   const approve = page.getByRole('button', { name: 'Approve the report', exact: true });
   await expect(approve.or(page.getByRole('button', { name: /^Settle \d+ parts?$/ }))).toBeVisible();
-  for (const settle of ['Keep the words', 'Send it anyway']) {
+  for (const settle of ['Keep the words', 'Give it anyway']) {
     const button = page.getByRole('button', { name: settle, exact: true });
     while ((await button.count()) > 0) await button.first().click();
   }
@@ -129,12 +129,12 @@ export async function copyLink(page: Page, words: string): Promise<string> {
 }
 
 /**
- * The project manager marks an approved report sent from its page, today: to the people ticked, and read
+ * The project manager marks an approved report given from its page, today: to the people ticked, and read
  * in the app by the roles ticked ("The sponsor"). The page must be on the report.
  */
 export async function markSentOnPage(page: Page, recipients: { name: string; party: string }[], readers: string[] = []): Promise<void> {
   await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
-  const panel = page.getByRole('dialog', { name: 'How it was sent' });
+  const panel = page.getByRole('dialog', { name: 'How it was given' });
   const people = panel.getByRole('group', { name: 'Who it went to' });
   for (const r of recipients) {
     const tick = people.getByRole('checkbox', { name: new RegExp(`^${r.name}`) }).filter({ hasText: r.party });
@@ -145,7 +145,7 @@ export async function markSentOnPage(page: Page, recipients: { name: string; par
   for (const role of readers) await roles.getByRole('checkbox', { name: new RegExp(`^${role}`) }).click();
   await panel.getByRole('button', { name: 'Keep these', exact: true }).click();
   await expect(panel).toBeHidden();
-  await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark as given today', exact: true }).click();
   await expect(page.getByRole('heading', { name: / has it$/ })).toBeVisible();
 }
 

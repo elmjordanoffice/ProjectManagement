@@ -16,6 +16,9 @@ type Node = TargetNode | TextNode | ComponentRef<typeof View> | ComponentRef<typ
 
 /** What can be landed on, by its key, the latest last. */
 const places = new Map<string, Node[]>();
+/** Those that are landed on at the first thing in them that can be pressed or typed in. */
+const holders = new WeakSet<object>();
+const REACHED = 'a[href], button, input, textarea, select, [tabindex="0"]';
 /** Where the keyboard is on its way to, and the headings it falls back to, the nearest first. */
 let wanted: { key: string | undefined; headings: HTMLElement[]; asked: boolean } | null = null;
 let falling: ReturnType<typeof setTimeout> | undefined;
@@ -48,9 +51,12 @@ function lost(): boolean {
  * `coming` is for what is on its way into sight by itself.
  */
 export function putOn(node: Node | HTMLElement, coming = false): void {
-  const at = element(node);
+  const whole = element(node);
+  const at = whole && holders.has(whole) ? (whole.querySelector<HTMLElement>(REACHED) ?? whole) : whole;
   if (!at) {
-    AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
+    // On a device a field is written in as soon as it is gone to, and anything else is only read out.
+    if ('isFocused' in node) node.focus();
+    else AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
     return;
   }
   if (!at.hasAttribute('tabindex') && !at.matches('a[href], button, input, textarea, select')) {
@@ -115,12 +121,14 @@ export function giveBack(from: HTMLElement | null, headings: HTMLElement[]): voi
 /**
  * Makes something a place the keyboard can land on. When it goes while the keyboard is on it, whatever comes with its
  * key takes the keyboard over. `leaves` is a control that only hands its place on: "Undo" gives it back to the button.
+ * `inside`: the keyboard goes to the first thing in it that can be pressed, where there is one.
  */
-export function usePlace<N extends Node>(key: string | undefined, { leaves = false }: { leaves?: boolean } = {}): RefObject<N | null> {
+export function usePlace<N extends Node>(key: string | undefined, { leaves = false, inside = false }: { leaves?: boolean; inside?: boolean } = {}): RefObject<N | null> {
   const ref = useRef<N>(null);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
+    if (inside) holders.add(node);
     if (key !== undefined) {
       keys.set(node, key);
       if (!leaves) {
@@ -141,6 +149,6 @@ export function usePlace<N extends Node>(key: string | undefined, { leaves = fal
         setTimeout(arrive, 0);
       }
     };
-  }, [key, leaves]);
+  }, [key, leaves, inside]);
   return ref;
 }

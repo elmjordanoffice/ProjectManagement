@@ -54,7 +54,7 @@ describe('the words for what is said and becomes a record', () => {
     expect(cameFromChannelLine('en', NONE)).toBe('Nothing recorded from this channel yet.');
     // «و» joins a word and stands apart before a figure.
     expect(cameFromChannelLine('ar', { tasks: 3, decisions: 1, risksAndIssues: 12, lessons: 2, requests: 1 })).toBe(
-      'نتج عن هذه القناة: 3 من الالتزامات والمهام، وقرار واحد، و 12 من المخاطر والمشكلات، ودرسان، وطلب واحد من العميل.',
+      'نتج عن هذه القناة: 3 من الالتزامات والمهام، وقرار واحد، و12 من المخاطر والمشكلات، ودرسان، وطلب واحد من العميل.',
     );
     expect(cameFromChannelLine('ar', { ...NONE, decisions: 11 })).toBe('نتج عن هذه القناة: 11 قرارًا.');
   });

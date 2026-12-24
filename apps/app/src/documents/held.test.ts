@@ -56,7 +56,16 @@ describe('the shelves', () => {
     expect(shelvesOf(files, 'kind', true).map((s) => s.id)).toEqual(['agreed', 'out', 'plans']);
   });
   it('say of every stage what it holds, nothing included', () => expect(shelvesOf(files, 'stage').map((s) => s.files.length)).toEqual([1, 0, 4, 0]));
-  it('know what was approved and hasn’t gone', () => expect(files.filter((f) => f.toSend).map((f) => f.id)).toEqual(['waits']));
+  it('know what was approved and hasn’t gone', () => expect(files.filter((f) => f.toGo).map((f) => f.id)).toEqual(['waits']));
+  it('call a report and a pack given, as their buttons do, and a letter or a request sent', () => {
+    const sent = (['report', 'closure_pack', 'payment_request', 'word_request', 'change_request'] as const).map((subKind) => held({ id: subKind, type: 'outgoing', subKind, label: '1', lifecycle: 'sent' }));
+    expect(sent.map((f) => f.state)).toEqual(['given', 'given', 'sent', 'sent', 'sent']);
+    expect(waysToNarrow(sent).states).toEqual(['sent', 'given']);
+    expect(narrowed(sent, { ...WHOLE, state: 'given' }).map((f) => f.id)).toEqual(['report', 'closure_pack']);
+    expect(held({ type: 'outgoing', subKind: 'report', lifecycle: 'approved' }).toGo).toBe('toGive');
+    expect(held({ type: 'outgoing', subKind: 'payment_request', lifecycle: 'approved' }).toGo).toBe('toSend');
+    expect(held({ type: 'file', subKind: 'correspondence', lifecycle: 'approved' }).toGo).toBeNull();
+  });
   it('narrow by a tag however it was written, a state or a person', () => {
     expect(narrowed(files, { ...WHOLE, tag: 'الموافقات' }).map((f) => f.id)).toEqual(['new']);
     expect(narrowed(files, { ...WHOLE, state: 'approved' }).map((f) => f.id)).toEqual(['waits']);

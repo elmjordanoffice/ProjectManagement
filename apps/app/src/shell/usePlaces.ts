@@ -169,7 +169,7 @@ export function useHereRef<T>(key: string, first: T): { current: T } {
 }
 
 /** Notes the open page as the last of its space, and says where another space was left, for its tab. */
-export function useSpaces(space: string | null): (id: string) => { href: string; onPress: () => void } | null {
+export function useSpaces(space: string | null): (id: string) => { href: string; before: () => void } | null {
   const pathname = usePathname();
   useEffect(() => {
     if (!space) return;
@@ -178,6 +178,6 @@ export function useSpaces(space: string | null): (id: string) => { href: string;
   }, [space, pathname]);
   return useCallback((id) => {
     const href = places.lastIn(id);
-    return href === null ? null : { href, onPress: () => places.goTo(id) };
+    return href === null ? null : { href, before: () => places.goTo(id) };
   }, []);
 }

@@ -33,6 +33,9 @@ export const reportingEn = {
     likely_too_slow: 'At the pace so far the work would take more than five times as long as planned, so the likely finish has been after the contract date, {contract}, since {date}.',
     contract_date_missed: '{task} was due on {due} and is not done.',
     contract_date_missed_owed: '{task} was due on {due} and is not done or accepted.',
+    /** Where its date and the clause stand elsewhere on the same page. */
+    past: '{task} is past its date in the contract and is not done.',
+    past_owed: '{task} is past its date in the contract and is not done or accepted.',
     /** After a missed date the contract gives two of, while neither is settled. */
     two_dates: 'The contract gives two dates for it, and the earlier counts until one is kept.',
     duty_missed: '{duty} was due on {due} and is not marked done.',
@@ -152,7 +155,7 @@ export const reportingEn = {
       likelyBody:
         'Since the baseline was saved on {baselineDate}, the work free to go ahead got {done} done, of the {planned} the baseline planned by today: a pace of {pace}. At that pace, the {remaining} working days left take {needed}.',
       closing:
-        'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, because the first date already counts its delay.',
+        'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, and work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.',
       basis: 'Worked out from the baseline saved on {baselineDate}, the Schedule as it is today, the progress recorded on each task, and the project calendar: {week}, {holidays}.',
       noHolidays: 'with no holidays entered',
       holidays: plural({ one: 'with 1 holiday entered', other: 'with {count} holidays entered' }),
@@ -183,7 +186,6 @@ export const reportingEn = {
   },
   /** The project's confidence trend on Run → Commitments, for the managers only (section 5.5). */
   trend: {
-    title: 'Commitments their owners say are at risk or will miss, week by week',
     tooFew: 'Not enough check-ins yet to show a trend: {checkins} over {weeks}.',
     checkins: plural({ one: '1 check-in', other: '{count} check-ins' }),
     weeks: plural({ one: '1 week', other: '{count} weeks' }),

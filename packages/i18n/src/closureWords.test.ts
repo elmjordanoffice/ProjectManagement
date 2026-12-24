@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setApart } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemName, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemLine, packItemName, packItemShownKind, packItemShownName, packItemState, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
 import { isolate, textDirection } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -13,7 +13,7 @@ describe('the closure pack’s words', () => {
   it('counts items, flags and milestones with every Arabic plural form, nought in a phrase of its own', () => {
     expect([0, 1, 2, 3, 12, 100].map((n) => closurePhrase('en', 'items', n))).toEqual(['no items', '1 item', '2 items', '3 items', '12 items', '100 items']);
     expect([0, 1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'items', n))).toEqual(['لا عناصر', 'عنصر واحد', 'عنصران', '3 عناصر', '12 عنصرًا', '100 عنصر']);
-    expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'flags', n))).toEqual(['تنبيه واحد', 'تنبيهان', '3 تنبيهات', '12 تنبيهًا', '100 تنبيه']);
+    expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'flags', n))).toEqual(['تنبيه واحد', 'تنبيهين', '3 تنبيهات', '12 تنبيهًا', '100 تنبيه']);
     expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'milestones', n))).toEqual(['مَعلَم واحد', 'مَعلَمان', '3 معالم', '12 مَعلَمًا', '100 مَعلَم']);
   });
 
@@ -32,11 +32,11 @@ describe('the closure pack’s words', () => {
     expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومَعلَم واحد إلى ${setApart(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
     expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومَعلَم واحد إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
     // «و» stands apart before a count in digits, as joinList writes it (screen review item 3).
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و 6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
   });
 
   it('answers each later state, naming a person after a dot or a colon', () => {
-    expect(packSentence('en', { state: 'sent', party: Q, sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Sent to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
+    expect(packSentence('en', { state: 'sent', party: Q, sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Given to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
     expect(packSentence('en', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe('Accepted in Almodeer on 15 March 2027 · Salma Rahman.');
     expect(packSentence('ar', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe(`قُبلت في التطبيق في 15 مارس 2027 · ${setApart('Salma Rahman')}.`);
     // A long reason is set in «…», its own full stop kept with it.
@@ -49,7 +49,7 @@ describe('the closure pack’s words', () => {
     expect(packSentence('en', { state: 'returned', on: '2027-03-15', party: Q, reason: 'The user guide has no Arabic edition.' })).toBe(
       'Returned on 15 March 2027 · Qamar Health Cluster: The user guide has no Arabic edition.',
     );
-    expect(packSentence('en', { state: 'approved', approvedOn: '2027-03-10' })).toBe('Approved on 10 March 2027; export it or make a link, send it, then mark it sent.');
+    expect(packSentence('en', { state: 'approved', approvedOn: '2027-03-10' })).toBe('Approved on 10 March 2027; export it or make a link, give it to them, then mark it as given.');
   });
 
   it('says a milestone is done with no day when none is recorded, never the day it was planned for', () => {
@@ -71,7 +71,7 @@ describe('the closure pack’s words', () => {
 
   it('says the archive check’s line, the changed item, the link’s history, handover met and the pack’s title', () => {
     expect(packAwaitingLine('en', { number: 1, party: Q, sentOn: '2027-03-10' })).toBe(
-      'Closure pack 1 to Qamar Health Cluster was sent on 10 March 2027 and has no answer yet. Once the project is archived, recording one needs it restored.',
+      'Closure pack 1 was given to Qamar Health Cluster on 10 March 2027 and has no answer yet. Once the project is archived, recording one needs it restored.',
     );
     expect(itemChangedLine('en', 'The results screen at the first clinic on go-live day.')).toBe(
       'An item changed since the pack was approved: The results screen at the first clinic on go-live day. Prepare it again.',
@@ -87,9 +87,9 @@ describe('the closure pack’s words', () => {
   });
 
   it('answers the packs list: each pack with where it stands (screen review item 21)', () => {
-    expect(packsSummary('en', [{ state: 'sent', party: Q }])).toBe('1 closure pack: sent to Qamar Health Cluster, no answer yet.');
+    expect(packsSummary('en', [{ state: 'sent', party: Q }])).toBe('1 closure pack: given to Qamar Health Cluster, no answer yet.');
     expect(packsSummary('en', [{ state: 'returned', party: Q }, { state: 'accepted', party: Q }])).toBe('2 closure packs: returned by Qamar Health Cluster; accepted by Qamar Health Cluster.');
-    expect(packsSummary('ar', [{ state: 'sent', party: Q }])).toBe(`حزمة إغلاق واحدة: أُرسلت إلى ${setApart(Q)}، ولا رد بعد.`);
+    expect(packsSummary('ar', [{ state: 'sent', party: Q }])).toBe(`حزمة إغلاق واحدة: سُلِّمت إلى ${setApart(Q)}، ولا رد بعد.`);
     // Anyone but the managers reads the packs shared with them alone, so an empty list says nothing of the project's.
     expect(packsSummary('en', [], true)).toBe('No closure pack has been shared with you yet.');
     expect(packsSummary('ar', [], true)).toBe('لم تُشارَك معك أي حزمة إغلاق بعد.');
@@ -102,6 +102,18 @@ describe('the closure pack’s words', () => {
     expect(packItemShownKind('en', report)).toBe('Report');
     expect(packItemShownKind('en', { type: 'outgoing', kind: 'payment_request' })).toBe('Payment request');
     expect(packItemShownName('en', { type: 'outgoing', title: '30% on signing', kind: 'payment_request', label: '1' })).toBe('Payment request 1: 30% on signing');
+  });
+
+  it('names a report’s state by the verb of its own button, and a request’s by its own', () => {
+    const sent = { type: 'outgoing' as const, lifecycle: 'sent' };
+    expect((['en', 'ar'] as const).map((l) => [packItemState(l, { ...sent, kind: 'report' }), packItemState(l, { ...sent, kind: 'payment_request' })])).toEqual([
+      ['Given', 'Sent'],
+      ['مسلَّم', 'مرسَل'],
+    ]);
+    const report = { ...sent, kind: 'report', title: 'Monthly report', description: null, label: null, version: null, versions: null, datedOn: '2027-03-10' };
+    expect(packItemLine('en', report, true)).toBe('Monthly report (report), given on 10 March 2027.');
+    // The line Deputy reads stays as its recorded evaluation read it.
+    expect(packItemLine('en', report)).toBe('Report: Monthly report (document sent), sent on 10 March 2027.');
   });
 });
 

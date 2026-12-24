@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { benefitAmount, benefitCame, benefitPageWords, benefitWhen, interpolate, isolate, isolateName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
-import { Act, Acts, Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
+import { Act, Acts, Lines, Row, Rows, Second, Tile, TileActs, useRest, Words } from '../kit';
 import { composeStory, timelineOf, type Happened } from './compose';
 import type { BenefitSeen } from './contract';
 
@@ -13,6 +13,7 @@ export function Came({ seen: { today, benefit, history }, at, onCorrect }: { see
   const { locale } = at;
   const { history: w, page } = benefitPageWords(locale);
   const [all, setAll] = useState(false);
+  const rest = useRest();
   const story = composeStory(history);
   const shown = all || story.length <= SHOWN + 1 ? story : story.slice(0, SHOWN);
   // A value that has a bar of its own needs no second figure here.
@@ -35,6 +36,7 @@ export function Came({ seen: { today, benefit, history }, at, onCorrect }: { see
               return (
                 <Row
                   key={id}
+                  landing={`came:${id}`}
                   plain
                   name={<>{kind === 'starting' ? interpolate(w.before, { period }) : period}</>}
                   note={<Lines of={happened.flatMap((one) => [[said(one), one.by && isolateName(locale, one.by)].filter(Boolean).join(' · '), 'note' in one && one.note ? isolate(one.note) : null])} />}
@@ -48,7 +50,7 @@ export function Came({ seen: { today, benefit, history }, at, onCorrect }: { see
         )}
         {shown.length < story.length ? (
           <Acts>
-            <Act small onPress={() => setAll(true)}>
+            <Act small onPress={() => rest(`came:${story[shown.length]!.id}`, () => setAll(true))}>
               {pluralise(locale, w.more, story.length - shown.length)}
             </Act>
           </Acts>

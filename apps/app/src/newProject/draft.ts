@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { PickedFile } from '../lib/files';
+import { onLeft } from '../lib/query';
 import type { readContract, Unreadable } from './data';
 import { emptyForm, fillFromContract, type ContractClause, type FileRow, type NewProjectForm } from './form';
 
@@ -20,9 +21,11 @@ export interface Draft {
   ways: ContractClause[];
   /** Why a file can't be read, by its key. */
   refused: Readonly<Record<string, Unreadable>>;
+  /** Codes the server refused: those of projects this person can't see are only known then. */
+  taken: readonly string[];
 }
 
-export const emptyDraft = (ourParty: string): Draft => ({ form: emptyForm(ourParty), step: 'contract', reading: null, ways: [], refused: {} });
+export const emptyDraft = (ourParty: string): Draft => ({ form: emptyForm(ourParty), step: 'contract', reading: null, ways: [], refused: {}, taken: [] });
 
 const drafts = new Map<string, Draft>();
 const heard = new Set<() => void>();
@@ -42,6 +45,8 @@ export function keepDraft(key: string, draft: Draft | null): void {
   }
   for (const changed of heard) changed();
 }
+
+onLeft(() => [...drafts.keys()].forEach((key) => keepDraft(key, null)));
 
 /** One person's draft in one organisation. */
 export const draftKey = (orgId: string, userId: string) => `${orgId} ${userId}`;

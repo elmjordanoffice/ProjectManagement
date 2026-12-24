@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
 import { clausePlace, formatNumber, interpolate, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Choices, Field, Go, Loading, NotLoaded, NotSaved, Panel, Quote, Row, Rows, useLook, Words } from '../kit';
+import { Act, Acts, Choices, Field, Go, Loading, NotLoaded, NotSaved, Panel, Quote, Row, Rows, useFound, useLook, Words } from '../kit';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import type { Proposal } from '../living/data';
 import { passagesFor, retryFailed, sentencesOf } from '../living/rules';
@@ -135,6 +135,7 @@ function Passages({ onPick }: { onPick: (p: Picked) => void }) {
     [docs],
   );
   const { shown, matched } = passagesFor(all, filter);
+  useFound(filter.trim(), matched);
   if (documents.isPending || docs.some((q) => q.isPending)) return <Loading blocks={[{ kind: 'rows', count: 6 }]} />;
   const failed = documents.error ?? docs.find((q) => q.error)?.error;
   if (failed) return <NotLoaded error={failed} onRetry={() => retryFailed([documents, ...docs])} />;

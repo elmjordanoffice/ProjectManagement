@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
 import { useStacked } from '../kit/parts/Rows';
 import { Clause } from '../registers/clauses';
+import { lostOf } from '../ui/untilHere';
 import { settingsOf } from './compose';
 import type { BenefitSeen } from './contract';
 
@@ -60,7 +61,7 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
 }
 
 /** The benefit in the words somebody wrote or the contract holds, with the clause that says so. */
-export function Written({ seen: { benefit, entry, written, manages }, at, children }: { seen: BenefitSeen; at: SlipReader; /** What its words still lack. */ children: ReactNode }) {
+export function Written({ seen: { benefit, entry, entryLost, written, manages }, at, children }: { seen: BenefitSeen; at: SlipReader; /** What its words still lack. */ children: ReactNode }) {
   const { locale } = at;
   const { written: w, form } = benefitPageWords(locale);
   const { words, targetDate, sharing, refs } = benefit;
@@ -69,10 +70,12 @@ export function Written({ seen: { benefit, entry, written, manages }, at, childr
     { name: w.starting, words: words.startingValue },
     { name: w.by, words: targetDate && slipDay(at, targetDate) },
   ].filter((one) => one.words);
-  if (!said.length && !entry?.description && !manages) return null;
+  const lost = entryLost ? lostOf(entryLost) : null;
+  if (!said.length && !entry?.description && !manages && !lost) return null;
   return (
     <Tile name={w.title}>
       <View style={{ marginTop: 6, gap: 14 }}>
+        {lost}
         {entry?.description ? <Words record="whole">{entry.description}</Words> : null}
         {said.map((one) => (
           <View key={one.name}>

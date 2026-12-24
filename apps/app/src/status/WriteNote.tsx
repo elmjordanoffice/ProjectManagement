@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
-import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, Words } from '../kit';
+import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, useTell, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { lostOf } from '../ui/untilHere';
 import { useRefreshStatus, useStatusNotes } from './data';
@@ -47,12 +47,14 @@ function Write({ projectId }: { projectId: string }) {
   const w = m.sponsor.note;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
+  const tell = useTell();
   const [body, setBody] = useState('');
   const write = useMutation({
     mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }),
     meta: { saysWhy: true },
     onSuccess: () => {
       setBody('');
+      tell(w.added);
       return refresh();
     },
   });

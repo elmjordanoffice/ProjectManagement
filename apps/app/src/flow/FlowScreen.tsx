@@ -7,7 +7,7 @@
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { AgileNav, FlowView as FlowViewKey } from '@almodeer/domain';
-import { flowRetrospectiveDueText, flowRetrospectiveName } from '@almodeer/i18n';
+import { flowRetrospectiveDueText, flowRetrospectiveName, formatNumber } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Filter, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Nothing, Panel, Row, Rows, Tool } from '../kit/parts';
@@ -26,6 +26,7 @@ import { AddItemPanel } from '../sprints/Panels';
 import { WorkPanels } from '../sprints/SprintScreen';
 import { StandupView } from '../sprints/StandupView';
 import { useSave, useWork, type Work } from '../sprints/useWork';
+import { useGoOn } from '../state/goOn';
 import { ClockCounterClockwiseIcon, DotsThreeIcon, KanbanIcon, PlusIcon } from '../ui/icons';
 import { useFlowBoard, useFlowCharts, useFlowRetrospectives, useRefreshFlow, type FlowBoardPage } from './data';
 import { FlowView } from './FlowViews';
@@ -110,6 +111,7 @@ function Retrospectives({ page }: { page: Work }) {
   const { w, close, projectId } = page;
   const { locale, m } = useLook();
   const router = useRouter();
+  const atPress = useGoOn();
   const client = useTRPCClient();
   const refresh = useRefreshFlow();
   const save = useSave();
@@ -117,9 +119,10 @@ function Retrospectives({ page }: { page: Work }) {
   const data = list.data;
   const start = () =>
     save.run(async () => {
+      const goOn = atPress();
       const { number } = await client.flow.startRetrospective.mutate({ projectId });
       await refresh();
-      router.push(`/run/flow/retrospective/${number}` as Href);
+      goOn(() => router.push(`/run/flow/retrospective/${number}` as Href), w.fill(m.flow.retrospective.started, { number: formatNumber(locale, number) }));
     });
   return (
     <Panel

@@ -38,7 +38,7 @@ function PassageCard({ quote, source, onLeave, onClose }: CardOf & { quote: Open
   const document = useQuery(trpc.projects.document.queryOptions({ documentId: quote.documentId }));
   const passage = document.data?.passages.find((p) => p.id === quote.passageId);
   const title = isolate(quote.documentTitle);
-  const ways: Way[] = [{ words: m.day.source.read, href: `/plan/documents/${quote.documentId}?${new URLSearchParams({ passage: quote.passageId, quote: quote.quote })}`, onPress: onLeave }];
+  const ways: Way[] = [{ words: m.day.source.read, href: `/plan/documents/${quote.documentId}?${new URLSearchParams({ passage: quote.passageId, quote: quote.quote })}`, before: onLeave }];
   return (
     <SourceCard
       source={source}
@@ -61,7 +61,7 @@ function EntryCard({ entry, today, source, onLeave, onClose }: CardOf & { entry:
       place={isolate(entry.title)}
       quote={null}
       note={entry.dueOn ? say.fill(say.source.needed, { date: say.date(entry.dueOn) }) : null}
-      ways={[{ words: m.day.matter.openEntry[entry.kind], href: registerHref(ENTRY_PLACE[entry.kind], entry.id), onPress: onLeave }]}
+      ways={[{ words: m.day.matter.openEntry[entry.kind], href: registerHref(ENTRY_PLACE[entry.kind], entry.id), before: onLeave }]}
       onClose={onClose}
     />
   );

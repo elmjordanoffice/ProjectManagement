@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { PACK_LINK_DAYS } from '@almodeer/domain';
-import { closurePaperWords, interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
+import { closurePaperWords, inMarks, interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
 import { Block, Note, opened, People, ShownLink } from '../../links/giving';
 import { HowPanel, type HowSent } from '../../links/HowPanel';
@@ -54,9 +54,17 @@ export function Given(props: GivenProps) {
         <Note>{interpolate(w.cancelled.body, { party })}</Note>
       </Block>
     );
+  // "Reopen" is in the page's menu.
+  const menu = steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null;
   if (pack.state === 'approved') {
     // Something in it changed since: whoever leads it reopens it. Anyone else isn't told more than they can do something about.
-    if (!props.leads || pack.actions.export) return <ToGive {...props} />;
+    if (!props.leads || pack.actions.export)
+      return (
+        <>
+          {menu}
+          <ToGive {...props} />
+        </>
+      );
     return (
       <Block first title={w.give.stale.title}>
         <Note>{pack.actions.reopen ? w.give.stale.body : w.give.stale.other}</Note>
@@ -65,13 +73,18 @@ export function Given(props: GivenProps) {
             <Go waiting={steps.reopen.isPending} onPress={() => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? w.told.reopened : w.told.reopenedAsItWas) })}>
               {w.give.stale.go}
             </Go>
-            {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null}
+            {menu}
           </View>
         ) : null}
       </Block>
     );
   }
-  return pack.answer ? <Came {...props} /> : <Has {...props} />;
+  return (
+    <>
+      {menu}
+      {pack.answer ? <Came {...props} /> : <Has {...props} />}
+    </>
+  );
 }
 
 /** Its link and its file, to take along. The first of them is orange until one was taken. */
@@ -263,9 +276,9 @@ function Came(props: GivenProps) {
     return (
       <Block first title={w.returned} place="has">
         <Note>{inApp && answer.by ? interpolate(w.returnedOn, { name: personName(locale, answer.by), date: day }) : interpolate(w.returnedPaper, { date: day })}</Note>
-        {said ? (
+        {answer.reason ? (
           <View style={{ marginTop: 12 }}>
-            <Note ink>{`“${said}”`}</Note>
+            <Note ink>{inMarks(answer.reason)}</Note>
           </View>
         ) : null}
         <View style={{ marginTop: 18 }}>

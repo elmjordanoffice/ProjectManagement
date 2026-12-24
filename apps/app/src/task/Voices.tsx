@@ -6,11 +6,12 @@ import { mentionRuns, type Confidence } from '@almodeer/domain';
 import { interpolate, isolate, personName } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Filter, Go, Menu, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Filter, Go, Lands, Loading, Menu, NotLoaded, NotSaved, useRest, useTell } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
+import { puttingBack } from '../lib/putBack';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { joinList } from '../plan/format';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
@@ -48,11 +49,15 @@ export function Voices({ first = false }: { first?: boolean }) {
   );
 }
 
+/** A change has no key of its own: its day and its place among those shown. */
+const voiceKey = (item: ActivityItem, i: number) => (item.kind === 'change' ? `${item.on}${i}` : item.id);
+
 function List({ items }: { items: readonly ActivityItem[] }) {
   const { w, activity } = useTaskPage();
   const [kind, setKind] = useState<Kind>('all');
   const [all, setAll] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
+  const rest = useRest();
   if (activity.error) return <NotLoaded error={activity.error} onRetry={activity.retry} />;
   if (!activity.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
   if (!items.length)
@@ -79,7 +84,7 @@ function List({ items }: { items: readonly ActivityItem[] }) {
       {why ? <NotSaved why={why} /> : null}
       {shown.length < found.length ? (
         <Acts>
-          <Act small onPress={() => setAll(true)}>
+          <Act small onPress={() => rest(voiceKey(found[0]!, 0), () => setAll(true))}>
             {w.count(w.said.earlier, found.length - shown.length)}
           </Act>
         </Acts>
@@ -87,9 +92,9 @@ function List({ items }: { items: readonly ActivityItem[] }) {
       {shown.length ? (
         <View role="list" aria-label={w.said.title} style={{ gap: 18, marginTop: 10 }}>
           {shown.map((item, i) => (
-            <View key={item.kind === 'change' ? `${item.on}${i}` : item.id} role="listitem">
+            <Lands key={voiceKey(item, i)} at={voiceKey(item, i)} role="listitem">
               {item.kind === 'comment' ? <Comment item={item} onFail={setWhy} /> : item.kind === 'checkin' ? <Answer item={item} /> : <Change item={item} />}
-            </View>
+            </Lands>
           ))}
         </View>
       ) : (
@@ -108,6 +113,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
   const client = useTRPCClient();
   const qc = useQueryClient();
   const side = useSide();
+  const tell = useTell();
   const [words, setWords] = useState<string | null>(null);
   const refetch = () => qc.invalidateQueries(trpc.tasks.activity.pathFilter());
   const edit = useMutation({
@@ -116,6 +122,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
     onSuccess: async () => {
       await refetch();
       setWords(null);
+      tell(w.said.kept);
     },
   });
   const remove = useMutation({
@@ -123,7 +130,11 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
     meta: { saysWhy: true },
     onSuccess: async () => {
       await refetch();
-      say('said', { tone: 'success', words: w.said.removed });
+      const undo = puttingBack(m, () => client.tasks.putBackComment.mutate({ commentId: item.id }).then(refetch), (tone, words, again) => {
+        say('said', { tone, words, ...(again ? { undo: again } : null) });
+        land('said');
+      });
+      say('said', { tone: 'success', words: w.said.removed, undo });
       land('said');
     },
   });
@@ -205,6 +216,7 @@ function Answer({ item }: { item: Extract<ActivityItem, { kind: 'checkin' }> }) 
   const line = item.expectedOn ? w.fill(told ? s.dayTold : s.day, { day: '{level}', date, name: told ? w.record(told) : '' }) : w.fill(told ? s.levelTold : s.level, { level: '{level}', date, name: told ? w.record(told) : '' });
   const [before, after] = line.split('{level}');
   const drafted = item.noteSource === 'draft' ? m.commitments.fromDraft : null;
+  const came = item.recordedOn && w.fill(s.came, { date: w.day(item.recordedOn) });
   const share = item.percent === null ? null : interpolate(m.commitments.percentDone, { percent: w.percent(item.percent) });
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -218,7 +230,7 @@ function Answer({ item }: { item: Extract<ActivityItem, { kind: 'checkin' }> }) 
           {after}
         </Words>
         <Words as="note" tone="mute">
-          {[personName(locale, item.personName), share, drafted].filter(Boolean).join(w.comma)}
+          {[personName(locale, item.personName), share, drafted, came].filter(Boolean).join(w.comma)}
         </Words>
         {item.note ? (
           <Words as="note" record="whole" weight="400" balance={false} style={{ marginTop: 2 }}>

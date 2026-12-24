@@ -18,7 +18,7 @@ export function Sides({ today, from, label, mine, theirs, pieces, onList }: Side
   const roomOf = useWorkRoom();
   const byId = new Map(pieces.map((p) => [p.id, p]));
   const dueOf = (p: SidesPiece) => slipDue({ locale, today }, p.due, true);
-  const heard = (p: SidesPiece) => [p.name, `${p.mine ? mine : theirs} ${dueOf(p)}`, p.stands?.words].filter(Boolean).join(', ');
+  const heard = (p: SidesPiece) => [p.name, `${p.mine ? mine : theirs} ${dueOf(p)}`, p.stands?.words].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
   const rows = pieces.map((p) => ({ id: p.id, mine: p.mine, due: dayNumber(p.due.on), or: p.due.or ? dayNumber(p.due.or) : null, done: p.done, late: p.stands?.tone === 'late', line: `${dueOf(p)} ${p.name} ${p.stands?.words ?? ''}` }));
 
   return (

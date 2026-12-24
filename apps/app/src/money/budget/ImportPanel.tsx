@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { COST_COLUMNS, mappingComplete, type CostColumn, type CostMapping, type RowChoice } from '@almodeer/domain';
 import { budgetDay, budgetPageWords, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Facts, Go, Heading, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words } from '../../kit';
+import { Act, Acts, Facts, Go, Heading, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second, useLook, useRest, Words } from '../../kit';
 import type { ImportPreview } from '../data';
 import type { BudgetActs, BudgetSeen, FinanceFile, OnDone } from './contract';
 import { Amount, useSums } from './sums';
@@ -184,6 +184,7 @@ function Preview({ seen: { page, today }, preview, kept, choices, onChoice }: Pr
   const w = budgetPageWords(locale);
   const sums = useSums(page);
   const [all, setAll] = useState(false);
+  const rest = useRest();
   const { rows, alreadyImported: before } = preview;
   const nameOf = (id: string) => page.lines.find((line) => line.id === id)?.name ?? '';
   const facts = (row: ImportPreview['rows'][number]) => [row.on ? budgetDay(locale, row.on, today) : null, row.amountMinor ? sums.exact(row.amountMinor) : null].filter((one): one is string => !!one);
@@ -225,11 +226,11 @@ function Preview({ seen: { page, today }, preview, kept, choices, onChoice }: Pr
               <Row key={row.index} name={row.description || row.lineName || '—'} plain note={<Facts of={[...facts(row), b.problems[row.problem!]]} />} />
             ))}
             {shown.map((row) => (
-              <Row key={row.index} name={row.description ?? ''} plain note={<Facts of={[isolate(nameOf(row.lineId!)), ...facts(row).slice(0, 1)]} />} end={<Amount>{sums.exact(row.amountMinor ?? '0')}</Amount>} />
+              <Row key={row.index} landing={`cost-row:${row.index}`} name={row.description ?? ''} plain note={<Facts of={[isolate(nameOf(row.lineId!)), ...facts(row).slice(0, 1)]} />} end={<Amount>{sums.exact(row.amountMinor ?? '0')}</Amount>} />
             ))}
           </Rows>
           {shown.length < matched.length ? (
-            <Act small onPress={() => setAll(true)}>
+            <Act small onPress={() => rest(`cost-row:${matched[shown.length]!.index}`, () => setAll(true))}>
               {pluralise(locale, w.import.more, matched.length - shown.length)}
             </Act>
           ) : null}

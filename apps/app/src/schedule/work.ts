@@ -349,3 +349,11 @@ export function daysOf(row: Pick<ScheduleRow, 'task' | 'now' | 'work'>, reading:
   if (given) return [given, given];
   return [task.actualStartOn ?? next?.[0] ?? task.start, endedOn(task) ?? next?.[1] ?? task.finish];
 }
+
+/** A row as it is heard: its name, each line that stands under it whole and in its order, and what only its drawing says. Nothing is said twice. */
+export function heardRow(name: string, lines: readonly string[], told: string): string {
+  // What holds a line together where it is drawn is no part of what it says.
+  const [said, ...drawn] = [told, ...lines].map((words) => words.replaceAll('\u00A0', ' ')) as [string, ...string[]];
+  const shown = drawn.filter((line) => !said.includes(line));
+  return [name, ...shown, ...said.split('. ').filter((part) => !shown.some((line) => line.includes(part)))].join('. ');
+}

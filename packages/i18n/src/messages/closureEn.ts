@@ -32,8 +32,8 @@ export const closureEn = {
   sentence: {
     draft: '{items} and {milestones} for {party}; {flags} to settle before approval.',
     draftReady: '{items} and {milestones} for {party}; ready for approval.',
-    approved: 'Approved on {date}; export it or make a link, send it, then mark it sent.',
-    sent: 'Sent to {party} on {date}; an answer is asked by {due}.',
+    approved: 'Approved on {date}; export it or make a link, give it to them, then mark it as given.',
+    sent: 'Given to {party} on {date}; an answer is asked by {due}.',
     accepted: 'Accepted in Almodeer on {date} · {name}.',
     signed: 'Signed on {date}; the signed copy is in the archive.',
     signedNoCopy: 'Signed on {date}; attach the signed copy.',
@@ -47,21 +47,21 @@ export const closureEn = {
     /** The party's own representative reads who handed it over and when to answer. */
     toParty: '{org} handed this over on {date}; please answer by {due}.',
   },
-  states: { draft: 'Draft', approved: 'Approved', sent: 'Sent', accepted: 'Accepted', signed: 'Signed', returned: 'Returned', cancelled: 'Cancelled' },
-  /** A sent pack's state as its party's own representative reads it. */
+  states: { draft: 'Draft', approved: 'Approved', sent: 'Given', accepted: 'Accepted', signed: 'Signed', returned: 'Returned', cancelled: 'Cancelled' },
+  /** A given pack's state as its party's own representative reads it. */
   awaitingYou: 'Awaiting your answer',
   list: {
     question: 'What does each party receive at the end?',
     sentence: plural({ one: '1 closure pack.', other: '{count} closure packs.' }),
-    /** The list's answer: each pack with where it stands, "1 closure pack: sent to Qamar Health Cluster, no answer yet." */
+    /** The list's answer: each pack with where it stands, "1 closure pack: given to Qamar Health Cluster, no answer yet." */
     counted: plural({ one: '1 closure pack', other: '{count} closure packs' }),
     summary: '{packs}: {states}.',
-    /** For anyone but the managers, who is sent only the packs shared with them: it says nothing of the project's own. */
+    /** For anyone but the managers, who is given only the packs shared with them: it says nothing of the project's own. */
     noneShared: 'No closure pack has been shared with you yet.',
     states: {
       draft: 'a draft for {party}',
-      approved: 'approved for {party}, not sent yet',
-      sent: 'sent to {party}, no answer yet',
+      approved: 'approved for {party}, not given yet',
+      sent: 'given to {party}, no answer yet',
       accepted: 'accepted by {party}',
       signed: 'signed by {party}',
       returned: 'returned by {party}',
@@ -161,7 +161,7 @@ export const closureEn = {
     generic: 'That didn’t work. Try again.',
   },
   archive: {
-    awaiting: 'Closure pack {k} to {party} was sent on {date} and has no answer yet. Once the project is archived, recording one needs it restored.',
+    awaiting: 'Closure pack {k} was given to {party} on {date} and has no answer yet. Once the project is archived, recording one needs it restored.',
   },
   kinds: {
     source: 'Source',

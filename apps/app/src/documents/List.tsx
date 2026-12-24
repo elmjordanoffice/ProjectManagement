@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { documentsPageWords, fileOn, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Acts, HEARD, Heading, Target, useGrows, useLook, Words, type Press } from '../kit';
+import { Act, Acts, HEARD, Heading, Lands, Target, useLook, useRest, Words, type Press } from '../kit';
 import { Cover, FiledRow, NoCover } from '../kit/sheet';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -30,17 +30,17 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
   const at = { locale, today: of.today };
   const [sort, setSort] = useState<{ by: SortBy; up: boolean }>({ by: 'date', up: false });
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const rows = sorted(locale, files, sort.by, sort.up);
   const shown = all || rows.length <= MOST + 1 ? rows : rows.slice(0, MOST);
-  const stateOf = (f: Held) => (f.toSend ? w.state.toSend : (of.readingOf(f) ?? w.state[f.state]));
+  const stateOf = (f: Held) => (f.toGo ? w.state[f.toGo] : (of.readingOf(f) ?? w.state[f.state]));
   const narrow = layout === 'phone' || scale >= 1.5;
   const press = (by: SortBy) => setSort({ by, up: sort.by === by ? !sort.up : by === 'name' });
   const more =
     shown.length < rows.length ? (
       <View style={{ marginTop: 16 }}>
         <Acts>
-          <Act onPress={() => grows(() => setAll(true))}>{pluralise(locale, w.rest, rows.length - shown.length)}</Act>
+          <Act onPress={() => rest(`listed:${rows[shown.length]!.id}`, () => setAll(true))}>{pluralise(locale, w.rest, rows.length - shown.length)}</Act>
         </Acts>
       </View>
     ) : null;
@@ -54,15 +54,15 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
         </View>
       ) : null}
       {narrow ? (
-        <View role="list">
+        <View role="list" aria-label={only?.name ?? w.as.list}>
           {gaps.map((g, i) => (
             <Line key={g.key} first={!i} role="listitem">
               <FiledRow cover={(on) => <NoCover width={40} strong={on} />} name={g.words} notes={[w.page.missing]} to={g.onPress ? { onPress: g.onPress } : null} />
             </Line>
           ))}
           {shown.map((f, i) => (
-            <Line key={f.id} first={!i && !gaps.length} role="listitem">
-              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[...(f.about ? [f.about] : []), [f.what, of.readingOf(f) ?? (f.toSend ? w.state.toSend : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
+            <Line key={f.id} landing={`listed:${f.id}`} first={!i && !gaps.length} role="listitem">
+              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[...(f.about ? [f.about] : []), [f.what, of.readingOf(f) ?? (f.toGo ? w.state[f.toGo] : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
             </Line>
           ))}
         </View>
@@ -78,7 +78,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
             <TableRow key={g.key} cover={<NoCover width={28} />} name={g.words} what={w.what.annex} state={w.page.missing} strong date="" to={g.onPress ? { onPress: g.onPress } : null} said={g.said} />
           ))}
           {shown.map((f) => (
-            <TableRow key={f.id} cover={<Cover {...of.cover(f)} photo={f.photo} width={28} />} name={f.name} record={f.record} about={f.about} what={f.what} state={stateOf(f)} date={slipDay(at, f.on, true)} to={open(f)} />
+            <TableRow key={f.id} landing={`listed:${f.id}`} cover={<Cover {...of.cover(f)} photo={f.photo} width={28} />} name={f.name} record={f.record} about={f.about} what={f.what} state={stateOf(f)} date={slipDay(at, f.on, true)} to={open(f)} />
           ))}
         </View>
       )}
@@ -92,12 +92,12 @@ const WHAT = { flex: 0.8, minWidth: 0 };
 const STATE = { flex: 1, minWidth: 0 };
 const DATE = { flex: 1.05, minWidth: 0 };
 
-function Line({ first, role, children }: { first: boolean; role: 'listitem'; children: ReactNode }) {
+function Line({ first, role, landing, children }: { first: boolean; role: 'listitem'; landing?: string; children: ReactNode }) {
   const { c } = useLook();
   return (
-    <View role={role} style={first ? null : { borderTopWidth: 1, borderTopColor: c.hair }}>
+    <Lands at={landing} role={role} style={first ? null : { borderTopWidth: 1, borderTopColor: c.hair }}>
       {children}
-    </View>
+    </Lands>
   );
 }
 
@@ -123,7 +123,7 @@ function Head({ words, style, sort, onPress }: { words: string; style: object; s
   );
 }
 
-function TableRow({ cover, name, record = false, about = null, what, state, strong = false, date, to, said }: { cover: ReactNode; name: string; record?: boolean; about?: string | null; what: string; state: string; strong?: boolean; date: string; to: Press | null; said?: string }) {
+function TableRow({ cover, name, record = false, about = null, what, state, strong = false, date, to, said, landing }: { cover: ReactNode; name: string; record?: boolean; about?: string | null; what: string; state: string; strong?: boolean; date: string; to: Press | null; said?: string; landing?: string }) {
   const { c } = useLook();
   const words = (on: boolean) => (
     <Words weight="600" tight record={record} balance={false} style={on ? { textDecorationLine: 'underline' } : null}>
@@ -138,7 +138,7 @@ function TableRow({ cover, name, record = false, about = null, what, state, stro
     </View>
   );
   return (
-    <View role="row" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.hair }}>
+    <Lands at={landing} role="row" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.hair }}>
       <View role="cell" style={[NAME, { flexDirection: 'row', alignItems: 'center', gap: 16, paddingEnd: GAP }]}>
         {cover}
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -163,6 +163,6 @@ function TableRow({ cover, name, record = false, about = null, what, state, stro
           <Words style={HEARD}>{state}</Words>
         </View>
       )}
-    </View>
+    </Lands>
   );
 }

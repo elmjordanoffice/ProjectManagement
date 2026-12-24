@@ -76,6 +76,8 @@ export default {
   unnamed: page({ ...managed, ...status({ sponsorName: null }), ...warning({ sponsorName: null }) }),
   closing: page({ ...calm, ...here({ phase: 'closing' }), ...status({ status: 'on_track', shown: 'finished', since: '2027-09-05', reasons: [], building: [], forecast: finish({ case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done }) }), 'status.health': seenOf({}, { running: false, forecast: { ...PACE, case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done } }), ...warning({ status: 'on_track', worse: null }) }),
   archived: page({ ...calm, ...here({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }),
+  /** The project promised no report, so nothing stands beside the first tile. */
+  nothingOwed: page({ ...managed, ...settled, 'communication.items': { items: [] } }),
   coManager: page({ ...managed, ...here({ myRole: 'co_manager' }) }),
   /** Every part of the page but the status failed. */
   parts: page({ ...managed, 'status.health': new Refused('INTERNAL_SERVER_ERROR'), 'reports.list': new Refused('INTERNAL_SERVER_ERROR'), 'readiness.get': new Refused('INTERNAL_SERVER_ERROR'), 'sponsor.home': new Refused('INTERNAL_SERVER_ERROR') }),

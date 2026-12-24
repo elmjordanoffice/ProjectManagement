@@ -1,5 +1,5 @@
 import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n';
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
 import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
@@ -221,8 +221,8 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await page.goto('/plan/decisions?view=lessons');
   await expect(heading(page, drafts.length === 1 ? /^One\slesson\s+waits to be confirmed$/ : new RegExp(`^${drafts.length === 2 ? '(Two|2)' : drafts.length}\\slessons\\s+wait to be confirmed$`))).toBeVisible();
   const toConfirm = page.getByRole('list', { name: 'To confirm', exact: true });
-  await expect(toConfirm.getByRole('button', { name: /^Confirm: / })).toHaveCount(drafts.length);
-  await expect(toConfirm.getByRole('button', { name: /^Confirm: Solution\sdesign\saccepted\swas\sdue\son\s7\sMarch\s2027/ })).toBeVisible();
+  await expect(toConfirm.getByRole('button', { name: /^Confirm it: / })).toHaveCount(drafts.length);
+  await expect(toConfirm.getByRole('button', { name: /^Confirm it: Solution\sdesign\saccepted\swas\sdue\son\s7\sMarch\s2027/ })).toBeVisible();
   const kept = page.getByRole('list', { name: 'Written down', exact: true });
   await expect(kept.getByRole('listitem')).toHaveCount(written.length);
   await expect(kept.getByRole('button', { name: T.lesson })).toBeVisible();
@@ -300,7 +300,7 @@ test('risks, issues and what we rely on are one list by when each bites, with th
   await page.goto('/plan/risks');
   await page.getByRole('link', { name: 'Full table', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/risks\/table$/);
-  await expect(page.getByText('12 in the log', { exact: true })).toBeVisible();
+  await expect(page.getByText('13 in the log, 1 of them closed', { exact: true })).toBeVisible();
   const table = page.getByRole('table', { name: 'Full table' });
   await expect(table.getByRole('rowheader').filter({ hasText: /^(Risks|Issues|Assumptions|Dependencies)\s*\d+$/ })).toHaveText([/^Risks\s*6$/, /^Assumptions\s*3$/, /^Issues\s*1$/, /^Dependencies\s*2$/]);
   await expect(table.getByRole('row').filter({ hasText: T.hosting })).toContainText('Possible, major');
@@ -586,6 +586,40 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await expect(parts.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await expect(parts.getByText('Only entries safe to share outside')).toHaveCount(0);
   await page.keyboard.press('Escape');
+});
+
+test('Undo after giving a deliverable another milestone puts the one it had back', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/scope');
+  const deliverable = async () => {
+    await page.getByRole('main').getByRole('list', { name: 'The deliverables' }).getByRole('button', { name: 'Production release', exact: true }).click();
+    return page.getByRole('dialog', { name: 'Production release' });
+  };
+  /** Gives it a milestone of the plan by its name. */
+  const give = async (panel: Locator, name: string) => {
+    await panel.getByRole('button', { name: /^(Change|Link to a milestone)$/ }).click();
+    await panel.getByRole('button', { name: /^Its milestone: / }).click();
+    await page.getByRole('menuitemradio', { name }).click();
+    await panel.getByRole('button', { name: 'Link it', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+  };
+  const said = page.getByRole('main').getByText('One milestone linked', { exact: true });
+  const [first, second] = ['Solution design accepted', 'Integration complete'];
+  await give(await deliverable(), first);
+  await expect(said).toBeVisible();
+  let panel = await deliverable();
+  await expect(panel.getByText(first)).toBeVisible();
+  await give(panel, second);
+  panel = await deliverable();
+  await expect(panel.getByText(second)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await said.locator('xpath=ancestor::*[.//button][1]').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(said).toHaveCount(0);
+  panel = await deliverable();
+  await expect(panel.getByText(first)).toBeVisible();
+  // As it was, for the journeys after this one.
+  await panel.getByRole('button', { name: 'Change', exact: true }).click();
+  await panel.getByRole('button', { name: 'Take the link off' }).click();
+  await expect(page.getByRole('main').getByText('The link is off', { exact: true })).toBeVisible();
 });
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {

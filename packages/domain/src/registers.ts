@@ -833,6 +833,8 @@ export interface ProposalView {
   /** The row has changed since the proposal read it: applying it would mark it out of date. */
   outOfDate: boolean;
   action: ProposalAction;
+  /** What the row holds now in the columns that can be proposed for it. An entry is read whole instead, so it has none here. */
+  now: Record<string, unknown> | null;
   changes: Record<string, unknown> | null;
   reason: string | null;
   refs: RegisterRef[];

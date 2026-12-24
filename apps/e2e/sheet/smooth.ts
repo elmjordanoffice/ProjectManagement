@@ -478,6 +478,37 @@ const beside: Check = {
   },
 };
 
+/** What a question asked about goes on being asked from the first touch of it, though what the project reads again puts another piece first. */
+const held = ([1440, 390] as const).flatMap((width) =>
+  [false, true].map((touched): Check => ({
+    name: `a question ${touched ? 'that is being answered stays' : 'nobody has touched goes to what comes first'}, ${width} wide`,
+    story: 'p1-mine/turning',
+    width,
+    still: true,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const phone = width === 390;
+      const where = phone ? page.getByRole('dialog').last() : main;
+      const way = main.getByRole('button', { name: pick(lang, 'Say when it will be done', 'تحديد موعد إنجازها') }).first();
+      const box = where.getByRole('textbox').last();
+      const help = pick(lang, 'The interface specification.', 'مواصفات الواجهات.');
+      if (touched) {
+        if (phone) await way.click();
+        await where.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+        await box.fill(help);
+      }
+      await page.evaluate(() => window.dispatchEvent(new Event('news')));
+      await page.waitForTimeout(600);
+      if (touched && (await box.inputValue({ timeout: 1000 }).catch(() => '')) !== help) return 'the words typed are gone';
+      // On a phone the way to the question is named after its piece, and the question opens over the page.
+      const says = phone && !touched ? await way.getAttribute('aria-label') : await (phone ? where : main.locator('[data-testid^="tile"]', { has: page.getByRole('radiogroup') }).last()).innerText();
+      const [late, first] = ['Write the solution design document', 'Write the operations handbook'].map((name) => says!.indexOf(name));
+      const [here, there] = touched ? [late!, first!] : [first!, late!];
+      return here >= 0 && (there < 0 || here < there) ? null : `it asks about the ${touched ? 'one that comes first now' : 'one that came first before'}`;
+    },
+  })),
+);
+
 /** Where each message stands and how strong it is. */
 const messages = (page: Page) =>
   page.evaluate(() =>
@@ -590,7 +621,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...waits, ...told];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told];
 
 async function main() {
   const asked = process.argv.slice(2);

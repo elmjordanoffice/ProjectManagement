@@ -13,12 +13,12 @@ export const reportsPageEn = {
     next: 'The next report is due on {date}',
     today: 'A report is due today',
     none: 'No report has its day yet',
-    /** For whoever a report is sent to. */
+    /** For whoever a report is given to. */
     readers: plural({ one: '1 report for you', other: '{count} reports for you' }),
     noneForYou: 'No report for you yet',
   },
   line: 'Reports. None goes out until the project manager approves it.',
-  lineReader: 'Reports. A report comes here once it has been sent to you.',
+  lineReader: 'Reports. A report comes here once it has been given to you.',
   /** The report that leads. */
   lead: {
     late: plural({ one: 'day late', other: 'days late' }),
@@ -32,7 +32,7 @@ export const reportsPageEn = {
     firstNote: 'It is written from the plan as it stands today, and you read it before anyone else does.',
     approved: 'Approved on {date}. Nobody has it yet.',
     approvedToday: 'Approved today. Nobody has it yet.',
-    byLink: 'Someone has opened its link. It isn’t marked as sent yet.',
+    byLink: 'Someone has opened its link. It isn’t marked as given yet.',
     waitsFor: 'It waits for {name} to approve it.',
     waits: 'It waits for the project manager to approve it.',
   },
@@ -93,12 +93,12 @@ export const reportsPageEn = {
     all: 'See all of them',
     to: 'To {names}',
     on: 'Given on {date}',
-    by: 'Marked as sent by {name}',
-    byLink: 'Opened by its link, not marked as sent',
+    by: 'Marked as given by {name}',
+    byLink: 'Opened by its link, not marked as given',
   },
   others: {
-    name: 'Other papers given',
-    count: plural({ one: 'other paper given', other: 'other papers given' }),
+    name: 'Other papers sent',
+    count: plural({ one: 'other paper sent', other: 'other papers sent' }),
     none: 'No other paper has gone out yet.',
     all: 'See all of them',
   },
@@ -112,7 +112,7 @@ export const reportsPageEn = {
   },
   reader: {
     earlier: 'Earlier ones',
-    empty: 'The project’s reports come here once they have been sent to you.',
+    empty: 'The project’s reports come here once they have been given to you.',
   },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },
   foot: { communication: 'Communication plan', documents: 'Documents', health: 'Project health' },

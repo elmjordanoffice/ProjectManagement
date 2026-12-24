@@ -82,8 +82,10 @@ export function useStartProject() {
         .then(() => true, () => false);
     const uploads = async (projectId: string, { file, kind }: FileRow<PickedFile>) => (await uploadDocument(projectId, file, kind, '', { read: true })).ok;
     return {
-      start: async (input: AppRouterInputs['newProject']['create'], files: readonly FileRow<PickedFile>[]): Promise<Made> => {
+      /** `onExists`: the project is there, whatever comes of its invitations and files. */
+      start: async (input: AppRouterInputs['newProject']['create'], files: readonly FileRow<PickedFile>[], onExists: () => void): Promise<Made> => {
         const { projectId, people, joined } = await client.newProject.create.mutate(input);
+        onExists();
         const made: Made = { id: projectId, name: input.name, joined, invited: [], notInvited: [], uploaded: 0, notUploaded: [] };
         for (const [i, person] of people.entries()) {
           if (!person.email) continue;

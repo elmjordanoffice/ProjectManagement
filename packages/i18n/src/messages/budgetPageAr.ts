@@ -35,6 +35,7 @@ export const budgetPageAr: typeof budgetPageEn = {
     costsAll: 'كل التكاليف شهرًا بشهر',
     soFar: 'أُنفقت حتى الآن',
     costsEach: 'كل التكاليف',
+    costsByLine: 'المُنفق من كل بند',
     final: 'التكلفة النهائية',
     ifSo: 'إذا استمرت التكاليف على معدلها الحالي',
     openForecast: 'فتح التوقّع',

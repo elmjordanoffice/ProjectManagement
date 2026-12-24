@@ -1,15 +1,14 @@
 import { View } from 'react-native';
-import { COST_FORECAST_MIN_PERCENT } from '@almodeer/domain';
 import { budgetDay, budgetPageWords, budgetSums, interpolate, slipShare, type BudgetWorked } from '@almodeer/i18n';
 import { useLook, Words } from '../../kit';
 import type { BudgetSeen } from './contract';
+import { budgetWaits } from './waits';
 
 /** How the forecast is worked out, in sums a person can redo, and what both rest on. */
 export function Working({ seen: { page, forecast, today } }: { seen: BudgetSeen }) {
   const { locale } = useLook();
   const { sums: w, tooEarly, waitsForCosts } = budgetPageWords(locale);
-  const share = (percent: number | bigint) => slipShare(locale, Number(percent) / 100);
-  const done = share((forecast.earnedShare ?? 0) * 100);
+  const done = slipShare(locale, forecast.earnedShare ?? 0);
   const { pace, plan } = budgetSums(locale, forecast, page.digits);
   const forecasts = forecast.case === 'forecast';
   return (
@@ -24,7 +23,7 @@ export function Working({ seen: { page, forecast, today } }: { seen: BudgetSeen 
             {w.same}
           </Words>
         ) : null}
-        {forecasts ? null : <Words>{interpolate(forecast.case === 'no_costs' ? waitsForCosts : tooEarly, { percent: share(COST_FORECAST_MIN_PERCENT), done })}</Words>}
+        {forecasts ? null : <Words>{interpolate(forecast.case === 'no_costs' ? waitsForCosts : tooEarly, budgetWaits(locale, forecast))}</Words>}
         <Words as="note" tone="mute">
           {forecasts && forecast.costsTo ? interpolate(pace ? w.rests : w.restsOne, { date: budgetDay(locale, forecast.costsTo, today), percent: done }) : w.restsNone}
         </Words>

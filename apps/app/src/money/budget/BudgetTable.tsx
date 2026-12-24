@@ -49,7 +49,7 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
       sum('worth', b.columns.earned, (line) => BigInt(line.earnedMinor)),
       words('category', b.columns.category, 150, (line) => line.category),
       words('role', b.columns.role, 170, (line) => line.role),
-      words('counts', b.columns.counts, 220, (line) => (line.countsRest ? b.countsRest : line.taskName)),
+      words('counts', b.columns.counts, 240, (line) => (line.countsRest ? b.countsRest : line.taskName)),
     ];
   }, [b, w, table, amount]);
   return (

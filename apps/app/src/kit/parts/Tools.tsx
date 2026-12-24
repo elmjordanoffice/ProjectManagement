@@ -13,6 +13,9 @@ import { pressedIn } from './Buttons';
 import type { DropProps, EitherProps, FootBarProps, ToolProps } from './contract';
 import { usePlace } from './landing';
 
+/** From here on words that keep to one line may break. */
+const TALL = 1.6;
+
 /** A tool of one shape, 40 to a pointer and 44 to a finger, whatever the window's width. Pointed at or reached by a key, it says its name and its keys. */
 export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens, landing }: ToolProps) {
   const { c, touch } = useLook();
@@ -39,9 +42,10 @@ export function Tool({ icon, label, onPress, directional = false, off = false, o
   );
 }
 
-/** Words that open a menu under themselves. */
+/** Words that open a menu under themselves. Where the largest text has no room for them on one line, they take the lines they need. */
 export function Drop({ children, icon, label, said, opens, onPress }: DropProps) {
-  const { c, touch } = useLook();
+  const { c, touch, scale } = useLook();
+  const tall = scale >= TALL;
   return (
     <Target
       to={{ onPress }}
@@ -53,13 +57,14 @@ export function Drop({ children, icon, label, said, opens, onPress }: DropProps)
         alignItems: 'center',
         gap: 7,
         minHeight: touch ? 44 : 36,
+        maxWidth: '100%',
         paddingHorizontal: 12,
         borderRadius: corners.field,
         backgroundColor: hovered || opens.open ? c.hover : undefined,
       })}
     >
       {icon ? <Icon icon={icon} size={16} color={c.mute} /> : null}
-      <Words as="note" weight="500" piece>
+      <Words as="note" weight="500" piece={!tall} style={{ flexShrink: 1 }}>
         {children}
       </Words>
       <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.mute} />
@@ -70,7 +75,7 @@ export function Drop({ children, icon, label, said, opens, onPress }: DropProps)
 /** Two readings of one drawing in one frame. The one that is on is ink. Where the largest text has no room for them, their words take two lines. */
 export function Either<Id extends string>({ label, ways, chosen, onChoose }: EitherProps<Id>) {
   const { c, touch, focusRing, scale } = useLook();
-  const tall = scale >= 1.6;
+  const tall = scale >= TALL;
   return (
     <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: tall ? 1 : 0 }, edge(c.control)]}>
       {ways.map(({ id, words }, i) => {
@@ -100,10 +105,15 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
   );
 }
 
-/** One bar in one place, over the end of the tool it is about. It comes up into its place and leaves it as a message does. */
+/** The least width that a bar's words keep beside its actions once the text is larger. */
+const WORDS_WIDE = 360;
+
+/** One bar in one place, over the end of the tool it is about. It comes up into its place and leaves it as a message does. With larger text its actions go under its words where they have no room beside them. */
 export function FootBar({ children, acts, tight = false, place = 'foot' }: FootBarProps) {
-  const { c, float, layout } = useLook();
+  const { c, float, layout, scale } = useLook();
   const phone = layout === 'phone';
+  const loose = !phone && scale >= 1.25;
+  const columnGap = tight ? 6 : 20;
   return (
     <Grown
       how="message"
@@ -112,11 +122,11 @@ export function FootBar({ children, acts, tight = false, place = 'foot' }: FootB
       style={{
         minHeight: 64,
         flexDirection: 'row',
-        flexWrap: phone ? 'wrap' : 'nowrap',
+        flexWrap: phone || loose ? 'wrap' : 'nowrap',
         // One line of a bar that may wrap stands in its middle.
         alignContent: 'center',
         alignItems: 'center',
-        columnGap: tight ? 6 : 20,
+        columnGap,
         rowGap: 4,
         paddingVertical: 8,
         paddingStart: tight ? 20 : 22,
@@ -126,8 +136,8 @@ export function FootBar({ children, acts, tight = false, place = 'foot' }: FootB
         boxShadow: `0 0 0 1px ${c.hair}, ${float}`,
       }}
     >
-      {children}
-      {acts ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 0 }}>{acts}</View> : null}
+      {loose && acts ? <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: WORDS_WIDE, flexDirection: 'row', alignItems: 'center', columnGap }}>{children}</View> : children}
+      {acts ? <View style={{ marginStart: 'auto', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 20, rowGap: 8, flexShrink: loose ? 1 : 0 }}>{acts}</View> : null}
     </Grown>
   );
 }

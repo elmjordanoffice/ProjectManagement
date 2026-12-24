@@ -24,7 +24,8 @@ describe('the words of the task panel', () => {
       if (COUNTS.has(last)) continue;
       expect(other, key).toBeDefined();
       if (!NAMELESS.has(key)) expect(holes(other!), key).toEqual(holes(words));
-      if (other) expect(other, key).not.toMatch(/[A-Za-z]{3,}(?![^{]*\})/);
+      // A key is called what stands on it, as on every other page: «مفتاح Enter».
+      if (other) expect(other.replaceAll('مفتاح Enter', ''), key).not.toMatch(/[A-Za-z]{3,}(?![^{]*\})/);
     }
   });
 
