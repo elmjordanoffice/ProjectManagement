@@ -94,10 +94,8 @@ export const privateReviewAr: typeof privateReviewEn = {
     other: 'لا يقرأ هذه المراجعات الـ{count} أحد غيرك.',
   }),
   listEmpty: 'تُعَدّ لك مراجعة حين يُنجز مَعلَم، أو يفوت موعده دون إنجاز.',
-  card: 'مراجعتك الخاصة لـ«{milestone}» جاهزة، ولا يراها أحد غيرك.',
   listDone: 'أُنجز في {date}',
   listPassed: 'لم يُنجز بحلول موعده، {date}',
-  open: 'فتح مراجعتك',
   sentenceDone: 'منذ {last}، أُنجز «{milestone}» في {date}.',
   sentencePassed: 'منذ {last}، كان استحقاق «{milestone}» في {date}، ولم يُنجز بعد.',
   /** تبقى المراجعة كما أُعدّت: فإذا أُنجز المَعلَم لاحقًا، أو لم يعد المشروع ظاهرًا، لا تقول إلا ما كان صحيحًا يومها. */

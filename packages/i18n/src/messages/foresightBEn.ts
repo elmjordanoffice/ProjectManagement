@@ -91,10 +91,8 @@ export const privateReviewEn = {
   listTitle: 'Your private reviews',
   listSentence: plural({ one: 'Only you can read this review.', other: 'Only you can read these {count} reviews.' }),
   listEmpty: 'A review is prepared for you when a milestone is done, or its date passes with it not done.',
-  card: 'Your private review of {milestone} is ready. Only you can see it.',
   listDone: 'Done on {date}',
   listPassed: 'Not done by its date, {date}',
-  open: 'Open your review',
   sentenceDone: 'Since {last}, {milestone} was done on {date}.',
   sentencePassed: 'Since {last}, {milestone} was due on {date} and is not done.',
   /** A review is kept as it was prepared: once the milestone is done, or its project is no longer seen, it says only what was so on the day. */
