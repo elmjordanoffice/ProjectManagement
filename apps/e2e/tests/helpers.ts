@@ -87,8 +87,11 @@ export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'l
   );
 }
 
+/** Words as they are written, capitals and all: Today says "19 commitments wait", and is not the page Commitments. */
+const asWritten = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+
 export function heading(page: Page, name: string | RegExp) {
-  return page.getByRole('heading', { level: 1, name });
+  return page.getByRole('heading', { level: 1, name: typeof name === 'string' ? asWritten(name) : name });
 }
 
 /**
@@ -98,7 +101,7 @@ export function heading(page: Page, name: string | RegExp) {
 export async function expectPage(page: Page, name: string, why?: string) {
   const headed = page.getByRole('heading', { level: 1 });
   await expect(headed.first(), why).toBeVisible();
-  await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: name }).count()) > 0, why).toBe(true);
+  await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: asWritten(name) }).count()) > 0, why).toBe(true);
 }
 
 /** Work with no date that waits for a manager on Today: its number and what it is, as in "2 documents to approve", which opens it. */
