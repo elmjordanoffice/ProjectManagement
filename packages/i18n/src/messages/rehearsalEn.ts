@@ -10,8 +10,6 @@ const plural = (p: Plural): Plural => p;
  */
 export const rehearsalEn = {
   title: 'Rehearsal room',
-  /** Plan's home row. */
-  row: 'How the project could fail, and what we would change',
   start: 'Rehearse the project',
   /** What a rehearsal needs, said when the project does not have it yet (docs/design-system.md section 9, the empty state). */
   needs: {

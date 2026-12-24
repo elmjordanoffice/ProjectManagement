@@ -40,7 +40,7 @@ export function Voices({ first = false }: { first?: boolean }) {
   const items = activity.data?.items ?? [];
   const last = items.findLast((i) => i.kind !== 'change') ?? items.at(-1);
   const who = !last ? null : last.kind === 'comment' ? last.authorName : last.kind === 'checkin' ? last.personName : last.actorName;
-  const note = !activity.data ? '' : last ? (who ? w.person(w.said.last, who, { date: w.long(last.on) }) : w.long(last.on)) : w.said.none;
+  const note = !activity.data ? (activity.error ? w.unread : '') : last ? (who ? w.person(w.said.last, who, { date: w.long(last.on) }) : w.long(last.on)) : w.said.none;
   return (
     <Fold id="said" title={w.said.title} note={note} first={first}>
       <List items={items} />

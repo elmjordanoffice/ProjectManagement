@@ -338,7 +338,7 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const hand = sentences.filter((s) => s.origin === 'edited' || s.origin === 'added');
   const by = hand.find((s) => s.by)?.by ?? null;
   const code = sentences.every((s) => s.origin === 'code');
-  const wrote = letter.handWritten && !hand.length ? w.byHand : code ? w.code : by ? interpolate(sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited') ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
+  const wrote = letter.handWritten ? [w.byHand, by ? interpolate(w.changedBy, { name: personName(locale, by) }) : null].filter(Boolean).join(' ') : code ? w.code : by ? interpolate(sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited') ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
   return (
     <View>
       <Quiet>{wrote}</Quiet>

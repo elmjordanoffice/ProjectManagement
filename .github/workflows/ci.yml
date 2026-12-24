@@ -20,6 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
 
       - name: Lint
         run: pnpm lint
@@ -158,11 +160,21 @@ jobs:
 
   # Every page as it is drawn from sample data, in both languages, light and dark, on a phone and a desktop.
   pages:
-    name: Pages, ${{ matrix.check }}
+    name: Pages, ${{ matrix.check.name }}
     strategy:
       fail-fast: false
       matrix:
-        check: [covered, contrast, words, names, keys, smooth]
+        check:
+          - { name: covered, run: covered }
+          - { name: contrast, run: contrast }
+          - { name: words, run: words }
+          - { name: names, run: names }
+          - { name: keys, run: keys }
+          - { name: smooth, run: smooth }
+          - { name: words at twice the size (1 of 4), run: words --large --part=1/4 }
+          - { name: words at twice the size (2 of 4), run: words --large --part=2/4 }
+          - { name: words at twice the size (3 of 4), run: words --large --part=3/4 }
+          - { name: words at twice the size (4 of 4), run: words --large --part=4/4 }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -172,7 +184,7 @@ jobs:
           browser: 'true'
 
       - name: Check
-        run: pnpm --filter @almodeer/e2e ${{ matrix.check }}
+        run: pnpm --filter @almodeer/e2e ${{ matrix.check.run }}
 
   evaluations:
     name: Deputy's evaluations (recorded responses)
@@ -216,6 +228,11 @@ jobs:
         if: always()
         run: pnpm --filter @almodeer/eval conversation
 
+      # The words of the closure pack's letter (docs/closure-and-portfolio.md), guarded the same way (handover:record).
+      - name: Closure pack letter evaluation (recorded responses)
+        if: always()
+        run: pnpm --filter @almodeer/eval handover
+
   # The image every host runs (docs/deploy.md): built on both kinds of processor, then walked in production
   # mode from an empty database, as a managed host runs it and as one machine does.
   image:
@@ -244,7 +261,7 @@ jobs:
           docker run --detach --name s3 --publish 127.0.0.1:7070:7070 --tmpfs /data/uploads \
             --env ROOT_ACCESS_KEY=$AWS_ACCESS_KEY_ID --env ROOT_SECRET_KEY=$AWS_SECRET_ACCESS_KEY \
             --env VGW_BACKEND=posix --env VGW_BACKEND_ARG=--nometa --env VGW_BACKEND_ARGS=/data versity/versitygw:v1.12.0
-          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused $S3_TEST_ENDPOINT
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $S3_TEST_ENDPOINT
           pnpm exec vitest run apps/server/src/files.test.ts
           docker rm --force s3
 

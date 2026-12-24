@@ -1,13 +1,13 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, presetLook, signInAs, USERS } from './helpers';
+import { DEMO, presetLook, signInAs, tile, USERS } from './helpers';
 
 /**
  * The stage a project is in is what its manager set, and every page that prints it prints the same one, as the management
  * stage (decision E167): Stages, Report's home, the portfolio, and Today for an observer and for the client. Reads only.
  */
 const WORDS = {
-  en: { stated: /Management stage: ([^.\n]+)/, name: 'Management stage', eyebrow: (stage: string) => new RegExp(`Management stage \\d of 4 · ${stage}$`) },
-  ar: { stated: /مرحلة الإدارة: ([^.\n]+)/, name: 'مرحلة الإدارة', eyebrow: (stage: string) => new RegExp(`مرحلة الإدارة \\d من 4 · ${stage}$`) },
+  en: { stated: /Management stage: ([^.\n]+)/, name: 'Management stage', stages: 'Stages' },
+  ar: { stated: /مرحلة الإدارة: ([^.\n]+)/, name: 'مرحلة الإدارة', stages: 'المراحل' },
 };
 
 async function open(browser: Browser, who: keyof typeof USERS, at: string, locale: 'en' | 'ar'): Promise<Page> {
@@ -27,8 +27,7 @@ for (const locale of ['en', 'ar'] as const) {
     const stated = `${w.name}: ${stage}`;
 
     await manager.goto('/report');
-    await expect(manager.getByTestId('report-eyebrow')).toHaveText(w.eyebrow(stage));
-    await expect(manager.getByRole('main').getByText(`${stated}.`).first()).toBeVisible();
+    await expect(tile(manager, w.stages).getByText(stated, { exact: true })).toBeVisible();
 
     for (const who of ['maha', 'salma'] as const) {
       const today = await open(browser, who, '/today', locale);

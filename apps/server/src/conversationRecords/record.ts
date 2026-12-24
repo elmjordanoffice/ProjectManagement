@@ -81,11 +81,10 @@ export async function undoRecord(tx: Tx, who: Reader, input: { proposalId: strin
   await tx.execute(sql`select app.undo_record(${who.projectId}, ${input.proposalId}, ${input.version}::integer)`);
 }
 
-/** A client request is the words of a client's or a vendor's person, and of the one who said them. */
+/** A client request is the words of the client's person, and of the one who said them: a vendor's would stand in the change log as the client's (docs/conversation.md section 6.2). */
 function requireAsked(s: Source, draft: RecordDraft): void {
   if (draft.kind !== 'request') return;
-  const outside = s.speaker?.side === 'client' || s.speaker?.side === 'vendor';
-  if (!outside || s.speaker?.id !== draft.fields.fromPersonId) throw refuse('notFromClient');
+  if (s.speaker?.side !== 'client' || s.speaker.id !== draft.fields.fromPersonId) throw refuse('notFromClient');
 }
 
 /**

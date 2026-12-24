@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
-import { holdHyphens } from '@almodeer/i18n';
+import { holdHyphens, planHomeWords, type Locale } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 export const USERS = {
@@ -181,6 +181,20 @@ export async function openFromSidebar(page: Page, space: 'Plan' | 'Run' | 'Repor
   await pages.getByRole('link', { name, exact: true }).click();
 }
 
+/** The pages of Plan on Plan's own page: every row of what the plan rests on, in its three tiles or, where there are few, in one. */
+export function plansPages(page: Page, locale: Locale = 'en'): Locator {
+  const { title, groups } = planHomeWords(locale, '2027-01-01').rests;
+  return page.getByRole('main').getByRole('list', { name: new RegExp(`^(${[title, ...Object.values(groups)].join('|')})$`) });
+}
+
+/** Their names, in the order they stand in. */
+export async function plansPageNames(page: Page): Promise<string[]> {
+  const lists = plansPages(page);
+  await expect(lists.getByRole('link').first()).toBeVisible();
+  const said = await Promise.all((await lists.all()).map((list) => list.ariaSnapshot()));
+  return said.flatMap((list) => [...list.matchAll(/- link "([^"]+)"/g)].map(([, name]) => name!));
+}
+
 /** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
 export function projectButton(page: Page, name: string): Locator {
   return page.getByRole('button', { name: new RegExp(`^${name}`) }).and(page.locator('[aria-haspopup="menu"]'));
@@ -212,6 +226,30 @@ export async function trpc<T>(request: APIRequestContext, procedure: string, inp
   const res = await call(request, procedure, input, kind);
   expect(res.ok(), `${procedure}: ${res.status()}`).toBe(true);
   return ((await res.json()) as { result: { data: { json: T } } }).result.data.json;
+}
+
+/**
+ * What this page is told when it asks for one thing: the server's own answer, a failure, or nothing until it is let go. What
+ * is asked for in the same request is answered as usual, and comes with it.
+ */
+export async function answerTo(page: Page, procedure: string): Promise<{ hold: () => void; fail: () => void; serve: () => void }> {
+  let fails = false;
+  let go = () => undefined as void;
+  let held = Promise.resolve();
+  await page.route(
+    (url) => url.pathname.includes(procedure),
+    async (route) => {
+      await held;
+      const response = await route.fetch();
+      if (!fails) return route.fulfill({ response });
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      const failed = { error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: procedure } } } };
+      const body = (await response.json()) as unknown;
+      await route.fulfill({ response, json: Array.isArray(body) ? body.map((item, i) => (procedures[i] === procedure ? failed : item)) : failed });
+    },
+  );
+  const from = (now: boolean) => () => ((fails = now), go());
+  return { hold: () => void (held = new Promise((resolve) => (go = resolve))), fail: from(true), serve: from(false) };
 }
 
 /** Saves the signed-in person's language on their account, as the account menu does. */

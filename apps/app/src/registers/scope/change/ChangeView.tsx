@@ -35,6 +35,7 @@ export interface ChangeViewProps {
 }
 
 const CHANGES = '/plan/scope?view=changes';
+const NO_CLAUSES = { weighAt: null, signAt: null };
 
 export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps) {
   const { locale, m, layout, scale } = useLook();
@@ -74,7 +75,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
                   {stands.words}
                 </Words>
                 {stands.more}
-                {assessing ? <Clause at={edge.weighAt} /> : null}
+                {assessing ? <Clause at={edge?.weighAt} /> : null}
               </Words>
               <Beside words={come.filter(Boolean).join(' · ')}>
                 {assessing && !readOnly ? (
@@ -84,7 +85,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
                 ) : null}
               </Beside>
               {undated ? (
-                <Beside words={edge.within ? w.weigh.noDay : w.weigh.noRule}>
+                <Beside words={edge && !edge.within ? w.weigh.noRule : w.weigh.noDay}>
                   {readOnly ? null : (
                     <Act small onPress={() => setOpen('day')}>
                       {w.weigh.set}
@@ -104,7 +105,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
                   {readFirst ? null : deputy}
                   <Earlier page={page} />
                 </View>
-                <ContractSays page={page} edge={edge} asks={assessing && !readOnly} />
+                <ContractSays page={page} missing={edge?.missing ?? null} asks={assessing && !readOnly} />
               </Two>
             </View>
           </>
@@ -118,7 +119,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
         <Band ground={document ? undefined : 'quiet'}>
           <Heading>{w.change.where}</Heading>
           <View style={{ marginTop: 20 }}>
-            <RequestSteps edge={edge} now={stepOf(request.status)} />
+            <RequestSteps edge={edge ?? NO_CLAUSES} now={stepOf(request.status)} />
           </View>
         </Band>
       </Brief>

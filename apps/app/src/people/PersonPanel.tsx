@@ -69,13 +69,15 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
   const tell = useTell();
   const [beside, setBeside] = useState<{ what: 'invite' } | { what: 'invitation'; id: string } | null>(null);
   const invites = !!project.data?.can.invite && !here?.archivedOn;
-  const sent = invitationOf(person, invitations.data ?? []);
+  // Whoever may invite reads who was invited already: until that is there, nobody is said to have no way in, or invited again.
+  const asks = invites && !person.hasAccount && !invitations.data;
+  const sent = asks ? undefined : invitationOf(person, invitations.data ?? []);
   const { email } = person;
   const p = w.person;
   if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
   if (beside) return <InvitationPanel of={invitations.data?.find((i) => i.id === beside.id) ?? null} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
   // Whether our own people can sign in isn't a guest's to be told.
-  const shut = person.hasAccount || orgRole === 'guest' ? null : sent ? stateOf(sent, w) : w.noAccount;
+  const shut = person.hasAccount || orgRole === 'guest' || asks ? null : sent ? stateOf(sent, w) : w.noAccount;
   return (
     <Panel open onClose={onClose} title={person.name} named mark={<Face {...faceOf(person, party.kind, me.user.email)} size="medium" />} sub={<Facts of={rolesOf(m, person)} />}>
       <View style={{ gap: 30, paddingBottom: 16 }}>
@@ -95,46 +97,66 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
               shut,
             ]}
           />
-          <Acts>
-            {shut && invites ? (
-              <Act small said={sent ? w.openOfOf(person.name) : w.inviteOf(person.name)} onPress={() => setBeside(sent ? { what: 'invitation', id: sent.id } : { what: 'invite' })}>
-                {sent ? w.link.open : w.invite}
-              </Act>
-            ) : null}
-            {email && email !== me.user.email ? (
-              <Act small said={w.messageToOf(person.name)} onPress={() => void Linking.openURL(mailTo(email))}>
-                {w.message}
-              </Act>
-            ) : null}
-            {email ? (
-              <Act small onPress={() => void Clipboard.setStringAsync(email).then(() => tell(p.copied))}>
-                {p.copy}
-              </Act>
-            ) : null}
-            {sees && party.kind !== 'internal' ? (
-              <Act small href={`/plan/team/${party.id}`} onPress={onClose} said={w.actOf(w.theirPage, party.name)}>
-                {w.theirPage}
-              </Act>
-            ) : null}
-          </Acts>
+          {asks && invitations.error ? (
+            <View style={{ marginTop: 8 }}>
+              <Words as="note" tone="mute">
+                {w.link.open}
+              </Words>
+              <NotLoaded error={invitations.error} onRetry={() => void invitations.refetch()} />
+            </View>
+          ) : null}
+          {asks && !invitations.error ? (
+            <Loading blocks={[{ kind: 'title' }, { kind: 'button' }]} />
+          ) : (
+            <Acts>
+              {shut && invites ? (
+                <Act small said={sent ? w.openOfOf(person.name) : w.inviteOf(person.name)} onPress={() => setBeside(sent ? { what: 'invitation', id: sent.id } : { what: 'invite' })}>
+                  {sent ? w.link.open : w.invite}
+                </Act>
+              ) : null}
+              {email && email !== me.user.email ? (
+                <Act small said={w.messageToOf(person.name)} onPress={() => void Linking.openURL(mailTo(email))}>
+                  {w.message}
+                </Act>
+              ) : null}
+              {email ? (
+                <Act small onPress={() => void Clipboard.setStringAsync(email).then(() => tell(p.copied))}>
+                  {p.copy}
+                </Act>
+              ) : null}
+              {sees && party.kind !== 'internal' ? (
+                <Act small href={`/plan/team/${party.id}`} onPress={onClose} said={w.actOf(w.theirPage, party.name)}>
+                  {w.theirPage}
+                </Act>
+              ) : null}
+            </Acts>
+          )}
         </View>
-        {sees ? <Work person={person} w={w} onClose={onClose} /> : null}
+        {sees ? <Work person={person} ours={party.kind === 'internal'} w={w} onClose={onClose} /> : null}
       </View>
     </Panel>
   );
 }
 
+interface WorkProps {
+  person: Member;
+  /** On our own side, whose weeks alone are counted. */
+  ours: boolean;
+  w: TeamPageWords;
+  onClose: () => void;
+}
+
 /** What they owe and wait for, and their weeks, for whoever sees the plan. */
-function Work({ person, w, onClose }: { person: Member; w: TeamPageWords; onClose: () => void }) {
+function Work(props: WorkProps) {
   const plan = usePlan();
   const owed = useCommitments();
   const failed = [plan, owed].find((q) => q.isError && !q.data);
   if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
   if (!plan.data || !owed.data) return <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} />;
-  return <Read person={person} plan={plan.data} data={owed.data} w={w} onClose={onClose} />;
+  return <Read {...props} plan={plan.data} data={owed.data} />;
 }
 
-function Read({ person, plan, data, w, onClose }: { person: Member; plan: PlanSnapshot; data: CommitmentsData; w: TeamPageWords; onClose: () => void }) {
+function Read({ person, ours, plan, data, w, onClose }: WorkProps & { plan: PlanSnapshot; data: CommitmentsData }) {
   const { locale } = useLook();
   const trpc = useTRPC();
   const tasks = useTaskSheet();
@@ -183,6 +205,11 @@ function Read({ person, plan, data, w, onClose }: { person: Member; plan: PlanSn
         <Lines of={[piece.owners.length ? cw.names(piece.owners.map((o) => o.name)) : null, <Say key="stands" of={standing(cw, piece, { brief: true })} />]} />
       ))}
       {weeks.data && row ? <Ahead of={weeks.data} row={row} plan={plan} w={w} onTask={open} /> : null}
+      {ours && weeks.error && !weeks.data ? (
+        <Part title={p.weeks}>
+          <NotLoaded error={weeks.error} onRetry={() => void weeks.refetch()} />
+        </Part>
+      ) : null}
     </>
   );
 }

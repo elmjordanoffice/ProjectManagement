@@ -8,6 +8,7 @@ import { Section, Sections } from '../settings/Section';
 import { Area, Read } from './Area';
 import { ReportTemplates } from './ReportTemplates';
 import { holdsLine, type Template } from './holds';
+import { NoTemplates } from './NoTemplates';
 import { TemplatePanel } from './TemplatePanel';
 
 const VIEWS = ['projects', 'reports'] as const;
@@ -41,11 +42,12 @@ function ProjectTemplates() {
       {({ templates }) => {
         const [offered, retired] = [templates.filter((one) => one.active), templates.filter((one) => !one.active)];
         const chosen = templates.find(({ id }) => id === open);
+        if (!templates.length) return <NoTemplates />;
         return (
           <>
             <Sections>
               <Section list={offered.length > 0} name={w.offered} note={offered.length ? w.offeredNote : undefined}>
-                {offered.length ? <List label={w.offered} of={offered} onOpen={setOpen} /> : <Nothing words={w.none} />}
+                {offered.length ? <List label={w.offered} of={offered} onOpen={setOpen} /> : <Nothing words={w.noneOffered} />}
               </Section>
               {retired.length ? (
                 <Section list name={w.retired} note={w.retiredNote}>

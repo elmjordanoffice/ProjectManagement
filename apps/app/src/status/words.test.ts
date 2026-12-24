@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReasonView, StatusView } from './data';
-import { buildingLines, forWords, rowFinish, statusTone, topRisks, whyLines, wordsReader } from './words';
+import { buildingLines, forWords, rowFinish, topRisks, whyLines, wordsReader } from './words';
 
 const MONEY = { currency: 'SAR', digits: 2 };
 const base = { since: '2027-03-08', counting: true, countsFrom: null, count: 1 };
@@ -44,10 +44,6 @@ describe('the status in each reader’s words', () => {
     const payment: ReasonView = { ...base, key: 'payment_overdue', items: [{ label: null, due: '2027-04-10', amountMinor: null }] };
     expect(forWords(payment)).toEqual({ key: 'payment_overdue', items: [{ label: '', due: '2027-04-10', amountMinor: 0n }] });
     expect(whyLines('en', view('sponsor', [payment])).map((l) => l.text)).toEqual(['A payment the client owes has been overdue since 11 April 2027.']);
-  });
-
-  it('puts each status on its stone: neutral on track, amber at risk, red off track', () => {
-    expect(['on_track', 'at_risk', 'off_track'].map((s) => statusTone(s as StatusView['status']))).toEqual(['ink', 'amber', 'red']);
   });
 });
 

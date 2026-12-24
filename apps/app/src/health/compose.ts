@@ -254,7 +254,7 @@ export interface ChancesMethod {
   stretches: ReturnType<typeof stretchRows>['rows'];
 }
 
-export function methodOf({ locale }: HealthAt, { forecast: f }: Pick<HealthSeen, 'forecast'>): { finish: FinishMethod | null; chances: ChancesMethod | null } {
+export function methodOf({ locale }: Pick<HealthAt, 'locale'>, { forecast: f }: Pick<HealthSeen, 'forecast'>): { finish: FinishMethod | null; chances: ChancesMethod | null } {
   if (f.delivered || f.case === 'finished') return { finish: null, chances: null };
   const m = forecastMethod(locale, f, f.calendar);
   const c = f.chances && chancesMethod(locale, f.chances, f.key?.name ?? null, 'manager');

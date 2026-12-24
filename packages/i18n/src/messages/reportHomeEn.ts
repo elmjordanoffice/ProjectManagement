@@ -26,12 +26,18 @@ export const reportHomeEn = {
     /** Where the sponsor isn't known by name. */
     alone: plural({ one: '1 decision waits for the sponsor', other: '{count} decisions wait for the sponsor' }),
     open: 'Open the decisions',
-    late: plural({ one: '1 day late', other: '{count} days late' }),
+    /** Its name while it isn't known how many there are. */
+    name: 'Decisions that wait for the sponsor',
   },
   open: { reports: 'Open the reports', health: 'Open Project health', stages: 'Open Stages' },
   /** What each stone in the list of areas means, in the words that Project health counts them by. */
   key: { late: 'missed', risk: 'to watch', done: 'fine', none: 'no data' },
   stands: 'How the project stands',
+  /** For whoever a report is sent to: when the latest came. It follows "5 reports for you". */
+  given: {
+    to: plural({ one: 'It was given to {party} on {date}.', other: 'The latest was given to {party} on {date}.' }),
+    on: plural({ one: 'It was given on {date}.', other: 'The latest was given on {date}.' }),
+  },
   missing: { title: 'Still open in {stage}', none: 'Everything for {stage} is ready' },
   /** Under each sum of how the drawing's figures are worked out. */
   sums: {

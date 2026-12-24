@@ -61,7 +61,11 @@ export function taskPanelWords(locale: Locale, today: string) {
       // «وبعدها» already joins the two.
       return after ? `${count(o.before, before)}${locale === 'ar' ? ' ' : ', '}${count(o.after, after)}` : count(o.before, before);
     },
-    notesLine: (note: boolean, files: number): string => [note ? w.notes.one : null, files ? count(w.notes.files, files) : null].filter(Boolean).join(s.comma) || w.notes.none,
+    /** The files are `null` while they load and `failed` once they didn't: then there is no saying that nothing is there. */
+    notesLine: (note: boolean, files: number | null | 'failed'): string => {
+      if (files === 'failed') return note ? w.notes.oneUnread : w.notes.unread;
+      return [note ? w.notes.one : null, files ? count(w.notes.files, files) : null].filter(Boolean).join(s.comma) || (files === null ? '' : w.notes.none);
+    },
     /** What waits on it, and on how many other late tasks as well. */
     waitOn: (n: number, others: number) => count(others === 0 ? w.waits.on : others === 1 ? w.waits.onOther : w.waits.onOthers, n),
   };

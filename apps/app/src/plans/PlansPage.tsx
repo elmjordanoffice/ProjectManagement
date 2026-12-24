@@ -42,7 +42,7 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   const rows = layout === 'phone' || scale >= 1.5;
   const at = { locale, today: data.today };
   const registers = projectRole === 'team';
-  const kickoff = data.kickoff && standsForKickoff(data.kickoff) ? data.kickoff : null;
+  const { kickoff } = data;
   const under = !!kickoff || registers || (rows && data.plans.length > 0);
   return (
     <Brief
@@ -306,10 +306,8 @@ function kickoffCover({ draft }: Draft): CoverOf | null {
 
 type Kickoff = NonNullable<Plans['kickoff']>;
 const begun = ({ draft, run }: Draft) => !!draft || !!run;
-/** Before the kick-off both its papers stand here. Once it was held, what was written for it does, where anything can have been. */
-const standsForKickoff = (of: Kickoff) => !of.started || of.charterApproved || of.drafts.some(begun);
 
-/** The outline of the slides and the first email: how far each is, and whether the email has gone. After the kick-off, what was written for it. */
+/** The outline of the slides and the first email: how far each is, and whether the email has gone. After the kick-off, the day it was held and what was written for it. */
 function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boolean }) {
   const { c, locale } = useLook();
   const { width } = usePage();

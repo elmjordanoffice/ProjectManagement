@@ -74,12 +74,14 @@ export default {
   first: page({ ...managed, ...here({ startsOn: null }), ...status({ ...track, since: '2027-03-10', forecast: empty().forecast as StatusView['forecast'] }), 'status.health': empty(), ...warning({ status: 'on_track', worse: null }), ...waits([]), ...listed(waiting, { waiting: [], sent: [] }) }),
   /** Nobody is named as the sponsor. */
   unnamed: page({ ...managed, ...status({ sponsorName: null }), ...warning({ sponsorName: null }) }),
-  closing: page({ ...calm, ...here({ phase: 'closing' }), ...status({ status: 'finished', shown: 'finished', since: '2027-09-05', reasons: [], building: [], forecast: finish({ case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done }) }), 'status.health': seenOf({}, { running: false, forecast: { ...PACE, case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done } }), ...warning({ status: 'finished', worse: null } as Partial<Warning>) }),
+  closing: page({ ...calm, ...here({ phase: 'closing' }), ...status({ status: 'on_track', shown: 'finished', since: '2027-09-05', reasons: [], building: [], forecast: finish({ case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done }) }), 'status.health': seenOf({}, { running: false, forecast: { ...PACE, case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done } }), ...warning({ status: 'on_track', worse: null }) }),
   archived: page({ ...calm, ...here({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }),
   coManager: page({ ...managed, ...here({ myRole: 'co_manager' }) }),
   /** Every part of the page but the status failed. */
-  parts: page({ ...managed, 'status.health': new Refused('INTERNAL_SERVER_ERROR'), 'reports.list': new Refused('INTERNAL_SERVER_ERROR'), 'readiness.get': new Refused('INTERNAL_SERVER_ERROR') }),
+  parts: page({ ...managed, 'status.health': new Refused('INTERNAL_SERVER_ERROR'), 'reports.list': new Refused('INTERNAL_SERVER_ERROR'), 'readiness.get': new Refused('INTERNAL_SERVER_ERROR'), 'sponsor.home': new Refused('INTERNAL_SERVER_ERROR') }),
   sponsor: page({ ...someone(sponsors), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(omar, { sent: [toSponsor, ...earlier] }), 'reports.reach': { offered: true, manages: false } }),
+  /** The sponsor's budget failed: the drawing has no money in it, and the page says so. */
+  sponsorParts: page({ ...someone(sponsors), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(omar, { sent: [toSponsor, ...earlier] }), 'reports.reach': { offered: true, manages: false }, 'sponsor.home': new Refused('INTERNAL_SERVER_ERROR') }),
   team: page({ ...someone(member), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(salma, { sent: [] }), 'reports.reach': { offered: false, manages: false } }),
   observer: page({ ...someone(dalia), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(salma, { sent: earlier }), 'reports.reach': { offered: true, manages: false } }),
   /** An observer who works elsewhere is told nothing of the status. */

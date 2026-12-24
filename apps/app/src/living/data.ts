@@ -9,8 +9,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { DayProblem } from '../lib/dates';
 import { freshen } from '../lib/freshen';
 import { oneAtATime } from '../lib/inflight';
-import { saveErrorText } from '../lib/readErrorText';
-import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
 import { stepRan } from '../today/prepared';
@@ -112,13 +111,6 @@ export function usePrepareOnOpen(): void {
       })
       .catch(() => undefined);
   }, [projectId, userId, manages, client, qc, trpc]);
-}
-
-/** The words for a refusal of a contract dates, acceptance or payment step, by the code the server returns. */
-export function livingErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
-  const code = errorCode(error);
-  if (code && code in t.m.contractErrors) return t.m.contractErrors[code as keyof typeof t.m.contractErrors];
-  return saveErrorText(t, error);
 }
 
 /**

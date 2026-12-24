@@ -125,7 +125,7 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await letter.getByRole('textbox', { name: 'Sentence 1' }).fill('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.');
   await letter.getByRole('button', { name: 'Keep the words' }).click();
   await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.'))).toBeVisible();
-  await expect(page.getByText('Hana Aziz wrote this.')).toBeVisible();
+  await expect(page.getByText(drawn('A hand-written test answer, not from Deputy. Hana Aziz changed it.'))).toBeVisible();
   // What asks stands beside the sheet, one card for each, and the page's action leads to the first of them.
   const approve = page.getByRole('button', { name: 'Approve the pack' });
   await expect(approve).toHaveCount(0);

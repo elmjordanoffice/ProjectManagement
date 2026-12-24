@@ -46,6 +46,7 @@ import {
 import { PAGE_HREF, useNav } from './nav';
 import { NEW_PROJECT } from './navOrder';
 import { hitRow, type Row, type SearchHit } from './paletteGroups';
+import { listState } from './searchState';
 import { useShell } from './ShellContext';
 import { orgName } from './useFrameFacts';
 
@@ -125,23 +126,38 @@ export function usePlaces(words: string): Row[] {
   }, [chooseAllProjects, held.offered, m, org.name, orgRole, project, spaces, touch, words]);
 }
 
+/** The lists of the open project that search looks through itself: which of them didn't come, and whether one is still coming. */
+export interface Lists {
+  missed: ('plans' | 'people' | 'parties' | 'documents')[];
+  looking: boolean;
+  again: () => void;
+}
+
 /** What the open project holds: what the server found in it, its plans and their sections, its people and parties, and its documents. */
-export function useProjectRows(words: string, hits: readonly SearchHit[]): Row[] {
+export function useProjectRows(words: string, hits: readonly SearchHit[]): { rows: Row[]; lists: Lists } {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const { project } = useSession();
   const { pages } = useNav();
   const sees = useSeesPlan();
-  const plans = usePlanList().data;
-  const commitments = useCommitments().data;
+  const reads = pages.some((p) => p.key === 'plans');
+  const [planList, commitmentList] = [usePlanList(), useCommitments()];
   const of = { projectId: project?.id ?? '' };
-  const documents = useQuery(trpc.projects.documents.queryOptions(of, { enabled: !!project })).data;
-  const people = useQuery(trpc.projects.people.queryOptions(of, { enabled: !!project })).data;
-  return useMemo(() => {
+  const documentList = useQuery(trpc.projects.documents.queryOptions(of, { enabled: !!project }));
+  const peopleList = useQuery(trpc.projects.people.queryOptions(of, { enabled: !!project }));
+  const [plans, commitments, documents, people] = [planList.data, commitmentList.data, documentList.data, peopleList.data];
+  const lists = [
+    { part: 'plans' as const, query: planList, state: reads ? listState(planList) : 'done' },
+    { part: 'people' as const, query: peopleList, state: listState(peopleList) },
+    { part: 'parties' as const, query: commitmentList, state: listState(commitmentList) },
+    { part: 'documents' as const, query: documentList, state: listState(documentList) },
+  ];
+  const lost = lists.filter(({ state }) => state === 'failed');
+  const rows = useMemo(() => {
     const row = rowNumberIn(words);
     const rows: Row[] = hits.map((hit) => hitRow(hit, { m, locale, row }));
     // Every plan for a manager, the approved ones for everyone else, as Charter and plans shows them (UX-51).
-    if (plans?.visible && pages.some((p) => p.key === 'plans')) {
+    if (plans?.visible && reads) {
       for (const p of plans.plans) {
         if (!plans.canManage && !p.approved) continue;
         const [name, holds] = [m.planKinds[p.kind], m.planKindSummaries[p.kind]];
@@ -166,7 +182,8 @@ export function useProjectRows(words: string, hits: readonly SearchHit[]): Row[]
     }
     for (const d of documents ?? []) if (textMatches(words, d.title)) rows.push({ id: `doc-${d.id}`, group: 'documents', label: d.title, detail: m.documentKinds[d.kind], mark: { icon: FileTextIcon }, target: go(`${PAGE_HREF.documents}/${d.id}`) });
     return rows;
-  }, [commitments, documents, hits, locale, m, pages, people, plans, sees, words]);
+  }, [commitments, documents, hits, locale, m, people, plans, reads, sees, words]);
+  return { rows, lists: { missed: lost.map(({ part }) => part), looking: lists.some(({ state }) => state === 'looking'), again: () => void Promise.all(lost.map(({ query }) => query.refetch())) } };
 }
 
 /** The person's other projects and organisations, by name. */

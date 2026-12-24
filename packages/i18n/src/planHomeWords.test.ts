@@ -23,6 +23,10 @@ describe('where go-live stands', () => {
       'The contract asks for 31 August. If the rest goes to plan, it is 26 September.',
       'موعده في العقد 31 أغسطس. وإذا سار باقي العمل وفق الخطة، فموعده 26 سبتمبر.',
     ]);
+    expect(both((w) => w.under({ due, plan: '2027-09-26', title: { is: 'pace', on: '2027-12-08' }, days: true }))).toEqual([
+      'The contract asks for 31 August. If the rest goes to plan, it is 26 September, 26 days late.',
+      'موعده في العقد 31 أغسطس. وإذا سار باقي العمل وفق الخطة، فموعده 26 سبتمبر، متأخر 26 يومًا.',
+    ]);
     expect(plain(en.under({ due, plan: '2027-12-08', title: { is: 'pace', on: '2027-12-08' } }))).toBe('The contract asks for 31 August. It is the same day if the rest goes to plan.');
     expect(plain(en.under({ due: { on: '2027-08-31', or: '2027-09-07' }, plan: '2027-09-26', title: { is: 'plan', on: '2027-09-26' } }))).toBe('The contract asks for 31 August or 7 September.');
     expect(en.under({ due, plan: null, title: { is: 'asked', on: '2027-08-31' } })).toBe('');

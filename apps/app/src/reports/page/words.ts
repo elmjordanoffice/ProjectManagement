@@ -64,6 +64,12 @@ export function reportsTitle(locale: Locale, of: Reports, lead: Lead, approves: 
   }
 }
 
+/** The same for whoever reports are sent to: "2 reports for you". Nothing is said of what is late, waits or comes. */
+export function sentToYou(locale: Locale, { sent }: Pick<Reports, 'sent'>): string {
+  const { title } = reportsPageWords(locale);
+  return sent.length ? pluralise(locale, title.readers, sent.length) : title.noneForYou;
+}
+
 /** A report's day as a card: which report, how it stands and for whom. */
 export function dayCard(locale: Locale, day: ReportDay): DayCardsProps['cards'][number] {
   const { days } = reportsPageWords(locale);

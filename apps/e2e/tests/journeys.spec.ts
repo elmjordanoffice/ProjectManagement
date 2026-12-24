@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, tile, todayLink, trpc } from './helpers';
+import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, tile, todayLink, trpc, plansPageNames, plansPages } from './helpers';
 import { line, openPhase } from './plan-pages';
 
 /**
@@ -434,16 +434,12 @@ const HOMES: Record<Who, SpaceName[]> = {
 
 const WHO = Object.keys(SPACES) as Who[];
 
-/** What Plan's home lists last, since it lists the pages of the plan before the room that tries them (docs/foresight.md section 3.1). */
+/** A page of Plan that search finds under no name of its own (docs/foresight.md section 3.1). */
 const ROOM = 'Rehearsal room';
 /** On a phone it has a bar of its own in the tab bar's place, whose way back leads to its space. */
 const ALONE = 'What if…';
-const homePages = (who: Who, space: SpaceName): string[] => {
-  const pages = SPACES[who][space]!;
-  return pages.includes(ROOM) ? [...pages.filter((name) => name !== ROOM), ROOM] : pages;
-};
 
-/** What search finds of a space's pages: the rehearsal room is a part of Plan's home and has no row of its own there. */
+/** What search finds of a space's pages: the rehearsal room has no row of its own there. */
 const foundPages = (who: Who, space: SpaceName): string[] => SPACES[who][space]!.filter((name) => name !== ROOM);
 
 /**
@@ -455,8 +451,8 @@ const knowledge = (who: Who): string[] => (who === 'salma' || who === 'rami' ? [
 /** What a space opens on: its own home, titled by the space, or its one page. */
 const opensOn = (who: Who, space: SpaceName) => (space === 'Today' || HOMES[who].includes(space) ? space : SPACES[who][space]![0]!);
 
-/** Plan's and Report's homes list their pages in the page itself, whatever the sidebar lists. */
-const homeList = (page: Page, space: SpaceName) => page.getByRole('main').getByRole('list', { name: `Pages in ${space}` });
+/** Plan's and Report's homes list their pages in the page itself, whatever the sidebar lists: Plan's under what the plan rests on. */
+const homeList = (page: Page, space: SpaceName) => (space === 'Plan' ? plansPages(page) : page.getByRole('main').getByRole('list', { name: `Pages in ${space}` }));
 
 /** The way to a page from its space's home: its row, and on Run the round arrow of the tile that says what is live on it. */
 const homeLink = (page: Page, space: SpaceName, name: string) =>
@@ -464,8 +460,8 @@ const homeLink = (page: Page, space: SpaceName, name: string) =>
 
 /** A space's home offers each of the space's pages, in the order of the navigation; Run's stand in the order of what needs the person. */
 async function homeOffers(page: Page, who: Who, space: SpaceName) {
-  const pages = homePages(who, space);
-  if (space !== 'Run') return expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(pages);
+  const pages = SPACES[who][space]!;
+  if (space !== 'Run') return expect(space === 'Plan' ? await plansPageNames(page) : await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(pages);
   for (const name of pages) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toBeVisible();
   const offered = [...new Set((await namesIn(page.getByRole('main'), 'link')).flatMap((name) => /^Open (.+)$/.exec(name)?.[1] ?? []))];
   expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages].sort());
@@ -565,7 +561,7 @@ test('on a tablet, the rail offers each role its spaces, and every page of a spa
       await expectPage(page, opensOn(who, space), `${who}: ${space}`);
       if (HOMES[who].includes(space)) {
         await homeOffers(page, who, space);
-        const last = homePages(who, space).at(-1)!;
+        const last = SPACES[who][space]!.at(-1)!;
         await homeLink(page, space, last).click();
         await expectPage(page, last, `${who}: ${last}`);
         // The rail holds the spaces alone, and still says which of them the page is in.
@@ -593,7 +589,7 @@ test('on Plan’s home a row that can be pressed never moves away from the press
     );
     await page.reload();
     await openSpace(page, 'Plan');
-    const last = homeLink(page, 'Plan', homePages(who, 'Plan').at(-1)!);
+    const last = homeLink(page, 'Plan', SPACES[who].Plan!.at(-1)!);
     await expect(last, who).toBeVisible();
     const first = await last.evaluate((el) => el.getBoundingClientRect().top);
     const moved = await last.evaluate(async (el, from) => {
@@ -768,7 +764,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
 
   // A space's tab opens its home, which lists its pages: every page is its tab and one tap, and its back button returns.
   await bar.getByRole('link', { name: 'Plan', exact: true }).click();
-  await expect(heading(page, 'Plan')).toBeVisible();
+  await expectPage(page, 'Plan');
   await homeOffers(page, 'layla', 'Plan');
   await homeLink(page, 'Plan', 'Documents').click();
   await expectPage(page, 'Documents');
@@ -784,7 +780,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   const back = page.getByRole('banner').getByRole('link', { name: 'Back to Plan', exact: true });
   expect(await back.evaluate((el) => !!(el.compareDocumentPosition(document.getElementById('main')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
-  await expect(heading(page, 'Plan')).toBeVisible();
+  await expectPage(page, 'Plan');
   await bar.getByRole('link', { name: 'Run', exact: true }).click();
   await expectPage(page, 'Run');
   await homeOffers(page, 'layla', 'Run');
@@ -807,8 +803,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
     expect(await tabs(), who).toEqual(names);
     for (const space of names) {
       let left: string | null = null;
-      // The rehearsal room, a row of Plan's home alone for the managers, is two taps away as every sub-page is.
-      for (const name of homePages(who, space)) {
+      for (const name of SPACES[who][space]!) {
         // Back to Today first, which is not counted: the taps are counted from the tab bar.
         await todayLink(bar).click();
         await expectPage(page, 'Today');
@@ -908,7 +903,7 @@ test('on a tablet, the rail names each space under its icon, and the space’s o
   for (const name of ['Today', 'Plan', 'Run', 'Report']) await expect(nav.getByText(name, { exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
   await openSpace(page, 'Plan');
-  await expect(heading(page, 'Plan')).toBeVisible();
+  await expectPage(page, 'Plan');
   await homeList(page, 'Plan').getByRole('link', { name: 'Charter and plans', exact: true }).click();
   await expectPage(page, 'Charter and plans');
 });

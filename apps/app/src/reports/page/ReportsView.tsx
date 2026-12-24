@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatNumber, interpolate, names, personName, pluralise, reportKindName, reportsPageWords, slipDay } from '@almodeer/i18n';
+import { daysLate, formatNumber, interpolate, names, personName, pluralise, reportKindName, reportsPageWords, slipDay, slipLateness } from '@almodeer/i18n';
 import { CountList, DayCards, FigureLine, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Row, Rows, Second, Tile, TilePage, useLook, WithDrawing, Words } from '../../kit';
+import { Stone } from '../../drawings';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
@@ -173,12 +174,12 @@ function Waiting({ of, today }: { of: readonly ReportListRow[]; today: string })
   );
 }
 
-/** A report in a list of the ones that wait. */
+/** A report in a list of the ones that wait. The ones to approve are marked. */
 export function WaitingRow({ of, today }: { of: ReportListRow; today: string }) {
   const { locale } = useLook();
   const { states } = reportsPageWords(locale).waiting;
   const { name, typed } = reportNamed(locale, of);
-  const late = of.late && of.occursOn ? daysBetween(of.occursOn, today) : 0;
+  const late = of.late && of.occursOn ? daysLate(of.occursOn, today) : 0;
   return (
     <Row
       name={typed ? name : <>{name}</>}
@@ -186,15 +187,26 @@ export function WaitingRow({ of, today }: { of: ReportListRow; today: string }) 
       open={{ href: reportPage(of.id) }}
       caret
       end={
-        <Words as="note" weight="600" tone={late ? 'lateInk' : 'mute'}>
-          {late ? pluralise(locale, states.late, late) : states[of.status === 'approved' ? 'approved' : 'draft']}
-        </Words>
+        late ? (
+          <Words as="note" weight="600" tone="lateInk">
+            {slipLateness(locale, late)}
+          </Words>
+        ) : of.status === 'approved' ? (
+          <Words as="note" weight="600" tone="mute">
+            {states.approved}
+          </Words>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
+            <Stone state="risk" />
+            <Words as="note" weight="600">
+              {states.draft}
+            </Words>
+          </View>
+        )
       }
     />
   );
 }
-
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 /** How many have gone, and to whom the last one went; and the other papers: payment requests, change requests, closure packs. */
 function Given({ of: { sent, today }, others }: { of: Reports; others: number }) {

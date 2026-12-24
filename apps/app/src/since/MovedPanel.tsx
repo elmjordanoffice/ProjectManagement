@@ -8,7 +8,7 @@ import { earlierNotListedText } from '@almodeer/i18n';
 import { Act, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import { lineWords, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
+import { lineWords, movedOf, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
 import { useSinceGo } from './SinceList';
 
 /** The list a space's home reads, and how many are left on it. Null before the first visit is over, or with nothing new. */
@@ -16,8 +16,7 @@ export function useMoved(space: 'plan' | 'run') {
   const trpc = useTRPC();
   const { project } = useSession();
   const list = useQuery(trpc.since.list.queryOptions({ projectId: project?.id ?? '', space }, { enabled: !!project }));
-  const view = list.data;
-  return view && !view.firstVisit && view.lines.length > 0 && view.lastLookDay ? { view, count: view.lines.length + view.earlier, since: view.lastLookDay } : null;
+  return movedOf(list.data);
 }
 
 export function MovedPanel({ space, view, onClose }: { space: 'plan' | 'run'; view: SinceView; onClose: () => void }) {

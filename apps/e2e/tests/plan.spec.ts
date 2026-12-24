@@ -674,9 +674,9 @@ test('Undo never reaches back into a project left by switching organisation', as
     await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
     await projectButton(page, 'Personal').click();
     await page.getByRole('menuitem', { name: 'Sarab Systems' }).click();
-    // Plan opens on its home, and the Schedule is one click from it.
+    // Plan opens on its own page, and the Schedule is one click from it.
     await openSpace(page, 'Plan');
-    await expect(heading(page, 'Plan')).toBeVisible();
+    await expectPage(page, 'Plan');
     await mainNav(page).getByRole('link', { name: 'Schedule', exact: true }).click();
     await expect(heading(page, 'Schedule')).toBeVisible();
 

@@ -134,7 +134,7 @@ test.describe('C12, since you last looked', () => {
 
     // Leaving the page and coming back still lists all three: a visit alone clears nothing.
     await page.goto('/plan');
-    await expect(page.getByRole('heading', { level: 1, name: m.nav.spaces.plan })).toBeVisible();
+    await expectPage(page, m.nav.spaces.plan);
     await page.goto('/sponsor');
     panel = await openSince(page);
     await expect(linesOf(panel)).toHaveCount(3);
@@ -238,7 +238,7 @@ test.describe('C12, since you last looked', () => {
 
         // Leaving Today and coming back still lists it.
         await page.goto('/plan');
-        await expect(page.getByRole('heading', { level: 1, name: m.nav.spaces.plan })).toBeVisible();
+        await expectPage(page, m.nav.spaces.plan);
         await page.goto('/today');
         panel = await openSince(page, locale);
         await expect(line()).toBeVisible();
