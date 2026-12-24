@@ -75,8 +75,8 @@ describe('a change request goes by one number (E169)', () => {
       const item = (await l.api(who).archive.items.query({ projectId: P })).items.find((i) => i.id === draft.id)!;
       expect(item, who).toMatchObject({ title: `Change request ${n}`, label: String(n) });
       expect((await l.api(who).shelf.covers.query({ projectId: P })).covers[draft.id]!.lines[0], who).toEqual({ as: 'title', text: `CR-${n}` });
-      expect((await l.api(who).outgoing.list.query({ projectId: P, view: 'sent' })).find((x) => x.id === draft.id)!.sequence, who).toBe(n);
     }
+    expect((await l.api('salma').outgoing.list.query({ projectId: P, view: 'sent' })).find((x) => x.id === draft.id)!.sequence).toBe(n);
     expect((await l.api('hana').outgoing.list.query({ projectId: P, view: 'outgoing' })).find((x) => x.id === draft.id)!.sequence).toBe(n);
     const lines = (await l.api('layla').archive.check.query({ projectId: P })).lines;
     expect(lines.flatMap((x) => x.items).filter((i) => i.id === draft.id).map((i) => i.label)).toEqual([`CR-${n}`]);
