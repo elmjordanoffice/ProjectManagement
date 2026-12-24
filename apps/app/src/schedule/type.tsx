@@ -141,6 +141,9 @@ export function linesIn(text: string, width: number, wide: (text: string) => num
   return lines;
 }
 
+/** How high words come out in a width, before they are drawn. */
+export const heightIn = (faces: Faces, text: string, style: 'note' | 'small', weight: StyleWeight, room: number): number => linesIn(text, room, (words) => faces.wide(words, style, weight)) * faces.of(style, weight, faces.locale).lineHeight;
+
 /** A name in its own language and direction, starting at the reading side, and cut at a word's end where its lines can't hold it. */
 export function nameIn(faces: Faces, name: string, style: 'note' | 'small', weight: StyleWeight, room: number, lines: number): { shown: string; cut: boolean; script: Locale } {
   const dir = textDirection(name, faces.dir);

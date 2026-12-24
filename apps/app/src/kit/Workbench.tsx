@@ -74,7 +74,7 @@ export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProp
       )}
       {/* Its words begin inside their own targets. */}
       {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
-      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', flexShrink: loose ? 1 : 0, alignItems: 'center', gap: 6 }}>{end}</View> : null}
     </View>
   );
 }
@@ -91,6 +91,8 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const own = phone && !!told?.alone;
   const [head, setHead] = useState(TOP_BAR);
   const [act, setAct] = useState<number>(TAB_BAR.height);
+  /** A bar of one line, or a taller one as it is: words of twice the size give it several. */
+  const footed = (one: number) => (foot ? one + Math.max(0, act - TAB_BAR.height) : 0);
   const lowest = useSafeAreaInsets().bottom;
   const kept = useKeptClear(alone ? STUCK : 0);
   const line = (
@@ -119,7 +121,7 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const bar = (
     <>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: phone ? 0 : columns.start - 14, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
-        <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : phone ? 208 : 132} over={phone ? 56 : 44} />
+        <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : footed(phone ? 208 : 132)} over={phone ? 56 : 44} />
       </Animated.View>
       {own ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
@@ -132,9 +134,9 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
           {dock}
         </View>
       ) : foot ? (
-        <View role="region" aria-label={name} pointerEvents="box-none" style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
+        <Measured role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
           {foot}
-        </View>
+        </Measured>
       ) : null}
     </>
   );
@@ -146,7 +148,7 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
           <ScrollView
             ref={scroller}
             style={[{ flex: 1, backgroundColor: c.paper }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]}
-            contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 : 128) : foot ? 128 : 40 }}
+            contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? footed(204) || 128 : footed(128) || 40 }}
           >
             {own ? null : (
               <>
@@ -172,7 +174,7 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
         <View style={{ flex: 1, minHeight: 0, paddingTop: 12, paddingStart: columns.start }}>
           {line}
           {under}
-          <FootContext.Provider value={foot ? 128 : 0}>
+          <FootContext.Provider value={footed(128)}>
             <View onLayout={measure} style={{ flex: 1, minHeight: 0, marginEnd: EDGE }}>
               {children}
             </View>
