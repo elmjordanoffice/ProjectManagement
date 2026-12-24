@@ -563,6 +563,71 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'plan: an answer that is lost on its way says so by its button, and a second press adds its line once',
+    story: 'p4-plan/answersLost',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const lines = async () => main.getByRole('textbox').evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value ?? el.textContent ?? ''));
+      const before = (await lines()).length;
+      const lost = main.getByRole('alert').filter({ hasText: pick(lang, 'It wasn’t saved.', 'لم يُحفظ.') });
+      const add = main.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).last();
+      await add.click();
+      await lost.waitFor({ timeout: 3000 });
+      const once = (await lines()).length;
+      await add.click();
+      await lost.waitFor({ state: 'detached', timeout: 3000 });
+      const twice = await lines();
+      if (twice.length !== once || new Set(twice).size !== twice.length) return `${before} lines were ${once} after one press and ${twice.length} after two`;
+      // A reason written on the card: its own form says it wasn't kept, and holds what was typed.
+      await main.getByRole('button', { name: pick(lang, 'Doesn’t apply', 'لا تنطبق'), exact: true }).first().click();
+      const why = pick(lang, 'The client signs it with the contract.', 'يوقّعه العميل مع العقد.');
+      const reason = main.getByRole('textbox', { name: pick(lang, 'Why doesn’t it apply?', 'لماذا لا تنطبق؟') });
+      await reason.fill(why);
+      const keep = main.getByRole('button', { name: pick(lang, 'Keep the reason', 'حفظ السبب'), exact: true });
+      await keep.click();
+      await lost.waitFor({ timeout: 3000 });
+      if ((await reason.inputValue()) !== why) return 'the reason that was typed is gone';
+      await keep.click();
+      await lost.waitFor({ state: 'detached', timeout: 3000 });
+      return (await main.getByText(why).count()) ? null : 'the point doesn’t say the reason';
+    },
+  },
+  {
+    name: 'slides: at the top the keyboard goes to the slide’s title, its place is told, and one that is taken out can be put back',
+    story: 'p4-kickoff/slides',
+    width: 834,
+    run: async (page, lang) => {
+      await listen(page);
+      const pencil = (n: number) => page.getByRole('main').getByRole('button', { name: pick(lang, `Change slide ${n}`, `تعديل الشريحة ${n}`), exact: true });
+      const count = await page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('heading') }).count();
+      await pencil(3).click();
+      const panel = page.getByRole('dialog');
+      const title = panel.getByRole('textbox').first();
+      const name = await title.inputValue();
+      const up = panel.getByRole('button', { name: pick(lang, 'Move up', 'نقل إلى أعلى'), exact: true });
+      await up.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      const on = await title.evaluate((el) => el === document.activeElement);
+      if (!on) return `at the top the keyboard is on "${(await focused(page)).name}"`;
+      const place = new RegExp(pick(lang, 'Slide 1 of \\d+', 'الشريحة 1 من \\d+'));
+      if (!place.test(await heard(page))) return `its place isn’t told: ${(await heard(page)) || 'silence'}`;
+      await page.keyboard.press('Enter');
+      if (!(await panel.isVisible()) || (await title.inputValue()) !== name) return 'one Enter more did something';
+      await panel.getByRole('button', { name: pick(lang, 'Take it out', 'حذفها'), exact: true }).click();
+      await panel.waitFor({ state: 'detached', timeout: 2000 });
+      const main = page.getByRole('main');
+      if (await main.getByText(name, { exact: true }).count()) return 'it is still there';
+      await page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).first().click();
+      await main.getByText(name, { exact: true }).first().waitFor({ timeout: 2000 });
+      await pencil(1).click();
+      const back = await panel.getByRole('textbox').first().inputValue();
+      return back === name ? null : `of ${count} slides the first is "${back}", not "${name}"`;
+    },
+  },
+  {
     name: 'slides: a press on what stands under a full one that is written on lands there, and the slide shuts after it',
     story: 'p4-kickoff/long',
     width: 1440,

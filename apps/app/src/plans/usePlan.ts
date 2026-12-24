@@ -64,6 +64,8 @@ export interface Desk {
   behind: boolean;
   /** The project is archived, and nothing in it changes. */
   closed: boolean;
+  /** A section as it reads now, also after the page was left. */
+  at: PlanWriter['at'];
   write: (section: string, value: SectionValue) => void;
   /** Whether everything typed is with the server now. */
   flush: () => Promise<boolean>;
@@ -161,7 +163,7 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
     },
     [writer],
   );
-  const desk: Desk | null = page && version && content ? { page, version, content, written, editable, drafting, behind: page.canManage && version.isCurrent && version.status === 'approved' && draftAt(place) !== undefined, closed: !!project?.archivedOn, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
+  const desk: Desk | null = page && version && content ? { page, version, content, written, editable, drafting, behind: page.canManage && version.isCurrent && version.status === 'approved' && draftAt(place) !== undefined, closed: !!project?.archivedOn, at: writer.at, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
   return { read, page, desk, refresh, why: (error: unknown) => planErrorText(m, error) };
 }
 

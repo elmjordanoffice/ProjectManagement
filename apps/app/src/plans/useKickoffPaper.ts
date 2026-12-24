@@ -29,6 +29,7 @@ export interface KickoffDesk extends Writing {
   editable: boolean;
   /** What stops it from being kept as it stands. */
   lacks: 'slide' | 'email' | null;
+  at: PlanWriter['at'];
   write: (section: string, value: SectionValue) => void;
   keep: PlanWriter['keep'];
   rowVersion: () => number;
@@ -90,6 +91,7 @@ export function useKickoffDesk({ kind, draft, run }: KickoffDraft & { draft: Dra
     lacks: editable ? lacks(of, kept) : null,
     written,
     flush,
+    at: writer.at,
     write: writer.write,
     keep: writer.keep,
     rowVersion: () => writer.rowVersion() ?? draft.rowVersion,

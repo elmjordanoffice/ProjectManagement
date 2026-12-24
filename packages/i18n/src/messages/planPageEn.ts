@@ -61,6 +61,7 @@ export const planPageEn = {
     text: '{section}, the words',
     up: 'Move up',
     out: 'Take it out',
+    took: 'Line {number} of “{section}” was taken out',
     add: 'Add a line',
     done: 'Done',
     /** Someone else saved the same section. */
