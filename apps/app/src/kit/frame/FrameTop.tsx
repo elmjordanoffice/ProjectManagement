@@ -2,11 +2,11 @@ import { useCallback, useContext, useLayoutEffect, useMemo, type ComponentRef, t
 import { View, type ScrollView } from 'react-native';
 import { Ground } from '../Ground';
 import type { InFrame } from './contract';
-import { PageInFrameContext, useClearOfHead, useWholeBars, type PageInFrame } from './room';
+import { PageInFrameContext, ToFrameContext, useClearOfHead, useWholeBars, type PageInFrame } from './room';
 
 /** A page of the new look says its name, the space above it on a phone, and whether it is read beside someone else. */
 export function useInFrame({ name, back, shared, wide, quiet, lit, alone }: InFrame): void {
-  const { tell } = useContext(PageInFrameContext);
+  const { tell } = useContext(ToFrameContext);
   const above = back?.href;
   const words = back?.words;
   useLayoutEffect(() => {
@@ -22,7 +22,7 @@ export function usePageInFrame(): InFrame | null {
 
 /** The `ref` of whatever scrolls the page, so that a press on its tab goes back to its top. */
 export function useScroller(own?: Ref<ComponentRef<typeof ScrollView>>): RefCallback<ComponentRef<typeof ScrollView>> {
-  const { scroller, follow } = useContext(PageInFrameContext);
+  const { scroller, follow } = useContext(ToFrameContext);
   return useCallback(
     (node: ComponentRef<typeof ScrollView> | null) => {
       const give = (to: ComponentRef<typeof ScrollView> | null) => {

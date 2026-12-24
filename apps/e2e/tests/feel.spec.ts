@@ -853,8 +853,8 @@ test.describe('a long list on a phone', () => {
       expect((await bars(page)).tall).toBe(whole.tall);
     });
 
-  test('folds its bars without drawing the page again', async ({ page }) => {
-    // React tells whoever asks what it drew. Only the bars, the control under them and what the pointer is over may be drawn while the page is read.
+  /** React tells whoever asks what it drew: from here on it counts its parts, and answers with the most of them that were drawn at once since it was last asked. */
+  async function counted(page: Page): Promise<() => Promise<number>> {
     await page.addInitScript(() => {
       interface Fiber { tag: number; flags: number; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null }
       const drawn: number[] = [];
@@ -872,8 +872,13 @@ test.describe('a long list on a phone', () => {
         __REACT_DEVTOOLS_GLOBAL_HOOK__: { supportsFiber: true, renderers: new Map(), inject: () => 1, onCommitFiberUnmount: () => undefined, onPostCommitFiberRoot: () => undefined, onCommitFiberRoot: (_: number, root: { current: Fiber }) => drawn.push(count(root.current)) },
       });
     });
+    return () => page.evaluate(() => Math.max(0, ...(window as unknown as { drawn: number[] }).drawn.splice(0)));
+  }
+
+  test('folds its bars without drawing the page again', async ({ page }) => {
+    // Only the bars, the control under them and what the pointer is over may be drawn while the page is read.
+    const most = await counted(page);
     await openTasks(page);
-    const most = () => page.evaluate(() => Math.max(0, ...(window as unknown as { drawn: number[] }).drawn.splice(0)));
     // Opening the page draws hundreds of its parts, which is how the count is known to work.
     expect(await most()).toBeGreaterThan(250);
     await read(page, 20, 15);
@@ -881,6 +886,26 @@ test.describe('a long list on a phone', () => {
     await read(page, -10, 12);
     await expect.poll(async () => (await bars(page)).bar).toBe(0);
     expect(await most()).toBeLessThan(250);
+  });
+
+  test('is not drawn again when only the frame round it learns something', async ({ page }) => {
+    const most = await counted(page);
+    // When the project will be finished is the frame's to say, and comes after the page's own answers.
+    let come = () => {};
+    const late = new Promise<void>((resolve) => (come = resolve));
+    await page.route(/status\.finishes/, async (route) => {
+      await late;
+      await route.continue();
+    });
+    await openTasks(page);
+    await page.waitForLoadState('load');
+    // The page's own answers may come twice; then nothing is drawn any more.
+    await expect.poll(async () => (await page.waitForTimeout(800), most()), { timeout: 20_000 }).toBe(0);
+    const head = page.getByRole('banner');
+    const before = await head.innerText();
+    come();
+    await expect.poll(() => head.innerText()).not.toBe(before);
+    expect(await most()).toBeLessThan(150);
   });
 
   test('starts under one control, whose sheet has the views and what is kept, and Back closes it', async ({ page }) => {

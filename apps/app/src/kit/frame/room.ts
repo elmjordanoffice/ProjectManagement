@@ -8,24 +8,31 @@ import type { InFrame, Scroller } from './contract';
 
 export type Follow = (node: ComponentRef<typeof ScrollView> | null) => void;
 
-/** What the page tells the frame, and what the frame leaves to the page. */
+/** What the frame leaves to the page. It changes while the page stands, so what reads it is small: whoever does is drawn again each time. */
 export interface PageInFrame {
   /** What the page said of itself; null for one that said nothing. */
   page: InFrame | null;
-  tell: (page: InFrame | null) => void;
   /** The line a phone's bar has no room for: it stands at the head of the page and goes with it. */
   line: ReactNode;
-  scroller: Scroller;
   /** How far down from its top a phone's page passes under the bar at its head. */
   covered: number;
   /** What the bar at the head keeps clear of at the window's top: a camera, the time. */
   inset: number;
   /** Deputy's button for a page with a foot of its own in the tab bar's place; null for whoever has no Deputy. */
   dock: ReactNode;
-  /** The page starts clear of the bar by itself. For one that doesn't, the frame does it. */
-  clears: () => () => void;
   /** How much of a phone's bar at the head is out of the window: what stands under the bar goes up with it. */
   away: SharedValue<number> | null;
+}
+
+/**
+ * What the page tells the frame. It never changes, and stands apart so that a page that only says its name isn't drawn again,
+ * with all that is in it, whenever the frame learns something: the date of go-live, how much waits for Deputy.
+ */
+export interface ToFrame {
+  tell: (page: InFrame | null) => void;
+  scroller: Scroller;
+  /** The page starts clear of the bar by itself. For one that doesn't, the frame does it. */
+  clears: () => () => void;
   /** Told whatever scrolls the page, as it comes and as it goes: the bars make room by it. */
   follow: Follow;
   /** Something on this page needs the bars whole: a row of cards whose feet stand over them. */
@@ -34,8 +41,9 @@ export interface PageInFrame {
 
 const nothing = () => undefined;
 /** Where no frame stands round the page: signing in, an invitation. */
-const OUTSIDE: PageInFrame = { page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, dock: null, clears: () => nothing, away: null, follow: nothing, stays: () => nothing };
+const OUTSIDE: PageInFrame = { page: null, line: null, covered: 0, inset: 0, dock: null, away: null };
 export const PageInFrameContext = createContext<PageInFrame>(OUTSIDE);
+export const ToFrameContext = createContext<ToFrame>({ tell: nothing, scroller: { current: null }, clears: () => nothing, follow: nothing, stays: () => nothing });
 
 /** For a page with a head of its own: whether the frame stands round it, and what its head keeps clear of at the window's top. */
 export function useOwnHead(): { framed: boolean; inset: number } {
@@ -46,7 +54,8 @@ export function useOwnHead(): { framed: boolean; inset: number } {
 
 /** For whatever lays the head of a phone's page: the room it leaves there, which passes under the bar once it scrolls. */
 export function useClearOfHead(mine = true): number {
-  const { covered, clears } = useContext(PageInFrameContext);
+  const { covered } = useContext(PageInFrameContext);
+  const { clears } = useContext(ToFrameContext);
   useLayoutEffect(() => (mine ? clears() : undefined), [mine, clears]);
   return covered;
 }
@@ -58,7 +67,7 @@ export function useUnderBar(): number {
 
 /** For a page that is read between a phone's bars, and measured for them: they never fold over it. */
 export function useWholeBars(on: boolean): void {
-  const { stays } = useContext(PageInFrameContext);
+  const { stays } = useContext(ToFrameContext);
   useLayoutEffect(() => (on ? stays() : undefined), [on, stays]);
 }
 

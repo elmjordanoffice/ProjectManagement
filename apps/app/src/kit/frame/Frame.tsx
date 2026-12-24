@@ -15,7 +15,7 @@ import { barForm, isFolded } from './fold';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
 import { PageBar, useHeadLine } from './PageBar';
 import { Rail } from './Rail';
-import { PageInFrameContext, type PageInFrame } from './room';
+import { PageInFrameContext, ToFrameContext, type PageInFrame, type ToFrame } from './room';
 import { Sidebar } from './Sidebar';
 import { SideLight } from './SideLight';
 import { TabBar } from './TabBar';
@@ -73,7 +73,7 @@ export function Frame(props: FrameProps) {
   );
 }
 
-function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
+function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: ToFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
   const { layout, window, scale, dir, keyboard } = useLook();
   const phone = layout === 'phone';
@@ -103,7 +103,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
   }, []);
   // Whatever hangs from the bar at the head goes with it: its veil too, which ends a little under it.
   const { away, small, unfold, follow } = useFolding(phone && !bare && !staying && !keyboard && !opened, covered + VEIL);
-  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller, covered, inset, dock, clears, away, follow, stays }), [told, tell, apart, line, scroller, covered, inset, dock, clears, away, follow, stays]);
+  const inFrame = useMemo<PageInFrame>(() => ({ page: told, line: apart ? line : null, covered, inset, dock, away }), [told, apart, line, covered, inset, dock, away]);
+  const toFrame = useMemo<ToFrame>(() => ({ tell, scroller, clears, follow, stays }), [tell, scroller, clears, follow, stays]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
@@ -121,9 +122,11 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
                   {folded ? <Rail {...bars} shared={page?.shared} lit={page?.lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
                 </>
               )}
-              <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
-                {children}
-              </View>
+              <ToFrameContext.Provider value={toFrame}>
+                <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
+                  {children}
+                </View>
+              </ToFrameContext.Provider>
             </PageInFrameContext.Provider>
             {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
             {panel && facts.deputy ? (
