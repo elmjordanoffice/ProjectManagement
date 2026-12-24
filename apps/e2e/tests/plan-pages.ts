@@ -88,9 +88,10 @@ export type Fact = 'Start' | 'Finish' | 'In the plan' | 'Length' | 'How it is pl
 /** One line of the panel's Dates, which says a fact and opens to change it. */
 export const fact = (panel: Locator, name: Fact, is = ''): Locator => panel.getByRole('button', { name: new RegExp(`^${name}: ${exactly(is)}`) });
 
-/** Opens the length of the task in the panel, and gives its field. */
+/** Opens the length of the task in the panel, and gives its field. An edit before it has put itself away first: its save was answered. */
 export async function openLength(panel: Locator): Promise<Locator> {
   await unfold(panel, 'Dates');
+  await expect(fact(panel, 'Length')).toHaveAttribute('aria-expanded', 'false');
   await fact(panel, 'Length').click();
   const field = panel.getByRole('textbox', { name: 'Length' });
   await expect(field).toBeVisible();
