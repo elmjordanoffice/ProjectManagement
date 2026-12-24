@@ -10,6 +10,7 @@ import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
 import { inKnowledge } from '../knowledge/place';
+import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, web, type BarAction } from '../ui';
 import { stayHere, useComing, usePageCode } from './ahead';
@@ -41,6 +42,7 @@ function useTitle(name: string | null, back: string | undefined): void {
   const section = sectionFor(pathname);
   const home = spaceHomeOf(pathname);
   const organisation = inOrganisation(pathname);
+  const area = orgPageOf(pathname);
   const all = useAllProjectsShown();
   // All of the person's projects, their own settings, the organisation's pages, Knowledge and a new project belong to no open project.
   const outside = all || pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === NEW_PROJECT;
@@ -51,15 +53,18 @@ function useTitle(name: string | null, back: string | undefined): void {
       : pathname === '/settings' || pathname === '/settings/project'
         ? m.settings.title
         : organisation
-          ? m.projects.organisation.title
+          ? area
+            ? m.projects.organisation.pages[area]
+            : m.projects.organisation.title
           : inKnowledge(pathname)
             ? m.knowledge.title
             : pathname === NEW_PROJECT
               ? newProjectPageWords(locale).title
               : undefined;
   // A section's own page is titled as the navigation names it; a page inside one, or in none, by its own name, once it has one. A page behind
-  // a section's own is at the same address with more after it, and its way back says so: Planning, behind Stages.
-  const inside = section !== null && (pathname !== PAGES[section].href || back?.split('?')[0] === pathname);
+  // a section's own is at the same address with more after it, and its way back says so: Planning, behind Stages. The organisation's pages
+  // are named the same way: Projects, and a project behind it by its name.
+  const inside = section ? pathname !== PAGES[section].href || back?.split('?')[0] === pathname : organisation && !area && pathname !== ORGANISATION_HOME;
   useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : (place ?? name), outside ? undefined : project?.name, m.common.appName);
 }
 
@@ -125,10 +130,18 @@ export function PageHost({ scroller, beside, children }: {
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>
           {/* Over a page of the new look, which scrolls itself, the archive's line stands still, so both start under the bar. */}
-          <UnderTheBar held={!!told && archived} add={buttons.length ? ACTIONS : 0}>
-            <View style={told ? { paddingStart: columns.start, paddingEnd: columns.end } : null}>
-              <ArchivedBanner />
-            </View>
+          <UnderTheBar
+            held={!!told && archived}
+            still={
+              told && archived ? (
+                <View style={{ paddingStart: columns.start, paddingEnd: columns.end }}>
+                  <ArchivedBanner />
+                </View>
+              ) : null
+            }
+            add={buttons.length ? ACTIONS : 0}
+          >
+            {told ? null : <ArchivedBanner />}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>

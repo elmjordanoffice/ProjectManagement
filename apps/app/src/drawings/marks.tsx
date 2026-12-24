@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Image, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
-import { countable, diamond, spanBar, stoneRow, ticks, type DiamondState, type MarkTone, type Shape, type SpanKind, type StoneState } from '@almodeer/charts';
+import { countable, diamond, spanBar, stoneRow, ticks, type DiamondState, type MarkTone, type SpanKind, type StoneState } from '@almodeer/charts/draw/marks';
+import type { Shape } from '@almodeer/charts/draw/shapes';
 import { marks } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';

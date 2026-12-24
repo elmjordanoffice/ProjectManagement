@@ -2,10 +2,13 @@ import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { interpolate, signInWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { edge, Target, useLook, Words } from '../kit';
+import { edge } from '../kit/edge';
+import { useLook } from '../kit/look';
+import { Target } from '../kit/Target';
+import { Words } from '../kit/Words';
 import type { ServerConfig } from '../lib/auth';
 import { lastWayIn, type WayIn } from '../lib/wayIn';
-import { Spinner } from '../ui';
+import { Spinner } from '../ui/Spinner';
 import { Icon } from '../ui/Icon';
 import { KeyIcon } from '../ui/icons';
 

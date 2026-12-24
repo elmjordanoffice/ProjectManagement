@@ -66,8 +66,8 @@ export const notHeardRouter = router({
     ),
 
   /**
-   * Takes back answers and asks of the reader's own, on the day they were given: as if they never were. Of several, those that
-   * something stands on by then stay as they are, and it is refused when that is all of them.
+   * Takes back answers and asks of the reader's own, on the day they were given: as if they never were. Of several, one that
+   * is already gone is passed over, those that something stands on by then stay as they are, and it is refused when none goes.
    */
   takeBack: orgProcedure.input(projectInput.extend({ answerIds: z.array(z.uuid()).min(1).max(100) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {

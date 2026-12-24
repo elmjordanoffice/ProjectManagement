@@ -182,7 +182,7 @@ test('H5: each file previews as section 7 sets it, on a phone, a tablet and a co
     await find(page).fill('certificate');
     await file(page, /^Acceptance certificate/).click();
     await expect(page.getByText('A scan, so its words can’t be searched.')).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Acceptance certificate, page 1 of 1\. It is a scan\.$/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^\u2068?Acceptance certificate\u2069?, page 1 of 1\. It is a scan\.$/ })).toBeVisible();
     // Everything that is known of it stands with it, and on a phone the page is opened whole at a press.
     for (const part of ['Who can see it', 'What it is', 'How it came here']) await expect(page.getByRole('heading', { name: part })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show the whole page' })).toHaveCount(size === 'phone' ? 1 : 0);
