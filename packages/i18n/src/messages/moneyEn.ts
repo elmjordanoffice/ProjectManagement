@@ -45,10 +45,6 @@ export const moneyEn = {
   },
   /** The rows this step adds to "Waiting for your decision" on Today (docs/spaces-and-registers.md section 4). */
   today: {
-    requests: plural({ one: '1 client request to check', other: '{count} client requests to check' }),
-    decide: plural({ one: '1 decision to make', other: '{count} decisions to make' }),
-    lookBack: plural({ one: '1 decision to look back on', other: '{count} decisions to look back on' }),
-    openSlips: 'Decide the slip',
   },
   origins: { code: 'Worded by Almodeer', deputy: 'Suggested by Deputy', manager: 'Added by a manager' },
   budget: {

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmRegisters, DEMO, expectAccessible, openSlip, presetLook, signInAs, startRegisters, trpc, trpcStatus, USERS } from './helpers';
+import { confirmRegisters, DEMO, expectAccessible, expectPage, openSlip, presetLook, signInAs, spareOnToday, startRegisters, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
 
@@ -101,26 +101,36 @@ test('H13: Lina reads the organisation’s lessons, their four bars and L1 with 
   await salma.context().close();
 });
 
-test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft risk naming it; L2 not for this project; Yousef sees no card', async ({ browser }) => {
+test('H14: Layla’s Today counts the lessons offered and opens them, L1 with why; "Make it a risk" makes a draft risk naming it; L2 not for this project; Yousef is offered none', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today', DEMO.project);
-  const card = page.getByTestId('lesson-offer').first();
-  await expect(card).toContainText('From earlier projects: a lesson from Qamar lab results app may help.');
+  const lessons = spareOnToday(page, /^\d+ lessons? from an earlier project$/);
+  const offered = parseInt((await lessons.textContent())!, 10);
+  expect(offered).toBeGreaterThanOrEqual(2);
+  await expectAccessible(page);
+  await lessons.click();
+  await expect(page).toHaveURL(/\/plan\/decisions\?view=from-others$/);
+  await expect(page.getByTestId('offers-sentence')).toBeVisible();
+  const card = page.getByTestId('lesson-offer').filter({ hasText: L1 });
+  await expect(card).toContainText('From Qamar lab results app · Not answered yet');
   await expect(card).toContainText(L1);
   const why = card.getByTestId('offer-why');
   await expect(why).toContainText('Same client, Qamar Health Cluster.');
   await expect(why).toContainText('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.');
-  await expectAccessible(page);
   await card.getByRole('button', { name: 'Make it a risk' }).click();
   await expect(page.getByText('A draft risk was made from the lesson. Confirm it in Risks and issues.')).toBeVisible();
-
-  await page.goto('/plan/decisions?view=from-others');
-  await expect(page.getByTestId('offers-sentence')).toBeVisible();
   const offers = page.getByTestId('lesson-offer');
   await expect(offers.filter({ hasText: L1 })).toContainText('Made a draft risk');
   const l2 = offers.filter({ hasText: L2 });
   await l2.getByRole('button', { name: 'Not for this project' }).click();
   await expect(l2.getByText('Not for this project', { exact: true })).toBeVisible();
   await expectAccessible(page);
+
+  // Today asks for the ones left alone, or for none.
+  await page.goto('/today');
+  await expectPage(page, 'Today');
+  await expect(lessons).toHaveCount(offered > 2 ? 1 : 0);
+  if (offered > 2) await expect(lessons).toHaveText(new RegExp(`^${offered - 2}\\D`));
+  await page.goto('/plan/decisions?view=from-others');
 
   // The risk names the lesson it came from, and L1's own page stays closed to Layla, who is not on QLR.
   await offers.filter({ hasText: L1 }).getByRole('button', { name: 'Open the risk' }).click();
@@ -131,8 +141,8 @@ test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft ri
   await page.context().close();
 
   const yousef = await open(browser, 'yousef', '/today', DEMO.project);
-  await expect(yousef.getByTestId('today-sentence').or(yousef.getByRole('heading', { level: 1 })).first()).toBeVisible();
-  await expect(yousef.getByTestId('lesson-offer')).toHaveCount(0);
+  await expectPage(yousef, 'Today');
+  await expect(yousef.getByRole('main')).not.toContainText(/lesson/i);
   expect((await trpc<{ canManage: boolean; offers: unknown[] }>(yousef.request, 'lessons.offers', { projectId: DEMO.project }, 'query')).offers).toEqual([]);
   await yousef.context().close();
 });

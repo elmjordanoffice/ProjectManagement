@@ -64,6 +64,7 @@ export function composeTopics(ctx: DigestContext, projectId: string): Promise<Ca
     const { decisions } = await call.decisions.list({ projectId });
     const facts = await asPerson(ctx, (tx) => currentFacts(tx, projectId));
     const days = new Map(plan.schedule.tasks.map((t) => [t.id, t.duration]));
+    const delivered = list.commitments.find((c) => c.taskId === result.key.taskId)?.delivered;
     return callTopics({
       clientName: client.partyName,
       clientPeople: peopleOf(list, client.partyId),
@@ -74,7 +75,7 @@ export function composeTopics(ctx: DigestContext, projectId: string): Promise<Ca
         return [{ days: f.item.fields.noticeDays, clause: clauseOf(f) }];
       }),
       sponsorAsks: decisions.filter((d) => d.status === 'open' && d.askedOfSponsor).map((d) => ({ decisionId: d.id, question: d.question, decideBy: d.decideBy })),
-      keyDate: result.key.taskId ? { name: result.key.name, contract: result.key.contract, source: result.key.source, dates: result.key.dates } : null,
+      keyDate: result.key.taskId ? { name: result.key.name, contract: result.key.contract, source: result.key.source, dates: result.key.dates, ...(delivered ? { delivered } : {}) } : null,
       kept: kept.map((k) => ({ id: k.id, name: k.name, dates: k.dates.key.dates })),
     });
   });

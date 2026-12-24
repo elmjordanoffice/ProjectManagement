@@ -66,6 +66,7 @@ export { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
 export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
 export { GaugeIcon } from 'phosphor-react-native/src/icons/Gauge';
 export { FunnelIcon } from 'phosphor-react-native/src/icons/Funnel';
+export { FunnelSimpleIcon } from 'phosphor-react-native/src/icons/FunnelSimple';
 export { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
 export { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
 export { HourglassIcon } from 'phosphor-react-native/src/icons/Hourglass';

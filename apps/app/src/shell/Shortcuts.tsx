@@ -8,7 +8,7 @@ import { Fragment } from 'react';
 import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { usePlan, useSeesPlan } from '../plan/data';
-import { outlineKeys } from '../plan/Toolbar';
+import { outlineKeys } from '../schedule/keys';
 import { useTheme } from '../theme/ThemeProvider';
 import { Kbd, Sheet, Text, isMac, keyText, shortcutText } from '../ui';
 import { useGuest } from './useFrameFacts';

@@ -1,0 +1,153 @@
+import { dehydrate } from '@tanstack/react-query';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+/**
+ * Two tabs of one browser. Each has a copy of the app's own (its answers in memory), and both have the browser's: what
+ * it stores for the app, and the word it gives every other tab when one of them changes it.
+ */
+const PLAN = [['plan', 'get'], { input: { projectId: 'qpp' }, type: 'query' }];
+const REVIEW = [['privateReview', 'get'], { input: { id: 'r1' }, type: 'query' }];
+const COPY = 'almodeer.cache';
+
+let small: Map<string, string>;
+let large: Map<string, string>;
+let tabs: Map<string, ((event: unknown) => void)[]>[];
+
+type Tab = typeof import('./query') & { told: ReturnType<typeof vi.fn> };
+
+async function openTab(): Promise<Tab> {
+  const heard = new Map<string, ((event: unknown) => void)[]>();
+  tabs.push(heard);
+  const listen = (kind: string, on: (event: unknown) => void) => void heard.set(kind, [...(heard.get(kind) ?? []), on]);
+  const change = (key: string, newValue: string | null) => tabs.filter((tab) => tab !== heard).forEach((tab) => tab.get('storage')?.forEach((on) => on({ key, newValue })));
+  vi.resetModules();
+  vi.stubGlobal('addEventListener', listen);
+  vi.stubGlobal('localStorage', {
+    get length() {
+      return small.size;
+    },
+    key: (i: number) => [...small.keys()][i] ?? null,
+    getItem: (key: string) => small.get(key) ?? null,
+    setItem: (key: string, value: string) => (small.set(key, value), change(key, value)),
+    removeItem: (key: string) => (small.delete(key), change(key, null)),
+  });
+  vi.doMock('./kv', () => ({
+    kv: {
+      available: true,
+      getItem: async (key: string) => large.get(key) ?? null,
+      setItem: async (key: string, value: string) => void large.set(key, value),
+      removeItem: async (key: string) => void large.delete(key),
+    },
+  }));
+  const query = await import('./query');
+  const told = vi.fn();
+  query.onLeft(told);
+  return { ...query, told };
+}
+
+/** The app asks for its copy to be written at every change of an answer, and it is written up to a second later. */
+const write = (tab: Tab) =>
+  void tab.persister!.persistClient({ timestamp: Date.now(), buster: tab.CACHE_VERSION, clientState: dehydrate(tab.queryClient, { shouldDehydrateQuery: tab.shouldPersist }) });
+const aSecond = () => vi.advanceTimersByTimeAsync(1100);
+
+async function signedIn(user: string): Promise<Tab> {
+  const tab = await openTab();
+  await tab.keepFor(user);
+  tab.actIn('org');
+  tab.queryClient.setQueryData(PLAN, { tasks: ['Write the solution design document'] });
+  return tab;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  small = new Map();
+  large = new Map();
+  tabs = [];
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.doUnmock('./kv');
+});
+
+it('keeps what the account read, for a reload', async () => {
+  const tab = await signedIn('layla');
+  write(tab);
+  await aSecond();
+  expect(large.get(COPY)).toContain('Write the solution design document');
+  const again = await openTab();
+  expect((await again.persister!.restoreClient())?.clientState.queries).toHaveLength(1);
+});
+
+it('signing out in one tab is heard by the other: it forgets, leaves, and never writes the copy back', async () => {
+  const one = await signedIn('layla');
+  const other = await signedIn('layla');
+  write(other);
+  await aSecond();
+  // A write that was already waiting when the person signed out, and one that comes later.
+  write(other);
+  await one.clearLocalData();
+  expect(other.told).toHaveBeenCalledTimes(1);
+  expect(other.queryClient.getQueryData(PLAN)).toBeUndefined();
+  other.queryClient.setQueryData(PLAN, { tasks: ['An answer that was on its way'] });
+  write(other);
+  await aSecond();
+  expect(large.has(COPY)).toBe(false);
+  // The tab that signed out leaves its pages in the same way.
+  expect(one.told).toHaveBeenCalledTimes(1);
+});
+
+it('a write that lands while the other tab signs out is taken off again', async () => {
+  const one = await signedIn('layla');
+  const other = await signedIn('layla');
+  let land: () => void = () => undefined;
+  const { kv } = await import('./kv');
+  vi.spyOn(kv, 'setItem').mockImplementation((key, value) => new Promise((done) => (land = () => (large.set(key, value), done(undefined)))));
+  write(other);
+  await aSecond();
+  await one.clearLocalData();
+  land();
+  await aSecond();
+  expect(large.has(COPY)).toBe(false);
+});
+
+it('somebody else signing in takes the pages of the one before out of every tab', async () => {
+  const layla = await signedIn('layla');
+  write(layla);
+  await aSecond();
+  const yousef = await openTab();
+  await yousef.keepFor('yousef');
+  expect(layla.told).toHaveBeenCalledTimes(1);
+  expect(layla.queryClient.getQueryData(PLAN)).toBeUndefined();
+  expect(large.has(COPY)).toBe(false);
+  write(layla);
+  await aSecond();
+  expect(large.has(COPY)).toBe(false);
+});
+
+it('a tab the browser had put to sleep looks when it is woken', async () => {
+  const tab = await signedIn('layla');
+  small.delete('almodeer.cacheOwner');
+  expect(tab.told).not.toHaveBeenCalled();
+  tabs[0]!.get('pageshow')!.forEach((on) => on({}));
+  expect(tab.told).toHaveBeenCalledTimes(1);
+  expect(tab.queryClient.getQueryData(PLAN)).toBeUndefined();
+});
+
+it('a copy that names another account, or none, is never read', async () => {
+  const tab = await signedIn('layla');
+  write(tab);
+  await aSecond();
+  small.set('almodeer.cacheOwner', 'yousef');
+  const next = await openTab();
+  expect(await next.persister!.restoreClient()).toBeUndefined();
+  expect(large.has(COPY)).toBe(false);
+});
+
+it('the private review is never kept', async () => {
+  const tab = await signedIn('layla');
+  tab.queryClient.setQueryData(REVIEW, { habit: 'Ask for the date first' });
+  write(tab);
+  await aSecond();
+  expect(large.get(COPY)).not.toContain('Ask for the date first');
+});

@@ -12,6 +12,10 @@
       "expo-font": ["../../app/node_modules/expo-font"],
       "react-native-safe-area-context": ["../../app/node_modules/react-native-safe-area-context"],
       "expo-router": ["../../app/node_modules/expo-router"],
+      "@tanstack/react-query": ["../../app/node_modules/@tanstack/react-query"],
+      "@trpc/client": ["../../app/node_modules/@trpc/client"],
+      "superjson": ["../../app/node_modules/superjson"],
+      "@almodeer/server/router": ["../../server/src/router.ts"],
       "@almodeer/*": ["../../app/node_modules/@almodeer/*"]
     }
   },

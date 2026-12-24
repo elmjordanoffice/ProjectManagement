@@ -305,7 +305,12 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
   const by = BigInt(first) - budget;
   const amount = by === 0n ? w.onIt : interpolate(by > 0n ? w.over : w.under, { amount: sum(by < 0n ? -by : by) });
   const second = pace !== null && plan !== null && plan !== pace ? plan : null;
-  const also: SlipBit[] = second === null ? [] : [{ words: slipLargeSum(locale, second, digits, currency, budget), strong: true, ...(over(second) ? { late: true } : {}) }, { words: ` ${w.plan}` }];
+  /** How far a sum lands from the budget it has just named the currency of. */
+  const moreBy = (minor: string) => {
+    const apart = BigInt(minor) - budget;
+    return apart === 0n ? '' : `${locale === 'ar' ? '، ' : ', '}${interpolate(apart > 0n ? w.over : w.under, { amount: formatNumber(locale, Math.round(Math.abs(unitsOf(apart, digits)))) })}`;
+  };
+  const also: SlipBit[] = second === null ? [] : [{ words: `${slipLargeSum(locale, second, digits, currency, budget)}${moreBy(second)}`, strong: true, ...(over(second) ? { late: true } : {}) }, { words: ` ${w.plan}` }];
   const says: SlipBit[] = [{ words: amount, strong: true, ...(over(first) ? { late: true } : {}) }, { words: ` ${pace === null ? w.plan : plan === pace ? w.both : w.pace}` }];
   return {
     ...money,

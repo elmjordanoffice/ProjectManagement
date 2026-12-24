@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Portal from 'react-native-web/dist/exports/Modal/ModalPortal';
 import { SheetToasts } from '../../ui/Toast';
+import { useLook } from '../look';
 import { OwnWords } from '../Words';
 import type { LayerProps } from './Layer';
 import { giveBack, headingsBefore } from './landing';
+import { useWayBack } from './wayBack';
 
 /** What is open, the latest last. Escape closes only that one. */
 const open: { close: () => void; holds: (node: Node | null) => boolean }[] = [];
@@ -38,6 +40,7 @@ export function Layer({ modal, here = false, onClose, children }: LayerProps) {
     return { opener, headings: headingsBefore(opener) };
   });
   const node = useRef<HTMLDivElement>(null);
+  useWayBack(useLook().layout === 'phone', onClose);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;

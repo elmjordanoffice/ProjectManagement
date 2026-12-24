@@ -121,6 +121,140 @@ describe('checking in', () => {
   });
 });
 
+describe('taking an answer back', () => {
+  const takeBack = (q: Query, id: unknown, on = TODAY) => q('select * from app.take_back_checkin($1, $2::date)', [id, on]);
+  const stands = async (q: Query, task: string) => (await q('select percent_complete, status from plan_task where id = $1', [planId(task)]))[0]!;
+  const answers = (q: Query, task: string) => count(q, 'select count(*) as n from commitment_checkin where task_id = $1', [planId(task)]);
+
+  it('leaves no trace of it: neither the answer nor the share of the work it reported', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      const [was, before] = [await stands(q, 'sdd'), await answers(q, 'sdd')];
+      const [row] = await checkIn(q, 'sdd', P.yousef, 'at_risk', 80, 'Section 5 waits.');
+      expect(await stands(q, 'sdd')).toMatchObject({ percent_complete: 80 });
+      const [back] = await takeBack(q, row!.checkin_id);
+      expect(back).toEqual({ task_id: planId('sdd'), task_version: Number(row!.task_version) + 1 });
+      expect(await stands(q, 'sdd')).toEqual(was);
+      expect(await answers(q, 'sdd')).toBe(before);
+    });
+  });
+
+  it('gives back a task that nobody had started', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      const [row] = await checkIn(q, 'his', P.yousef, 'likely', 10);
+      expect((await q('select actual_start_on is not null as began from plan_task where id = $1', [planId('his')]))[0]).toEqual({ began: true });
+      await takeBack(q, row!.checkin_id);
+      expect((await q('select percent_complete, status, actual_start_on from plan_task where id = $1', [planId('his')]))[0]).toEqual({ percent_complete: 0, status: 'not_started', actual_start_on: null });
+    });
+  });
+
+  it('takes back a day that was given for late work too', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      const [row] = await q("select * from app.expect_landing($1, $2, '2027-03-17', null, 'The interface specification came late.', null, $3::date)", [planId('sdd'), P.yousef, TODAY]);
+      await takeBack(q, row!.checkin_id);
+      expect(await count(q, 'select count(*) as n from commitment_checkin where task_id = $1 and expected_on is not null', [planId('sdd')])).toBe(0);
+    });
+  });
+
+  it('keeps a share of the work that somebody changed after the answer', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      const [row] = await checkIn(q, 'sdd', P.yousef, 'likely', 80);
+      await actAs(q, U.layla.id);
+      await q('update plan_task set percent_complete = 90, version = version + 1 where id = $1', [planId('sdd')]);
+      await actAs(q, U.yousef.id);
+      await takeBack(q, row!.checkin_id);
+      expect(await stands(q, 'sdd')).toMatchObject({ percent_complete: 90 });
+    });
+  });
+
+  it('offers the draft it confirmed again', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      const draft = (await q(
+        "insert into progress_draft (id, org_id, project_id, task_id, person_id, evidence_key, requested_by) values (app.uuidv7(), $1, $2, $3, $4, 'a:c', $5) returning id",
+        [DEMO.org, DEMO.project, planId('sdd'), P.yousef, U.yousef.id],
+      ))[0]!.id as string;
+      await q("update progress_draft set status = 'succeeded', percent = 75, note = 'Sections 1 to 4 are drafted.' where id = $1", [draft]);
+      const [row] = await checkIn(q, 'sdd', P.yousef, 'likely', 75, 'Sections 1 to 4 are drafted.', draft);
+      await takeBack(q, row!.checkin_id);
+      expect((await q('select outcome from progress_draft where id = $1', [draft]))[0]).toEqual({ outcome: null });
+      await checkIn(q, 'sdd', P.yousef, 'likely', 75, 'Sections 1 to 4 are drafted.', draft);
+    });
+  });
+
+  it('is its author’s alone, on its own day, and only for the latest of an owner’s answers', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const [first] = await checkIn(q, 'sdd', P.yousef, 'likely');
+      const [second] = await checkIn(q, 'sdd', P.yousef, 'at_risk');
+      await expect(takeBack(q, first!.checkin_id)).rejects.toThrow(/while nothing stands on it/);
+      await expect(takeBack(q, second!.checkin_id, '2027-03-11')).rejects.toThrow(/on its own day/);
+      for (const other of [U.layla.id, U.omar.id]) {
+        await actAs(q, other);
+        await expect(takeBack(q, second!.checkin_id)).rejects.toThrow(/only its author/);
+      }
+      await actAs(q, U.yousef.id);
+      await takeBack(q, second!.checkin_id);
+      await takeBack(q, first!.checkin_id);
+      await expect(takeBack(q, first!.checkin_id)).rejects.toThrow(/not found/);
+    });
+  });
+
+  it('stands once a decision was opened from it', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const [row] = await checkIn(q, 'sdd', P.yousef, 'will_miss');
+      await actAs(q, U.layla.id);
+      const options = JSON.stringify([
+        { key: 'o1', label: 'Move the date', effects: [] },
+        { key: 'o2', label: 'Add a person', effects: [] },
+      ]);
+      await q(
+        `insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
+         values (app.uuidv7(), $1, $2, 'slip', 'The design document will miss its date. What now?', $3, $4, $5, $6, $7, $8)`,
+        [DEMO.org, DEMO.project, planId('sdd'), row!.checkin_id, [P.yousef], options, TODAY, U.layla.id],
+      );
+      await actAs(q, U.yousef.id);
+      await expect(takeBack(q, row!.checkin_id)).rejects.toThrow(/while nothing stands on it/);
+    });
+  });
+
+  it('finds nothing in another organisation', async () => {
+    let id: unknown;
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      id = (await q('select id from commitment_checkin where task_id = $1 limit 1', [planId('sdd')]))[0]!.id;
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (raw) => {
+      await expect(takeBack(guarded(raw), id)).rejects.toThrow(/not found/);
+    });
+  });
+
+  it('is not what happens to the answers of a task, or of a whole project, that goes', async () => {
+    const owner = await Conn.open('owner');
+    const taken = (q: Query) => count(q, "select count(*) as n from audit_event where action = 'commitment.take_back'");
+    try {
+      for (const gone of ["delete from plan_task where project_id = '" + DEMO.project + "'", "delete from project where id = '" + DEMO.project + "'"]) {
+        await owner.as(U.layla.id, DEMO.org, async (q) => {
+          expect(await count(q, 'select count(*) as n from commitment_checkin where project_id = $1', [DEMO.project])).toBeGreaterThan(0);
+          const before = await taken(q);
+          await q(gone);
+          expect(await count(q, 'select count(*) as n from commitment_checkin where project_id = $1', [DEMO.project])).toBe(0);
+          expect(await taken(q)).toBe(before);
+        });
+      }
+    } finally {
+      await owner.close();
+    }
+  });
+
+  it('is audited by ids alone', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      const [row] = await checkIn(q, 'sdd', P.yousef, 'will_miss', null, 'Said in confidence.');
+      await takeBack(q, row!.checkin_id);
+      await actAs(q, U.maha.id);
+      expect((await q("select details from audit_event where action = 'commitment.take_back' order by at desc limit 1"))[0]!.details).toEqual({ task: planId('sdd'), person: P.yousef, recorded_for: false, draft: null });
+    });
+  });
+});
+
 describe('who sees check-ins and drafts', () => {
   it('the managers and the team see check-ins; the sponsor sees none but their own (from step 3b); a client or vendor sees only their own people’s; leaders without a project role see none', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {

@@ -1,8 +1,10 @@
 /**
- * Works the frame and the parts by keyboard, in both languages, as a person without a pointer does.
+ * Works the frame and the parts by keyboard, in both languages, as a person without a pointer does, and finds a page's
+ * first action on a phone whose browser takes the most of its window.
  *
  *   node sheet/keys.ts                 every check
  *   node sheet/keys.ts space           those whose name holds the word
+ *   node sheet/keys.ts first           the first action of every page of tiles
  *
  * What a press takes away must leave the keyboard on what took its place, Space must do what Enter does wherever a
  * button, a choice or a menu's row is pressed, and what changes must be told. The run fails where any of it is not so.
@@ -17,6 +19,8 @@ interface Check {
   name: string;
   story: string;
   width: number;
+  /** The window's height, where it isn't the usual one. */
+  height?: number;
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }
@@ -45,6 +49,40 @@ const listen = (page: Page) =>
   });
 const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard.join(' | '));
 
+/** Words as they were written, without the marks that keep a name in one piece. */
+const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
+
+/** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
+const TILE_PAGES = ['look-today/page', 'look-today/long'];
+/** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
+const SAFARI = [
+  { width: 390, height: 664 },
+  { width: 375, height: 553 },
+] as const;
+
+/** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
+async function firstAction(page: Page): Promise<string | null> {
+  const found = await page.evaluate(() => {
+    const seen = (el: Element) => el.getBoundingClientRect();
+    const orange = [...document.querySelectorAll('main [role=button], main [role=link], [role=main] [role=button], [role=main] [role=link]')].find((el) => getComputedStyle(el).backgroundColor === 'rgb(255, 95, 26)');
+    const tabs = document.querySelector('[role=navigation]');
+    if (!orange || !tabs) return null;
+    const at = seen(orange);
+    // What a finger would press at its four ends and its middle: the action itself, and nothing that lies over it.
+    const points = [
+      [at.left + at.height / 2, at.top + 2],
+      [at.right - at.height / 2, at.top + 2],
+      [at.left + at.width / 2, at.top + at.height / 2],
+      [at.left + at.height / 2, at.bottom - 2],
+      [at.right - at.height / 2, at.bottom - 2],
+    ];
+    return { bottom: at.bottom, tabs: seen(tabs).top, whole: points.every(([x, y]) => orange.contains(document.elementFromPoint(x!, y!))) };
+  });
+  if (!found) return 'the page has no orange action, or the window no tab bar';
+  if (found.bottom > found.tabs) return `the action ends at ${Math.round(found.bottom)}, and the tab bar starts at ${Math.round(found.tabs)}`;
+  return found.whole ? null : 'something lies over the action';
+}
+
 const FOLD = '[aria-keyshortcuts*="Backslash"]';
 
 /** Space on something that is chosen: it must be chosen, and stay where it is in the window. */
@@ -60,6 +98,44 @@ async function spaceOn(page: Page, what: string, chosen: string): Promise<string
 }
 
 const checks: Check[] = [
+  ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
+  {
+    name: 'stack: an answer leads on to the next question, and the last one to what says there are none',
+    story: 'look-parts/stacks',
+    width: 390,
+    run: async (page, lang) => {
+      const questions = [
+        pick(lang, 'Which of the two dates holds?', 'أي الموعدين هو المعتمد؟'),
+        pick(lang, 'Where is Annex A?', 'أين الملحق أ؟'),
+        pick(lang, 'Who reviews a delivery for the client?', 'من يراجع التسليم لدى العميل؟'),
+        pick(lang, 'Every question has its answer.', 'لكل سؤال جوابه.'),
+      ];
+      await page.getByRole('button', { name: pick(lang, 'Yes, we have it', 'نعم، تمّ ذلك') }).first().focus();
+      for (const [i, next] of questions.entries()) {
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(150);
+        const on = await focused(page);
+        if (asWritten(on.name) !== next) return `after answer ${i + 1} the keyboard is on ${on.tag} "${on.name}"`;
+        await page.keyboard.press('Tab');
+      }
+      return null;
+    },
+  },
+  {
+    name: 'stack: a card behind comes to the front with the keyboard on its question, and the front one goes to the back',
+    story: 'look-parts/stacks',
+    width: 1440,
+    run: async (page, lang) => {
+      const annex = pick(lang, 'Where is Annex A?', 'أين الملحق أ؟');
+      await page.getByRole('button', { name: annex }).focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
+      const on = await focused(page);
+      if (asWritten(on.name) !== annex || on.role !== 'heading') return `the keyboard is on ${on.tag} "${on.name}"`;
+      const behind = await page.getByRole('button', { name: pick(lang, 'Show it first', 'عرضه أولًا') }).allTextContents();
+      return behind[0]?.includes('Bayan Hosting') ? null : `the furthest card is "${behind[0]}"`;
+    },
+  },
   ...[1440, 390].flatMap((width): Check[] =>
     (['Enter'] as const).map((key) => ({
       name: `skip to content, ${key} at ${width}`,
@@ -118,6 +194,25 @@ const checks: Check[] = [
       return on.href === '/plan' ? null : `the keyboard is on ${on.tag} "${on.name}"`;
     },
   },
+  ...[900, 720, 560].map(
+    (height): Check => ({
+      name: `sidebar: in a window ${height} high, the person, Deputy and the page they are on are all in view`,
+      story: 'frame/plan',
+      width: 1440,
+      height,
+      run: (page) =>
+        page.evaluate(() => {
+          const bar = document.querySelector('[role=navigation]');
+          const pages = bar && [...bar.querySelectorAll('*')].find((e) => getComputedStyle(e).overflowY === 'auto');
+          const on = bar?.querySelector('[aria-current]');
+          const foot = bar ? [...bar.querySelectorAll('[aria-expanded]')].slice(-2) : [];
+          if (!bar || !pages || !on || foot.length < 2) return 'the sidebar has no pages, no current page or no foot';
+          const within = (part: Element, whole: Element) => part.getBoundingClientRect().top >= whole.getBoundingClientRect().top && part.getBoundingClientRect().bottom <= whole.getBoundingClientRect().bottom;
+          if (!within(on, pages)) return 'the page they are on is scrolled away';
+          return foot.every((part) => within(part, bar) && !pages.contains(part)) ? null : 'the foot is cut off or scrolls away';
+        }),
+    }),
+  ),
   { name: 'space: a choice', story: 'parts/judging', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: a change to try', story: 'slip/change', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: finished projects', story: 'frame/projects', width: 1440, run: (page) => spaceOn(page, '[role=menuitem][aria-expanded=false]', '[role=menuitem][aria-expanded=true]:focus') },
@@ -185,7 +280,7 @@ async function main() {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
         count += 1;
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: HEIGHT, still: true, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false });
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);

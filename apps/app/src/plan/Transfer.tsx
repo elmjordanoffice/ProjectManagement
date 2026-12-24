@@ -1,111 +1,95 @@
 /**
- * The Project plan as a file, and a plan brought in from one (UX-41). Export makes a PDF of the
- * task list beside the timeline (the dates, timescale, critical path, baseline and language chosen)
- * or an Excel file of every row, through a short-lived download link. Import reads a Microsoft
- * Project XML file or an Excel workbook, shows what was found against this project's team and plan,
- * and adds it as one change that one undo takes back out. Only managers import; the server refuses
- * anyone else, so the app does not offer it to them.
+ * The Schedule as a file, and a plan brought in from one (UX-41). Export makes a PDF of the task list beside the timeline
+ * (the dates, timescale, critical path, baseline and language chosen) or an Excel file of every row, through a
+ * short-lived download link. Import reads a Microsoft Project XML file or an Excel workbook, shows what was found against
+ * this project's team and plan, and adds it as one change that one undo takes back out. Only managers import; the server
+ * refuses anyone else, so the app doesn't offer it to them.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
-import { DetailLine } from '../commitments/DetailLine';
+import { interpolate, joinList, pluralise, type Locale } from '@almodeer/i18n';
+import { Diamond } from '../drawings/marks';
+import { Answers, DayField, Go, Loading, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
+import { useLook } from '../kit/look';
+import { Words } from '../kit/Words';
 import { openFileLink, pickDocument, PLAN_FILE_TYPES } from '../lib/files';
 import { asksForFile } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
+import { Asked, Tick } from '../schedule/Asked';
 import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { Button, Divider, Icon, Segmented, Sheet, Skeleton, Switch, Text, TextField, useToast } from '../ui';
-import { DiamondIcon, DownloadSimpleIcon, UploadSimpleIcon } from '../ui/icons';
 import { usePlanActions } from './actions';
 import type { PlanSnapshot } from './data';
 import { day, days, parseDay } from './format';
+import { useSaid } from './said';
 import type { Zoom } from './scale';
 import { MAX_IMPORT_MB, MAX_IMPORT_TASKS, readPlanFile, type ImportPlan, type ImportPreview, type ImportWarning, type ReadError } from './transferFiles';
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View style={{ gap: space[2] }}>
-      <Text variant="footnote" weight="600">
-        {label}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
 type Format = 'pdf' | 'xlsx';
 
-/** The plan's dates, for the "Choose dates" fields: from its start to the later of its finish and the contract's. */
+/** From the plan's start to the later of its finish and the contract's. */
 const wholeRange = (snapshot: PlanSnapshot) => ({
   from: snapshot.projectStart,
   to: snapshot.contractFinish && snapshot.contractFinish > snapshot.projectFinish ? snapshot.contractFinish : snapshot.projectFinish,
 });
 
-/** Export: open to everyone who sees the plan. It starts from what the screen shows: its timescale, critical path and baseline. */
-export function PlanExportSheet({
-  open,
-  onClose,
-  snapshot,
-  zoom,
-  critical,
-  baseline,
-}: {
-  open: boolean;
-  onClose: () => void;
+interface ExportProps {
   snapshot: PlanSnapshot;
+  /** What the page shows now, which the file starts from. */
   zoom: Zoom;
   critical: boolean;
   baseline: boolean;
-}) {
-  const t = useTheme();
+  onClose: () => void;
+}
+
+/** Open to everyone who sees the Schedule. */
+export function PlanExportSheet({ open, ...rest }: ExportProps & { open: boolean }) {
+  return open ? <Export {...rest} /> : null;
+}
+
+function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
+  const { locale, m } = useLook();
+  const w = m.transfer;
   const trpc = useTRPC();
-  const toast = useToast();
   const { project } = useSession();
-  const phone = t.layout === 'phone';
   const whole = wholeRange(snapshot);
   const [format, setFormat] = useState<Format>('pdf');
   const [range, setRange] = useState<'whole' | 'some'>('whole');
-  const [from, setFrom] = useState(() => day(t.locale, whole.from));
-  const [to, setTo] = useState(() => day(t.locale, whole.to));
+  const [from, setFrom] = useState(() => day(locale, whole.from));
+  const [to, setTo] = useState(() => day(locale, whole.to));
   const [timescale, setTimescale] = useState<Zoom>(zoom);
   const [showCritical, setShowCritical] = useState(critical);
   const [showBaseline, setShowBaseline] = useState(baseline && !!snapshot.baseline);
-  const [language, setLanguage] = useState<Locale>(t.locale);
+  const [language, setLanguage] = useState<Locale>(locale);
   const [tried, setTried] = useState(false);
 
-  const fromIso = parseDay(from);
-  const toIso = parseDay(to);
-  const example = day(t.locale, snapshot.today);
-  const fromError = range === 'some' && tried && !fromIso ? interpolate(t.m.transfer.badDate, { example }) : null;
-  const toError =
-    range === 'some' && tried ? (!toIso ? interpolate(t.m.transfer.badDate, { example }) : fromIso && toIso < fromIso ? t.m.transfer.badRange : null) : null;
+  const first = parseDay(from);
+  const last = parseDay(to);
+  const example = day(locale, snapshot.today);
+  const some = format === 'pdf' && range === 'some';
+  const wrong = (on: string | null) => (some && tried && !on ? interpolate(w.badDate, { example }) : null);
+  const back = some && !!first && !!last && last < first;
 
   const link = useMutation(
     trpc.transfer.planExportLink.mutationOptions({
-      meta: asksForFile,
+      meta: { ...asksForFile, saysWhy: true },
       onSuccess: async ({ url }) => {
         await openFileLink(url);
         onClose();
       },
-      onError: () => toast.error(t.m.transfer.failed),
     }),
   );
 
   const download = () => {
     setTried(true);
-    if (!project) return;
+    if (!project || (some && (!first || !last || back))) return;
     const pdf = format === 'pdf';
-    const some = pdf && range === 'some';
-    if (some && (!fromIso || !toIso || toIso < fromIso)) return;
     link.mutate({
       projectId: project.id,
       format,
       language,
-      from: some ? fromIso : null,
-      to: some ? toIso : null,
+      from: some ? first : null,
+      to: some ? last : null,
       zoom: timescale,
       critical: pdf && showCritical,
       baseline: pdf && showBaseline && !!snapshot.baseline,
@@ -113,220 +97,182 @@ export function PlanExportSheet({
   };
 
   return (
-    <Sheet
-      open={open}
+    <Panel
+      open
+      fills
       onClose={onClose}
-      title={t.m.transfer.exportTitle}
-      width={520}
-      footer={
+      title={w.exportTitle}
+      foot={
         <>
-          <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
-          <Button
-            label={link.isPending ? t.m.transfer.preparing : t.m.transfer.download}
-            icon={DownloadSimpleIcon}
-            variant="primary"
-            loading={link.isPending}
-            block={phone}
-            onPress={download}
-          />
+          {link.error ? <NotSaved error={link.error} why={w.failed} /> : null}
+          <Go wide waiting={link.isPending} onPress={download}>
+            {link.isPending ? w.preparing : w.download}
+          </Go>
         </>
       }
     >
-      <Field label={t.m.transfer.format}>
-        <Segmented
-          label={t.m.transfer.format}
-          value={format}
-          onChange={setFormat}
-          segments={[
-            { value: 'pdf', label: t.m.transfer.pdf },
-            { value: 'xlsx', label: t.m.transfer.excel },
-          ]}
-        />
-        <Text variant="footnote" tone="muted">
-          {format === 'pdf' ? t.m.transfer.pdfHint : t.m.transfer.excelHint}
-        </Text>
-      </Field>
-      {format === 'pdf' ? (
-        <>
-          <Field label={t.m.transfer.dates}>
-            <Segmented
-              label={t.m.transfer.dates}
-              value={range}
-              onChange={setRange}
-              segments={[
-                { value: 'whole', label: t.m.transfer.wholePlan },
-                { value: 'some', label: t.m.transfer.someDates },
-              ]}
-            />
-            {range === 'some' ? (
-              <View style={{ flexDirection: phone ? 'column' : 'row', gap: space[3] }}>
-                <View style={{ flex: phone ? undefined : 1 }}>
-                  <TextField label={t.m.transfer.from} value={from} onChangeText={setFrom} error={fromError} help={interpolate(t.m.transfer.dateHint, { example })} />
+      <View style={{ gap: 22 }}>
+        <Asked name={w.format} note={format === 'pdf' ? w.pdfHint : w.excelHint}>
+          <Answers
+            label={w.format}
+            answers={[
+              { id: 'pdf', words: w.pdf },
+              { id: 'xlsx', words: w.excel },
+            ]}
+            chosen={format}
+            onAnswer={setFormat}
+          />
+        </Asked>
+        {format === 'pdf' ? (
+          <>
+            <Asked name={w.dates} note={range === 'whole' ? interpolate(w.datesShown, { from: day(locale, whole.from), to: day(locale, whole.to) }) : undefined}>
+              <Answers
+                label={w.dates}
+                answers={[
+                  { id: 'whole', words: w.wholePlan },
+                  { id: 'some', words: w.someDates },
+                ]}
+                chosen={range}
+                onAnswer={setRange}
+              />
+              {range === 'some' ? (
+                <View style={{ gap: 14, marginTop: 8 }}>
+                  <DayField label={w.from} value={from} onChange={setFrom} error={wrong(first)} />
+                  <DayField label={w.to} value={to} onChange={setTo} error={back && tried ? w.badRange : wrong(last)} />
                 </View>
-                <View style={{ flex: phone ? undefined : 1 }}>
-                  <TextField label={t.m.transfer.to} value={to} onChangeText={setTo} error={toError} />
-                </View>
-              </View>
-            ) : (
-              <Text variant="footnote" tone="muted" tabular>
-                {interpolate(t.m.transfer.datesShown, { from: day(t.locale, whole.from), to: day(t.locale, whole.to) })}
-              </Text>
-            )}
-          </Field>
-          <Field label={t.m.transfer.timescale}>
-            <Segmented
-              label={t.m.transfer.timescale}
-              value={timescale}
-              onChange={setTimescale}
-              segments={[
-                { value: 'weeks', label: t.m.plan.weeks },
-                { value: 'months', label: t.m.plan.months },
-                { value: 'quarters', label: t.m.plan.quarters },
-              ]}
-            />
-          </Field>
-          <View style={{ gap: space[1], marginHorizontal: -space[3] }}>
-            <Switch label={t.m.transfer.criticalPath} value={showCritical} onChange={setShowCritical} />
-            {snapshot.baseline ? (
-              <Switch label={t.m.transfer.baseline} value={showBaseline} onChange={setShowBaseline} />
-            ) : (
-              <Text variant="footnote" tone="muted" style={{ paddingHorizontal: space[3] }}>
-                {t.m.transfer.noBaseline}
-              </Text>
-            )}
-          </View>
-        </>
-      ) : null}
-      <Field label={t.m.transfer.language}>
-        <Segmented
-          label={t.m.transfer.language}
-          value={language}
-          onChange={setLanguage}
-          segments={[
-            { value: 'en', label: t.m.plans.english },
-            { value: 'ar', label: t.m.plans.arabic },
-          ]}
-        />
-      </Field>
-    </Sheet>
+              ) : null}
+            </Asked>
+            <Asked name={w.timescale}>
+              <Answers
+                label={w.timescale}
+                answers={[
+                  { id: 'weeks', words: m.plan.weeks },
+                  { id: 'months', words: m.plan.months },
+                  { id: 'quarters', words: m.plan.quarters },
+                ]}
+                chosen={timescale}
+                onAnswer={setTimescale}
+              />
+            </Asked>
+            <View>
+              <Tick words={w.criticalPath} on={showCritical} onChange={setShowCritical} />
+              {snapshot.baseline ? (
+                <Tick words={w.baseline} on={showBaseline} onChange={setShowBaseline} />
+              ) : (
+                <Words as="note" tone="mute">
+                  {w.noBaseline}
+                </Words>
+              )}
+            </View>
+          </>
+        ) : null}
+        <Asked name={w.language}>
+          <Answers
+            label={w.language}
+            answers={[
+              { id: 'en', words: m.plans.english },
+              { id: 'ar', words: m.plans.arabic },
+            ]}
+            chosen={language}
+            onAnswer={setLanguage}
+          />
+        </Asked>
+      </View>
+    </Panel>
   );
 }
 
-type Step =
-  | { at: 'choose' }
-  | { at: 'reading'; name: string }
-  | { at: 'failed'; error: ReadError }
-  | { at: 'preview'; fileName: string; plan: ImportPlan; preview: ImportPreview };
+type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: ReadError } | { at: 'preview'; fileName: string; plan: ImportPlan; preview: ImportPreview };
 
 const WARNINGS: ImportWarning[] = ['skippedRows', 'summaryLinks', 'loopLinks', 'unknownLinks', 'unreadableLinks', 'duplicateLinks', 'levelsFixed', 'durationsRounded'];
 
-function Heading({ children }: { children: string }) {
+/** Why a file or rows couldn't be read, and what would be. */
+export function CouldNot({ why, how }: { why: string; how?: string }) {
   return (
-    <Text variant="headline" level={3}>
-      {children}
-    </Text>
+    <View role="alert" style={{ gap: 8 }}>
+      <Words weight="600">{why}</Words>
+      {how ? (
+        <Words as="note" tone="mute">
+          {how}
+        </Words>
+      ) : null}
+    </View>
   );
 }
 
-/** What adding the tasks would do: for an imported file, and for rows pasted into the plan (UX-60), whose `heading` and `where` say so. */
+const Quiet = ({ children, id }: { children: string; id?: string }) => (
+  <Words as="note" tone="mute" id={id}>
+    {children}
+  </Words>
+);
+
+/** What adding the tasks would do: for an imported file, and for rows pasted into the Schedule (UX-60), whose `heading` and `where` say so. */
 export function PreviewBody({ heading, where, preview }: { heading: string; where: string; preview: ImportPreview }) {
-  const t = useTheme();
-  const w = t.m.transfer;
-  const d = (iso: string) => day(t.locale, iso);
-  const list = (names: string[]) => names.join(t.locale === 'ar' ? '، ' : ', ');
+  const { locale, m } = useLook();
+  const w = m.transfer;
+  const d = (on: string) => day(locale, on);
+  const list = (names: string[]) => joinList(locale, names);
   const found = [
-    pluralise(t.locale, w.found.tasks, preview.counts.tasks),
-    preview.counts.summaries > 0 ? pluralise(t.locale, w.found.summaries, preview.counts.summaries) : null,
-    preview.counts.milestones > 0 ? pluralise(t.locale, w.found.milestones, preview.counts.milestones) : null,
-    pluralise(t.locale, w.found.links, preview.counts.links),
-    pluralise(t.locale, w.found.people, preview.counts.people),
-  ];
+    pluralise(locale, w.found.tasks, preview.counts.tasks),
+    preview.counts.summaries > 0 ? pluralise(locale, w.found.summaries, preview.counts.summaries) : null,
+    preview.counts.milestones > 0 ? pluralise(locale, w.found.milestones, preview.counts.milestones) : null,
+    pluralise(locale, w.found.links, preview.counts.links),
+    pluralise(locale, w.found.people, preview.counts.people),
+  ].filter((x): x is string => x !== null);
   const warnings = WARNINGS.filter((k) => preview.warnings[k] > 0);
   const later = preview.finish.after > preview.finish.before;
+  const { inTeam, notInTeam } = preview.people;
   return (
-    <View style={{ gap: space[5] }} testID="import-preview">
-      <View style={{ gap: space[2] }}>
-        <Heading>{heading}</Heading>
-        <DetailLine parts={found} />
-        {preview.fileDates ? (
-          <Text variant="footnote" tone="muted" tabular>
-            {interpolate(w.fileDates, { start: d(preview.fileDates.start), finish: d(preview.fileDates.finish) })}
-          </Text>
-        ) : null}
-        <Text variant="footnote">{where}</Text>
-        <Text variant="footnote" weight={later ? '500' : undefined} tone={later ? 'danger' : undefined} tabular>
-          {later ? interpolate(w.planFinish, { after: d(preview.finish.after), before: d(preview.finish.before) }) : interpolate(w.planFinishSame, { date: d(preview.finish.before) })}
-        </Text>
-        {preview.keptStarts > 0 ? (
-          <Text variant="footnote" tone="muted">
-            {pluralise(t.locale, w.keptStarts, preview.keptStarts)}
-          </Text>
-        ) : null}
-        {preview.progress > 0 ? (
-          <Text variant="footnote" tone="muted">
-            {pluralise(t.locale, w.progressFound, preview.progress)}
-          </Text>
+    <View style={{ gap: 26 }} testID="import-preview">
+      <View style={{ gap: 8 }}>
+        <Words as="name" heading={3}>
+          {heading}
+        </Words>
+        <Quiet>{found.join(' · ')}</Quiet>
+        {preview.fileDates ? <Quiet>{interpolate(w.fileDates, { start: d(preview.fileDates.start), finish: d(preview.fileDates.finish) })}</Quiet> : null}
+        <Words>{where}</Words>
+        <Words weight={later ? '600' : '400'}>{later ? interpolate(w.planFinish, { after: d(preview.finish.after), before: d(preview.finish.before) }) : interpolate(w.planFinishSame, { date: d(preview.finish.before) })}</Words>
+        {preview.keptStarts > 0 ? <Quiet>{pluralise(locale, w.keptStarts, preview.keptStarts)}</Quiet> : null}
+        {preview.progress > 0 ? <Quiet>{pluralise(locale, w.progressFound, preview.progress)}</Quiet> : null}
+      </View>
+      <View style={{ gap: 8 }}>
+        <Words weight="600" heading={3}>
+          {w.peopleTitle}
+        </Words>
+        {!inTeam.length && !notInTeam.length ? <Quiet>{w.noPeople}</Quiet> : null}
+        {inTeam.length ? <Words as="note">{interpolate(w.inTeam, { names: list(inTeam) })}</Words> : null}
+        {notInTeam.length ? (
+          <View testID="import-not-in-team">
+            <Quiet>{interpolate(w.notInTeam, { names: list(notInTeam) })}</Quiet>
+          </View>
         ) : null}
       </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.peopleTitle}</Heading>
-        {preview.people.inTeam.length === 0 && preview.people.notInTeam.length === 0 ? (
-          <Text variant="footnote" tone="muted">
-            {w.noPeople}
-          </Text>
-        ) : null}
-        {preview.people.inTeam.length > 0 ? (
-          <Text variant="footnote" autoDirection>
-            {interpolate(w.inTeam, { names: list(preview.people.inTeam) })}
-          </Text>
-        ) : null}
-        {preview.people.notInTeam.length > 0 ? (
-          <Text variant="footnote" tone="muted" autoDirection testID="import-not-in-team">
-            {interpolate(w.notInTeam, { names: list(preview.people.notInTeam) })}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.tasksTitle}</Heading>
-        <View role="list" aria-label={w.tasksTitle} style={{ gap: space[2] }}>
+      <View style={{ gap: 8 }}>
+        <Words weight="600" heading={3}>
+          {w.tasksTitle}
+        </Words>
+        <Rows label={w.tasksTitle}>
           {preview.tasks.map((task, i) => (
-            <View key={i} role="listitem" style={{ gap: space[2] }} testID="import-task">
-              {i > 0 ? <Divider /> : null}
-              <View style={{ gap: 2, paddingStart: (task.level - 1) * space[4] }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-                  {task.milestone ? <Icon icon={DiamondIcon} size={12} color={t.c.inkMuted} /> : null}
-                  <Text variant="footnote" weight={task.summary ? '700' : '600'} autoDirection style={{ flexShrink: 1 }}>
-                    {task.name}
-                  </Text>
-                </View>
-                <DetailLine
-                  variant="caption"
-                  // A milestone is a day, not a span.
-                  parts={[
-                    ...(task.milestone ? [d(task.finish)] : [days(t.locale, t.m, task.duration), `${d(task.start)} – ${d(task.finish)}`]),
-                    task.people.length > 0 ? list(task.people) : null,
-                  ]}
-                />
-              </View>
+            <View key={i} testID="import-task" style={{ paddingStart: (task.level - 1) * 16 }}>
+              <Row
+                name={task.name}
+                plain={!task.summary}
+                mark={task.milestone ? <Diamond state="promised" /> : undefined}
+                // A milestone is a day, not a span.
+                note={[...(task.milestone ? [d(task.finish)] : [days(locale, m, task.duration), `${d(task.start)} – ${d(task.finish)}`]), ...(task.people.length ? [list(task.people)] : [])].join(' · ')}
+              />
             </View>
           ))}
-        </View>
-        {preview.more > 0 ? (
-          <Text variant="footnote" tone="muted">
-            {pluralise(t.locale, w.moreTasks, preview.more)}
-          </Text>
-        ) : null}
+        </Rows>
+        {preview.more > 0 ? <Quiet>{pluralise(locale, w.moreTasks, preview.more)}</Quiet> : null}
       </View>
-
-      {warnings.length > 0 ? (
-        <View style={{ gap: space[2] }}>
-          <Heading>{w.leftOut}</Heading>
+      {warnings.length ? (
+        <View style={{ gap: 6 }}>
+          <Words weight="600" heading={3}>
+            {w.leftOut}
+          </Words>
           {warnings.map((k) => (
-            <Text key={k} variant="footnote" tone="muted">
-              {pluralise(t.locale, w.warnings[k], preview.warnings[k])}
-            </Text>
+            <Quiet key={k}>{pluralise(locale, w.warnings[k], preview.warnings[k])}</Quiet>
           ))}
         </View>
       ) : null}
@@ -334,29 +280,27 @@ export function PreviewBody({ heading, where, preview }: { heading: string; wher
   );
 }
 
-/** Import: for the project manager and co-manager only. */
+/** For the project manager and co-manager only. */
 export function PlanImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useTheme();
+  return open ? <Import onClose={onClose} /> : null;
+}
+
+function Import({ onClose }: { onClose: () => void }) {
+  const { locale, m } = useLook();
   const trpc = useTRPC();
-  const toast = useToast();
+  const say = useSaid();
   const actions = usePlanActions();
   const { project } = useSession();
-  const phone = t.layout === 'phone';
-  const w = t.m.transfer;
+  const w = m.transfer;
   const [step, setStep] = useState<Step>({ at: 'choose' });
   const [importing, setImporting] = useState(false);
   const preview = useMutation(trpc.transfer.previewImport.mutationOptions());
-
-  const close = () => {
-    setStep({ at: 'choose' });
-    onClose();
-  };
 
   const choose = async () => {
     if (!project) return;
     const picked = await pickDocument(PLAN_FILE_TYPES);
     if (!picked) return;
-    setStep({ at: 'reading', name: picked.name });
+    setStep({ at: 'reading' });
     const read = await readPlanFile(project.id, picked);
     if (!read.ok) return setStep({ at: 'failed', error: read.error });
     try {
@@ -372,84 +316,55 @@ export function PlanImportSheet({ open, onClose }: { open: boolean; onClose: () 
     setImporting(true);
     const done = await actions.importPlan(step.plan);
     setImporting(false);
-    // A refusal has been said in a toast; the person can try again or choose another file.
+    // A refusal has been said; the person can try again or choose another file.
     if (!done) return;
-    toast.success(pluralise(t.locale, w.done, done.imported), { label: t.m.plan.undo, run: done.saved.undo });
-    close();
+    say.success(pluralise(locale, w.done, done.imported), { label: m.plan.undo, run: done.saved.undo });
+    onClose();
   };
 
-  const errorText = (error: ReadError) =>
+  const why = (error: ReadError) =>
     error === 'tooMany' ? interpolate(w.errors.tooMany, { max: String(MAX_IMPORT_TASKS) }) : error === 'tooLarge' ? interpolate(w.errors.tooLarge, { size: String(MAX_IMPORT_MB) }) : w.errors[error];
 
   return (
-    <Sheet
-      open={open}
-      onClose={close}
+    <Panel
+      open
+      fills
+      onClose={onClose}
       title={w.importTitle}
-      description={step.at === 'preview' ? undefined : w.importBody}
-      width={600}
-      bodyFocusable={step.at === 'preview'}
-      footer={
+      foot={
         step.at === 'preview' ? (
           <>
-            <Button label={t.m.common.cancel} onPress={close} block={phone} />
-            <Button label={w.chooseAnother} variant="quiet" onPress={() => void choose()} block={phone} />
-            <Button label={pluralise(t.locale, w.apply, step.preview.counts.tasks)} variant="primary" loading={importing} onPress={() => void apply()} block={phone} />
+            <Go wide waiting={importing} onPress={() => void apply()}>
+              {pluralise(locale, w.apply, step.preview.counts.tasks)}
+            </Go>
+            <Second wide onPress={() => void choose()}>
+              {w.chooseAnother}
+            </Second>
           </>
         ) : (
-          <>
-            <Button label={t.m.common.cancel} onPress={close} block={phone} />
-            <Button
-              label={step.at === 'failed' ? w.chooseAnother : w.choose}
-              icon={UploadSimpleIcon}
-              variant="primary"
-              loading={step.at === 'reading'}
-              onPress={() => void choose()}
-              block={phone}
-            />
-          </>
+          <Go wide waiting={step.at === 'reading'} onPress={() => void choose()}>
+            {step.at === 'failed' ? w.chooseAnother : w.choose}
+          </Go>
         )
       }
     >
       {step.at === 'choose' ? (
-        <View style={{ gap: space[2] }}>
-          <Text variant="footnote" tone="muted">
-            {w.mppHint}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {w.excelColumns}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {w.pasteHint}
-          </Text>
+        <View style={{ gap: 14 }}>
+          <Words>{w.importBody}</Words>
+          <Quiet>{w.mppHint}</Quiet>
+          <Quiet>{w.excelColumns}</Quiet>
+          <Quiet>{w.pasteHint}</Quiet>
         </View>
       ) : step.at === 'reading' ? (
-        <View style={{ gap: space[2] }} role="status" aria-label={w.reading}>
-          <Text variant="footnote" tone="muted">
-            {w.reading}
-          </Text>
-          <Skeleton width="60%" />
-          <Skeleton />
-          <Skeleton width="80%" />
+        <View role="status" aria-label={w.reading} style={{ gap: 14 }}>
+          <Quiet>{w.reading}</Quiet>
+          <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />
         </View>
       ) : step.at === 'failed' ? (
-        <View style={{ gap: space[2] }} role="alert">
-          <Text variant="body" weight="500" tone="danger">
-            {errorText(step.error)}
-          </Text>
-          {step.error === 'unsupported' ? (
-            <Text variant="footnote" tone="muted">
-              {w.mppHint}
-            </Text>
-          ) : step.error === 'noTaskColumn' ? (
-            <Text variant="footnote" tone="muted">
-              {w.excelColumns}
-            </Text>
-          ) : null}
-        </View>
+        <CouldNot why={why(step.error)} how={step.error === 'unsupported' ? w.mppHint : step.error === 'noTaskColumn' ? w.excelColumns : undefined} />
       ) : (
         <PreviewBody heading={interpolate(w.foundIn, { file: step.fileName })} where={w.whereTo} preview={step.preview} />
       )}
-    </Sheet>
+    </Panel>
   );
 }

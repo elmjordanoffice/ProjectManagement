@@ -1,0 +1,94 @@
+import { useState, type ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createTRPCClient, httpLink } from '@trpc/client';
+import superjson from 'superjson';
+import type { AppRouter } from '@almodeer/server/router';
+import { InstantProvider } from '@/lib/instant/Provider';
+import { local } from '@/lib/local';
+import { queryClient } from '@/lib/query';
+import { TRPCProvider } from '@/lib/trpc';
+import { Shell } from '@/shell/Shell';
+import { SessionProvider } from '@/state/session';
+import { ToastProvider } from '@/ui';
+import { standAt } from './router';
+import type { Story } from './story';
+
+/**
+ * A story that is a page of the app as it is: the page asks its own queries, and they are answered from what the demo
+ * project's server said, kept in `answers`. A query with no answer here is still on its way, for ever, so a story of a page
+ * that loads leaves its answers out.
+ */
+export type Answers = Readonly<Record<string, unknown>>;
+
+/** A refusal in the place of an answer. */
+export class Refused {
+  constructor(
+    readonly code: string,
+    readonly status = 500,
+  ) {}
+}
+
+/** The server's part, played by the answers: each call finds its own by the procedure's name, as the app's own link asks it. */
+const answered = (answers: Answers) =>
+  httpLink<AppRouter>({
+    url: 'http://sheet/trpc',
+    transformer: superjson,
+    fetch: (url, asked) => {
+      const { pathname, searchParams } = new URL(String(url));
+      const name = pathname.slice('/trpc/'.length);
+      const answer = answers[name];
+      if (answer === undefined && asked?.method !== 'POST') return new Promise<never>(() => undefined);
+      const say = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+      if (answer instanceof Refused) return say(answer.status, { error: superjson.serialize({ message: answer.code, code: -32600, data: { code: answer.code, httpStatus: answer.status, path: name } }) });
+      const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
+      return say(200, { result: { data: superjson.serialize(typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : (answer ?? {})) } });
+    },
+  });
+
+/** The project's news, of which a story has none. */
+class Silent {
+  onopen = null;
+  onmessage = null;
+  onerror = null;
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+interface Place {
+  /** The page's own address, and what stands in it. */
+  at: string;
+  params?: Record<string, string>;
+  answers: Answers;
+}
+
+function Served({ at, params, answers, children }: Place & { children: ReactNode }) {
+  const [client] = useState(() => {
+    standAt(at, params);
+    Object.assign(globalThis, { EventSource: Silent });
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+    return createTRPCClient<AppRouter>({ links: [answered(answers)] });
+  });
+  const me = answers['me.get'] as Parameters<typeof SessionProvider>[0]['me'];
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={client} queryClient={queryClient}>
+        <ToastProvider>
+          <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
+            <InstantProvider>
+              <Shell>{children}</Shell>
+            </InstantProvider>
+          </SessionProvider>
+        </ToastProvider>
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
+}
+
+export const served = (place: Place, Page: () => ReactNode): Story => ({
+  page: () => (
+    <Served {...place}>
+      <Page />
+    </Served>
+  ),
+});

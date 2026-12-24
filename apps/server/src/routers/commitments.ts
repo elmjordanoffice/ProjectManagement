@@ -110,6 +110,19 @@ export const commitmentsRouter = router({
       }),
     ),
 
+  /**
+   * Takes back an answer its author gave today, as if it had not been given: the day or the confidence, the
+   * share of the work it reported, and the draft it confirmed (app.take_back_checkin).
+   */
+  takeBack: orgProcedure.input(z.object({ projectId: z.uuid(), checkinId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const row = (await tx.execute<{ task_id: string; task_version: number }>(sql`select task_id, task_version from app.take_back_checkin(${input.checkinId}, ${today}::date)`)).rows[0]!;
+      return { taskId: row.task_id, taskVersion: row.task_version };
+    }),
+  ),
+
   /** The caller's progress drafts that still apply: drafted from their latest comments, since their latest check-in. */
   drafts: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {

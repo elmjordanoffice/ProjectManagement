@@ -15,7 +15,7 @@ import { Glass } from './Glass';
 import { Heard } from '../Heard';
 import { useOpener } from './openers';
 import { useSamePlace } from './samePlace';
-import { FOLD_KEYS, MyFace, SEARCH_KEYS } from './Sidebar';
+import { BAR_RADIUS, FOLD_KEYS, MyFace, SEARCH_KEYS } from './Sidebar';
 import { Tab } from './Tabs';
 import { Tile } from './Tile';
 
@@ -27,14 +27,14 @@ const NAME_LINE = 17;
 const RAIL_GROWS = 1.15;
 
 /** The rail: all a tablet has, and what the sidebar folds to. It shows no forecast, and no project's name while one project is open. */
-export function Rail({ facts, opened, onOpen, onUnfold, shared = false }: RailProps) {
+export function Rail({ facts, opened, onOpen, onUnfold, shared = false, lit = false }: RailProps) {
   const { m, locale } = useLook();
   const { around, spaces, others, here, needs, deputy, me, invited } = facts;
   const [projects, search, account] = [useOpener('projects'), useOpener('search'), useOpener('account')];
   const bar = useSamePlace();
   const and = locale === 'ar' ? '، ' : ', ';
   return (
-    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" stands="beside" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: RAIL }}>
+    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" stands={lit ? undefined : 'beside'} radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: RAIL }}>
       <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 8 }}>
         <Target
           ref={projects}
@@ -82,7 +82,7 @@ export function Rail({ facts, opened, onOpen, onUnfold, shared = false }: RailPr
 
 function Place({ to, ...rest }: { to: string; words: string; icon: IconComponent; on: boolean; current: 'page' | 'true' | undefined; count?: number }) {
   const { c } = useLook();
-  return <Tab {...rest} to={{ href: to }} line={NAME_LINE} grows={RAIL_GROWS} countTop={5} ring="inside" style={(hovered) => ({ width: 68, minHeight: 58, gap: 3, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })} />;
+  return <Tab {...rest} to={{ href: to }} line={NAME_LINE} grows={RAIL_GROWS} countTop={5} ring="inside" bar="side" style={(hovered) => ({ width: 68, minHeight: 58, gap: 3, borderRadius: 22, backgroundColor: hovered ? c.hover : undefined })} />;
 }
 
 function Tool({ icon, label, keys, directional, popup, expanded, onPress, ref }: { icon: IconComponent; label: string; keys: string; directional?: boolean; popup?: 'dialog'; expanded: boolean; onPress: () => void; ref?: ReturnType<typeof useOpener> }) {

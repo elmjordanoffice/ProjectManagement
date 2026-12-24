@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { isolate } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, expectAccessible, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
+import { mine, panelOf, setState } from './plan-pages';
 import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
@@ -314,8 +315,11 @@ test.describe('C5: the live link', () => {
   test('once Layla marks a task done, the link still shows the frozen figure, and Hana’s live view shows the new one under the live banner', async ({ page, browser }) => {
     await presetLook(page, 'en', 'light');
     await signInAs(page, USERS.layla.email, '/run/tasks?view=mine');
-    await page.getByRole('checkbox', { name: `Mark ${DESIGN} done` }).click();
-    await expect(page.getByText(`${DESIGN} is done.`)).toBeVisible();
+    // Their own piece in hand opens in its panel, where its state is set.
+    await mine(page, DESIGN).click();
+    const panel = panelOf(page, DESIGN);
+    await setState(page, panel, 'Done');
+    await expect(panel.getByText(/^Met on 10\sMarch$/)).toBeVisible();
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);

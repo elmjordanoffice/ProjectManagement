@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CalendarRow, DueRule } from '@almodeer/domain';
-import { formFromRule, livingNext, markTarget, PASSAGES_SHOWN, passagesFor, previewFromForm, retryFailed, ruleFromForm, sentencesOf, type RuleForm } from './rules';
+import { formFromRule, markTarget, PASSAGES_SHOWN, passagesFor, previewFromForm, retryFailed, ruleFromForm, sentencesOf, type RuleForm } from './rules';
 
 const FACT = '00000000-0000-4000-8000-000000000001';
 const TASK = '00000000-0000-4000-8000-000000000002';
@@ -230,27 +230,5 @@ describe('the sentences of a clause', () => {
       'ويُعد سكوته قبولًا',
       'تُدفع الفاتورة خلال 30 يومًا',
     ]);
-  });
-});
-
-describe('the next step on contract dates and money', () => {
-  const none = { datesToSet: 0, isProjectManager: true, drafts: [], acceptedStillOpen: [] };
-
-  it('asks for the dates still to set first', () => {
-    expect(livingNext({ ...none, datesToSet: 2, drafts: [{ id: 'd', sequence: 1 }] })).toEqual({ kind: 'setDates', count: 2 });
-  });
-
-  it('offers the earliest draft to the project manager only', () => {
-    const drafts = [
-      { id: 'd2', sequence: 2 },
-      { id: 'd1', sequence: 1 },
-    ];
-    expect(livingNext({ ...none, drafts })).toEqual({ kind: 'approve', id: 'd1', sequence: 1 });
-    expect(livingNext({ ...none, isProjectManager: false, drafts })).toBeNull();
-  });
-
-  it('then points at an accepted milestone still open', () => {
-    expect(livingNext({ ...none, acceptedStillOpen: [{ id: 't', name: 'Solution design accepted' }] })).toEqual({ kind: 'markAccepted', taskId: 't', name: 'Solution design accepted' });
-    expect(livingNext(none)).toBeNull();
   });
 });

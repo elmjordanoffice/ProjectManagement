@@ -1,0 +1,171 @@
+import { View } from 'react-native';
+import { Line, Rect } from 'react-native-svg';
+import { layMoveBars, layPins, MOVE_BAR } from '@almodeer/charts';
+import { formatDate, tileWords } from '@almodeer/i18n';
+import { corner, toneGround } from '@almodeer/tokens';
+import { Drawing, type Label } from '../../drawings/Drawing';
+import { edge } from '../edge';
+import { Ground } from '../Ground';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import type { DayCardsProps, MoveBarsProps, PinGridProps } from './contract';
+import { Digits } from './Figure';
+import { OnTile, useTiled } from './look';
+import { None, useTileRoom } from './Tile';
+
+/** The day a pin stands for, and what it is: nothing else may be this strong on a tile. */
+function Pin({ words, late }: { words: string; late: boolean }) {
+  const { c } = useLook();
+  const { onLate } = useTiled();
+  return (
+    <View style={{ minHeight: 26, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 13, ...corner, backgroundColor: late ? c.late : c.ink }}>
+      <Words as="small" weight="600" tone="paper" piece style={late ? { color: onLate } : null}>
+        {words}
+      </Words>
+    </View>
+  );
+}
+
+/** Days on a grid of months: today, what was promised and where it lands, the late days between them hatched. It fills the tile's foot to its edges. */
+export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
+  const { c, locale } = useLook();
+  const { space, timeInk } = useTiled();
+  const words: Record<string, (typeof pins)[number]> = Object.fromEntries(pins.map((pin) => [pin.id, pin]));
+  return (
+    <View style={{ marginTop: 'auto', paddingTop: 22 }}>
+      <View style={{ marginHorizontal: -space.pad, marginBottom: -space.pad, borderBottomStartRadius: space.radius, borderBottomEndRadius: space.radius, ...corner, overflow: 'hidden' }}>
+        <Drawing
+          said={said}
+          draw={({ width, sizeOf }) => {
+            const laid = layPins({ today, pins, late }, { width, sizeOf });
+            const { height } = laid;
+            const labels: Label[] = [
+              ...laid.pins.map(({ id, s, y }) => ({ key: id, s, y, w: width, bare: true, silent: true, words: <Pin words={words[id]!.words} late={!!words[id]!.late} /> })),
+              {
+                key: 'today',
+                s: laid.today.s,
+                y: laid.today.y,
+                w: width,
+                bare: true,
+                silent: true,
+                words: (
+                  <Words as="small" weight="600" piece style={{ color: timeInk }}>
+                    {tileWords(locale).today}
+                  </Words>
+                ),
+              },
+            ];
+            return {
+              height,
+              labels,
+              under: (
+                <>
+                  {laid.months.map((x) => (
+                    <Line key={x} x1={x} x2={x} y1={0} y2={height} stroke={c.hair} strokeWidth={1} />
+                  ))}
+                  {laid.hatch.map(({ x, opacity }) => (
+                    <Line key={x} x1={x} x2={x} y1={laid.hatchTop} y2={height} stroke={c.late} strokeWidth={1.75} opacity={opacity} />
+                  ))}
+                  <Line x1={laid.today.x} x2={laid.today.x} y1={0} y2={height} stroke={c.today} strokeWidth={2} />
+                  {laid.pins.map(({ id, x, from }) => (
+                    <Line key={id} x1={x} x2={x} y1={from} y2={height} stroke={words[id]!.late ? c.late : c.ink} strokeWidth={2} />
+                  ))}
+                </>
+              ),
+            };
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Tasks where they stood and where they go, on one line of days. The sentence beside it says what moves; this shows how far. */
+export function MoveBars({ today, rows, said }: MoveBarsProps) {
+  const { c } = useLook();
+  const { track, fade } = useTiled();
+  return (
+    <Drawing
+      said={said}
+      draw={({ width }) => {
+        const laid = layMoveBars(rows, today, width);
+        return {
+          height: laid.height,
+          labels: [],
+          under: (
+            <>
+              {laid.rows.map(({ id, y, was, now }, i) => (
+                <Bars key={id} y={y} was={was} now={now} from={track} to={rows[i]?.holds ? c.ink : fade} />
+              ))}
+              <Line x1={laid.today} x2={laid.today} y1={0} y2={laid.height} stroke={c.today} strokeWidth={2} />
+            </>
+          ),
+        };
+      }}
+    />
+  );
+}
+
+function Bars({ y, was, now, from, to }: { y: number; was: { x: number; w: number }; now: { x: number; w: number }; from: string; to: string }) {
+  return (
+    <>
+      <Rect x={was.x} y={y} width={was.w} height={MOVE_BAR} rx={Math.min(MOVE_BAR, was.w) / 2} fill={from} />
+      <Rect x={now.x} y={y} width={now.w} height={MOVE_BAR} rx={Math.min(MOVE_BAR, now.w) / 2} fill={to} />
+    </>
+  );
+}
+
+/** What comes next: a card a day, beside each other where a name has room, else under each other. */
+export function DayCards({ cards, none }: DayCardsProps) {
+  const { scale } = useLook();
+  const room = useTileRoom();
+  if (!cards.length) return <None>{none}</None>;
+  const row = room.width / scale >= 168 * cards.length;
+  return (
+    <View role="list" style={{ flexDirection: row ? 'row' : 'column', gap: 10, marginTop: 12, flexGrow: 1 }}>
+      {cards.map(({ id, ...card }) => (
+        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0 } : null}>
+          <OnTile tone={card.tone} within="card">
+            <DayCard {...card} />
+          </OnTile>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][number], 'id'>) {
+  const { appearance, c, layout, locale } = useLook();
+  const { space, timeInk, agreedInk, line } = useTiled();
+  const ink = { risk: c.riskInk, time: timeInk, late: c.lateInk, agreed: agreedInk }[tone];
+  // The figure of the day and its month, in the order both languages write them.
+  const day = String(Number(on.slice(8, 10)));
+  const month = formatDate(locale, on, 'dayMonth').replace(/[\d\u0660-\u0669]+/, '').trim();
+  const style = { flexGrow: 1, borderRadius: space.card - 2, ...corner, paddingHorizontal: 16, paddingVertical: layout === 'phone' ? 14 : 16, backgroundColor: toneGround(appearance, tone, 'card') } as const;
+  const inside = (
+    <Ground of="paper" style={{ flexGrow: 1, gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <Digits size="day" colour={ink}>
+          {day}
+        </Digits>
+        <Words as="note" weight="500" style={{ color: ink }}>
+          {month}
+        </Words>
+      </View>
+      <Words weight="600" record="longer" tight style={{ marginTop: 2 }}>
+        {name}
+      </Words>
+      <Words as="small" weight="400" tone="mute" style={{ marginTop: 'auto' }}>
+        {note}
+      </Words>
+    </Ground>
+  );
+  return open ? (
+    <Target to={open} style={[style, line ? edge(line) : null]}>
+      {inside}
+    </Target>
+  ) : (
+    <View style={[style, line ? edge(line) : null]}>{inside}</View>
+  );
+}

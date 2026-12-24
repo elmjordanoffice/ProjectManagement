@@ -4,7 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-route
 import { useQuery } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
 import { interpolate } from '@almodeer/i18n';
-import { authClient, devSignIn, fetchServerConfig } from '../src/lib/auth';
+import { authClient, devSignIn, fetchServerConfig, settleSignOut } from '../src/lib/auth';
 import { clearLocalData } from '../src/lib/query';
 import { Logo } from '../src/shell/Logo';
 import { markJustSignedIn } from '../src/state/session';
@@ -31,10 +31,10 @@ export default function SignIn() {
     queryFn: fetchServerConfig,
     staleTime: 60_000,
   });
-  // Already signed in: go straight on. The session check answers "no session" without an error.
+  // Already signed in: go straight on. The session check answers "no session" without an error, and a sign-out that is still owed is finished before it.
   const session = useQuery({
     queryKey: ['session'],
-    queryFn: () => authClient.getSession(),
+    queryFn: () => settleSignOut().then(() => authClient.getSession()),
     retry: false,
     gcTime: 0,
   });
@@ -59,6 +59,13 @@ export default function SignIn() {
     }
     setBusy(provider);
     setReturnedError(null);
+    try {
+      await settleSignOut();
+    } catch {
+      setNotice(t.m.signIn.failed);
+      setBusy(null);
+      return;
+    }
     // Whatever this device kept is forgotten before the sign-in starts, so it can never be shown
     // to whoever signs in next.
     await clearLocalData();
@@ -78,6 +85,7 @@ export default function SignIn() {
   const asDemoUser = async (email: string) => {
     setBusy(email);
     try {
+      await settleSignOut();
       await devSignIn(email);
       await clearLocalData();
       markJustSignedIn();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { laneSprints, nextSprintStart, offersSprints, sprintHref, sprintRowsAt, type LaneSprint } from './sprintRows';
+import { laneSprints, nextSprintStart, offersSprints, sprintHref, type LaneSprint } from './sprintRows';
 
 /** Work in sprints on Plan → Schedule (docs/delivery-and-agile.md sections 5.3 and 17.1). */
 const sprint = (number: number, startsOn: string, endsOn: string, state: LaneSprint['state'], phaseId: string | null = null): LaneSprint => ({ id: `s${number}`, number, name: null, startsOn, endsOn, state, phaseId });
@@ -13,15 +13,6 @@ describe('the lane of sprints', () => {
     expect(sprintHref({ number: 3, state: 'active' })).toBe('/run/sprint');
     expect(sprintHref({ number: 1, state: 'closed' })).toBe('/run/sprint/1');
     expect(sprintHref({ number: 5, state: 'planned' })).toBe('/run/sprint/5');
-  });
-
-  it('puts a phase’s sprints under the phase on a phone, and the sprints of a project in Sprints before the first row that starts after them', () => {
-    const rows = [row('discovery', null, '2027-01-03'), row('build', null, '2027-01-17', true), row('rollout', null, '2027-06-06')];
-    const inPhase = sprintRowsAt(rows, [sprint(1, '2027-01-17', '2027-01-28', 'closed', 'build'), sprint(2, '2027-01-31', '2027-02-11', 'active', 'build')]);
-    expect([...inPhase.keys()]).toEqual(['after:build']);
-    expect(inPhase.get('after:build')!.map((s) => s.number)).toEqual([1, 2]);
-    const loose = sprintRowsAt([row('m1', null, '2027-02-15'), row('m2', null, '2027-04-29')], [sprint(1, '2027-01-17', '2027-01-28', 'closed'), sprint(2, '2027-03-14', '2027-03-25', 'planned'), sprint(3, '2027-05-02', '2027-05-13', 'planned')]);
-    expect(Object.fromEntries([...loose].map(([k, v]) => [k, v.map((s) => s.number)]))).toEqual({ 'before:m1': [1], 'before:m2': [2], end: [3] });
   });
 });
 

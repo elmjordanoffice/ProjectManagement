@@ -75,13 +75,11 @@ export function InvitationCard({ invitation }: { invitation: Pending }) {
  */
 export function PendingOnly({ me }: { me: Me }) {
   const t = useTheme();
-  const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   useDocumentTitle(t.m.invitation.title, t.m.common.appName);
   const signOut = async () => {
     setLeaving(true);
     await endSession();
-    router.replace('/sign-in');
   };
   return (
     <View style={{ gap: space[4] }}>

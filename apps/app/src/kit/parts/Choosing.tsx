@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatNumber, partsWords } from '@almodeer/i18n';
+import { formatNumber, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CheckIcon, MinusIcon, PlusIcon } from '../../ui/icons';
@@ -21,18 +21,22 @@ export const Settled = createContext(false);
 
 /** An answer's inner edge at each side, and the least room its second line can be read in. */
 const PAD = 18;
+/** The least that keeps a figure off its own edges, on a phone's one row of five. */
+const SNUG = 5;
 const DOES = 112;
 
 const round = (here: boolean, corner: 'TopStart' | 'TopEnd' | 'BottomStart' | 'BottomEnd') => (here ? { [`border${corner}Radius`]: corners.choice } : null);
 
-/** Two to four answers of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
-export function Answers<Id extends string>({ label, answers, chosen, onAnswer }: AnswersProps<Id>) {
-  const { c, scale, focusRing } = useLook();
+/** Two to four answers, or up to five figures, of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
+export function Answers<Id extends string>({ label, answers, chosen, onAnswer, snug = false }: AnswersProps<Id>) {
+  const { c, scale, focusRing, layout } = useLook();
   const settled = useContext(Settled);
   const [room, setRoom] = useState(0);
   const { widths, measure } = useWidths(answers.length);
-  const beside = answers.length === 4 ? 2 : answers.length;
-  const inside = room / beside - PAD * 2 - 2;
+  const beside = answers.length === 4 && !snug ? 2 : answers.length;
+  const tight = snug && layout === 'phone';
+  const pad = tight ? SNUG : PAD;
+  const inside = room / beside - pad * 2 - 2;
   const least = answers.some((a) => a.does) ? DOES * scale : 0;
   const fits = !widths || !room || (inside >= least && widths.every((w) => w <= inside));
   const across = fits ? beside : 1;
@@ -53,7 +57,7 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer }:
                 ring="inside"
                 {...pressedIn(on)}
                 style={({ hovered, focused }) => [
-                  { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', paddingHorizontal: PAD, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
+                  { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', alignItems: tight && across > 1 ? 'center' : 'stretch', paddingHorizontal: pad, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
                   j ? { borderStartWidth: 1.5, ...line } : null,
                   // The frame's own corners, so the focus ring turns them with it.
                   round(!i && !j, 'TopStart'),
@@ -86,9 +90,13 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer }:
 const TICK = 8;
 
 /** Things to choose one from: one stop for the keyboard, and the arrows choose between them. */
-export function Choices<Id extends string>({ label, choices, chosen, onChoose }: ChoicesProps<Id>) {
-  const { c, lift, rtl } = useLook();
+export function Choices<Id extends string>({ label, choices, chosen, onChoose, across = false }: ChoicesProps<Id>) {
+  const { c, dir, lift, rtl, scale } = useLook();
   const settled = useContext(Settled);
+  // Room for a day of its own: it grows with the letters, so a card goes under the other before a month breaks in two.
+  const room = (least: number) => least * Math.max(1, scale);
+  // What somebody wrote in the other language is a line of that language, with its stops at its own end.
+  const written = (text: ReactNode) => (typeof text === 'string' && textDirection(text, dir) !== dir ? 'whole' : undefined);
   const at = Math.max(0, choices.findIndex((choice) => choice.id === chosen));
   const keys = (e: KeyPress & { currentTarget: unknown }) => {
     const next = moveTo(e.key, at, choices.length, rtl);
@@ -110,16 +118,16 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose }:
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? 148 : undefined, maxWidth: '100%' },
+              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : null) },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
           >
-            <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'}>
+            <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
               {words}
             </Words>
             {note ? (
-              <Words as="small" tone="mute">
+              <Words as="small" tone="mute" record={written(note)}>
                 {note}
               </Words>
             ) : null}
@@ -191,28 +199,33 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
 }
 
 /** Views of one list, each a word with a line under the one that is on. A kind that holds nothing isn't offered. */
-export function Filter<Id extends string>({ label, kinds, chosen, onChoose }: FilterProps<Id>) {
+export function Filter<Id extends string>({ label, kinds, chosen, onChoose, small = false }: FilterProps<Id>) {
   const { c, locale } = useLook();
+  const as = small ? 'note' : 'body';
+  const pad = small ? 11 : 13;
   return (
-    <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -13 }}>
+    <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -pad }}>
       {kinds
         .filter((kind) => kind.count !== 0 || kind.id === chosen)
-        .map(({ id, words, count }) => {
+        .map(({ id, words, count, late }) => {
           const on = id === chosen;
-          const said = [words, count === undefined ? null : ` ${formatNumber(locale, count)}`];
+          const number = count === undefined ? null : `${small ? '\u2002' : ' '}${formatNumber(locale, count)}`;
           return (
-            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 13 }}>
-              {({ hovered }) => (
-                <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
-                  <Words weight={on ? '600' : '500'} tight figures tone={on || hovered ? 'ink' : 'mute'}>
-                    {said}
-                  </Words>
-                  {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
-                  <Words weight="600" tight figures hidden style={{ height: 0, overflow: 'hidden' }}>
-                    {said}
-                  </Words>
-                </View>
-              )}
+            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: pad }}>
+              {({ hovered }) => {
+                const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number];
+                return (
+                  <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
+                    <Words as={as} weight={on ? '600' : '500'} tight={!small} figures tone={on || hovered ? 'ink' : 'mute'}>
+                      {said(on)}
+                    </Words>
+                    {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
+                    <Words as={as} weight="600" tight={!small} figures hidden style={{ height: 0, overflow: 'hidden' }}>
+                      {said(true)}
+                    </Words>
+                  </View>
+                );
+              }}
             </Target>
           );
         })}

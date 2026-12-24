@@ -1,15 +1,16 @@
 import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { partsWords } from '@almodeer/i18n';
-import { corners, litAction } from '@almodeer/tokens';
+import { actionArrow, corners, litAction } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
-import { CheckIcon } from '../../ui/icons';
+import { ArrowRightIcon, CheckIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press, Way } from '../hand';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
+import { useInTile, type Tiled } from '../tiles/look';
 import { Words, type TextNode } from '../Words';
 import type { ActProps, DoneProps, GoProps, SecondProps } from './contract';
 import { usePlace } from './landing';
@@ -55,8 +56,18 @@ export function Second(props: SecondProps) {
   return <Button {...props} look="line" />;
 }
 
-function Button({ look, children, wide = false, waiting = false, notYet, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
-  const { c, layout } = useLook();
+/** On a tile the second button is a soft patch, not an outline: a tile has no lines. With more contrast asked for it has one. */
+const patch = ({ soft, softHover, line }: Tiled, hovered: boolean): ViewStyle => ({ backgroundColor: hovered ? softHover : soft, ...(line ? edge(line) : null) });
+
+/** The lead tile's two buttons are this high, with room in the first for its arrow. */
+const LED = { height: 52, arrow: 38 } as const;
+
+function Button({ look, children, wide = false, waiting = false, notYet, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+  const { appearance, c, layout } = useLook();
+  const tile = useInTile();
+  const led = tile?.tone === 'lead';
+  // On a phone the lead tile's buttons are as wide as it is, under each other.
+  const across = wide || (led && layout === 'phone');
   const beside = useContext(Beside);
   const why = useId();
   const node = usePlace<TargetNode>(landing);
@@ -66,6 +77,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
       // The first press is still being answered, so a second does nothing. It keeps its words, its colour and its place.
       to={waiting ? { onPress: nothing } : (to as Press)}
       off={!!notYet}
+      lacks={missing}
       gives={!waiting}
       aria-label={said}
       aria-busy={waiting || undefined}
@@ -73,32 +85,38 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
       {...domProps({ 'aria-describedby': notYet ? why : undefined })}
       style={({ hovered }) => [
         {
-          minHeight: layout === 'phone' ? 50 : 44,
-          paddingVertical: 9,
+          minHeight: led ? LED.height : layout === 'phone' && !tile ? 50 : 44,
+          paddingVertical: arrow ? 7 : 9,
           paddingHorizontal: 20,
+          ...(arrow ? { paddingStart: 24, paddingEnd: 7 } : null),
           borderRadius: corners.full,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          alignSelf: wide ? 'stretch' : beside ? 'auto' : 'flex-start',
+          justifyContent: arrow ? 'space-between' : 'center',
+          gap: arrow ? 14 : 8,
+          alignSelf: across ? 'stretch' : beside ? 'auto' : 'flex-start',
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction.held : litAction.ground, boxShadow: litAction.edges } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
       ]}
     >
       {waiting ? <Working colour={look === 'go' ? c.onAccent : c.ink} /> : null}
-      <Words weight="600" tight align="center" tone={look === 'go' ? 'onAccent' : look === 'line' ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
+      <Words weight="600" tight align={arrow ? 'start' : 'center'} tone={look === 'go' ? 'onAccent' : look === 'line' ? 'ink' : 'mute'} style={arrow && across ? { flex: 1 } : { flexShrink: 1 }}>
         {children}
       </Words>
+      {arrow ? (
+        <View style={{ width: LED.arrow, height: LED.arrow, borderRadius: LED.arrow / 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: look === 'go' ? actionArrow.ground : tile?.softHover }}>
+          <Icon icon={ArrowRightIcon} weight="bold" directional size={16} color={look === 'go' ? actionArrow.mark : c.ink} />
+        </View>
+      ) : null}
     </Target>
   );
   if (!notYet) return button;
   return (
-    <View style={wide ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6 }}>
+    <View style={across ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6 }}>
       {button}
-      <Words as="note" tone="mute" id={why} align={wide ? 'center' : 'start'} style={{ flexShrink: 1 }}>
+      <Words as="note" tone="mute" id={why} align={across ? 'center' : 'start'} style={{ flexShrink: 1 }}>
         {notYet}
       </Words>
     </View>
