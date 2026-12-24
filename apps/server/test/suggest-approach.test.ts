@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
 import { doneLineText } from '@almodeer/i18n';
 import { wadiGhaimApproachDropped } from '../../e2e/fixtures/wadi-ghaim-reading';
+import { toldAtWork } from './helpers';
 import { DEPUTY_OFF, deputyOn, refusal, startHarness, WADI_CONTRACT, WADI_GHAIM, type Harness } from './new-project-setup';
 
 let h: Harness;
@@ -123,6 +124,25 @@ describe('with Deputy on', () => {
     expect(latest.sentences.map((s) => s.quotes.map((x) => x.clauseRef))).toEqual([['3.1']]);
     const action = (await h.owner.query("select kept, dropped from assistant_action where project_id = $1 and task = 'suggest_approach'", [q])).rows[0];
     expect(action).toEqual({ kept: 1, dropped: 1 });
+  });
+
+  it('says to either manager that the suggestion is on its way, though it runs as the project manager; the team is told nothing', async () => {
+    h.setAi(deputyOn());
+    const { projectId } = await h.api('layla').newProject.create.mutate({ ...WADI_GHAIM, code: 'WGP', name: 'Wadi Ghaim WGP', people: [] });
+    for (const [who, projectRole] of [['hana', 'co_manager'], ['yousef', 'team']] as const) {
+      const invite = await h.api('layla').invitations.create.mutate({ email: DEMO.users[who].email, orgRole: 'member', projectId, projectRole });
+      await h.api(who).invitations.accept.mutate({ id: invite.id });
+    }
+    expect((await h.upload('layla', projectId, WADI_CONTRACT, 'wadi-ghaim-contract.docx', { read: true })).status).toBe(201);
+    // The contract is read, and the suggestion waits its turn.
+    while (!(await suggestionJobs(projectId)).length) expect(await h.built.worker.runOnce()).toBe(true);
+    const pending = async (who: 'layla' | 'hana') => (await h.api(who).approach.get.query({ projectId })).suggestion?.pending;
+    const told = (who: 'layla' | 'hana' | 'yousef') => toldAtWork(h.owner, DEMO.users[who].id, 'suggest_approach', projectId);
+    expect([await pending('layla'), await pending('hana')]).toEqual([true, true]);
+    expect((await h.api('yousef').approach.get.query({ projectId })).suggestion).toBeNull();
+    expect([await told('layla'), await told('hana'), await told('yousef')]).toEqual([true, true, false]);
+    await h.built.worker.drain();
+    expect([await pending('layla'), await pending('hana'), await told('hana')]).toEqual([false, false, false]);
   });
 
   it('runs again only when a new contract or annex is read, and not on a project made before the approach had any effect', async () => {
