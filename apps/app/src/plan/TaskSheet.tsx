@@ -13,6 +13,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Press, ReadOnlyContext, Text } from '../ui';
 import { PlanActionsProvider } from './actions';
 import { useSeesPlan } from './data';
+import { setOverPage } from './overPage';
 
 interface TaskSheetControls {
   /**
@@ -34,6 +35,8 @@ export function TaskSheetProvider({ children }: { children: ReactNode }) {
     [opened],
   );
   useAddressed(controls.open);
+  // A task of another project is left out: an address opens one in the project that is open.
+  useEffect(() => setOverPage(opened && !opened.projectId ? opened.taskId : null), [opened]);
   const panel = opened ? <TaskPanel taskId={opened.taskId} onSee={(taskId) => setOpened({ ...opened, taskId })} onClose={controls.close} /> : null;
   return (
     <Ctx.Provider value={controls}>

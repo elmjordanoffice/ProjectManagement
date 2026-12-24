@@ -3,7 +3,7 @@
  * choose what it counts, read what it says and keep it. Everyone on our side opens the kept ones, each run again under their
  * own access. "What did we tell Qamar in March?" lists what was sent, and to whom (section 12.10).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import type { ReportQueryDraft } from '@almodeer/domain';
@@ -16,6 +16,8 @@ import { savedReportHref, useAnswer, useCatalogue, useReadsCustomReports, useRef
 import { QueryForm } from './QueryForm';
 import { Refusal, ResultView } from './ResultView';
 import { describeQuery, namesOf, type Catalogue } from './words';
+
+const NBSP = '\u00a0';
 
 export function CustomPage() {
   const { m } = useLook();
@@ -46,6 +48,7 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
   const client = useTRPCClient();
   const { project } = useSession();
   const [request, setRequest] = useState('');
+  const why = useId();
   /** The words that the shown report was asked in: they are kept with it after the field changes. */
   const [asked, setAsked] = useState<string | null>(null);
   const [askId, setAskId] = useState<string | null>(null);
@@ -85,12 +88,18 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
     <>
       <Tile size="full" name={catalogue.deputy ? c.ask.title : c.ask.choose} under={catalogue.deputy ? c.ask.hint : c.ask.deputyOff}>
         {catalogue.deputy ? (
-          <Field label={c.ask.label} unlabelled placeholder={c.ask.placeholder} value={request} onChange={(text) => setRequest(text.slice(0, catalogue.questionLimit))} onSubmit={send} />
+          <>
+            <Field label={c.ask.label} unlabelled placeholder={c.ask.placeholder} value={request} onChange={(text) => setRequest(text.slice(0, catalogue.questionLimit))} onSubmit={send} />
+            {/* The line keeps its place once something is written, so no button moves under the pointer. */}
+            <Words as="note" tone="mute" id={why} style={{ marginTop: 6 }}>
+              {words ? NBSP : c.ask.needsWords}
+            </Words>
+          </>
         ) : null}
         <TileActs>
           {catalogue.deputy ? (
             <>
-              <Go waiting={working} notYet={words ? null : c.ask.needsWords} onPress={send}>
+              <Go waiting={working} notYet={words ? null : c.ask.needsWords} whyAt={why} onPress={send}>
                 {c.ask.button}
               </Go>
               <Second onPress={choose}>{c.ask.choose}</Second>

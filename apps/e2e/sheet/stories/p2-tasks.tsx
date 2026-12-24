@@ -65,7 +65,7 @@ const given: Answers = {
 };
 /** The day Layla gave for it. */
 const day = '2027-04-04';
-const item: Said = { kind: 'checkin', id: 'today', at: new Date(`${today}T09:00:00Z`), personName: LAYLA.name, confidence: 'will_miss', percent: null, note: null, noteSource: null, checkedOn: today, recordedBy: null, expectedOn: day, on: today };
+const item: Said = { kind: 'checkin', id: 'today', at: new Date(`${today}T09:00:00Z`), personName: LAYLA.name, confidence: 'will_miss', percent: null, note: null, noteSource: null, checkedOn: today, recordedOn: null, recordedBy: null, expectedOn: day, on: today };
 const told: Answers = {
   'commitments.list': {
     ...said['commitments.list'],

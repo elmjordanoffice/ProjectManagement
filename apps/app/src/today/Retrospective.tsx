@@ -1,25 +1,28 @@
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { flowRetrospectiveDueText } from '@almodeer/i18n';
+import { flowRetrospectiveDueText, formatNumber, interpolate } from '@almodeer/i18n';
 import { NotSaved, Second, Tile, TileActs, useLook, Words } from '../kit';
 import { useFlowRetrospectives, useRefreshFlow } from '../flow/data';
 import { useTRPCClient } from '../lib/trpc';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 
 /** Work with no sprints is looked back on every four weeks: when the next is due, for whoever may start it. */
 export function useRetrospective(): ReactNode {
   const { locale, m } = useLook();
   const router = useRouter();
+  const atPress = useGoOn();
   const client = useTRPCClient();
   const refresh = useRefreshFlow();
   const { project } = useSession();
   const { data } = useFlowRetrospectives();
   const start = useMutation({
     mutationFn: () => client.flow.startRetrospective.mutate({ projectId: project!.id }),
-    onSuccess: async ({ number }) => {
+    onMutate: atPress,
+    onSuccess: async ({ number }, _given, goOn) => {
       await refresh();
-      router.push(`/run/flow/retrospective/${number}` as Href);
+      goOn(() => router.push(`/run/flow/retrospective/${number}` as Href), interpolate(m.flow.retrospective.started, { number: formatNumber(locale, number) }));
     },
   });
   if (!data?.due || !data.canStart) return null;

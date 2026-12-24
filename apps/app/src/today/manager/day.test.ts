@@ -6,7 +6,7 @@ import { quotedIn } from '../quoted';
 import { asideOf, isAside, type AsideMatter } from '../aside';
 import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionTitle, sourcesOf } from './asking';
 import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
-import { firstGroup, quietRoom } from './layout';
+import { firstGroup, kindsShown, quietRoom } from './layout';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
@@ -271,6 +271,12 @@ describe('dated and undated rows', () => {
     expect(plain(card({ ...task, other: '2027-05-07', milestone: false } as ComingUp).note)).toBe('or 7 May. Yousef Karim, no check-in yet');
     expect(card({ kind: 'decision', on: '2027-03-15', decisionId: 'd', question: 'A second developer?', withSponsor: true } as unknown as ComingUp)).toMatchObject({ tone: 'risk', name: 'A second developer?' });
     expect(card({ ...task, milestone: false } as ComingUp, 'ar').note).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it('put no kind alone behind the button to the rest', () => {
+    const five = ['issues', 'questions', 'drafts', 'gaps', 'lessons'];
+    expect(kindsShown(five)).toEqual(five);
+    expect(kindsShown([...five, 'rehearse'])).toEqual(five.slice(0, 4));
   });
 
   it('lead somewhere, each kind', () => {

@@ -462,7 +462,11 @@ export function closureShots(): ClosureShot[] {
       as: 'hana',
       path: pagePath('approved'),
       project: at('approved'),
-      before: (p) => answerWith(p, 'closurePack.requestPackage', { ok: false, problem: 'itemChanged', item: 'The results screen at the first clinic on go-live day.' }),
+      // One put together before the change doesn't stand for the pack any more, so there is none to take.
+      before: async (p) => {
+        await answerWith(p, 'closurePack.packages', [{ id: '0190a000-0000-7000-8000-000000000001', language: 'en', state: 'stale', items: 12, problem: 'itemChanged', until: null, download: null }]);
+        await answerWith(p, 'closurePack.requestPackage', { ok: false, problem: 'itemChanged', item: 'The results screen at the first clinic on go-live day.' });
+      },
       ready: async (p, ar) => {
         const shown = await theWhole(p, ar);
         await shown.getByRole('button', { name: words(ar).download.go, exact: true }).click();

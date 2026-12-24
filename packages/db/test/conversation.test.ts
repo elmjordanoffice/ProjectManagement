@@ -969,6 +969,8 @@ describe('writing leaves no trace', () => {
         // What joins the conversation to the rest (migration 0114): project memory and the archive's index, each read as the caller; keeping one of
         // its files in the archive; and deleting a project.
         'search_memory', 'archive_items', 'add_archive_file', 'delete_project',
+        // The files of a removed comment go the way a message's do: their keys are written down for the sweep, and nothing is read (migration 0185).
+        'let_removed_files_go',
       ].sort();
       expect((await named([...CONVERSATION_TABLES, 'conversation_file_removed', 'message_proposal'])).sort()).toEqual(STEP);
       expect(await named(['announcement_read'])).toEqual(['end_announcement', 'got_it', 'remove_message', 'sweep_conversation']);

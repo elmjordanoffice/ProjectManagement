@@ -8,7 +8,7 @@ import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { NewReport } from '../reports/page/NewReport';
-import { Owed } from '../reports/page/Owed';
+import { NothingOwed, Owed, useOwed } from '../reports/page/Owed';
 import type { Reports } from '../reports/page/compose';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -26,7 +26,7 @@ export function Managers({ stage }: { stage: Stage }) {
   const [writing, setWriting] = useState(false);
   const w = reportHomeWords(locale);
   const [status, warning, health, home] = [useStatus(), useWarning(), useHealth(), useSponsorHome(project?.id ?? null)];
-  const [drafts, sent, readiness] = [useReportsList('drafts'), useReportsList('sent'), useReadiness()];
+  const [drafts, sent, readiness, owed] = [useReportsList('drafts'), useReportsList('sent'), useReadiness(), useOwed()];
   // What needs the managers stands first, so the page is drawn once it is known what does, and no tile changes its place.
   const all = [status, warning, health, home, drafts, sent, readiness];
   if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
@@ -46,6 +46,7 @@ export function Managers({ stage }: { stage: Stage }) {
   const unasked = untilHere(home, 2);
   // The reports lead where nothing of the sponsor's stands before them.
   const second = !!unasked || asks.length > 0;
+  const first = owed.nothing ? 'full' : 'lead';
   const theirs = (size: 'lead' | 'full') =>
     reports ? (
       <ManagedReports of={reports} approves={projectRole === 'manager'} size={size} />
@@ -65,14 +66,14 @@ export function Managers({ stage }: { stage: Stage }) {
           )}
           <Second href={PAGE_HREF.sponsorView}>{m.sponsor.report.pages.sponsorView}</Second>
         </Against>
-        {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} /> : null}
+        {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} size={first} /> : null}
         {unasked ? (
-          <Tile size="lead" name={w.asks.name}>
+          <Tile size={first} name={w.asks.name}>
             {unasked}
           </Tile>
         ) : null}
-        {second ? null : theirs('lead')}
-        <Owed today={today} rules={reports?.rules ?? null} readOnly={archived} />
+        {second ? null : theirs(first)}
+        {owed.nothing ? <NothingOwed /> : <Owed of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
         {second ? theirs('full') : null}
         <GroupHeading>{w.stands}</GroupHeading>
         {areas ? (

@@ -40,6 +40,8 @@ export interface HeadingProps {
   size?: 'title' | 'name';
   end?: ReactNode;
   id?: string;
+  /** The place `useLanding` leads to, for a press elsewhere that opens this part. */
+  landing?: string;
 }
 
 /** `useTell`: the one live line. It says what changed once the page has settled, in the reader's language unless the words are in another. */
@@ -66,6 +68,8 @@ export type SecondProps = Press & {
   landing?: string;
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
+  /** Where that stands already, by its id: under the field it is about. Then it isn't said again beside the button. */
+  whyAt?: string;
   /** Where a press goes until then: to what is missing. */
   missing?: () => void;
 };
@@ -446,6 +450,8 @@ export interface RowProps {
   face?: ReactNode;
   /** A string is a record's own name, as it was typed: two lines, then cut at a word's end. The app's own words come as a node and are never cut. */
   name: ReactNode;
+  /** The record's name is never cut: a question someone has to answer. */
+  whole?: boolean;
   /** 500 where every row is alike. */
   plain?: boolean;
   /** What is said about it under its name: one thing, `Facts` beside each other, or `Lines` one under the other. */
@@ -462,7 +468,7 @@ export interface RowProps {
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain' | 'whole'> {
   /** Null where it should have a date and has none, which the column says. */
   when: Due | null;
   /** The project's day: a date in another year says its year. */

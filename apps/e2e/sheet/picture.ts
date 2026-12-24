@@ -90,6 +90,7 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   await page.route(/^http:\/\/sheet\/pictures\/[\w-]+\.png$/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: fileURLToPath(new URL(`./answers${new URL(route.request().url()).pathname}`, import.meta.url)) }));
   await page.goto(sheet + toHash(shot, true));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 15_000 }).catch(() => wrong.push('its letters never came'));
+  await page.waitForFunction(() => document.documentElement.dataset.pressing !== 'yes', undefined, { timeout: 30_000 }).catch(() => wrong.push('what it presses never came'));
   // The other language's come once the page has words in it.
   const failed = await page.evaluate(async () => {
     document.body.getBoundingClientRect();
@@ -108,16 +109,16 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   }
   const reads = () => page.evaluate(() => {
     // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
-    // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing.
+    // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing. And what is drawn
+    // clear through is out of nobody's sight by its place: the other names of a phone's folded bar.
     const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
-    const meant = (el: Element) => !!el.closest('[inert], [data-gauge], [style*="clip-path"]') || el.getAttribute('aria-hidden') === 'true' || slides(el);
+    const meant = (el: Element) => !!el.closest('[inert], [data-gauge], [style*="clip-path"]') || el.getAttribute('aria-hidden') === 'true' || !el.checkVisibility({ opacityProperty: true }) || slides(el);
     const all = [...document.querySelectorAll('[role=heading],[dir]')].filter((el) => !meant(el));
     const words = all.map((el) => el.getBoundingClientRect());
     /** The first box round the words that hides what runs out of its sides. */
     const hides = (el: Element | null): Element | null => (!el || /hidden|clip/.test(getComputedStyle(el).overflowX) ? el : hides(el.parentElement));
     const range = document.createRange();
     const cut = all.flatMap((el) => {
-      if (getComputedStyle(el).opacity === '0') return [];
       const own = [...el.childNodes].filter((node): node is Text => node instanceof Text);
       const box = hides(el)?.getBoundingClientRect();
       if (!box || own.length === 0) return [];

@@ -35,8 +35,8 @@ export const closureAr: typeof closureEn = {
   sentence: {
     draft: '{items} و{milestones} إلى {party}؛ ويلزم البتّ في {flags} قبل الاعتماد.',
     draftReady: '{items} و{milestones} إلى {party}، وهي جاهزة للاعتماد.',
-    approved: 'اعتُمدت في {date}؛ تُصدَّر أو يُنشأ لها رابط، ثم تُرسَل وتُسجَّل مرسَلةً.',
-    sent: 'أُرسلت إلى {party} في {date}، والرد مطلوب بحلول {due}.',
+    approved: 'اعتُمدت في {date}؛ تُصدَّر أو يُنشأ لها رابط، ثم تُسلَّم وتُسجَّل مسلَّمةً.',
+    sent: 'سُلِّمت إلى {party} في {date}، والرد مطلوب بحلول {due}.',
     accepted: 'قُبلت في التطبيق في {date} · {name}.',
     signed: 'وُقِّعت في {date}، والنسخة الموقَّعة في الأرشيف.',
     signedNoCopy: 'وُقِّعت في {date}، ويلزم إرفاق النسخة الموقَّعة.',
@@ -66,7 +66,7 @@ export const closureAr: typeof closureEn = {
     }),
     toParty: 'سُلِّمت هذه الحزمة من {org} في {date}؛ ويُرجى الرد بحلول {due}.',
   },
-  states: { draft: 'مسودة', approved: 'معتمدة', sent: 'مرسَلة', accepted: 'مقبولة', signed: 'موقَّعة', returned: 'مُعادة', cancelled: 'ملغاة' },
+  states: { draft: 'مسودة', approved: 'معتمدة', sent: 'مسلَّمة', accepted: 'مقبولة', signed: 'موقَّعة', returned: 'مُعادة', cancelled: 'ملغاة' },
   awaitingYou: 'بانتظار الرد',
   list: {
     question: 'ما الذي يتسلّمه كل طرف في الختام؟',
@@ -76,8 +76,8 @@ export const closureAr: typeof closureEn = {
     noneShared: 'لم تُشارَك معك أي حزمة إغلاق بعد.',
     states: {
       draft: 'مسودة إلى {party}',
-      approved: 'معتمدة إلى {party}، ولم تُرسَل بعد',
-      sent: 'أُرسلت إلى {party}، ولا رد بعد',
+      approved: 'معتمدة إلى {party}، ولم تُسلَّم بعد',
+      sent: 'سُلِّمت إلى {party}، ولا رد بعد',
       accepted: 'قُبلت · {party}',
       signed: 'وُقِّعت · {party}',
       returned: 'أُعيدت · {party}',
@@ -175,7 +175,7 @@ export const closureAr: typeof closureEn = {
     generic: 'لم ينجح ذلك. يُرجى المحاولة مجددًا.',
   },
   archive: {
-    awaiting: 'أُرسلت حزمة الإغلاق {k} إلى {party} في {date}، ولم يصل رد بعد. وبعد أرشفة المشروع لا يُسجَّل الرد إلا باستعادته.',
+    awaiting: 'سُلِّمت حزمة الإغلاق {k} إلى {party} في {date}، ولم يصل رد بعد. وبعد أرشفة المشروع لا يُسجَّل الرد إلا باستعادته.',
   },
   kinds: {
     source: 'مصدر',

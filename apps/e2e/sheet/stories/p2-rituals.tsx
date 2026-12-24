@@ -72,6 +72,28 @@ const full: Retro = {
   },
   lastTries: [...kept.lastTries, { noteId: 'l2', text: 'Hold the review in the branch at Al Olaya.', state: 'done' }, { noteId: 'l3', text: 'Write the conditions together before planning.', state: 'not_done' }],
 };
+
+/** A note is removed and put back; the server fails the first time it is asked to put one back. */
+const removing = (): Answers => {
+  let [now, fails] = [full, true];
+  return {
+    'retrospective.get': () => now,
+    'retrospective.removeNote': ({ noteId }: { noteId: string }) => {
+      const { helped: h, held_back: b, try: t } = full.lists;
+      const left = (notes: typeof h) => notes.filter(({ id }) => id !== noteId);
+      now = { ...full, lists: { helped: left(h), held_back: left(b), try: left(t) } };
+      return { ok: true };
+    },
+    'retrospective.putBackNote': () => {
+      if (fails) {
+        fails = false;
+        return new Refused('INTERNAL_SERVER_ERROR');
+      }
+      now = full;
+      return { ok: true };
+    },
+  };
+};
 const team = { record: false, add: true, convert: false };
 const none = { helped: [], held_back: [], try: [] };
 const { next: _next, people: _people, sprint: _sprint, ...ours } = kept;
@@ -100,6 +122,7 @@ const stories: Stories = {
   retroTeam: retro({ 'retrospective.get': { ...full, can: team } }),
   retroDay: retro({}, [its((w) => w.records.day)]),
   retroAdd: retro({}, [['Add a note to “What helped”', 'إضافة ملاحظة إلى «ما ساعدنا»']]),
+  retroRemoving: retro(removing()),
   retroMenu: retro({ 'retrospective.get': full }, [more(full.lists.try[1]!.text)]),
   retroTask: retro({}, [more(tried.text), TASK]),
   retroLoading: retro({ 'retrospective.get': undefined }),

@@ -221,8 +221,8 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await page.goto('/plan/decisions?view=lessons');
   await expect(heading(page, drafts.length === 1 ? /^One\slesson\s+waits to be confirmed$/ : new RegExp(`^${drafts.length === 2 ? '(Two|2)' : drafts.length}\\slessons\\s+wait to be confirmed$`))).toBeVisible();
   const toConfirm = page.getByRole('list', { name: 'To confirm', exact: true });
-  await expect(toConfirm.getByRole('button', { name: /^Confirm: / })).toHaveCount(drafts.length);
-  await expect(toConfirm.getByRole('button', { name: /^Confirm: Solution\sdesign\saccepted\swas\sdue\son\s7\sMarch\s2027/ })).toBeVisible();
+  await expect(toConfirm.getByRole('button', { name: /^Confirm it: / })).toHaveCount(drafts.length);
+  await expect(toConfirm.getByRole('button', { name: /^Confirm it: Solution\sdesign\saccepted\swas\sdue\son\s7\sMarch\s2027/ })).toBeVisible();
   const kept = page.getByRole('list', { name: 'Written down', exact: true });
   await expect(kept.getByRole('listitem')).toHaveCount(written.length);
   await expect(kept.getByRole('button', { name: T.lesson })).toBeVisible();

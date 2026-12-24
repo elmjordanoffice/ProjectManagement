@@ -30,6 +30,14 @@ const several = summary(
     line('drafts_left', 'gap', [['entry', 'x', ''], ['entry', 'y', '']]),
   ),
 );
+/** The first of the open ones names six papers, and the next two signed copies. */
+const six = summary(
+  replaced(
+    line('plan_not_approved', 'in_place'),
+    line('acceptance_missing', 'gap', ['Project kick-off', 'Solution design accepted', 'Integration complete', 'Release for user acceptance testing', 'Training accepted', 'The results screen at the second clinic is accepted'].map((name, i) => ['task', `t${i}`, name])),
+    line('signed_copy_missing', 'gap', [['outgoing', 'o1', 'CR-2'], ['outgoing', 'o2', 'CR-3']]),
+  ),
+);
 const packs = [{ id: 'c1', number: 1, party: 'Qamar Health Cluster', sentOn: '2027-03-03' }];
 const links = [{ id: 'l1', title: 'Closure report, 3 November 2026', expiresOn: '2027-04-02' }];
 const kept = summary(every);
@@ -43,6 +51,8 @@ export default {
   /** One thing is open, and a link of the pack still opens. */
   one: page({}),
   several: page({ ...several, packs, links }),
+  six: page(six),
+  signed: page(summary(six.lines.map((l) => (l.check === 'acceptance_missing' ? line(l.check, 'in_place') : l)))),
   kept: page({ ...kept, packLinks: [] }),
   /** What ends with it is said before it is archived: the guests' access, and the invitations nobody has answered. */
   archiving: page({ ...kept, packLinks: [], invitations: 2 }, {}, [/^Archive the project$|^أرشفة المشروع$/]),

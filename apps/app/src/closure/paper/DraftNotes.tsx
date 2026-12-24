@@ -19,7 +19,11 @@ import type { PackSteps } from './usePackSteps';
 export const OPENING = 'opening';
 const NEW = 'new';
 
-/** What must be settled before the pack is approved, in the sheet's own order. A decision holds for the pack as it stands, and is written into it when it is approved. */
+/**
+ * What must be settled before the pack is approved, in the sheet's own order. A decision holds for the pack as it stands, and is
+ * written into it when it is approved. A pack that is opened again asks only what it doesn't hold yet, and whether to go without a
+ * signed copy that still isn't there.
+ */
 export function useToSettle(pack: ManagerPack, language: Locale) {
   const [settled, setSettled] = useState<readonly string[]>([]);
   const settle = (...keys: string[]) => setSettled((was) => [...was, ...keys]);
@@ -29,7 +33,7 @@ export function useToSettle(pack: ManagerPack, language: Locale) {
   const stale = draft && pack.letter.deputy && !pack.letter.drafting && !!letter?.stale && !settled.includes(OPENING);
   const news = draft ? pack.sheet.items.filter((i) => flagged.has(i.id) && !settled.includes(i.id)) : [];
   const copies = draft ? pack.sheet.items.filter((i) => i.copyHeld === false && !settled.includes(`copy:${i.id}`)) : [];
-  const lines = draft ? partOf(pack.sheet.open).shown.filter((l) => l.flagged && !settled.includes(l.id)) : [];
+  const lines = draft ? partOf(pack.sheet.open).shown.filter((l) => flagged.has(l.id) && !settled.includes(l.id)) : [];
   // The new files are one question, asked at the first of them.
   const first = news[0]?.id;
   const files = pack.sheet.items.flatMap((i) => [...(i.id === first ? [NEW] : []), ...(copies.includes(i) ? [`copy:${i.id}`] : [])]);

@@ -2,23 +2,22 @@
  * Every page as it stands in the frame. A page of the new look says its name (`useInFrame`) and lays itself out: it gets the
  * whole width. Any other keeps the column it was made for, which starts where the sidebar or the rail leaves off.
  */
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, View, type ViewStyle } from 'react-native';
 import { Redirect, usePathname, type Href } from 'expo-router';
 import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
-import { inKnowledge } from '../knowledge/place';
+import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
-import { BarActionsContext, PageSkeleton, useDocumentTitle, web, type BarAction } from '../ui';
+import { PageSkeleton, useDocumentTitle, web } from '../ui';
 import { stayHere, useComing, usePageCode } from './ahead';
 import { Coming } from './Coming';
 import { PageMissing } from './Missing';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, LANDING, needsProject, NEW_PROJECT, outsideProjects, spaceHomeOf } from './navOrder';
-import { ACTIONS, PageActions } from './PageActions';
 import { usePagePlace } from './usePlaces';
 
 /** The one column every list and working page sits in on a wide screen (UX-61). */
@@ -63,8 +62,8 @@ function useTitle(name: string | null, back: string | undefined): void {
               : undefined;
   // A section's own page is titled as the navigation names it; a page inside one, or in none, by its own name, once it has one. A page behind
   // a section's own is at the same address with more after it, and its way back says so: Planning, behind Stages. The organisation's pages
-  // are named the same way: Projects, and a project behind it by its name.
-  const inside = section ? pathname !== PAGES[section].href || back?.split('?')[0] === pathname : organisation && !area && pathname !== ORGANISATION_HOME;
+  // and Knowledge's are named the same way: Projects, and a project behind it by its name; Knowledge, and a lesson behind it.
+  const inside = section ? pathname !== PAGES[section].href || back?.split('?')[0] === pathname : organisation ? !area && pathname !== ORGANISATION_HOME : inKnowledge(pathname) && pathname !== KNOWLEDGE_HOME;
   useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : (place ?? name), outside ? undefined : project?.name, m.common.appName);
 }
 
@@ -84,17 +83,6 @@ export function PageHost({ scroller, beside, children }: {
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
-  // The buttons a page hands over on a phone, by the part of the page that put them there.
-  const [actions, setActions] = useState<Record<string, BarAction[]>>({});
-  const put = useCallback(
-    (owner: string, given: BarAction[] | null) =>
-      setActions((all) => {
-        if (!given && !(owner in all)) return all;
-        const { [owner]: _, ...rest } = all;
-        return given ? { ...all, [owner]: given } : rest;
-      }),
-    [],
-  );
   useTitle(told?.name ?? null, told?.back?.href);
   usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
@@ -103,8 +91,7 @@ export function PageHost({ scroller, beside, children }: {
   }, [told, scroller]);
 
   const phone = layout === 'phone';
-  const buttons = phone && !told ? Object.values(actions).flat() : [];
-  // A page of the old look starts clear of a phone's bar here, and of its own buttons where it has them; both stand over it once it scrolls.
+  // A page of the old look starts clear of a phone's bar here, which stands over it once it scrolls.
   const head = useClearOfHead(!told);
   const kept = useKeptClear();
   const under = useUnderBar();
@@ -114,14 +101,13 @@ export function PageHost({ scroller, beside, children }: {
   const room: ViewStyle = {
     paddingStart: phone ? space[4] : columns.start,
     paddingEnd: phone ? space[4] : beside && !fills && window.width >= ROOM_FOR_PANEL ? PANEL_ROOM : layout === 'tablet' ? space[6] : space[8],
-    paddingTop: phone ? head + (buttons.length ? ACTIONS : 0) + space[2] : space[8],
+    paddingTop: phone ? head + space[2] : space[8],
     // The last row of a phone's page scrolls clear of its tab bar.
     paddingBottom: phone ? tabBar + space[8] : fills ? space[3] : space[16],
   };
   const ground = told || appearance === 'dark' ? 'paper' : 'quiet';
   return (
     <Ground of={ground} style={whole}>
-      <PageActions actions={buttons} top={head} />
       <ScrollView
         ref={host}
         style={told || fills ? web({ overflow: 'hidden' }) : kept}
@@ -138,25 +124,22 @@ export function PageHost({ scroller, beside, children }: {
                 </View>
               ) : null
             }
-            add={buttons.length ? ACTIONS : 0}
           >
             {told ? null : <ArchivedBanner />}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
-              <BarActionsContext.Provider value={phone ? put : null}>
-                {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                {projectsLoading ? (
-                  <PageSkeleton rows={3} />
-                ) : projectsFailed && !outsideProjects(pathname) ? (
-                  // Nobody is told that they have no project, or sent elsewhere for it, because the list didn't come.
-                  <NotLoaded error={projectsFailed.error} onRetry={projectsFailed.retry} />
-                ) : !project && needsProject(pathname) ? (
-                  <Redirect href={LANDING as Href} />
-                ) : code.there ? (
-                  children
-                ) : code.lost ? (
-                  <PageMissing lost={code.lost} onRetry={code.again} />
-                ) : null}
-              </BarActionsContext.Provider>
+              {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
+              {projectsLoading ? (
+                <PageSkeleton rows={3} />
+              ) : projectsFailed && !outsideProjects(pathname) ? (
+                // Nobody is told that they have no project, or sent elsewhere for it, because the list didn't come.
+                <NotLoaded error={projectsFailed.error} onRetry={projectsFailed.retry} />
+              ) : !project && needsProject(pathname) ? (
+                <Redirect href={LANDING as Href} />
+              ) : code.there ? (
+                children
+              ) : code.lost ? (
+                <PageMissing lost={code.lost} onRetry={code.again} />
+              ) : null}
             </View>
           </UnderTheBar>
         </View>

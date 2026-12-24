@@ -11,8 +11,8 @@ const words = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en
 const nothing = Object.fromEntries(Object.keys(draft.en.actions).map((k) => [k, false])) as Managed['actions'];
 const deputyWrote = (text: string) => ({ text, origin: 'deputy' as const, by: null, refs: [] });
 const SUMMARY = {
-  en: { summary: deputyWrote('The solution design is still being written. It hasn’t reached you for review yet, so its acceptance is late.'), points: [deputyWrote('Integration, the next milestone, is due on 30 April 2027.'), deputyWrote('We need your review of the design within 10 working days of getting it.')] },
-  ar: { summary: deputyWrote('ما زال تصميم الحل قيد الكتابة، ولم يصلكم للمراجعة بعد، ولذلك تأخّر قبوله.'), points: [deputyWrote('موعد اكتمال التكامل، وهو المَعلَم التالي، 30 أبريل 2027.')] },
+  en: { summary: deputyWrote('The solution design is still being written. It hasn’t reached you for review yet.'), points: [deputyWrote('Integration, the next milestone, is due on 30 April 2027.'), deputyWrote('We need your review of the design within 10 working days of getting it.')] },
+  ar: { summary: deputyWrote('ما زال تصميم الحل قيد الكتابة، ولم يصلكم للمراجعة بعد.'), points: [deputyWrote('موعد اكتمال التكامل، وهو المَعلَم التالي، 30 أبريل 2027.')] },
 };
 const written = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> = {}): Partial<Managed> => ({ words: { en: { ...of.en.words.en!, ...SUMMARY.en, handWritten: false, dropped: 0, stale: false, ...over }, ar: { ...of.en.words.ar!, ...SUMMARY.ar, handWritten: false, dropped: 0, stale: false, ...over } } });
 

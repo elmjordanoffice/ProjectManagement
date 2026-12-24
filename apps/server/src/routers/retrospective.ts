@@ -11,7 +11,7 @@
  * Who may call each route:
  * - `get`, `addNote`: the managers, the team lead and the team members of our side; never the sponsor,
  *   a client or vendor representative, an observer or a leader without a role.
- * - `editNote`, `removeNote`: the note's author alone.
+ * - `editNote`, `removeNote`, `putBackNote`: the note's author alone.
  * - `save`, `toTask`, `toLesson`: the managers and the team lead.
  */
 import { TRPCError } from '@trpc/server';
@@ -218,11 +218,18 @@ export const retrospectiveRouter = router({
     }),
   ),
 
-  /** Removes the caller's own note, while it became nothing. */
+  /** Removes the caller's own note, while it became nothing. They can put it back for a day. */
   removeNote: orgProcedure.input(projectInput.extend({ noteId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const removed = await tx.execute(sql`delete from retro_note where id = ${input.noteId} returning id`);
-      if (removed.rows.length === 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await tx.execute(sql`select app.remove_line('note', ${input.noteId})`);
+      return { ok: true };
+    }),
+  ),
+
+  /** Puts back a note the caller removed, in its place in the list. As before, it carries no name for anyone else. */
+  putBackNote: orgProcedure.input(projectInput.extend({ noteId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await tx.execute(sql`select app.put_line_back(${input.noteId})`);
       return { ok: true };
     }),
   ),

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { clauseLabel, closurePaperWords, formatDate, formatNumber, formatPercent, interpolate, isolateName, messages, personName, pluralise, sumWords, type Locale } from '@almodeer/i18n';
+import { clauseLabel, closurePaperWords, formatDate, formatNumber, formatPercent, interpolate, isolateName, messages, packItemGiven, personName, pluralise, sumWords, type Locale } from '@almodeer/i18n';
 import { Diamond } from '../../drawings/marks';
 import { LateDays } from '../../drawings/terms';
 import { Noted, Part, Target, useLook, Words, type LineNote, type PartNote, type Press } from '../../kit';
@@ -224,7 +224,7 @@ function Handed({ of, covers, language, file, noteOf, spot }: { of: readonly She
     const cover = covers[item.id];
     const held = file(item);
     const missing = item.copyHeld === false;
-    const state = item.kind === 'signed_copy' ? w.lifecycle.signedCopy : (states[item.lifecycle] ?? '');
+    const state = item.kind === 'signed_copy' ? w.lifecycle.signedCopy : packItemGiven(item) ? w.lifecycle.given : (states[item.lifecycle] ?? '');
     return {
       item,
       held,

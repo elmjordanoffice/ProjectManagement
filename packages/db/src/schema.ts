@@ -172,6 +172,8 @@ export const appUser = pgTable('app_user', {
   appearance: appearance('appearance').notNull().default('system'),
   /** Whether their phone vibrates at the few moments the app has for it. */
   vibration: boolean('vibration').notNull().default(true),
+  /** Whether a key pressed by itself does something anywhere in the app (0189). */
+  oneKeyShortcuts: boolean('one_key_shortcuts').notNull().default(true),
   /** Whether the sign-in provider confirmed the email address; invitations need it (migration 0007). */
   emailVerified: boolean('email_verified').notNull().default(false),
   ...timestamps,
@@ -767,6 +769,8 @@ export const commitmentCheckin = pgTable('commitment_checkin', {
   expectedOn: date('expected_on', { mode: 'string' }),
   /** The share of the work the task had before this answer reported another one, for taking the answer back (0145). */
   percentBefore: smallint('percent_before'),
+  /** When it was given, where that was before it was recorded: without a connection (0182). */
+  givenAt: ts('given_at'),
   createdBy: uuid('created_by').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
@@ -910,6 +914,8 @@ export const acceptance = pgTable('acceptance', {
   answeredBy: uuid('answered_by'),
   answeredAt: ts('answered_at'),
   deemedOn: date('deemed_on', { mode: 'string' }),
+  /** The round the last new delivery replaced, as it stood, for its Undo (migration 0183). */
+  replaced: jsonb('replaced'),
   ...factLink('deemed'),
   ...factLink('pay'),
   recordedBy: uuid('recorded_by').notNull(),
