@@ -39,27 +39,23 @@ describe('the way to a page', () => {
     expect(pages.onTheWay()).toBeNull();
   });
 
-  it('waits on the page it began on for the code, and 300 ms at most', async () => {
+  it('waits on the page it began on until the code is there, however long that takes', async () => {
     const { pages, end, gone, press } = site();
     const heard = vi.fn();
     pages.listen(heard);
     press('/plan');
-    expect(pages.onTheWay()).toBe('/plan');
+    expect([pages.onTheWay(), pages.waits()]).toEqual(['/plan', true]);
     expect(heard).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(gone).toEqual([]);
     end('/plan').come();
     await vi.advanceTimersByTimeAsync(0);
     expect(gone).toEqual([['/plan', true]]);
-    press('/run');
-    await vi.advanceTimersByTimeAsync(299);
-    expect(gone).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(gone[1]).toEqual(['/run', false]);
-    // What comes later opens nothing again.
-    end('/run').come();
-    await vi.advanceTimersByTimeAsync(0);
+    pages.stay();
+    // One that is there already makes nobody wait.
+    press('/plan');
+    expect(pages.waits()).toBe(false);
     expect(gone).toHaveLength(2);
-    expect(pages.there('/run')).toBe(true);
   });
 
   it('leads where the last press leads, and nowhere once the person has gone back', async () => {

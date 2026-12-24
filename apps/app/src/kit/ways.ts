@@ -36,3 +36,14 @@ export function useNear(href: string | undefined): Rests | null {
     return { onHoverIn: rest(POINTER), onHoverOut: leave, onFocus: rest(KEYBOARD), onBlur: leave, onPressIn: () => ways.near(page, 'down') };
   }, [page]);
 }
+
+/** What a link does as a press comes near, before whatever its page asked for of the same. */
+export function both<P extends object>(near: Rests | null, rest: P): P {
+  if (!near) return rest;
+  const own = rest as Record<string, ((e: unknown) => void) | undefined>;
+  const together = Object.entries(near).map(([name, does]) => {
+    const asked = own[name];
+    return [name, asked ? (e: unknown) => (does(), asked(e)) : does] as const;
+  });
+  return { ...rest, ...Object.fromEntries(together) };
+}

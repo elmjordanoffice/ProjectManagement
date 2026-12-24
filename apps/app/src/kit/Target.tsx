@@ -6,7 +6,7 @@ import { isWeb, web } from '../ui/web';
 import type { Press } from './hand';
 import { useLook } from './look';
 import { cameFrom } from './parts/wayBack';
-import { useNear, ways } from './ways';
+import { both, useNear, ways } from './ways';
 
 export interface TargetState {
   pressed: boolean;
@@ -42,17 +42,6 @@ const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey 
 
 /** What React Native's own press takes Space for, on the web, is a button alone. These are pressed by it too, as every browser's own are. */
 const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox']);
-
-/** What a link does as a press comes near, before whatever its page asked for of the same. */
-function both<P extends object>(near: ReturnType<typeof useNear>, rest: P): P {
-  if (!near) return rest;
-  const own = rest as Record<string, ((e: unknown) => void) | undefined>;
-  const together = Object.entries(near).map(([name, does]) => {
-    const asked = own[name];
-    return [name, asked ? (e: unknown) => (does(), asked(e)) : does] as const;
-  });
-  return { ...rest, ...Object.fromEntries(together) };
-}
 
 /** Whatever is pressed in the new look: every button, link, row and mark is one of these, so a pointer, a finger and the keyboard find them all alike. */
 export function Target({ to, off = false, lacks, ring = 'around', gives = false, style, children, role, ref, ...rest }: TargetProps) {

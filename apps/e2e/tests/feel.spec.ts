@@ -179,7 +179,7 @@ test('Ctrl+Z on another page changes nothing out of sight: it says where the las
   await circle(page, HANDBOOK).click();
   await expect.poll(() => save.answered).toBe(1);
   await page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true }).click();
-  await page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Schedule', exact: true }).click();
+  await page.getByRole('navigation').getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Schedule', exact: true }).click();
   await expect(heading(page, 'Schedule')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByText('Your last change was on Tasks.')).toBeVisible();
@@ -603,11 +603,16 @@ test.describe('a long list on a phone', () => {
     await expect(control(page)).toBeFocused();
 
     await control(page).click();
-    await sheet.getByRole('radio', { name: 'Board', exact: true }).click();
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    // Another way to look at it is a page of its own to the browser: it opens, and the way back leads to the list as it was.
+    await control(page).click();
+    await sheet.getByRole('radio', { name: 'Board', exact: true }).click();
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/view=board/);
     await expect(page.getByRole('group', { name: 'Column' })).toBeVisible();
+    await page.goBack();
+    await expect(control(page)).toHaveText(/^List · Late \d+$/);
   });
 
   /** A finger put down at `from` and brought `by` along, which is still down when this is over. */
@@ -727,7 +732,7 @@ test.describe('a page that is there before it is asked for', () => {
     expect(await page.evaluate(() => (window as unknown as { blank: number }).blank)).toBe(0);
   });
 
-  test('is on its way at once where its code is slow: its link is the one you are on, the page before it stays a moment, and then what is coming has its shape', async ({ page }) => {
+  test('is on its way at once where its code is slow: its link is the one you are on, then what is coming has its shape over the page before, and Back takes that away', async ({ page }) => {
     let come = () => {};
     const slow = new Promise<void>((resolve) => (come = resolve));
     await page.route(/\/_expo\/static\/js\/web\/index-/, async (route) => {
@@ -737,11 +742,21 @@ test.describe('a page that is there before it is asked for', () => {
     await signInAs(page, USERS.layla.email, '/plan/schedule');
     await expect(heading(page, 'Schedule')).toBeVisible();
     const run = page.getByRole('navigation').getByRole('link', { name: 'Run', exact: true });
+    const plan = page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true });
+    const shape = page.getByRole('main').getByLabel('Loading');
     await run.click();
-    await expect(run).toHaveAttribute('aria-current', /true|page/, { timeout: 200 });
-    await expect(page).toHaveURL(/\/run$/);
-    await expect(page.getByRole('main').getByLabel('Loading')).toBeVisible();
+    await expect(run).toHaveAttribute('aria-current', /true|page/);
+    await expect(shape).toBeVisible();
+    await page.goBack();
+    await expect(shape).toHaveCount(0);
+    await expect(heading(page, 'Schedule')).toBeVisible();
+    await expect(plan).toHaveAttribute('aria-current', 'true');
+    await expect(page).toHaveURL(/\/plan\/schedule$/);
+    await run.click();
+    await expect(shape).toBeVisible();
     come();
+    await expect(page).toHaveURL(/\/run$/);
     await expect(page.getByRole('list', { name: 'Pages in Run' })).toBeVisible();
+    await expect(shape).toHaveCount(0);
   });
 });

@@ -7,11 +7,12 @@ import { ScrollView, View, type ViewStyle } from 'react-native';
 import { usePathname } from 'expo-router';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
-import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop } from '../kit';
+import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, web, type BarAction } from '../ui';
-import { useCodeOf } from './ahead';
+import { stayHere, useComing } from './ahead';
+import { Coming } from './Coming';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
@@ -73,7 +74,7 @@ export function PageHost({ scroller, beside, children }: {
   const tabBar = useTabBarTop();
   const { project, projectsLoading } = useSession();
   const pathname = usePathname();
-  const there = useCodeOf(pathname);
+  const coming = useComing(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -101,6 +102,7 @@ export function PageHost({ scroller, beside, children }: {
   // A page of the old look starts clear of a phone's bar here, and of its own buttons where it has them; both stand over it once it scrolls.
   const head = useClearOfHead(!told);
   const kept = useKeptClear();
+  const under = useUnderBar();
   // The plan fills the window and scrolls inside its own grid and timeline.
   const fills = !phone && pathname === PAGE_HREF.schedule;
   const whole: ViewStyle = { flex: 1, minHeight: 0 };
@@ -111,8 +113,9 @@ export function PageHost({ scroller, beside, children }: {
     // The last row of a phone's page scrolls clear of its tab bar.
     paddingBottom: phone ? tabBar + space[8] : fills ? space[3] : space[16],
   };
+  const ground = told || appearance === 'dark' ? 'paper' : 'quiet';
   return (
-    <Ground of={told || appearance === 'dark' ? 'paper' : 'quiet'} style={whole}>
+    <Ground of={ground} style={whole}>
       <PageActions actions={buttons} top={head} />
       <ScrollView
         ref={host}
@@ -128,14 +131,15 @@ export function PageHost({ scroller, beside, children }: {
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>
-                  {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. It waits for its own code as well, in the shape of what is coming and not as a blank. */}
-                  {projectsLoading || !there ? <PageSkeleton rows={3} /> : children}
+                  {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
+                  {projectsLoading ? <PageSkeleton rows={3} /> : children}
                 </BarActionsContext.Provider>
               </PageTitleContext.Provider>
             </View>
           </UnderTheBar>
         </View>
       </ScrollView>
+      {coming && !projectsLoading ? <Coming over={host} of={ground} room={{ ...room, paddingTop: phone ? under + space[2] : space[8] }} onBack={coming === 'press' ? stayHere : null} /> : null}
     </Ground>
   );
 }

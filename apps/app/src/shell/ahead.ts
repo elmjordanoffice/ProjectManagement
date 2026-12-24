@@ -2,7 +2,7 @@
  * Pages that are there before they are asked for. As a press on a link comes near (`kit/ways.ts`), the page's code and its
  * first answers are fetched; the code of the pages that are likely next comes once this one is still.
  */
-import { startTransition, useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { usePathname } from 'expo-router';
 import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
 import { ways } from '../kit/ways';
@@ -18,24 +18,23 @@ const fetched = new Fetched((page) => PAGES[page]!.code());
 const sparing = () => isWeb && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
- * Whether the code of the page that is open is there. The apps have all of it from the start. Once it comes, the page is drawn
- * in a transition: drawn at once, it would be left out for 300 ms more, as React does with what comes after a wait.
+ * Whether what is to be read has still to come: `press`, the page of a press, while the one before it is open; or `page`, the
+ * one that is open itself, as when the browser opens it at its address. The apps have every page from the start.
  */
-export function useCodeOf(pathname: string): boolean {
+export function useComing(pathname: string): 'press' | 'page' | null {
   const page = isWeb ? pageAt(pathname) : null;
-  const read = () => ({ page, there: page === null || !fetched.coming(page) });
-  const [now, setNow] = useState(read);
-  if (now.page !== page) setNow(read());
   useEffect(() => {
-    if (page === null) return;
-    let on = true;
-    void fetched.fetch(page).then(() => startTransition(() => (on ? setNow({ page, there: true }) : undefined)));
-    return () => {
-      on = false;
-    };
+    if (page !== null) void fetched.fetch(page);
   }, [page]);
-  return now.page === page ? now.there : read().there;
+  return useSyncExternalStore(
+    fetched.listen,
+    () => (fetched.waits() ? 'press' : page !== null && fetched.coming(page) ? 'page' : null),
+    () => null,
+  );
 }
+
+/** The person stays on the page a press was made on. */
+export const stayHere = fetched.stay;
 
 /** The page the person is on or, from the moment of the press, on their way to. */
 export function useHeading(): string {
@@ -71,12 +70,11 @@ export function usePagesAhead(likely: readonly string[]): void {
   }, [trpc, client, projectId, role]);
 
   // There, or somewhere else.
-  useEffect(() => fetched.stay(), [pathname]);
+  useEffect(stayHere, [pathname]);
   useEffect(() => {
     if (!isWeb) return;
-    const stay = () => fetched.stay();
-    window.addEventListener('popstate', stay);
-    return () => window.removeEventListener('popstate', stay);
+    window.addEventListener('popstate', stayHere);
+    return () => window.removeEventListener('popstate', stayHere);
   }, []);
 
   const next = likely.join();

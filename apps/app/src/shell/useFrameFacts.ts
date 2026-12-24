@@ -3,6 +3,7 @@
  * space and page is navOrder's to say, and the number on Today is how many matters the server counts (matters/data.ts).
  */
 import { useMemo } from 'react';
+import { usePathname } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { runsProject } from '@almodeer/domain';
 import { pluralise, type Messages } from '@almodeer/i18n';
@@ -101,6 +102,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const { m } = useTheme();
   // A link that is pressed is the current one at once, also while its page is on its way.
   const heading = useHeading();
+  const pathname = usePathname();
   const { me, org, orgRole, project, projects, projectsLoading: loading, held } = useSession();
   const inOrganisation = useInOrganisation();
   const allShown = useAllProjectsShown();
@@ -113,7 +115,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const own = useProjectSpaces(allShown);
   const spaces = useMemo(() => (inOrganisation ? organisation : loading ? [] : own), [inOrganisation, organisation, loading, own]);
   const here = useMemo(() => hereOf(heading, spaces), [heading, spaces]);
-  const lastIn = useSpaces(here.space);
+  const lastIn = useSpaces(useMemo(() => hereOf(pathname, spaces).space, [pathname, spaces]));
   return useMemo(() => {
     return {
       around: aroundOf({

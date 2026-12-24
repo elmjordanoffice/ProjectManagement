@@ -1,7 +1,5 @@
 /** The code of the pages, fetched once each, and what is on its way. Kept free of the browser and of React, so it can be tested. */
 
-/** A press waits this long for a page's code on the page it was made on. After that the page opens with the shape of what is coming. */
-const HOLDS = 300;
 /** A press that has left and arrives nowhere, as one on the page that is open already, is over by then. */
 const OVER = 1000;
 
@@ -9,7 +7,7 @@ export class Fetched {
   private readonly pages = new Map<string, { is: 'coming' | 'there' | 'lost'; done: Promise<void> }>();
   private readonly tells = new Set<() => void>();
   /** The press that hasn't arrived yet. */
-  private going: { page: string } | null = null;
+  private going: { page: string; waits: boolean } | null = null;
 
   constructor(private readonly code: (page: string) => Promise<unknown>) {}
 
@@ -27,6 +25,9 @@ export class Fetched {
     return this.going?.page ?? null;
   }
 
+  /** That press has to wait for the page's code. */
+  readonly waits = (): boolean => this.going?.waits ?? false;
+
   fetch(page: string): Promise<void> {
     const known = this.pages.get(page);
     // What was lost is asked for again.
@@ -40,32 +41,31 @@ export class Fetched {
     return one.done;
   }
 
-  /** Leaves for a page once its code is there, or when the wait is over; the last press is the one that counts. */
+  /**
+   * Leaves for a page once its code is there, or can't be reached. Until then the person is on the page the press was made on,
+   * and the router with them: a page that is opened without its code is a blank. The last press is the one that counts.
+   */
   go(page: string | null, leave: (ready: boolean) => void): void {
     this.stay();
     if (page === null) return leave(false);
-    const mine = { page };
+    const mine = { page, waits: !this.there(page) };
     this.going = mine;
     this.tell();
-    let gone = false;
     const now = () => {
-      if (gone || this.going !== mine) return;
-      gone = true;
-      clearTimeout(wait);
+      if (this.going !== mine) return;
       setTimeout(() => this.going === mine && this.stay(), OVER);
       leave(this.there(page));
     };
-    const wait = setTimeout(now, HOLDS);
-    if (this.there(page)) now();
-    else void this.fetch(page).then(now);
+    if (mine.waits) void this.fetch(page).then(now);
+    else now();
   }
 
   /** The person is there, or went somewhere else meanwhile. */
-  stay(): void {
+  readonly stay = (): void => {
     if (!this.going) return;
     this.going = null;
     this.tell();
-  }
+  };
 
   readonly listen = (tell: () => void): (() => void) => {
     this.tells.add(tell);
