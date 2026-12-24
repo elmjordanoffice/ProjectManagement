@@ -426,6 +426,24 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     expect(await api(null).liveLink.open.mutate({ token: 'A'.repeat(43) })).toEqual({ available: false, organisation: null });
     expect(await api(null).liveLink.open.mutate({ token: 'not a token' })).toEqual({ available: false, organisation: null });
   });
+
+  it('opens nothing once the report was approved again with other content, and is not listed as one that opens', async () => {
+    const made = await api('layla').reportDelivery.makeLink.mutate({ id: REPORT_FILES.steering, days: 30 });
+    const stateOf = async (linkId: string) => (await api('layla').reportDelivery.links.query({ id: REPORT_FILES.steering })).links.find((l) => l.id === linkId)!.state;
+    expect(await stateOf(made.linkId)).toBe('live');
+    await asOwner(async () => {
+      await run("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await run('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [REPORT_FILES.steering]);
+      await run("update outgoing set content = jsonb_set(content, '{blocks,1,parts,0,text,en}', $2::jsonb) where id = $1", [REPORT_FILES.steering, JSON.stringify('Project kick-off was completed on 18 January 2027.')]);
+    });
+    expect(await stateOf(made.linkId)).toBe('older');
+    await asOwner(() => approveReport(run, REPORT_FILES.steering));
+    expect(await stateOf(made.linkId)).toBe('older');
+    expect(await api(null).liveLink.open.mutate({ token: tokenOf(made.url) })).toEqual({ available: false, organisation: 'Sarab Systems' });
+    const fresh = await api('layla').reportDelivery.makeLink.mutate({ id: REPORT_FILES.steering, days: 30 });
+    expect(await stateOf(fresh.linkId)).toBe('live');
+    expect((await api(null).liveLink.open.mutate({ token: tokenOf(fresh.url) })).available).toBe(true);
+  });
 });
 
 describe('Mark as sent for reports (C3)', () => {

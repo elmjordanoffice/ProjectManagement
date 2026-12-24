@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import { interpolate, personName, reportPaperWords, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Answers, ByHand, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLook, Words } from '../kit';
 import { Asked } from '../reports/paper/panels';
-import { Note, opened, type Made } from './giving';
+import { Note, opened } from './giving';
+import type { Made } from './made';
 
 export interface MadeLink {
   id: string;
@@ -13,7 +14,8 @@ export interface MadeLink {
   revokedOn: string | null;
   lastOpenedOn: string | null;
   opens: number;
-  state: 'live' | 'expired' | 'revoked';
+  /** Older: it was made for the paper as it was approved before. */
+  state: 'live' | 'expired' | 'revoked' | 'older';
 }
 
 interface LinksProps {
@@ -106,7 +108,7 @@ export function Links({ title, sub, read, today, may, shut, limits, made, link, 
                 {data.links.map((l) => (
                   <Row
                     key={l.id}
-                    name={<>{interpolate(l.state === 'live' ? w.until : l.state === 'expired' ? w.ended : w.stopped, { date: date(l.state === 'revoked' ? (l.revokedOn ?? l.expiresOn) : l.expiresOn) })}</>}
+                    name={<>{interpolate({ live: w.until, expired: w.ended, revoked: w.stopped, older: w.older }[l.state], { date: date(l.state === 'revoked' ? (l.revokedOn ?? l.expiresOn) : l.expiresOn) })}</>}
                     note={`${interpolate(w.by, { date: date(l.madeOn), name: personName(locale, l.madeBy) })}. ${opened(locale, date, l)}`}
                     end={
                       stops && l.state === 'live' ? (

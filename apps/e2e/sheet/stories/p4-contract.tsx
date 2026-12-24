@@ -39,6 +39,8 @@ const delivered = {
 export default {
   /** Four points open, the facts checked, and nothing confirmed for a payment request. */
   points: page(),
+  /** One point that no clause gives an answer to: a person writes what was agreed. */
+  ownWords: page({ 'matters.questions': { ...said['matters.questions'], questions: said['matters.questions'].questions.slice(0, 1).map((q) => ({ ...q, options: null, dated: null })) } }),
   /** Nothing is open, and what payment requests rest on is confirmed. */
   settled: page({ ...closed, ...confirmed }),
   many: page(many),
