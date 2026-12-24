@@ -2,7 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { dayWords, rehearsalPageWords, stagesPageWords, whatIfPageWords } from '@almodeer/i18n';
 import { DEMO, spareOnToday, trpc, USERS, whole } from './helpers';
 import { ensureRehearsalRecords, rehearseQpp } from './rehearsal-fixture';
-import { anyCount, DAY, localeOf, notLoaded, todayReady, toTop, within } from './shot-page';
+import { anyCount, DAY, localeOf, notLoaded, phoneSized, todayReady, toTop, within } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
 
 /**
@@ -106,8 +106,9 @@ export function rehearsalShots(): RehearsalShot[] {
       },
       ready: async (page, ar) => {
         await ways(page, ar);
-        await expect(page.getByText(roomWords(ar).noneYet, { exact: true })).toBeVisible();
-        // The first of them stands open, with what could change it.
+        // None has been answered. A phone leaves it to the first one, which stands open with every answer still to choose.
+        if (!phoneSized(page)) await expect(page.getByText(roomWords(ar).noneYet, { exact: true })).toBeVisible();
+        await expect(page.getByRole('group', { name: roomWords(ar).yours, exact: true }).getByRole('button')).toHaveCount(4);
         await expect(asked(page).first()).toHaveAttribute('aria-expanded', 'true');
       },
     },
