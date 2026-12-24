@@ -142,6 +142,7 @@ export const AUDITED = [
   ['kickoff_draft', 'kickoff_draft_audit'],
   ['readiness_mark', 'readiness_mark_audit'],
   ['commitment_checkin', 'commitment_checkin_audit'],
+  ['commitment_checkin', 'commitment_checkin_taken_back_audit'],
   ['progress_draft', 'progress_draft_audit'],
   ['meeting_brief', 'meeting_brief_audit'],
   ['people_prompt', 'people_prompt_audit'],

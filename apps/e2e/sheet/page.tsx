@@ -24,6 +24,8 @@ export function open(tracks: Record<string, Stories>): void {
   // The app's own providers read these as they start, exactly as they read what a person chose.
   local.set('locale', view.lang);
   local.set('appearance', view.look);
+  // A story of a whole page has a session, and one that has just begun keeps the language and the look it was opened in.
+  local.set('justSignedIn', 'yes');
   document.documentElement.style.fontSize = `${view.text}%`;
   addEventListener('hashchange', () => location.reload());
   show(() => (

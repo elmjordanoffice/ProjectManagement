@@ -56,7 +56,7 @@ export const headlineExamples: Examples = {
   closure: { held: [{ n: 2 }] },
   sponsor: { decide: [{ n: 2 }], status: [{ status: 'risk' }, { status: 'off' }], began: [{ on: '2027-01-10' }] },
   mine: { past: [{ n: 1 }], first: [{ on: '2027-03-21' }] },
-  client: { answer: [{ n: 1 }], ours: [{ n: 2 }], first: [{ on: '2027-02-28' }] },
+  client: { answer: [{ n: 1 }], ours: [{ n: 2 }], first: [{ on: '2027-02-28' }], next: [{ on: '2027-05-23' }] },
   unheard: { silent: [{ days: 21 }], waits: [{ n: 2 }], none: [{ on: '2027-01-17' }] },
   benefits: { short: [{ n: 1 }], met: [{ n: 2 }], missed: [{ n: 1 }], notRealised: [{ n: 1 }], adds: [{ n: 2 }], differs: [{ n: 1 }, { n: 2 }] },
   benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: isolate('12.5%'), by: '2027-04-30' }], no: [{ left: '850' }, { left: isolate('12.5%') }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }], open: [{ left: '850' }], missed: [{ left: '850', by: '2027-04-30' }], realised: [{ on: '2027-02-08' }], stopped: [{ on: '2027-02-08' }], starts: [{ on: '2027-05-01' }] },
@@ -65,6 +65,6 @@ export const headlineExamples: Examples = {
   portfolio: { risk: [{ n: 1 }] },
   all: { needs: [{ n: 6, on: 2 }], partial: [{ n: 4 }], first: [{ n: 2 }] },
   archived: { some: [{ n: 2 }] },
-  project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-10-28' }] },
+  project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-10-28' }], goLive: [{ on: '2027-08-31' }], archived: [{ on: '2027-10-14' }], delivered: [{ on: '2027-08-20' }] },
   review: { late: [{ n: 6 }] },
 };

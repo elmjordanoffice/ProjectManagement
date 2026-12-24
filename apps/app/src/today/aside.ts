@@ -1,0 +1,70 @@
+import type { Matter } from '@almodeer/domain';
+import { benefitDueLine, sprintCardText, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { sprintCardAction } from '../rituals/words';
+import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
+import type { Headline } from '../kit';
+
+/** What opens from a matter with no drawing of its own. */
+export type AsideOpens = { task: string } | { href: string } | { form: 'standup' | 'accept' } | { form: 'value'; benefitId: string };
+
+/** A matter that needs no more than its record, its day and the way to it. */
+export interface Aside {
+  says: Headline;
+  /** The record it is about, by its own name; or the app's words where it is no record. */
+  record: string | null;
+  words: string | null;
+  /** What is said of it, the day it was needed by in red once that has passed. */
+  note: { words: string; late: boolean }[];
+  acts: { words: string; opens: AsideOpens }[];
+  /** The decision the sponsor can be reminded of. */
+  remind?: string;
+}
+
+export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'request' | 'decision' | 'entry' | 'sprint' | 'value' }>;
+const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'request', 'decision', 'entry', 'sprint', 'value'];
+export const isAside = (m: Matter): m is AsideMatter => KINDS.includes(m.kind);
+
+export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale: Locale; m: Messages; say: DayWords; today: string }): Aside {
+  const w = say.matter;
+  const day = (form: string, on: string | null) => (on === null ? [] : [{ words: say.fill(form, { date: say.date(on) }), late: on < today }]);
+  const decision = (id: string) => ({ words: w.openDecision, opens: { href: `/run/decisions/${id}` } });
+  switch (matter.kind) {
+    case 'will_miss': {
+      const [task] = matter.tasks;
+      const { name, due, otherDue, expectedOn, owners } = task!;
+      const said = expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : [];
+      const until = { words: otherDue ? say.fill(w.dueOr, { date: say.date(due), other: say.date(otherDue) }) : say.fill(w.due, { date: say.date(due) }), late: false };
+      return { says: say.lines(say.lead.willMiss), record: name, words: null, note: [...said, until], acts: [matter.decisionId ? decision(matter.decisionId) : { words: w.openTask, opens: { task: task!.taskId } }] };
+    }
+    case 'delivery': {
+      const { taskId, taskName, deliveredOn, reviewDue } = matter.delivery;
+      return { says: say.lines(say.lead.delivery), record: taskName, words: null, note: [{ words: say.fill(w.delivered, { date: say.date(deliveredOn) }), late: false }, ...day(w.reviewEnded, reviewDue)], acts: [{ words: w.openTask, opens: { task: taskId } }] };
+    }
+    case 'sponsor': {
+      const { decisionId, question, decideBy } = matter.decision;
+      return { says: say.lines(say.lead.sponsor), record: question, words: null, note: day(w.askedFor, decideBy), acts: [decision(decisionId)], remind: decisionId };
+    }
+    case 'request': {
+      const { changeId, title, assessBy } = matter.request;
+      return { says: say.lines(say.lead.request), record: title, words: null, note: day(w.assessBy, assessBy), acts: [{ words: w.openRequest, opens: { href: `/plan/scope/changes/${changeId}` } }] };
+    }
+    case 'decision': {
+      const { decisionId, question, decideBy } = matter.decision;
+      return { says: say.lines(say.lead.decision), record: question, words: null, note: day(w.decideBy, decideBy), acts: [decision(decisionId)] };
+    }
+    case 'entry': {
+      const { entryId, kind, title, dueOn } = matter.entry;
+      return { says: say.lines(say.lead.entry[kind]), record: title, words: null, note: day(w.was, dueOn), acts: [{ words: w.openEntry[kind], opens: { href: registerHref(ENTRY_PLACE[kind], entryId) } }] };
+    }
+    case 'sprint': {
+      const { card } = matter;
+      const forms = card.kind === 'standup' ? [{ words: w.answerStandup, opens: { form: 'standup' as const } }] : card.kind === 'items_to_accept' ? [{ words: w.acceptItems, opens: { form: 'accept' as const } }] : [];
+      // The heading of a stand-up is all there is to say of it.
+      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words: card.kind === 'standup' ? null : sprintCardText(locale, card), note: [], acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
+    }
+    case 'value': {
+      const { benefitId, title, every, period } = matter.value;
+      return { says: say.lines(say.lead.value), record: null, words: benefitDueLine(locale, title, every, period), note: [], acts: [{ words: w.recordValue, opens: { form: 'value', benefitId } }] };
+    }
+  }
+}

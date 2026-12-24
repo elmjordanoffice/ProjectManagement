@@ -154,7 +154,6 @@ export const benefitsAr = {
     },
   },
   due: {
-    todayTitle: 'قيم منافع مستحقة',
     line: '{benefit}: قيمة {period} مستحقة.',
     caption: 'تسجيل قيمة · مستحقة منذ {date}',
     archived: plural({
@@ -164,7 +163,6 @@ export const benefitsAr = {
       many: 'أُرشف هذا المشروع في {date}. {count} قيمةً مستحقة.',
       other: 'أُرشف هذا المشروع في {date}. {count} قيمة مستحقة.',
     }),
-    record: 'تسجيل قيمة',
   },
   import: {
     /** Why a row is left out. */

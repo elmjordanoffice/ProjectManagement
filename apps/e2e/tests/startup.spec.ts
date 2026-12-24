@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, expectPage, heading, openFromSidebar, searchField, setLanguage, settleDocuments, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, expectPage, heading, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -125,11 +125,11 @@ test('the project manager drafts the plan set, answers each second opinion and a
   type Snapshot = { baseline: { savedOn: string } | null };
   const baselineBefore = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedOn ?? null;
 
-  // Every fact is reviewed and every issue settled. Drafting the plans is setup work, which the
-  // Overview's next step ranks after the delivery: the two late pieces that hold up the most work still come first (UX-10).
+  // Every fact is reviewed and every issue settled. Drafting the plans is setup work, which Today
+  // ranks after the delivery: the two late pieces that hold up the most work still lead the page (UX-10).
   await settleDocuments(page.request);
   await page.goto('/today');
-  await expect(page.getByTestId('next-step')).toHaveText(/^Two pieces are late: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)\./);
+  await twoLateLead(page);
 
   // From step 3b the stakeholder register, the matrix, the risk register and the communication plan
   // are drawn from the registers (docs/spaces-and-registers.md section 13), so the registers start
@@ -199,10 +199,9 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await page.getByRole('button', { name: /^Show it in / }).first().click();
   await expect(page.locator(':focus')).toBeInViewport();
 
-  // The Overview names the plan with open points and opens it at its second opinion (UX-23).
+  // Today names the plan with open points and opens it at its second opinion (UX-23).
   await page.goto('/today');
-  const row = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^Charter: 3 review points/ }));
-  await row.click();
+  await spareOnToday(page, '3 points to answer on the charter').click();
   await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=second-opinion$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Second opinion' })).toBeInViewport();
 
@@ -266,17 +265,17 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await page.getByRole('option', { name: /^Risk register/ }).click();
   await expect(heading(page, 'Risk register')).toBeVisible();
 
-  // Today's "Risks and issues" reads the live register (UX-51, step 2): the three confirmed risks that
-  // need attention, the most serious first, each with its owner and early sign, opening its sheet in the register.
+  // The live register (UX-51, step 2) says how many of the confirmed risks need attention, and the most serious
+  // opens with its owner and its early sign. Today counts a risk only once a day to look at it again has passed.
+  await page.goto('/plan/risks');
+  await expect(page.getByRole('heading', { level: 2, name: '3 risks need attention.' })).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: /The testing release is planned for the wrong one of its two dates/ }).first().click();
+  const worst = page.getByRole('dialog', { name: /The testing release is planned for the wrong one of its two dates\.$/ });
+  await expect(worst).toContainText('Early sign');
+  await expect(worst).toContainText('Owner');
   await page.goto('/today');
-  await showMore(page);
-  const top = page.getByTestId('overview-risks').getByRole('list', { name: 'Top risks' }).getByRole('listitem');
-  await expect(top).toHaveCount(3);
-  await expect(top.first()).toContainText('The testing release is planned for the wrong one of its two dates.');
-  await expect(top.first()).toContainText('Early sign: ');
-  await top.first().getByRole('link').click();
-  await expect(page).toHaveURL(/\/plan\/risks\?entry=/);
-  await expect(page.getByRole('dialog', { name: /The testing release is planned for the wrong one of its two dates\.$/ })).toBeVisible();
+  await twoLateLead(page);
+  await expect(page.getByRole('main')).not.toContainText('The testing release is planned for the wrong one of its two dates');
 
   // Approving the schedule saved a baseline of the Schedule.
   const baselineAfter = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedOn ?? null;

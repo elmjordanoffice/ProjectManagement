@@ -1,6 +1,7 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { USERS, expectAccessible, expectPage, heading, presetLook, signInAs } from './helpers';
+import { openTask, unfold } from './plan-pages';
 
 /**
  * Phase 4a's journey F1 (docs/foresight.md section 14.3): the progress history and the finish forecast's
@@ -64,11 +65,14 @@ test('F1: Project health works out step 3c\'s two dates and says it is too early
 });
 
 test('F1: the sponsor and a team member read the same line, and no outside view', async ({ browser }) => {
-  // The sponsor reads it under the status on their home, with how it is worked out one tap away.
+  // The sponsor reads it in "How we know", which their Today opens beside its large thing, with how it is worked out one tap away.
   const omar = await open(browser, 'omar', '/sponsor');
-  await expect(omar.getByTestId('sponsor-chances')).toHaveText(TOO_EARLY);
-  await omar.getByRole('button', { name: 'How this forecast is worked out' }).click();
-  await expect(omar.getByTestId('forecast-chances-method')).toContainText('How the chances are worked out');
+  await omar.getByRole('main').getByRole('button', { name: 'How we know', exact: true }).click();
+  const how = omar.getByRole('dialog', { name: 'How we know' });
+  await expect(how.getByText(TOO_EARLY, { exact: true })).toBeVisible();
+  await expect(how).not.toContainText(/outside view|Too few finished projects/);
+  await how.getByRole('button', { name: 'How the chances are worked out' }).click();
+  await expect(how.getByText('5 four-week stretches', { exact: true })).toBeVisible();
   await omar.context().close();
   // A team member reads it on Report's forecast card.
   const yousef = await open(browser, 'yousef', '/report');
@@ -81,11 +85,12 @@ test('F1: the sponsor and a team member read the same line, and no outside view'
 test('F1: the task sheet shows Requirements workshops\' actual dates, kept from the progress history', async ({ browser }) => {
   const yousef = await open(browser, 'yousef', '/plan/schedule');
   await expect(heading(yousef, 'Schedule')).toBeVisible();
-  await yousef.getByRole('button', { name: 'Open: Requirements workshops' }).click();
-  const panel = yousef.getByRole('dialog', { name: 'Requirements workshops' });
-  await expect(panel.getByTestId('task-actual')).toContainText('Actual');
-  // In the sheet's own date style, each date kept on one line.
-  await expect(panel.getByTestId('task-actual')).toContainText(/Started\s24\sJan\s2027 · Finished\s4\sFeb\s2027/);
+  const panel = await openTask(yousef, 'Requirements workshops');
+  await unfold(panel, 'Dates');
+  // Each day under its own name, apart from the plan's own start and finish, and kept on one line.
+  const lines = (await panel.innerText()).split('\n').map((l) => l.trim());
+  expect(lines[lines.indexOf('Started') + 1]).toMatch(/^24\sJanuary$/);
+  expect(lines[lines.indexOf('Ended') + 1]).toMatch(/^4\sFebruary$/);
   await yousef.context().close();
 });
 

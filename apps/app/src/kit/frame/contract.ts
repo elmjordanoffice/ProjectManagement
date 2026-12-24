@@ -22,6 +22,8 @@ export interface Space {
   words: string;
   href: string;
   icon: IconComponent;
+  /** Where the person was in it last, for its tab on a phone. */
+  last?: Press;
   /** Its pages in their groups, only those this person is offered. */
   groups: readonly (readonly PageLink[])[];
 }
@@ -126,10 +128,15 @@ export interface PageBarProps extends FrameActions {
   /** How tall the bar is, and what it says once it has been measured: the page starts under it. */
   height: number;
   onHeight: (height: number) => void;
+  /** The page has its room now. */
+  small?: boolean;
 }
 export interface TabBarProps extends FrameActions {
   facts: FrameFacts;
   scroller: Scroller;
+  /** One round that says where you are, while the page has the bar's room. */
+  small?: boolean;
+  onUnfold?: () => void;
 }
 
 /** A project in the menu, with its state in words and its dates, which its own line is drawn from. */

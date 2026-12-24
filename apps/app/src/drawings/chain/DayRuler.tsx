@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, PanResponder, View } from 'react-native';
+import { recordDayWords } from '@almodeer/i18n';
 import { dayNumber, dayOnRuler, isoOfDay, layRuler, rulerCentre, rulerPitch, withinRuler } from '@almodeer/charts';
 import { useLook } from '../../kit/look';
 import { Act, Acts } from '../../kit/parts/Buttons';
 import { Round } from '../../kit/parts/Choosing';
 import { Field } from '../../kit/parts/Fields';
 import { useTell } from '../../kit/parts/tell';
+import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
-import { CaretLeftIcon, CaretRightIcon } from '../../ui/icons';
+import { CaretLeftIcon, CaretRightIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb, web } from '../../ui/web';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
@@ -22,9 +24,9 @@ const WEEK = 7;
 
 /**
  * Gives a date: by pulling the days under one mark, by pressing a day, with the arrow keys, with the two buttons at its
- * ends, or by typing it. No day before tomorrow. A screen reader finds one slider that says the date.
+ * ends, or by typing it. No day before the first, which is tomorrow unless the page says another. A screen reader finds one slider that says the date.
  */
-export function DayRuler({ today, value, onChange, onClear, label, last, calendar, notes }: DayRulerProps) {
+export function DayRuler({ today, value, onChange, onClear, label, first, last, says, calendar, notes, centred = false }: DayRulerProps) {
   const { c, locale, rtl, scale, keyboard, focusRing } = useLook();
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
@@ -37,17 +39,19 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   const tell = useTell();
   const slider = useRef<ComponentRef<typeof View>>(null);
 
-  const bounds = { today: dayNumber(today), last: dayNumber(last) };
+  const bounds = { today: dayNumber(today), first: first ? dayNumber(first) : dayNumber(today) + 1, last: dayNumber(last) };
   const given = value === null ? null : dayNumber(value);
   const shown = pulled ?? given;
   const near = (day: number) => day - bounds.today;
-  const said = (day: number | null) => (day === null ? say.ruler.none : say.ruler.value(isoOfDay(day), near(day)));
+  const far = (day: number) => (says ? says(isoOfDay(day)) : say.ruler.from(near(day)));
+  const said = (day: number | null) => (day === null ? say.ruler.none : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
   const give = (day: number) => {
     const held = withinRuler(day, bounds);
-    if (held !== given) onChange(isoOfDay(held));
+    // The same day too: whoever gives it means that day, even where the one shown moves a moment later.
+    onChange(isoOfDay(held));
     return held;
   };
-  const step = (by: number) => () => tell(said(give((given ?? bounds.today) + by)));
+  const step = (by: number) => () => tell(said(give((given ?? bounds.first - 1) + by)));
 
   // The hand's own movement is watched by one responder, made once. What it needs of the day in hand it reads from here.
   const now = useRef({ width, scale, rtl, bounds, given, give });
@@ -84,9 +88,9 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   });
 
   const onKeyDown = (e: { key: string; preventDefault: () => void }) => {
-    const at = given ?? bounds.today;
+    const at = given ?? bounds.first - 1;
     const [back, ahead] = rtl ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight'];
-    const days: Record<string, number> = { [back]: at - 1, ArrowDown: at - 1, [ahead]: at + 1, ArrowUp: at + 1, PageDown: at - WEEK, PageUp: at + WEEK, Home: bounds.today, End: bounds.last };
+    const days: Record<string, number> = { [back]: at - 1, ArrowDown: at - 1, [ahead]: at + 1, ArrowUp: at + 1, PageDown: at - WEEK, PageUp: at + WEEK, Home: bounds.first, End: bounds.last };
     if (!(e.key in days)) return;
     e.preventDefault();
     give(days[e.key]!);
@@ -100,39 +104,58 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   return (
     // The buttons say how far they move, and the group says which date.
     <View role="group" aria-label={label} style={{ alignSelf: 'stretch' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
-          <Words as="title" tone={shown === null ? 'mute' : 'ink'} piece>
-            {shown === null ? say.ruler.none : say.date(isoOfDay(shown))}
-          </Words>
-          {shown === null ? null : (
-            <Words as="note" tone="mute" piece>
-              {say.ruler.from(near(shown))}
-            </Words>
-          )}
+      {centred ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Round icon={MinusIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed />
+          <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            <Target to={{ onPress: () => setTyping(!typing) }} aria-expanded={typing} aria-label={`${shown === null ? say.ruler.none : recordDayWords(locale, isoOfDay(shown), today)}${say.comma}${say.ruler.type}`} style={{ minHeight: 32, justifyContent: 'center' }}>
+              <Words as="name" align="center" tone={shown === null ? 'mute' : 'ink'} style={web({ textDecorationLine: 'underline', textDecorationThickness: '1.5px', textUnderlineOffset: '6px', textDecorationColor: c.control })}>
+                {shown === null ? say.ruler.none : recordDayWords(locale, isoOfDay(shown), today)}
+              </Words>
+            </Target>
+            {shown === null ? null : (
+              <Words as="note" tone="mute" align="center" style={{ marginTop: 6 }}>
+                {far(shown)}
+              </Words>
+            )}
+          </View>
+          <Round icon={PlusIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed />
         </View>
-        <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.today + 1} onPress={step(-1)} ringed directional />
-        <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />
-      </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
+            <Words as="title" tone={shown === null ? 'mute' : 'ink'} piece>
+              {shown === null ? say.ruler.none : say.date(isoOfDay(shown))}
+            </Words>
+            {shown === null ? null : (
+              <Words as="note" tone="mute" piece>
+                {far(shown)}
+              </Words>
+            )}
+          </View>
+          <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed directional />
+          <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />
+        </View>
+      )}
       <View
         ref={slider}
         role="slider"
         accessible
         focusable
         aria-label={label}
-        aria-valuemin={1}
+        aria-valuemin={near(bounds.first)}
         aria-valuemax={near(bounds.last)}
-        aria-valuenow={near(given ?? bounds.today + 1)}
+        aria-valuenow={near(given ?? bounds.first)}
         aria-valuetext={said(given)}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => give((given ?? bounds.today) + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+        onAccessibilityAction={(e) => give((given ?? bounds.first - 1) + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
         onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}
         onFocus={() => setOn(true)}
         onBlur={() => setOn(false)}
         {...({ onKeyDown } as object)}
         {...hand.panHandlers}
         style={[
-          { marginTop: 10, borderRadius: 6 },
+          { marginTop: centred ? 12 : 10, borderRadius: 6 },
           web({ cursor: pulled === null ? 'grab' : 'grabbing', touchAction: 'pan-y', userSelect: 'none', outlineStyle: 'none' }),
           on && keyboard ? web({ outlineStyle: 'solid', outlineWidth: focusRing, outlineColor: c.focus, outlineOffset: 4 }) : null,
         ]}
@@ -171,6 +194,7 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
         <Typed
           label={label}
           today={today}
+          first={isoOfDay(bounds.first)}
           last={last}
           onGive={(day) => {
             give(dayNumber(day));
@@ -178,7 +202,7 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
             land();
           }}
         />
-      ) : (
+      ) : centred ? null : (
         <View style={{ marginTop: 4 }}>
           <Acts>
             {given !== null && onClear ? (
@@ -203,12 +227,11 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
 }
 
 /** The same date, typed. What was typed stays where it can't be read, with what would be. */
-function Typed({ label, today, last, onGive }: { label: string; today: string; last: string; onGive: (day: string) => void }) {
+function Typed({ label, today, first, last, onGive }: { label: string; today: string; first: string; last: string; onGive: (day: string) => void }) {
   const { scale } = useLook();
   const say = useChainWords(today);
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
-  const first = isoOfDay(dayNumber(today) + 1);
   const save = () => {
     const day = typedDay(text, today);
     if (day === null) setWrong(say.ruler.unread(isoOfDay(dayNumber(today) + 35)));

@@ -1,0 +1,771 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { USERS, expectAccessible, heading, setLanguage, signInAs } from './helpers';
+
+/** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
+
+/** The offline copy as this browser holds it, or null. */
+const keptCopy = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string | null>((resolve, reject) => {
+        const open = indexedDB.open('almodeer', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('kv');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const got = open.result.transaction('kv').objectStore('kv').get('almodeer.cache');
+          got.onsuccess = () => (open.result.close(), resolve((got.result as string | undefined) ?? null));
+          got.onerror = () => reject(got.error);
+        };
+      }),
+  );
+
+/** What this device keeps for whoever used it: nothing but how the app looks may stay. */
+const leftOver = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => !/^almodeer\.(locale|appearance|justSignedIn|sidebar|deputyPanel|org|project:.*)$/.test(key)));
+
+/** Today is there: its largest words are what needs the reader, so its name is the tab's. */
+async function onToday(page: Page) {
+  await expect(page).toHaveTitle(/^Today/);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: /^Layla Haddad/ }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+}
+
+test.describe('signing out', () => {
+  test('every open tab goes to sign-in, and none of them puts the kept pages back', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    await onToday(page);
+    const other = await page.context().newPage();
+    // Two pages, so that there is one of theirs to go back to.
+    await other.goto('/today');
+    await onToday(other);
+    await other.goto('/plan/schedule');
+    await expect(other).toHaveTitle(/^Schedule/);
+    await expect.poll(() => keptCopy(other), { timeout: 15_000 }).toContain('Qamar patient portal');
+
+    await signOut(page);
+    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    // Nobody touches the other tab.
+    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other).toHaveURL(/\/sign-in$/);
+    // The copy is written up to a second after an answer changes, so it is given longer than that to come back.
+    await other.waitForTimeout(2500);
+    expect((await keptCopy(other)) ?? '').not.toContain('Qamar patient portal');
+    expect(await leftOver(other)).toEqual([]);
+    // Back shows nothing of theirs either.
+    await other.goBack();
+    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other.getByText('Qamar patient portal')).toHaveCount(0);
+  });
+
+  test('without a connection this device forgets them at once, says what is still to come, and finishes it when it is online', async ({ page, context }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    await onToday(page);
+    await expect.poll(() => keptCopy(page), { timeout: 15_000 }).toContain('Qamar patient portal');
+    await context.setOffline(true);
+    await signOut(page);
+    await expect(page.getByRole('status').getByText('signing out finishes when it is online again')).toBeVisible();
+    await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
+    expect((await keptCopy(page)) ?? '').not.toContain('Qamar patient portal');
+    await expectAccessible(page);
+
+    await context.setOffline(false);
+    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    // The session is gone from the server too, not only from this device.
+    await expect.poll(async () => (await page.request.get('/api/auth/get-session')).json()).toBeNull();
+    await page.goto('/today');
+    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+  });
+});
+
+/** Holds the server's answers to one kind of change until they are let go, and counts how many have come. */
+async function held(page: Page, path: string, answer?: (route: Route) => Promise<void>) {
+  const gate = { sent: 0, answered: 0, open: () => {} };
+  const opened = new Promise<void>((resolve) => (gate.open = resolve));
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/') && url.pathname.includes(path),
+    async (route) => {
+      gate.sent += 1;
+      await opened;
+      await (answer ? answer(route) : route.continue());
+      gate.answered += 1;
+    },
+  );
+  return gate;
+}
+
+const refusal = (code: string, status: number) => (route: Route) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify([{ error: { json: { message: code, code: -32009, data: { code: code.toUpperCase(), httpStatus: status, path: 'tasks.updateProgress' } } } }]) });
+
+const HANDBOOK = 'Write the operations handbook';
+const circle = (page: Page, name: string) => page.getByRole('checkbox', { name: `Done: ${name}`, exact: true });
+
+/** Tasks as a list, with its last phase open. */
+async function openList(page: Page, name = HANDBOOK) {
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+  await expect(heading(page, 'Tasks')).toBeVisible();
+  const phase = page.getByRole('button', { name: /^Training and go-\u2060?live/ });
+  if (!(await circle(page, name).isVisible())) await phase.click();
+  await expect(circle(page, name)).toBeVisible();
+}
+
+test.describe('a tick', () => {
+  test('is drawn before the server has answered, says it is being saved only once that takes long, and is undone the same way', async ({ page }) => {
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    await circle(page, HANDBOOK).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText(`${HANDBOOK} is done`, { exact: true }).first()).toBeVisible();
+    expect(save.answered).toBe(0);
+    await expect(page.getByRole('status').getByText('Saving', { exact: true })).toBeVisible();
+
+    // Undo doesn't wait for the change it undoes.
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+    expect(save.answered).toBe(0);
+    save.open();
+    await expect.poll(() => save.answered).toBe(2);
+    await expect(page.getByText('Saving', { exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    if (!(await circle(page, HANDBOOK).isVisible())) await page.getByRole('button', { name: /^Training and go-\u2060?live/ }).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('made ten times in a row is at most two requests, and the last press stands', async ({ page }) => {
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    for (let i = 0; i < 11; i++) await circle(page, HANDBOOK).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    save.open();
+    await expect.poll(() => save.answered).toBe(2);
+    await page.waitForTimeout(1500);
+    expect(save.sent).toBe(2);
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    // Put back as it was, by the keyboard this time.
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(`Undone: ${HANDBOOK} is done`).first()).toBeVisible();
+    await expect.poll(() => save.answered).toBe(3);
+  });
+
+  for (const [what, answer, words] of [
+    ['the server refuses it', refusal('notAllowed', 403), 'Only the project manager and co-manager change the plan.'],
+    ['someone else changed it', refusal('changedElsewhere', 409), 'Someone changed this a moment ago. The plan now shows the latest.'],
+    ['no answer comes', (route: Route) => route.abort('connectionreset'), 'No answer came back.'],
+  ] as const) {
+    test(`goes back in view when ${what}, with the reason where it was said`, async ({ page }) => {
+      await openList(page);
+      const save = await held(page, 'tasks.updateProgress', answer);
+      await circle(page, HANDBOOK).click();
+      await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+      save.open();
+      await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+      await expect(page.getByRole('alert').getByText(words)).toBeVisible();
+      await expect(page.getByText(`${HANDBOOK} is done`, { exact: true })).toHaveCount(0);
+      // What was refused is no step to undo.
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(page.getByText('Nothing to undo.')).toBeVisible();
+    });
+  }
+});
+
+test('Ctrl+Z on another page changes nothing out of sight: it says where the last change was, and undoes it from there when asked', async ({ page }) => {
+  await openList(page);
+  const save = await held(page, 'tasks.updateProgress');
+  save.open();
+  await circle(page, HANDBOOK).click();
+  await expect.poll(() => save.answered).toBe(1);
+  await page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true }).click();
+  await page.getByRole('navigation').getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Schedule', exact: true }).click();
+  await expect(heading(page, 'Schedule')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByText('Your last change was on Tasks.')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(save.sent).toBe(1);
+  await page.getByRole('button', { name: 'Undo it' }).click();
+  await expect(page.getByText(`Undone: ${HANDBOOK} is done`).first()).toBeVisible();
+  await expect.poll(() => save.answered).toBe(2);
+});
+
+test('the shortcuts work on an Arabic keyboard, whose keys type other letters', async ({ page }) => {
+  await openList(page);
+  const press = (key: string, code: string, shiftKey = false) =>
+    page.evaluate((init) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { ...init, ctrlKey: true, bubbles: true, cancelable: true })), { key, code, shiftKey });
+  await circle(page, HANDBOOK).click();
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+  await press('ئ', 'KeyZ');
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+  await press('~', 'KeyZ', true);
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+  await press('ئ', 'KeyZ');
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+  await press('ن', 'KeyK');
+  await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+});
+
+const HYPERCARE = 'Hypercare support';
+const HANDOVER = 'Hand over and close the project';
+const row = (page: Page, name: string) => page.locator('[data-line]').filter({ hasText: name });
+/** Where a bar stands on the page, with whatever the hand or a movement has given it. */
+const barAt = async (page: Page, name: string) => {
+  const { x, width } = (await row(page, name).locator('[data-hand="bar"]').boundingBox())!;
+  return { x, width };
+};
+/** Where a bar's own days are drawn, without the marks round it: where those that follow the hand go to. */
+const daysAt = async (page: Page, name: string) => (await row(page, name).locator('[data-grip^="bar:"]').boundingBox())!;
+/** Points to a day with the weeks in sight. */
+const DAY = 13;
+
+/** The Schedule with its weeks in sight, and the last phase's bars in it. */
+async function openWeeks(page: Page, locale: 'en' | 'ar' = 'en') {
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await page.evaluate(() => localStorage.setItem('almodeer.scheduleZoom', 'weeks'));
+  await setLanguage(page.request, locale);
+  await page.reload();
+  const grip = row(page, HYPERCARE).locator('[data-grip^="bar:"]');
+  await grip.scrollIntoViewIfNeeded();
+  await expect.poll(async () => near(await barAt(page, HYPERCARE), await barAt(page, HYPERCARE))).toBe(true);
+  return grip;
+}
+const near = (a: { x: number }, b: { x: number }, by = 1) => Math.abs(a.x - b.x) <= by;
+
+/** Takes a bar by its middle and brings it along, a frame at a time, with the bar under the pointer all the way. */
+async function pull(page: Page, grip: Locator, by: number) {
+  const { x, y, width, height } = (await grip.boundingBox())!;
+  const [from, at] = [x + width / 2, y + height / 2];
+  const was = await barAt(page, HYPERCARE);
+  await page.mouse.move(from, at);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i += 1) {
+    await page.mouse.move(from + (by * i) / 6, at);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(Math.abs((await barAt(page, HYPERCARE)).x - was.x - (by * i) / 6)).toBeLessThanOrEqual(1);
+  }
+  return was;
+}
+
+test.describe('a bar on the Schedule', () => {
+  // The language is the account's own, so whoever comes next would find Arabic.
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+  test('is under the pointer all the way, takes along what follows, and stays where it is put while the plan is worked out', async ({ page }) => {
+    const grip = await openWeeks(page);
+    const save = await held(page, 'plan.updateTask');
+    const handover = await daysAt(page, HANDOVER);
+    // Seven days and a little over: it lands on the day itself.
+    const was = await pull(page, grip, 7 * DAY + 5);
+    await expect.poll(async () => near(await daysAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
+    await page.mouse.up();
+    for (const wait of [120, 200, 500]) {
+      await page.waitForTimeout(wait);
+      expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+      expect(near(await daysAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
+    }
+    // Nothing says that it is done until the server has it.
+    expect(save.answered).toBe(0);
+    await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
+    await expect(page.getByText('Working out the plan')).toBeVisible();
+    save.open();
+    await expect(page.getByText(`${HYPERCARE} now starts no earlier than`).first()).toBeVisible();
+    await expect(page.getByText('Working out the plan')).toHaveCount(0);
+    expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+    await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await expect.poll(async () => near(await daysAt(page, HANDOVER), handover)).toBe(true);
+    await expect(page.getByText(`Undone: ${HYPERCARE} now starts`).first()).toBeVisible();
+  });
+
+  test('goes back to its days when the server refuses, with the reason where its words would be, and with Escape', async ({ page }) => {
+    const grip = await openWeeks(page);
+    const save = await held(page, 'plan.updateTask', refusal('notAllowed', 403));
+    save.open();
+    const was = await pull(page, grip, 7 * DAY);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await page.mouse.up();
+    expect(save.sent).toBe(0);
+
+    await pull(page, grip, 7 * DAY);
+    await page.mouse.up();
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
+  });
+
+  test('a phase that is pulled says what gives it its days', async ({ page }) => {
+    await openWeeks(page);
+    const grip = row(page, 'Warranty and handover').locator('[data-grip^="bar:"]');
+    const { x, y, width, height } = (await grip.boundingBox())!;
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 40, y + height / 2, { steps: 4 });
+    await expect(page.getByText('A phase moves with its tasks')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByText('A phase moves with its tasks')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  for (const locale of ['en', 'ar'] as const)
+    test(`moves a working day at a time with the keyboard, each key to its own side, and is saved once (${locale})`, async ({ page }) => {
+      const grip = await openWeeks(page, locale);
+      const save = await held(page, 'plan.updateTask');
+      save.open();
+      const was = await barAt(page, HYPERCARE);
+      const id = (await grip.getAttribute('data-grip'))!.split(':')[1]!;
+      await page.locator(`[data-row="${id}"]`).focus();
+      // The keyboard on a row leaves the days where they are.
+      expect(near(await barAt(page, HYPERCARE), was)).toBe(true);
+      // Later days are to the right in English and to the left in Arabic, and so is their key. On an Arabic keyboard it types
+      // another letter; its place is what counts.
+      const [way, code] = locale === 'en' ? [1, 'BracketRight'] : [-1, 'BracketLeft'];
+      for (let i = 0; i < 3; i += 1)
+        await page.evaluate((at) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: at, bubbles: true, cancelable: true })), code);
+      await expect.poll(async () => way * ((await barAt(page, HYPERCARE)).x - was.x)).toBeGreaterThan(2 * DAY);
+      await expect.poll(() => save.answered).toBe(1);
+      expect(save.sent).toBe(1);
+      await expect(page.getByRole('button', { name: locale === 'en' ? 'Undo' : 'تراجع', exact: true }).last()).toBeVisible();
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    });
+});
+
+/** How far down the page is scrolled: whatever scrolls it is the tallest thing in it that can. */
+const placeOf = (page: Page) =>
+  page.evaluate(() => {
+    const scrolls = [...document.querySelectorAll<HTMLElement>('#main *')].filter((at) => at.scrollHeight > at.clientHeight + 1 && getComputedStyle(at).overflowY === 'auto');
+    return Math.round(scrolls.sort((a, b) => b.clientHeight - a.clientHeight)[0]?.scrollTop ?? 0);
+  });
+
+test.describe('the way back on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+
+  /** Plan's home, scrolled to its last page. */
+  async function toLast(page: Page) {
+    await signInAs(page, USERS.layla.email, '/plan');
+    const row = page.locator('#main a[href^="/plan/"]').last();
+    await expect(row).toBeVisible();
+    // What comes above it as the page is filled moves it down, until all of it is there.
+    let y = -1;
+    await expect
+      .poll(async () => {
+        await row.scrollIntoViewIfNeeded();
+        const was = y;
+        y = await placeOf(page);
+        return y > 100 && y === was;
+      }, { intervals: [500] })
+      .toBe(true);
+    return { row, y };
+  }
+  const backAt = (page: Page, y: number) => expect.poll(async () => Math.abs((await placeOf(page)) - y)).toBeLessThanOrEqual(2);
+
+  test('leads to the row that was opened, where it stood and with the keyboard on it, and Forward to the page it opened', async ({ page }) => {
+    const { row, y } = await toLast(page);
+    const [href, stood] = [(await row.getAttribute('href'))!, (await row.boundingBox())!.y];
+    const opened = (path: string) => expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+    await row.click();
+    await opened(href);
+    expect(await placeOf(page)).toBe(0);
+    await page.goBack();
+    await opened('/plan');
+    await backAt(page, y);
+    expect(Math.abs((await row.boundingBox())!.y - stood)).toBeLessThanOrEqual(2);
+    await expect(row).toBeFocused();
+    await page.goForward();
+    await opened(href);
+    // The page's own way back does the same as the browser's.
+    await page.getByRole('link', { name: 'Back to Plan' }).click();
+    await opened('/plan');
+    await backAt(page, y);
+    // It leads to Plan's top where the person came from somewhere else.
+    await page.goto(href);
+    await page.getByRole('link', { name: 'Back to Plan' }).click();
+    await opened('/plan');
+    expect(await placeOf(page)).toBe(0);
+  });
+
+  test('closes the open task first; the page stays, and what was typed is there when it is opened again', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    const address = page.url();
+    const task = page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first();
+    await task.click();
+    const panel = page.getByRole('dialog', { name: 'Write the solution design document' });
+    const field = panel.getByRole('combobox', { name: 'Write a comment' });
+    await field.fill('The vendor has asked for one more day.');
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    expect(page.url()).toBe(address);
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    await task.click();
+    await expect(field).toHaveValue('The vendor has asked for one more day.');
+    await field.fill('');
+    // Closed by its button, it leaves nothing behind that Back would stop at.
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('navigation').getByRole('link', { name: 'Report' }).click();
+    await expect(page).toHaveURL(/\/report$/);
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(heading(page, 'Tasks')).toBeVisible();
+  });
+
+  test('closes search, and a second press leaves the page', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    await onToday(page);
+    await page.getByRole('navigation').getByRole('link', { name: 'Run' }).click();
+    await expect(page).toHaveURL(/\/run$/);
+    await page.getByRole('button', { name: 'Search' }).click();
+    const search = page.getByRole('dialog', { name: 'Search' });
+    await expect(search).toBeVisible();
+    await page.goBack();
+    await expect(search).toHaveCount(0);
+    await expect(page).toHaveURL(/\/run$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/today$/);
+  });
+
+  test('a tab leads to where its space was left, and pressed again to its top', async ({ page }) => {
+    const { y } = await toLast(page);
+    const tab = (name: string) => page.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) });
+    await tab('Today').click();
+    await expect(page).toHaveURL(/\/today$/);
+    await tab('Plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await backAt(page, y);
+    await tab('Plan').click();
+    await expect.poll(() => placeOf(page)).toBe(0);
+  });
+});
+
+test.describe('the first thing to do on a phone', () => {
+  test.use({ hasTouch: true });
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+  /** The action of the card in the hand: the page's orange one. */
+  const act = (page: Page, locale: 'en' | 'ar') => page.getByRole('main').getByRole('button', { name: locale === 'en' ? /^Ask .+ for a date$/ : /^سؤال.* عن موعد الإنجاز$/ }).first();
+  const footOf = async (at: Locator) => {
+    const { y, height } = (await at.boundingBox())!;
+    return y + height;
+  };
+  /** Whether a finger would press the thing itself all over it, and nothing that lies on it. */
+  const bare = (at: Locator) =>
+    at.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      return [
+        [width / 2, 2],
+        [width / 2, height - 2],
+        [height / 2, height / 2],
+        [width - height / 2, height / 2],
+      ].every(([x, y]) => el.contains(document.elementFromPoint(left + x!, top + y!)));
+    });
+
+  for (const [width, height] of [
+    [390, 664],
+    [375, 553],
+  ] as const)
+    for (const locale of ['en', 'ar'] as const)
+      test(`stands whole over the tab bar at ${width} by ${height} (${locale})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await signInAs(page, USERS.layla.email, null);
+        await setLanguage(page.request, locale);
+        await page.goto('/today');
+        const first = act(page, locale);
+        await expect(first).toBeVisible();
+        const bar = page.getByRole('navigation').last();
+        await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(first))).toBeGreaterThanOrEqual(8);
+        expect(await bare(first)).toBe(true);
+        // All of what it rests on is a press away, which makes the card taller and the page scroll; the card itself never does.
+        const all = page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show all of it' : 'عرض الكل', exact: true }).first();
+        await expect(all).toHaveAttribute('aria-expanded', 'false');
+        const before = await footOf(first);
+        await all.click();
+        const less = page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show less' : 'عرض أقل', exact: true });
+        await expect(less).toHaveAttribute('aria-expanded', 'true');
+        await expect(less).toBeFocused();
+        await expect.poll(async () => await footOf(first)).toBeGreaterThan(before + 40);
+        await less.click();
+        // The page may have been scrolled on the way, so the card is as short again, and its action as clear.
+        await expect.poll(async () => await footOf(first)).toBeLessThanOrEqual(before + 1);
+        expect(await bare(first)).toBe(true);
+      });
+
+  test('stays where it is whatever day is chosen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await signInAs(page, USERS.yousef.email, '/today');
+    const send = page.getByRole('main').getByRole('button', { name: 'Send to Layla', exact: true });
+    await expect(send).toBeVisible();
+    await expect(page.getByRole('main').getByText(/waits for this\.$/)).toBeVisible();
+    const at = await footOf(send);
+    const bar = page.getByRole('navigation').last();
+    expect((await bar.boundingBox())!.y - at).toBeGreaterThanOrEqual(8);
+    for (const day of ['Thursday, 11 March 2027', 'Sunday, 14 March 2027', 'Tuesday, 16 March 2027']) {
+      const one = page.getByRole('radio', { name: day });
+      await one.click();
+      await expect(one).toBeChecked();
+      expect(Math.abs((await footOf(send)) - at)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('comes into view when an answer opens it, and the keyboard stays on the answer', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    await signInAs(page, USERS.omar.email, '/sponsor');
+    const answer = page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).or(page.getByRole('main').getByRole('radio', { name: /^Approve/ })).first();
+    await answer.click();
+    const send = page.getByRole('main').getByRole('button', { name: /^Send to Layla/ }).first();
+    const bar = page.getByRole('navigation').last();
+    await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(send))).toBeGreaterThanOrEqual(8);
+    await expect(answer).toBeFocused();
+  });
+});
+
+test.describe('a long list on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+
+  /** The one control over the list, which says how it is shown and which of it. */
+  const control = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(What is shown|ما يظهر): / });
+  /** Where the bars and the control stand, how wide the round or the tab bar is, and how tall the page is. */
+  const bars = (page: Page) =>
+    page.evaluate(() => {
+      const box = (at: Element | null | undefined) => at!.getBoundingClientRect();
+      const tall = [...document.querySelectorAll<HTMLElement>('#main *')].filter((at) => at.scrollHeight > at.clientHeight + 50 && getComputedStyle(at).overflowY === 'auto')[0]!;
+      return { bar: Math.round(box(document.querySelector('[role="banner"]')).top), tabs: Math.round(box([...document.querySelectorAll('[role="navigation"]')].at(-1)).width), tall: tall.scrollHeight, down: Math.round(tall.scrollTop) };
+    });
+  /** Reads on, or back: a wheel's steps, a little apart, as a finger's movement comes. */
+  async function read(page: Page, by: number, steps: number) {
+    for (let i = 0; i < steps; i += 1) {
+      await page.mouse.wheel(0, by);
+      await page.waitForTimeout(20);
+    }
+  }
+  async function openTasks(page: Page, locale: 'en' | 'ar' = 'en') {
+    await signInAs(page, USERS.layla.email, null);
+    await setLanguage(page.request, locale);
+    await page.goto('/run/tasks?view=list');
+    await expect(control(page)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('listitem').nth(5)).toBeVisible();
+    await page.mouse.move(195, 400);
+    return bars(page);
+  }
+
+  for (const locale of ['en', 'ar'] as const)
+    test(`has the whole window while it is read, and its bars back with the first movement back, at its end, for the keyboard and for a press (${locale})`, async ({ page }) => {
+      const whole = await openTasks(page, locale);
+      expect(whole).toMatchObject({ bar: 0, down: 0 });
+      expect(whole.tabs).toBeGreaterThan(240);
+      const folded = async () => {
+        await expect.poll(async () => (await bars(page)).bar).toBeLessThanOrEqual(-80);
+        await expect.poll(async () => (await bars(page)).tabs).toBe(64);
+      };
+      const back = async () => {
+        await expect.poll(async () => (await bars(page)).bar).toBe(0);
+        await expect.poll(async () => (await bars(page)).tabs).toBe(whole.tabs);
+      };
+      await read(page, 20, 15);
+      await folded();
+      // The control stays, at the window's own edge, and nothing in the page has moved to make the room.
+      expect((await control(page).boundingBox())!.y).toBeLessThanOrEqual(16);
+      expect((await bars(page)).tall).toBe(whole.tall);
+      await read(page, -10, 12);
+      await back();
+      // A press on the round opens the tabs and goes nowhere.
+      await read(page, 20, 12);
+      await folded();
+      const address = page.url();
+      const round = (await page.getByRole('navigation').last().boundingBox())!;
+      await page.mouse.click(round.x + round.width / 2, round.y + round.height / 2);
+      await expect.poll(async () => (await bars(page)).tabs).toBe(whole.tabs);
+      expect(page.url()).toBe(address);
+      await page.mouse.move(195, 400);
+      await read(page, 20, 8);
+      await folded();
+      await page.keyboard.press('Tab');
+      await back();
+      await page.mouse.click(195, 4);
+      await read(page, 60, 40);
+      await back();
+      expect((await bars(page)).tall).toBe(whole.tall);
+    });
+
+  test('starts under one control, whose sheet has the views and what is kept, and Back closes it', async ({ page }) => {
+    await openTasks(page);
+    // One control's height between the page's title and the first row.
+    const at = (await control(page).boundingBox())!;
+    const first = (await page.getByRole('main').getByRole('group', { name: 'Every task, by phase' }).boundingBox())!;
+    expect(at.height).toBeGreaterThanOrEqual(44);
+    expect(first.y - at.y - at.height).toBeLessThanOrEqual(24);
+    await expect(page.getByRole('main').getByRole('group', { name: 'How to see it' })).toHaveCount(0);
+
+    await control(page).click();
+    const sheet = page.getByRole('dialog', { name: 'What is shown' });
+    // A press applies at once, and the sheet stays for a second one.
+    await sheet.getByRole('radio', { name: /^Late \d+$/ }).click();
+    await expect(control(page).or(page.locator('[aria-haspopup="dialog"]').filter({ hasText: /^List · Late \d+$/ }))).toHaveCount(1);
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/run\/tasks/);
+    await expect(control(page)).toHaveText(/^List · Late \d+$/);
+    await expect(control(page)).toBeFocused();
+
+    await control(page).click();
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    // Another way to look at it is a page of its own to the browser: it opens, and the way back leads to the list as it was.
+    await control(page).click();
+    await sheet.getByRole('radio', { name: 'Board', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/view=board/);
+    await expect(page.getByRole('group', { name: 'Column' })).toBeVisible();
+    await page.goBack();
+    await expect(control(page)).toHaveText(/^List · Late \d+$/);
+  });
+
+  /** A finger put down at `from` and brought `by` along, which is still down when this is over. */
+  async function finger(page: Page, from: number, by: number) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] });
+    await send('touchStart', from);
+    for (let i = 1; i <= 8; i += 1) {
+      await send('touchMove', from + (by * i) / 8);
+      await page.waitForTimeout(16);
+    }
+    // It has come to rest: what is let go now is not thrown.
+    await page.waitForTimeout(150);
+    return () => send('touchEnd');
+  }
+
+  test('opens a task whose sheet comes along with a finger anywhere on it, and is given back or closed', async ({ page }) => {
+    await openTasks(page);
+    await page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Write the solution design document' });
+    const top = async () => Math.round((await sheet.boundingBox())!.y);
+    await expect.poll(top).toBeLessThan(200);
+    await page.waitForTimeout(400);
+    const stood = await top();
+    let up = await finger(page, 420, 90);
+    expect(Math.abs((await top()) - stood - 90)).toBeLessThanOrEqual(2);
+    await up();
+    await expect.poll(top).toBe(stood);
+    // Read down first, its words come back under the finger before the sheet does.
+    up = await finger(page, 460, -160);
+    await up();
+    up = await finger(page, 320, 90);
+    expect(await top()).toBe(stood);
+    await up();
+    await expect.poll(top).toBe(stood);
+    await page.waitForTimeout(400);
+    // At its first words again, the same movement closes it.
+    up = await finger(page, 320, 200);
+    await up();
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(400);
+    up = await finger(page, 320, 260);
+    await up();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/run\/tasks/);
+  });
+
+  test('leaves what is written and what sends it over the keys', async ({ page }) => {
+    await openTasks(page);
+    await page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Write the solution design document' });
+    const field = sheet.getByRole('combobox', { name: 'Write a comment' });
+    await field.click();
+    // The keys take what they take of the window's height.
+    await page.setViewportSize({ width: 390, height: 364 });
+    const send = sheet.getByRole('button', { name: 'Send', exact: true });
+    for (const at of [field, send]) {
+      await expect(at).toBeInViewport({ ratio: 1 });
+      expect((await at.boundingBox())!.y).toBeGreaterThan(44);
+    }
+    await expect(sheet.getByRole('heading', { name: 'Write the solution design document' })).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 664 });
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(100);
+  });
+});
+
+test.describe('a page that is there before it is asked for', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+  /** What the browser has asked for whose address says this. */
+  function asked(page: Page, says: RegExp) {
+    const all: string[] = [];
+    page.on('request', (request) => {
+      if (says.test(decodeURIComponent(request.url()))) all.push(request.url());
+    });
+    return all;
+  }
+  const CODE = /\/budget-[0-9a-f]+\.js/;
+  /** Plan's home, still, with the row of the Budget on it. */
+  async function atPlan(page: Page) {
+    await signInAs(page, USERS.layla.email, '/plan');
+    const row = page.locator('#main a[href="/plan/budget"]').first();
+    await expect(row).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await page.mouse.move(5, 60);
+    // What is likely next has come by now: the spaces in the bar, and no page of theirs.
+    await page.waitForTimeout(2500);
+    const { x, y, width, height } = (await row.boundingBox())!;
+    return { row, over: () => page.mouse.move(x + width / 2, y + height / 2), off: () => page.mouse.move(5, 60) };
+  }
+
+  test('is fetched when a pointer rests on its link and not when it crosses it, and a press then opens it with nothing left to fetch and never a blank', async ({ page }) => {
+    const code = asked(page, CODE);
+    const answers = asked(page, /budget\.page/);
+    const { row, over, off } = await atPlan(page);
+    await over();
+    await page.waitForTimeout(20);
+    await off();
+    await page.waitForTimeout(300);
+    expect([code.length, answers.length]).toEqual([0, 0]);
+    await over();
+    await expect.poll(() => [code.length, answers.length]).toEqual([1, 1]);
+    await page.waitForTimeout(1000);
+    // Every frame from the press on, whether there is anything on the page.
+    await page.evaluate(() => {
+      const w = window as unknown as { blank: number };
+      w.blank = 0;
+      const look = () => {
+        if (!document.getElementById('main')?.innerText.trim()) w.blank += 1;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await row.click();
+    await expect(heading(page, 'Budget')).toBeVisible();
+    await page.waitForTimeout(300);
+    expect([code.length, answers.length]).toEqual([1, 1]);
+    expect(await page.evaluate(() => (window as unknown as { blank: number }).blank)).toBe(0);
+  });
+
+  test('is on its way at once where its code is slow: its link is the one you are on, then what is coming has its shape over the page before, and Back takes that away', async ({ page }) => {
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    await page.route(/\/_expo\/static\/js\/web\/index-/, async (route) => {
+      await slow;
+      await route.continue();
+    });
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    await expect(heading(page, 'Schedule')).toBeVisible();
+    const run = page.getByRole('navigation').getByRole('link', { name: 'Run', exact: true });
+    const plan = page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true });
+    const shape = page.getByRole('main').getByLabel('Loading');
+    await run.click();
+    await expect(run).toHaveAttribute('aria-current', /true|page/);
+    await expect(shape).toBeVisible();
+    // It has its own entry in the browser's history a moment after it is seen, sooner than anybody could press.
+    await expect.poll(() => page.evaluate(() => (history.state as { over?: number }).over)).toBe(1);
+    await page.goBack();
+    await expect(shape).toHaveCount(0);
+    await expect(heading(page, 'Schedule')).toBeVisible();
+    await expect(plan).toHaveAttribute('aria-current', 'true');
+    await expect(page).toHaveURL(/\/plan\/schedule$/);
+    await run.click();
+    await expect(shape).toBeVisible();
+    come();
+    await expect(page).toHaveURL(/\/run$/);
+    await expect(page.getByRole('list', { name: 'Pages in Run' })).toBeVisible();
+    await expect(shape).toHaveCount(0);
+  });
+});

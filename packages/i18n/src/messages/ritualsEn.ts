@@ -17,8 +17,6 @@ export const ritualsEn = {
     item: 'How sure are you about “{item}”?',
     stuckLine: 'What holds “{item}” up?',
     saved: 'Your stand-up is saved. You can change it until the day ends.',
-    change: 'Change your answer',
-    answered: 'Your stand-up for today is in.',
     answers: 'Answers',
     /** "{name} · 09:14", above an answer. */
     by: '{name} · {time}',
@@ -140,8 +138,6 @@ export const ritualsEn = {
     openReview: 'Record the review',
     openRetrospective: 'Record the retrospective',
     openSprint: 'Open the sprint',
-    accept: 'Accept or return',
-    comingUp: 'Coming up in the sprints',
     waitingTitle: 'Waiting for your acceptance',
     accepted: 'Accepted.',
     returned: 'Returned to the team.',

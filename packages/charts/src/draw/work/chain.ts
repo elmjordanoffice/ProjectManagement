@@ -108,8 +108,10 @@ function lying(room: WorkRoom, data: ChainData, form: 1 | 2): ChainLaid {
   const textAt = start + FACE + 14;
   const now = wide ? frame.now : width - 6;
   const { longest, per } = dayOf(late, now - textAt - 24 - 160 * k);
-  // A name stands 24 from the days, and 10 from the words under them.
-  const textW = now - textAt - Math.max(longest * per + 24, ...late.map((r) => (r.days === null ? size(`done:${r.id}`).width + 54 : size(`late:${r.id}`).width + 14)));
+  // A name stands 24 from the days. Taller than a line and its note, it would meet the words under them, and stands 10 from those too.
+  const clear = now - textAt - longest * per - 24;
+  const beside = now - textAt - Math.max(longest * per + 24, ...late.map((r) => (r.days === null ? size(`done:${r.id}`).width + 54 : size(`late:${r.id}`).width + 14)));
+  const textW = late.every((r) => r.days !== null && size(`who:${r.id}`).height <= room.note + 24 * k) ? clear : beside;
 
   const places: ChainLaid['places'] = [];
   const lanes: Lane[] = [];
@@ -155,11 +157,13 @@ function lying(room: WorkRoom, data: ChainData, form: 1 | 2): ChainLaid {
   const xs = data.then.map((_, i) => (wide ? from + i * pitch : i === 0 ? start : i * pitch));
   const ink = wireOf(late.length > 0 && late[late.length - 1]!.days === null);
   const waits = data.waiting > 0;
-  if (wide) {
+  // Late tasks that nothing waits on together have no line in common: each has its own, for what waits on it alone.
+  const joined = waits || data.then.length > 0;
+  if (wide && joined) {
     late.slice(0, -1).forEach((r, i) => draw(r.id, { d: `M${now + 14} ${at[i]}H${now + 32}q10 0 10 10V${y - 10}q0 10 10 10`, ...wireOf(r.days === null) }));
     if (late.length > 0) draw('main', { d: across(now + 14, (xs[0] ?? end - 4) - 10, y), ...ink });
     if (rest > 0) draw('more', { d: `M${now + 14} ${others}H${now + 32}q10 0 10 -10V${y + 10}q0 -10 10 -10`, ...thin });
-  } else if (late.length > 0) {
+  } else if (joined && late.length > 0) {
     draw('main', { d: down(start + FACE / 2, last + FACE / 2 + 10, y - FACE / 2 - 8), ...ink });
     late.slice(0, -1).forEach((r, i) => draw(r.id, { d: outer(at[i]!, last + FACE / 2 + 26, start + FACE / 2, start), ...wireOf(r.days === null) }));
   }
@@ -192,7 +196,7 @@ function lying(room: WorkRoom, data: ChainData, form: 1 | 2): ChainLaid {
     if (r.alone === 0) return;
     const lane = `alone:${r.id}`;
     const words = size(lane);
-    if (wide && i + 1 < late.length) {
+    if (wide && (!joined || i + 1 < late.length)) {
       const own = at[i]!;
       const stones = hollow(r.alone, end, own);
       draw(lane, { d: across(now + 14, end - 10, own), ...thin }, ...stones);
@@ -200,7 +204,8 @@ function lying(room: WorkRoom, data: ChainData, form: 1 | 2): ChainLaid {
       return;
     }
     const top = foot === y ? y - 5 : foot + 12;
-    const stones = hollow(r.alone, end, top + 5 + ((Math.min(r.alone, most.stones) - 1) / STONES.row < 1 ? 0 : (Math.ceil(r.alone / STONES.row) - 1) * 8.5));
+    // Under what follows one late task, the few that wait on it alone are only said: its own stones have the line.
+    const stones = waits && late.length === 1 ? [] : hollow(r.alone, end, top + 5 + ((Math.min(r.alone, most.stones) - 1) / STONES.row < 1 ? 0 : (Math.ceil(r.alone / STONES.row) - 1) * 8.5));
     draw(lane, ...stones);
     // Three stones leave room for their words beside them; more have them underneath.
     const beside = stones.length > 0 && stones.length <= 3;

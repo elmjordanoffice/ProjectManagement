@@ -2,6 +2,7 @@ import { expect, test, type Browser } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { WHAT_IF_NAMES } from '../fixtures/what-if';
 import { DEMO, presetLook, signInAs, trpc, trpcRefusal, USERS } from './helpers';
+import { openMore } from './plan-pages';
 
 /**
  * Journey F5, who may use foresight (docs/foresight.md sections 1.1 item 13, 3.3 and 10), on the Qamar
@@ -67,12 +68,17 @@ for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) {
     await page.goto(`/plan/what-if/${scenario}`);
     await expect(page).not.toHaveURL(/what-if/);
     await expect(page.getByText(WHAT_IF_NAMES.holidays)).toHaveCount(0);
-    // The Schedule's More menu, for those who read the Schedule, holds no "What if…".
+    // The Schedule's More menu, for those who read the Schedule, holds no way to it.
     if (who === 'yousef' || who === 'omar') {
       await page.goto('/plan/schedule');
-      await page.getByRole('button', { name: 'More' }).click();
-      await expect(page.getByRole('menuitem', { name: 'Export' }).first()).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: 'What if…' })).toHaveCount(0);
+      await openMore(page);
+      await expect(page.getByRole('menuitem', { name: 'Export as PDF or Excel' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: /What if|Try something else/ })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      // Nor does the bar over the days from today, where a manager is offered it.
+      await page.getByRole('button', { name: 'From today', exact: true }).click();
+      await expect(page.getByText(/^The Schedule with everything unfinished starting today/)).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'Try something else' }).or(page.getByRole('button', { name: 'Try something else' }))).toHaveCount(0);
     }
     for (const [procedure, input, kind] of ROUTES(scenario)) {
       expect([procedure, await trpcRefusal(page.request, procedure, input, kind)]).toEqual([procedure, { status: 403, message: 'notAllowed' }]);

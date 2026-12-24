@@ -75,7 +75,6 @@ export const notHeardEn = {
   saved: 'Kept, with who answered and when.',
   /** The owner's note, beside their own commitment. */
   askNote: '{manager} asks for word on {task}.',
-  checkInNow: 'Say how sure you are',
   /** The draft message to another party. */
   messageTitle: 'Request for word: {party}',
   messageIntro: 'We have not yet had word on the following, and would be grateful for an update:',
@@ -83,10 +82,6 @@ export const notHeardEn = {
   messageLineSince: '{name}: needed by {date}; the last we recorded was on {last}',
   messageActions: { approve: 'Approve', markSent: 'Mark as sent today' },
   messageStatuses: { draft: 'Draft', approved: 'Approved', sent: 'Sent', cancelled: 'Cancelled' },
-  /** On Today, the managers' three soonest lines. */
-  todayTitle: 'Not heard yet',
-  todayOpen: 'Open Not heard yet',
-  todayMore: plural({ one: 'And 1 more', other: 'And {count} more' }),
   /** The stakeholders ring's check. */
   partiesQuiet: 'Parties gone quiet',
 };

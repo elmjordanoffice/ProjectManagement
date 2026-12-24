@@ -1,0 +1,108 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/**
+ * Today for a client's or a vendor's representative (docs/ui/house-style.md section 8), in English: what waits for their
+ * answer, what they owe next and what it needs first, and both sides on one line of time. Nothing here says that our side
+ * is late, whose work it is or when it is expected: a guest asks the project manager. `partyDayAr.ts` has exactly the same
+ * shape, and partyDayWords.ts fills it.
+ */
+export const partyDayEn = {
+  /** Who runs the project, where nobody is named or the name is in other letters. */
+  manager: 'the project manager',
+  steps: {
+    /** The pieces of our side's work that theirs can't start without. */
+    needs: plural({ one: 'The delivery you need first', other: 'The {count} deliveries you need first' }),
+    ask: plural({ one: '{name} can say when to expect it', other: '{name} can say when to expect them' }),
+    askManager: plural({ one: 'The project manager can say when to expect it', other: 'The project manager can say when to expect them' }),
+    waits: plural({ one: 'Waits for one delivery', other: 'Waits for {count} deliveries' }),
+    both: 'Waits for both',
+    /** A date first agreed with them, which is no deadline of the contract. */
+    agreed: '{date}, as first agreed',
+    due: 'Due {date}',
+    contract: 'Due {date} in the contract, after your part',
+    follows: '{date}, after your part',
+    more: plural({ one: '1 more date', other: '{count} more dates' }),
+    after: 'after these',
+  },
+  ask: {
+    when: plural({ one: 'Ask {name} when to expect it', other: 'Ask {name} when to expect them' }),
+    whenManager: plural({ one: 'Ask the project manager when to expect it', other: 'Ask the project manager when to expect them' }),
+    question: 'Ask a question',
+  },
+  /** The letter from the guest's own email. */
+  letter: {
+    subject: '{project}: {name}',
+    dear: 'Dear {name},',
+    dearAll: 'Hello,',
+    when: plural({ one: '“{name}” needs one of your deliveries first. When can we expect it?', other: '“{name}” needs {count} of your deliveries first. When can we expect them?' }),
+    about: 'I have a question about “{name}”, delivered on {date}.',
+    ends: 'Kind regards,',
+  },
+  time: {
+    /** The days the contract gives them for each delivery. */
+    title: plural({ one: '1 working day to answer', other: '{count} working days to answer' }),
+    from: 'The day it arrives',
+    to: 'Your answer',
+    give: 'Give a day already',
+    notNow: 'Not now',
+    /** What they last said of their next piece. */
+    last: 'What you last said',
+    level: '{level}, on {date}',
+    day: '{day}, said on {date}',
+    done: '{percent} done',
+    none: 'How sure are you of {date}?',
+    change: 'Change your answer',
+    say: 'Say how sure you are',
+    itsDate: 'your date',
+    sees: '{name} and the project team see it.',
+    seesManager: 'The project manager and the team see it.',
+  },
+  rights: {
+    title: 'What the contract gives you',
+    /** Between the days and the clause that gives them. */
+    days: plural({ one: '1 working day', other: '{count} working days' }),
+    answer: 'to answer each delivery, from the day it reaches you',
+    read: 'Read it in the document',
+    place: '{title}, page {page}',
+  },
+  owed: {
+    both: 'You owe {mine}, {party} owes you {theirs}',
+    mine: 'You owe {mine}',
+    theirs: '{party} owes you {theirs}',
+    done: 'All of it is done',
+    open: 'Open Commitments',
+    list: 'Show as a list',
+    listTitle: 'Between you and {party}',
+    you: 'You owe',
+    them: '{party} owes you',
+    is: 'done',
+    /** The group of the list that holds what either side has done. */
+    finished: 'Done',
+  },
+  delivery: {
+    round: plural({ one: 'Delivered on {date}', other: 'Delivered again on {date}, round {count}' }),
+    by: 'Answer by {date}',
+    left: plural({ one: '1 day left', other: '{count} days left' }),
+    today: 'today is the last day',
+    over: plural({ one: 'the review ended yesterday', other: 'the review ended {count} days ago' }),
+    label: 'Your answer',
+    accept: 'Accept it',
+    acceptDoes: 'dated today, in your name',
+    defects: 'List what is wrong',
+    defectsDoes: 'the project manager gets your list',
+    note: 'Anything to add, if you like',
+    wrong: 'What is wrong with it?',
+    needWrong: 'Write what is wrong first',
+    sendAccept: 'Accept the delivery',
+    sendDefects: 'Send your list',
+    accepted: 'Accepted today',
+    sentBack: 'Your list is with the project manager',
+  },
+  papers: { title: 'Shared with you', all: 'All {count} documents' },
+  people: { title: 'Who to ask', message: 'Message', to: 'Message {name}', everyone: 'Everyone on the project' },
+  stage: 'Stage: {stage}',
+};
+
+export type PartyDay = typeof partyDayEn;

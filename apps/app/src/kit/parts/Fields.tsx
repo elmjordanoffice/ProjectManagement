@@ -56,6 +56,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
           submitBehavior={lines ? 'newline' : 'submit'}
+          enterKeyHint={!lines && onSubmit ? 'done' : undefined}
           autoFocus={focused}
           onFocus={() => setOn(true)}
           onBlur={() => {

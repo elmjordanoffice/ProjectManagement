@@ -226,7 +226,7 @@ export const agileEn = {
 
   standup: {
     name: 'Stand-up',
-    card: 'Your stand-up for today.',
+    card: 'Your stand-up for today',
     itemsDone: 'Your items in this sprint are done.',
     stuck: 'Stuck',
     stuckPrompt: 'What holds it up?',

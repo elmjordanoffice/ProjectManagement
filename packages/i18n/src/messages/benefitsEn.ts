@@ -111,14 +111,12 @@ export const benefitsEn = {
     },
   },
   due: {
-    todayTitle: 'Benefit values due',
     line: '{benefit}: the value for {period} is due.',
     caption: 'Record a value · Due since {date}',
     archived: plural({
       one: 'This project was archived on {date}. 1 benefit value is due.',
       other: 'This project was archived on {date}. {count} benefit values are due.',
     }),
-    record: 'Record a value',
   },
   import: {
     /** Why a row is left out. */

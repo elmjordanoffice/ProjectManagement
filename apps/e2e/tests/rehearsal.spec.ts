@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, mainNav, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
+import { DEMO, expectAccessible, expectPage, mainNav, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
 
@@ -167,10 +167,11 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await expect(item).toContainText('Not held yet: rehearse the project and answer each way or sign');
   await expect(item.getByRole('link', { name: /^Open the rehearsal room/ })).toBeVisible();
   await page.goto('/today');
-  const offer = page.getByTestId('rehearsal-offer');
-  await expect(offer).toContainText('Rehearse how the project could fail');
+  await expectPage(page, 'Today');
+  const offer = spareOnToday(page, '1 rehearsal of how this could fail');
+  await expect(offer).toBeVisible();
   await expectAccessible(page);
-  await offer.getByRole('button', { name: 'Open the rehearsal room' }).click();
+  await offer.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal room' })).toBeVisible();
   await expect(page.getByText('How could this project fail, and what would we change?')).toBeVisible();
   // Never rehearsed: the empty state says what a rehearsal reads and what this project lacks for it, and holds the one next step.
@@ -181,8 +182,8 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await page.goto('/report/stages');
   await expect(page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' })).toContainText('A rehearsal is held, and each of its ways or signs answered');
   await page.goto('/today');
-  await expect(page.getByRole('heading', { level: 1, name: /^Today/ })).toBeVisible();
-  await expect(page.getByTestId('rehearsal-offer')).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(spareOnToday(page, /rehearsal/)).toHaveCount(0);
   await page.context().close();
 });
 

@@ -16,7 +16,6 @@ import { useCreateAccess } from '../newProject/data';
 import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
 import { usePlanActions } from '../plan/actions';
 import { usePlan, useSeesPlan } from '../plan/data';
-import { usePlanView } from '../plan/planView';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { usePlanList } from '../plans/data';
 import { sectionWords } from '../plans/Sections';
@@ -59,7 +58,7 @@ const SIDES: Partial<Record<PartyKind, 'us' | 'client' | 'vendor'>> = { internal
 
 /** What can be done from anywhere, each only for those the server lets do it, the most asked for first. */
 export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
-  const { locale, m, touch } = useLook();
+  const { layout, locale, m, touch } = useLook();
   const router = useRouter();
   const { orgRole, project, projectRole } = useSession();
   const { openNewProject, openShortcuts } = useShell();
@@ -69,7 +68,6 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
   const manages = useProject().data?.can.manage === true;
   const creates = useCreateAccess().data?.canCreate === true;
   const { addTask } = usePlanActions();
-  const { view } = usePlanView();
   const { open } = useTaskSheet();
   return useMemo(() => {
     const has = (page: string) => pages.some((p) => p.key === page);
@@ -84,8 +82,8 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
       [runs && has('risks'), 'add-risk', m.registerPages.add.risk, WarningIcon, doing(() => add('risk'))],
       [runs && has('decisions'), 'add-decision', frameWords(locale).search.decide, ScalesIcon, doing(() => add('decision'))],
       [!!project && (runsProject(projectRole) || orgRole === 'owner' || orgRole === 'admin'), 'invite', m.team.invite, UserPlusIcon, go(`${PAGE_HREF.team}?invite=1`)],
-      // Where the plan shows as an outline, a task is added with the outline's short sheet (UX-09).
-      [edits, 'add-task', m.plan.addTask, PlusIcon, view === 'outline' ? go(`${PAGE_HREF.schedule}?add=task`) : added(false)],
+      // On a phone a task is added with the Schedule's short panel (UX-09).
+      [edits, 'add-task', m.plan.addTask, PlusIcon, layout === 'phone' ? go(`${PAGE_HREF.schedule}?add=task`) : added(false)],
       [edits, 'add-milestone', m.plan.addMilestone, DiamondIcon, added(true)],
       [manages && has('documents'), 'add-document', m.documents.add, UploadSimpleIcon, go(`${PAGE_HREF.documents}?add=1`)],
       [isManagerRole(projectRole) && has('today'), 'prepare', m.today.prepareMeeting, NotepadIcon, go(`${PAGE_HREF.today}?brief=new`)],
@@ -99,7 +97,7 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
       [isWeb && !touch, 'shortcuts', m.find.shortcuts.title, KeyboardIcon, doing(openShortcuts)],
     ];
     return all.flatMap(([offered, id, label, icon, target]) => (offered ? [{ id: `action-${id}`, group: 'actions' as const, label, mark: { icon }, target }] : []));
-  }, [add, addTask, creates, locale, m, manages, open, openNewProject, openShortcuts, orgRole, pages, plan, project, projectRole, router, sees, touch, view]);
+  }, [add, addTask, creates, layout, locale, m, manages, open, openNewProject, openShortcuts, orgRole, pages, plan, project, projectRole, router, sees, touch]);
 }
 
 /** The person's spaces, then each page with its space beside it, only those they are offered; and the settings, found by what they hold too. */

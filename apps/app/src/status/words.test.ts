@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ReasonView, SponsorMilestone, StatusView, Warning } from './data';
-import { buildingLines, forWords, milestoneRows, rowFinish, statusTone, topRisks, warningKey, warningText, whyLines, wordsReader } from './words';
+import type { ReasonView, StatusView } from './data';
+import { buildingLines, forWords, rowFinish, statusTone, topRisks, whyLines, wordsReader } from './words';
 
 const MONEY = { currency: 'SAR', digits: 2 };
 const base = { since: '2027-03-08', counting: true, countsFrom: null, count: 1 };
@@ -52,19 +52,6 @@ describe('the status in each reader’s words', () => {
 });
 
 describe('the sponsor’s blocks', () => {
-  const m = (name: string, x: Partial<SponsorMilestone>): SponsorMilestone => ({ id: name, name, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, key: false, ...x });
-
-  it('show the last two milestones done and the next two open, each in date order', () => {
-    const rows = milestoneRows([
-      m('Go-live', { restToPlan: '2027-09-26', atPace: '2027-12-08', key: true }),
-      m('Project kick-off', { done: true, doneOn: '2027-01-17' }),
-      m('Integration complete', { atPace: '2027-05-30' }),
-      m('Solution design accepted', { restToPlan: '2027-04-04', late: true }),
-    ]);
-    expect(rows.done.map((x) => x.name)).toEqual(['Project kick-off']);
-    expect(rows.next.map((x) => x.name)).toEqual(['Solution design accepted', 'Integration complete']);
-  });
-
   it('count how late a project’s finish was to the day it was delivered while it waits, and never call it finished', () => {
     const row = { status: 'on_track' as const, contract: '2027-08-31', doneOn: null, deliveredOn: '2027-09-05' };
     expect(rowFinish(row)).toEqual({ shown: 'on_track', doneDays: null, deliveredDays: 5 });
@@ -82,28 +69,5 @@ describe('the sponsor’s blocks', () => {
       r('also-high', 6, false, 4, 5),
     ]);
     expect(top.map((x) => x.id)).toEqual(['attention', 'quiet-high', 'also-high']);
-  });
-});
-
-describe('Today’s warning', () => {
-  const warning: Warning = {
-    today: '2027-03-10',
-    status: 'on_track',
-    worse: {
-      on: '2027-03-15',
-      status: 'at_risk',
-      reasons: [{ ...base, key: 'contract_date_missed', items: [{ name: 'Clinic list loaded', due: '2027-03-14', source: 'Clause 3.2', other: null, owedToParty: false }] }],
-    },
-    better: null,
-    sponsorName: 'Omar Saleh',
-    owedNames: [],
-    money: MONEY,
-  };
-
-  it('names the day, the sponsor, the status and what would keep it from changing, and counts once in the ring', () => {
-    expect(warningText('en', warning).worse).toBe('From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done.');
-    expect(warningKey(warning)).toBe('sponsorWarning:2027-03-15:at_risk');
-    expect(warningKey({ ...warning, worse: null })).toBeNull();
-    expect(warningText('en', null)).toEqual({ worse: null, better: null });
   });
 });

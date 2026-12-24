@@ -280,7 +280,6 @@ export const plansEn = {
     exportGo: 'Download',
     exportPreparing: 'Preparing the file',
     exportFailed: 'The file couldn’t be prepared. Try again.',
-    nextStep: 'Next',
     kickoff: 'Kickoff drafts',
     labels: {
       clause: 'Clause {ref}',

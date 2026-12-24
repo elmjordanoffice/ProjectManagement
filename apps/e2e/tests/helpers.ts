@@ -101,6 +101,20 @@ export async function expectPage(page: Page, name: string, why?: string) {
   await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: name }).count()) > 0, why).toBe(true);
 }
 
+/** Work with no date that waits for a manager on Today: its number and what it is, as in "2 documents to approve", which opens it. */
+export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('listitem').getByRole('link', { name });
+
+/** The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them. */
+export async function twoLateLead(page: Page): Promise<void> {
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  for (const [task, owner] of [
+    ['Write the solution design document', 'Yousef Karim'],
+    ['UX design and clickable prototype', 'Dana Yassin'],
+  ]) {
+    await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${task}, ${owner}, [^,]+ done, \\d+ days late, due `) }).first()).toBeVisible();
+  }
+}
+
 /** Words as a page draws them: a word joined by a hyphen stays on one line. */
 export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
 

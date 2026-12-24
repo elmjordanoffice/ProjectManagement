@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useMutation, useQueries } from '@tanstack/react-query';
+import type { TodayDigest, TodayProject } from '@almodeer/domain';
+import { Act, Acts, Answers, Done, Heading, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
+import { useRefreshKnowledge } from '../../knowledge/data';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
+import type { RowAt } from './across';
+import { useOpens } from './useOpens';
+
+interface Offered {
+  project: Pick<TodayProject, 'id' | 'name'>;
+  lessonId: string;
+  title: string;
+  from: string;
+}
+type Said = 'useful' | 'risk' | 'not_relevant';
+type Told = Record<string, { said: Said; riskId: string | null }>;
+
+const idOf = (of: Offered) => `${of.project.id} ${of.lessonId}`;
+
+/** A lesson of an earlier project that fits one of these, the best of each first. Answered, it stays with its answer until the page is left. */
+export function FromEarlier({ digests, at }: { digests: readonly TodayDigest[]; at: RowAt }) {
+  const { layout } = useLook();
+  const { all } = at;
+  const offers = digests.flatMap(({ project, offers: of }) => (of?.lesson ? [{ project, lessonId: of.lesson.lessonId, title: of.lesson.title, from: of.lesson.projectName, score: of.lesson.score, more: of.moreLessons }] : [])).sort((a, b) => b.score - a.score);
+  const [told, setTold] = useState<Told>({});
+  // The one that was shown first keeps its place, answered or not.
+  const [first, setFirst] = useState<Offered | null>(null);
+  if (!first && offers[0]) setFirst(offers[0]);
+  const [open, setOpen] = useState(false);
+  if (!first) return null;
+  const waiting = offers.reduce((n, offer) => n + 1 + offer.more, 0);
+  const more = waiting - (offers.some((offer) => idOf(offer) === idOf(first)) ? 1 : 0);
+  const tell = (of: Offered, said: Told[string]) => setTold((was) => ({ ...was, [idOf(of)]: said }));
+  return (
+    <View role="region" aria-label={all.lesson.title}>
+      <Heading
+        end={
+          more > 0 ? (
+            <Act small onPress={() => setOpen(true)}>
+              {all.moreLessons(more)}
+            </Act>
+          ) : undefined
+        }
+      >
+        {all.lesson.title}
+      </Heading>
+      <View style={{ marginTop: 12 }}>
+        <Lesson of={first} told={told[idOf(first)] ?? null} onTold={(said) => tell(first, said)} at={at} folded={layout === 'phone'} />
+      </View>
+      <Panel open={open} onClose={() => setOpen(false)} title={all.lesson.all}>
+        {open ? <EveryLesson of={offers.map(({ project }) => project)} told={told} onTold={tell} at={at} /> : null}
+      </Panel>
+    </View>
+  );
+}
+
+/** Every lesson offered and not answered yet, project by project. */
+function EveryLesson({ of, told, onTold, at }: { of: readonly Offered['project'][]; told: Told; onTold: (of: Offered, said: Told[string]) => void; at: RowAt }) {
+  const trpc = useTRPC();
+  const { c } = useLook();
+  // The projects the panel opened with: one whose lessons are all answered stays while it is open.
+  const [projects] = useState(of);
+  const reads = useQueries({ queries: projects.map(({ id }) => trpc.lessons.offers.queryOptions({ projectId: id })) });
+  const lost = reads.find((read) => read.isError && !read.data);
+  if (lost) return <NotLoaded error={lost.error} onRetry={() => void lost.refetch()} />;
+  if (reads.some((read) => !read.data)) return <Loading blocks={[{ kind: 'rows', count: 3 }]} />;
+  const lessons = projects.flatMap((project, i) => reads[i]!.data!.offers.map((o) => ({ answered: o.answer !== null, project, lessonId: o.lessonId, title: o.title, from: o.projectName }))).filter((one) => !one.answered || told[idOf(one)]);
+  return (
+    <View role="list">
+      {lessons.map((one, i) => (
+        <View key={idOf(one)} role="listitem" style={{ paddingVertical: 20, ...(i ? { borderTopWidth: 1, borderColor: c.hair } : { paddingTop: 4 }) }}>
+          <Lesson of={one} told={told[idOf(one)] ?? null} onTold={(said) => onTold(one, said)} at={at} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** What was learned, where, for whom, and whether it fits. */
+function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered; told: Told[string] | null; onTold: (said: Told[string]) => void; at: RowAt; /** Its answers wait behind a press, where the page is long. */ folded?: boolean }) {
+  const client = useTRPCClient();
+  const refresh = useRefreshKnowledge();
+  const opens = useOpens()(of.project.id);
+  const [asked, setAsked] = useState(!folded);
+  const at = { projectId: of.project.id, lessonId: of.lessonId };
+  const answer = useMutation({
+    mutationKey: [['lessons', 'answer']],
+    mutationFn: async (said: Said) => ({ said, riskId: said === 'risk' ? (await client.lessons.makeRisk.mutate(at)).riskId : (await client.lessons.answer.mutate({ ...at, answer: said }), null) }),
+    meta: { saysWhy: true },
+    onSuccess: (kept) => {
+      onTold(kept);
+      return refresh();
+    },
+  });
+  const key = `lesson ${idOf(of)}`;
+  return (
+    <View>
+      <Words record="longer">{of.title}</Words>
+      <Words as="note" tone="mute">
+        {all.fromFor(of.from, of.project.name)}
+      </Words>
+      <View style={{ marginTop: 12 }}>
+        {told ? (
+          <Acts>
+            <Done words={all.lesson.told[told.said]} landing={key} />
+            {told.riskId ? (
+              <Act small {...opens.href(`/plan/risks?entry=${told.riskId}`)}>
+                {all.lesson.openRisk}
+              </Act>
+            ) : null}
+          </Acts>
+        ) : asked ? (
+          <Answers label={all.lesson.label} answers={(['useful', 'risk', 'not_relevant'] as const).map((id) => ({ id, words: all.lesson.answers[id] }))} chosen={answer.isPending ? answer.variables : null} onAnswer={(said) => (answer.isPending ? undefined : answer.mutate(said))} />
+        ) : (
+          <Act small onPress={() => setAsked(true)}>
+            {all.lesson.fits}
+          </Act>
+        )}
+      </View>
+      {answer.error ? <NotSaved error={answer.error} /> : null}
+    </View>
+  );
+}

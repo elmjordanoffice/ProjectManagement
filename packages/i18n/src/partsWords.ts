@@ -33,6 +33,7 @@ const words = {
     more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
     /** In a column of dates, where one should stand. */
     noDate: 'No date',
+    ways: 'More',
     find: 'Find a name',
     found: plural({ one: '1 name', other: '{count} names' }),
     nothingFound: 'Nothing matches “{query}”.',
@@ -44,6 +45,8 @@ const words = {
     higher: '{label}: higher',
     either: '{a} or {b}',
     waiting: 'One moment',
+    /** The week from Sunday, as a column of days is headed: whole where it fits, then shorter. */
+    week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
     notSaved: 'It wasn’t saved. Try again.',
     changed: { title: 'Yours isn’t saved yet. Another was given a moment ago.', theirs: 'From {name}', someone: 'From someone else', yours: 'Yours' },
   },
@@ -75,6 +78,7 @@ const words = {
     deck: { label: 'ما يحتاج إليك', which: 'أيها', of: '{n} من {count}: {words}' },
     more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
     noDate: 'بلا موعد',
+    ways: 'المزيد',
     find: 'البحث عن اسم',
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
     nothingFound: 'لا نتائج تطابق «{query}».',
@@ -86,6 +90,11 @@ const words = {
     higher: '{label}: رفع',
     either: '{a} أو {b}',
     waiting: 'لحظة واحدة',
+    week: {
+      long: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+      short: ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'],
+      letter: ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'],
+    },
     notSaved: 'لم يُحفظ. يُرجى المحاولة مرة أخرى.',
     changed: { title: 'لم تُحفظ قيمتك بعد، فقد سُجّلت قيمة أخرى قبل لحظات.', theirs: 'من {name}', someone: 'من شخص آخر', yours: 'قيمتك' },
   },
@@ -111,6 +120,8 @@ export function partsWords(locale: Locale) {
     /** A card's button: "2 of 4: Four questions for Salma". */
     oneOf: (n: number, count: number, about: string) => interpolate(w.deck.of, { n: formatNumber(locale, n), count: formatNumber(locale, count), words: about }),
     more: (count: number) => pluralise(locale, w.more, count),
+    /** A day whole, for whoever hears it: "Thursday 18 March 2027". */
+    wholeDay: (on: string) => formatDate(locale, on, 'full'),
     found: (count: number) => pluralise(locale, w.found, count),
     lower: (label: string) => interpolate(w.lower, { label }),
     higher: (label: string) => interpolate(w.higher, { label }),
