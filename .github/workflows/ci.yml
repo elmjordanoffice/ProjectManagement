@@ -244,7 +244,7 @@ jobs:
           docker run --detach --name s3 --publish 127.0.0.1:7070:7070 --tmpfs /data/uploads \
             --env ROOT_ACCESS_KEY=$AWS_ACCESS_KEY_ID --env ROOT_SECRET_KEY=$AWS_SECRET_ACCESS_KEY \
             --env VGW_BACKEND=posix --env VGW_BACKEND_ARG=--nometa --env VGW_BACKEND_ARGS=/data versity/versitygw:v1.12.0
-          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused $S3_TEST_ENDPOINT
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $S3_TEST_ENDPOINT
           pnpm exec vitest run apps/server/src/files.test.ts
           docker rm --force s3
 
