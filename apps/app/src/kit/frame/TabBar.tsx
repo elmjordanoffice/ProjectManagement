@@ -12,6 +12,9 @@ import { Tab } from './Tabs';
 /** Between the bar's edge and the places in it. */
 const PAD = 5;
 
+/** In the round a name stands a little higher, where the dark behind it is wide enough to hold it whole. */
+const NAME_UP = 5;
+
 /**
  * A phone's tab bar, with Deputy beside it. Knowledge is in the project menu, and a space's pages are reached from its home. One tab alone leads nowhere,
  * so it isn't there. While the page has its room it is a round of the tab you are in, and a press on it opens it again; the
@@ -44,7 +47,7 @@ export function TabBar({ facts, opened, onOpen, scroller, small = false, onUnfol
               countTop={6}
               ring="inside"
               bar="tabs"
-              style={() => [{ flexGrow: small && !on ? 0 : 1, flexShrink: 1, flexBasis: 0, minWidth: 0, opacity: small && !on ? 0 : 1, borderRadius: TAB_BAR.height / 2 - PAD, gap: arabic ? 0 : 2 }, turns('flex-grow, opacity, background-color')]}
+              style={() => [{ flexGrow: small && !on ? 0 : 1, flexShrink: 1, flexBasis: 0, minWidth: 0, opacity: small && !on ? 0 : 1, borderRadius: TAB_BAR.height / 2 - PAD, gap: arabic ? 0 : 2, paddingBottom: small ? NAME_UP : 0 }, turns('flex-grow, opacity, background-color')]}
             />
           );
         })}

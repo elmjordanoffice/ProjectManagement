@@ -33,6 +33,8 @@ export const SIDE = 236;
 export const BAR_RADIUS = 30;
 const ROW = 44;
 const SUB_ROW = 32;
+/** Less than at its start, so the longest of the pages' names, "What the sponsor sees", stands on one line. */
+const SUB_END = 6;
 
 /** A space with more pages than this has room between their groups. A shorter list needs none. */
 const MANY = 8;
@@ -247,7 +249,7 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
       to={page}
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
-      style={({ hovered }) => ({ minHeight: touch ? 44 : SUB_ROW, justifyContent: 'center', paddingVertical: page.record ? 4 : 0, marginStart: 32, paddingHorizontal: 14, borderRadius: SUB_ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ minHeight: touch ? 44 : SUB_ROW, justifyContent: 'center', paddingVertical: 4, marginStart: 32, paddingStart: 14, paddingEnd: SUB_END, borderRadius: SUB_ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined })}
     >
       {words}
     </Target>

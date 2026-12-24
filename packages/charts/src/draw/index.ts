@@ -3,6 +3,7 @@ export * from './shapes';
 export * from './marks';
 export * from './slip';
 export * from './post';
+export * from './outline';
 export * from './work';
 export * from './projects';
 export * from './web';

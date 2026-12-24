@@ -35,6 +35,8 @@ const made: Answers = { 'invitations.list': [invitationFor(dana)] };
 const waiting: Answers = {
   'invitations.list': [invitationFor(dana, { handedOn: new Date('2027-03-08T09:00:00Z') }), invitationFor({ email: 'nadia@qamar-health.example' }, { id: '01a2a6bf-0000-7000-8000-0000000000a2', orgRole: 'guest', projectRole: 'client_rep', partyId: people.parties.find((p) => p.kind === 'client')!.id, partyName: 'Qamar Health Cluster' })],
 };
+/** What stands beside the people didn't come: who was invited, and the weeks ahead. */
+const partly: Answers = { 'invitations.list': new Refused('INTERNAL_SERVER_ERROR'), 'tasks.workload': new Refused('INTERNAL_SERVER_ERROR') };
 /** Everybody has an account, so nobody is left to invite. */
 const everyone: Answers = { 'projects.people': { parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => ({ ...x, hasAccount: true })) })) } };
 /** Two people answer for the handbook, and nobody for the training. */
@@ -58,11 +60,15 @@ export default {
   client: page({ who: 'salma' }),
   loading: page({ over: { 'projects.people': undefined } }),
   failed: page({ over: { 'projects.people': new Refused('INTERNAL_SERVER_ERROR') } }),
+  failedPartly: page({ over: partly }),
 
   person: page({ person: 'Tariq Habib' }),
   personOwn: page({ who: 'yousef', person: 'Yousef Karim' }),
   personClient: page({ person: 'Salma Rahman' }),
   personForClient: page({ who: 'salma', person: 'Layla Haddad' }),
+  personInvited: page({ person: 'Dana Yassin', over: waiting }),
+  personWaits: page({ person: 'Dana Yassin', over: { 'invitations.list': undefined } }),
+  personFailed: page({ person: 'Dana Yassin', over: partly }),
 
   inviting: page({ params: { invite: '1' } }),
   invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/] }),

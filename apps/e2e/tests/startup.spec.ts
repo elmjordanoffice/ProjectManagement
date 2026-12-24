@@ -139,7 +139,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(write.getByRole('radio', { name: 'English' })).toBeChecked();
   await expect(write.getByRole('list', { name: 'The plans' }).getByRole('listitem')).toHaveCount(7);
   // The page says that they are being written while they are, which is a moment on a quick machine: so it is watched from before the press.
-  const said = page.waitForFunction(() => document.querySelector('#main')?.innerText.includes('Deputy is writing it'), undefined, { polling: 'raf', timeout: 10_000 });
+  const said = page.waitForFunction(() => document.querySelector<HTMLElement>('#main')?.innerText.includes('Deputy is writing it'), undefined, { polling: 'raf', timeout: 10_000 });
   await write.getByRole('button', { name: 'Have Deputy write them' }).click();
   await expect(write).toBeHidden();
   await said;

@@ -1,6 +1,6 @@
 import type { Stage } from '@almodeer/domain';
 import { reportHomeWords, sponsorDayWords } from '@almodeer/i18n';
-import { Coming, Go, GroupHeading, NotLoaded, PageHead, Tile, TilePage, useLook } from '../kit';
+import { Coming, Go, NotLoaded, PageHead, Tile, TilePage, useLook } from '../kit';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { reportPage } from '../reports/page/hrefs';
@@ -53,7 +53,6 @@ export function Readers({ stage }: { stage: Stage }) {
           <NotLoaded error={sent.error} onRetry={() => void sent.refetch()} />
         </Tile>
       ) : null}
-      <GroupHeading>{m.stagesPage.title}</GroupHeading>
       {known ? <Missing stage={stage} size="lead" /> : null}
       <StagesTile stage={stage} size={known ? 'beside' : 'full'} />
     </TilePage>

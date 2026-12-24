@@ -40,4 +40,5 @@ export default {
   finished: page({ over: finished }),
   loading: page({ over: { 'commitments.list': undefined } }),
   failed: page({ over: { 'commitments.list': new Refused('INTERNAL_SERVER_ERROR') } }),
+  failedInvitations: page({ over: { 'invitations.list': new Refused('INTERNAL_SERVER_ERROR') } }),
 };

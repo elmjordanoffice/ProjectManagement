@@ -8,12 +8,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { SPONSOR_ASKS, type SponsorAsk } from '@almodeer/domain';
 import { joinList, type DecisionPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
-import { Act, Answers, Field, Go, Panel, PickField, useLook, useTell, Words } from '../kit';
+import { Act, Answers, Field, Go, Loading, NotLoaded, Panel, PickField, useLook, useTell, Words } from '../kit';
 import { httpStatus, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useRefreshMoney } from '../money/data';
 import { usePlan } from '../plan/data';
 import { peopleOf, workOf } from '../registers/log/pick';
-import { WhoPick, WhoPicks } from '../registers/log/WhoPick';
+import { OfPeople, WhoPick, WhoPicks } from '../registers/log/WhoPick';
 import { useStands, type Stands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
@@ -51,11 +51,9 @@ function Folded({ id, title, open, onPress, children }: { id: Fold; title: strin
 
 function About({ of, set, w, thens, starts, stands }: { of: Written; set: (part: Partial<Written>) => void; w: DecisionPageWords; thens?: ReactNode; starts: readonly Fold[]; stands?: Stands<QuestionDraft> }) {
   const plan = usePlan();
-  const people = usePeople();
   const { project } = useSession();
   const [folds, setFolds] = useState<readonly Fold[]>(starts);
   const fold = (id: Fold) => ({ id, open: folds.includes(id), onPress: () => setFolds(folds.includes(id) ? folds.filter((x) => x !== id) : [...folds, id]) });
-  const everyone = peopleOf(people.data?.parties ?? []);
   return (
     <View style={{ gap: 8 }}>
       {thens ? (
@@ -63,12 +61,16 @@ function About({ of, set, w, thens, starts, stands }: { of: Written; set: (part:
           {thens}
         </Folded>
       ) : null}
-      {plan.data && project ? (
+      {project && (plan.data || plan.error) ? (
         <Folded {...fold('about')} title={w.panel.about}>
-          <View>
-            <PickField label={w.panel.task} groups={[...(of.task ? [[{ id: '', words: w.panel.nothing }]] : []), ...workOf(plan.data, of.task)]} chosen={of.task} onChoose={(id) => set({ task: id || null })} none={w.panel.nothing} />
-            {stands?.under('task')}
-          </View>
+          {plan.data ? (
+            <View>
+              <PickField label={w.panel.task} groups={[...(of.task ? [[{ id: '', words: w.panel.nothing }]] : []), ...workOf(plan.data, of.task)]} chosen={of.task} onChoose={(id) => set({ task: id || null })} none={w.panel.nothing} />
+              {stands?.under('task')}
+            </View>
+          ) : (
+            <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} />
+          )}
         </Folded>
       ) : null}
       <Folded {...fold('background')} title={w.panel.background}>
@@ -76,16 +78,20 @@ function About({ of, set, w, thens, starts, stands }: { of: Written; set: (part:
           <Field kind="lines" label={w.panel.context} value={of.context} onChange={(typed) => set({ context: typed.slice(0, 4000) })} help={stands?.help('context')} />
           {stands?.under('context', true)}
         </View>
-        {everyone.length ? (
-          <View>
-            <Label>{w.panel.ask}</Label>
-            <WhoPicks label={w.panel.ask} people={everyone} chosen={of.involved} onChoose={(involved) => set({ involved })} others={w.others} />
-            <Words as="note" tone="mute" style={{ marginTop: 6 }}>
-              {w.panel.askHelp}
-            </Words>
-            {stands?.under('involved')}
-          </View>
-        ) : null}
+        <View>
+          <Label>{w.panel.ask}</Label>
+          <OfPeople>
+            {(parties) => (
+              <>
+                <WhoPicks label={w.panel.ask} people={peopleOf(parties)} chosen={of.involved} onChoose={(involved) => set({ involved })} others={w.others} />
+                <Words as="note" tone="mute" style={{ marginTop: 6 }}>
+                  {w.panel.askHelp}
+                </Words>
+                {stands?.under('involved')}
+              </>
+            )}
+          </OfPeople>
+        </View>
       </Folded>
     </View>
   );
@@ -117,6 +123,9 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
   const everyone = peopleOf(people.data?.parties ?? []);
   const manager = people.data?.parties.flatMap((p) => p.people).find((p) => p.projectRole === 'manager') ?? null;
   const seats = [manager?.id, ...(sponsors.data ?? []).map((s) => s.personId)].flatMap((id) => everyone.filter((p) => p.id === id));
+  // Who can decide is known once both are there. Until then nothing is said of it, and a failure says so.
+  const unknown = [people, sponsors].filter((q) => !q.data);
+  const unread = unknown.filter((q) => q.error);
   const sponsor = seats.find((p) => p.id === who && p.id !== manager?.id) ?? null;
   const given = options.filter((o) => o.label.trim());
   // With something to choose between it is a choice; with nothing, an approval, until the person says otherwise.
@@ -176,6 +185,14 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
             </View>
           ) : null}
         </View>
+        {unread[0] ? (
+          <View>
+            <Label>{w.panel.who}</Label>
+            <NotLoaded error={unread[0].error} onRetry={() => void Promise.all(unread.map((q) => q.refetch()))} />
+          </View>
+        ) : unknown.length ? (
+          <Loading blocks={[{ kind: 'drawing', height: 110 }]} />
+        ) : null}
         {seats.length > 1 ? (
           <View style={{ gap: 16 }}>
             <View>

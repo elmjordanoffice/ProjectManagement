@@ -13,7 +13,7 @@ export const customReportsEn = {
   title: 'A report of your own',
   intro: 'Every figure is counted from the project’s records.',
   introReader: 'Reports that the project’s managers kept. Each shows what you may read.',
-  notYours: 'These reports are for our side of the project.',
+  notYours: 'Only the project’s managers, its team and its sponsor read these reports.',
   ask: {
     title: 'Ask in your own words',
     label: 'Ask in words',

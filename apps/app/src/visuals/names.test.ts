@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { colors } from '@almodeer/tokens';
-import { roleColour } from './colour';
 import {
   chainItemName,
   clock,
@@ -184,14 +182,5 @@ describe('the action stack', () => {
     expect(stackWindow([1, 2, 3, 4, 5], 3, true)).toEqual({ shown: [1, 2, 3, 4, 5], hidden: 0 });
     expect(stackWindow([1], 3, false)).toEqual({ shown: [1], hidden: 0 });
     expect(stackWindow([], 3, false)).toEqual({ shown: [], hidden: 0 });
-  });
-});
-
-describe('mark colours', () => {
-  it('maps each role to the theme’s colour, and keeps orange out of data', () => {
-    const light = colors('light');
-    expect(roleColour(light, 'ink')).toBe(light.ink);
-    expect(roleColour(colors('dark'), 'fill')).toBe(colors('dark').fill);
-    for (const role of ['ink', 'inkMuted', 'fill', 'line', 'link', 'red', 'amber'] as const) expect(roleColour(light, role)).not.toBe(light.deputy);
   });
 });

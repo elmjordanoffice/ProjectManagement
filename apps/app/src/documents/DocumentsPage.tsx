@@ -85,7 +85,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     return { onPress: () => (manages ? setOpen({ is: 'keep', file: f }) : task.open(taskId)) };
   };
 
-  const panel = open?.is === 'add' ? <AddPanel adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
+  const panel = open?.is === 'add' ? <AddPanel adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} deputy={data.canRead} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
 
   if (asks.is === 'none') {
     return (

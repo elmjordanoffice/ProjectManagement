@@ -79,34 +79,11 @@ export const sponsorAr: typeof sponsorEn = {
     },
   },
   report: {
-    eyebrow: 'التقارير · مرحلة الإدارة {k} من 4 · {stage}',
-    sponsorSees: 'حالة المشروع كما تظهر لـ{sponsor}: «{status}»، منذ {date}.',
-    projectIs: 'حالة المشروع «{status}» منذ {date}.',
-    waiting: plural({
-      one: 'بانتظار اعتمادك: تقرير واحد.',
-      two: 'بانتظار اعتمادك: تقريران.',
-      few: 'بانتظار اعتمادك: {count} تقارير.',
-      many: 'بانتظار اعتمادك: {count} تقريرًا.',
-      other: 'بانتظار اعتمادك: {count} تقرير.',
-    }),
-    nextDue: 'موعد استحقاق التقرير التالي {date}.',
-    noSchedule: 'لم يُجدول أي تقرير بعد.',
-    sentToParty: plural({
-      one: 'ما أُرسل إلى {party} حتى الآن: تقرير واحد.',
-      two: 'ما أُرسل إلى {party} حتى الآن: تقريران.',
-      few: 'ما أُرسل إلى {party} حتى الآن: {count} تقارير.',
-      many: 'ما أُرسل إلى {party} حتى الآن: {count} تقريرًا.',
-      other: 'ما أُرسل إلى {party} حتى الآن: {count} تقرير.',
-    }),
-    noneToParty: 'لم يُرسَل أي تقرير إلى {party} بعد.',
-    stillMissing: 'ما زال ناقصًا لمرحلة {stage}',
-    nothingMissing: 'اكتملت كل بنود الجاهزية لمرحلة {stage}.',
     pages: { health: 'صحة المشروع', sponsorView: 'ما يراه الراعي' },
     pageLines: {
       health: 'مجالات المشروع السبعة، وما يحتاج إلى انتباه في كل منها، وطريقة حساب موعد الانتهاء.',
       sponsorView: 'الصفحة الرئيسية للراعي كما يراها، مع مكان لملاحظتك بجانب الحالة.',
     },
-    things: { forecast: 'توقّع موعد الانتهاء', budget: 'الميزانية مقابل العمل المنجز' },
   },
   trend: {
     up: plural({
@@ -145,12 +122,6 @@ export const sponsorAr: typeof sponsorEn = {
     summary: 'يُرسم عدد كل أسبوع، من أسبوع {first} حتى هذا الأسبوع.',
   },
   visuals: {
-    contractLine: 'موعد العقد · {date}',
-    contractLineSource: 'موعد العقد · {date} · {source}',
-    dateLabel: '{basis} · {date}',
     today: 'اليوم',
-    budgetForecast: 'المتوقَّع {amount}',
-    budgetSummary: 'المصروف {spent}، والعمل المنجز {earned}، والميزانية {budget}.',
-    budgetSummaryForecast: 'المصروف {spent}، والعمل المنجز {earned}، والمتوقَّع {forecast}، والميزانية {budget}.',
   },
 };

@@ -40,13 +40,13 @@ export function Stakeholders() {
   );
 }
 
-function Framed({ large, locked, ends, children }: { large: ReactNode; locked?: ReactNode; ends?: 'quiet'; children?: ReactNode }) {
+function Framed({ large, locked, children }: { large: ReactNode; locked?: ReactNode; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   const name = m.registerPages.pages.stakeholders;
   useInFrame({ name, back });
   return (
-    <Brief name={name} back={<BackTo {...back} />} end={locked} top={large} {...(ends ? { ends } : null)}>
+    <Brief name={name} back={<BackTo {...back} />} end={locked} top={large}>
       {children}
     </Brief>
   );
@@ -88,7 +88,7 @@ function Loaded({ read }: { read: StakesRead }) {
   const messageNow = (of: Item) => live(of, [...messages, ...drafts.messages]);
   return (
     <>
-      <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null} {...(nothing || !dealt ? null : { ends: 'quiet' })}>
+      <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null}>
         {nothing ? (
           <Band>
             <Nothing words={w.empty} {...(edits ? { start: { words: w.add, onPress: () => setBeside({ what: 'add' }) } } : null)} />

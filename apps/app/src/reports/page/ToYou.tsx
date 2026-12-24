@@ -1,5 +1,5 @@
 /** Reports for whoever they are sent to: the latest first, then the ones before it. Nothing here says what is still being written. */
-import { interpolate, pluralise, reportsPageWords, slipDay, type Locale } from '@almodeer/i18n';
+import { interpolate, reportsPageWords, slipDay } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, PageHead, Rows, Tile, TilePage, useLook, WithDrawing, Words } from '../../kit';
 import type { ReportsList } from '../data';
 import type { Reports } from './compose';
@@ -7,7 +7,7 @@ import { reportPage, REPORTS_PAGE } from './hrefs';
 import { OtherRow, SentRow } from './ListOfReports';
 import { OwnReports } from './OwnReports';
 import { ReportCover } from './ReportCover';
-import { reportNamed, reportSpan } from './words';
+import { reportNamed, reportSpan, sentToYou } from './words';
 
 /** The earlier ones that stand on the page itself. */
 const FEW = 4;
@@ -32,14 +32,8 @@ export function ToYou({ of, others }: { of: Reports; others: ReportsList['others
   );
 }
 
-/** "2 reports for you". */
-export const sentToYou = (locale: Locale, { sent }: Pick<Reports, 'sent'>): string => {
-  const { title } = reportsPageWords(locale);
-  return sent.length ? pluralise(locale, title.readers, sent.length) : title.noneForYou;
-};
-
-/** The latest report with its first page beside it, and the ones before it. */
-export function SentTiles({ of }: { of: Reports }) {
+/** The latest report with its first page beside it, and the ones before it. `dated`: nothing before it has said the day it came. */
+export function SentTiles({ of, dated = true }: { of: Reports; dated?: boolean }) {
   const { locale, layout } = useLook();
   const w = reportsPageWords(locale);
   const [latest, ...earlier] = of.sent;
@@ -51,7 +45,7 @@ export function SentTiles({ of }: { of: Reports }) {
       <Words tone="mute" style={{ marginTop: 10 }}>
         {reportSpan(at, latest.period)}
       </Words>
-      {latest.sentOn ? <Words tone="mute">{interpolate(w.sent.on, { date: slipDay(at, latest.sentOn) })}</Words> : null}
+      {dated && latest.sentOn ? <Words tone="mute">{interpolate(w.sent.on, { date: slipDay(at, latest.sentOn) })}</Words> : null}
     </>
   );
   return (

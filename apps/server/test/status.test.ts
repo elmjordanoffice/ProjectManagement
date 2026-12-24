@@ -319,11 +319,12 @@ describe('the rings and the confidence trend stay with the managers', () => {
   });
 
   it('no report composed for any audience it allows, and no export of one in any format, holds a ring (section 1, item 17)', { timeout: 240_000 }, async () => {
-    // What only Project health says, in both languages: its name and headings, what an area and a ring say of their state, and Report's line about them.
+    // What only Project health says, in both languages: its name and headings, and what it says of an area's state.
     const ringWords = [en, ar].flatMap((m) => {
-      const r = m.reporting.rings;
       const h = m.healthPage;
-      return [m.sponsor.report.pages.health, h.others, h.checked, h.measured.both, h.measured.none, r.allFine, r.tooLittleData, r.noneNeedAttention, ...Object.values(r.withoutData), ...Object.values(r.showMore)].map((w) => w.split('{count}').map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
+      // `also` only adds "2 to watch" to what `missed` says, too few words to be told apart from a report's own.
+      const measured = Object.entries(h.measured).flatMap(([key, of]) => (key === 'also' ? [] : typeof of === 'string' ? [of] : Object.values(of)));
+      return [m.sponsor.report.pages.health, h.others, h.checked, ...measured, ...Object.values(h.inOrder)].map((w) => w.split(/\{\w+\}/).map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
     });
     const held = (text: string) => ringWords.filter((w) => text.includes(w));
     const cases = REPORT_KINDS.flatMap((kind) => REPORT_KIND_INFO[kind].audiences.map((audience) => ({ kind, audience })));

@@ -13,18 +13,6 @@ export const reportsEn = {
     title: 'Reports',
     /** The sub-page's line on Report's home and in the palette. */
     line: 'Reports prepared from the project’s data, approved by the project manager, and the history of what was sent.',
-    sentenceReader: plural({ one: '1 report has been sent and shared with you.', other: '{count} reports have been sent and shared with you.' }),
-    timelineTitle: plural({ one: '1 report is late.', other: '{count} reports are late.' }),
-    timelineNoneLate: 'No report is late.',
-    /** Several reports of one kind on one day, drawn as one mark on the timeline. */
-    timelineMany: plural({ one: '1 report', other: '{count} reports' }),
-    /** Report's home with no report and no schedule yet: the next step, for the managers. */
-    scheduleFirst: 'Schedule a report from the communication plan.',
-    scheduleFirstLink: 'Open the communication plan',
-    timelineSummary: '{sent} sent, {waiting} waiting, {scheduled} scheduled.',
-    rowSent: 'Sent {date} to {recipients} · marked by {name}',
-    sharedByLink: 'Shared by link, not marked sent',
-    late: 'Late',
     statuses: { draft: 'Draft', approved: 'Approved', sent: 'Sent', cancelled: 'Cancelled' },
   },
   /** A report's page. */

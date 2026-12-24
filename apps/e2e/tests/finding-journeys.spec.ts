@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, answerTo, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
 import { chosenBar } from './plan-pages';
 
 /**
@@ -212,6 +212,84 @@ test('Team opens each person’s sheet and each outside party’s page, which li
   // Back returns to Team.
   await page.goBack();
   await expectPage(page, 'Team and roles');
+});
+
+test('while who was invited is on its way or didn’t load, nobody is said to have no way in, or invited again', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/today');
+  const { id } = await trpc<{ id: string }>(page.request, 'invitations.create', { email: 'dana@sarab.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
+  try {
+    const invitations = await answerTo(page, 'invitations.list');
+    const failed = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
+    const again = () => failed.getByRole('button', { name: 'Try again' }).click();
+
+    // From any page: until the invitations are there, their panel says neither, and says that it is loading.
+    invitations.hold();
+    await page.reload();
+    await expectPage(page, 'Today');
+    await page.keyboard.press('Control+k');
+    await searchField(page).fill('Dana');
+    await page.getByRole('option', { name: /^Dana Yassin/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Dana Yassin' });
+    const unsaid = async () => {
+      await expect(sheet.getByText('Can’t sign in yet')).toHaveCount(0);
+      await expect(sheet.getByRole('button', { name: /^Invite/ })).toHaveCount(0);
+    };
+    await expect(sheet.getByText('dana@sarab.example')).toBeVisible();
+    await expect(sheet.getByRole('img', { name: 'Loading' }).first()).toBeVisible();
+    await unsaid();
+    // They didn't come: that is said there, with the way to ask again, and the rest of the panel stands.
+    invitations.fail();
+    await expect(sheet.locator(failed)).toHaveCount(1, { timeout: 20_000 });
+    await expect(sheet.getByRole('heading', { name: 'What they owe' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /^Message to/ })).toBeVisible();
+    await unsaid();
+    invitations.serve();
+    await again();
+    await expect(sheet.getByText('Link ready, not sent')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Invitation for Dana Yassin' })).toBeVisible();
+    await expect(failed).toHaveCount(0);
+
+    // Team keeps to the same: the failure stands where the invitations would, and nothing false beside a name.
+    invitations.fail();
+    await page.goto('/plan/team');
+    await expectPage(page, 'Team and roles');
+    const row = page.getByRole('list', { name: 'Sarab Systems' }).getByRole('listitem').filter({ hasText: 'Dana Yassin' });
+    await expect(failed).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Invited, not here yet' })).toBeVisible();
+    await expect(row).toBeVisible();
+    await expect(page.getByText('Can’t sign in yet')).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('button', { name: /^Invite (?!someone)/ })).toHaveCount(0);
+    invitations.serve();
+    await again();
+    await expect(row).toContainText('Link ready, not sent');
+    await expect(page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Khalid Mansour' })).toContainText('Can’t sign in yet');
+    await expect(failed).toHaveCount(0);
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await trpc(page.request, 'invitations.revoke', { id }, 'mutation');
+  }
+});
+
+test('who can answer for a lesson is on its way or didn’t load, and never an empty choice', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/today');
+  const people = await answerTo(page, 'projects.people');
+  people.hold();
+  await page.goto('/plan/decisions?view=lessons');
+  await page.getByRole('button', { name: 'Write a lesson' }).click();
+  const panel = page.getByRole('dialog', { name: 'Write a lesson' });
+  await panel.getByRole('button', { name: 'What it cost, and more' }).click();
+  const faces = panel.getByRole('group', { name: 'Who answers for it' });
+  await expect(panel.getByRole('img', { name: 'Loading' })).toBeVisible();
+  await expect(faces).toHaveCount(0);
+  people.fail();
+  const failed = panel.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  await expect(failed).toBeVisible({ timeout: 20_000 });
+  await expect(faces).toHaveCount(0);
+  people.serve();
+  await failed.getByRole('button', { name: 'Try again' }).click();
+  await expect(faces.getByRole('button', { name: 'Layla Haddad' })).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('a client representative sees a party’s people on Team but no party page, and is told so at its address', async ({ page }) => {
