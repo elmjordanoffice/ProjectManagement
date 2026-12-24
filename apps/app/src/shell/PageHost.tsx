@@ -130,10 +130,18 @@ export function PageHost({ scroller, beside, children }: {
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>
           {/* Over a page of the new look, which scrolls itself, the archive's line stands still, so both start under the bar. */}
-          <UnderTheBar held={!!told && archived} add={buttons.length ? ACTIONS : 0}>
-            <View style={told ? { paddingStart: columns.start, paddingEnd: columns.end } : null}>
-              <ArchivedBanner />
-            </View>
+          <UnderTheBar
+            held={!!told && archived}
+            still={
+              told && archived ? (
+                <View style={{ paddingStart: columns.start, paddingEnd: columns.end }}>
+                  <ArchivedBanner />
+                </View>
+              ) : null
+            }
+            add={buttons.length ? ACTIONS : 0}
+          >
+            {told ? null : <ArchivedBanner />}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>
