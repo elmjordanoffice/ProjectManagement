@@ -135,9 +135,9 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await page.getByRole('button', { name: 'From today', exact: true }).click();
   await main(page).getByText('Try something else', { exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
-  // Nothing is kept yet, so it asks what might change, from this plan's own work.
+  // Nothing is kept yet, so it asks what might change, from this plan's own work, each question with what that would do.
   await expect(page.getByRole('heading', { name: 'Nothing kept yet' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /hosting company.* arrives two weeks late\?$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /hosting company.* arrives two weeks late\? .*Go-live doesn’t move\.$/ })).toBeVisible();
   await expectAccessible(page);
 
   await tryOne(page, 'A dependency arrives on a date');

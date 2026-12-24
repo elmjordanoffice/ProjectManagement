@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -118,12 +118,12 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   test.setTimeout(300_000);
   for (const row of F13) {
     const page = await open(browser, row.who, '/plan');
-    await expect(heading(page, 'Plan'), row.who).toBeVisible();
-    // Plan's home lists Backlog beside the Schedule, and the sidebar lists the same under Plan, once the project's details have come.
-    const planList = page.getByRole('main').getByRole('list', { name: 'Pages in Plan' });
+    await expectPage(page, 'Plan', row.who);
+    // Plan's own page lists Backlog beside the Schedule, and the sidebar lists the same under Plan, once the project's details have come.
+    const planList = plansPages(page);
     await expect(planList.getByRole('link', { name: 'Team and roles', exact: true }), row.who).toBeVisible();
     await expect(planList.getByRole('link', { name: 'Backlog', exact: true }), row.who).toHaveCount(row.plan.length);
-    const planHome = await namesIn(planList, 'link');
+    const planHome = await plansPageNames(page);
     expect(agileIn(planHome), `${row.who}: Plan's home`).toEqual(row.plan);
     if (row.plan.length && planHome.includes('Schedule')) expect(planHome.indexOf('Backlog'), row.who).toBe(planHome.indexOf('Schedule') + 1);
     expect(agileIn(await namesIn(mainNav(page), 'link')), `${row.who}: sidebar under Plan`).toEqual(row.plan);
@@ -167,15 +167,15 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   const tablet = await open(browser, 'reem', '/plan/backlog', { tablet: true });
   await expect(heading(tablet, 'Backlog')).toBeVisible();
   await mainNav(tablet).getByRole('link', { name: 'Plan', exact: true }).click();
-  await expect(tablet.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
-  expect(agileIn(await namesIn(tablet.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
+  await expect(plansPages(tablet).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
+  expect(agileIn(await plansPageNames(tablet))).toEqual(['Backlog']);
   await expect(mainNav(tablet).getByRole('link', { name: 'Sprint', exact: true })).toHaveCount(0);
   await tablet.context().close();
   const phone = await open(browser, 'omar', '/sponsor', { phone: true });
   await mainNav(phone).getByRole('link', { name: 'Plan', exact: true }).click();
   // Read once the project's details have come, as above.
-  await expect(phone.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
-  expect(agileIn(await namesIn(phone.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
+  await expect(plansPages(phone).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
+  expect(agileIn(await plansPageNames(phone))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
   await phone.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }).click();
   await expect(phone.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);

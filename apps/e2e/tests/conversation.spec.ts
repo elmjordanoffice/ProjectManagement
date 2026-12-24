@@ -178,10 +178,12 @@ test('CV3: on a phone, Layla turns the promise into a commitment, with the day a
   await panel.getByRole('button', { name: /^Add to the plan, due Thursday 11 March/ }).click();
   await expect(panel).toHaveCount(0);
   await expect(promise).toContainText('A commitment, due 11 March');
-  // Its commitment is among the project's, owed by Yousef.
+  // Its commitment is among the project's, whatever its state, and owed by Yousef.
   await layla.goto('/run/commitments?view=list');
-  await layla.getByRole('main').getByRole('button', { name: 'Clear filters' }).click();
-  await expect(layla.getByRole('main')).toContainText('Send the interface list');
+  const owed = layla.getByRole('main').getByRole('listitem').filter({ hasText: 'Send the interface list' });
+  await expect(owed).toContainText(/Due 11\sMar\b/);
+  await owed.getByRole('button').first().click();
+  await expect(layla.getByRole('dialog', { name: 'Send the interface list' })).toContainText('Yousef Karim');
   await layla.context().close();
 });
 

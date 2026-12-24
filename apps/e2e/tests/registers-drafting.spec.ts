@@ -71,18 +71,18 @@ async function prepareOnOpening(page: Page, path: string): Promise<{ drafted: nu
   return (Array.isArray(body) ? body : [body])[procedures.indexOf('drafting.prepare')]!.result.data.json as { drafted: number; asked: boolean };
 }
 
-/** The gap checks on Plan's home, with every group shown: the home lists the first three and says how many more there are. */
+/** The gap checks, every group of them, opened from their count on Plan's own page. */
 async function gapChecks(page: Page): Promise<Locator> {
   await page.goto('/plan');
-  const things = page.getByTestId('plan-things');
-  // The list is named by what it holds, the kinds of gap and the records they are in.
-  await expect(things.getByRole('list', { name: /^\d+ kinds? of gap in \d+ records?$/ })).toBeVisible();
-  const more = things.getByRole('button', { name: /^Show \d+ more$/ });
-  if ((await more.count()) > 0) await more.click();
+  await page.getByRole('main').getByRole('button', { name: /^\d+ gaps?$/ }).click();
+  const things = page.getByRole('dialog', { name: 'Gaps to look at' });
+  // It says what it holds, the kinds of gap and the records they are in.
+  await expect(things.getByText(/^\d+ kinds? of gap in \d+ records?$/)).toBeVisible();
+  await expect(things.getByRole('list', { name: 'Gaps to look at' })).toBeVisible();
   return things;
 }
 
-/** Opens the dismissed checks, which wait behind their count on Plan's home. */
+/** Opens the dismissed checks, which wait behind their count under the others. */
 async function openDismissed(things: Locator) {
   const toggle = things.getByRole('button', { name: /^Dismissed · \d+$/ });
   await expect(toggle).toBeVisible();
@@ -93,18 +93,19 @@ async function openDismissed(things: Locator) {
 /** Dismisses the checks of a group with one reason, leaving out the lines named in `keep`. */
 async function dismiss(page: Page, things: Locator, line: string, reason: string, keep: RegExp[] = []) {
   await things.getByRole('button', { name: new RegExp(`^Dismiss( all)?: ${line.replace(/[.]/g, '\\.')}$`) }).click();
-  const sheet = page.getByRole('dialog', { name: /^Dismiss (this check|these checks)$/ });
-  await expect(sheet).toBeVisible();
-  for (const k of keep) await sheet.getByRole('checkbox', { name: k }).click();
-  // A reason is asked for: without one nothing is dismissed.
-  await sheet.getByRole('button', { name: /^Dismiss( all)?$/ }).click();
-  await expect(sheet.getByText('Write the reason, in up to 500 characters.')).toBeVisible();
-  await sheet.getByLabel('Why it needs no fix').fill(reason);
-  await sheet.getByRole('button', { name: /^Dismiss( all)?$/ }).click();
-  await expect(sheet).toBeHidden();
+  // The reason is asked for in the row itself.
+  const why = things.getByRole('textbox', { name: 'Why it needs no fix' });
+  await expect(why).toBeVisible();
+  for (const k of keep) await things.getByRole('checkbox', { name: k }).click();
+  // Without one nothing is dismissed.
+  await things.getByRole('button', { name: /^Dismiss( all)?$/ }).click();
+  await expect(things.getByText('Write the reason, in up to 500 characters.')).toBeVisible();
+  await why.fill(reason);
+  await things.getByRole('button', { name: /^Dismiss( all)?$/ }).click();
+  await expect(why).toBeHidden();
 }
 
-test('R2: gap checks run on confirmed entries only, group on Plan’s home, and keep a dismissal’s reason, shown again when the check comes back', async ({ page }) => {
+test('R2: gap checks run on confirmed entries only, group on Plan’s own page, and keep a dismissal’s reason, shown again when the check comes back', async ({ page }) => {
   test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
@@ -122,7 +123,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   things = await gapChecks(page);
   const two = '2 assumptions are past their verify-by date or have none, 1 of them past it.';
   const held = `The work that rests on this assumption is done. Did it hold? “${SPONSOR}”`;
-  await expect(things.getByText(past)).toHaveText(two);
+  await expect(things.getByText(past)).toHaveText(drawn(two));
   await expect(things.getByText(held)).toBeVisible();
   await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toBeVisible();
@@ -131,7 +132,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   const sponsor = (await entries(page.request, 'assumptions')).find((e) => e.title === SPONSOR)!;
   await trpc(page.request, 'registers.setStatus', { entryId: sponsor.id, version: sponsor.version, status: 'confirmed', reviewed: false, reviewOn: null, note: null }, 'mutation');
   things = await gapChecks(page);
-  await expect(things.getByText(two)).toBeVisible();
+  await expect(things.getByText(drawn(two))).toBeVisible();
   await expect(things.getByText(held)).toHaveCount(0);
 
   // The Annex A check is dismissed with a reason, which shows under Dismissed; the other stays open.
@@ -147,7 +148,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   const annexEntry = (await entries(page.request, 'assumptions')).find((e) => e.title === ANNEX)!;
   await correct(page.request, annexEntry, { confirmBy: '2027-03-05' });
   things = await gapChecks(page);
-  await expect(things.getByText('2 assumptions are past their verify-by date.')).toBeVisible();
+  await expect(things.getByText(drawn('2 assumptions are past their verify-by date.'))).toBeVisible();
   await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
   await expect(things.getByText(new RegExp(`^Dismissed before, by Layla Haddad on .+: ${ANNEX_REASON.replace('.', '\\.')}$`))).toBeVisible();
   // It has left Dismissed, which now holds nothing.
@@ -199,14 +200,18 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   type State = { visible: boolean; proposals: number; deputy: { running: boolean } };
   await expect.poll(async () => (await trpc<State>(page.request, 'drafting.state', { projectId: DEMO.project }, 'query')).proposals, { timeout: 60_000, intervals: [500] }).toBe(2);
 
-  // Today's "drafts to confirm" counts the two changes with the drafts, and opens Plan's home at its
-  // drafts, where each register's drafts open it and the proposed changes are listed themselves.
+  // Today's "drafts to confirm" counts the two changes with the drafts, and opens Plan's own page with its
+  // drafts over it, where each register's drafts open it and the proposed changes are listed themselves.
   await page.goto('/today');
   await spareOnToday(page, /^\d+ drafts to confirm$/).click();
   await expect(page).toHaveURL(/\/plan\?focus=drafts-to-confirm$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Drafts to confirm' })).toBeInViewport();
   await expect(page.getByRole('list', { name: 'Changes proposed' }).getByRole('button')).toHaveCount(2);
   await expectAccessible(page);
+  // Closed, they leave Plan's page under them, at its own address.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Drafts to confirm' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/plan$/);
   // Deputy's panel holds each draft of an entry in its own words, and the proposed changes after them.
   await page.getByRole('button', { name: /^Deputy/ }).click();
   const deputy = page.getByRole('complementary', { name: 'Deputy' });

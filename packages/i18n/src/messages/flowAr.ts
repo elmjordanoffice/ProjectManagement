@@ -95,7 +95,6 @@ export const flowAr: typeof flowEn = {
 
   standup: {
     asked: 'تُطرح الوقفة اليومية على كل من لديه بند قيد التنفيذ.',
-    nobody: 'لا أحد لديه بند قيد التنفيذ، فلا وقفة يومية اليوم.',
   },
 
   retrospective: {

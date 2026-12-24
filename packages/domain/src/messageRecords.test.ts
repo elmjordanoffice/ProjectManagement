@@ -19,12 +19,9 @@ describe('who turns a message into a record', () => {
       }
   });
 
-  it('a client request is offered for the words of a client’s or a vendor’s person alone', () => {
-    expect(kindsOffered('internal')).toEqual(['commitment', 'task', 'decision', 'risk', 'issue', 'lesson']);
-    expect(kindsOffered(null)).not.toContain('request');
-    expect(kindsOffered('sponsor')).not.toContain('request');
+  it('a client request is offered for the words of a client’s person alone: a vendor’s would stand in the change log as the client’s', () => {
     expect(kindsOffered('client')).toEqual([...RECORD_KINDS]);
-    expect(kindsOffered('vendor')).toContain('request');
+    for (const side of ['internal', 'sponsor', 'vendor', 'partner', null] as const) expect([side, kindsOffered(side)]).toEqual([side, ['commitment', 'task', 'decision', 'risk', 'issue', 'lesson']]);
   });
 });
 

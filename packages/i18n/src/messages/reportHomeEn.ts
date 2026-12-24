@@ -26,6 +26,8 @@ export const reportHomeEn = {
     /** Where the sponsor isn't known by name. */
     alone: plural({ one: '1 decision waits for the sponsor', other: '{count} decisions wait for the sponsor' }),
     open: 'Open the decisions',
+    /** Its name while it isn't known how many there are. */
+    name: 'Decisions that wait for the sponsor',
   },
   open: { reports: 'Open the reports', health: 'Open Project health', stages: 'Open Stages' },
   /** What each stone in the list of areas means, in the words that Project health counts them by. */

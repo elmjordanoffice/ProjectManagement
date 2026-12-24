@@ -4,6 +4,7 @@
  *   node sheet/words.ts                 every drawing of dates, people and work, and every part of a tile
  *   node sheet/words.ts slip/line       the stories named, or every story of a track with `slip/`
  *   node sheet/words.ts --large         every page there is, or the stories named, at twice the text alone
+ *   node sheet/words.ts --part=1/4      one part of what it would read, for machines that share it
  *
  * No word may lie on another, and none may be cut by the box it stands in. And a window that was pulled wide and narrow in quick steps must show what one opened at that
  * width shows: a drawing measures its own words, and one measured on the way must not stay. The run fails where either is not so.
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
+import { shareOf } from './part.ts';
 import { atRest, openStory, steady, storyNames } from './picture.ts';
 
 const TRACKS = ['slip/', 'chain/', 'look-parts/'];
@@ -169,7 +171,7 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
 
 async function main() {
   const large = process.argv.includes('--large');
-  const named = process.argv.slice(2).filter((one) => one !== '--large');
+  const { named, mine } = shareOf(process.argv.slice(2));
   const asked = named.length ? named : large ? [''] : TRACKS;
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
@@ -179,7 +181,7 @@ async function main() {
     const known = await storyNames(browser, sheet);
     const stories = known.filter((name) => asked.some((one) => (one === '' || one.endsWith('/') ? name.startsWith(one) : name === one)));
     if (stories.length === 0) throw new Error(`No story called ${asked.join(', ')}. There are: ${known.join(', ')}`);
-    const jobs = stories.flatMap((story) => jobsFor(browser, sheet, story, large));
+    const jobs = stories.filter((_, at) => mine(at)).flatMap((story) => jobsFor(browser, sheet, story, large));
     count = jobs.length;
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {

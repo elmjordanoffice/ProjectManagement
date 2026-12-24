@@ -215,7 +215,7 @@ test.describe('F14 and F15', () => {
 
     // The preview of section 16.3, before anything is written.
     await expect(sheet.getByText('Found in wadi-ghaim-jira.csv')).toBeVisible();
-    await expect(sheet.getByTestId('jira-found')).toHaveText('24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks.');
+    await expect(sheet.getByTestId('jira-found')).toHaveText(drawn('24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks.'));
     await expect(sheet.getByTestId('jira-not-in-team')).toHaveText('Not on the team: Nadia Haroun. Their items come in unassigned.');
     await expect(sheet.getByTestId('jira-left-out')).toHaveText('12 comments, 3 attachments and 40 labels are not brought in.');
     await expect(sheet.getByText('WGA Sprint 7 and WGA Sprint 8', { exact: true })).toBeVisible();
@@ -294,7 +294,7 @@ test.describe('F14 and F15', () => {
     expect((await importedFrom(page)).items).toEqual([]);
     const sheet = await chooseFile(page, XML);
     await expect(sheet.getByText('Found in wadi-ghaim-jira.xml')).toBeVisible();
-    await expect(sheet.getByTestId('jira-found')).toHaveText('24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks.');
+    await expect(sheet.getByTestId('jira-found')).toHaveText(drawn('24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks.'));
     await expect(sheet.getByTestId('jira-left-out')).toHaveText(jiraLeftOutText('en', { comments: 12, attachments: 3, labels: 40, components: 0, priorities: 0, timeTracking: 0, watchers: 0 }));
     await matchAsF14(page, sheet);
     await sheet.getByRole('button', { name: 'Import 24 items' }).click();

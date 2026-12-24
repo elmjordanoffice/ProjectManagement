@@ -184,10 +184,15 @@ export function SlipWords({ piece, of: hand, onList }: { piece: SlipPiece; of: S
   }
 }
 
+/** The names on their flags, which stand over every line, the months under the drawing, and the words of the standing line, whose names have a column of their own beside it. */
+const CLEAR: ReadonlySet<SlipPiece['is']> = new Set(['flag', 'month', 'today', 'met', 'missed', 'row', 'more']);
+
 /** A layout's label with its words. */
 export const labelled = (hand: SlipHand, { piece, ...label }: SlipLabel, onList?: () => void): Label => ({
   ...label,
   // Go-live's own days and Today are in the sentence a screen reader hears for the drawing, and a count is in its date's.
   silent: label.silent ?? (piece.is === 'end' || piece.is === 'brief' || piece.is === 'today' || (piece.is === 'landed' && piece.part === 'late')),
+  // Nothing is drawn under these, and on a tile with a light of its own a patch of ground would show.
+  bare: CLEAR.has(piece.is),
   words: <SlipWords piece={piece} of={hand} onList={onList} />,
 });

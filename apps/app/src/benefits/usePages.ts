@@ -35,7 +35,7 @@ function useAnswerers() {
       ) ?? null,
     [people.data, m, me.user?.email],
   );
-  return { everyone, answerers: useMemo(() => everyone?.filter(({ offered }) => offered) ?? [], [everyone]) };
+  return { people, everyone, answerers: useMemo(() => everyone?.filter(({ offered }) => offered) ?? [], [everyone]) };
 }
 
 /** What each benefit rests on and where its words come from, beside what its values show. */
@@ -50,7 +50,7 @@ function useRows() {
       refs: refs.get(benefit.id) ?? [],
     });
   }, [links.data, clauses.data, entries.data]);
-  return { rowOf, links, entries };
+  return { rowOf, links, clauses, entries };
 }
 
 function useImports(enabled: boolean) {
@@ -61,11 +61,11 @@ function useImports(enabled: boolean) {
 
 export function useBenefitsSeen(manages: boolean): { seen: BenefitsSeen | null; failed: unknown; retry: () => void } {
   const [list, gaps, imports] = [useBenefits(), useGaps(), useImports(manages)];
-  const { rowOf, links, entries } = useRows();
-  const { answerers } = useAnswerers();
+  const { rowOf, links, clauses, entries } = useRows();
+  const { people, everyone, answerers } = useAnswerers();
   const seen = useMemo(
     () =>
-      list.data?.today && links.data && entries.data && (!manages || (gaps.data && imports.data))
+      list.data?.today && links.data && entries.data && (!manages || (gaps.data && imports.data && clauses.data && everyone))
         ? {
             today: list.data.today,
             manages: list.data.manages,
@@ -77,9 +77,9 @@ export function useBenefitsSeen(manages: boolean): { seen: BenefitsSeen | null; 
             lastImport: imports.data?.find(({ undone }) => !undone) ?? null,
           }
         : null,
-    [manages, list.data, links.data, entries.data, gaps.data, imports.data, rowOf, answerers],
+    [manages, list.data, links.data, entries.data, gaps.data, imports.data, clauses.data, everyone, rowOf, answerers],
   );
-  return { seen, ...waiting([list, links, entries, ...(manages ? [gaps, imports] : [])], !!seen) };
+  return { seen, ...waiting([list, links, entries, ...(manages ? [gaps, imports, clauses, people] : [])], !!seen) };
 }
 
 /** Everything that reads a benefit: its values, and its place in the registers. */
@@ -155,10 +155,10 @@ export function useBenefitsActs(): BenefitsActs {
 export function useBenefitSeen(id: string | null, manages: boolean): { seen: BenefitSeen | null; failed: unknown; retry: () => void } {
   const [page, record, gaps] = [useBenefit(id), useEntry(id), useGaps()];
   const { rowOf, links } = useRows();
-  const { everyone, answerers } = useAnswerers();
+  const { people, everyone, answerers } = useAnswerers();
   const data = page.data;
   const seen = useMemo(() => {
-    if (!data || !links.data || (!record.data && !record.isError) || (manages && !gaps.data) || !everyone) return null;
+    if (!data || !links.data || (!record.data && !record.isFetched) || (manages && !gaps.data) || !everyone) return null;
     const benefit = rowOf(data.benefit);
     const { owner } = benefit;
     return {
@@ -171,8 +171,8 @@ export function useBenefitSeen(id: string | null, manages: boolean): { seen: Ben
       gap: gaps.data?.open.find(isAbout(benefit.id)) ?? null,
       excused: gaps.data?.dismissed.find(isAbout(benefit.id)) ?? null,
     };
-  }, [data, links.data, record.data, record.isError, gaps.data, everyone, answerers, manages, rowOf]);
-  return { seen, ...waiting([page, links, ...(manages ? [gaps] : [])], !!seen) };
+  }, [data, links.data, record.data, record.isFetched, gaps.data, everyone, answerers, manages, rowOf]);
+  return { seen, ...waiting([page, links, people, ...(manages ? [gaps] : [])], !!seen) };
 }
 
 export function useBenefitActs(): BenefitActs {

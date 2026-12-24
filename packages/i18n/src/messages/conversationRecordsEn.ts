@@ -186,7 +186,7 @@ export const conversationRecordsEn = {
   refusals: {
     dueNeeded: 'A commitment in the plan needs the day it is due.',
     reasonNeeded: 'A decided decision needs what was chosen and why.',
-    notFromClient: 'A client request comes from the words of someone on the client’s or a vendor’s side.',
+    notFromClient: 'A client request comes from the words of someone on the client’s side.',
     alreadyProposed: 'Someone has proposed this message already. It waits for a manager.',
     alreadyRecorded: 'This message became such a record already. A second one would count the same thing twice.',
     cardWaits: 'This message is waiting to be recorded already. Open it again to see what waits.',
