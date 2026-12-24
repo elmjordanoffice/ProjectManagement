@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
-import { formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, type Locale } from '@almodeer/i18n';
+import { daysLate, formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, slipLateness, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
@@ -181,10 +181,9 @@ function stepsOf(locale: Locale, page: ManagedReport): PaperStep[] {
 
 /** How far it has come, in a word: what a phone says under its name. */
 function stateOf(locale: Locale, page: ManagedReport): string {
-  const w = reportPaperWords(locale);
   const { statuses } = useLook().m.reports.page;
-  const late = page.late && page.occursOn ? dayNumber(page.today) - dayNumber(page.occursOn) : 0;
-  return late > 0 ? `${statuses[page.status]}${locale === 'ar' ? '، ' : ', '}${pluralise(locale, w.states.late, late)}` : statuses[page.status];
+  const late = page.late && page.occursOn ? daysLate(page.occursOn, page.today) : 0;
+  return late > 0 ? `${statuses[page.status]}${locale === 'ar' ? '، ' : ', '}${slipLateness(locale, late)}` : statuses[page.status];
 }
 
 type Open = { is: 'words' | 'add' | 'download' | 'links' | 'talk' | 'cancel' } | { is: 'figure'; key: string } | { is: 'figures'; part: string };

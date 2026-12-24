@@ -93,7 +93,6 @@ export const contractPageAr: typeof contractPageEn = {
   dates: {
     title: 'المواعيد وما يُستحق عندها من الأتعاب',
     alone: 'المواعيد في العقد',
-    late: plural({ one: 'فات موعده بيوم واحد', two: 'فات موعده بيومين', few: 'فات موعده بـ{count} أيام', many: 'فات موعده بـ{count} يومًا', other: 'فات موعده بـ{count} يوم' }),
     done: 'أُنجز',
     delivered: 'سُلِّم',
     notRequested: 'لم تُطلب دفعته بعد',

@@ -3,7 +3,6 @@ import type { reportPaperEn } from './reportPaperEn';
 /** A report as a paper, in Arabic: the same shape as `reportPaperEn.ts`. */
 export const reportPaperAr: typeof reportPaperEn = {
   steps: { label: 'مراحل التقرير', prepared: 'الإعداد', approve: 'الاعتماد', approved: 'الاعتماد', give: { client: 'التسليم إلى العميل', sponsor: 'التسليم إلى الراعي', team: 'التسليم إلى الفريق' }, sent: 'الإرسال' },
-  states: { late: { zero: 'غير متأخر', one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' } },
   sheet: {
     for: { party: 'إلى {name}', sponsor: 'إلى الراعي', team: 'إلى فريق المشروع' },
     nothing: 'لا جديد في هذه الفترة: {parts}.',
