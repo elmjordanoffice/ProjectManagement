@@ -138,9 +138,10 @@ function Kept({ label, words, place }: { label: string; words: string; place: st
   );
 }
 
-function Asking({ label, help, onSave, saving = false, place }: Omit<ReasonProps, 'kept'> & { place: string }) {
+function Asking({ label, help, typed, onSave, saving = false, place }: Omit<ReasonProps, 'kept'> & { place: string }) {
   const { locale, scale, layout, letters } = useLook();
-  const [words, setWords] = useState('');
+  const [own, setOwn] = useState('');
+  const { written: words, write: setWords } = typed ?? { written: own, write: setOwn };
   // The keyboard may be in the field or on the button when the words are kept: either way it goes to them.
   const whole = usePlace<ComponentRef<typeof View>>(place, { leaves: true });
   const save = () => {

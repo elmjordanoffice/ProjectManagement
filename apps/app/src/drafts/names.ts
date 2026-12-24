@@ -42,6 +42,9 @@ export const DRAFTS = {
   stageCheck: inProject,
   /** Why a check of the archive stays open, and the words a project is archived or restored with. */
   archiveReason: inProject,
+  /** The answer to a way to fail, by the way or the sign it is given to. */
+  wayAnswer: inProject,
+  entryNote: inProject,
   question: inProject,
   decisionReason: inProject,
   decisionOption: inProject,
