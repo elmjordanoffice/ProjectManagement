@@ -64,9 +64,11 @@ export function useDraft<T>(kind: DraftKind, record: string | null, none: T, way
 
   const put = (next: T) => writeDraft(name, next, holds(next));
   const change = (to: (now: T) => T) => {
-    put(to(standing()));
-    // Once something else is written, what was cleared isn't offered over it.
-    setState((now) => (now.name === name && now.cleared ? { ...now, cleared: null } : now));
+    const next = to(standing());
+    put(next);
+    // Once something else is written, what was cleared isn't offered over it; and what is typed after nothing was left isn't from before.
+    const ends = !holds(next);
+    setState((now) => (now.name === name && (now.cleared || (now.came && ends)) ? { ...now, came: now.came && !ends, cleared: null } : now));
   };
   const back = (): Back | null => {
     const { cleared } = here;
