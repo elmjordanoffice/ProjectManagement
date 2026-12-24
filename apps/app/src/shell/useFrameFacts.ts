@@ -12,6 +12,7 @@ import { useBenefitsDue } from '../benefits/data';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useTRPC } from '../lib/trpc';
 import { useMatters } from '../matters/data';
+import { useCreateAccess } from '../newProject/data';
 import { ORGANISATION_HOME, ORG_PAGE_HREF, organisationPages } from '../organisation/pages';
 import { useFinish } from '../plan/finish';
 import { useProject } from '../screens/hooks';
@@ -99,6 +100,8 @@ function useGoLive(): ReturnType<typeof goLiveOf> {
 }
 
 export function useFrameFacts(waiting: number): FrameFacts {
+  // What the project's menu offers is known before it opens, so no row comes into it under a finger or an arrow key.
+  useCreateAccess();
   const { m } = useTheme();
   // A link that is pressed is the current one at once, also while its page is on its way.
   const heading = useHeading();
