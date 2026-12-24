@@ -16,7 +16,7 @@ import { personWord, statusWord } from '../words';
 import { Failed, Part, Written } from './Part';
 import type { EntryChanges, LogPage } from './useLog';
 import { useKept } from './useKept';
-import { ANSWERS, DATE_FIELD, lacksWho, ownDate, questionName, questionsOf, reviewAfter, sourcesOf, tasksOf, tiedEntries, told, type AnswerSaid, type EntryDate } from './view';
+import { ANSWERS, cameOf, DATE_FIELD, lacksWho, ownDate, questionName, questionsOf, reviewAfter, sourcesOf, tasksOf, tiedEntries, told, type AnswerSaid, type EntryDate } from './view';
 import { personOf } from './who';
 
 interface Of {
@@ -284,19 +284,17 @@ export function Tied({ page, e, w, onOpen, onTask }: Of & { onOpen: (id: string)
   return (
     <Part title={w.tied.title}>
       <Rows>
-        {others.map((x) => (
-          <Row
-            key={x.id}
-            name={x.title}
-            plain
-            note={w.tiedAs(kinds[x.kind], { lacks: lacksWho(x), owner: x.open ? ((x.kind === 'assumption' ? x.verifier : null) ?? x.owner)?.name ?? null : null, status: statusWord({ m, locale }, x.kind, x.status) })}
-            open={{ onPress: () => onOpen(x.id) }}
-            caret
-          />
-        ))}
+        {others.map((x) => {
+          const came = cameOf(e, x, log.links);
+          const as = w.tiedAs(kinds[x.kind], { lacks: lacksWho(x), owner: x.open ? ((x.kind === 'assumption' ? x.verifier : null) ?? x.owner)?.name ?? null : null, status: statusWord({ m, locale }, x.kind, x.status) });
+          return <Row key={x.id} name={x.title} plain note={came ? <Facts of={[w.tied[came], as]} /> : as} open={{ onPress: () => onOpen(x.id) }} caret />;
+        })}
         {tasks.map((t) => {
           const at = page.plan?.tasks.find((x) => x.id === t.id);
-          return <Row key={t.id} name={at?.name ?? t.name} plain note={at?.delivered ? deliveredText(locale, at.delivered, { length: 'medium' }) : w.taskDue(at?.due ?? null, at?.deadlines[1]?.date ?? null)} {...(onTask && at ? { open: { onPress: () => onTask(t.id) }, caret: true } : null)} />;
+          // What it does to the work, while it stands open: said here from the work's own side.
+          const touches = e.open ? w.tied.task[e.kind as RaidKind] : null;
+          const stands = at?.delivered ? deliveredText(locale, at.delivered, { length: 'medium' }) : w.taskDue(at?.due ?? null, at?.deadlines[1]?.date ?? null);
+          return <Row key={t.id} name={at?.name ?? t.name} plain note={<Facts of={[touches, stands]} />} {...(onTask && at ? { open: { onPress: () => onTask(t.id) }, caret: true } : null)} />;
         })}
         {questions.map((q) => (
           <Row key={q.key} name={questionName(q)} plain note={w.questionFor(page.asked?.for?.person?.name ?? null)} open={{ href: PAGE_HREF.contract }} caret />
