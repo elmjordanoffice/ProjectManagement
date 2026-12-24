@@ -225,5 +225,6 @@ describe('a card of Deputy’s, whatever a model answers', () => {
     for (const what of ['worded', 'day', 'reason', 'part', 'both', 'across', 'twice', 'second', 'named', 'unnamed', 'trailing', 'long']) expect([what, cards[what] ?? 0]).toEqual([what, expect.toSatisfy((n: number) => n > 20)]);
     // And nothing that quotes no words of a message there is a card.
     expect(['shortened', 'empty', 'nowhere', 'another'].map((what) => cards[what] ?? 0)).toEqual([0, 0, 0, 0]);
-  });
+    // Six thousand rounds: longer than a unit test's default on a busy machine.
+  }, 60_000);
 });

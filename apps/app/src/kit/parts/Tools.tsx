@@ -5,6 +5,7 @@ import { CaretDownIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
 import { domProps } from '../../ui/web';
 import { edge } from '../edge';
+import { Grown } from '../frame/Grown';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
@@ -99,12 +100,15 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
   );
 }
 
-/** One bar in one place, over the end of the tool it is about. */
-export function FootBar({ children, acts, tight = false }: FootBarProps) {
+/** One bar in one place, over the end of the tool it is about. It comes up into its place and leaves it as a message does. */
+export function FootBar({ children, acts, tight = false, place = 'foot' }: FootBarProps) {
   const { c, float, layout } = useLook();
   const phone = layout === 'phone';
   return (
-    <View
+    <Grown
+      how="message"
+      solid
+      place={place}
       style={{
         minHeight: 64,
         flexDirection: 'row',
@@ -122,6 +126,6 @@ export function FootBar({ children, acts, tight = false }: FootBarProps) {
     >
       {children}
       {acts ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 0 }}>{acts}</View> : null}
-    </View>
+    </Grown>
   );
 }

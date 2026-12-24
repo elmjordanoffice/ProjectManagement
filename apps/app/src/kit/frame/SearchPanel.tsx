@@ -18,6 +18,7 @@ import type { Found, SearchPanelProps } from './contract';
 import { Glass } from './Glass';
 import { Grown } from './Grown';
 import { Marked, MarkedNote } from './Marked';
+import { useWindowGoes } from './useWindowGoes';
 
 const WIDTH = 680;
 const TOP = 72;
@@ -36,17 +37,20 @@ export function SearchPanel(props: SearchPanelProps) {
   const { c, layout, dir, m, window } = useLook();
   const insets = useSafeAreaInsets();
   const phone = layout === 'phone';
+  const dims = { colour: c.scrim, onPress: onClose };
+  const goes = useWindowGoes();
   useWayBack(phone, onClose);
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
+    <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
       <View style={{ flex: 1, direction: dir, alignItems: 'center' }}>
-        <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: c.scrim }} />
         {phone ? (
-          <Glass kind="panel" radius={0} stands="whole" style={{ position: 'absolute', inset: 0 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-            <Inside {...props} />
-          </Glass>
+          <Grown how="menu" place="search" corner={dir === 'rtl' ? '25% 5%' : '75% 5%'} dims={dims} style={{ position: 'absolute', inset: 0 }}>
+            <Glass kind="panel" radius={0} stands="whole" style={{ flex: 1 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+              <Inside {...props} />
+            </Glass>
+          </Grown>
         ) : (
-          <Grown how="menu" from="center top" style={{ marginTop: TOP, width: WIDTH, maxWidth: window.width - 48 }}>
+          <Grown how="menu" place="search" corner="center top" dims={dims} style={{ marginTop: TOP, width: WIDTH, maxWidth: window.width - 48 }}>
             <Glass kind="panel" radius={corners.card} style={{ maxHeight: window.height - TOP - 16 }}>
               <Inside {...props} />
             </Glass>
