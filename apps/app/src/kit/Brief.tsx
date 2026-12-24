@@ -59,6 +59,8 @@ export interface BriefProps {
   beside?: string;
   /** One of the four spaces' own pages. On a phone the tab bar already says where the reader is, so the line is left out. */
   home?: boolean;
+  /** Nothing of the page is here: it is on its way, or it wasn't to be had. Until its large thing is there to be the page's heading, its name is, on a phone too. */
+  waiting?: boolean;
   /** The way back, before the name. */
   back?: ReactNode;
   /** The line's other end: the strip, or a page's small tools. */
@@ -78,7 +80,7 @@ export interface BriefProps {
  * A page that says one thing. Its line, its large thing and its bands stand where they stand on every other brief, so
  * moving between pages never makes the words jump. It fills the window under the bars and scrolls.
  */
-export function Brief({ name, beside, home = false, back, end, top, children, starts = 'paper', ends = 'paper', scrollRef }: BriefProps) {
+export function Brief({ name, beside, home = false, waiting = false, back, end, top, children, starts = 'paper', ends = 'paper', scrollRef }: BriefProps) {
   const look = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller(scrollRef);
@@ -94,11 +96,11 @@ export function Brief({ name, beside, home = false, back, end, top, children, st
           {phone ? <FrameTop /> : null}
           <Across onLayout={measure}>
             {!phone ? (
-              <Masthead name={name} beside={beside} back={back} end={end} />
-            ) : home && !end ? (
+              <Masthead name={name} beside={beside} heading={waiting} back={back} end={end} />
+            ) : home && !waiting && !end ? (
               <View style={{ height: 8 }} />
             ) : (
-              <PhoneLine name={home ? undefined : name} beside={beside} back={back} end={end} />
+              <PhoneLine name={home && !waiting ? undefined : name} beside={beside} heading={waiting} back={back} end={end} />
             )}
             {top}
           </Across>
@@ -110,21 +112,23 @@ export function Brief({ name, beside, home = false, back, end, top, children, st
   );
 }
 
-type LineProps = Pick<BriefProps, 'beside' | 'back' | 'end'> & { name: string | undefined };
+type LineProps = Pick<BriefProps, 'beside' | 'back' | 'end'> & { name: string | undefined; heading: boolean };
 
 /** One height whatever stands in it, so the large thing starts at the same place on every page. */
-function Masthead({ name, beside, back, end }: LineProps) {
+function Masthead({ name, beside, heading, back, end }: LineProps) {
   return (
     <View style={{ minHeight: 76, paddingTop: 32, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       {back}
-      <Words weight="600">{name}</Words>
+      <Words weight="600" heading={heading ? 1 : undefined}>
+        {name}
+      </Words>
       {beside ? <Words tone="mute">{beside}</Words> : null}
       {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 }}>{end}</View> : null}
     </View>
   );
 }
 
-function PhoneLine({ name, beside, back, end }: LineProps) {
+function PhoneLine({ name, beside, heading, back, end }: LineProps) {
   const { scale } = useLook();
   return (
     // Large letters get a line for each end of it.
@@ -132,7 +136,7 @@ function PhoneLine({ name, beside, back, end }: LineProps) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
         {back}
         {name ? (
-          <Words as="note" weight="500">
+          <Words as="note" weight="500" heading={heading ? 1 : undefined}>
             {name}
           </Words>
         ) : null}

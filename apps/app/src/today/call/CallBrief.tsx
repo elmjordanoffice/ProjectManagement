@@ -53,7 +53,7 @@ function ForManagers({ project }: { project: ProjectSummary }) {
   useInFrame({ name, back: { words: back.words, href: back.href! }, shared: true });
   if (!call || !day.list) {
     const { isError, error, refetch } = day.call;
-    return <Brief name={name} back={<BackTo {...back} />} top={isError ? <NotLoaded error={error} onRetry={() => void refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 200 }, { kind: 'drawing', height: 140 }]} />} />;
+    return <Brief name={name} waiting back={<BackTo {...back} />} top={isError ? <NotLoaded error={error} onRetry={() => void refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 200 }, { kind: 'drawing', height: 140 }]} />} />;
   }
   return (
     <DayProvider day={day} asked={null} shared>

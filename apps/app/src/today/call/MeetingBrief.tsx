@@ -26,19 +26,19 @@ import { TopicBody, useMeeting } from './Topic';
  */
 export function MeetingBrief({ id }: { id: string }) {
   const { projectRole } = useSession();
-  const { m } = useLook();
+  const { locale } = useLook();
   usePlanLive();
   const manager = isManagerRole(projectRole);
   const brief = useMeeting(id, manager);
   const back = useToToday();
   if (!manager) return <NotYours />;
   if (brief.data) return <TheMeeting brief={brief.data} />;
-  return <NoMeeting name={m.nav.spaces.today} back={back} read={brief} />;
+  return <NoMeeting name={callDayWords(locale, '').meeting.name} back={back} read={brief} />;
 }
 
 function NoMeeting({ name, back, read }: { name: string; back: ReturnType<typeof useToToday>; read: ReturnType<typeof useMeeting> }) {
   useInFrame({ name, back: { words: back.words, href: back.href! } });
-  return <Brief name="" back={<BackTo {...back} />} top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'rows', count: 4 }]} />} />;
+  return <Brief name={name} waiting back={<BackTo {...back} />} top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'rows', count: 4 }]} />} />;
 }
 
 function TheMeeting({ brief }: { brief: Meeting }) {

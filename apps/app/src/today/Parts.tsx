@@ -22,7 +22,7 @@ interface Read {
 /** A Today whose matters aren't here: on their way, or not to be had. */
 export function NoDay({ name, read }: { name: string; read: Read }) {
   useInFrame({ name });
-  return <Brief name={name} home top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 320 }, { kind: 'button' }]} />} />;
+  return <Brief name={name} home waiting top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 320 }, { kind: 'button' }]} />} />;
 }
 
 /** A part of the page: its heading, what it rests on, and what can be done about it. */

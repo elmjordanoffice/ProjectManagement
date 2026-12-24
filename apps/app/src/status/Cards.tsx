@@ -32,6 +32,7 @@ import { VisualCard } from '../overview/TodayVisuals';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text } from '../ui';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
+import { domProps } from '../ui/web';
 import { BudgetBars, FinishForecast } from '../visuals';
 import type { BudgetSummary, ForecastView } from './data';
 
@@ -63,13 +64,13 @@ export function ForecastMethod({ forecast, reader, open: startOpen = false, stre
           {method ? (
             <>
               <Text variant="body">
-                <Text variant="body" weight="600">
+                <Text variant="body" weight="600" level={3}>
                   {method.earliest}
                 </Text>{' '}
                 {method.earliestBody}
               </Text>
               <Text variant="body">
-                <Text variant="body" weight="600">
+                <Text variant="body" weight="600" level={3}>
                   {method.likely}
                 </Text>{' '}
                 {method.likelyBody}
@@ -98,7 +99,7 @@ function MethodPara({ title, body, testID }: { title: string; body: string; test
   if (t.layout !== 'phone')
     return (
       <Text variant="body" testID={testID}>
-        <Text variant="body" weight="600">
+        <Text variant="body" weight="600" level={4}>
           {title}
         </Text>{' '}
         {body}
@@ -106,7 +107,7 @@ function MethodPara({ title, body, testID }: { title: string; body: string; test
     );
   return (
     <View style={{ gap: space[1] }} testID={testID}>
-      <View style={{ alignItems: 'flex-start' }}>
+      <View {...domProps({ role: 'heading', 'aria-level': 4 })} style={{ alignItems: 'flex-start' }}>
         <Button label={title.replace(/\.$/, '')} variant="quiet" size="small" icon={open ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={open} onPress={() => setOpen(!open)} />
       </View>
       {open ? <Text variant="body">{body}</Text> : null}
@@ -127,7 +128,9 @@ function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable
   const w = t.m.foresight.list;
   return (
     <View style={{ gap: space[2] }} testID="forecast-chances-method">
-      <Text variant="headline">{words.title}</Text>
+      <Text variant="headline" level={3}>
+        {words.title}
+      </Text>
       <MethodPara title={words.stretchesTitle} body={words.stretchesBody} />
       <MethodPara title={words.replayTitle} body={words.replayBody} />
       <Text variant="body">{words.limits}</Text>

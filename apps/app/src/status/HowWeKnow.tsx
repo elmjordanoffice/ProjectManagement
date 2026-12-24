@@ -25,10 +25,10 @@ import { Talk } from './Talk';
 import { buildingLines, whyLines } from './words';
 
 /** A title and what it says, the way the panel tells each thing. */
-function Told({ title, part = true, children }: { title: string; /** A part of the panel, rather than a line of a part. */ part?: boolean; children: ReactNode }) {
+function Told({ title, part = true, children }: { title: string; /** A part of the panel, rather than one of a part. */ part?: boolean; children: ReactNode }) {
   return (
     <View style={{ gap: 4 }}>
-      <Words weight="600" heading={part ? 3 : undefined}>
+      <Words weight="600" heading={part ? 3 : 4}>
         {title.replace(/[.:]$/, '')}
       </Words>
       {children}

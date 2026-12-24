@@ -31,7 +31,7 @@ function NotYet({ of }: { of: ReturnType<typeof useAllDay> }) {
   const name = m.todayAll.allProjects;
   useInFrame({ name });
   const rows = Array.from({ length: phone ? 4 : 6 }, () => ({ kind: 'drawing' as const, height: phone ? 84 : 56 }));
-  return <Brief name={name} home top={of.loading ? <Loading blocks={[{ kind: 'large' }, ...rows, { kind: 'drawing', height: 200 }]} /> : <NotLoaded error={of.error} onRetry={of.againAll} />} />;
+  return <Brief name={name} home waiting top={of.loading ? <Loading blocks={[{ kind: 'large' }, ...rows, { kind: 'drawing', height: 200 }]} /> : <NotLoaded error={of.error} onRetry={of.againAll} />} />;
 }
 
 function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string }) {

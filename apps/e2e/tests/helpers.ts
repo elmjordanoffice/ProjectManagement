@@ -98,6 +98,8 @@ export function heading(page: Page, name: string | RegExp) {
 export async function expectPage(page: Page, name: string, why?: string) {
   const headed = page.getByRole('heading', { level: 1 });
   await expect(headed.first(), why).toBeVisible();
+  // A page on its way has its name for a heading already; it is there once its first part is.
+  await expect(page.getByRole('main').getByTestId('loading').first(), why).toBeHidden();
   await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: name }).count()) > 0, why).toBe(true);
 }
 
