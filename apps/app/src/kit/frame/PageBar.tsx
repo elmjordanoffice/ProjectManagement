@@ -53,7 +53,7 @@ export function PageBar({ facts, page, opened, onOpen, height, onHeight }: PageB
       onHeight={onHeight}
       back={
         back ? (
-          <Target to={{ href: back.href }} aria-label={interpolate(m.nav.back, { page: back.words })} style={[square, { marginStart: -8 }]}>
+          <Target to={{ href: back.href, back: true }} aria-label={interpolate(m.nav.back, { page: back.words })} style={[square, { marginStart: -8 }]}>
             <Icon icon={CaretLeftIcon} weight="bold" directional color={c.ink} />
           </Target>
         ) : null

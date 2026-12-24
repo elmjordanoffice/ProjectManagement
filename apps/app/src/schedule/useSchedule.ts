@@ -17,6 +17,7 @@ import { laneSprints } from '../plan/sprintRows';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { NONE, useChoosing } from '../plan/useChoosing';
 import { usePlanFilter } from '../plan/usePlanFilter';
+import { useHere } from '../shell/usePlaces';
 import { useSession } from '../state/session';
 import { sprintLabel } from '../sprints/words';
 import { shortcutText } from '../ui/keys';
@@ -81,7 +82,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
   const [phoneView, setPhoneView] = useKept<PhoneView>('schedulePhone', ['date', 'phase'], 'date');
   const [zoom, setZoom] = useKept<Zoom>('scheduleZoom', ZOOMS, 'fit');
   const [layers, setLayers] = useState<Layers>({ path: false, links: false, names: true, baseline: false });
-  const [reading, setReadingTo] = useState<GanttReading>('plan');
+  const [reading, setReadingTo] = useHere<GanttReading>('reading', 'plan');
   const [filter, setFilterTo] = usePlanFilter();
   const [open, setOpen] = useState<Opened | null>(null);
   const [starting, setStarting] = useState<string | null>(null);
@@ -95,7 +96,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
   const all = useMemo(() => rowsOf(snapshot), [snapshot]);
   // A phase that is finished opens folded: nothing in it waits for anyone.
   const finished = useMemo<ReadonlySet<string>>(() => new Set([...all.values()].filter((row) => row.holds && row.phase!.done === row.phase!.all && row.task.parentId === null).map((row) => row.task.id)), [all]);
-  const [turned, setTurned] = useState<ReadonlySet<string>>(NONE);
+  const [turned, setTurned] = useHere<ReadonlySet<string>>('turned', NONE);
   const folded = useMemo<ReadonlySet<string>>(() => new Set([...all.keys()].filter((id) => finished.has(id) !== turned.has(id))), [all, finished, turned]);
   const every = useMemo<ScheduleRow[]>(() => snapshot.tasks.map((x) => ({ ...all.get(x.id)!, folded: filter === 'all' && folded.has(x.id) })), [snapshot.tasks, all, folded, filter]);
   const rows = useMemo<ScheduleRow[]>(() => {

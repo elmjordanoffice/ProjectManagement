@@ -25,6 +25,7 @@ import { Menu } from './Menu';
 import { Row, Rows } from './Rows';
 import { useTell } from './tell';
 import { usePull, type Pull } from './usePull';
+import { useWayBack } from './wayBack';
 
 const WIDTH = { desktop: 420, tablet: 460 } as const;
 /** Between the panel and the window's edges, off a phone. */
@@ -74,6 +75,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
   const last = foot && !held ? foot : null;
   const share = fills ? FILLED : READ;
   const pull = usePull(share, onClose);
+  useWayBack(phone && !!back, () => back?.onPress());
   // A title's first line, with the room its close button takes. What stands beside the title keeps to the middle of it.
   const letters = styleOf('name', locale, layout).line * growthOf('name', scale);
   const line = Math.max(SHUT, letters);

@@ -21,12 +21,12 @@ export function TabBar({ facts, opened, onOpen, scroller }: TabBarProps) {
       <Glass role="navigation" aria-label={m.nav.mainNavigation} kind="tabs" radius={TAB_BAR.height / 2} style={{ flex: 1, height: TAB_BAR.height }} inner={{ flexDirection: 'row', padding: PAD, gap: 2 }}>
         {spaces.map((space) => {
           const on = here.space === space.id;
-          // On the space's own screen its tab goes back to the top.
+          // On the space's own screen its tab goes back to the top. Another space's leads to where it was left.
           const top = on && !here.page && !here.inside;
           return (
             <Tab
               key={space.id}
-              to={{ href: space.href, onPress: top ? () => scroller.current?.scrollTo({ y: 0, animated: !still }) : undefined }}
+              to={!on && space.last ? space.last : { href: space.href, onPress: top ? () => scroller.current?.scrollTo({ y: 0, animated: !still }) : undefined }}
               words={space.words}
               icon={space.icon}
               on={on}

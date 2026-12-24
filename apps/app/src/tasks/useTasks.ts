@@ -14,6 +14,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { NONE, useChoosing } from '../plan/useChoosing';
 import { toggled } from '../plan/selection';
 import { rowsOf, standingOf } from '../schedule/work';
+import { useHere } from '../shell/usePlaces';
 import { canUpdateProgress } from '../task/view';
 import { behindEach, boardOf, heldBy, type Column, type Row } from './board';
 import { activeCount, filterFacts, keeps, NOBODY, NO_FILTERS, sameFilters, type Filters } from './filters';
@@ -125,14 +126,14 @@ export function useTasks(snapshot: PlanSnapshot) {
   const board = useMemo(() => boardOf(rows, every, held, today), [rows, every, held, today]);
   // A phone holds one column at a time: what is under way first, where anything is.
   const [columnChosen, setColumn] = useState<Column | null>(null);
-  const [doneShown, showDone] = useState(false);
+  const [doneShown, showDone] = useHere('doneShown', false);
 
   /* ---- the list ---- */
 
   const stoneOf = useCallback((row: Row) => standingOf(row, today, w.schedule).stone, [today, w]);
-  const [first] = useState(() => foldedAtFirst(groupsOf({ tasks: snapshot.tasks, every, kept: new Set(every.keys()), phaseOf, stoneOf }), today));
-  const [turned, setTurned] = useState<{ all: ReadonlySet<string>; some: ReadonlySet<string> }>({ all: NONE, some: NONE });
-  const [sort, setSort] = useState<Sort | null>(null);
+  const [first] = useHere('foldedAtFirst', () => foldedAtFirst(groupsOf({ tasks: snapshot.tasks, every, kept: new Set(every.keys()), phaseOf, stoneOf }), today));
+  const [turned, setTurned] = useHere<{ all: ReadonlySet<string>; some: ReadonlySet<string> }>('turned', { all: NONE, some: NONE });
+  const [sort, setSort] = useHere<Sort | null>('sort', null);
   const groups = useMemo<(PhaseGroup & { folded: boolean })[]>(
     () =>
       groupsOf({ tasks: snapshot.tasks, every, kept: new Set(kept.map((task) => task.id)), phaseOf, stoneOf }).map((group) => ({

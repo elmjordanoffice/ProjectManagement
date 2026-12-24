@@ -5,6 +5,7 @@ import { corner, movement } from '@almodeer/tokens';
 import { isWeb, web } from '../ui/web';
 import type { Press } from './hand';
 import { useLook } from './look';
+import { cameFrom } from './parts/wayBack';
 
 export interface TargetState {
   pressed: boolean;
@@ -70,6 +71,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     e.preventDefault();
     if (off) return;
     to.onPress?.();
+    if (to.back && cameFrom.there(to.href)) return window.history.back();
     // A place on this page is one the press has gone to already.
     if (!to.href.startsWith('#')) router.navigate(to.href as Href);
   };

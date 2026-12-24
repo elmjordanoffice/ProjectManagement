@@ -22,6 +22,7 @@ import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
 import { aroundOf, countedOf, goLiveOf, hereOf, type WentLive } from './frameFacts';
 import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { groupsOf, REHEARSAL } from './navOrder';
+import { useSpaces } from './usePlaces';
 
 /** A client's or a vendor's representative, who has no Deputy and reads no forecast. */
 export function useGuest(): boolean {
@@ -109,8 +110,10 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const running = projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
+  const spaces = useMemo(() => (inOrganisation ? organisation : loading ? [] : own), [inOrganisation, organisation, loading, own]);
+  const here = useMemo(() => hereOf(pathname, spaces), [pathname, spaces]);
+  const lastIn = useSpaces(here.space);
   return useMemo(() => {
-    const spaces = inOrganisation ? organisation : loading ? [] : own;
     return {
       around: aroundOf({
         loading,
@@ -121,14 +124,14 @@ export function useFrameFacts(waiting: number): FrameFacts {
         goLive,
         org: { name: orgName(m, org), projects: running },
       }),
-      spaces,
+      spaces: spaces.map((space) => ({ ...space, last: lastIn(space.id) ?? undefined })),
       // Knowledge is the organisation's, for its members (docs/knowledge-and-archive.md section 3.4).
       others: orgRole === 'guest' ? [] : [{ id: 'knowledge', words: m.knowledge.nav.knowledge, href: KNOWLEDGE_HOME, icon: BookOpenTextIcon }],
-      here: hereOf(pathname, spaces),
+      here,
       needs,
       deputy: project && !inOrganisation && !guest ? { waiting } : null,
       me: { name: me.user.name, initials: initialsOf(me.user.name), side: 'you' },
       invited,
     };
-  }, [m, pathname, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, organisation, own, waiting]);
+  }, [m, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, spaces, here, lastIn, waiting]);
 }

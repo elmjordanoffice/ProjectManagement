@@ -17,6 +17,7 @@ import { useHeard } from '../plan/said';
 import { rowAfter } from '../plan/selection';
 import { AddSprintsSheet } from '../plan/SprintLane';
 import { PlanExportSheet, PlanImportSheet } from '../plan/Transfer';
+import { useHereRef } from '../shell/usePlaces';
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
 import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
@@ -278,8 +279,8 @@ function NoneShown({ page: { w, setFilter } }: { page: SchedulePage }) {
 
 function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.RefObject<TimelineHandle | null>; table: React.RefObject<TableHandle | null> }) {
   const { w, snapshot, rows, every, reading, contract, lane } = page;
-  const place = useRef<Place | null>(null);
-  const tablePlace = useRef<Place | null>(null);
+  const place = useHereRef<Place | null>('timeline', null);
+  const tablePlace = useHereRef<Place | null>('table', null);
   const said = sentenceOf(page);
   if (page.phone) {
     const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose, detailOf: page.detailOf };

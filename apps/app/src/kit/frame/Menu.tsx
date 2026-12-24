@@ -5,6 +5,7 @@ import { corners } from '@almodeer/tokens';
 import { domProps, isWeb, web } from '../../ui/web';
 import { useLook } from '../look';
 import { firstStop, MENU_ITEMS, menuKey, type MenuKeyEvent } from '../parts/keys';
+import { useWayBack } from '../parts/wayBack';
 import type { TargetNode } from '../Target';
 import { Words } from '../Words';
 import { Glass } from './Glass';
@@ -30,6 +31,7 @@ export function Menu({ of, label, width, onClose, find, children }: { of: 'proje
   const { rtl, dir, frame, layout, window, touch } = useLook();
   const insets = useSafeAreaInsets();
   const opener = useOpener(of);
+  useWayBack(layout === 'phone', onClose);
   const [button, setButton] = useState<Box | null>(null);
   const surface = useRef<TargetNode>(null);
   const rows = useRef<TargetNode>(null);

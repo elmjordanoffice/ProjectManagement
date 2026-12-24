@@ -1184,6 +1184,16 @@ A kind of change is one file in `lib/instant/kinds/`. What a tick does to a task
 
 **One undo** (`apps/app/src/state/history.tsx`). Every change that shows *Undo* beside it keeps a step: thirty of them, for the open project and this visit. Ctrl+Z takes back the last change made on the page that is open. When the last one was made on another page nothing out of sight changes: the app says where it was, with a button that undoes it. In a field the keys are the field's. An undo puts back only what is still as the change left it.
 
+### 7.2 The way back
+
+- **The place is kept** (`apps/app/src/shell/places.ts`). For every entry of the browser's history the app remembers how far the page was scrolled, what was pressed on it, and what the page keeps of itself, such as what is folded (`useHere`). Back and Forward put all of it there again before the page is painted, when what it shows is kept on the device. Otherwise the app goes on for half a second, and gives way at once to a finger, a wheel or a key. What was pressed stands where it stood and has the keyboard again. A page opened from a link starts at its top.
+- **A phone's tabs** lead to where each space was left. The tab of the space that is open leads to its home, and there to the top.
+- **The page's own way back** (`back: true` on a `Press`) is the browser's, when the page above is the one the person came from. Otherwise it opens that page at its top.
+- **On a phone Back closes what is open first** (`apps/app/src/kit/parts/wayBack.ts`): a sheet, a menu, search, or the second step of a panel. What opens gets an entry of its own in the browser's history, with the page's own name and address. One closed by its button leaves its entry there, for the next that opens; Back passes over it by itself. What was typed is kept as a draft where the form uses `useDraft`.
+- Places live in memory for the visit. They go when another project is opened and at sign-out.
+
+Tests: `apps/app/src/shell/places.test.ts`, `apps/e2e/tests/feel.spec.ts`.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.

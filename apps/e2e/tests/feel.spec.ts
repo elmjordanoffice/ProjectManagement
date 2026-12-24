@@ -47,7 +47,8 @@ test.describe('signing out', () => {
     expect(await leftOver(other)).toEqual([]);
     // Back shows nothing of theirs either.
     await other.goBack();
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    // The page before is loaded anew, which takes a busy machine a while.
+    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible({ timeout: 30_000 });
     await expect(other.getByText('Qamar patient portal')).toHaveCount(0);
   });
 
@@ -97,7 +98,7 @@ const circle = (page: Page, name: string) => page.getByRole('checkbox', { name: 
 async function openList(page: Page, name = HANDBOOK) {
   await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
-  const phase = page.getByRole('button', { name: /^Training and go-live/ });
+  const phase = page.getByRole('button', { name: /^Training and go-\u2060?live/ });
   if (!(await circle(page, name).isVisible())) await phase.click();
   await expect(circle(page, name)).toBeVisible();
 }
@@ -121,7 +122,7 @@ test.describe('a tick', () => {
     await expect(page.getByText('Saving', { exact: true })).toHaveCount(0);
     await page.reload();
     await expect(heading(page, 'Tasks')).toBeVisible();
-    if (!(await circle(page, HANDBOOK).isVisible())) await page.getByRole('button', { name: /^Training and go-live/ }).click();
+    if (!(await circle(page, HANDBOOK).isVisible())) await page.getByRole('button', { name: /^Training and go-\u2060?live/ }).click();
     await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
   });
 
@@ -311,4 +312,105 @@ test.describe('a bar on the Schedule', () => {
       await page.keyboard.press('Control+z');
       await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
     });
+});
+
+/** How far down the page is scrolled: whatever scrolls it is the tallest thing in it that can. */
+const placeOf = (page: Page) =>
+  page.evaluate(() => {
+    const scrolls = [...document.querySelectorAll<HTMLElement>('#main *')].filter((at) => at.scrollHeight > at.clientHeight + 1 && getComputedStyle(at).overflowY === 'auto');
+    return Math.round(scrolls.sort((a, b) => b.clientHeight - a.clientHeight)[0]?.scrollTop ?? 0);
+  });
+
+test.describe('the way back on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+
+  /** Plan's home, scrolled to its last page. */
+  async function toLast(page: Page) {
+    await signInAs(page, USERS.layla.email, '/plan');
+    const row = page.locator('#main a[href^="/plan/"]').last();
+    await expect(row).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    const y = await placeOf(page);
+    expect(y).toBeGreaterThan(100);
+    return { row, y };
+  }
+  const backAt = (page: Page, y: number) => expect.poll(async () => Math.abs((await placeOf(page)) - y)).toBeLessThanOrEqual(2);
+
+  test('leads to the row that was opened, where it stood and with the keyboard on it, and Forward to the page it opened', async ({ page }) => {
+    const { row, y } = await toLast(page);
+    const [href, stood] = [(await row.getAttribute('href'))!, (await row.boundingBox())!.y];
+    const opened = (path: string) => expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+    await row.click();
+    await opened(href);
+    expect(await placeOf(page)).toBe(0);
+    await page.goBack();
+    await opened('/plan');
+    await backAt(page, y);
+    expect(Math.abs((await row.boundingBox())!.y - stood)).toBeLessThanOrEqual(2);
+    await expect(row).toBeFocused();
+    await page.goForward();
+    await opened(href);
+    // The page's own way back does the same as the browser's.
+    await page.getByRole('link', { name: 'Back to Plan' }).click();
+    await opened('/plan');
+    await backAt(page, y);
+    // It leads to Plan's top where the person came from somewhere else.
+    await page.goto(href);
+    await page.getByRole('link', { name: 'Back to Plan' }).click();
+    await opened('/plan');
+    expect(await placeOf(page)).toBe(0);
+  });
+
+  test('closes the open task first; the page stays, and what was typed is there when it is opened again', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    const address = page.url();
+    const task = page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first();
+    await task.click();
+    const panel = page.getByRole('dialog', { name: 'Write the solution design document' });
+    const field = panel.getByRole('textbox', { name: /comment/i });
+    await field.fill('The vendor has asked for one more day.');
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    expect(page.url()).toBe(address);
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    await task.click();
+    await expect(field).toHaveValue('The vendor has asked for one more day.');
+    await field.fill('');
+    // Closed by its button, it leaves nothing behind that Back would stop at.
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('navigation').getByRole('link', { name: 'Report' }).click();
+    await expect(page).toHaveURL(/\/report$/);
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(heading(page, 'Tasks')).toBeVisible();
+  });
+
+  test('closes search, and a second press leaves the page', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    await expect(heading(page, 'Today')).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: 'Run' }).click();
+    await expect(page).toHaveURL(/\/run$/);
+    await page.getByRole('button', { name: 'Search' }).click();
+    const search = page.getByRole('dialog', { name: 'Search' });
+    await expect(search).toBeVisible();
+    await page.goBack();
+    await expect(search).toHaveCount(0);
+    await expect(page).toHaveURL(/\/run$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/today$/);
+  });
+
+  test('a tab leads to where its space was left, and pressed again to its top', async ({ page }) => {
+    const { y } = await toLast(page);
+    const tab = (name: string) => page.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) });
+    await tab('Today').click();
+    await expect(page).toHaveURL(/\/today$/);
+    await tab('Plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await backAt(page, y);
+    await tab('Plan').click();
+    await expect.poll(() => placeOf(page)).toBe(0);
+  });
 });

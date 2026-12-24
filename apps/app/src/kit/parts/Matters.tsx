@@ -57,6 +57,8 @@ const BARS = 198;
 const HEAD = 44;
 /** Arabic stands one step smaller over a card, so its two lines hold. */
 const ARABIC = 32 / 36;
+/** A finger that comes in from the screen's own edge is on its way back, and doesn't move the deck. */
+const EDGE = 24;
 /** No scrolling for this long, and the deck has come to rest. */
 const RESTS = 140;
 
@@ -193,28 +195,35 @@ export function Deck({ cards, settled = [] }: DeckProps) {
       ) : null}
       {held.length ? (
         <Together.Provider value={lead}>
-          <ScrollView
-            ref={scroller}
-            horizontal
-            role="group"
-            aria-label={w.deck.label}
-            showsHorizontalScrollIndicator={false}
-            onScroll={onScroll}
-            onScrollBeginDrag={() => {
-              aim.current = null;
-            }}
-            scrollEventThrottle={16}
-            snapToInterval={step}
-            snapToAlignment="start"
-            decelerationRate="fast"
-            disableIntervalMomentum
-            style={[{ marginStart: -columns.start, marginEnd: -columns.end, direction: dir }, web({ scrollSnapType: still ? 'none' : 'x mandatory', scrollPaddingInline: `${columns.start}px`, scrollbarWidth: 'none' })]}
-            contentContainerStyle={{ gap: GAP, paddingStart: columns.start, paddingEnd: BESIDE - columns.start, paddingTop: 4, paddingBottom: 26 }}
-          >
-            {held.map(({ item, leaving }) => (
-              <Leaf key={item.id} card={item} under={head - HEAD} leaving={leaving} first={item.id === held[0]!.item.id} on={!leaving && item.id === cards[at]?.id} />
-            ))}
-          </ScrollView>
+          <View>
+            <ScrollView
+              ref={scroller}
+              horizontal
+              role="group"
+              aria-label={w.deck.label}
+              showsHorizontalScrollIndicator={false}
+              onScroll={onScroll}
+              onScrollBeginDrag={() => {
+                aim.current = null;
+              }}
+              scrollEventThrottle={16}
+              snapToInterval={step}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              disableIntervalMomentum
+              style={[{ marginStart: -columns.start, marginEnd: -columns.end, direction: dir }, web({ scrollSnapType: still ? 'none' : 'x mandatory', scrollPaddingInline: `${columns.start}px`, scrollbarWidth: 'none' })]}
+              contentContainerStyle={{ gap: GAP, paddingStart: columns.start, paddingEnd: BESIDE - columns.start, paddingTop: 4, paddingBottom: 26 }}
+            >
+              {held.map(({ item, leaving }) => (
+                <Leaf key={item.id} card={item} under={head - HEAD} leaving={leaving} first={item.id === held[0]!.item.id} on={!leaving && item.id === cards[at]?.id} />
+              ))}
+            </ScrollView>
+            {isWeb
+              ? (['start', 'end'] as const).map((side) => (
+                  <View key={side} aria-hidden style={[{ position: 'absolute', top: 0, bottom: 0, width: EDGE, [side]: -columns[side] }, web({ touchAction: 'pan-y' })]} />
+                ))
+              : null}
+          </View>
         </Together.Provider>
       ) : null}
       {settled.map(({ id, ...one }) => (

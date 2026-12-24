@@ -22,6 +22,8 @@ export interface Space {
   words: string;
   href: string;
   icon: IconComponent;
+  /** Where the person was in it last, for its tab on a phone. */
+  last?: Press;
   /** Its pages in their groups, only those this person is offered. */
   groups: readonly (readonly PageLink[])[];
 }
