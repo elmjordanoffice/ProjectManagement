@@ -122,7 +122,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 | Compare | Which option costs least in dates, money and commitments? | If the rest goes to plan, “{best-dated scenario}” finishes {key} first, on {date}; “{other}” keeps the most commitments on their dates. | إذا سار باقي العمل وفق الخطة، فالأسرع إنهاءً لـ«{key}» هو «{scenario}» في {date}؛ ويُبقي «{other}» أكثر الالتزامات في مواعيدها. |
 | Rehearsal room | How could this project fail, and what would we change? | {n} ways this project could fail, the closest first. | {n طريقة} قد يُخفق بها هذا المشروع، الأقرب أولًا. |
 | Not heard yet | What should we have heard by now? | {n} things we have not heard about, the soonest needed first. | {n أمر} لم يصلنا عنه خبر بعد، الأقرب موعدًا أولًا. |
-| Private review | When did the first sign come, and what will I work on? | {name}: it passed its date {n} days ago. / {name}: it came {n} days late. | {name}: تجاوز موعده قبل {n أيام}. / {name}: أُنجز بعد موعده بـ{n أيام}. |
+| Private review | When did the first sign come, and what will I work on? | {name}: it passed its date {n} days ago. / {name}: it came {n} days late. | {name}: تجاوز موعده قبل {n أيام}. / {name}: اكتمل بعد موعده بـ{n أيام}. |
 
 The comparison's sentence names what each scenario is best at, in dates and in commitments kept, and never says which to choose (principle 3).
 

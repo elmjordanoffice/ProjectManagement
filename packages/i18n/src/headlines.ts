@@ -87,6 +87,8 @@ const PERSON: Noun = ['شخص واحد', 'شخصان', 'أشخاص', 'شخصًا
 
 /** By how much: «بيوم واحد», «بسبعة أيام», «بـ35 يومًا». */
 const byDays = (n: number) => (n <= 10 ? `ب${spelt(n, DAY_OF)}` : `بـ${counted(n, DAY_OF)}`);
+/** The same with its count as a figure from three on: «بيومين», «بـ4 أيام». */
+const inDays = (n: number) => `${n <= 2 ? 'ب' : 'بـ'}${counted(n, DAY_OF)}`;
 
 type On = (iso: string) => string;
 const sameYear = ({ today }: HeadlineAt, iso: string) => iso.slice(0, 4) === today.slice(0, 4);
@@ -857,17 +859,17 @@ export const headlines = {
     /** Reached after its date. */
     late: form<{ n: number }>(
       ({ n }) => ['It came', `${inLine(n, 'day', 'days')} late`],
-      ({ n }) => ['أُنجز بعد موعده', byDays(n)],
+      ({ n }) => ['اكتمل بعد موعده', inDays(n)],
     ),
     /** Reached on its date. */
-    met: fixed(['It was met', 'on its date'], ['أُنجز في موعده']),
+    met: fixed(['It was met', 'on its date'], ['اكتمل في موعده']),
     /** Reached before its date. */
     early: form<{ n: number }>(
       ({ n }) => ['It came', `${inLine(n, 'day', 'days')} early`],
-      ({ n }) => ['أُنجز قبل موعده', byDays(n)],
+      ({ n }) => ['اكتمل قبل موعده', inDays(n)],
     ),
     /** Reached, where the date it had isn't known. */
-    reached: fixed(['It was reached'], ['أُنجز']),
+    reached: fixed(['It was reached'], ['اكتمل']),
     /** No milestone has come yet. */
     none: fixed(['Your first review', 'is still to come'], ['مراجعتك الأولى', 'لم يحن موعدها']),
   },
