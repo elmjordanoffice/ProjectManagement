@@ -25,7 +25,6 @@ export * from './Bento';
 export * from './DateField';
 export * from './Tooltip';
 export * from './keys';
-export * from './NumberInput';
 export * from './Table';
 export * from './BarActions';
 export * from './Grouped';

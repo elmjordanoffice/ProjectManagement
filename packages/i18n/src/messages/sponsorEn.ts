@@ -105,11 +105,16 @@ export const sponsorEn = {
     down: plural({ one: 'Owners say 1 commitment is at risk or will miss, fewer than last week.', other: 'Owners say {count} commitments are at risk or will miss, fewer than last week.' }),
     same: plural({ one: 'Owners say 1 commitment is at risk or will miss, as many as last week.', other: 'Owners say {count} commitments are at risk or will miss, as many as last week.' }),
     none: 'No owner says that a commitment is at risk or will miss, this week or last week.',
-    point: plural({ one: 'Week of {date}: 1 at risk or will miss, its owner says', other: 'Week of {date}: {count} at risk or will miss, their owners say' }),
-    summary: 'One point a week, from the week of {first} to this week.',
-  },
-  /** The drawing of the project's confidence. */
-  visuals: {
-    today: 'Today',
+    /** None now; the count is last week's. */
+    gone: plural({ one: 'No owner says that a commitment is at risk or will miss. Last week 1 was.', other: 'No owner says that a commitment is at risk or will miss. Last week {count} were.' }),
+    /** The drawing as it is heard: each count with the week it begins in. */
+    heard: 'By week: {counts}.',
+    from: plural({ other: '{count} from the week of {date}' }),
+    noneFrom: 'none from the week of {date}',
+    now: plural({ other: '{count} this week' }),
+    noneNow: 'none this week',
+    thisWeek: 'This week',
+    /** Under how few check-ins there are, while there is nothing to draw. */
+    starts: 'The weeks are drawn once there are check-ins in three of them.',
   },
 };
