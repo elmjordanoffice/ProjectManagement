@@ -117,7 +117,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await spareOnToday(page, '1 choice to make: how the work will run').click();
   await expect(page).toHaveURL(/\/settings\/project$/);
   const card = page.getByTestId('choose-approach');
-  await expect(card.getByRole('heading', { name: 'Choose how the work will run.' })).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'The way of working isn’t chosen yet' })).toBeVisible();
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
   await expect(card.getByText('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).')).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
@@ -145,9 +145,9 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   // Run → Sprint follows once a phase runs in sprints (agileNav).
   await page.goto('/run');
   await expect(page.getByRole('main').getByRole('link', { name: /^Sprint/ })).toHaveCount(0);
-  // Project settings shows how the work runs, with who chose it.
+  // The project's settings say how the work runs, with who chose it.
   await page.goto('/settings/project');
-  const settings = page.getByTestId('settings-how-the-work-runs');
+  const settings = page.getByRole('region', { name: 'Way of working' });
   await expect(settings.getByText('Mixed', { exact: true })).toBeVisible();
   await expect(settings.getByText(/Chosen by Layla Haddad, /)).toBeVisible();
   await expect(settings.getByTestId('definition-of-done').getByRole('textbox', { name: 'Line 1' })).toHaveValue('Meets its acceptance criteria.');
@@ -184,7 +184,7 @@ test('F2: before the contract is read, as with Deputy off, the card lists the pa
   const page = await open(browser, 'layla', '/today', { project: projectId });
   await spareOnToday(page, '1 choice to make: how the work will run').click();
   const card = page.getByTestId('choose-approach');
-  await expect(card.getByRole('heading', { name: 'Choose how the work will run.' })).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'The way of working isn’t chosen yet' })).toBeVisible();
   await expect(card.getByText('Passages that bear on it')).toBeVisible();
   const chips = card.getByTestId('approach-passages').getByRole('button');
   await expect(chips).toHaveText(['Clause 3.1', 'Clause 3.2', 'Clause 3.3', 'Clause 5.1', 'Clause 7.1']);
@@ -310,17 +310,17 @@ test('F4: Faris reaches the Organisation area from the project’s menu; Noura i
 test('F6: Layla, the Qamar patient portal’s project manager, saves its outline as a template, which Maha finds under Organisation → Templates and Hana is offered and makes a project from, with its outline and no fact of the Qamar patient portal', async ({ browser }) => {
   // Yousef Karim, on Qamar's team, is offered no "Save as a template".
   const yousef = await open(browser, 'yousef', '/settings/project', { project: DEMO.project });
-  await expect(yousef.getByRole('heading', { name: 'Project settings' })).toBeVisible();
+  await expect(yousef.getByRole('region', { name: 'Way of working' })).toBeVisible();
   await expect(yousef.getByRole('button', { name: 'Save as a template' })).toHaveCount(0);
   await yousef.context().close();
   const layla = await open(browser, 'layla', '/settings/project', { project: DEMO.project });
-  await layla.getByTestId('settings-template').getByRole('button', { name: 'Save as a template' }).click();
+  await layla.getByRole('region', { name: 'Template' }).getByRole('button', { name: 'Save as a template' }).click();
   const sheet = layla.getByRole('dialog', { name: 'Save as a template' });
   await expect(sheet.getByText('A template keeps the project’s outline, its durations and links, and how its work runs. Never its people, dates, deadlines, progress, notes or entries.')).toBeVisible();
   await sheet.getByRole('textbox', { name: 'Name' }).fill('Contract delivery, phases');
   await sheet.getByRole('textbox', { name: 'When to use it' }).fill('For a contract delivered phase by phase.');
   await sheet.getByRole('button', { name: 'Save as a template' }).click();
-  await expect(layla.getByText('Contract delivery, phases is saved as a template. Owners and admins find it under Organisation → Templates.')).toBeVisible();
+  await expect(layla.getByText('Contract delivery, phases is saved. New projects can start from it.')).toBeVisible();
   await layla.context().close();
   // Maha Qasim, an admin with no role on Qamar, finds it under Organisation → Templates, which lists the saved templates only.
   const maha = await open(browser, 'maha', '/organisation/templates');

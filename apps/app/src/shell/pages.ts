@@ -107,7 +107,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/organisation/templates': { code: () => import('../../app/(app)/organisation/templates'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('templates') ? [t.organisation.projectTemplates.queryOptions()] : []) },
   '/projects/new': { code: () => import('../../app/(app)/projects/new') },
   '/settings': { code: () => import('../../app/(app)/settings/index') },
-  '/settings/project': { code: () => import('../../app/(app)/settings/project') },
+  '/settings/project': { code: () => import('../../app/(app)/settings/project'), asks: (t, reader) => [...plan(t, reader), ...(plan(t, reader).length ? [t.projects.get.queryOptions({ projectId: reader.projectId }), t.approach.get.queryOptions({ projectId: reader.projectId })] : [])] },
 };
 
 /** The page at an address, with whatever is asked of it left out; none for an address of the browser's own, or one that only leads on. */

@@ -47,7 +47,6 @@ export const projectsEn = {
     nothingKept: 'Deputy’s suggestion did not pass its checks, so nothing is suggested.',
     /** With Deputy off: the passages code found by its list of words. */
     passages: 'Passages that bear on it',
-    noPassages: 'No passage of the contract uses the words that bear on how the work runs.',
   },
   /** The project's short code, made from its name. */
   code: { label: 'Short code', hint: 'Two to five capital letters, unique in the organisation.' },
@@ -58,10 +57,6 @@ export const projectsEn = {
     suggesting: 'Deputy is reading the contract for how the work could run.',
     stopped: 'Deputy’s suggestion stopped before it finished, so nothing is suggested.',
     nothing: 'Nothing is suggested. Choose the way that fits the contract.',
-    clause: 'Clause {clause}',
-    passage: 'Clause {clause} of {document}',
-    passageUnnumbered: 'A passage of {document}',
-    quoteLabel: 'The words cited',
     chooseNamed: 'Choose {approach}',
     chosen: 'How the work runs: {approach}.',
     later: 'You can choose later in Project settings.',
@@ -132,32 +127,20 @@ export const projectsEn = {
 
   /** How the work runs, in Project settings (section 5.4); the settings' own names are in agile.settings. */
   settings: {
-    body: 'How the team plans and delivers the work.',
-    approach: 'The approach',
     notChosen: 'Not chosen yet, so the project reads as Step by step.',
     chosenBy: 'Chosen by {name}, {date}',
-    change: 'Change',
-    changeTitle: 'How the work runs',
-    conversion: 'Work already runs this way, so another approach needs a conversion.',
     weeks: plural({ one: '1 week', other: '{count} weeks' }),
     none: 'Not named yet',
     clientRep: '{name}, for the client',
-    noLines: 'No lines yet.',
     linesHelp: 'Up to 12 lines, each a condition every item meets to be done.',
-    addLine: 'Add a line',
-    lineLabel: 'Line {number}',
-    removeLine: 'Remove line {number}',
-    save: 'Save',
-    saved: 'Saved.',
     pmOnly: 'Only the project manager changes how the work runs.',
     linesWho: 'The managers and the team lead change the definition of done.',
     changedElsewhere: 'Someone changed this meanwhile. It now shows their change.',
     refused: {
       productOwner: 'That person cannot be the product owner: they need an account and a role on the team, or to represent the client while the client takes part.',
       teamLead: 'That person cannot lead the team: they need an account on our side and a role of team member, co-manager or project manager.',
-      conversionNeeded: 'Work already runs this way, so another approach needs a conversion: choose Convert to see what moves before it does.',
-      scheduleNeedsConversion:
-        'The Schedule already holds tasks, and in Sprints or Continuous flow they would move into the backlog, which is a conversion. Keep Step by step and choose Convert to see what moves before it does, or choose Mixed to keep them in the Schedule and run new phases in sprints.',
+      conversionNeeded: 'Work already runs this way. Choose again to see what moves before it does.',
+      scheduleNeedsConversion: 'The plan already holds tasks, and Sprints or Continuous flow would move them to the backlog. Choose Step by step, then Change, to see what moves first. Or choose Mixed, which leaves them where they are.',
       badLines: 'Each line holds 1 to 200 characters, and there are at most 12.',
     },
   },

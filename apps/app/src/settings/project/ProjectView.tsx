@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
+import { Act, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
+import { WayOfWorking } from '../../approach/WayOfWorking';
+import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useSaving } from '../../lib/useSaving';
+import { usePlan } from '../../plan/data';
+import { useProject } from '../../screens/hooks';
+import { DeputyStone } from '../../ui';
+import { Held, Section, Sections } from '../Section';
+import type { Project } from './data';
+import { Dates } from './Dates';
+import { Details } from './Details';
+import { useOne } from './useOne';
+import { Week } from './Week';
+
+/** The open project's settings. The project manager changes them; the co-manager changes the working days; the others who read the plan read them. */
+export function ProjectView() {
+  const project = useProject();
+  const plan = usePlan();
+  const one = useOne();
+  if (!project.data) return project.error ? <NotLoaded error={project.error} onRetry={() => void project.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />;
+  const p = project.data;
+  return (
+    <Sections>
+      <Details project={p} />
+      <Dates project={p} snapshot={plan.data ?? undefined} one={one} />
+      {plan.data ? <Week snapshot={plan.data} one={one} /> : null}
+      <WayOfWorking />
+      <DeputyMay project={p} />
+      {p.can.manage ? <Template project={p} /> : null}
+    </Sections>
+  );
+}
+
+/** What Deputy may do here, stated: nobody changes it in the app. */
+function DeputyMay({ project: { deputyAuthority } }: { project: Project }) {
+  const { locale } = useLook();
+  const { deputy: w } = settingsPageWords(locale);
+  return (
+    <Section name={w.title} list>
+      <Held before={<DeputyStone size={24} />} value={w.may[deputyAuthority]} note={deputyAuthority === 'suggest' ? w.does : undefined} />
+    </Section>
+  );
+}
+
+/** The project's outline, kept for the organisation's next one: its phases, durations and links, and how the work runs, never a fact of this project. */
+function Template({ project }: { project: Project }) {
+  const { locale } = useLook();
+  const { template: w } = settingsPageWords(locale);
+  const [open, setOpen] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
+  return (
+    <Section name={w.title} note={w.note}>
+      <View style={{ alignItems: 'flex-start' }}>
+        {kept ? (
+          <Done words={interpolate(w.found, { name: isolateName(locale, kept) })} landing="template" />
+        ) : (
+          <Act onPress={() => setOpen(true)} landing="template">
+            {w.save}
+          </Act>
+        )}
+      </View>
+      {open ? (
+        <SavePanel
+          project={project}
+          onClose={() => setOpen(false)}
+          onSaved={(name) => {
+            setOpen(false);
+            setKept(name);
+          }}
+        />
+      ) : null}
+    </Section>
+  );
+}
+
+function SavePanel({ project, onClose, onSaved }: { project: Project; onClose: () => void; onSaved: (name: string) => void }) {
+  const { locale, m } = useLook();
+  const { template: w } = settingsPageWords(locale);
+  const said = m.projects.organisation.templateList;
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const client = useTRPCClient();
+  const { busy, error, save } = useSaving();
+  const [name, setName] = useState('');
+  const [line, setLine] = useState('');
+  const keep = async () => {
+    await client.projects.saveAsTemplate.mutate({ projectId: project.id, name: name.trim(), line: line.trim() || null });
+    await Promise.all([qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.newProject.pathFilter())]);
+    onSaved(name.trim());
+  };
+  return (
+    <Panel
+      open
+      fills
+      onClose={onClose}
+      title={w.save}
+      foot={
+        <Go waiting={busy} notYet={name.trim() ? null : w.needed} onPress={() => save(keep)}>
+          {w.save}
+        </Go>
+      }
+    >
+      <View style={{ gap: 20 }}>
+        <Words tone="mute">{said.saveBody}</Words>
+        <Field label={said.name} value={name} onChange={(words) => setName(words.slice(0, 80))} focused />
+        <Field label={said.line} kind="lines" value={line} onChange={(words) => setLine(words.slice(0, 300))} />
+        {error ? <NotSaved error={error} why={errorCode(error) === 'notAllowed' ? m.projectSettings.templateManagersOnly : undefined} /> : null}
+      </View>
+    </Panel>
+  );
+}

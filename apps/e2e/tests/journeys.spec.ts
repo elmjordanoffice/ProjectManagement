@@ -174,7 +174,7 @@ test('words the Team page for a client or vendor from their own side', async ({ 
   // Deputy works for the project team, so nothing of it stands round a client's page. Their Settings say what it is.
   await expect(page.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'About Almodeer' }).click();
+  await page.getByRole('button', { name: 'What Deputy does, and never does' }).click();
   await expect(page.getByRole('dialog').getByText('It does nothing on your behalf on this project, and it never writes to you.')).toBeVisible();
 });
 

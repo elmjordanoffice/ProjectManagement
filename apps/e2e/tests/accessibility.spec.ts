@@ -90,7 +90,7 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/plan/plans/stakeholders', title: { en: 'Stakeholder register', ar: 'سجل أصحاب المصلحة' } },
   { path: '/plan/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
   { path: '/settings', title: { en: 'Settings', ar: 'الإعدادات' } },
-  { path: '/settings/project', title: { en: 'Project settings', ar: 'إعدادات المشروع' } },
+  { path: '/settings/project', title: { en: 'Settings', ar: 'الإعدادات' } },
 ];
 
 const SDD = 'Write the solution design document';

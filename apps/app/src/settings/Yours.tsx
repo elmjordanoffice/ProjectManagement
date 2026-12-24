@@ -1,0 +1,175 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import Constants from 'expo-constants';
+import { useQueryClient } from '@tanstack/react-query';
+import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { Act, Field, Row, Rows, useLook, Words } from '../kit';
+import { DEPUTY_KEYS } from '../kit/frame/DeputyButton';
+import { Keys } from '../kit/frame/Keys';
+import { FOLD_KEYS, SEARCH_KEYS } from '../kit/frame/Sidebar';
+import { Face } from '../drawings/marks';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { Logo } from '../shell/Logo';
+import { useShell } from '../shell/ShellContext';
+import { useGuest } from '../shell/useFrameFacts';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { faceOf } from '../today/faces';
+import { isWeb } from '../ui/web';
+import { AppearancePicture } from './AppearancePicture';
+import { PictureChoices } from './PictureChoices';
+import { Lock } from './Lock';
+import { Held, Section, Sections } from './Section';
+import { useKeeping } from './useKeeping';
+
+/** A person's own settings, kept with their account: they follow them to every device. */
+export function Yours() {
+  const { layout, touch } = useLook();
+  return (
+    <Sections>
+      <You />
+      <Language />
+      <Appearance />
+      {isWeb && !touch && layout !== 'phone' ? <Keyboard /> : null}
+      <About />
+    </Sections>
+  );
+}
+
+function You() {
+  const { locale, c } = useLook();
+  const { you: w } = settingsPageWords(locale);
+  const { me } = useSession();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const client = useTRPCClient();
+  const { keep, under } = useKeeping<'name'>();
+  const [typed, setTyped] = useState<string | null>(null);
+  const was = me.user.name;
+  const name = (typed ?? was).trim();
+  // The person's name stands across the app.
+  const set = (to: string) => client.me.updateProfile.mutate({ name: to }).then(() => qc.invalidateQueries(trpc.me.get.queryFilter()));
+  const leave = () => {
+    if (name && name !== was) keep('name', w.name, () => set(name).then(() => setTyped(null)), () => set(was));
+  };
+  return (
+    <Section name={w.title}>
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        <View style={{ marginTop: 6 }}>
+          <Face size="large" {...faceOf({ name: was, side: 'internal' }, was)} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Field
+            label={w.name}
+            value={typed ?? was}
+            onChange={(words) => setTyped(words.slice(0, 200))}
+            onLeave={leave}
+            onSubmit={leave}
+            help={w.nameHelp}
+            error={name ? null : interpolate(w.nameNeeded, { name: isolateName(locale, was) })}
+          />
+          {under('name')}
+        </View>
+      </View>
+      <View style={{ marginTop: 16, borderTopWidth: 1, borderColor: c.hair }}>
+        <Held value={me.user.email} note={w.signIn} end={<Lock />} />
+      </View>
+    </Section>
+  );
+}
+
+const LANGUAGES = [
+  { id: 'en', words: 'English', letters: 'Aa' },
+  { id: 'ar', words: 'العربية', letters: 'أبجد' },
+] as const;
+
+function Language() {
+  const { locale, c } = useLook();
+  const { setLocale } = useTheme();
+  const { language } = settingsPageWords(locale);
+  return (
+    <Section name={language}>
+      <PictureChoices
+        label={language}
+        choices={LANGUAGES.map(({ id, words, letters }) => ({
+          id,
+          words,
+          picture: (
+            <View style={{ alignSelf: 'stretch', flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.quiet }}>
+              <Words as="title">{letters}</Words>
+            </View>
+          ),
+        }))}
+        chosen={locale}
+        onChoose={setLocale}
+      />
+    </Section>
+  );
+}
+
+function Appearance() {
+  const { locale } = useLook();
+  const { appearancePref, setAppearancePref } = useTheme();
+  const { appearance: w } = settingsPageWords(locale);
+  return (
+    <Section name={w.title}>
+      <PictureChoices label={w.title} choices={(['system', 'light', 'dark'] as const).map((id) => ({ id, words: w[id], picture: <AppearancePicture of={id} /> }))} chosen={appearancePref} onChoose={setAppearancePref} />
+    </Section>
+  );
+}
+
+/** The keys a person uses every day, and the way to the rest. */
+function Keyboard() {
+  const { locale, layout } = useLook();
+  const { keyboard: w } = settingsPageWords(locale);
+  const { openShortcuts } = useShell();
+  // A client's or a vendor's representative has no Deputy in the frame.
+  const guest = useGuest();
+  const keys = [
+    { words: w.search, of: SEARCH_KEYS },
+    ...(guest ? [] : [{ words: w.deputy, of: DEPUTY_KEYS }]),
+    ...(layout === 'desktop' ? [{ words: w.fold, of: FOLD_KEYS }] : []),
+    { words: w.undo, of: 'Control+Z Meta+Z' },
+  ];
+  return (
+    <Section name={w.title} list>
+      <Rows label={w.title}>
+        {keys.map(({ words, of }) => (
+          <Row key={words} plain name={<>{words}</>} end={<Key of={of} />} />
+        ))}
+        <Row plain name={<>{w.every}</>} end={<Key of="?" />} open={{ onPress: openShortcuts }} />
+      </Rows>
+    </Section>
+  );
+}
+
+/** Keys as they are printed, on the key itself. */
+function Key({ of }: { of: string }) {
+  const { c } = useLook();
+  return (
+    <View style={{ minWidth: 36, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: corners.field / 2, backgroundColor: c.fill }}>
+      <Keys of={of} />
+    </View>
+  );
+}
+
+function About() {
+  const { locale, m } = useLook();
+  const { about: w } = settingsPageWords(locale);
+  const { openAbout } = useShell();
+  return (
+    <Section name={w.title}>
+      <View style={{ gap: 12, alignItems: 'flex-start' }}>
+        <Logo width={locale === 'ar' ? 128 : 176} />
+        <Words tone="mute" balance style={{ maxWidth: 460 }}>
+          {w.is}
+        </Words>
+        <Act onPress={openAbout}>{w.deputy}</Act>
+        <Words as="small" tone="mute">
+          {interpolate(m.about.version, { version: Constants.expoConfig?.version ?? '' })}
+        </Words>
+      </View>
+    </Section>
+  );
+}

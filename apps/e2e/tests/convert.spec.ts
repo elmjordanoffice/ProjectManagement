@@ -8,7 +8,7 @@ import { moveDay } from './wadi-ghaim';
 /**
  * Step 3f-b's journey F18, converting and back (docs/delivery-and-agile.md sections 15 and 22.3), on
  * Jabal Sahr clinics booking made afresh on 10 March 2027: Layla converts it from Step by step to Mixed
- * from Project settings → How the work runs, its task "Open booking to patients" into a phase that runs
+ * from the project's Settings → Way of working, its task "Open booking to patients" into a phase that runs
  * in sprints, and back to Step by step. Every name, owner, comment, check-in, link and duration is as
  * before, and the sprints the round trip laid out are kept on Run → Tasks under "From when the project
  * worked in sprints", read-only. The preview is shown whole on a phone, at its full height.
@@ -47,18 +47,20 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was, the sprints kept read-only', async ({ browser }) => {
-  // Only the project manager converts: Omar is offered no Convert.
+  // Only the project manager changes how the work runs: Omar reads it.
   const omar = await open(browser, 'omar', '/settings/project');
-  await expect(omar.getByText('How the work runs').first()).toBeVisible();
-  await expect(omar.getByTestId('convert-open')).toHaveCount(0);
+  const reads = omar.getByRole('region', { name: 'Way of working' });
+  await expect(reads.getByText('Step by step', { exact: true })).toBeVisible();
+  await expect(reads.getByRole('button')).toHaveCount(0);
   await omar.context().close();
 
   const page = await open(browser, 'layla', '/settings/project');
-  await page.getByTestId('convert-open').click();
-  let sheet = page.getByRole('dialog');
+  const change = page.getByRole('button', { name: 'Change: Way of working' });
+  await change.click();
+  let sheet = page.getByRole('dialog', { name: 'Way of working' });
   await sheet.getByRole('radio', { name: /^Mixed/ }).check();
-  await expect(sheet.getByText('Choose at least one phase.')).toBeVisible();
-  await expect(sheet.getByTestId('convert-confirm')).toBeDisabled();
+  // With no phase chosen nothing in the plan moves, so there is nothing to preview.
+  await expect(sheet.getByTestId('convert-preview')).toHaveCount(0);
   await sheet.getByRole('switch', { name: BOOKING }).click();
   const preview = sheet.getByTestId('convert-preview');
   await expect(preview.getByText(`What changes in ${BOOKING}`)).toBeVisible();
@@ -66,16 +68,16 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await expect(preview.getByText(/^In sprints: 3 sprints/).first()).toBeVisible();
   await expect(preview.getByText(/^3 sprints are laid out: Sprint 1, 14–25 March 2027/)).toBeVisible();
   await expect(sheet.getByTestId('convert-summary')).toHaveText('1 row of the plan changes. Nothing is deleted.');
-  await sheet.getByTestId('convert-confirm').click();
+  await sheet.getByRole('button', { name: 'Change to Mixed' }).click();
   await expect(page.getByText(/^From Step by step to Mixed, on 10\sMarch\s2027 by Layla Haddad/)).toBeVisible();
 
   // And back.
-  await page.getByTestId('convert-open').click();
-  sheet = page.getByRole('dialog');
+  await change.click();
+  sheet = page.getByRole('dialog', { name: 'Way of working' });
   await sheet.getByRole('radio', { name: /^Step by step/ }).check();
   await expect(sheet.getByTestId('convert-preview').getByText(BOOKING, { exact: true })).toBeVisible();
   await expect(sheet.getByText('Sprint 1 ends before it starts.')).toBeVisible();
-  await sheet.getByTestId('convert-confirm').click();
+  await sheet.getByRole('button', { name: 'Change to Step by step' }).click();
   await expect(page.getByText(/^From Mixed to Step by step, on 10\sMarch\s2027 by Layla Haddad/)).toBeVisible();
 
   // Every name, owner, comment, check-in, link and duration as it was.
@@ -94,11 +96,11 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await page.context().close();
 });
 
-test('the Convert preview fills a phone, in Arabic and dark, with Convert at its foot', async ({ browser }) => {
+test('changing the way of working fills a phone, in Arabic and dark, with its action at the foot', async ({ browser }) => {
   const page = await open(browser, 'layla', '/settings/project', { phone: true, look: ['ar', 'dark'] });
-  await page.getByTestId('convert-open').click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByTestId('convert-confirm')).toBeVisible();
+  await page.getByRole('button', { name: 'تغيير: طريقة العمل' }).click();
+  const sheet = page.getByRole('dialog', { name: 'طريقة العمل' });
+  await expect(sheet.getByRole('button', { name: 'تغيير', exact: true })).toBeInViewport();
   const box = (await sheet.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(PHONE.width - 1);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

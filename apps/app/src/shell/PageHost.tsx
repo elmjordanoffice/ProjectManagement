@@ -47,17 +47,15 @@ function useTitle(name: string | null): void {
     ? PAGES[section].label(m)
     : home
       ? SPACE_LOOK[home].label(m)
-      : pathname === '/settings'
+      : pathname === '/settings' || pathname === '/settings/project'
         ? m.settings.title
-        : pathname === '/settings/project'
-          ? m.projectSettings.title
-          : organisation
-            ? m.projects.organisation.title
-            : inKnowledge(pathname)
-              ? m.knowledge.title
-              : pathname === '/projects/new'
-                ? m.projects.newProject.title
-                : undefined;
+        : organisation
+          ? m.projects.organisation.title
+          : inKnowledge(pathname)
+            ? m.knowledge.title
+            : pathname === '/projects/new'
+              ? m.projects.newProject.title
+              : undefined;
   // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one.
   const inside = section !== null && pathname !== PAGES[section].href;
   useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);

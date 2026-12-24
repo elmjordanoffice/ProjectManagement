@@ -23,7 +23,7 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false, onLeave }: FieldProps) {
+export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false, onLeave, grows = false }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -32,6 +32,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
   // A figure and an address read from the left in both languages; other words by the language they are typed in.
   const ltr = kind === 'number' || kind === 'email' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
   const lines = kind === 'lines';
+  const wraps = lines || grows;
   const text = letters('body');
   return (
     <View style={{ alignSelf: 'stretch' }}>
@@ -53,9 +54,12 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
         <TextInput
           ref={input}
           value={value}
-          onChangeText={onChange}
+          onChangeText={grows ? (words) => onChange(words.replace(/\s*\n\s*/g, ' ')) : onChange}
           onSubmitEditing={onSubmit}
-          submitBehavior={lines ? 'newline' : 'submit'}
+          submitBehavior={lines ? 'newline' : grows ? 'blurAndSubmit' : 'submit'}
+          blurOnSubmit={grows || undefined}
+          multiline={grows}
+          rows={grows ? 1 : undefined}
           enterKeyHint={!lines && onSubmit ? 'done' : undefined}
           autoFocus={focused}
           onFocus={() => setOn(true)}
@@ -72,9 +76,9 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
           {...domProps({ 'aria-describedby': [unit, error || help ? under : null].filter(Boolean).join(' ') || undefined, 'aria-invalid': error ? true : undefined, dir: ltr ? 'ltr' : dir })}
           style={[
             text,
-            { flex: 1, minWidth: 0, color: c.ink, paddingVertical: lines ? 12 : 0, textAlign: rtl ? 'right' : 'left', writingDirection: ltr ? 'ltr' : dir, fontVariant: kind === 'number' ? ['tabular-nums'] : undefined },
+            { flex: 1, minWidth: 0, color: c.ink, paddingVertical: wraps ? 12 : 0, textAlign: rtl ? 'right' : 'left', writingDirection: ltr ? 'ltr' : dir, fontVariant: kind === 'number' ? ['tabular-nums'] : undefined },
             lines ? { minHeight: text.lineHeight * 3 + 24, textAlignVertical: 'top' } : { minHeight: 48 },
-            web({ outlineStyle: 'none', resize: 'none', fieldSizing: lines ? 'content' : undefined }),
+            web({ outlineStyle: 'none', resize: 'none', fieldSizing: wraps ? 'content' : undefined }),
           ]}
         />
         {unit ? (

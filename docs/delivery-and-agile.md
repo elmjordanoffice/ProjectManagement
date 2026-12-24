@@ -117,7 +117,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 | **Plan → Backlog** «قائمة العمل» | `/plan/backlog`; `?view=epics`, `releases`; an item opens as the task sheet from `?item={id}` | Projects with sprints or continuous flow: managers, team members, the sponsor (read); a client or vendor representative once an item is shared with their party (section 13) | The ordered backlog; epics; releases with their progress and forecast (sections 6 and 8) | 3f-a |
 | **Run → Sprint** «الدورة» | `/run/sprint`; `?view=board`, `standup`. A past or planned sprint is `/run/sprint/[number]`; its review `/run/sprint/[number]/review`, its retrospective `/run/sprint/[number]/retrospective`; planning the next sprint `/run/sprint/next` | Projects with sprints: managers, team members; the sponsor, read-only and without Stand-up and the retrospective | The current sprint: its goal, time left and burndown; the board; the stand-up; reviews and retrospectives (sections 7, 9 and 10) | 3f-a |
 | **Run → Flow** «التدفّق» | `/run/flow`; `?view=board`, `over-time`, `age` | Projects in continuous flow: as Run → Sprint | The flow board, flow over time and item age (section 14) | 3f-b |
-| **Project settings → How the work runs** «طريقة العمل» | `/settings/project`, its card in place of the approach field of Details | The project manager changes it; the co-manager reads it | The approach, sprint length, estimates, product owner, team lead, the client's part, the definition of done; from 3f-b, Convert (sections 5 and 15) | 3f-a; Convert 3f-b |
+| **The project's Settings → Way of working** «طريقة العمل» | `/settings/project`, a section of its own with the way drawn | The project manager changes it; the co-manager reads it | The approach, sprint length, estimates, product owner, team lead, the client's part, the definition of done; one *Change*, which from 3f-b also converts (sections 5 and 15) | 3f-a; converting 3f-b |
 
 **Pages that change.**
 - **Plan → Schedule.** On a project with sprints, the timeline gains a lane of sprints, each a box named "Sprint {n}" with its dates, and a Mixed project's phase that runs in sprints is drawn as that block of sprints (section 17.1). The grid lists epics and the items in sprints under their phase, each dated by its sprint; items not yet in a sprint are not on the Schedule, which says "{n} backlog items are not in a sprint yet." with a link to Plan → Backlog.
@@ -166,7 +166,7 @@ The four spaces stay the same for every role (E10); these are the new sub-pages 
 
 - **Backlog follows the sub-page rule** of `docs/spaces-and-registers.md` section 3.3: offered only while it holds something the person may read. A client or vendor representative is offered it once an item is shared with their party.
 - **The sponsor** reads the board and the burndown, which hold no one's confidence, and reads a review, which records what was shown and accepted. They read no stand-up answer, which holds people's own words about their work and their check-ins, and no retrospective, which is the team's own (decision E55).
-- **Who is the team lead and the product owner** is set in Project settings → How the work runs (section 5.3). They are responsibilities held on top of a project role, not roles of their own.
+- **Who is the team lead and the product owner** is set in the project's Settings → Way of working (section 5.3). They are responsibilities held on top of a project role, not roles of their own.
 
 ### 3.5 By device
 
@@ -246,7 +246,7 @@ The sprint length, the columns, the limit and the definition of done's line are 
 
 The contract reading suggests how the work should run, with two sentences of why, and the project manager chooses (`docs/second-additions.md` section 2; decision D10).
 
-**When.** Once the reading of the contract is done (Phase 1a), with Deputy on, a `suggest_approach` job runs as the project manager (section 18). It needs no fact confirmed, because it cites passages, not facts. Its answer waits for the project manager on Today and in Project settings → How the work runs.
+**When.** Once the reading of the contract is done (Phase 1a), with Deputy on, a `suggest_approach` job runs as the project manager (section 18). It needs no fact confirmed, because it cites passages, not facts. Its answer waits for the project manager on Today and in the project's Settings → Way of working.
 
 **What the project manager sees.** A Deputy card, "Choose how the work will run" «اختر طريقة العمل»:
 - "Deputy suggests: {approach}." «يقترح النائب: {approach}.»
@@ -258,7 +258,7 @@ The contract reading suggests how the work should run, with two sentences of why
 
 **With Deputy off,** or before the reading is done, nothing is suggested. The card reads "Choose how the work will run." with, when a contract is read, "Passages that bear on it" «مقاطع ذات صلة»: the passages in which code finds the words of a fixed list in either language (sprint, iteration, increment, backlog, product owner, release, agile, Scrum, Kanban, and their Arabic, such as «دورة», «تكرار», «إصدار», «مالك المنتج»), each opening its passage. Code only finds words; it suggests nothing, so a choice is never made for the project manager.
 
-**Reading as Step by step until chosen.** While no approach is chosen, the project reads as Step by step: no sprint page shows, and nothing is lost by waiting, because work can be added to the Schedule either way. The project manager can choose at any time in Project settings (decision E45). Once the Schedule holds a task or phase at its top, Sprints and Continuous flow are refused with "The Schedule already holds tasks, and in Sprints or Continuous flow they would move into the backlog, which is a conversion. Keep Step by step and choose Convert to see what moves before it does, or choose Mixed to keep them in the Schedule and run new phases in sprints." «في الجدول الزمني مهام قائمة، وفي «دورات قصيرة» أو «تدفّق مستمر» تنتقل إلى قائمة العمل، وهذا تحويل. أبقِ «خطوة بخطوة» واختر «تحويل» لترى ما ينتقل قبل أن ينتقل، أو اختر «مختلط» لتبقى في الجدول الزمني وتُنفَّذ المراحل الجديدة في دورات.»: on a project in Sprints or Continuous flow each task at the top is a backlog item, and moving step-by-step work into the backlog is converting (section 15), which How the work runs offers beside Change. Milestones may stay, and Mixed keeps the Schedule as it is.
+**Reading as Step by step until chosen.** While no approach is chosen, the project reads as Step by step: no sprint page shows, and nothing is lost by waiting, because work can be added to the Schedule either way. The project manager can choose at any time in Project settings (decision E45). Once the Schedule holds a task or phase at its top, Sprints and Continuous flow are refused with "The plan already holds tasks, and Sprints or Continuous flow would move them to the backlog. Choose Step by step, then Change, to see what moves first. Or choose Mixed, which leaves them where they are." «في الخطة مهام قائمة، و“دورات قصيرة” أو “تدفّق مستمر” ينقلها إلى قائمة العمل. اختر “خطوة بخطوة” ثم “تغيير” لترى ما ينتقل أولًا، أو اختر “مختلط” فتبقى في مكانها.»: on a project in Sprints or Continuous flow each task at the top is a backlog item, and moving step-by-step work into the backlog is converting (section 15), which *Change* does once a way is chosen. Milestones may stay, and Mixed keeps the Schedule as it is.
 
 **Rejected:**
 - Suggesting from the confirmed facts only. The facts hold dates and deliverables but not how the contract says the work is to be done, which sits in its clauses' words.
@@ -340,7 +340,7 @@ A Mixed project is one plan: phases and contract milestones on the outside, with
 
 ### 5.4 How the work runs: the settings
 
-Project settings → How the work runs «طريقة العمل», one card. The project manager changes it; the co-manager reads it; everyone who reads the plan reads the product owner's and the team lead's names on Team. Stored in `agile_setup` (section 21).
+The project's Settings → Way of working «طريقة العمل», one section of the page, with the way drawn beside its name. The project manager changes it; everyone else who reads the plan reads it, and reads the product owner's and the team lead's names on Team. Each setting is kept as it is chosen, with *Undo* beside it. Stored in `agile_setup` (section 21).
 
 | Setting | Values | Default |
 |---|---|---|
@@ -781,7 +781,7 @@ The owner decided on 7 December 2026 that the client's part in agile work is the
 
 ### 13.1 The choice
 
-Project settings → How the work runs → "The client in the sprints" «مشاركة العميل في الدورات», set by the project manager:
+The project's Settings → Way of working → "The client in the sprints" «مشاركة العميل في الدورات», set by the project manager:
 - **Our side only** «من جانبنا فقط» (the default). The product owner is a person on our side. The client sees no backlog item and accepts each release through step 3a's acceptance of its milestone (section 8.3). Nothing else changes for the client.
 - **The client takes part** «يشارك العميل». The product owner may be one of the client's representatives on the project, with an account. What follows applies only then.
 
@@ -863,7 +863,7 @@ The same steps as section 12.3, with items finished per week in place of points 
 
 ## 15. Converting between approaches (3f-b)
 
-A project can change how its work runs. Converting is a change of view and kind, never a copy: nothing is deleted (`docs/second-additions.md` section 2; decision E59). Only the project manager converts, from Project settings → How the work runs → "Convert" «تحويل», with a preview of every row that changes, as the import's preview does, and one confirmation.
+A project can change how its work runs. Converting is a change of view and kind, never a copy: nothing is deleted (`docs/second-additions.md` section 2; decision E59). Only the project manager converts, from the project's Settings → Way of working → *Change* «تغيير»: one panel both chooses a way while nothing in the plan would move and converts once something would, with a preview of every row that changes, as the import's preview does, and one confirmation.
 
 | From → to | What happens |
 |---|---|
@@ -875,8 +875,8 @@ A project can change how its work runs. Converting is a change of view and kind,
 
 - **What never changes:** names, people, comments, files, check-ins, history, links, register entries and their links, decisions, acceptances, documents and contract dates.
 - **The status rule** reads the project in its new shape from the next read; the snapshot that records the change records the rule's new version (section 17.3), and "Since you last looked" shows "How the status is set changed on {date}." «تغيّرت طريقة تحديد الحالة في {date}.»
-- **Each conversion** is recorded (`approach_change`, append-only), with who, when and how many rows changed, and is shown in Project settings. It cannot be undone as one change; converting back is another conversion, which restores the step-by-step shape as above.
-- **Phone.** The preview is a full page, a list of what changes grouped by phase, with "Convert" «تحويل» at the foot.
+- **Each conversion** is recorded (`approach_change`, append-only), with who, when and how many rows changed, and is shown under the way of working, in *Earlier changes*. It cannot be undone as one change; converting back is another conversion, which restores the step-by-step shape as above.
+- **Phone.** The preview is a full page, a list of what changes grouped by phase, with "Change to Mixed" «التغيير إلى “مختلط”» at the foot.
 - **A round trip loses nothing that a person entered.** A server test converts Jabal Sahr clinics booking to Mixed and back and finds every name, person, comment, check-in, link and duration as it was.
 
 **Rejected:**
