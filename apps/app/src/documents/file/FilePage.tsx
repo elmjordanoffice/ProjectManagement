@@ -17,7 +17,9 @@ import { errorCode } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { usePeople, useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
+import { InProject, useSession } from '../../state/session';
 import { ArrowsOutSimpleIcon, DownloadSimpleIcon, PencilSimpleIcon } from '../../ui/icons';
+import { untilHere, type Asked } from '../../ui/untilHere';
 import { isWeb } from '../../ui/web';
 import { About, formatOf, type Changing } from './About';
 import { OnlyItsName } from './OnlyItsName';
@@ -30,17 +32,30 @@ const DRAWN = ['image/png', 'image/jpeg', 'application/pdf'];
 
 /** `name`: what it was called on the page that opened it, until it is read. */
 export function FilePage({ id, name }: { id: string; name: string }) {
-  const { locale, m } = useLook();
+  const { m } = useLook();
   const back = { words: m.nav.documents, href: PAGE_HREF.documents };
+  const { project } = useSession();
   const read = useArchiveFile(id);
-  const today = useProject().data?.today;
   const f = read.data;
-  if (!f || !today) return <NotHere name={f?.title ?? name} back={back} read={read} />;
-  if (f.access !== 'content') return <OnlyItsName name={f.title} state={fileOn({ locale, today }, f.lifecycle, f.lifecycleOn ?? today)} back={back} />;
-  return <Kept key={f.id} f={f} today={today} back={back} />;
+  if (!f) return <NotHere name={name} back={back} read={read} />;
+  // A file of a project other than the one open is read with its own project's people, files and day.
+  return (
+    <InProject projectId={f.projectId}>
+      <Here key={f.id} f={f} elsewhere={f.projectId === project?.id ? undefined : f.projectId} back={back} />
+    </InProject>
+  );
 }
 
-function NotHere({ name, back, read }: { name: string; back: Back; read: ReturnType<typeof useArchiveFile> }) {
+function Here({ f, elsewhere, back }: { f: ArchiveFile; elsewhere: string | undefined; back: Back }) {
+  const { locale } = useLook();
+  const project = useProject();
+  const today = project.data?.today;
+  if (!today) return <NotHere name={f.title} back={back} read={project} />;
+  if (f.access !== 'content') return <OnlyItsName name={f.title} state={fileOn({ locale, today }, f.lifecycle, f.lifecycleOn ?? today)} back={back} />;
+  return <Kept f={f} today={today} elsewhere={elsewhere} back={back} />;
+}
+
+function NotHere({ name, back, read }: { name: string; back: Back; read: Asked }) {
   const failed = !!read.error && !read.data;
   useInFrame({ name, back, wide: !failed, alone: !failed, quiet: !failed });
   if (failed) return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
@@ -51,14 +66,15 @@ function NotHere({ name, back, read }: { name: string; back: Back; read: ReturnT
   );
 }
 
-function Kept({ f, today, back }: { f: ArchiveFile; today: string; back: Back }) {
+/** `elsewhere`: the file's project, where it isn't the one open. */
+function Kept({ f, today, elsewhere, back }: { f: ArchiveFile; today: string; elsewhere: string | undefined; back: Back }) {
   const { locale, layout } = useLook();
   const w = filePageWords(locale);
   const phone = layout === 'phone';
   const router = useRouter();
   const task = useTaskSheet();
-  const people = usePeople().data;
-  const index = useArchiveItems().data;
+  const [sides, files] = [usePeople(), useArchiveItems()];
+  const [people, index] = [sides.data, files.data];
   const steps = useFileSteps(f);
   const [open, setOpen] = useState<Changing | null>(null);
   const shut = () => {
@@ -156,7 +172,7 @@ function Kept({ f, today, back }: { f: ArchiveFile; today: string; back: Back })
         above={above}
         stored={pictures.length > 0}
         after
-        aside={(beside) => <About f={f} seers={seers} today={today} two={!beside && !phone} onChange={changes ? setOpen : null} onTask={task.open} />}
+        aside={(beside) => <About f={f} seers={seers} noSeers={f.sharing ? untilHere([sides, files], 3) : null} today={today} two={!beside && !phone} onChange={changes ? setOpen : null} onTask={(taskId) => task.open(taskId, elsewhere)} />}
       >
         {pictures.length ? (
           <StoredPages
