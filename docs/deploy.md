@@ -45,7 +45,7 @@ Do this first, for any of the three ways. You tell the provider one address, cal
 6. Start: `docker compose up --detach --build --wait`. The first time takes a while, because it builds the image.
 7. Open `https://pm.example.com`. The certificate is fetched by itself, and renewed.
 
-- **See what it says:** `docker compose logs app`. A setting that is missing or wrong is said there in plain words. What goes wrong while people work is there as an event and a code, never with what they wrote.
+- **See what it says:** `docker compose logs app`. A setting that is missing or wrong is said there in plain words. What goes wrong while people work is there as an event and a code, never with what they wrote. Three warnings about `canvas`, `DOMMatrix` and `Path2D` at each start are the PDF reader's and mean nothing here: it reads text, and draws no pages.
 - **A new version:** get the new code, take a backup, then run step 6 again. The database is brought up to date as it starts.
 - **Back up:** `./backup.sh` writes the database and the files together into `backups/`, while people work. Run it every night, and copy the folder to another place. The database in it is not encrypted, so guard it. A line for `crontab -e`: `0 2 * * * /path/to/deploy/backup.sh`
 - **Restore:** `./restore.sh backups/<which>` puts it back, on this machine or on a new one that has the same `.env`.
