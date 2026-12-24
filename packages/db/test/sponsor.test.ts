@@ -178,6 +178,10 @@ const WRITES = new Set([
   'take_back_delivery',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
+  // An answer given without a connection is recorded with the moment it was given: only by whoever gave it, in the act that records it, and nothing comes back.
+  'checkin_given',
+  // A comment, a note or a line of feedback is removed and put back by whoever may; nothing comes back, and nobody else's is found (removed-lines.test.ts).
+  'remove_line', 'put_line_back',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
   'take_back_rehearsal_answer', 'may_take_back_rehearsal_answer',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
@@ -246,6 +250,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     can_see_project: one('select app.can_see_project($1) as r', [project]),
     // A milestone delivered and waiting for its party, with the day it was delivered, and nothing else of the acceptance (E168).
     delivered_milestones: one('select * from app.delivered_milestones($1)', [project]),
+    // Whether Deputy is writing something: told to the managers alone (migration 0187).
+    deputy_at_work: [...each("select app.deputy_at_work('draft_report', $1) as r", reports), ...one("select app.deputy_at_work('suggest_approach', $1) as r", [project])],
     document_access: each('select app.document_access($1) as r', docs),
     guest_party: one('select app.guest_party($1) as r', [project]),
     holds_ra: one('select app.holds_ra($1, $2) as r', [project, 'deliverable:solution design document']),
@@ -549,6 +555,9 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
     // The stand-up's summary and the retrospective's notes are the team's: nothing reaches the sponsor.
     expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
+    // Nor whether Deputy is writing for the managers, whatever is under way.
+    expect(results.deputy_at_work!.length).toBeGreaterThan(1);
+    expect(results.deputy_at_work!.every((r) => (r as { r: boolean }).r === false)).toBe(true);
     // Nor of the team channel: not that there is one, who reads it, or a word found in it.
     expect([results.reads_team_channel, results.reads_channel, results.writes_channel]).toEqual([[{ r: false }], [{ r: false }], [{ r: false }]]);
     expect([results.my_channel_ids, results.channel_reader, results.channel_readers, results.people_named, results.tasks_named, results.search_messages, results.messages_to_read_again]).toEqual([[], [], [], [], [], [], []]);
