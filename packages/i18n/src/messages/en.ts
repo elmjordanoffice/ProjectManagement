@@ -52,6 +52,7 @@ import { newProjectPageEn } from './newProjectPageEn';
 import { settingsPageEn } from './settingsPageEn';
 import { signInEn } from './signInEn';
 import { feelEn } from './feelEn';
+import { waitingEn } from './waitingEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2222,6 +2223,7 @@ export const en = {
   contractPage: contractPageEn,
   openQuestion: questionEn,
   feel: feelEn,
+  waiting: waitingEn,
 };
 
 export type Messages = typeof en;

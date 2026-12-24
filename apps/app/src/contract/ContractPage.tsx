@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import type { DueRule } from '@almodeer/domain';
-import { contractPageWords, factsPageWords, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
+import { contractPageWords, factsPageWords, firstName, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
 import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
 import { useTRPC } from '../lib/trpc';
@@ -209,7 +209,7 @@ function AskClient({ asked, data }: { asked: readonly AskedQuestion[]; data: Con
   const { button, panel } = useLetter(`contract:${project!.id}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language, ...letter });
   return (
     <>
-      {button({ as: 'go', wide: layout === 'phone', name: person ? interpolate(w.button, { name: isolateName(locale, person.split(' ')[0]!) }) : w.buttonAnyone })}
+      {button({ as: 'go', wide: layout === 'phone', name: person ? interpolate(w.button, { name: isolateName(locale, firstName(person)) }) : w.buttonAnyone })}
       {panel}
     </>
   );

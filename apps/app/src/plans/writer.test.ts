@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ListSection, SectionValue } from '@almodeer/domain';
-import { planWriter, type PlanAt } from './writer';
+import { planWriter, type PlanAt, type Unsaved } from './writer';
 
 const list = (...texts: string[]): ListSection => ({ block: 'list', items: texts.map((text, i) => ({ id: `i${i}`, text, origin: 'deputy', refs: [], why: null, check: null })) });
 const said = (value: SectionValue | undefined) => (value?.block === 'list' ? value.items.map((i) => i.text) : null);
@@ -186,5 +186,61 @@ describe('what is typed on a plan', () => {
     writer.write('risks', list('One', 'Two', 'Three'));
     await vi.waitFor(() => expect(writer.waits()).toBe(false));
     expect(writer.now().failed).toBeNull();
+  });
+
+  /** A page left while nothing could be saved, and what it leaves for the next visit. */
+  async function left(start: Record<string, SectionValue>, typed: Record<string, SectionValue>) {
+    let unsaved: Unsaved = {};
+    const writer = planWriter({ save: () => Promise.reject(new Error('no answer')), load: () => Promise.reject(new Error('no answer')), changed: () => false, onSaved: () => undefined, onUnsaved: (now) => (unsaved = now) }, 5);
+    writer.read({ rowVersion: 1, sections: start });
+    for (const [section, value] of Object.entries(typed)) writer.write(section, value);
+    await writer.flush();
+    // It is kept as JSON where the app itself is loaded again.
+    return JSON.parse(JSON.stringify(unsaved)) as Unsaved;
+  }
+
+  it('leaves what couldn’t be saved for the next visit, which puts it back, saves it and says so until the next letter', async () => {
+    const start = { risks: list('One'), success: list('Used') };
+    const unsaved = await left(start, { risks: list('One', 'Two') });
+    expect(Object.keys(unsaved)).toEqual(['risks']);
+    const p = plan(start);
+    p.writer.restore(unsaved);
+    expect(said(p.writer.now().mine.risks)).toEqual(['One', 'Two']);
+    expect(p.writer.now().back).toBe(true);
+    await p.writer.flush();
+    expect(said(p.server().sections.risks)).toEqual(['One', 'Two']);
+    expect(p.writer.now()).toMatchObject({ back: true, failed: null, saving: false });
+    p.writer.write('risks', list('One', 'Two', 'Three'));
+    expect(p.writer.now().back).toBe(false);
+  });
+
+  it('keeps nothing for the next visit once everything is saved', async () => {
+    const heard: string[][] = [];
+    const writer = planWriter({ save: (_s, _v, row) => Promise.resolve(row + 1), load: () => Promise.reject(new Error('no answer')), changed: () => false, onSaved: () => undefined, onUnsaved: (now) => heard.push(Object.keys(now)) }, 5);
+    writer.read({ rowVersion: 1, sections: { risks: list('One') } });
+    writer.write('risks', list('One', 'Two'));
+    // On its way it isn't saved yet: the page may be left before the answer comes.
+    const flushed = writer.flush();
+    expect(heard.at(-1)).toEqual(['risks']);
+    await flushed;
+    expect(heard.at(-1)).toEqual([]);
+  });
+
+  it('asks which stands where someone else wrote in the section before the person was back', async () => {
+    const unsaved = await left({ risks: list('One') }, { risks: list('One, by Layla') });
+    const p = plan({ risks: list('One, by Hana') });
+    p.writer.restore(unsaved);
+    await p.writer.flush();
+    expect(said(p.writer.now().meanwhile?.theirs)).toEqual(['One, by Hana']);
+    expect(said(p.writer.now().meanwhile?.yours)).toEqual(['One, by Layla']);
+    expect(p.saves).toEqual([]);
+  });
+
+  it('says nothing of words that arrived after all', async () => {
+    const unsaved = await left({ risks: list('One') }, { risks: list('One', 'Two') });
+    const p = plan({ risks: list('One', 'Two') });
+    p.writer.restore(unsaved);
+    expect(p.writer.now()).toMatchObject({ mine: {}, back: false });
+    expect(p.saves).toEqual([]);
   });
 });

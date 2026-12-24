@@ -20,11 +20,11 @@ export function useVersions(desk: Desk, onShow: (versionId: string | undefined) 
 export function SaveState({ desk, needs, onBoth }: { desk: Pick<Desk, 'written' | 'flush'>; /** What is missing before it can be kept: saving again would change nothing. */ needs?: string | null; onBoth: (section: string) => void }) {
   const { locale } = useLook();
   const w = planPageWords(locale);
-  const { saving, failed, meanwhile } = desk.written;
+  const { saving, failed, meanwhile, back } = desk.written;
   if (!failed && !meanwhile) {
     return (
       <Words as="note" tone="mute">
-        {saving ? w.saving : w.saves}
+        {saving ? w.saving : back ? w.back.saved : w.saves}
       </Words>
     );
   }
@@ -38,7 +38,7 @@ export function SaveState({ desk, needs, onBoth }: { desk: Pick<Desk, 'written' 
   return (
     <Acts close>
       <Words as="note" weight="600">
-        {w.unsaved}
+        {back ? w.back.unsaved : w.unsaved}
       </Words>
       <Act small onPress={() => (meanwhile ? onBoth(meanwhile.section) : void desk.flush())}>
         {meanwhile ? w.both : w.saveAgain}
@@ -47,7 +47,8 @@ export function SaveState({ desk, needs, onBoth }: { desk: Pick<Desk, 'written' 
   );
 }
 
-export const unsaved = ({ written: { failed, meanwhile } }: Pick<Desk, 'written'>): boolean => !!failed || !!meanwhile;
+/** Whether the line has more to say than that everything is kept, and so stands where there is little room as well. */
+export const saysMore = ({ written: { failed, meanwhile, back } }: Pick<Desk, 'written'>): boolean => !!failed || !!meanwhile || back;
 
 export function VersionChip({ desk, onShow, start, onBoth }: { desk: Desk; onShow: (versionId: string | undefined) => void; start: MenuWay | null; onBoth: (section: string) => void }) {
   const { locale, layout } = useLook();
@@ -74,7 +75,12 @@ export function VersionChip({ desk, onShow, start, onBoth }: { desk: Desk; onSho
           {now}
         </Words>
       )}
-      {desk.editable && (layout === 'desktop' || unsaved(desk)) ? <SaveState desk={desk} onBoth={onBoth} /> : null}
+      {desk.editable && (layout === 'desktop' || saysMore(desk)) ? <SaveState desk={desk} onBoth={onBoth} /> : null}
+      {desk.behind ? (
+        <Words as="note" weight="600">
+          {w.back.behind}
+        </Words>
+      ) : null}
     </>
   );
 }

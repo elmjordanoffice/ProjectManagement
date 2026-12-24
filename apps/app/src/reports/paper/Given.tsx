@@ -10,11 +10,13 @@ import { alsoReads, interpolate, isolateName, joinList, outgoingPageWords, perso
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
-import { Block, Note, opened, People, ShownLink, type Made } from '../../links/giving';
+import { Block, Note, opened, People, ShownLink } from '../../links/giving';
 import { HowPanel, type HowSent } from '../../links/HowPanel';
 import { Links } from '../../links/LinksPanel';
+import type { Made } from '../../links/made';
 import { usePeople } from '../../screens/hooks';
 import { lostOf, untilHere } from '../../ui/untilHere';
+import { useReportLinks } from '../delivery/data';
 import { allowedShare, shareTicks } from '../delivery/words';
 import { useReportsList, type ManagedReport } from '../data';
 import { REPORTS_PAGE } from '../page/hrefs';
@@ -30,7 +32,7 @@ interface GivenProps {
   isManager: boolean;
   readOnly: boolean;
   made: Made | null;
-  /** A link was copied or the file downloaded, so the next thing is to say it went. */
+  /** A link to it that opens was made here, or the file was downloaded, so the next thing is to say it went. */
   taken: boolean;
   onLink: (days?: number) => Promise<boolean>;
   onDownload: () => void;
@@ -202,11 +204,10 @@ function Has(props: GivenProps) {
   const { locale } = useLook();
   const words = reportPaperWords(locale);
   const w = words.has;
-  const trpc = useTRPC();
   const { today } = page;
   const date = (day: string) => slipDay({ locale, today }, day);
   const sentOn = page.sentOn ?? today;
-  const links = useQuery(trpc.reportDelivery.links.queryOptions({ id: page.id }));
+  const links = useReportLinks(page.id, true);
   const live = links.data?.links.find((l) => l.state === 'live');
   const next = useReportsList('drafts').data?.rules.find((r) => r.kind === page.kind && r.next && r.next > sentOn)?.next ?? null;
   const readers = ([page.commentReaders.sponsor ? 'sponsor' : null, page.commentReaders.team ? 'team' : null] as const).flatMap((r) => (r ? [r] : []));
@@ -250,11 +251,11 @@ function Has(props: GivenProps) {
 }
 
 /** Every link that was made to it, and the way to a new one. */
-export function LinksPanel({ page, steps, made, onLink, onClose }: { page: ManagedReport; steps: ReportSteps; made: Made | null; onLink: (days: number) => Promise<boolean>; onClose: () => void }) {
+export function LinksPanel({ page, steps, made, onLink, onStopped, onClose }: { page: ManagedReport; steps: ReportSteps; made: Made | null; onLink: (days: number) => Promise<boolean>; onStopped: (id: string) => void; onClose: () => void }) {
   const words = reportPaperWords(useLook().locale);
   const refused = useReportRefusal();
   const tell = useTell();
-  const read = useQuery(useTRPC().reportDelivery.links.queryOptions({ id: page.id }));
+  const read = useReportLinks(page.id, true);
   return (
     <Links
       title={words.links.title}
@@ -269,7 +270,14 @@ export function LinksPanel({ page, steps, made, onLink, onClose }: { page: Manag
       stop={steps.stop}
       why={refused}
       onLink={onLink}
-      onStop={(id) => steps.stop.mutate(id, { onSuccess: () => tell(words.told.stopped) })}
+      onStop={(id) =>
+        steps.stop.mutate(id, {
+          onSuccess: () => {
+            onStopped(id);
+            tell(words.told.stopped);
+          },
+        })
+      }
       onClose={onClose}
     />
   );

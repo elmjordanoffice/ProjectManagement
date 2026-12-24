@@ -6,7 +6,7 @@
 import { askDateWords } from './askDateWords';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
-import { isolateName, joinList, names, personName } from './names';
+import { firstName, isolateName, joinList, names, personName } from './names';
 import { slipLateness } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
@@ -68,7 +68,7 @@ const words = {
     noParties: 'Nothing is owed to another company, or by one, yet.',
     today: 'Today',
     inContract: '{date} in the contract',
-    barsSaid: '{label}, on the days they are planned: {names}.',
+    barsSaid: '{label}, on the days they are planned.',
     empty: { title: 'No commitments yet', body: 'A task with an owner and a date is a commitment. They come from the Schedule.', start: 'Open the Schedule' },
     hidden: { title: 'This page is for the project team', body: 'What you owe and are owed is on Today.', start: 'Open Today' },
     tools: { more: 'More', export: 'Export to Excel', trend: 'Risk week by week' },
@@ -129,7 +129,7 @@ const words = {
     noParties: 'لا التزامات بعد بيننا وبين جهة أخرى.',
     today: 'اليوم',
     inContract: '{date} في العقد',
-    barsSaid: '{label} على الأيام المخططة: {names}.',
+    barsSaid: '{label} على الأيام المخططة.',
     empty: { title: 'لا التزامات بعد', body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', start: 'فتح الجدول الزمني' },
     hidden: { title: 'هذه الصفحة لفريق المشروع', body: 'ما عليك وما يخصك في صفحة اليوم.', start: 'فتح صفحة اليوم' },
     tools: { more: 'المزيد', export: 'تصدير إلى Excel', trend: 'الخطر أسبوعًا بأسبوع' },
@@ -163,7 +163,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
   const count = (n: number) => formatNumber(locale, n);
   const name = (text: string) => isolateName(locale, text);
   /** A person as a sentence calls them: by their first name, where it has one that tells them apart from their family's. */
-  const first = (full: string) => personName(locale, full.trim().split(/\s+/)[0] ?? full);
+  const first = (full: string) => personName(locale, firstName(full));
   const ago = (on: string) => {
     const since = daysFrom(on, today);
     return since <= 0 ? w.ago.today : since === 1 ? w.ago.yesterday : pluralise(locale, w.ago.days, since);

@@ -1,7 +1,7 @@
 /** What Knowledge keeps, each kind in its own shape: a guide is its page, a contact a face with the way to write to them, a term its meaning, a question its answer. */
 import type { ReactNode } from 'react';
 import { Linking, View } from 'react-native';
-import { formatDate, formatNumber, interpolate, isolate, isolateName, knowledgePageWords, slipDay, slipSum, termName, textDirection, type Locale } from '@almodeer/i18n';
+import { firstName, formatDate, formatNumber, interpolate, isolate, isolateName, knowledgePageWords, slipDay, slipSum, termName, textDirection, type Locale } from '@almodeer/i18n';
 import { Face } from '../../drawings';
 import { Act, Acts, Col, Cols, Facts, Row, Rows, useCopy, useLook, Words } from '../../kit';
 import { Cover, FiledRow, type CoverOf } from '../../kit/sheet';
@@ -64,7 +64,7 @@ export function WriteTo({ name, email }: { name: string; email: string }) {
     <View style={{ gap: 8 }}>
       <Acts>
         <Act small onPress={() => void Linking.openURL(`mailto:${email}`).catch(() => undefined)}>
-          {interpolate(w.writeTo, { name: isolateName(locale, name.split(' ')[0]!) })}
+          {interpolate(w.writeTo, { name: isolateName(locale, firstName(name)) })}
         </Act>
         <Act small said={`${w.address}: ${email}`} onPress={() => void copy(email, w.copied)}>
           {w.address}
