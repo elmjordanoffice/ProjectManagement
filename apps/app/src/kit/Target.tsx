@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type PressableStateCallbackType, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { corner, movement } from '@almodeer/tokens';
@@ -6,11 +6,12 @@ import { isWeb, web } from '../ui/web';
 import type { Press } from './hand';
 import { useLook } from './look';
 import { cameFrom } from './parts/wayBack';
+import { pressed } from './pressed';
 import { both, useNear, ways } from './ways';
 
 export interface TargetState {
   pressed: boolean;
-  /** A pointer is over it. Nothing may be there only then. */
+  /** A pointer is over it, or what it opened is open. Nothing may be there only then. */
   hovered: boolean;
   /** The keyboard is on it. */
   focused: boolean;
@@ -40,6 +41,16 @@ type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shi
 /** A click meant for the browser itself: a new tab, a new window, a download. */
 const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.button ?? 0) !== 0);
 
+/** Where in the window it was pressed. By the keyboard, that is the middle of it. */
+function whereOf(e: GestureResponderEvent): { x: number; y: number } | null {
+  const { pageX, pageY } = e.nativeEvent;
+  if (!isWeb) return { x: pageX, y: pageY };
+  const { clientX = 0, clientY = 0 } = e.nativeEvent as unknown as Partial<MouseEvent>;
+  if (clientX || clientY) return { x: clientX, y: clientY };
+  const box = (e.currentTarget as unknown as HTMLElement | null)?.getBoundingClientRect?.();
+  return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+}
+
 /** What React Native's own press takes Space for, on the web, is a button alone. These are pressed by it too, as every browser's own are. */
 const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox']);
 
@@ -49,6 +60,8 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const router = useRouter();
   const link = to.href !== undefined;
   const node = useRef<TargetNode>(null);
+  const own = useId();
+  const lit = useSyncExternalStore(pressed.listen, () => pressed.lit(own), () => false);
   useImperativeHandle(ref, () => node.current as TargetNode);
   // On the web a Pressable says only its own `disabled`, and a disabled button can't be reached by the keyboard. So the
   // state is written here.
@@ -61,9 +74,10 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const near = useNear(off ? undefined : to.href);
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
-    return { pressed: s.pressed && !off, hovered: (on.hovered ?? false) && !off, focused: (on.focused ?? false) && keyboard };
+    return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
   };
   const press = (e: GestureResponderEvent) => {
+    pressed.note(own, node.current, whereOf(e));
     if (to.href === undefined) {
       if (off) lacks?.();
       else to.onPress();

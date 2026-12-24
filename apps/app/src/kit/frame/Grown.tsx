@@ -1,40 +1,68 @@
-import { useEffect, type ReactNode, type Ref } from 'react';
-import type { ViewProps, ViewStyle } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
+import { Pressable, type ViewProps, type ViewStyle } from 'react-native';
+import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { movement } from '@almodeer/tokens';
 import { useLook } from '../look';
+import { pressed } from '../pressed';
 import type { TargetNode } from '../Target';
-import { GrowthContext } from './growth';
+import { StrengthContext } from './growth';
+import type { Thrown } from './moving';
+import { moves, towards, type Growth } from './smooth';
 
-export type Growth =
-  /** A menu: a little smaller, from its button's corner. */
-  | 'menu'
-  /** A panel: from its button itself. */
-  | 'button'
-  /** A sheet: up from the window's foot. */
-  | 'foot';
+export interface GrownProps extends Omit<ViewProps, 'style' | 'ref'> {
+  how: Growth;
+  /** Of two that open in one place, the second takes over from the first. */
+  place: string;
+  /** The corner a menu comes from. */
+  corner?: string;
+  /** The middle of a panel in the window: it comes from what was pressed, towards here. */
+  middle?: { x: number; y: number };
+  /** Dims what is behind it, as far as it is there itself. A press on it closes. */
+  dims?: { colour: string; onPress: () => void };
+  /** It knows where it stands. Until then it isn't seen. */
+  ready?: boolean;
+  /** How much of the window a sheet stands on. */
+  tall?: number;
+  /** How a finger left it, as it goes. */
+  thrown?: () => Thrown | null;
+  style?: ViewStyle;
+  children: ReactNode;
+  ref?: Ref<TargetNode>;
+}
 
-const FROM = { menu: 0.96, button: 0.3 } as const;
-
-/** Glass that grows from what opened it, showing at once as it does. With less motion asked for it fades in at its place. */
-export function Grown({ how, from, style, children, ref, ...rest }: Omit<ViewProps, 'style' | 'ref'> & { how: Growth; /** The corner it grows from. */ from: string; style?: ViewStyle; children: ReactNode; ref?: Ref<TargetNode> }) {
-  const { still, window } = useLook();
-  const at = useSharedValue(0);
+/**
+ * What opens, in the apps: a spring takes it to its place, and what it was opened from stays lit meanwhile. It goes with the
+ * window it stands in, which the system fades with everything in it (`Layer`).
+ */
+export function Grown({ how, place: _place, corner, middle, dims, ready = true, tall = 0, thrown: _thrown, style, children, ref, ...rest }: GrownProps) {
+  const { still, rtl, window } = useLook();
+  const way = useSharedValue(0);
   useEffect(() => {
-    at.set(withTiming(1, { duration: movement.standard, easing: Easing.bezier(...movement.curve), reduceMotion: ReduceMotion.Never }));
-  }, [at]);
-  const { height } = window;
-  const grown = useAnimatedStyle(() => {
+    if (!ready) return;
+    way.set(still ? withTiming(1, { duration: movement.reducedFade, reduceMotion: ReduceMotion.Never }) : withSpring(1, { duration: moves[how].opens * 1000, dampingRatio: 1, reduceMotion: ReduceMotion.Never }));
+    return pressed.hold();
+  }, [way, ready, still, how]);
+  const [from] = useState(() => towards(how, middle ? pressed.at() : null, middle ?? { x: 0, y: 0 }, rtl));
+  const { full, scale } = moves[how];
+  const far = (tall || window.height) + 24;
+  const strength = useDerivedValue(() => (still ? way.get() : full ? Math.min(1, way.get() / full) : 1));
+  const stands = useAnimatedStyle(() => {
     if (still) return {};
-    const t = at.get();
-    if (how === 'foot') return { transform: [{ translateY: (1 - t) * height }] };
-    return { transform: [{ scale: FROM[how] + (1 - FROM[how]) * t }] };
+    const at = way.get();
+    if (how === 'sheet') return { transform: [{ translateY: (1 - at) * far }] };
+    return { transform: [{ translateX: from.x * (1 - at) }, { translateY: from.y * (1 - at) }, { scale: interpolate(at, [0, 1], [scale, 1]) }] };
   });
+  const dimmed = useAnimatedStyle(() => ({ opacity: how === 'sheet' ? way.get() : strength.get() }));
   return (
-    <GrowthContext.Provider value={still ? movement.reducedFade : how === 'foot' ? null : movement.press}>
-      <Animated.View {...rest} ref={ref} style={[style, { transformOrigin: from }, grown]}>
+    <StrengthContext.Provider value={how === 'sheet' && !still ? null : strength}>
+      {dims ? (
+        <Animated.View style={[{ position: 'absolute', inset: 0, backgroundColor: dims.colour }, dimmed]}>
+          <Pressable aria-hidden accessible={false} onPress={dims.onPress} style={{ flex: 1 }} />
+        </Animated.View>
+      ) : null}
+      <Animated.View {...rest} ref={ref} style={[style, corner ? { transformOrigin: corner } : null, stands]}>
         {children}
       </Animated.View>
-    </GrowthContext.Provider>
+    </StrengthContext.Provider>
   );
 }

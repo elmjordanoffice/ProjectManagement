@@ -1,0 +1,330 @@
+/**
+ * Steps everything that opens and shuts a sixtieth of a second at a time, in both languages, and looks at every frame.
+ *
+ *   node sheet/smooth.ts              every check
+ *   node sheet/smooth.ts sheet        those whose name holds the word
+ *
+ * A box and its words are one thing: they are as strong as each other in every frame, and no edge jumps. It goes the way it
+ * came, can be turned round on its way, and while it leaves it takes no press, is out of reach, and has given the keyboard
+ * back. With less motion there is one short fade. The run fails where any of it is not so.
+ */
+import { chromium, type Browser, type Page } from '@playwright/test';
+import { buildSheet } from './build.ts';
+import type { View } from './options.ts';
+import { openStory, steady } from './picture.ts';
+
+type Lang = View['lang'];
+interface Check {
+  name: string;
+  story: string;
+  width: number;
+  height?: number;
+  still?: boolean;
+  /** What is wrong, in words; nothing where all is well. */
+  run: (page: Page, lang: Lang) => Promise<string | null>;
+}
+
+const pick = (lang: Lang, en: string, ar: string) => (lang === 'ar' ? ar : en);
+const FRAME = 1000 / 60;
+/** An edge goes no further than this between two frames, on a phone and on a computer. */
+const STEP = { phone: 64, desktop: 24 } as const;
+
+/** From here on the browser's own movements stand still, and go on by `step`. */
+const hold = (page: Page) =>
+  page.evaluate(() => {
+    const held = new Set<Animation>();
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...of: Parameters<typeof animate>) {
+      const one = animate.apply(this, of);
+      one.pause();
+      one.currentTime = 0;
+      held.add(one);
+      return one;
+    };
+    Object.assign(window, {
+      step: (by: number) => {
+        for (const one of [...held]) {
+          const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
+          const next = Number(one.currentTime ?? 0) + by;
+          if (one.playState === 'idle' || next >= end) held.delete(one);
+          if (one.playState === 'idle') continue;
+          if (next >= end) one.finish();
+          else one.currentTime = next;
+        }
+        return new Promise((then) => setTimeout(then, 0));
+      },
+    });
+  });
+const step = (page: Page, by = FRAME) => page.evaluate((ms) => (window as unknown as { step: (by: number) => Promise<void> }).step(ms), by);
+const settle = async (page: Page) => {
+  for (let i = 0; i < 8; i += 1) await step(page, 200);
+};
+
+interface Box {
+  x: number;
+  y: number;
+  end: number;
+  foot: number;
+  /** The glass, the words and the rim. */
+  layers: number[];
+  leaving: boolean;
+  /** What a press on the middle of it would meet is in it. */
+  takes: boolean;
+  reached: boolean;
+}
+
+/** The last box that opened, as it is drawn now. */
+const box = (page: Page): Promise<Box | null> =>
+  page.evaluate(() => {
+    const glass = [...document.querySelectorAll('[data-glass="panel"], [data-glass="plain"]')].at(-1);
+    const pane = glass?.parentElement;
+    if (!pane || getComputedStyle(pane).visibility === 'hidden') return null;
+    const { left: x, top: y, right: end, bottom: foot } = pane.getBoundingClientRect();
+    const gone = pane.closest<HTMLElement>('[data-leaving]');
+    const under = document.elementFromPoint((x + end) / 2, Math.min((y + foot) / 2, (y + window.innerHeight) / 2));
+    return {
+      ...{ x, y, end, foot },
+      layers: [...pane.children].map((layer) => Number(getComputedStyle(layer).opacity)),
+      leaving: !!gone,
+      takes: pane.contains(under),
+      reached: !!gone && (!gone.inert || gone.getAttribute('aria-hidden') !== 'true' || [...gone.querySelectorAll('[id], [role], [data-testid]')].some((node) => node instanceof HTMLElement)),
+    };
+  });
+
+/** It has been laid out and stands in its place, however busy the machine is. */
+const there = async (page: Page) => {
+  for (let i = 0; i < 100 && (await box(page))?.leaving !== false; i += 1) await page.waitForTimeout(10);
+};
+
+/** All that was on its way out has gone from the page. */
+const nothingLeft = (page: Page) =>
+  page.waitForFunction(() => !document.querySelector('[data-leaving]'), undefined, { timeout: 1000 }).then(
+    () => true,
+    () => false,
+  );
+
+const apart = (a: Box, b: Box) => Math.max(...(['x', 'y', 'end', 'foot'] as const).map((edge) => Math.abs(a[edge] - b[edge])));
+const strength = ({ layers }: Box) => layers[0] ?? 1;
+
+/** Goes on until nothing moves, and says what is wrong with a frame. */
+async function watched(page: Page, most: number, way: 'opens' | 'goes', before?: Box): Promise<string | null> {
+  let last = before ?? null;
+  for (let frame = 0; frame < 60; frame += 1) {
+    const now = await box(page);
+    if (!now) return way === 'goes' ? (frame > 3 ? null : `it is gone in frame ${frame}`) : `nothing is there in frame ${frame}`;
+    if (new Set(now.layers.map((layer) => layer.toFixed(2))).size > 1) return `frame ${frame}: its glass and its words are ${now.layers.map((layer) => layer.toFixed(2)).join(', ')} strong`;
+    if (last && apart(now, last) > most) return `frame ${frame}: an edge goes ${Math.round(apart(now, last))} points`;
+    if (last && Math.abs(strength(now) - strength(last)) > 0.4) return `frame ${frame}: it goes from ${strength(last).toFixed(2)} to ${strength(now).toFixed(2)} at once`;
+    if (way === 'goes' && !now.leaving) return `frame ${frame}: it is still there`;
+    if (now.leaving && now.takes) return `frame ${frame}: a press meets it while it leaves`;
+    if (now.leaving && now.reached) return `frame ${frame}: it can be reached while it leaves`;
+    if (way === 'opens' && last && frame > 40 && apart(now, last) === 0) return strength(now) === 1 ? null : 'it never is all there';
+    last = now;
+    await step(page);
+  }
+  return way === 'opens' ? 'it never comes to rest' : 'it never goes';
+}
+
+const keyboardOn = (page: Page, button: string) => page.evaluate((css) => document.activeElement?.closest(css) !== null, button);
+
+interface Opens {
+  story: string;
+  width: number;
+  height?: number;
+  /** What opens it. */
+  button: (lang: Lang) => string;
+  /** It stands open as the page is drawn. */
+  open?: boolean;
+  shut?: (page: Page, lang: Lang) => Promise<void>;
+}
+
+const escape = (page: Page) => page.keyboard.press('Escape');
+const boxes: Record<string, Opens> = {
+  'a panel beside the page': { story: 'frame/today', width: 1440, button: () => '[aria-keyshortcuts="Meta+J Control+J"]' },
+  'a sheet on a phone': {
+    story: 'parts/panel',
+    width: 390,
+    height: 844,
+    open: true,
+    button: (lang) => `[role="button"]:has-text("${pick(lang, 'Open the panel', 'فتح اللوحة')}"), button:has-text("${pick(lang, 'Open the panel', 'فتح اللوحة')}")`,
+    shut: async (page, lang) => page.locator(`[role="dialog"] [aria-label="${pick(lang, 'Close', 'إغلاق')}"]`).click(),
+  },
+  'a menu': { story: 'frame/today', width: 1440, button: () => '[aria-haspopup="menu"]:has-text("LH")' },
+  'the search': { story: 'frame/today', width: 1440, button: () => '[aria-keyshortcuts="Meta+K Control+K"]' },
+  'the card of a source': { story: 'parts/sources', width: 1200, button: () => '[aria-haspopup="dialog"]' },
+};
+
+const ready = async (page: Page, { open }: Opens) => {
+  await hold(page);
+  if (!open) return;
+  await escape(page);
+  await settle(page);
+};
+
+const opensAndGoes: Check[] = Object.entries(boxes).map(([name, of]) => ({
+  name: `${name} opens and goes as one thing`,
+  ...of,
+  run: async (page, lang) => {
+    const most = of.width < 600 ? STEP.phone : STEP.desktop;
+    await ready(page, of);
+    const button = page.locator(of.button(lang)).first();
+    await button.click();
+    await there(page);
+    const opening = await watched(page, most, 'opens');
+    if (opening) return `opening, ${opening}`;
+    await settle(page);
+    const before = (await box(page))!;
+    await (of.shut ?? escape)(page, lang);
+    if (!(await keyboardOn(page, of.button(lang).replace(/:has-text\([^)]*\)/g, '')))) return 'the keyboard is not back on what opened it as it starts to leave';
+    const going = await watched(page, most, 'goes', before);
+    return going ? `going, ${going}` : null;
+  },
+}));
+
+const turnedRound: Check[] = Object.entries(boxes).map(([name, of]) => ({
+  name: `${name} is turned round on its way`,
+  ...of,
+  run: async (page, lang) => {
+    const most = of.width < 600 ? STEP.phone : STEP.desktop;
+    await ready(page, of);
+    const button = page.locator(of.button(lang)).first();
+    await button.click();
+    for (let i = 0; i < 9; i += 1) await step(page);
+    await (of.shut ?? escape)(page, lang);
+    for (let i = 0; i < 4; i += 1) await step(page);
+    const before = await box(page);
+    if (!before?.leaving) return 'it is not on its way out after four frames';
+    await button.dispatchEvent('click');
+    await there(page);
+    const again = await watched(page, most, 'opens', before);
+    if (again) return again;
+    return (await nothingLeft(page)) ? null : 'what it took over from is still there';
+  },
+}));
+
+const calm: Check[] = Object.entries(boxes).map(([name, of]) => ({
+  name: `${name} only fades with less motion`,
+  ...of,
+  still: true,
+  run: async (page, lang) => {
+    await ready(page, of);
+    await page.locator(of.button(lang)).first().click();
+    await there(page);
+    const opening = await watched(page, 0.5, 'opens');
+    if (opening) return `opening, ${opening}`;
+    await settle(page);
+    const before = (await box(page))!;
+    await (of.shut ?? escape)(page, lang);
+    const going = await watched(page, 0.5, 'goes', before);
+    return going ? `going, ${going}` : null;
+  },
+}));
+
+const another: Check = {
+  name: 'a panel takes the place of another',
+  story: 'p2-task/open',
+  width: 1440,
+  run: async (page) => {
+    await hold(page);
+    const before = await box(page);
+    if (!before) return 'no panel is open';
+    await page.locator('[aria-keyshortcuts="Meta+J Control+J"]').first().click();
+    const now = (await box(page))!;
+    if (apart(before, now) > 1 || strength(now) < 1) return 'the box does not stay';
+    await settle(page);
+    return (await nothingLeft(page)) ? null : 'the first one is still there';
+  },
+};
+
+const sheet = boxes['a sheet on a phone']!;
+/** The middle of the short line at the top of a sheet. */
+const handle = async (page: Page) => {
+  const at = (await page.locator('[role="dialog"] button, [role="dialog"] [role="button"]').first().boundingBox())!;
+  return { x: at.x + at.width / 2, y: at.y + 10 };
+};
+
+const thrown: Check = {
+  name: 'a sheet goes on from where a finger let go of it, as fast as the finger went',
+  ...sheet,
+  run: async (page) => {
+    await hold(page);
+    const { x, y } = await handle(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let by = 15; by <= 150; by += 15) await page.mouse.move(x, y + by);
+    const held = (await box(page))!;
+    if (Math.abs(held.y - 150 - 101) > 24) return `it doesn't follow the finger: its head is at ${Math.round(held.y)}`;
+    // About as fast as a thumb.
+    for (let by = 165; by <= 240; by += 15) {
+      await page.mouse.move(x, y + by);
+      await page.waitForTimeout(12);
+    }
+    const before = (await box(page))!;
+    await page.mouse.up();
+    return watched(page, STEP.phone, 'goes', before);
+  },
+};
+
+const whole: Check = {
+  name: 'a sheet goes to the whole screen and back without being laid out on the way',
+  ...sheet,
+  run: async (page) => {
+    for (const way of ['up', 'down'] as const) {
+      const { x, y } = await handle(page);
+      const seen = page.evaluate(
+        () =>
+          new Promise<{ top: number; height: number; foot: number }[]>((then) => {
+            const all: { top: number; height: number; foot: number }[] = [];
+            const start = performance.now();
+            const look = () => {
+              const dialog = document.querySelector('[role="dialog"]')!;
+              const { top, height } = dialog.getBoundingClientRect();
+              const foot = [...dialog.querySelectorAll('button, [role="button"]')].at(-1)!.getBoundingClientRect().bottom;
+              all.push({ top, height, foot });
+              if (performance.now() - start < 700) requestAnimationFrame(look);
+              else then(all);
+            };
+            requestAnimationFrame(look);
+          }),
+      );
+      await page.mouse.click(x, y);
+      const all = await seen;
+      const heights = new Set(all.map(({ height }) => Math.round(height)));
+      if (heights.size > 2) return `going ${way} it is ${heights.size} heights`;
+      const off = all.find(({ foot }) => Math.abs(foot - all[0]!.foot) > 1);
+      if (off) return `going ${way} its foot leaves its place by ${Math.round(off.foot - all[0]!.foot)} points`;
+      const far = all.at(-1)!.top - all[0]!.top;
+      if (way === 'up' ? far > -20 : far < 20) return `it doesn't go ${way}`;
+    }
+    return null;
+  },
+};
+
+const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, another, thrown, whole];
+
+async function main() {
+  const asked = process.argv.slice(2);
+  const sheet = await buildSheet();
+  const browser: Browser = await chromium.launch(steady);
+  const faults: string[] = [];
+  let count = 0;
+  try {
+    for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
+      for (const lang of ['en', 'ar'] as const) {
+        count += 1;
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, sharp: false });
+        page.setDefaultTimeout(5000);
+        const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
+        if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  for (const fault of faults) console.log(fault);
+  console.log(faults.length ? `${faults.length} of ${count} checks of movement fail.` : `All ${count} checks of movement pass.`);
+  if (faults.length || count === 0) process.exitCode = 1;
+}
+
+await main();

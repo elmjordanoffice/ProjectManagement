@@ -11,6 +11,7 @@ import { Words } from '../Words';
 import { Glass } from './Glass';
 import { Grown } from './Grown';
 import { useOpener } from './openers';
+import { useWindowGoes } from './useWindowGoes';
 
 /** Between a menu and the window's edge. */
 const EDGE = 8;
@@ -31,6 +32,7 @@ export function Menu({ of, label, width, onClose, find, children }: { of: 'proje
   const { rtl, dir, frame, layout, window, touch } = useLook();
   const insets = useSafeAreaInsets();
   const opener = useOpener(of);
+  const goes = useWindowGoes();
   useWayBack(layout === 'phone', onClose);
   const [button, setButton] = useState<Box | null>(null);
   const surface = useRef<TargetNode>(null);
@@ -80,14 +82,15 @@ export function Menu({ of, label, width, onClose, find, children }: { of: 'proje
   const height = window.height - EDGE * 2 - (typeof place.top === 'number' ? place.top : typeof place.bottom === 'number' ? place.bottom : 0);
   const side = (phone && of === 'account') !== rtl ? 'right' : 'left';
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} {...domProps({ 'aria-label': label })}>
+    <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': label })}>
       <View style={{ flex: 1, direction: dir }}>
         {/* A press anywhere else closes it. It is not a control, so nothing puts the keyboard on it. */}
         <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0 }} />
         <Grown
           ref={surface}
           how="menu"
-          from={`${side} ${of === 'projects' || phone ? 'top' : 'bottom'}`}
+          place={of}
+          corner={`${side} ${of === 'projects' || phone ? 'top' : 'bottom'}`}
           style={{ position: 'absolute', width: most, ...place }}
           // A field keeps its keys to itself on the way up, so they are heard on the way down.
           {...((isWeb ? { onKeyDownCapture: leave } : {}) as object)}

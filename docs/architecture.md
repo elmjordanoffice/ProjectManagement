@@ -1221,6 +1221,16 @@ Tests: `folding.test.ts` and `keysRoom.test.ts` in `apps/app/src/kit/frame`, `ap
 
 Tests: `pages.test.ts`, `fetched.test.ts` and `places.test.ts` in `apps/app/src/shell`, `apps/e2e/tests/feel.spec.ts`.
 
+### 7.6 What opens goes the way it came
+
+- **A box and its words are one thing** (`kit/frame/Grown`, with its numbers in `smooth.ts`). A panel, a sheet, a menu, the search and a source's card stand at their final size from the first frame, and only `transform` and `opacity` move them. The glass, the words and the rim are given the same strength in every frame, on each of the three and never on what holds them, because glass inside something half clear has nothing behind it to show. A spring's place and speed at any moment are known (`springAt`), so a box is turned round from where it is, as fast as it goes.
+- **A page does nothing to have a box leave** (`moving.ts`). Whoever holds it takes it away at once, as before: so Escape, Back, undo and the keyboard's return don't wait. In a browser what React took away is put back in the document until it has left, `inert`, hidden from a screen reader, without its ids and roles, and marked `data-leaving`. It takes no press. What opens in the same place meanwhile takes over from it: the same box goes on, and only the words pass into one another. In the apps the system fades the window it stood in (`useWindowGoes`).
+- **A phone's sheet leaves at the finger's own speed.** On its way to the whole screen it is as tall as the screen at once and slides, with its foot kept at the window's own.
+- **What was pressed stays lit while what it opened is open** (`kit/pressed.ts`). `Target` notes the press, and `Grown` holds it.
+- **Less motion** is one fade of 150 ms, box and words together, in its place.
+
+`pnpm smooth` in `apps/e2e` steps all of this a sixtieth of a second at a time in the sheet's stories, in both languages: no edge goes further than 24 points between two frames on a computer and 64 on a phone, nothing that leaves takes a press or can be reached, the keyboard is back as it starts to leave, and nothing is left behind. Tests: `smooth.test.ts` in `apps/app/src/kit/frame`, `pressed.test.ts` in `apps/app/src/kit`.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.

@@ -300,7 +300,14 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 - Springs are defined by duration and damping ratio (Reanimated 4 supports both on native and web), so they can be interrupted and reversed mid-flight.
 - The moves are hooks in `apps/app/src/ui/motion.ts` (`useRingFill`, which the Today ring fills with, and `useMarkerSlide`), with their arithmetic in `moves.ts` and its tests. The third move the owner names, a card opening into its page, comes with the native app (`docs/redesign.md` section 6). Positions are measured on the screen, so a move starts from the side its segment is on in either language. On first sight a marker is drawn in its place, and a ring with no earlier value is drawn at its value without filling. When a marker's place is only laid out again, as when a label grows, it follows at once rather than sliding.
 - Sheets follow the finger when dragged and settle with the release velocity.
-- Things appear from their trigger: a menu grows from its button; the command palette drops from the top centre; Deputy's panel slides from the end edge (right in English, left in Arabic).
+- Things appear from their trigger, and go back the way they came: a menu grows from its button; the search from the top centre; a panel comes 28 points from the side of what was pressed. What was pressed stays lit meanwhile. A box and its words move and fade as one, at the box's final size; it is never seen empty or cut (`docs/architecture.md` section 7.6).
+
+| What opens | In | Out | How |
+|---|---|---|---|
+| A panel on a computer or a tablet | 380 ms | 300 ms | 28 points and from 97% of its size; all there by 45% of the way, gone by 70% |
+| A phone's sheet | 440 ms | 360 ms, or as fast as the finger | From below, whole; what is behind it dims with it |
+| A menu, the search, a source's card | 300 ms | 220 ms | From 94% of its size, from its button's corner |
+
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.
 - Cards that open somewhere lift 2 px on hover with a deeper shadow, and settle to 98.5% while pressed.
 - The current stage on Stages breathes with a soft halo (2.4 s); the canvas pools drift (section 6.4). Both stop under reduced motion.
