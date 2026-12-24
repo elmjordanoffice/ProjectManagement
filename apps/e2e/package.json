@@ -14,6 +14,7 @@
     "words": "node sheet/words.ts",
     "names": "node sheet/names.ts",
     "keys": "node sheet/keys.ts",
+    "covered": "node sheet/covered.ts",
     "smooth": "node sheet/smooth.ts",
     "acts": "node sheet/acts.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p sheet/tsconfig.json"

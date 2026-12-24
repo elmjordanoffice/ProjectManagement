@@ -4,6 +4,7 @@ import { keepTogether } from '@almodeer/i18n';
 import { domProps, isWeb, web } from '../../ui/web';
 import { useLook } from '../look';
 import { Words, type TextNode, type WordsProps } from '../Words';
+import { HitWords } from './HitWords';
 import { stretches, type Marked, type Stretch } from './runs';
 
 export interface DottedProps extends Omit<WordsProps, 'children'> {
@@ -43,15 +44,12 @@ export function Said({ of, lit, setLit, press, opens, name, ref }: { of: Stretch
   useLayoutEffect(() => {
     if (isWeb && button) (node.current as unknown as HTMLElement).setAttribute('role', 'button');
   });
-  const words = of.runs.map((r, i) =>
-    r.hit ? (
-      <Text key={i} style={[{ backgroundColor: r.hit.on ? undefined : c.fill }, web({ borderRadius: 4, boxShadow: `0 0 0 ${r.hit.on ? `1.5px ${c.ink}` : `1px ${c.fill}`}`, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' }), isWeb || !r.hit.on ? null : { backgroundColor: c.planned }]}>
-        {keepTogether(r.text)}
-      </Text>
-    ) : (
-      keepTogether(r.text)
-    ),
-  );
+  let at = of.start;
+  const words = of.runs.map((r, i) => {
+    const from = at;
+    at += r.text.length;
+    return r.hit ? <HitWords key={i} of={r.text} hit={r.hit} at={from} /> : keepTogether(r.text);
+  });
   if (!mark) return words;
   const own = name.slice(of.start, of.start + of.runs.reduce((n, r) => n + r.text.length, 0));
   return (
