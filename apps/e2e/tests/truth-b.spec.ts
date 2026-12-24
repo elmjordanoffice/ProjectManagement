@@ -271,10 +271,13 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   const made = await trpc<{ id: string }>(maha.request, 'invitations.create', { email: USERS.lina.email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
   await trpc(maha.request, 'invitations.revoke', { id: made.id }, 'mutation');
   const lina = await open(browser, 'lina', `/invite/${made.id}`);
-  await expect(heading(lina, 'This invitation can’t be opened')).toBeVisible();
-  await expect(lina.getByText('You’ve been invited')).toHaveCount(0);
+  await expect(heading(lina, /^This invitation\s+can’t be opened$/)).toBeVisible();
+  await expect(lina.getByText(/^You’re invited/)).toHaveCount(0);
   await expect(lina).not.toHaveTitle(/invited/);
-  await lina.getByRole('button', { name: 'Go to Almodeer' }).click();
+  // They are told which account they are in, since the link may be for another.
+  await expect(lina.getByText('You are signed in as')).toBeVisible();
+  await expect(lina.getByText(USERS.lina.email)).toBeVisible();
+  await lina.getByRole('link', { name: 'Go to Almodeer' }).click();
   await expect(lina).not.toHaveURL(/invite/);
   await lina.context().close();
 

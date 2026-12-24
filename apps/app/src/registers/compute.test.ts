@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '@almodeer/i18n';
 import { emptyFields, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
-import {
-  checksBySubject,
-  deliverableSteps,
-  mapRisks,
-  matrixGaps,
-  matrixRows,
-  risksInOrder,
-} from './compute';
-import type { Check, DeliverablesData, Entry, Letter } from './data';
+import { checksBySubject, deliverableSteps, risksInOrder } from './compute';
+import type { Check, DeliverablesData, Entry } from './data';
 import { dueWord, entryChangeLines, entryFlag, entryLine, personWord, writtenTitle } from './words';
 
 const W = { m: en, locale: 'en' as const };
@@ -53,7 +46,7 @@ function entry(over: Partial<Entry> & { kind: RegisterKind; id: string }): Entry
 const risk = (id: string, likelihood: number | string | null, impact: number | string | null, over: Partial<Entry> = {}) =>
   entry({ id, kind: 'risk', fields: { ...emptyFields('risk'), likelihood, impact, response: 'A response.' } as Entry['fields'], ...over });
 
-describe('the risks on the map (docs/spaces-and-registers.md section 6.2)', () => {
+describe('the risks in their order (docs/spaces-and-registers.md section 6.2)', () => {
   const risks = [
     risk('testing', 4, 4, { needsAttention: true }),
     risk('carried', 'high', 'medium'),
@@ -61,21 +54,6 @@ describe('the risks on the map (docs/spaces-and-registers.md section 6.2)', () =
     risk('closed', 5, 5, { open: false, status: 'closed' }),
     risk('lonely', 2, 4, { owner: null, needsAttention: true }),
   ];
-
-  it('places every open rated risk on the phone’s folded map, a three-level rating included', () => {
-    const { placed, unrated } = mapRisks(risks, 3);
-    expect(placed.map((r) => r.id)).toEqual(['testing', 'carried', 'lonely']);
-    // A three-level rating sits where the five-point scale folds back into it.
-    expect(placed.find((r) => r.id === 'carried')).toMatchObject({ likelihood: 5, impact: 3 });
-    expect(unrated.map((r) => r.id)).toEqual(['unrated']);
-    expect(placed.find((r) => r.id === 'lonely')!.incomplete).toBe(true);
-  });
-
-  it('leaves a three-level rating beside the 5 by 5 map until someone rates it on five points', () => {
-    const { placed, threeLevel } = mapRisks(risks, 5);
-    expect(placed.map((r) => r.id)).toEqual(['testing', 'lonely']);
-    expect(threeLevel.map((r) => r.id)).toEqual(['carried']);
-  });
 
   it('lists the open risks that need attention first, then by impact and likelihood, the closed last', () => {
     expect(risksInOrder(risks).map((r) => r.id)).toEqual(['testing', 'lonely', 'carried', 'unrated', 'closed']);
@@ -127,51 +105,6 @@ describe('how an entry reads', () => {
   it('isolates written words used as an Arabic sheet’s title', () => {
     expect(writtenTitle(W, 'R3 · Hosting.')).toBe('R3 · Hosting.');
     expect(writtenTitle({ ...W, locale: 'ar' }, 'R3 · Hosting.')).toBe('⁨R3 · Hosting.⁩');
-  });
-});
-
-const letter = (subjectKey: string, subject: string, person: { id: string; name: string; onProject: boolean }, l: Letter['letter'], kind: Letter['subjectKind'] = 'deliverable'): Letter =>
-  ({ id: `${subjectKey}-${person.id}-${l}`, subjectKind: kind, subjectKey, subject, taskId: null, person, letter: l, state: 'confirmed', origin: 'manager', why: null, version: 1 }) as Letter;
-
-describe('the responsibility matrix (section 6.1)', () => {
-  const deliverables = [
-    { factId: 'f1', key: 'design', label: 'Solution design document' },
-    { factId: 'f2', key: 'training', label: 'Training materials' },
-    { factId: 'f3', key: 'handbook', label: 'Operations handbook' },
-  ] as DeliverablesData['deliverables'];
-  const layla = { id: 'p-layla', name: 'Layla Haddad', onProject: true };
-  const onProject = new Set(['p-layla', 'p-yousef']);
-
-  it('makes every confirmed deliverable a row, with letters or without, and an activity a row once it has a letter', () => {
-    const rows = matrixRows(deliverables, [letter('deliverable:design', 'Solution design document', layla, 'A'), letter('activity:report', 'Progress report', layla, 'A', 'activity')], onProject);
-    expect(rows.map((r) => r.subject)).toEqual(['Operations handbook', 'Training materials', 'Solution design document', 'Progress report']);
-  });
-
-  it('marks rows with nobody accountable on the project, or more than one, and puts them first', () => {
-    const rows = matrixRows(
-      deliverables,
-      [
-        letter('deliverable:design', 'Solution design document', layla, 'A'),
-        letter('deliverable:design', 'Solution design document', yousef, 'A'),
-        letter('deliverable:training', 'Training materials', left, 'A'),
-        letter('deliverable:handbook', 'Operations handbook', yousef, 'A'),
-      ],
-      onProject,
-    );
-    expect(rows.map((r) => [r.subject, r.gap])).toEqual([
-      ['Solution design document', 'several'],
-      ['Training materials', 'none'],
-      ['Operations handbook', null],
-    ]);
-    expect(matrixGaps(rows)).toBe(2);
-  });
-
-  it('raises no gap while nobody has given a letter: the matrix checks wait for the matrix', () => {
-    expect(matrixGaps(matrixRows(deliverables, [], onProject))).toBe(0);
-  });
-
-  it('builds the rows from the letters alone for someone who reads no contract fact', () => {
-    expect(matrixRows(null, [letter('deliverable:design', 'Solution design document', layla, 'A')], onProject).map((r) => r.subject)).toEqual(['Solution design document']);
   });
 });
 

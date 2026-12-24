@@ -1,0 +1,137 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { RACI, type RaciLetter } from '@almodeer/domain';
+import { formatNumber, interpolate, isolateName, type TeamPageWords } from '@almodeer/i18n';
+import { BackTo, FullTable, Lines, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
+import type { Column } from '../kit/parts/contract';
+import { ExportOf } from '../registers/log/ExportOf';
+import { DotsThreeIcon } from '../ui/icons';
+import { DutyPanel } from './DutyPanel';
+import { useDuties, type DutiesRead } from './Duties';
+import { useTeamViews } from './TeamPage';
+import { useGiving } from './useGiving';
+import { useTeam, useTeamWords, type TeamRead } from './useTeam';
+import { inOrder, type Duty } from './view';
+
+const PAGE = '/plan/team?view=responsibilities';
+/** A letter's column holds a name of two words, one under the other. */
+const LETTER = 92;
+/** Where a row is read down and not across, whoever answers for it comes first. */
+const AS_READ: readonly RaciLetter[] = ['A', 'R', 'C', 'I'];
+
+/** Who does what, a piece of work a row and a person a column: for reading across, and for taking it out as a file. */
+export default function TablePage() {
+  const { read, error, retry } = useTeam();
+  const { offered, waits } = useTeamViews();
+  if (!read || waits) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
+  if (offered.length < 2) return <NotTheirs />;
+  return <Lettered read={read} />;
+}
+
+function NotTheirs() {
+  const { m } = useLook();
+  return (
+    <Framed>
+      <NotShared back={{ words: m.team.title, href: '/plan/team' }} />
+    </Framed>
+  );
+}
+
+function Framed({ count, onExport, children }: { count?: string; onExport?: () => void; children: ReactNode }) {
+  const { m } = useLook();
+  const w = useTeamWords('');
+  const back = { words: m.team.title, href: PAGE };
+  const name = w.views.duties;
+  useInFrame({ name, back });
+  return (
+    <Workbench
+      name={name}
+      {...(count ? { count } : null)}
+      back={<BackTo {...back} />}
+      end={onExport ? <Menu label={w.views.more} groups={[[{ words: w.duties.export, onPress: onExport }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.views.more} {...way} />} /> : null}
+      flow={!count}
+    >
+      {children}
+    </Workbench>
+  );
+}
+
+function Lettered({ read }: { read: TeamRead }) {
+  const { of, error, retry } = useDuties(read);
+  if (of) return <Shown read={read} of={of} />;
+  return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
+}
+
+function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
+  const { locale, m } = useLook();
+  const w = useTeamWords(read.today);
+  const columns = useColumns(read, of, w);
+  const { giving, save } = useGiving(w);
+  const [exporting, setExporting] = useState(false);
+  const [openKey, setOpen] = useState<string | null>(null);
+  const open = openKey ? (of.duties.find((d) => d.key === openKey) ?? null) : null;
+  const close = () => setOpen(null);
+  const n = of.duties.length;
+  const parts = (duty: Duty) => {
+    const said = AS_READ.filter((l) => duty.parts[l].length).map((l) => interpolate('{part}: {who}', { part: w.partOf(l), who: duty.parts[l].map((p) => isolateName(locale, p.name)).join(locale === 'ar' ? '، ' : ', ') }));
+    const due = of.dueOf(duty);
+    return <Lines of={[due ? interpolate(w.duties.due, { date: due }) : null, ...(said.length ? said : [w.duties.nobody])]} />;
+  };
+  return (
+    <>
+      <Framed {...(n ? { count: formatNumber(locale, n), onExport: () => setExporting(true) } : null)}>
+        {n ? (
+          <FullTable
+            label={w.views.duties}
+            columns={columns}
+            rows={of.duties}
+            idOf={(d) => d.key}
+            entry={(d) => ({ note: parts(d) })}
+            chosen={openKey}
+            {...(of.manages ? { onOpen: (d: Duty) => (giving.reset(), d.subject ? setOpen(d.key) : undefined) } : null)}
+            foot={
+              <Words as="note" tone="mute">
+                {w.duties.legend}
+              </Words>
+            }
+          />
+        ) : (
+          <Nothing words={w.duties.none} />
+        )}
+      </Framed>
+      {open ? <DutyPanel key={open.key} of={open} due={of.dueOf(open)} parties={read.parties} me={read.me} w={w} saving={giving.isPending} error={giving.error} onSave={(next) => save(open, next, close)} onClose={close} /> : null}
+      <ExportOf open={exporting} register="responsibilities" name={m.registerPages.names.responsibilities} onClose={() => setExporting(false)} />
+    </>
+  );
+}
+
+/** What the work is and when it is due, then everyone on the project in the page's own order, then whoever has left and still holds a part. */
+function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords): Column<Duty>[] {
+  return useMemo(() => {
+    const here = read.parties.flatMap((party) => inOrder(party.people));
+    const held = new Map(of.duties.flatMap((d) => RACI.flatMap((l) => d.parts[l].map((p) => [p.id, p.name] as const))));
+    const people = [...here.map(({ id, name }) => ({ id, name })), ...[...held].filter(([id]) => !here.some((p) => p.id === id)).map(([id, name]) => ({ id, name }))];
+    const letterOf = (d: Duty, id: string): RaciLetter | null => RACI.find((l) => d.parts[l].some((p) => p.id === id)) ?? null;
+    const dues = of.duties.some((d) => of.dueOf(d));
+    return [
+      { id: 'work', title: w.duties.deliverable, width: 'rest', cell: (d) => d.name, sort: (d) => d.name },
+      ...(dues ? ([{ id: 'due', title: w.duties.dueColumn, width: 128, cell: (d) => of.dueOf(d) ?? '' }] satisfies Column<Duty>[]) : []),
+      ...people.map(
+        ({ id, name }): Column<Duty> => ({
+          id,
+          title: name,
+          width: LETTER,
+          cell: (d) => {
+            const letter = letterOf(d, id);
+            return letter ? (
+              <Words as="note" weight={letter === 'A' ? '600' : undefined} aria-label={w.letterOf(letter)}>
+                {letter}
+              </Words>
+            ) : (
+              ''
+            );
+          },
+        }),
+      ),
+    ];
+  }, [read.parties, of, w]);
+}

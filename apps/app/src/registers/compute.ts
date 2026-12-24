@@ -1,52 +1,14 @@
 /**
  * What the register pages work out from the rows the server returned (docs/spaces-and-registers.md
- * sections 6 and 12): the risks on the map, the RAID log's parts, the matrix's rows and their gaps,
- * and each deliverable's steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
+ * sections 6 and 12): the risks in their order, the links of a record and each deliverable's steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
  * judges a person or ranks anyone.
  */
-import { accountability, isIncomplete, type Level, type RiskRating } from '@almodeer/domain';
-import type { Check, DeliverablesData, Entry, Letter, Link } from './data';
+import type { Level, RiskRating } from '@almodeer/domain';
+import type { Check, DeliverablesData, Entry, Link } from './data';
 
 const LEVEL_STEP: Record<Level, number> = { low: 1, medium: 2, high: 3 };
-/** A three-level rating as the step of the five-point scale that folds back into it on the phone's map. */
-const LEVEL_ON_FIVE: Record<Level, number> = { low: 1, medium: 3, high: 5 };
 
 const rating = (e: Entry, key: 'likelihood' | 'impact') => ((e.fields as Record<string, unknown>)[key] ?? null) as RiskRating | null;
-
-export interface MapInput {
-  id: string;
-  title: string;
-  likelihood: number;
-  impact: number;
-  incomplete: boolean;
-  overdue: boolean;
-}
-
-/**
- * The open risks on the map, as steps of the five-point scale: on a phone every rated risk folds into
- * the 3 by 3 bands, a three-level rating included; on the 5 by 5 map only the risks rated on five
- * points are placed, and those carried over on three levels wait beside it under "Rated on three
- * levels" until someone rates them on five (section 6.2).
- */
-export function mapRisks(entries: readonly Entry[], grid: 3 | 5): { placed: MapInput[]; threeLevel: Entry[]; unrated: Entry[] } {
-  const risks = entries.filter((e) => e.kind === 'risk' && e.open);
-  const placed: MapInput[] = [];
-  const threeLevel: Entry[] = [];
-  const unrated: Entry[] = [];
-  for (const e of risks) {
-    const l = rating(e, 'likelihood');
-    const i = rating(e, 'impact');
-    if (l === null || i === null) {
-      unrated.push(e);
-      continue;
-    }
-    const base = { id: e.id, title: e.title, incomplete: isIncomplete(e), overdue: e.pastItsDate };
-    if (grid === 3) placed.push({ ...base, likelihood: typeof l === 'number' ? l : LEVEL_ON_FIVE[l], impact: typeof i === 'number' ? i : LEVEL_ON_FIVE[i] });
-    else if (typeof l === 'number' && typeof i === 'number') placed.push({ ...base, likelihood: l, impact: i });
-    else threeLevel.push(e);
-  }
-  return { placed, threeLevel, unrated };
-}
 
 /** How serious a risk reads on the map, highest first: needing attention, then the folded impact and likelihood, then its number. */
 function seriousness(e: Entry): number[] {
@@ -76,53 +38,6 @@ export function linksOf(links: readonly Link[], id: string, pick: (other: Link['
     if (l.to.id === id && pick(l.from, l.relation)) return [{ relation: l.relation, end: l.from }];
     return [];
   });
-}
-
-// The responsibility matrix (section 6.1).
-
-export interface MatrixRow {
-  key: string;
-  kind: 'deliverable' | 'task' | 'activity';
-  subject: string;
-  /** For a deliverable a manager may give a letter to: its confirmed fact; a task: its id. */
-  factId: string | null;
-  taskId: string | null;
-  letters: Letter[];
-  /** Nobody accountable, or more than one, counted over the people still on the project; null for a row that holds no letter yet besides a deliverable's. */
-  gap: 'none' | 'several' | null;
-}
-
-/**
- * Every confirmed deliverable is a row, with letters or without; a task or an activity becomes a row
- * once it has a letter. The rows with a gap come first. `deliverables` is null for someone who reads
- * the matrix but not the contract's facts: their rows are the subjects that hold a letter.
- */
-export function matrixRows(deliverables: DeliverablesData['deliverables'] | null, letters: readonly Letter[], onProject: ReadonlySet<string>): MatrixRow[] {
-  const rows = new Map<string, MatrixRow>();
-  for (const d of deliverables ?? []) rows.set(`deliverable:${d.key}`, { key: `deliverable:${d.key}`, kind: 'deliverable', subject: d.label, factId: d.factId, taskId: null, letters: [], gap: null });
-  for (const l of letters) {
-    const row = rows.get(l.subjectKey) ?? { key: l.subjectKey, kind: l.subjectKind, subject: l.subject, factId: null, taskId: l.taskId, letters: [], gap: null };
-    row.letters.push(l);
-    rows.set(l.subjectKey, row);
-  }
-  const out = [...rows.values()].map((r) => {
-    const held = accountability(
-      r.letters.map((l) => ({ letter: l.letter, personId: l.person.id })),
-      onProject,
-    );
-    return { ...r, gap: held === 'one' ? null : held };
-  });
-  // The matrix checks wait for the matrix: with no letter at all, no row has a gap yet (section 7.1).
-  const started = letters.length > 0;
-  const kindOrder = { deliverable: 0, task: 1, activity: 2 };
-  return out
-    .map((r) => (started ? r : { ...r, gap: null }))
-    .sort((a, b) => Number(b.gap !== null) - Number(a.gap !== null) || kindOrder[a.kind] - kindOrder[b.kind] || a.subject.localeCompare(b.subject));
-}
-
-/** The deliverable rows of the matrix that need one person accountable. */
-export function matrixGaps(rows: readonly MatrixRow[]): number {
-  return rows.filter((r) => r.kind === 'deliverable' && r.gap !== null).length;
 }
 
 // The quality and acceptance checklist (section 6.11).

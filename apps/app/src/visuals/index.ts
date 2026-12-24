@@ -6,7 +6,6 @@ export { ActionStack, type ActionCard } from './ActionStack';
 export { AvatarChain, type ChainItem } from './AvatarChain';
 export { LifecycleTrack, type LifecycleStageInput } from './LifecycleTrack';
 export { MilestoneTrack, type TrackMilestone } from './MilestoneTrack';
-export { PeopleNeedingMe, type PersonNeed } from './PeopleNeedingMe';
 export { RiskMap, type MapRisk, type ScaleWords } from './RiskMap';
 export { ThumbnailGrid, type Thumbnail } from './ThumbnailGrid';
 export { TimeBlocks, type TimeItem } from './TimeBlocks';

@@ -10,7 +10,7 @@ import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
-import { Acts, InPanel } from './Buttons';
+import { Acts, AtEnd, InPanel } from './Buttons';
 import { usePlace } from './landing';
 
 /**
@@ -161,7 +161,7 @@ function End({ under = false, children }: { under?: boolean; children: ReactNode
       {children}
     </Words>
   ) : (
-    <View style={[LEVEL, { flexShrink: 0, maxWidth: most, alignSelf: under ? 'flex-start' : 'auto' }]}>{children}</View>
+    <View style={[LEVEL, { flexShrink: 0, maxWidth: most, alignSelf: under ? 'flex-start' : 'auto' }]}>{under ? children : <AtEnd>{children}</AtEnd>}</View>
   );
 }
 

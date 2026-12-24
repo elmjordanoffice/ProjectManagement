@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
-import { roleLine, roleParts } from './roleLine';
+import { rolesOf } from './roleLine';
 
-describe('the role line under a person’s name (UX-71)', () => {
-  it('leaves out the role when the job title already says it, in either language', () => {
-    expect(roleLine(en, 'Project manager', 'manager')).toBe('Project manager');
-    expect(roleLine(ar, 'Project manager', 'manager')).toBe('Project manager');
-    expect(roleLine(en, 'مدير المشروع', 'manager')).toBe('مدير المشروع');
-    expect(roleLine(ar, ' project Manager ', 'manager')).toBe(' project Manager ');
+describe('what is said of a person’s part under their name (UX-71)', () => {
+  it('leaves out the part when the job title already says it, in either language', () => {
+    expect(rolesOf(en, { roleTitle: 'Project manager', projectRole: 'manager' })).toEqual(['Project manager']);
+    expect(rolesOf(ar, { roleTitle: 'Project manager', projectRole: 'manager' })).toEqual(['Project manager']);
+    expect(rolesOf(en, { roleTitle: 'مدير المشروع', projectRole: 'manager' })).toEqual(['مدير المشروع']);
   });
 
-  it('keeps both when they say different things, and copes with either missing', () => {
-    expect(roleLine(en, 'Solution architect', 'team')).toBe('Solution architect · Team member');
-    expect(roleLine(ar, 'Solution architect', 'team')).toBe('Solution architect · عضو في الفريق');
-    expect(roleParts(en, null, 'sponsor')).toEqual(['Sponsor']);
-    expect(roleParts(en, 'Head of IT', null)).toEqual(['Head of IT']);
-    expect(roleParts(en, null, null)).toEqual([]);
+  it('names the part of whoever runs the project, pays for it or only reads it, before their title', () => {
+    expect(rolesOf(en, { roleTitle: 'PMO analyst', projectRole: 'co_manager' })).toEqual(['Co-manager', 'PMO analyst']);
+    expect(rolesOf(en, { roleTitle: 'Delivery director', projectRole: 'sponsor' })).toEqual(['Sponsor', 'Delivery director']);
+    expect(rolesOf(en, { roleTitle: 'Auditor', projectRole: 'observer' })).toEqual(['Observer', 'Auditor']);
+  });
+
+  it('lets a title stand alone for everyone else, and copes with either missing', () => {
+    expect(rolesOf(en, { roleTitle: 'Technical lead', projectRole: 'team' })).toEqual(['Technical lead']);
+    expect(rolesOf(en, { roleTitle: 'Head of IT', projectRole: null })).toEqual(['Head of IT']);
+    expect(rolesOf(en, { roleTitle: null, projectRole: 'client_rep' })).toEqual(['Client representative']);
+    expect(rolesOf(en, { roleTitle: null, projectRole: null })).toEqual([]);
   });
 });

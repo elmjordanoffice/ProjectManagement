@@ -1,0 +1,244 @@
+import type { ReactNode } from 'react';
+import { Linking, View } from 'react-native';
+import type { TeamPageWords } from '@almodeer/i18n';
+import { Face } from '../drawings';
+import { Act, AtEnd, Band, Col, Cols, Facts, Lines, Row, Rows, useLook, usePage, Words } from '../kit';
+import { rolesOf } from '../people/roleLine';
+import { faceOf, mailTo, peopleOn, sideWords, type TeamRead } from './useTeam';
+import { inOrder, invitationOf, strangers, type Invitation, type Member, type Party } from './view';
+import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
+
+export interface CrewActs {
+  /** Opens somebody's own facts. */
+  person: (id: string) => void;
+  invite: (person: Member) => void;
+  invitation: (of: Invitation) => void;
+  task: (id: string) => void;
+}
+
+interface CrewProps {
+  read: TeamRead;
+  w: TeamPageWords;
+  acts: CrewActs;
+}
+
+/** The three columns of our side, in the parts of twelve: who, their weeks, what can be done. */
+const PARTS = [5, 5, 2].map((of) => `${(of / 12) * 100}%` as const);
+
+/** What somebody's part is, and whether they can sign in: ours to know, never a guest's. */
+export function useAbout(read: TeamRead, w: TeamPageWords) {
+  const { m } = useLook();
+  return (person: Member, part: string | null = null): ReactNode => {
+    const roles = rolesOf(m, person);
+    const sent = invitationOf(person, read.invitations);
+    const shut = person.hasAccount || read.guest ? null : sent ? stateOf(sent, w) : w.noAccount;
+    return <Lines of={[roles.length ? <Facts key="roles" of={roles} /> : null, part, shut]} />;
+  };
+}
+
+/** How an invitation stands: its link was handed on, or it is only ready. */
+export const stateOf = (of: Invitation, w: TeamPageWords): string => (of.handedOn ? w.invitedOf(dayOf(of.handedOn), dayOf(new Date())) : w.link.notSent);
+/** The day a moment falls on, where the reader is. */
+export const dayOf = (at: Date): string => `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+
+/** What can be done about somebody: write to them, invite them, or look at their invitation. */
+export function Way({ of, read, w, acts }: Pick<CrewProps, 'read' | 'w'> & { acts: Pick<CrewActs, 'invite' | 'invitation'>; of: Member }) {
+  if (of.email === read.me)
+    return (
+      <Words as="note" tone="mute">
+        {w.you}
+      </Words>
+    );
+  const sent = invitationOf(of, read.invitations);
+  if (read.invites && !of.hasAccount)
+    return (
+      <Act small landing={`person:${of.id}`} said={sent ? w.openOfOf(of.name) : w.inviteOf(of.name)} onPress={() => (sent ? acts.invitation(sent) : acts.invite(of))}>
+        {sent ? w.link.open : w.invite}
+      </Act>
+    );
+  const { email } = of;
+  return email ? (
+    <Act small said={w.messageToOf(of.name)} onPress={() => void Linking.openURL(mailTo(email))}>
+      {w.message}
+    </Act>
+  ) : null;
+}
+
+/** The people of the project, our own side first with the weeks ahead of them, then whoever we work with. */
+export function Crew(props: CrewProps) {
+  const { read } = props;
+  const others = read.parties.filter((p) => p.kind !== 'internal');
+  const ours = read.parties.filter((p) => p.kind === 'internal');
+  const unnamed = strangers(read.invitations, read.parties);
+  return (
+    <>
+      {ours.map((party) => (
+        <Band key={party.id} near>
+          <Ours party={party} {...props} />
+        </Band>
+      ))}
+      {unnamed.length ? (
+        <Band>
+          <Unnamed of={unnamed} w={props.w} acts={props.acts} />
+        </Band>
+      ) : null}
+      {others.length ? (
+        <Band ground="quiet">
+          <Cols apart={48}>
+            {others.map((party, i) => (
+              <Col key={party.id} of={others.length === 2 ? (i ? 5 : 7) : others.length === 1 ? 7 : 6} narrow={others.length > 1 ? 6 : 12} air={others.length > 1 && i % 2 === 0}>
+                <Theirs party={party} {...props} />
+              </Col>
+            ))}
+          </Cols>
+        </Band>
+      ) : null}
+    </>
+  );
+}
+
+function PartyName({ party, side, beside }: { party: Party; side: string; beside: boolean }) {
+  return (
+    <View style={beside ? { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 24 } : { gap: 2 }}>
+      <Words as="title" heading={2} landing record style={beside ? { flexShrink: 1 } : undefined}>
+        {party.name}
+      </Words>
+      <Words as="note" tone="mute">
+        {side}
+      </Words>
+    </View>
+  );
+}
+
+function Ours({ party, read, w, acts }: CrewProps & { party: Party }) {
+  const { c, layout, locale, scale } = useLook();
+  const { width } = usePage();
+  const about = useAbout(read, w);
+  const people = inOrder(party.people);
+  const { weeks, plan } = read;
+  const planned = weeks && plan && weeks.people.length ? { of: weeks, tasks: plan.tasks } : null;
+  // Three columns wherever the weeks keep a shape beside a name; else they stand under it.
+  const columns = layout !== 'phone' && scale < 1.4 && width >= 600;
+  const side = peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), people.length);
+  const byPerson = new Map(weeks?.people.map((p) => [p.personId, p]));
+  const starts = weeks?.weeks.map((x) => x.start) ?? [];
+  return (
+    <View>
+      <PartyName party={party} side={side} beside={columns} />
+      {planned ? (
+        <View style={columns ? { flexDirection: 'row', marginTop: 10 } : { marginTop: 14, paddingStart: 48 }}>
+          {columns ? <View style={{ width: PARTS[0] }} /> : null}
+          <View style={{ width: columns ? PARTS[1] : '100%' }}>
+            <WeeksHead of={planned.of} w={w} />
+          </View>
+        </View>
+      ) : null}
+      {people.length ? (
+        <View role="list" aria-label={party.name} style={{ marginTop: 6 }}>
+          {people.map((person, i) => {
+            const row = (end: ReactNode) => (
+              <Row face={<Face {...faceOf(person, party.kind, read.me)} size="small" />} name={person.name} note={about(person)} open={{ onPress: () => acts.person(person.id) }} {...(end ? { end } : null)} />
+            );
+            const way = <Way of={person} read={read} w={w} acts={acts} />;
+            const load = byPerson.get(person.id);
+            // Whoever has no task isn't among the weeks the server counts.
+            const ahead = !planned ? null : load ? <Weeks of={load} starts={starts} tasks={planned.tasks} today={read.today} w={w} onTask={acts.task} /> : <NothingPlanned w={w} />;
+            return (
+              <View key={person.id} role="listitem" style={[{ borderTopWidth: i ? 1 : 0, borderColor: c.hair }, columns && planned ? { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 } : null]}>
+                {columns && planned ? (
+                  <>
+                    <View style={{ width: PARTS[0], paddingEnd: 24 }}>{row(null)}</View>
+                    <View style={{ width: PARTS[1], paddingVertical: 10 }}>{ahead}</View>
+                    <View style={{ width: PARTS[2] }}>
+                      <AtEnd>{way}</AtEnd>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {row(way)}
+                    {ahead ? <View style={{ paddingStart: 48, paddingBottom: 14 }}>{ahead}</View> : null}
+                  </>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <Nobody w={w} />
+      )}
+      {planned ? (
+        <Words as="note" tone="mute" style={{ marginTop: 16 }}>
+          {w.weeks.foot}
+        </Words>
+      ) : null}
+    </View>
+  );
+}
+
+const Nobody = ({ w }: { w: TeamPageWords }) => (
+  <Words tone="mute" style={{ marginTop: 12 }}>
+    {w.nobody}
+  </Words>
+);
+
+/** A client or a vendor: who they are, and the way to their own page. How much work they have is theirs. */
+function Theirs({ party, read, w, acts }: CrewProps & { party: Party }) {
+  const { locale } = useLook();
+  const about = useAbout(read, w);
+  const people = inOrder(party.people);
+  return (
+    <View>
+      <PartyName party={party} side={peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), people.length)} beside={false} />
+      {people.length ? (
+        <View style={{ marginTop: 8 }}>
+          <Rows label={party.name}>
+            {people.map((person) => (
+              <Row
+                key={person.id}
+                face={<Face {...faceOf(person, party.kind, read.me)} size="small" />}
+                name={person.name}
+                note={about(person)}
+                open={{ onPress: () => acts.person(person.id) }}
+                end={<Way of={person} read={read} w={w} acts={acts} />}
+              />
+            ))}
+          </Rows>
+        </View>
+      ) : (
+        <Nobody w={w} />
+      )}
+      {read.sees ? (
+        <View style={{ marginTop: 14, alignItems: 'flex-start' }}>
+          <Act small href={`/plan/team/${party.id}`} said={w.actOf(w.theirPage, party.name)}>
+            {w.theirPage}
+          </Act>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Invitations to people the project doesn't name yet. They stand here until somebody opens one. */
+function Unnamed({ of, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of: readonly Invitation[] }) {
+  const { m } = useLook();
+  return (
+    <View style={{ maxWidth: 820 }}>
+      <Words as="title" heading={2} landing>
+        {w.waiting}
+      </Words>
+      <View style={{ marginTop: 8 }}>
+        <Rows label={w.waiting}>
+          {of.map((one) => (
+            <Row
+              key={one.id}
+              name={one.email}
+              note={<Facts of={[m.projectRoles[one.projectRole], one.partyName ? <Words key="party" record>{one.partyName}</Words> : null, stateOf(one, w)]} />}
+              open={{ onPress: () => acts.invitation(one) }}
+              landing={`invitation:${one.id}`}
+            />
+          ))}
+        </Rows>
+      </View>
+    </View>
+  );
+}

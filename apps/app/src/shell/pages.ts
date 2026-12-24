@@ -57,6 +57,27 @@ const stakes = (t: Trpc, reader: Reader) => {
     t.matters.questions.queryOptions(of),
   ];
 };
+/** Who is on the project, and for whoever runs it the open invitations and the plan that everybody's weeks are read against. */
+const team = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  return [t.projects.people.queryOptions(of), t.projects.get.queryOptions(of), ...(manages(reader) ? [t.invitations.list.queryOptions(of), t.plan.get.queryOptions(of)] : [])];
+};
+const duties = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  return [...team(t, reader), ...(manages(reader) ? [t.matrix.letters.queryOptions(of), t.registerPages.deliverables.queryOptions(of), t.gaps.list.queryOptions(of), t.commitments.list.queryOptions(of)] : [])];
+};
+/** A party's page: its people and what is owed both ways, and for the managers what was last heard from it. */
+const party = (t: Trpc, reader: Reader) => {
+  if (!reader.role || !PLAN_ROLES.includes(reader.role)) return [];
+  const of = { projectId: reader.projectId };
+  return [
+    t.projects.people.queryOptions(of),
+    t.projects.get.queryOptions(of),
+    t.plan.get.queryOptions(of),
+    t.commitments.list.queryOptions(of),
+    ...(manages(reader) ? [t.invitations.list.queryOptions(of), t.notHeard.lastWords.queryOptions(of), t.briefs.forCall.queryOptions(of), t.projects.documents.queryOptions(of)] : []),
+  ];
+};
 const decisions = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.decisions.list.queryOptions({ projectId })] : []);
 
 export const PAGES: Readonly<Record<string, PageNeeds>> = {
@@ -87,8 +108,9 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/plan/budget': { code: () => import('../../app/(app)/plan/budget'), asks: (t, reader) => (manages(reader) ? [t.budget.page.queryOptions({ projectId: reader.projectId })] : []) },
   '/plan/stakeholders': { code: () => import('../../app/(app)/plan/stakeholders'), asks: stakes },
   '/plan/stakeholders/table': { code: () => import('../../app/(app)/plan/stakeholders/table'), asks: stakes },
-  '/plan/team': { code: () => import('../../app/(app)/plan/team'), asks: (t, { projectId }) => [t.projects.people.queryOptions({ projectId })] },
-  '/plan/team/[partyId]': { code: () => import('../../app/(app)/plan/team/[partyId]') },
+  '/plan/team': { code: () => import('../../app/(app)/plan/team'), asks: team },
+  '/plan/team/table': { code: () => import('../../app/(app)/plan/team/table'), asks: duties },
+  '/plan/team/[partyId]': { code: () => import('../../app/(app)/plan/team/[partyId]'), asks: party },
   '/plan/risks': { code: () => import('../../app/(app)/plan/risks'), asks: log },
   '/plan/risks/table': { code: () => import('../../app/(app)/plan/risks/table'), asks: log },
   '/plan/rehearsal': { code: () => import('../../app/(app)/plan/rehearsal/index'), asks: room },

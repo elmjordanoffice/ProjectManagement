@@ -60,9 +60,10 @@ const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: 
   { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/plan/contract?view=dates', title: { en: 'Contract', ar: 'العقد' } },
-  { path: '/plan/team', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
-  { path: '/plan/team?view=responsibilities', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team?view=responsibilities', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team/table', title: { en: 'Responsibilities', ar: 'المسؤوليات' } },
   { path: '/plan/scope', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
   { path: '/plan/scope?view=benefits', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
@@ -240,7 +241,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('search’s results, the shortcuts sheet, a person’s sheet, a party’s page and the filter menu', async ({ page }) => {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/team');
-        await expect(heading(page, en ? 'Team and roles' : 'الفريق والأدوار')).toBeVisible();
+        await expectPage(page, en ? 'Team and roles' : 'الفريق والأدوار');
         await page.keyboard.press('Control+k');
         await page.getByRole('combobox').fill('design');
         await expect(page.getByRole('option').first()).toBeVisible();
@@ -258,7 +259,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(shortcuts).toHaveCount(0);
 
-        await page.getByRole('button', { name: new RegExp(USERS.yousef.name) }).first().click();
+        await page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^\\W*${USERS.yousef.name}\\W*$`) }).click();
         const person = page.getByRole('dialog', { name: new RegExp(USERS.yousef.name) });
         await expect(person).toBeVisible();
         await settled(person);
@@ -266,8 +267,14 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(person).toHaveCount(0);
 
-        await page.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
-        await expect(heading(page, /Qamar Health Cluster/)).toBeVisible();
+        await page.getByRole('main').getByRole('link', { name: /Qamar Health Cluster/ }).click();
+        await expect(page).toHaveTitle(/^\W*Qamar Health Cluster/);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await check(page);
+        await page.getByRole('button', { name: partsWords(locale).asList }).click();
+        const owed = page.getByRole('dialog', { name: /Qamar Health Cluster/ });
+        await expect(owed).toBeVisible();
+        await settled(owed);
         await check(page);
 
         await page.goto('/run/commitments?view=parties');
@@ -406,8 +413,8 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('an invitation, from its link and as the only thing waiting', async ({ page }) => {
-        const title = locale === 'en' ? 'You’ve been invited' : 'لديك دعوة';
-        const accept = page.getByRole('button', { name: locale === 'en' ? 'Accept invitation' : 'قبول الدعوة' });
+        const title = locale === 'en' ? /^You’re invited\s+to a project$/ : /^وصلتك دعوة\s+إلى مشروع$/;
+        const accept = page.getByRole('button', { name: locale === 'en' ? 'Join the project' : 'الانضمام إلى المشروع' });
         await signInAs(page, INVITEE, `/invite/${invitationId}`);
         await expect(heading(page, title)).toBeVisible();
         await expect(accept).toBeVisible();

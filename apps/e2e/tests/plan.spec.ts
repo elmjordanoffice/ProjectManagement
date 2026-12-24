@@ -908,7 +908,7 @@ test('a team member not yet on the team list is not offered a workload that woul
   await pm.close();
 
   await signInAs(page, email, '/');
-  await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await page.getByRole('button', { name: 'Join the project' }).click();
   await expectPage(page, 'Today');
   await openSpace(page, 'Run');
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();

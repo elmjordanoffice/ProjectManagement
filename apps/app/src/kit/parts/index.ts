@@ -2,7 +2,7 @@
 export type * from './contract';
 export { BackTo } from './BackTo';
 export { useBringUp } from './bringUp';
-export { Act, Acts, Done, Go, Second } from './Buttons';
+export { Act, Acts, AtEnd, Done, Go, Second } from './Buttons';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
 export { DayChoice } from './DayChoice';
 export { DayField } from './DayField';

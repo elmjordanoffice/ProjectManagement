@@ -278,6 +278,8 @@ export const invitation = pgTable('invitation', {
   acceptedAt: ts('accepted_at'),
   acceptedBy: uuid('accepted_by'),
   revokedAt: ts('revoked_at'),
+  /** When its link was first copied or put in an email (0150). Until then nobody has been told. */
+  handedOn: ts('handed_on'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

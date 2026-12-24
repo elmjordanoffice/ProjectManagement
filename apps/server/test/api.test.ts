@@ -258,6 +258,19 @@ describe('inviting a guest, end to end', () => {
     ).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
   });
 
+  it('an invitation counts as sent from the first time its link is copied, and only whoever may invite says so', async () => {
+    const api = client(await signIn(DEMO.users.layla.email));
+    const sent = async () => (await api.invitations.list.query({ projectId: DEMO.project })).find((i) => i.id === invitationId)!.handedOn;
+    expect(await sent()).toBeNull();
+    await expect(client(await signIn(DEMO.users.yousef.email)).invitations.handed.mutate({ id: invitationId })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    expect(await sent()).toBeNull();
+    await api.invitations.handed.mutate({ id: invitationId });
+    const first = await sent();
+    expect(first).not.toBeNull();
+    await api.invitations.handed.mutate({ id: invitationId });
+    expect(await sent()).toEqual(first);
+  });
+
   it('the invited person signs in, accepts, and sees only what a client representative sees', async () => {
     const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
     await owner.connect();

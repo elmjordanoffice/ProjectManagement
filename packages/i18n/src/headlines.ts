@@ -84,6 +84,7 @@ const SIGN: Noun = ['مؤشر واحد', 'مؤشران', 'مؤشرات', 'مؤش
 const LESSON: Noun = ['درس واحد', 'درسان', 'دروس', 'درسًا', 'درس'];
 /** After «في» and «لـ». */
 const PARTY_OF: Noun = ['طرف واحد', 'طرفين', 'أطراف', 'طرفًا', 'طرف'];
+const INVITATION: Noun = ['دعوة واحدة', 'دعوتان', 'دعوات', 'دعوة'];
 const PERSON: Noun = ['شخص واحد', 'شخصان', 'أشخاص', 'شخصًا', 'شخص'];
 
 /** By how much: «بيوم واحد», «بسبعة أيام», «بـ35 يومًا». */
@@ -562,8 +563,22 @@ export const headlines = {
       ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'no one to answer'],
       ({ n }) => [counted(n, DELIVERABLE), `بلا مسؤول ${pick(n, ['عنه', 'عنهما', 'عنها', 'عنها'])}`],
     ),
+    /** More than one person answers for a deliverable, so nobody does. */
+    several: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'more than one person'],
+      ({ n }) => [counted(n, DELIVERABLE), 'بأكثر من مسؤول'],
+    ),
     /** Every deliverable has someone to answer for it. */
     clear: fixed(['Every deliverable', 'has its person'], ['لكل مُخرَج', 'مسؤول عنه']),
+    /** Somebody said that a deliverable needs nobody, and the rest have theirs. */
+    settled: fixed(['Each deliverable that', 'needs someone has one'], ['كل مُخرَج يحتاج', 'إلى مسؤول لديه مسؤول']),
+    /** For someone who reads who does what and not the contract: how many have somebody to answer. */
+    named: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'someone to answer'],
+      ({ n }) => [counted(n, DELIVERABLE), `${pick(n, ['له', 'لهما', 'لها', 'لها'])} مسؤول`],
+    ),
+    /** For the same reader, while nobody does. */
+    unnamed: fixed(['No one is named', 'to answer yet'], ['لم يُحدَّد مسؤول', 'عن أي مُخرَج بعد']),
     /** No deliverable is recorded yet. */
     none: fixed(['No deliverables', 'to answer for yet'], ['لا مُخرَجات', 'بعد']),
   },
@@ -977,6 +992,13 @@ export const headlines = {
   invitation: {
     /** It is for this account and can be accepted. */
     open: fixed(['You’re invited', 'to a project'], ['وصلتك دعوة', 'إلى مشروع']),
+    /** The same, to an organisation and none of its projects yet. */
+    organisation: fixed(['You’re invited', 'to an organisation'], ['وصلتك دعوة', 'إلى مؤسسة']),
+    /** More than one waits for somebody who is nowhere yet. */
+    several: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'invitation', 'invitations'), 'wait for you'],
+      ({ n }) => [counted(n, INVITATION), 'بانتظارك'],
+    ),
     /** Expired, withdrawn, or for another account. */
     shut: fixed(['This invitation', 'can’t be opened'], ['لا يمكن فتح', 'هذه الدعوة']),
   },

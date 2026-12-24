@@ -157,25 +157,30 @@ test('a client or vendor representative sees the stage strip alone, never the pr
 
 test('shows the parties and people on the project', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/team');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
+  await expectPage(page, 'Team and roles');
+  await expect(heading(page, /people\s*in three parties$/)).toBeVisible();
   for (const party of ['Sarab Systems', 'Qamar Health Cluster', 'Bayan Hosting']) {
     await expect(page.getByRole('heading', { name: party })).toBeVisible();
   }
-  await expect(page.getByText('Khalid Mansour')).toBeVisible();
-  // The people with their roles and accounts are one tap deeper, as a list.
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  // People on the team list who have not signed in yet.
-  await expect(page.getByText('No account yet').first()).toBeVisible();
+  // Each person stands on their side with their role, and whoever can't sign in yet says so beside *Invite*.
+  const khalid = page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Khalid Mansour' });
+  await expect(khalid).toContainText('Procurement manager');
+  await expect(khalid).toContainText('Can’t sign in yet');
+  await expect(khalid.getByRole('button', { name: 'Invite Khalid Mansour', exact: true })).toBeVisible();
+  // For our own side, the weeks ahead of each of them.
+  await expect(page.getByRole('list', { name: 'Sarab Systems' }).getByRole('listitem').filter({ hasText: 'Yousef Karim' })).toBeVisible();
+  await expect(page.getByText(/^Planned work each week, against/)).toBeVisible();
 });
 
 test('words the Team page for a client or vendor from their own side', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/plan/team');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
-  await expect(page.getByText(/^Project team · \d+ people$/)).toBeVisible();
-  await expect(page.getByText(/^Your organisation · \d+ people$/)).toBeVisible();
-  await expect(page.getByText('Our side', { exact: true })).toHaveCount(0);
-  // Whether our staff have accounts is not the client's business.
-  await expect(page.getByText('No account yet')).toHaveCount(0);
+  await expectPage(page, 'Team and roles');
+  await expect(page.getByText(/^The project team, \d+ people$/)).toBeVisible();
+  await expect(page.getByText(/^Your organisation, \d+ people$/)).toBeVisible();
+  await expect(page.getByText(/^Our side/)).toHaveCount(0);
+  // Whether our staff can sign in, and the weeks ahead of them, are not the client's business.
+  await expect(page.getByText(/can’t sign in yet/i)).toHaveCount(0);
+  await expect(page.getByText(/^Planned work each week/)).toHaveCount(0);
   // Deputy works for the project team, so nothing of it stands round a client's page. Their Settings say what it is.
   await expect(page.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
   await page.goto('/settings');
@@ -207,21 +212,33 @@ test('invites a client representative whose view is limited to what the client i
   await signInAs(page, USERS.layla.email, '/plan/team');
   await page.getByRole('button', { name: 'Invite someone' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('textbox', { name: 'Email address' }).fill(guest);
+  await sheet.getByRole('textbox', { name: 'Work email' }).fill(guest);
+  // Only one client is on the project, so the role says whom they speak for and nothing more is asked.
   await sheet.getByRole('radio', { name: /^Client representative/ }).click();
-  await expect(sheet.getByRole('radio', { name: /^Qamar Health Cluster/ })).toHaveAttribute('aria-checked', 'true');
-  await sheet.getByRole('button', { name: 'Create invitation' }).click();
-  await expect(page.getByRole('heading', { name: 'Invitation ready' })).toBeVisible();
-  const link = (await page.getByText(/\/invite\//).textContent())!.trim();
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText(guest)).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: /^Client representative/ })).toHaveAccessibleName(/Sees only what is shared with Qamar Health Cluster/);
+  await sheet.getByRole('button', { name: 'Make the invitation' }).click();
+  // The link is theirs to send, and until they do, nobody has been told.
+  const made = page.getByRole('dialog', { name: guest });
+  await expect(made.getByText('The invitation is ready to send')).toBeVisible();
+  await expect(made.getByText('Nobody has been told yet.')).toBeVisible();
+  const link = (await made.getByText(/\/invite\//).textContent())!.trim();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await made.getByRole('button', { name: 'Copy the link' }).click();
+  await expect(made.getByText('Invited today')).toBeVisible();
+  await expect(made.getByText('Nobody has been told yet.')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Invited, not here yet' }).getByRole('listitem').filter({ hasText: guest })).toContainText('Invited today');
 
   // The guest signs in for the first time and accepts.
   const ctx = await browser.newContext();
   const g = await ctx.newPage();
   await signInAs(g, guest, new URL(link).pathname);
-  await expect(g.getByText(/Layla Haddad invited you to Qamar patient portal as Client representative/)).toBeVisible();
-  await g.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(heading(g, /^You’re invited\s+to a project$/)).toBeVisible();
+  await expect(g.getByText(/^Layla\sHaddad invites you$/)).toBeVisible();
+  await expect(g.getByText('as a client representative', { exact: true })).toBeVisible();
+  await expect(g.getByRole('heading', { name: 'Qamar patient portal' })).toBeVisible();
+  await g.getByRole('button', { name: 'Join the project' }).click();
   await expectPage(g, 'Today');
 
   // They see the client's side and ours, never the vendor.
@@ -229,10 +246,9 @@ test('invites a client representative whose view is limited to what the client i
   await expect(g.getByRole('heading', { name: 'Qamar Health Cluster' })).toBeVisible();
   await expect(g.getByRole('heading', { name: 'Sarab Systems' })).toBeVisible();
   await expect(g.getByRole('heading', { name: 'Bayan Hosting' })).toHaveCount(0);
-  await expect(g.getByRole('button', { name: 'Invite someone' })).toHaveCount(0);
-  // Their own role stands beside their name in the list.
-  await g.getByRole('button', { name: 'Show as a list' }).click();
-  await expect(g.getByRole('button', { name: 'Nadia Karam Client representative You', exact: true })).toBeVisible();
+  await expect(g.getByRole('button', { name: /^Invite/ })).toHaveCount(0);
+  // Their own role stands under their name.
+  await expect(g.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Nadia Karam' })).toHaveText(/Client representative\s*You$/);
 
   // The contract is shared with the client, so they can read it.
   await g.goto('/plan/documents?view=reading');
@@ -779,15 +795,15 @@ test('on a phone, a deeper page has one back button, in the bar, keeps the facts
   await page.goto('/plan/plans');
   await expect(heading(page, 'Charter and plans')).toBeVisible();
   await expect(page.getByTestId('plans-sentence')).toHaveText(/^\d+ of 7 plans approved(; \d+ changed since approval)?\.$/);
-  // Team: the tag at a row's end is read with the row, once.
+  // Team: what is said of somebody stands in their row, once.
   await page.goto('/plan/team');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Sarab Systems' }).getByRole('button', { name: USERS.layla.name, exact: true })).toHaveAccessibleDescription(/ You$/);
-  await expect(page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('button', { name: 'Khalid Mansour', exact: true })).toHaveAccessibleDescription(/ No account yet$/);
-  // A party: its kind and headcount under its name, and the bar's back button to Team as its only one.
-  await page.getByRole('link', { name: 'Qamar Health Cluster', exact: true }).click();
-  await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
-  await expect(page.getByText(/^Client · \d+ people$/)).toBeVisible();
+  await expectPage(page, 'Team and roles');
+  await expect(page.getByRole('list', { name: 'Sarab Systems' }).getByRole('listitem').filter({ hasText: USERS.layla.name })).toContainText('You');
+  await expect(page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Khalid Mansour' }).getByText('Can’t sign in yet')).toHaveCount(1);
+  // A party: which side it is beside its name, and the bar's back button to Team as its only one.
+  await page.getByRole('link', { name: 'Open their page: Qamar Health Cluster', exact: true }).click();
+  await expectPage(page, 'Qamar Health Cluster');
+  await expect(page.getByText('The client', { exact: true })).toBeVisible();
   await expect(backs).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Back to Team and roles', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Team and roles', exact: true })).toHaveCount(0);
@@ -823,7 +839,7 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
 test('on a tablet, the rail names each space under its icon, and the space’s own page leads to its others', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await signInAs(page, USERS.layla.email, '/plan/team');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
+  await expectPage(page, 'Team and roles');
   const nav = mainNav(page);
   for (const name of ['Today', 'Plan', 'Run', 'Report']) await expect(nav.getByText(name, { exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
