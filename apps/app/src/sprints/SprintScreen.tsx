@@ -96,7 +96,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
   const kinds = views.map((id) => ({ id, words: w.views[id] }));
   const switcher = views.length > 1 ? <Filter label={w.views.label} small={tablet} kinds={kinds} chosen={view} onChoose={go} /> : undefined;
   const span = w.span(sprint.startsOn, sprint.endsOn);
-  const strip = tally.total > 0 ? <StripOf page={page} unit={unit} tally={tally} /> : null;
+  const strip = tally.total > 0 ? <StripOf page={page} unit={unit} tally={tally} togo={togo} over={burndown.case === 'past_end'} /> : null;
   const goal = sprint.goal ? (
     <Words as={phone ? 'body' : 'note'} record="whole" weight="400" balance={false} style={{ flexShrink: 1 }}>
       {sprint.goal}
@@ -129,7 +129,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
   const over = phone ? (
     <View style={{ gap: 6 }}>
       {strip}
-      <Words tone={burndown.case === 'past_end' ? 'lateInk' : 'mute'}>{tally.total > 0 ? [w.doneOf(w.tally, unit, tally.done, tally.total), togo].filter(Boolean).join(w.comma) : togo}</Words>
+      {tally.total > 0 ? <TallyWords w={w} unit={unit} tally={tally} togo={togo} over={burndown.case === 'past_end'} as="body" /> : togo ? <Words tone={burndown.case === 'past_end' ? 'lateInk' : 'mute'}>{togo}</Words> : null}
       {goal}
     </View>
   ) : tablet && goal ? (
@@ -139,7 +139,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
   return (
     <Workbench
       name={w.sprint(sprint)}
-      count={phone ? span : [span, togo].filter(Boolean).join(w.comma)}
+      count={phone || strip ? span : [span, togo].filter(Boolean).join(w.comma)}
       views={tablet ? undefined : switcher}
       end={
         <>
@@ -212,8 +212,25 @@ export function WorkPanels({ page }: { page: Work }) {
   );
 }
 
-/** "12 of 21 points done" and one brick a point. On a phone the words stand under it with the days that are left. */
-function StripOf({ page, unit, tally }: { page: Work; unit: CountUnitWord; tally: { done: number; total: number } }) {
+/** "12 of 21 points done, 2 working days to go": how the sprint stands, in one line. */
+function TallyWords({ w, unit, tally, togo, over, as }: { w: Work['w']; unit: CountUnitWord; tally: { done: number; total: number }; togo: string; over: boolean; as: 'body' | 'note' }) {
+  return (
+    <Words as={as} weight="600">
+      {w.doneOf(w.tally, unit, tally.done, tally.total)}
+      {togo ? (
+        <>
+          {w.comma}
+          <Words weight="400" tone={over ? 'lateInk' : 'mute'}>
+            {togo}
+          </Words>
+        </>
+      ) : null}
+    </Words>
+  );
+}
+
+/** Those words and one brick a point. On a phone they stand under it. */
+function StripOf({ page, unit, tally, togo, over }: { page: Work; unit: CountUnitWord; tally: { done: number; total: number }; togo: string; over: boolean }) {
   const { w, items, phone } = page;
   const sized = useMemo(() => items.map((i) => ({ points: i.estimate ?? 0, done: i.status === 'done' })), [items]);
   if (phone) return <Strip items={sized} points={unit === 'points'} />;
@@ -223,9 +240,7 @@ function StripOf({ page, unit, tally }: { page: Work; unit: CountUnitWord; tally
       points={unit === 'points'}
       most={400}
       words={
-        <Words as="note" tone="mute" piece>
-          {w.doneOf(w.tally, unit, tally.done, tally.total)}
-        </Words>
+        <TallyWords w={w} unit={unit} tally={tally} togo={togo} over={over} as="note" />
       }
     />
   );
