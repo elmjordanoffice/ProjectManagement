@@ -20,7 +20,8 @@ import { moveDay } from './wadi-ghaim';
  * - H11: Hana exports QLR's archive in English and in Arabic; each holds the index naming 19 items;
  *   Yousef is offered no export, and a direct call is refused.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 let QLR = '';
 

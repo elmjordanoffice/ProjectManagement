@@ -23,7 +23,8 @@ import { ANNEX, TEMPLATE, approveOnPage, fromMore, markSentOnPage, prepareOnPage
  * It runs after reports.spec.ts on the reports' own database (playwright.config.ts), whose accessibility
  * checks leave accounts in Arabic and dark: each journey here sets English and light first.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const LOOKS = [
   { locale: 'en', appearance: 'light' },
