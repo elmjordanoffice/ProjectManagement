@@ -77,8 +77,8 @@ interface Box {
 /** The last box that opened, as it is drawn now. */
 const box = (page: Page): Promise<Box | null> =>
   page.evaluate(() => {
-    const glass = [...document.querySelectorAll('[data-glass="panel"], [data-glass="plain"]')].at(-1);
-    const pane = glass?.parentElement;
+    const last = [...document.querySelectorAll('[data-glass="panel"], [data-glass="plain"], [data-solid]')].at(-1);
+    const pane = last?.matches('[data-solid]') ? last : last?.parentElement;
     if (!pane || getComputedStyle(pane).visibility === 'hidden') return null;
     // One that is only being measured is nowhere yet, and isn't seen.
     for (let node = pane.parentElement; node; node = node.parentElement) if (getComputedStyle(node).opacity === '0') return null;
@@ -154,6 +154,15 @@ const boxes: Record<string, Opens> = {
   },
   'a menu': { story: 'frame/today', width: 1440, button: () => '[aria-haspopup="menu"]:has-text("LH")' },
   'the search': { story: 'frame/today', width: 1440, button: () => '[aria-keyshortcuts="Meta+K Control+K"]' },
+  'a sheet of the older pages': { story: 'parts/older', width: 1440, button: (lang) => `button:has-text("${pick(lang, 'Open the sheet', 'فتح النافذة')}")` },
+  'a sheet of the older pages on a phone': {
+    story: 'parts/older',
+    width: 390,
+    height: 844,
+    button: (lang) => `button:has-text("${pick(lang, 'Open the sheet', 'فتح النافذة')}")`,
+    shut: async (page, lang) => page.locator(`[role="dialog"] [aria-label="${pick(lang, 'Close', 'إغلاق')}"]`).click(),
+  },
+  'a menu of the older pages': { story: 'parts/older', width: 1440, button: (lang) => `button:has-text("${pick(lang, 'Open the menu', 'فتح القائمة')}")` },
   'the card of a source': { story: 'parts/sources', width: 1200, button: () => '[aria-haspopup="dialog"]' },
 };
 

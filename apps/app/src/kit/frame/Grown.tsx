@@ -21,8 +21,10 @@ export interface GrownProps extends Omit<ViewProps, 'style' | 'ref'> {
   dims?: { colour: string; onPress: () => void };
   /** It knows where it stands. Until then it isn't seen. */
   ready?: boolean;
-  /** How much of the window a sheet stands on. */
+  /** How much of the window a sheet stands on. Left out, it is as much as it takes. */
   tall?: number;
+  /** There is no pane of glass in it: it is one layer, and is as strong as it is on its way. */
+  solid?: boolean;
   /** How a finger left it, as it goes. */
   thrown?: () => Thrown | null;
   style?: ViewStyle;
@@ -34,7 +36,7 @@ export interface GrownProps extends Omit<ViewProps, 'style' | 'ref'> {
  * What opens, in the apps: a spring takes it to its place, and what it was opened from stays lit meanwhile. It goes with the
  * window it stands in, which the system fades with everything in it (`Layer`). A message has no window and fades by itself.
  */
-export function Grown({ how, place: _place, corner, middle, dims, ready = true, tall = 0, thrown: _thrown, style, children, ref, ...rest }: GrownProps) {
+export function Grown({ how, place: _place, corner, middle, dims, ready = true, tall = 0, solid = false, thrown: _thrown, style, children, ref, ...rest }: GrownProps) {
   const { still, rtl, window } = useLook();
   const way = useSharedValue(0);
   useEffect(() => {
@@ -61,7 +63,7 @@ export function Grown({ how, place: _place, corner, middle, dims, ready = true, 
           <Pressable aria-hidden accessible={false} onPress={dims.onPress} style={{ flex: 1 }} />
         </Animated.View>
       ) : null}
-      <Animated.View {...rest} ref={ref} exiting={goes} style={[style, corner ? { transformOrigin: corner } : null, stands, how === 'message' ? dimmed : null]}>
+      <Animated.View {...rest} ref={ref} exiting={goes} style={[style, corner ? { transformOrigin: corner } : null, stands, solid && how !== 'sheet' ? dimmed : null]}>
         {children}
       </Animated.View>
     </StrengthContext.Provider>

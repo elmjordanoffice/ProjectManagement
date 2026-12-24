@@ -12,23 +12,23 @@ const NOWHERE = { x: 0, y: 0 };
 const element = (node: unknown) => node as HTMLElement | null;
 
 /** What opens and goes, in a browser: `moving.ts` says how. What was pressed stays lit while it is open. */
-export function Grown({ how, place, corner, middle, dims, ready = true, tall = 0, thrown, style, children, ref, ...rest }: GrownProps) {
+export function Grown({ how, place, corner, middle, dims, ready = true, tall = 0, solid = false, thrown, style, children, ref, ...rest }: GrownProps) {
   const { still, rtl } = useLook();
   const box = useRef<TargetNode>(null);
   const dim = useRef<HTMLDivElement>(null);
   const [moving] = useState(() => new Moving());
   useImperativeHandle(ref, () => box.current as TargetNode);
-  const now = useRef({ how, place, middle, tall, still, rtl });
+  const now = useRef({ how, place, middle, tall, solid, still, rtl });
   useLayoutEffect(() => {
-    now.current = { how, place, middle, tall, still, rtl };
+    now.current = { how, place, middle, tall, solid, still, rtl };
   });
   useLayoutEffect(() => {
     const node = element(box.current);
     if (!ready || !node) return;
-    const { middle: at, rtl: turned, ...as } = now.current;
-    // Nothing is behind a message that it could be bent by, so it is all one layer, and nothing was pressed for it.
-    if (as.how === 'message') moving.holds([node]);
+    const { middle: at, rtl: turned, solid: one, ...as } = now.current;
+    if (one) moving.holds(as.how === 'message' ? [node] : [...node.children]);
     moving.enter({ ...as, box: node, dims: dim.current, from: towards(as.how, at ? pressed.at() : null, at ?? NOWHERE, turned) });
+    // Nothing was pressed for a message.
     const release = as.how === 'message' ? null : pressed.hold();
     return () => {
       release?.();
@@ -39,7 +39,7 @@ export function Grown({ how, place, corner, middle, dims, ready = true, tall = 0
     <LayersContext.Provider value={moving.holds}>
       {/* It closes on a whole press and is no control, so nothing puts the keyboard on it. */}
       {dims ? <div ref={dim} aria-hidden onClick={dims.onPress} style={{ position: 'absolute', inset: 0, background: dims.colour }} /> : null}
-      <View {...rest} ref={box} style={[style, corner ? { transformOrigin: corner } : null]}>
+      <View {...rest} {...({ dataSet: solid ? { solid: '' } : undefined } as object)} ref={box} style={[style, corner ? { transformOrigin: corner } : null]}>
         {children}
       </View>
     </LayersContext.Provider>

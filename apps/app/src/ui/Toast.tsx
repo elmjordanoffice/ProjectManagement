@@ -123,6 +123,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
   return (
     <Grown
       how="message"
+      solid
       place={`message-${item.id}`}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}

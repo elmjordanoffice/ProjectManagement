@@ -38,7 +38,7 @@ export interface Enters {
   /** Of two that open in one place, the second takes over from the first. */
   place: string;
   from: { x: number; y: number };
-  /** How much of the window a sheet stands on. */
+  /** How much of the window a sheet stands on; none where that is as much as it takes. */
   tall: number;
   still: boolean;
 }
@@ -59,6 +59,8 @@ const pass = (node: Element, to: 0 | 1) => node.animate([{ opacity: 1 - to }, { 
 
 export class Moving {
   private o: Enters | null = null;
+  /** The height of a sheet that is as tall as what is in it, when it opened. */
+  private high = 0;
   private layers: Element[] = [];
   private run: Run | null = null;
   private playing: Animation[] = [];
@@ -86,13 +88,14 @@ export class Moving {
       this.ended = null;
       return;
     }
-    this.o = o;
+    this.o = o.how === 'sheet' && !o.tall ? { ...o, tall: window.innerHeight - o.box.getBoundingClientRect().top } : o;
+    this.high = this.o === o ? 0 : o.box.offsetHeight;
     this.above = [];
     for (let node = o.box.parentElement; node; node = node.parentElement) this.above.push(node);
     o.box.addEventListener('scroll', this.scrolls, { capture: true, passive: true });
     const before = places.get(o.place);
     places.set(o.place, this);
-    const now = before && before !== this ? before.handsOver(o) : null;
+    const now = before && before !== this ? before.handsOver(this.o) : null;
     if (now?.going.way === 1) {
       this.run = { from: now.going, strength: 1, to: 1, soon: 1, clock: null };
       // Only what is in it changes.
@@ -106,6 +109,7 @@ export class Moving {
   /** The page lets go of it. Said while it still stands there. */
   leave(thrown: Thrown | null): void {
     this.ended = this.now();
+    if (this.high && this.o) this.o = { ...this.o, tall: this.o.tall + this.o.box.offsetHeight - this.high };
     this.stood = this.o?.how === 'message' ? this.o.box.getBoundingClientRect() : null;
     this.thrown = thrown ?? { y: 0, speed: 0 };
     // Everything that was taken away with it is gone by then, and nothing has been drawn without it.
