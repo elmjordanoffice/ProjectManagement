@@ -6,11 +6,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
-import { interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay } from '@almodeer/i18n';
+import { deputyDoneWords, interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, ByHand, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
+import { copied as copies } from '../lib/copied';
 import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
@@ -20,7 +20,7 @@ import { isRunning, runErrorText, useKickoff } from './data';
 import { Head, Say } from './Head';
 import { letterOf, plainText, slidesOf } from './kickoffContent';
 import { NotHere } from './NotHere';
-import { SaveState, unsaved } from './PlanLine';
+import { SaveState, saysMore } from './PlanLine';
 import { NoteName, Ways } from './PointNote';
 import { BothStand } from './SectionPanel';
 import { CitesList, ClausesFrom, useCites } from './sheet/Cites';
@@ -83,7 +83,8 @@ interface PaperOf {
 
 function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
   const { locale } = useLook();
-  const w = kickoffPageWords(locale).which;
+  const words = kickoffPageWords(locale);
+  const w = words.which;
   const router = useRouter();
   const { project } = useSession();
   const changes = useKickoffChanges();
@@ -105,6 +106,7 @@ function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
     />
   );
   const one = of.drafts.find((d) => d.kind === kind);
+  useEnded(isRunning(one?.run?.status), one?.run?.status === 'failed' ? words.failed.title : deputyDoneWords(locale).paper, kind);
   if (!one) return null;
   const all = { of, one, changes, which, readOnly: !!project?.archivedOn };
   return one.draft ? <Written key={kind} {...all} draft={one.draft} /> : <Unwritten key={kind} {...all} />;
@@ -226,13 +228,13 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
   const sends = marks && !held;
 
   const copy = () => {
-    const said = (done: boolean) => () => {
+    setTook(null);
+    void copies(text).then((done) => {
       setTook({ words: text, done });
-      tell(done ? w.told.copied : w.told.notCopied);
-    };
-    Clipboard.setStringAsync(text).then(said(true), said(false));
-    // Some browsers copy from a field of their own, which takes the keyboard with it.
-    land(held ? 'about' : 'copy');
+      if (!done) return;
+      tell(w.told.copied);
+      if (held) land('about');
+    });
   };
   const mail = () => {
     const { subject, body } = letterOf(kept);
@@ -287,9 +289,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
     <View style={{ rowGap: 10 }}>
       {phone && copied === false ? (
         <OnFoot message>
-          <Words as="note" weight="600">
-            {w.told.notCopied}
-          </Words>
+          <ByHand words={text} />
         </OnFoot>
       ) : null}
       <Go wide={phone} landing="copy" onPress={copy}>
@@ -297,7 +297,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
       </Go>
     </View>
   );
-  const saves = editable && (layout === 'desktop' || unsaved(desk)) ? <SaveState desk={desk} needs={lacks} onBoth={toBoth} /> : null;
+  const saves = editable && (layout === 'desktop' || saysMore(desk)) ? <SaveState desk={desk} needs={lacks} onBoth={toBoth} /> : null;
   const refs = draft.email?.refs ?? [];
   // A note about a value stands level with it, so what is only worth knowing leaves the column to it.
   const under = layout !== 'desktop' || (isEmail && inWords(text).length > 0);
@@ -343,7 +343,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
           foot={phone && action ? action : undefined}
           aside={
             <View style={{ rowGap: 24 }}>
-              <About desk={desk} one={one} state={state} held={held} sent={draft.sentOn ? slipDay({ locale, today: of.today }, draft.sentOn) : null} text={{ copy, copied, mail, opened, sends }} readOnly={readOnly} onAgain={() => setOpen({ is: 'again' })} onSent={() => setOpen({ is: 'sent' })} />
+              <About desk={desk} one={one} state={state} held={held} sent={draft.sentOn ? slipDay({ locale, today: of.today }, draft.sentOn) : null} text={{ copy, copied, words: text, mail, opened, sends }} readOnly={readOnly} onAgain={() => setOpen({ is: 'again' })} onSent={() => setOpen({ is: 'sent' })} />
               {under ? null : more}
             </View>
           }
@@ -431,14 +431,14 @@ interface AboutProps {
   held: string | null;
   /** The day the email was marked as sent. */
   sent: string | null;
-  text: { copy: () => void; /** Whether the words as they stand were copied, or couldn't be. */ copied: boolean | null; mail: () => void; opened: boolean; sends: boolean };
+  text: { copy: () => void; /** Whether the words as they stand were copied, or couldn't be. */ copied: boolean | null; words: string; mail: () => void; opened: boolean; sends: boolean };
   readOnly: boolean;
   onAgain: () => void;
   onSent: () => void;
 }
 
 /** Beside the sheet: how far it is, who takes it to the client, and the ways that aren't the page's one action. */
-function About({ desk, one, state, held, sent, text: { copy, copied, mail, opened, sends }, readOnly, onAgain, onSent }: AboutProps) {
+function About({ desk, one, state, held, sent, text: { copy, copied, words, mail, opened, sends }, readOnly, onAgain, onSent }: AboutProps) {
   const { layout, locale, m } = useLook();
   const w = kickoffPageWords(locale);
   const manager = useProjectManager();
@@ -453,11 +453,15 @@ function About({ desk, one, state, held, sent, text: { copy, copied, mail, opene
   }
   // Beside a sheet the button that was pressed says it was copied; a menu has closed by then.
   const tellsCopied = held ? copied !== null : copied === false && (isEmail || layout !== 'phone');
-  const took = tellsCopied ? (
+  const took = !tellsCopied ? null : copied ? (
     <Words as="note" weight="600" style={{ marginTop: 8 }}>
-      {copied ? w.told.copied : w.told.notCopied}
+      {w.told.copied}
     </Words>
-  ) : null;
+  ) : (
+    <View style={{ marginTop: 8 }}>
+      <ByHand words={words} />
+    </View>
+  );
   if (held) {
     const says = () => {
       if (!isEmail) return w.record.outline;

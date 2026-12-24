@@ -163,6 +163,26 @@ const inTable = (page: Page) =>
     return { at: on.dataset.row ? 'name' : (on.dataset.cell ?? on.tagName.toLowerCase()), row: name.match(/^[A-Z]\d+/)?.[0] ?? name.slice(0, 24), words: (on as HTMLTextAreaElement).value ?? '' };
   });
 
+/** The rows of the Schedule on a phone as they are heard, and one that shows a line it isn't heard with: whoever speaks to their phone says what they read. */
+async function phoneRows(page: Page): Promise<{ heard: string[]; wrong: string | null }> {
+  const rows = await page.locator('main [role=listitem] [data-row]').evaluateAll((all) =>
+    all.map((row) => {
+      const plain = (words: string | null) => (words ?? '').replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '').trim();
+      const lines = (within: Element) => {
+        const texts = document.createTreeWalker(within, NodeFilter.SHOW_TEXT, (node) => (node.parentElement!.closest('[aria-hidden=true]') === within ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
+        const words: string[] = [];
+        while (texts.nextNode()) words.push(plain(texts.currentNode.textContent).replace(/^[,،.·]\s*/, ''));
+        return words.filter((one) => /[\p{L}\d]/u.test(one));
+      };
+      const drawn = row.querySelector(':scope > [aria-hidden=true]');
+      const heard = [...row.children].filter((part) => part !== drawn).map((part) => part.textContent);
+      return { heard: plain(row.getAttribute('aria-label') ?? heard.join(' ')), shown: drawn ? lines(drawn) : [] };
+    }),
+  );
+  const unsaid = rows.flatMap(({ heard, shown }) => shown.filter((one) => !heard.includes(one)).map((one) => `a row shows "${one}" and is heard as "${heard}"`));
+  return { heard: rows.map(({ heard }) => heard), wrong: rows.length ? (unsaid[0] ?? null) : 'no row was found' };
+}
+
 const RISKS = 'p3-register/log';
 /** Presses keys one after another in a table, and says where the first one that leads somewhere else than expected led. */
 async function walks(page: Page, lang: Lang, steps: readonly (readonly [key: string, at: string, row: string])[]): Promise<string | null> {
@@ -183,6 +203,89 @@ async function intoTable(page: Page): Promise<string | null> {
   await page.keyboard.press('Tab');
   return stops === 1 ? null : `Tab stops ${stops} times in its rows`;
 }
+
+/**
+ * A colleague changes the same record while a person writes. Their first save is refused and says so, and the second keeps
+ * the colleague's change and adds theirs. `writes` is what the person does, `saves` the button, `theirs` what must stand in the end.
+ */
+const colleague = ({ name, story, writes, saves, ends }: { name: string; story: string; writes: (page: Page, lang: Lang) => Promise<unknown>; saves: readonly [string, string]; ends: (page: Page, lang: Lang) => Promise<string | null> }): Check => ({
+  name: `meanwhile: ${name}`,
+  story,
+  width: 1440,
+  run: async (page, lang) => {
+    await writes(page, lang);
+    const save = page.getByRole('button', { name: pick(lang, ...saves) }).last();
+    const told = page.getByRole('alert').filter({ hasText: pick(lang, 'Someone changed', 'غيّر شخص آخر') });
+    if (story !== 'p2-planning/goalElsewhere') await save.click();
+    await told.waitFor({ timeout: 5000 }).catch(() => undefined);
+    if (!(await told.count())) return 'nobody is told that somebody else changed it';
+    await save.click();
+    for (let tries = 0; tries < 50 && (await page.getByRole('alert').count()); tries += 1) await page.waitForTimeout(100);
+    if (await page.getByRole('alert').count()) return `saving again says "${await page.getByRole('alert').first().innerText()}"`;
+    return ends(page, lang);
+  },
+});
+const stands = async (page: Page, words: string) => ((await page.getByText(words).first().isVisible().catch(() => false)) ? null : `"${words}" doesn’t stand on the page`);
+const goalOf = (page: Page, lang: Lang) => page.getByRole('textbox', { name: pick(lang, 'The goal of Sprint 5', 'هدف الدورة 5') });
+
+const meantime: Check[] = [
+  colleague({
+    name: 'a release keeps the day a colleague gave it, with the name written here',
+    story: 'p2-backlog/releaseElsewhere',
+    writes: (page, lang) => page.getByRole('dialog').getByRole('textbox').first().fill(pick(lang, 'Branches', 'الفروع')),
+    saves: ['Save', 'حفظ'],
+    ends: async (page, lang) => (await stands(page, pick(lang, 'Branches', 'الفروع'))) ?? stands(page, pick(lang, '15 April', '15 أبريل')),
+  }),
+  colleague({
+    name: 'an item keeps the condition a colleague wrote, with the name written here',
+    story: 'p2-backlog/itemElsewhere',
+    writes: async (page, lang) => {
+      await page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Change', 'تغيير') }).first().click();
+      await page.getByRole('dialog').getByRole('textbox').first().fill('Choose the nearest branch');
+    },
+    saves: ['Save', 'حفظ'],
+    ends: async (page) => (await stands(page, 'Choose the nearest branch')) ?? stands(page, 'Shows how far each branch is.'),
+  }),
+  colleague({
+    name: 'a column keeps the limit a colleague set, with the names written here',
+    story: 'p2-sprint/columnsElsewhere',
+    writes: async (page) => {
+      const fields = page.getByRole('dialog').getByRole('textbox');
+      await fields.nth(0).fill('Ready');
+      await fields.nth(2).fill('Being built');
+    },
+    saves: ['Save', 'حفظ'],
+    ends: async (page, lang) => (await stands(page, 'Ready')) ?? (await stands(page, 'Being built')) ?? stands(page, pick(lang, 'of 4', 'من 4')),
+  }),
+  colleague({
+    name: 'a goal written over a colleague’s says theirs first',
+    story: 'p2-planning/goalElsewhere',
+    writes: async (page, lang) => {
+      await goalOf(page, lang).fill('Every branch can hand over a refill.');
+      await goalOf(page, lang).press('Enter');
+      await page.getByText('Pick up a refill without waiting at the counter.').waitFor({ timeout: 5000 }).catch(() => undefined);
+    },
+    saves: ['Save', 'حفظ'],
+    ends: async (page, lang) => ((await goalOf(page, lang).inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await goalOf(page, lang).inputValue()}"`),
+  }),
+  {
+    name: 'meanwhile: a goal written on while its first words are being saved is kept to the last letter',
+    story: 'p2-planning/goal',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = goalOf(page, lang);
+      await field.fill('Every branch');
+      await field.press('Enter');
+      await field.focus();
+      await page.keyboard.press('End');
+      await page.keyboard.type(' can hand over a refill.');
+      await field.press('Enter');
+      await page.waitForTimeout(800);
+      if (await page.getByRole('alert').count()) return `it says "${await page.getByRole('alert').first().innerText()}"`;
+      return (await field.inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await field.inputValue()}"`;
+    },
+  },
+];
 
 const checks: Check[] = [
   ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
@@ -390,6 +493,230 @@ const checks: Check[] = [
       return stops.every((n) => n === 1) ? null : `the weeks have ${stops.join(', ')} stops`;
     },
   },
+  ...meantime,
+  {
+    name: 'what if: a change made while the one before it is being kept isn’t lost, and is still to be kept',
+    story: 'p2-whatif/slowly',
+    width: 1440,
+    run: async (page, lang) => {
+      const [hand, keep] = [page.getByRole('slider').first(), page.getByRole('button', { name: pick(lang, 'Keep it', 'حفظه'), exact: true })];
+      const at = () => hand.getAttribute('aria-valuenow');
+      const on = pick(lang, 'ArrowRight', 'ArrowLeft');
+      await hand.press(on);
+      await keep.click();
+      const sent = await at();
+      await hand.press(on);
+      const later = await at();
+      if (later === sent) return `the handle doesn’t go on from ${sent}`;
+      await listen(page);
+      await page.waitForTimeout(2600);
+      if (!asWritten(await heard(page))) return 'nothing says that it is kept';
+      if ((await at()) !== later) return `it stands at ${await at()} and not at ${later}`;
+      return (await keep.isVisible()) ? null : 'it is said to be kept though a part of it isn’t';
+    },
+  },
+  {
+    name: 'what if: what a change comes to is told once it is moved with the keys, and nothing before',
+    story: 'p2-whatif/overlap',
+    width: 1440,
+    run: async (page, lang) => {
+      await listen(page);
+      await page.waitForTimeout(700);
+      if (await heard(page)) return `before anything is moved this is heard: ${await heard(page)}`;
+      const answer = page.getByRole('main').getByRole('heading', { level: 2 }).first();
+      const before = asWritten(await answer.innerText());
+      const hand = page.getByRole('slider').first();
+      for (const key of ['End', 'Home']) {
+        await hand.press(key);
+        const shown = async () => asWritten(await answer.innerText()).trim();
+        const told = async () => (await shown()) !== before.trim() && asWritten(await heard(page)).includes(await shown());
+        for (let tries = 0; tries < 100 && !(await told()); tries += 1) await page.waitForTimeout(100);
+        if ((await shown()) !== before.trim() && !(await told())) return `the page says "${await shown()}", and this is heard: ${asWritten(await heard(page))} (${await page.getByRole('main').locator('[aria-busy=true]').count()} busy)`;
+      }
+      return (await heard(page)) ? null : pick(lang, 'no end of the handle moves the end date', 'لا يتحرك الموعد');
+    },
+  },
+  {
+    name: 'what if, side by side: the choices are one stop, the arrows choose between them, and each number is heard with what it counts',
+    story: 'p2-whatif/side',
+    width: 1440,
+    run: async (page, lang) => {
+      const choices = page.getByRole('main').getByRole('radiogroup').filter({ has: page.getByRole('link') });
+      const picks = choices.getByRole('radio');
+      const stops = () => choices.locator('[role=radio][tabindex="0"]').count();
+      const count = await picks.count();
+      if (count < 2) return `there are ${count} choices`;
+      if ((await stops()) !== 1) return `${await stops()} of ${count} choices are stops for the keyboard`;
+      await choices.locator('[role=radio][tabindex="0"]').focus();
+      for (const [key, at] of [['Home', 0], ['ArrowDown', 1], [pick(lang, 'ArrowRight', 'ArrowLeft'), 2 % count], ['End', count - 1], ['ArrowDown', 0]] as const) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(150);
+        const on = await picks.evaluateAll((all) => all.map((one) => [one.getAttribute('aria-checked') === 'true', one === document.activeElement, one.getAttribute('tabindex') === '0']));
+        if (on.some((is, i) => is.some((yes) => yes !== (i === at)))) return `after ${key} the choices are ${JSON.stringify(on)} and not on number ${at + 1}`;
+      }
+      const said = asWritten(await choices.innerText());
+      for (const words of pick(lang, 'contract date|commitment', 'العقد|التزام').split('|')) if (!said.includes(words)) return `"${words}" isn’t heard in the rows: ${said}`;
+      return null;
+    },
+  },
+  {
+    name: 'a new link: Enter ties nothing while the field is empty, and with a row’s number takes that row, which is marked and told',
+    story: 'p2-task/addLink',
+    width: 1440,
+    run: async (page, lang) => {
+      const [takes, field] = [pick(lang, 'Enter adds it', 'يضيفها مفتاح Enter'), page.getByRole('dialog').getByRole('searchbox')];
+      const marked = page.getByRole('dialog').getByRole('listitem').filter({ hasText: takes });
+      await field.press('Enter');
+      await page.waitForTimeout(300);
+      if (!(await field.isVisible())) return 'Enter on an empty field tied the first task of the plan';
+      if (await marked.count()) return 'a task is marked though nothing is written';
+      await listen(page);
+      await field.fill('12');
+      await marked.first().waitFor({ timeout: 3000 }).catch(() => undefined);
+      if ((await marked.count()) !== 1) return `${await marked.count()} tasks are marked`;
+      const row = asWritten(await marked.innerText()).split('\n').map((line) => line.trim());
+      if (!row.includes('12')) return `Enter would take "${row.join(' ')}"`;
+      await page.waitForTimeout(700);
+      const [name] = row.filter((line) => line && line !== takes && line !== '12');
+      return asWritten(await heard(page)).includes(name!) ? null : `it told "${await heard(page)}" and not "${name}"`;
+    },
+  },
+  ...(['releaseChangeLoading', 'releaseChangeFailed'] as const).map((story): Check => ({
+    name: `release: its panel opens at once, though the milestones ${story === 'releaseChangeLoading' ? 'are still on their way' : 'couldn’t be loaded'}, and its name can be written`,
+    story: `p2-backlog/${story}`,
+    width: 1440,
+    run: async (page, lang) => {
+      const name = page.getByRole('dialog').getByRole('textbox').first();
+      if (!(await name.isVisible().catch(() => false))) return 'the panel isn’t there';
+      await name.fill('Branches');
+      const again = page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة') });
+      return (await again.count()) === (story === 'releaseChangeFailed' ? 1 : 0) ? null : 'what it says of the milestones isn’t so';
+    },
+  })),
+  {
+    name: 'a new backlog: the first items typed in it are pulled and moved with the keys at once',
+    story: 'p2-backlog/typedIn',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the item', 'اسم البند') });
+      const lines = page.getByTestId('backlog-list').locator('[data-line]');
+      const order = async () => (await lines.allInnerTexts()).map((words) => ['Sign in', 'Order again', 'See the queue'].find((name) => asWritten(words).includes(name))).join(', ');
+      for (const [i, name] of ['Sign in', 'Order again', 'See the queue'].entries()) {
+        await field.fill(name);
+        await field.press('Enter');
+        await lines.nth(i).waitFor({ timeout: 5000 });
+      }
+      await field.press('Escape');
+      const [from, to] = [(await lines.nth(2).boundingBox())!, (await lines.nth(0).boundingBox())!];
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      if ((await order()) !== 'See the queue, Sign in, Order again') return `after a pull it is "${await order()}"`;
+      await lines.nth(0).getByRole('button', { name: 'See the queue' }).first().focus();
+      await page.keyboard.press('Alt+ArrowDown');
+      await page.waitForTimeout(400);
+      return (await order()) === 'Sign in, See the queue, Order again' ? null : `after Alt with the arrow it is "${await order()}"`;
+    },
+  },
+  {
+    name: 'my stand-up: a second try sends what is left and not the check-in that was kept',
+    story: 'p2-sprint/formRefused',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي يساعد؟') }).first().fill('A second pair of eyes');
+      const save = panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true }).last();
+      const sent = () => page.evaluate(() => performance.getEntriesByName('checkIn').length);
+      const before = await sent();
+      for (let tries = 1; tries <= 2; tries += 1) {
+        await save.click();
+        await page.waitForTimeout(700);
+        if (!(await panel.getByRole('alert').count())) return 'nothing says that it wasn’t saved';
+        if ((await sent()) - before !== 1) return `after ${tries} ${tries === 1 ? 'try' : 'tries'} the check-in was sent ${(await sent()) - before} times`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'a removed note: Undo puts it back where it stood, and is offered again when the server failed',
+    story: 'p2-rituals/retroRemoving',
+    width: 1440,
+    run: async (page, lang) => {
+      const list = page.getByRole('main').getByRole('list', { name: pick(lang, 'What helped', 'ما ساعدنا') });
+      const mine = 'Trying each story on a pharmacist’s own phone.';
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') });
+      const before = asWritten(await list.innerText());
+      await list.getByRole('button', { name: mine }).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: pick(lang, 'Remove', 'حذف'), exact: true }).press('Enter');
+      await undo.waitFor();
+      if ((await list.innerText()).includes(mine)) return 'the note is still there';
+      await page.waitForTimeout(700);
+      if ((await standsAt(page)) === null) return 'the keyboard is nowhere once the note is gone';
+      await listen(page);
+      for (const [press, says] of [['first', pick(lang, 'That did not save', 'لم يُحفظ ذلك')], ['second', pick(lang, 'Undone.', 'تم التراجع.')]] as const) {
+        await undo.click();
+        for (let tries = 0; tries < 40 && !(await heard(page)).includes(says); tries += 1) await page.waitForTimeout(100);
+        if (!(await heard(page)).includes(says)) return `after the ${press} press on Undo this was heard: ${await heard(page)}`;
+        // A message takes no press that could be the second of the double press that brought it.
+        await page.waitForTimeout(700);
+      }
+      return asWritten(await list.innerText()) === before ? null : `the list holds: ${asWritten(await list.innerText())}`;
+    },
+  },
+  {
+    name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
+    story: 'p2-task/commented',
+    width: 1440,
+    run: async (page, lang) => {
+      const list = page.getByRole('list', { name: pick(lang, 'What was said', 'ما قيل') });
+      await list.waitFor();
+      const before = asWritten(await list.innerText());
+      await list.getByRole('button', { name: pick(lang, 'What to do with this comment', 'خيارات هذا التعليق') }).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: pick(lang, 'Delete it', 'حذفه') }).press('Enter');
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).last();
+      await undo.waitFor();
+      if ((await list.innerText()).includes('Please share section 4 first.')) return 'the comment is still there';
+      await page.waitForTimeout(700);
+      const told = asWritten((await focused(page)).name);
+      if (told !== pick(lang, 'The comment is deleted.', 'حُذف التعليق.')) return `the keyboard is on "${told}" once the comment is gone`;
+      await undo.focus();
+      await page.keyboard.press('Enter');
+      for (let tries = 0; tries < 40 && asWritten(await list.innerText()) !== before; tries += 1) await page.waitForTimeout(100);
+      if (asWritten(await list.innerText()) !== before) return `the list holds: ${asWritten(await list.innerText())}`;
+      const now = asWritten((await focused(page)).name);
+      return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
+    },
+  },
+  {
+    name: 'typed lines: two that are refused both stay with why, the field closed or not, and each goes when it is asked for again',
+    story: 'p2-backlog/typingRefused',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the item', 'اسم البند') });
+      const lines = ['Ask before the pharmacy closes', 'Show how long the walk is'];
+      for (const line of lines) {
+        await field.fill(line);
+        await field.press('Enter');
+      }
+      await field.fill('A third, still being typed');
+      const again = page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة') });
+      await again.nth(1).waitFor();
+      if ((await field.inputValue()) !== 'A third, still being typed') return `the field holds "${await field.inputValue()}"`;
+      await field.press('Escape');
+      if (await field.count()) return 'the field didn’t close';
+      for (const line of lines) if (!(await page.getByText(line, { exact: true }).isVisible())) return `"${line}" is gone once the field is closed`;
+      for (const left of [1, 0]) {
+        await again.first().click();
+        for (let tries = 0; tries < 50 && (await again.count()) > left; tries += 1) await page.waitForTimeout(100);
+        if ((await again.count()) !== left) return `${await again.count()} are left after a press on Try again`;
+      }
+      return null;
+    },
+  },
   {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
@@ -418,6 +745,74 @@ const checks: Check[] = [
       if (!controls) return `the row doesn’t say which part of the page it opens (${heading})`;
       const told = await heard(page);
       return told.includes(controls) ? null : `nothing was told of "${controls}": ${told || 'silence'}`;
+    },
+  },
+  {
+    name: 'commitments: what waits behind a late piece is heard a row at a time, each name with how it stands and whose it is',
+    story: 'p3-commitments/holding',
+    width: 1440,
+    run: async (page, lang) => {
+      const row = page.locator('main [role=group] [role=list]').getByRole('button', { name: /^Client review of the design/ });
+      if ((await row.count()) !== 1) return `${await row.count()} rows are called by it`;
+      const said = await page.locator('main').ariaSnapshot();
+      const once = pick(lang, 'Client review of the design. 10 days late, waits for Write the solution design document. Salma Rahman', 'Client review of the design. متأخر 10 أيام، بانتظار Write the solution design document. Salma Rahman');
+      const heard = asWritten(said).replace(/[\u2066-\u2069]/g, '');
+      if (!heard.includes(once)) return `it isn’t heard as "${once}"`;
+      return heard.split(pick(lang, '10 days late, waits', 'متأخر 10 أيام، بانتظار')).length === 2 ? null : 'how it stands is heard again apart from its name';
+    },
+  },
+  {
+    name: 'table: everything that waits is confirmed at its own head, which says there what stopped it',
+    story: 'p3-register/unconfirmed',
+    width: 1440,
+    run: async (page, lang) => {
+      const head = page.locator('main [role=rowheader]', { hasText: pick(lang, 'To confirm', 'بانتظار التأكيد') });
+      const all = head.getByRole('button', { name: pick(lang, 'Confirm all', 'تأكيد') });
+      await all.focus();
+      await page.keyboard.press('Enter');
+      const why = head.getByRole('alert');
+      await why.waitFor({ timeout: 3000 }).catch(() => undefined);
+      if (!(await why.count())) return 'nothing says that it was refused';
+      return (await focused(page)).name === asWritten((await all.textContent()) ?? '') ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
+    name: 'table: a row that opens nothing is gone past with the arrows and is no button',
+    story: 'p3-team/tableGone',
+    width: 1440,
+    run: async (page) => {
+      const table = page.getByRole('table');
+      const row = table.locator('[data-row]', { hasText: 'Printed user guides' });
+      if (await table.getByRole('button', { name: 'Printed user guides' }).count()) return 'it is offered as a button';
+      const at = await row.getAttribute('data-row');
+      await table.locator('[data-row]').first().focus();
+      const names = await table.locator('[data-row]').evaluateAll((all) => all.map((one) => one.getAttribute('data-row')));
+      for (const [i, id] of names.entries()) {
+        const on = await page.evaluate(() => document.activeElement?.getAttribute('data-row'));
+        if (on !== id) return `the arrow came to "${on}" and not to "${id}"`;
+        if (i < names.length - 1) await page.keyboard.press('ArrowDown');
+      }
+      return names.indexOf(at) >= 0 ? null : 'the row isn’t there';
+    },
+  },
+  {
+    name: 'comments: Reply takes the keyboard to where it is written, and a press with nothing written does too',
+    story: 'p3-decision/discussed',
+    width: 390,
+    run: async (page, lang) => {
+      const thread = page.getByTestId('comment-thread');
+      const press = async (name: string) => {
+        await thread.getByRole('button', { name, exact: true }).focus();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(100);
+        return focused(page);
+      };
+      const reply = pick(lang, 'Your reply to Hana Aziz', 'ردّك على Hana Aziz');
+      const bare = (on: { name: string }) => asWritten(on.name).replace(/[\u2066-\u2069]/g, '');
+      const first = await press(reply);
+      if (first.tag !== 'TEXTAREA' || bare(first) !== reply) return `Reply leaves the keyboard on "${first.name}"`;
+      const again = await press(pick(lang, 'Reply', 'ردّ'));
+      return again.tag === 'TEXTAREA' ? null : `the button with nothing to send leaves it on "${again.name}"`;
     },
   },
   {
@@ -579,6 +974,77 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'contract: an answer in one’s own words is recorded once: its panel shuts, and the point says the answer',
+    story: 'p4-contract/ownWords',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: lang === 'ar' ? /^كتابة الإجابة/ : /^Write the answer/ }).first().click();
+      const panel = page.getByRole('dialog');
+      const said = pick(lang, 'The mirror is ours to build.', 'بناء المرآة علينا.');
+      await panel.getByRole('textbox').fill(said);
+      await panel.getByRole('button', { name: pick(lang, 'We know it', 'نعرفها نحن') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Record this answer', 'تسجيل هذه الإجابة') }).click();
+      await panel.waitFor({ state: 'detached', timeout: 2000 });
+      if (!(await page.getByText(said).first().isVisible())) return 'the point doesn’t say what was answered';
+      const on = await focused(page);
+      return on.tag === 'BODY' ? 'the keyboard is nowhere' : null;
+    },
+  },
+  {
+    name: 'schedule: Escape lets the chosen rows go and nothing else, and the next one goes on to what is open beside the page',
+    story: 'p2-schedule/plan',
+    width: 1440,
+    run: async (page) => {
+      const chosen = () => page.locator('[role=checkbox][aria-checked=true]').count();
+      await page.locator('[role=checkbox]').nth(2).click();
+      if ((await chosen()) !== 1) return `${await chosen()} rows are chosen by a press on a ring`;
+      await page.evaluate(() => {
+        const went = window as unknown as { went: number };
+        went.went = 0;
+        // As the frame listens, to put Deputy away.
+        window.addEventListener('keydown', (e) => void (e.key === 'Escape' && !e.defaultPrevented && (went.went += 1)));
+      });
+      const went = () => page.evaluate(() => (window as unknown as { went: number }).went);
+      await page.keyboard.press('Escape');
+      if (await chosen()) return 'Escape kept the rows';
+      if (await went()) return 'the Escape that let the rows go went on to the frame';
+      await page.keyboard.press('Escape');
+      return (await went()) ? null : 'the next Escape never reached the frame';
+    },
+  },
+  {
+    name: 'schedule: on a phone, by phase, each row is heard with its days and how it stands, which only its bar shows',
+    story: 'p2-schedule/phase',
+    width: 390,
+    run: async (page, lang) => {
+      const { heard: rows, wrong } = await phoneRows(page);
+      if (wrong) return wrong;
+      const mute = rows.find((said) => said.split('. ').length < 3 || !/\d/.test(said.split('. ').slice(1).join()));
+      if (!rows.length || mute !== undefined) return `of ${rows.length} rows one is heard as "${mute}"`;
+      const never = pick(lang, 'Done/Waiting/late', 'مكتملة/بانتظار غيرها/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
+      return never ? `no row is heard as "${never}"` : null;
+    },
+  },
+  {
+    name: 'schedule: on a phone, each row is heard with every line it shows while several are chosen, by date and by phase',
+    story: 'p2-schedule/plan',
+    width: 390,
+    run: async (page, lang) => {
+      const press = (role: 'button' | 'menuitem', name: string) => page.getByRole(role, { name, exact: true }).first().click();
+      await press('button', pick(lang, 'More', 'المزيد'));
+      await press('menuitem', pick(lang, 'Choose several', 'اختيار عدة مهام'));
+      await page.getByRole('checkbox').first().waitFor();
+      const byDate = await phoneRows(page);
+      if (byDate.wrong) return `by date, ${byDate.wrong}`;
+      await press('button', pick(lang, 'What is shown: By date, All 28', 'ما يظهر: حسب التاريخ، الكل 28'));
+      await page.getByRole('dialog').getByText(pick(lang, 'By phase', 'حسب المرحلة'), { exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Done', 'تم'), exact: true }).click();
+      await page.getByRole('group', { name: 'Design', exact: true }).getByRole('checkbox').first().waitFor();
+      const byPhase = await phoneRows(page);
+      return byPhase.wrong && `by phase, ${byPhase.wrong}`;
+    },
+  },
+  {
     name: 'plan: a press on what stands under a line that was emptied lands there, and the line goes after it',
     story: 'p4-plan/ready',
     width: 1440,
@@ -591,6 +1057,131 @@ const checks: Check[] = [
       await page.waitForTimeout(100);
       const left = await lines.count();
       return left === count - 1 ? null : `of ${count} lines ${left} are left`;
+    },
+  },
+  {
+    name: 'plan: an answer that is lost on its way says so by its button, and a second press adds its line once',
+    story: 'p4-plan/answersLost',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const lines = async () => main.getByRole('textbox').evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value ?? el.textContent ?? ''));
+      const before = (await lines()).length;
+      const lost = main.getByRole('alert').filter({ hasText: pick(lang, 'It wasn’t saved.', 'لم يُحفظ.') });
+      const add = main.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).last();
+      await add.click();
+      await lost.waitFor({ timeout: 3000 });
+      const once = (await lines()).length;
+      await add.click();
+      await lost.waitFor({ state: 'detached', timeout: 3000 });
+      const twice = await lines();
+      if (twice.length !== once || new Set(twice).size !== twice.length) return `${before} lines were ${once} after one press and ${twice.length} after two`;
+      // A reason written on the card: its own form says it wasn't kept, and holds what was typed.
+      await main.getByRole('button', { name: pick(lang, 'Doesn’t apply', 'لا تنطبق'), exact: true }).first().click();
+      const why = pick(lang, 'The client signs it with the contract.', 'يوقّعه العميل مع العقد.');
+      const reason = main.getByRole('textbox', { name: pick(lang, 'Why doesn’t it apply?', 'لماذا لا تنطبق؟') });
+      await reason.fill(why);
+      const keep = main.getByRole('button', { name: pick(lang, 'Keep the reason', 'حفظ السبب'), exact: true });
+      await keep.click();
+      await lost.waitFor({ timeout: 3000 });
+      if ((await reason.inputValue()) !== why) return 'the reason that was typed is gone';
+      await keep.click();
+      await lost.waitFor({ state: 'detached', timeout: 3000 });
+      return (await main.getByText(why).count()) ? null : 'the point doesn’t say the reason';
+    },
+  },
+  {
+    name: 'library: what a colleague changed while a guide was being written is shown under it, stays where it wasn’t touched, and a second press keeps both',
+    story: 'p4-knowledge/changedMeanwhile',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: pick(lang, 'Change it', 'تعديله'), exact: true }).click();
+      const body = panel.getByRole('textbox', { name: lang === 'ar' ? /^كيف نعمل ذلك/ : /^How we do it/ });
+      const mine = pick(lang, 'Ask the client for the environment before the plan is agreed.', 'طلب البيئة من العميل قبل الاتفاق على الخطة.');
+      await body.fill(mine);
+      const save = panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true });
+      await save.click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      if ((await body.inputValue()) !== mine) return 'what was typed is gone';
+      if (!asWritten((await panel.textContent()) ?? '').includes('Ask for the environment in the first month.')) return 'what stands now isn’t shown under it';
+      if ((await panel.getByRole('textbox').first().inputValue()) !== 'Hosting: what to ask for first') return 'the title that wasn’t touched isn’t the colleague’s';
+      await save.click();
+      await body.waitFor({ state: 'detached', timeout: 3000 });
+      const now = asWritten((await panel.textContent()) ?? '');
+      return now.includes(mine) && now.includes('Hosting: what to ask for first') ? null : `it doesn’t say both now: ${now.slice(0, 200)}`;
+    },
+  },
+  {
+    name: 'archive: where a check names six papers, the action leads to their list and not into the first of them, and each opens from there',
+    story: 'p4-archive/six',
+    width: 390,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'See which 6', 'عرضها كلها'), exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const name = pick(lang, 'Milestones with no acceptance', 'معالم بلا قبول مسجَّل');
+      await page.waitForFunction((wanted) => document.activeElement?.textContent === wanted, name, { timeout: 3000 });
+      if (!(await page.getByRole('heading', { name, exact: true }).evaluate((el) => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom < window.innerHeight))) return 'the list isn’t in sight';
+      const rows = page.getByRole('list', { name, exact: true }).getByRole('listitem');
+      if ((await rows.count()) !== 6) return `${await rows.count()} are named`;
+      await page.keyboard.press('Tab');
+      const { name: first } = await focused(page);
+      return asWritten(first).includes('Project kick-off') ? null : `the next stop is "${first}"`;
+    },
+  },
+  {
+    name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
+    story: 'p4-file/readersMeanwhile',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Change who can see it', 'تعديل من يراه') }).first().click();
+      const panel = page.getByRole('dialog');
+      const boxes = panel.getByRole('checkbox');
+      const on = () => boxes.evaluateAll((all) => all.map((el) => el.getAttribute('aria-checked') === 'true'));
+      const before = await on();
+      await boxes.nth(before.indexOf(false)).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save who can see it', 'حفظ من يمكنه رؤيته'), exact: true }).click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      const use = panel.getByRole('button', { name: lang === 'ar' ? /^اعتماد المحفوظ الآن/ : /^Use what stands now/ });
+      await use.click();
+      const now = await on();
+      if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
+      const has = await focused(page);
+      return has.tag === 'BODY' ? 'once what stands is taken, the keyboard is nowhere' : null;
+    },
+  },
+  {
+    name: 'slides: at the top the keyboard goes to the slide’s title, its place is told, and one that is taken out can be put back',
+    story: 'p4-kickoff/slides',
+    width: 834,
+    run: async (page, lang) => {
+      await listen(page);
+      const pencil = (n: number) => page.getByRole('main').getByRole('button', { name: pick(lang, `Change slide ${n}`, `تعديل الشريحة ${n}`), exact: true });
+      const count = await page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('heading') }).count();
+      await pencil(3).click();
+      const panel = page.getByRole('dialog');
+      const title = panel.getByRole('textbox').first();
+      const name = await title.inputValue();
+      const up = panel.getByRole('button', { name: pick(lang, 'Move up', 'نقل إلى أعلى'), exact: true });
+      await up.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      const on = await title.evaluate((el) => el === document.activeElement);
+      if (!on) return `at the top the keyboard is on "${(await focused(page)).name}"`;
+      const place = new RegExp(pick(lang, 'Slide 1 of \\d+', 'الشريحة 1 من \\d+'));
+      if (!place.test(await heard(page))) return `its place isn’t told: ${(await heard(page)) || 'silence'}`;
+      await page.keyboard.press('Enter');
+      if (!(await panel.isVisible()) || (await title.inputValue()) !== name) return 'one Enter more did something';
+      await panel.getByRole('button', { name: pick(lang, 'Take it out', 'حذفها'), exact: true }).click();
+      await panel.waitFor({ state: 'detached', timeout: 2000 });
+      const main = page.getByRole('main');
+      if (await main.getByText(name, { exact: true }).count()) return 'it is still there';
+      await page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).first().click();
+      await main.getByText(name, { exact: true }).first().waitFor({ timeout: 2000 });
+      await pencil(1).click();
+      const back = await panel.getByRole('textbox').first().inputValue();
+      return back === name ? null : `of ${count} slides the first is "${back}", not "${name}"`;
     },
   },
   {
@@ -720,7 +1311,12 @@ async function main() {
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
+        if (page instanceof Error) {
+          // What is wrong in one story is said, and the others are still asked.
+          done([`${check.name} (${lang}): ${page.message.split('\n')[0]!}`]);
+          continue;
+        }
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         done(wrong ? [`${check.name} (${lang}): ${wrong}`] : []);

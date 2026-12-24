@@ -408,6 +408,8 @@ export const archiveRouter = router({
         kind: z.enum(ARCHIVE_FILE_KINDS),
         title: z.string().trim().min(1).max(200),
         lifecycle: z.enum(FILE_LIFECYCLES_SET),
+        /** The day the file itself bears. Without one it is dated by the day it was added. */
+        datedOn: z.iso.date().nullable().default(null),
         description: z.string().trim().max(MAX_DESCRIPTION).nullable(),
         tags: FileTagsSchema,
         roles: z.array(z.enum(['team', 'sponsor', 'observer'])).max(3),
@@ -438,6 +440,7 @@ export const archiveRouter = router({
               textState,
               kind: input.kind,
               title: input.title,
+              datedOn: input.datedOn,
               lifecycle: input.lifecycle,
               description: input.description,
               tags: input.tags,
@@ -508,6 +511,10 @@ export const archiveRouter = router({
               order by pa.name, u.name`,
         )
       ).rows;
+      // Archiving withdraws them, as it ends the guests' access (migration 0186).
+      const invitations = (
+        await tx.execute<{ n: number }>(sql`select count(*)::int as n from invitation where project_id = ${input.projectId} and accepted_at is null and revoked_at is null and expires_at > now()`)
+      ).rows[0]!.n;
       // What was said in the conversation and is not recorded yet, beneath the checks too: nought for a manager who does not read it.
       const thingsSaid = await waitingCount(tx, input.projectId);
       return {
@@ -521,6 +528,7 @@ export const archiveRouter = router({
         packs: packs.map((p) => ({ id: p.id, number: p.number, party: p.party, sentOn: p.sent_on })),
         packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: projectDayOf(clock, l.expires_at) })),
         guests,
+        invitations,
       };
     }),
   ),

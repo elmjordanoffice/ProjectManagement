@@ -98,9 +98,14 @@ export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audi
 /** The project manager approves a report on its page, once what stands beside it is settled; what to do with it then takes the place of the notes. */
 export async function approveOnPage(page: Page, id: string): Promise<void> {
   await page.goto(`/report/reports/${id}`);
+  await approveHere(page);
+}
+
+/** The same on the report that is open already. */
+export async function approveHere(page: Page): Promise<void> {
   const approve = page.getByRole('button', { name: 'Approve the report', exact: true });
   await expect(approve.or(page.getByRole('button', { name: /^Settle \d+ parts?$/ }))).toBeVisible();
-  for (const settle of ['Keep the words', 'Send it anyway']) {
+  for (const settle of ['Keep the words', 'Give it anyway']) {
     const button = page.getByRole('button', { name: settle, exact: true });
     while ((await button.count()) > 0) await button.first().click();
   }
@@ -114,13 +119,22 @@ export async function fromMore(page: Page, name: string): Promise<void> {
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
+/** Copies a paper's link from beside it, by the button's words then, and returns the address that was copied. The page must be able to read the clipboard. */
+export async function copyLink(page: Page, words: string): Promise<string> {
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await page.getByRole('button', { name: words, exact: true }).click();
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  await expect.poll(copied).toMatch(/^https?:\/\/.+\/[rp]\/[A-Za-z0-9_-]{43}$/);
+  return copied();
+}
+
 /**
- * The project manager marks an approved report sent from its page, today: to the people ticked, and read
+ * The project manager marks an approved report given from its page, today: to the people ticked, and read
  * in the app by the roles ticked ("The sponsor"). The page must be on the report.
  */
 export async function markSentOnPage(page: Page, recipients: { name: string; party: string }[], readers: string[] = []): Promise<void> {
   await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
-  const panel = page.getByRole('dialog', { name: 'How it was sent' });
+  const panel = page.getByRole('dialog', { name: 'How it was given' });
   const people = panel.getByRole('group', { name: 'Who it went to' });
   for (const r of recipients) {
     const tick = people.getByRole('checkbox', { name: new RegExp(`^${r.name}`) }).filter({ hasText: r.party });
@@ -131,7 +145,7 @@ export async function markSentOnPage(page: Page, recipients: { name: string; par
   for (const role of readers) await roles.getByRole('checkbox', { name: new RegExp(`^${role}`) }).click();
   await panel.getByRole('button', { name: 'Keep these', exact: true }).click();
   await expect(panel).toBeHidden();
-  await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark as given today', exact: true }).click();
   await expect(page.getByRole('heading', { name: / has it$/ })).toBeVisible();
 }
 

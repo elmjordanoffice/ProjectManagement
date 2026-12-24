@@ -169,7 +169,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
               <LeadLine {...says} />
             </View>
           ) : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 10 }}>
+          <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 10 }}>
             {ways}
             {go}
           </View>

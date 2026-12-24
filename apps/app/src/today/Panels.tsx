@@ -3,17 +3,18 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEETING_WITH, type MeetingWith } from '@almodeer/domain';
-import { earlierNotListedText, formatDate } from '@almodeer/i18n';
+import { earlierNotListedText, formatDate, madeWords } from '@almodeer/i18n';
 import { RecordSheet } from '../benefits/Sheets';
 import { briefTitle } from '../commitments/briefWords';
 import { usePeoplePrompts } from '../commitments/peoplePrompts';
 import { Face } from '../drawings';
-import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useGrows, useLook, Words, type Did } from '../kit';
+import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, useRest, Words, type Did } from '../kit';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { lineWords, shownLines } from '../since/lines';
 import { AcceptPanel } from '../sprints/Panels';
 import { StandupPanel } from '../sprints/StandupView';
+import { useGoOn } from '../state/goOn';
 import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
@@ -75,7 +76,6 @@ export function LetterPanel({ letter, open, onClose }: { letter: Letter; open: b
         letter.sent();
         onClose();
       }}
-      onCopy={letter.copy}
     />
   );
 }
@@ -182,10 +182,11 @@ function SincePanel() {
 export function SinceLines({ of: { list, first, follow, markAll }, label }: { of: ReturnType<typeof useSince>; label: string }) {
   const { locale, m } = useLook();
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const words = m.since;
   const view = list.data;
-  const { shown, more } = shownLines(view?.lines ?? [], all);
+  const lines = view?.lines ?? [];
+  const { shown, more } = shownLines(lines, all);
   return (
     <>
       {list.isPending ? (
@@ -196,13 +197,13 @@ export function SinceLines({ of: { list, first, follow, markAll }, label }: { of
         <Rows label={label}>
           {shown.map((line) => {
             const { text, detail } = lineWords(locale, line);
-            return <Row key={line.id} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
+            return <Row key={line.id} landing={`since:${line.id}`} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
           })}
         </Rows>
       ) : (
         <Words>{first ? words.firstVisit : words.nothingNew}</Words>
       )}
-      {more ? <Act onPress={() => grows(() => setAll(true))}>{words.showEarlier}</Act> : null}
+      {more ? <Act onPress={() => rest(`since:${lines[shown.length]!.id}`, () => setAll(true))}>{words.showEarlier}</Act> : null}
       {view && shown.length && view.earlier > 0 ? (
         <Words as="note" tone="mute">
           {earlierNotListedText(locale, view.earlier)}
@@ -226,6 +227,7 @@ function MeetingPanel() {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const router = useRouter();
+  const atPress = useGoOn();
   const w = say.meeting;
   const [who, setWho] = useState<MeetingWith>('client');
   const [company, setCompany] = useState<string | null>(null);
@@ -241,10 +243,13 @@ function MeetingPanel() {
   const create = useMutation({
     mutationFn: (meetsOn: string) => client.briefs.create.mutate({ projectId, with: who, partyId: party?.id ?? null, meetsOn, title: title.trim() || null, language: locale }),
     meta: { saysWhy: true },
-    onSuccess: async ({ id }) => {
+    onMutate: atPress,
+    onSuccess: async ({ id }, _day, goOn) => {
       await qc.invalidateQueries(trpc.briefs.pathFilter());
-      shut();
-      router.push(`/today/brief/${id}`);
+      goOn(() => {
+        shut();
+        router.push(`/today/brief/${id}`);
+      }, madeWords(locale).brief);
     },
   });
   const ready = on !== null && (!asked || party !== null);

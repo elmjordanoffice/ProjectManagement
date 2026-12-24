@@ -1,24 +1,21 @@
 /**
  * The words of the Jira import (docs/delivery-and-agile.md section 16.3) that put several counts in one
  * sentence: what the file holds by kind, and what is left out. Each takes the counts as the server
- * gave them; nothing here counts. Lists read "a, b and c" in English and «a، b وc» in Arabic, «و» spaced
- * before a number or a Latin name, and a count of nought is left out of a list rather than said.
+ * gave them; nothing here counts. Lists read "a, b and c" in English and «a، b وc» in Arabic (`joinList`),
+ * and a count of nought is left out of a list rather than said.
  */
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { joinList } from './names';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).jira;
 
 /** "a, b and c" in English, «a، b وc» in Arabic. */
 export function jiraList(locale: Locale, parts: readonly string[]): string {
   if (parts.length <= 1) return parts[0] ?? '';
-  // Arabic joins the last with «و», which takes a space before a number or a name in Latin letters (as
-  // joinList does in the app): «3 محاور، 15 قصة، 4 أعطال ومهمتان فرعيتان», «WGA Sprint 7 و WGA Sprint 8».
-  if (locale === 'ar') {
-    const last = parts.at(-1)!;
-    return `${parts.slice(0, -1).join('، ')} و${/^[\u2068]?[A-Za-z0-9]/.test(last) ? ' ' : ''}${last}`;
-  }
+  // «3 محاور، 15 قصة و4 أعطال», «WGA Sprint 7 و WGA Sprint 8».
+  if (locale === 'ar') return joinList(locale, parts);
   return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 

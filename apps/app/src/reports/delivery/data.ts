@@ -3,7 +3,7 @@
  * travel as files), refreshing what they change, and their refusals in words.
  */
 import { Platform } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { API_URL } from '../../lib/config';
 import type { PickedFile } from '../../lib/files';
 import { saveErrorText } from '../../lib/readErrorText';
@@ -18,6 +18,11 @@ export function deliveryErrorText(t: Theme, error: unknown): string {
   const own = t.m.reportDelivery.errors;
   if (code && code in own) return own[code as keyof typeof own];
   return saveErrorText(t, error);
+}
+
+/** The links made to a report. Each reading asks again: their openings move whenever a reader opens one. */
+export function useReportLinks(id: string, enabled: boolean) {
+  return useQuery(useTRPC().reportDelivery.links.queryOptions({ id }, { enabled, refetchOnMount: 'always' }));
 }
 
 /** After a link is made or revoked, a report marked sent, or a template or logo changed, the screens showing them ask again. */

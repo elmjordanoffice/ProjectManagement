@@ -30,6 +30,7 @@ import { Block, Said } from './parts';
 import { Path } from './Path';
 import { usePathForm } from './PathForms';
 import { Question, useAskingHelp } from './Question';
+import { UnsentAnswers } from './Unsent';
 import { Share } from './Share';
 import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
@@ -176,6 +177,7 @@ function Parts() {
         </View>
       )}
       <Path />
+      {lead === 'question' && !done ? null : <UnsentAnswers />}
       {done ? (
         <Block gap={18}>
           <DonePart />
@@ -273,7 +275,7 @@ function useMore() {
     [
       ...(task.summary ? [] : [{ words: canEdit ? (owners.length ? q.assign : q.who) : w.who.title, icon: UserPlusIcon, onPress: () => go({ at: 'who' as const }) }]),
       ...(acceptance?.data && !delivery && !readOnly ? [{ words: q.deliver, icon: PackageIcon, onPress: () => go({ at: 'deliver' as const }) }] : []),
-      ...(delivery?.actions.remove ? [{ words: w.path.remove, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
+      ...(delivery?.actions.remove || delivery?.actions.takeBack ? [{ words: w.path.back[delivery.actions.takeBack ?? 'remove'].words, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
       {
         words: q.show,
         icon: CalendarBlankIcon,

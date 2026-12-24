@@ -5,7 +5,7 @@
  * own text; the certificate's words are fixed and our own.
  */
 import type { ClosurePackContent } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, messages, packItemShownKind, packItemShownName, packLetterLines, packLifecycle, setApart, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, messages, packItemShownKind, packItemShownName, packItemState, packLetterLines, setApart, type Locale } from '@almodeer/i18n';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 import { linesInput, linesKey } from './store';
 
@@ -248,7 +248,7 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale, answe
               packItemShownName(locale, i),
               packItemShownKind(locale, i),
               i.version && i.versions ? interpolate(m.closure.items.version, { k: formatNumber(locale, i.version), n: formatNumber(locale, i.versions) }) : '',
-              packLifecycle(locale, i.lifecycle),
+              packItemState(locale, i),
               date(locale, i.datedOn),
               i.file,
             ]),

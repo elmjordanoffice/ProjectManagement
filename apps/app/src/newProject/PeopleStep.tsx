@@ -167,13 +167,13 @@ function PersonLine({ person, problem, onOpen }: { person: PersonRow; problem: s
       name={name}
       open={{ onPress: onOpen }}
       note={
-        <View style={[LEVEL, { gap: 2 }]}>
-          <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }]}>
+        <View style={[LEVEL, { gap: 2, maxWidth: '100%' }]}>
+          <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 }]}>
             <Word said={interpolate(w.people.role, { name })} groups={[PERSON_ROLES.map((to) => ({ words: m.projectRoles[to], note: m.projectRoleHints[to], on: to === person.role, onPress: () => role(to) }))]}>
               {m.projectRoles[person.role]}
             </Word>
             {person.email.trim() ? (
-              <Words as="note" tone="mute" record="whole" style={{ flexShrink: 1 }}>
+              <Words as="note" tone="mute" record="whole" style={{ flexShrink: 1, minWidth: 0 }}>
                 {person.email.trim()}
               </Words>
             ) : null}

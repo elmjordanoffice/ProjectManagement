@@ -6,10 +6,11 @@ import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, isolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../../drawings';
-import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
+import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useFound, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
-import { local } from '../../lib/local';
-import { useTRPCClient } from '../../lib/trpc';
+import { kept as device } from '../../lib/kept';
+import { useKeptKey } from '../../lib/useKept';
+import { httpStatus, useTRPCClient } from '../../lib/trpc';
 import { useHere } from '../../shell/usePlaces';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui';
@@ -63,31 +64,31 @@ function Framed({ w, back, children }: { w: RiskPageWords; back: { words: string
   );
 }
 
-const columnsKey = (userId: string) => `registers.columns.${userId}.raid`;
 /** The columns a person has chosen. The choice is theirs, and stays. */
 function useColumnChoice(): [readonly ColumnId[], (id: ColumnId) => void] {
-  const { me } = useSession();
-  const key = columnsKey(me?.user.id ?? '');
+  const key = useKeptKey('registers.columns.raid');
   const [shown, setShown] = useState<readonly ColumnId[]>(() => {
-    const kept = local.get(key)?.split(',');
-    return kept ? COLUMNS.filter((id) => kept.includes(id)) : OPENS_WITH;
+    const chosen = device.get(key)?.split(',');
+    return chosen ? COLUMNS.filter((id) => chosen.includes(id)) : OPENS_WITH;
   });
   const turn = (id: ColumnId) => {
     const next = COLUMNS.filter((x) => (x === id ? !shown.includes(x) : shown.includes(x)));
     setShown(next);
-    local.set(key, next.join(','));
+    device.set(key, next.join(','));
   };
   return [shown, turn];
 }
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
-  const { c, m, layout } = useLook();
+  const { c, m, layout, scale } = useLook();
   const router = useRouter();
   const tell = useTell();
   const params = useLocalSearchParams<{ show?: string; as?: string; by?: string }>();
   const show = tableShowFrom(params.show);
   const map = params.as === 'map';
   const phone = layout === 'phone';
+  /** The kinds and the tools stand on one line. In large letters each has a line of its own, as on a tablet. */
+  const inLine = layout === 'desktop' && scale < 1.25;
   const { log } = page;
   const says = useEntrySays(page, w);
   const changes = useEntryChanges();
@@ -110,6 +111,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const drafts = useMemo(() => (on.size ? [] : kept(log.drafts, new Set(['closed']), find, says.all)), [log.drafts, on, find, says]);
   const { counts, groups } = useMemo(() => tableOf(show, left, drafts), [show, left, drafts]);
   const rows = useMemo(() => groups.flatMap((g) => g.entries), [groups]);
+  useFound([find.trim(), ...on].join(' ').trim(), rows.length);
   const filled = columns.filter((id) => rows.some((e) => e.state !== 'draft' && says.text[id](e)));
   const empty = rows.some((e) => e.state !== 'draft') ? columns.filter((id) => !filled.includes(id) && hasColumn(id, show === 'all' || show === 'confirm' ? RAID_KINDS : [show])) : [];
   const held = filled.join(',');
@@ -124,7 +126,6 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
     setFinding(false);
   };
   const turn = (id: FilterId) => setOn(FILTERS.filter((x) => (x === id ? !on.has(x) : on.has(x))));
-  const confirmAll = () => !changes.confirmAll.isPending && changes.confirmAll.mutate({ of: drafts }, { onSuccess: () => tell(w.allConfirmedOf(drafts.length)) });
 
   const kinds = [
     { id: 'all' as TableShow, words: w.show.all, count: counts.all },
@@ -147,7 +148,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const toConfirm = { id: 'confirm' as TableShow, words: w.log.confirm, count: counts.confirm };
   // Beside each other a line parts what isn't in the log yet from what is; under each other its place at the end says so.
   const byKind =
-    layout === 'desktop' ? (
+    inLine ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 1 }}>
         <Filter label={w.log.kinds} kinds={kinds} chosen={show} onChoose={choose} />
         {waiting ? (
@@ -182,7 +183,10 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
       </View>
     ) : null;
   const at = onMap(log);
-  const count = [w.inLog(counts.all), ...(waiting ? [w.confirmOf(log.drafts.length)] : [])].join(' · ');
+  // What is looked for or filtered makes the page smaller and never the log.
+  const looked = !map && (!!find.trim() || on.has('past') || on.has('owner'));
+  const whole = show === 'confirm' ? log.drafts.length : log.entries.length;
+  const count = [looked ? w.shownOf(counts[show], whole) : w.inLog(log.entries.length, log.entries.filter((e) => !e.open).length), ...(waiting ? [w.confirmOf(log.drafts.length)] : [])].join(' · ');
   const byContract = page.manages && (show === 'issue' || show === 'dependency') ? <ByContract of={show} today={log.today} w={w} /> : null;
   return (
     <>
@@ -198,7 +202,6 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
               label={w.more}
               groups={[
                 [
-                  ...(page.edits && drafts.length > 1 ? [{ words: w.confirmAllOf(drafts.length), onPress: confirmAll }] : []),
                   ...(page.edits ? [{ words: lacking ? w.gapsOf(lacking) : w.gaps.all, onPress: () => setPanel('gaps') }] : []),
                   { words: w.export, onPress: () => setPanel('export') },
                 ],
@@ -215,7 +218,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             </Words>
           ) : phone ? (
             looking
-          ) : layout === 'desktop' ? (
+          ) : inLine ? (
             <>
               {byKind}
               <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -254,7 +257,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
                 columns={cells}
                 rows={rows}
                 idOf={idOf}
-                groups={groups.map((g): TableGroup<Entry> => ({ id: g.id, name: g.id === 'confirm' ? w.log.confirm : m.registerPages.kindsPlural[g.id], rows: g.entries }))}
+                groups={groups.map((g): TableGroup<Entry> => ({ id: g.id, name: g.id === 'confirm' ? w.log.confirm : m.registerPages.kindsPlural[g.id], rows: g.entries, ...(g.id === 'confirm' && page.edits && g.entries.length > 1 ? { end: <ConfirmAll of={g.entries} w={w} changes={changes} onDone={() => hold.current?.back()} /> } : null) }))}
                 onOpen={(e) => open(e.id)}
                 entry={(e) => {
                   const who = says.whoOf(e);
@@ -324,6 +327,34 @@ function Chip({ words, label, onPress }: { words: string; label: string; onPress
       </Words>
       <Icon icon={XIcon} weight="bold" size={12} color={c.mute} />
     </Target>
+  );
+}
+
+/** Every draft that is shown confirmed at once. It waits, and says what stopped it, where it was pressed. */
+function ConfirmAll({ of, w, changes: { confirmAll }, onDone }: { of: readonly Entry[]; w: RiskPageWords; changes: ReturnType<typeof useEntryChanges>; onDone: () => void }) {
+  const phone = useLook().layout === 'phone';
+  const tell = useTell();
+  const make = () =>
+    confirmAll.mutate(
+      { of },
+      {
+        onSuccess: () => {
+          tell(w.allConfirmedOf(of.length));
+          onDone();
+        },
+      },
+    );
+  return (
+    <View style={phone ? { alignItems: 'flex-start', marginBottom: 8 } : { flexDirection: 'row-reverse', alignItems: 'center', columnGap: 24 }}>
+      <Act small waiting={confirmAll.isPending} onPress={make}>
+        {w.confirmAllOf(of.length)}
+      </Act>
+      {confirmAll.error ? (
+        <View style={{ flexShrink: 1 }}>
+          <NotSaved error={confirmAll.error} why={httpStatus(confirmAll.error) === 409 ? w.changedSome : undefined} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

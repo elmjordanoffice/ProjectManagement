@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { PLAN_KINDS, PLAN_REGISTER, isRegisterPlan, type PlanKind } from '@almodeer/domain';
-import { interpolate, messages, personName, planPageWords, plansPageWords, planVersion, pluralise } from '@almodeer/i18n';
+import { deputyDoneWords, interpolate, messages, personName, planPageWords, plansPageWords, planVersion, pluralise } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Outline, OutlineChip, PaperMore, useSpots } from '../kit/sheet';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -19,13 +19,13 @@ import { useSession } from '../state/session';
 import { DownloadSimpleIcon } from '../ui/icons';
 import { aboutPlan } from './About';
 import { ApprovePlan, type Approving } from './ApprovePlan';
-import { usePlanList, type PlanPage as Served } from './data';
+import { isRunning, runErrorText, usePlanList, type PlanPage as Served } from './data';
 import { FillPanel } from './FillPanel';
 import { FirstFactGo, goesOn, useFirstFact } from './FirstFact';
 import { nothingIn } from './nextAction';
 import { NotHere } from './NotHere';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
-import { canAct, PlanAction, SaveState, unsaved, useVersions, VersionChip } from './PlanLine';
+import { canAct, PlanAction, SaveState, saysMore, useVersions, VersionChip } from './PlanLine';
 import { NoteName, PointNote } from './PointNote';
 import { theNumber, type PointCard } from './points';
 import { Meanwhile, SectionPanel, type OpenSection } from './SectionPanel';
@@ -156,6 +156,10 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
   const [ask, setAsk] = useState<OnSheet['ask']>(null);
   const { page, version, content, editable } = desk;
   const { kind } = page;
+  const done = deputyDoneWords(locale);
+  const { review } = page;
+  useEnded(desk.drafting, page.draftRun?.status === 'failed' ? w.failed.title : done.plan, kind);
+  useEnded(isRunning(review?.status), review?.status === 'failed' ? interpolate(w.opinion.failed, { why: runErrorText(m, review.errorCode) }) : [done.checked, review?.open ? pluralise(locale, w.parts.left, review.open) : review?.total ? w.opinion.settled : w.opinion.sound].join('. '), kind);
   const shut = () => setOpen(null);
   const parts = useMemo(() => partsOf(kind, content), [kind, content]);
   const answers = page.canManage && version.status === 'draft' && version.isCurrent && !desk.closed && !desk.drafting;
@@ -292,7 +296,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
             }
             foot={phone && hasAction ? action : undefined}
             outline={outlined.length ? <Outline {...about} here={here ?? outlined[0]!.id} /> : undefined}
-            above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && unsaved(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
+            above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && saysMore(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
             aside={aboutPlan({ desk, named, waits, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
             below={
               version.handWritten ? (

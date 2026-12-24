@@ -18,7 +18,7 @@ import { FileGone, LocalEncryptedStore } from '../src/files';
 import { runPackExport } from '../src/closure/jobs';
 import { signLink as signExportScope } from '../src/exports/links';
 import { S3Error } from '../src/s3';
-import { baseEnv, code, message } from './helpers';
+import { baseEnv, code, message, toldAtWork } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
 let p: PlayedQlr;
@@ -73,6 +73,34 @@ describe('Deputy’s letter and a manager’s edit (review finding 11)', () => {
     expect(en.sentences.map((s) => [s.origin, s.by, s.text])).toEqual([['added', 'Hana Aziz', 'The pack lists what Sarab Systems hands over to Qamar Health Cluster.']]);
     expect(ar.sentences.every((s) => s.origin === 'deputy')).toBe(true);
     expect(after.letterFrom).toBe('manager');
+  });
+});
+
+describe('a letter that one manager asked for', () => {
+  it('is said to both managers to be on its way, and is drafted once; the sponsor is told nothing', async () => {
+    const yousefIs = (role: string) => p.owner.query('update project_member set role = $3 where project_id = $1 and user_id = $2', [p.qlr.project, DEMO.users.yousef.id, role]);
+    const read = (who: 'hana' | 'yousef' | 'omar') => p.api(who).closurePack.get.query({ projectId: p.qlr.project, id: pack });
+    const drafting = async (who: 'hana' | 'yousef') => {
+      const v = await read(who);
+      return v.view === 'manager' && v.letter.drafting;
+    };
+    const told = (who: 'hana' | 'yousef' | 'omar') => toldAtWork(p.owner, DEMO.users[who].id, 'draft_handover_letter', pack);
+    p.deputy(true);
+    await yousefIs('co_manager');
+    try {
+      expect(await p.api('hana').closurePack.draftLetter.mutate({ id: pack })).toEqual({ queued: true });
+      expect([await drafting('hana'), await drafting('yousef')]).toEqual([true, true]);
+      expect([await told('hana'), await told('yousef'), await told('omar')]).toEqual([true, true, false]);
+      expect(code(await read('omar').catch((e: unknown) => e))).toBe('NOT_FOUND');
+      // His press waits for her run instead of ending in an error.
+      expect(await p.api('yousef').closurePack.draftLetter.mutate({ id: pack })).toEqual({ queued: false });
+    } finally {
+      // The letter stays as it stands for what follows.
+      await p.owner.query("delete from job where kind = 'draft_handover_letter' and subject_id = $1", [pack]);
+      await yousefIs('team');
+      p.deputy(false);
+    }
+    expect([await drafting('hana'), await told('hana')]).toEqual([false, false]);
   });
 });
 

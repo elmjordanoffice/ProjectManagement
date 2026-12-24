@@ -112,6 +112,8 @@ export interface MissedDateForWords {
   source: string | null;
   other?: { date: string; source: string | null } | null;
   owedToParty: boolean;
+  /** Its date is given with its source elsewhere on the same page, so the sentence names it alone. */
+  dated?: boolean;
 }
 
 /** The parts of a status reason its words read (packages/domain `StatusReason`). */
@@ -140,9 +142,10 @@ export interface ReasonContext {
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
   interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract: contract ? longDate(locale, contract) : '' });
 
-/** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. */
-function missedLine(locale: Locale, i: MissedDateForWords, sentence: string): string {
+/** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. `past`, where its date stands elsewhere. */
+function missedLine(locale: Locale, i: MissedDateForWords, sentence: string, past: string): string {
   const w = words(locale);
+  if (i.dated) return interpolate(past, { task: own(locale, i.name) });
   const due = i.other ? interpolate(w.due.either, { first: dueText(locale, i.due, i.source), second: dueText(locale, i.other.date, i.other.source) }) : dueText(locale, i.due, i.source);
   const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
   return i.other ? `${line} ${w.reasons.two_dates}` : line;
@@ -154,9 +157,9 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
   const plain = words(locale).readerReasons;
   switch (reason.key) {
     case 'key_date_missed':
-      return reason.items.map((i) => missedLine(locale, i, r.key_date_missed));
+      return reason.items.map((i) => missedLine(locale, i, r.key_date_missed, r.past));
     case 'contract_date_missed':
-      return reason.items.map((i) => missedLine(locale, i, i.owedToParty ? r.contract_date_missed_owed : r.contract_date_missed));
+      return reason.items.map((i) => (i.owedToParty ? missedLine(locale, i, r.contract_date_missed_owed, r.past_owed) : missedLine(locale, i, r.contract_date_missed, r.past)));
     case 'duty_missed':
       return reason.items.map((i) =>
         interpolate(r.duty_missed, {

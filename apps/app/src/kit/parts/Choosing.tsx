@@ -222,7 +222,7 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
           const on = id === chosen;
           const number = count === undefined ? null : `${small ? '\u2002' : ' '}${formatNumber(locale, count)}`;
           return (
-            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: pad }}>
+            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: pad }}>
               {({ hovered }) => {
                 const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number];
                 return (

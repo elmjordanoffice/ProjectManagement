@@ -15,7 +15,6 @@ import {
   approachPassages,
   BUILT_IN_TEMPLATES,
   TEMPLATE_SETTINGS,
-  type BuiltInTemplate,
   type DeliveryApproach,
   type DocumentKind,
   type PartyKind,
@@ -27,6 +26,7 @@ import { z } from 'zod';
 import { requireProjectManager } from '../access';
 import { clockIn, dayOrNone } from '../plan/clock';
 import type { ApproachProposal } from '../approach/suggest';
+import { deputyAtWork } from '../living/actions';
 import { convert, conversionsOf, workOut } from '../approach/convert';
 import { orgProcedure, router } from '../trpc';
 
@@ -80,11 +80,11 @@ async function workExists(tx: Tx, projectId: string): Promise<boolean> {
 }
 
 /**
- * Deputy's latest suggestion for the project and its state, for the managers, who read every job:
+ * Deputy's latest suggestion for the project and its state, for either manager:
  * waiting, nothing kept, or kept with its sentences and the passages they quote.
  */
 async function suggestionFor(tx: Tx, projectId: string) {
-  const pending = (await tx.execute(sql`select 1 from job where kind = 'suggest_approach' and subject_id = ${projectId} and status in ('queued', 'running')`)).rows.length > 0;
+  const pending = await deputyAtWork(tx, 'suggest_approach', projectId);
   const action = (
     await tx.execute<{ id: string; status: 'succeeded' | 'failed'; error: string | null; kept: number; dropped: number; model: string | null; proposal: ApproachProposal | null; event: string | null }>(
       sql`select a.id, a.status, a.error, a.kept, a.dropped, a.model, a.proposal,
@@ -237,8 +237,10 @@ export const approachRouter = router({
 
   /**
    * The project manager chooses how the work runs. When the work comes to run in sprints, the
-   * definition of done starts as the built-in template the project was made from sets it, in the
-   * language of the person choosing. Records whether the choice matched Deputy's suggestion.
+   * definition of done starts as the built-in template of that way sets it, in the language of the
+   * person choosing: a way chosen later brings what it would have brought at the start. A project made
+   * from the organisation's own template has that template's. Records whether the choice matched
+   * Deputy's suggestion.
    */
   choose: orgProcedure
     .input(projectInput.extend({ choice: z.enum(APPROACH_CHOICES), version: z.number().int(), language: z.enum(['en', 'ar']) }))
@@ -247,7 +249,7 @@ export const approachRouter = router({
         await requireProjectManager(tx, input.projectId);
         const from = (await tx.execute<{ created_from: string | null }>(sql`select created_from from project where id = ${input.projectId}`)).rows[0]?.created_from ?? null;
         const stored = APPROACH_STORED[input.choice];
-        const template = from && BUILT_IN.has(from) ? TEMPLATE_SETTINGS[from as BuiltInTemplate] : null;
+        const template = !from || BUILT_IN.has(from) ? TEMPLATE_SETTINGS[input.choice] : null;
         const lines = stored.cadence && template ? template.definitionOfDone.map((l) => doneLineText(input.language, l)) : null;
         const version = (
           await tx.execute<{ version: number }>(

@@ -79,6 +79,7 @@ export function useBeside(document: NonNullable<ReturnType<typeof usePaperDocume
     today: data?.dates.today ?? null,
     data,
     asked,
+    facts: items.data,
     beside,
     counts,
     failed: manages ? failed : null,

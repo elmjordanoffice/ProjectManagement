@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { taskPanelWords, type SayPart, type TaskPanelWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -46,7 +46,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   const { touch, float, c, locale } = useLook();
   const faces = useFaces();
   const foot = useFootRoom();
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const panel = useMemo(() => taskPanelWords(locale, snapshot.today), [locale, snapshot.today]);
   useCardDrag<Column>(area, (id, to) => {
     const row = page.every.get(id);
@@ -73,7 +73,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   if (phone) {
     const held = lanes ? lanes.filter((lane) => inColumn(lane.board, column)) : null;
     return (
-      <View ref={area} style={{ paddingTop: 10 }}>
+      <View ref={setArea} style={{ paddingTop: 10 }}>
         {style}
         {!inColumn(board, column) ? (
           <Words tone="mute" style={{ paddingVertical: 16 }}>
@@ -102,7 +102,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   return (
     <ScrollView style={{ flex: 1, marginHorizontal: -AIR }} contentContainerStyle={{ paddingHorizontal: AIR, paddingTop: 4, paddingBottom: 40 + foot }}>
       {style}
-      <View ref={area} aria-label={w.board.label} role="group">
+      <View ref={setArea} aria-label={w.board.label} role="group">
         {lanes
           ? lanes.map((lane, i) => (
               <View key={lane.id} style={{ marginTop: i ? 34 : 10 }}>

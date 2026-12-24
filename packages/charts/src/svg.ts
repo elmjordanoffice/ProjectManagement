@@ -45,13 +45,14 @@ export function text(x: number, y: number, words: string, opts: { size?: number;
   return `<text x="${round(x)}" y="${round(y + size)}" font-size="${size}" font-weight="${opts.weight ?? 500}" fill="${opts.fill ?? light.inkMuted}"${halo} text-anchor="${opts.anchor ?? 'start'}" direction="ltr" unicode-bidi="plaintext">${esc(words)}</text>`;
 }
 
-export function doc(width: number, height: number, body: string, title: string): SvgVisual {
+/** `c` is what the drawing was drawn in: its ground is that one's card. */
+export function doc(width: number, height: number, body: string, title: string, c: ColorRoles = light): SvgVisual {
   const w = Math.ceil(width);
   const h = Math.ceil(height);
   return {
     width: w,
     height: h,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" font-family="${esc(FONT)}"><title>${esc(title)}</title><rect width="${w}" height="${h}" fill="${light.card}"/>${body}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" font-family="${esc(FONT)}"><title>${esc(title)}</title><rect width="${w}" height="${h}" fill="${c.card}"/>${body}</svg>`,
   };
 }
 
@@ -73,7 +74,7 @@ export function riskMapSvg(o: {
   const layout = layoutRiskMap({ risks: o.risks, scale: o.scale, grid: 5, width: Math.min(o.width, axis + 5 * 72 + 8), cellMax: 72, axis, dir: o.dir });
   const top = LINE + MARK.labelGap;
   const parts: string[] = [];
-  parts.push(text(o.dir === 'rtl' ? layout.x + layout.width + axis : 0, 0, o.words.likelihood, { anchor: o.dir === 'rtl' ? 'end' : 'start' }));
+  parts.push(text(o.dir === 'rtl' ? layout.x + layout.width + axis : 0, 0, o.words.likelihood, { anchor: o.dir === 'rtl' ? 'end' : 'start', fill: c.inkMuted }));
   for (const cell of layout.cells) {
     const y = top + cell.y;
     parts.push(`<rect x="${cell.x}" y="${y}" width="${cell.size}" height="${cell.size}" rx="${MARK.cellRadius}" fill="${c.fill}"/>`);
@@ -86,21 +87,21 @@ export function riskMapSvg(o: {
       const word = cell.attention ? o.words[cell.attention] : null;
       const cy = y + cell.size / 2 - (word ? LINE / 2 + 2 : FOOTNOTE / 2 + 2);
       parts.push(text(cell.x + cell.size / 2, cy, String(cell.riskIds.length), { size: FOOTNOTE, weight: 600, fill: c.ink, anchor: 'middle' }));
-      if (word && cell.wordFits) parts.push(text(cell.x + cell.size / 2, cy + LINE, word, { anchor: 'middle' }));
+      if (word && cell.wordFits) parts.push(text(cell.x + cell.size / 2, cy + LINE, word, { anchor: 'middle', fill: c.inkMuted }));
     }
   }
   for (let row = 0; row < layout.grid; row++) {
     const y = top + row * (layout.size + layout.gap) + layout.size / 2 - CAPTION / 2 - 2;
     const label = o.likelihoodSteps[layout.grid - 1 - row] ?? '';
-    parts.push(o.dir === 'rtl' ? text(layout.x + layout.width + MARK.labelLine, y, label, { anchor: 'start' }) : text(layout.x - MARK.labelLine, y, label, { anchor: 'end' }));
+    parts.push(o.dir === 'rtl' ? text(layout.x + layout.width + MARK.labelLine, y, label, { anchor: 'start', fill: c.inkMuted }) : text(layout.x - MARK.labelLine, y, label, { anchor: 'end', fill: c.inkMuted }));
   }
   const below = top + layout.height + MARK.labelGap;
   for (let col = 0; col < layout.grid; col++) {
     const cell = layout.cells.find((x) => x.impact === col + 1)!;
-    parts.push(text(cell.x + cell.size / 2, below, o.impactSteps[col] ?? '', { anchor: 'middle' }));
+    parts.push(text(cell.x + cell.size / 2, below, o.impactSteps[col] ?? '', { anchor: 'middle', fill: c.inkMuted }));
   }
-  parts.push(text(layout.x + layout.width / 2, below + LINE + MARK.labelGap, o.words.impact, { anchor: 'middle' }));
-  return doc(o.width, below + 2 * LINE + 2 * MARK.labelGap, parts.join(''), o.title);
+  parts.push(text(layout.x + layout.width / 2, below + LINE + MARK.labelGap, o.words.impact, { anchor: 'middle', fill: c.inkMuted }));
+  return doc(o.width, below + 2 * LINE + 2 * MARK.labelGap, parts.join(''), o.title, c);
 }
 
 /** One bar in parts per subject, each with its line of words above it. */

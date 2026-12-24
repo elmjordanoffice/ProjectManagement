@@ -57,13 +57,15 @@ export function GivePanel({ items, projectId, w, onClose }: { items: readonly Pi
       onClose={onClose}
       title={w.count(g.title, items.length)}
       foot={
-        <Go wide waiting={save.busy} notYet={!given.length ? g.which : person ? null : g.needed} onPress={give}>
-          {person ? w.first(g.to, person.name) : g.go}
-        </Go>
+        <>
+          {save.error ? <NotSaved error={save.error} why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={!given.length ? g.which : person ? null : g.needed} onPress={give}>
+            {person ? w.first(g.to, person.name) : g.go}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 26 }}>
-        {save.error ? <NotSaved error={save.error} why={save.why} /> : null}
         <WhichItems items={items} without={left} onWithout={setLeft} label={g.items} add={g.add} leave={g.leave} w={w} />
         <View style={{ gap: 10 }}>
           <Words weight="600" heading={3}>

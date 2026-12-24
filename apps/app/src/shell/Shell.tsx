@@ -9,18 +9,20 @@ import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { ARRIVES, Frame, NoConnection, opening, useLook, type KeptFold, type Opened } from '../kit';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
+import { unkept } from '../lib/renew';
 import { useTRPC } from '../lib/trpc';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
+import { SendsWaiting } from '../task/SendsWaiting';
 import { ReadOnlyContext, isWeb } from '../ui';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
 import { PAGE_HREF, useInOrganisation } from './nav';
 import { PageHost } from './PageHost';
-import { AboutSheet, AddDecision, AddRisk, ShortcutsSheet, usePartsAhead } from './parts';
+import { AboutPanel, AddDecision, AddRisk, ShortcutsPanel, usePartsAhead } from './parts';
 import { Projects } from './Projects';
 import { Search } from './Search';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
@@ -63,21 +65,23 @@ function useStanding() {
   return { ...now, open };
 }
 
-/** "?" (or the Arabic "؟") lists every shortcut, unless it is being typed into a field or something is open over the page. */
-function useHelpKey(show: () => void): void {
+/** "?" (or the Arabic "؟") lists every shortcut, unless it is being typed into a field or something is open over the page, or the person turned such keys off. */
+function useHelpKey(on: boolean, show: () => void): void {
   useEffect(() => {
-    if (!isWeb) return;
+    if (!isWeb || !on) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== '?' && e.key !== '؟') || e.metaKey || e.ctrlKey || e.altKey) return;
-      const on = e.target as HTMLElement | null;
-      const typing = !!on && (on.tagName === 'INPUT' || on.tagName === 'TEXTAREA' || on.isContentEditable);
+      const at = e.target as HTMLElement | null;
+      const typing = !!at && (at.tagName === 'INPUT' || at.tagName === 'TEXTAREA' || at.isContentEditable);
       if (typing || document.querySelector('[aria-modal="true"]')) return;
+      // One panel takes another's place, but not by a single key where words stand in it that are kept nowhere.
+      if (document.querySelector('[role="dialog"]') && unkept()) return;
       e.preventDefault();
       show();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [show]);
+  }, [on, show]);
 }
 
 /** Over the plan and the workload, which fill the window, Escape puts Deputy away from anywhere, unless something over it takes the key first. */
@@ -93,7 +97,7 @@ function useEscape(on: boolean, close: () => void): void {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { project } = useSession();
+  const { me, project } = useSession();
   const inOrganisation = useInOrganisation();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'risk' | 'decision' | null>(null);
@@ -110,7 +114,7 @@ export function Shell({ children }: { children: ReactNode }) {
     }),
     [showHelp],
   );
-  useHelpKey(showHelp);
+  useHelpKey(me.user.oneKeyShortcuts, showHelp);
   return (
     <ShellContext.Provider value={controls}>
       <ReadOnlyContext.Provider value={!!project?.archivedOn && !inOrganisation}>
@@ -121,11 +125,12 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Framed scroller={scroller} search={search} onAdd={setSheet}>
                   {children}
                 </Framed>
-                <AboutSheet open={sheet === 'about'} onClose={shut} />
-                {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
+                <AboutPanel open={sheet === 'about'} onClose={shut} />
+                {sheet === 'shortcuts' ? <ShortcutsPanel open onClose={shut} /> : null}
                 {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
                 {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
                 <PersonSheetHost />
+                <SendsWaiting />
               </TaskSheetProvider>
             </PersonSheetProvider>
           </PlanActionsProvider>

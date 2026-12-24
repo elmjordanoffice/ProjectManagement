@@ -5,6 +5,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { vibrate } from '../../kit/vibrate';
+import { isWeb } from '../../ui/web';
+import { goes } from '../heard';
 import { httpStatus, useTRPC, useTRPCClient } from '../trpc';
 import { Changes, type Around } from './changes';
 import type { AnyKind, Drawn, DrawnPath, Pending } from './types';
@@ -28,6 +30,7 @@ function around(qc: QueryClient, trpc: ReturnType<typeof useTRPC>, client: Retur
     changed: (error) => httpStatus(error) === 409,
     lost: () => vibrate('refused'),
     reread: (kinds) => Promise.all([...new Set([...kinds].map((kind) => kind.reread))].map((reread) => reread(qc, trpc))),
+    goes,
   };
 }
 
@@ -36,6 +39,14 @@ export function InstantProvider({ children }: { children: ReactNode }) {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const [changes] = useState(() => new Changes(around(qc, trpc, client)));
+  // It is on screen already, and would be lost without a word if the page went before its answer came: so the browser asks first.
+  const waits = useSyncExternalStore(changes.subscribe, changes.waits, changes.waits);
+  useEffect(() => {
+    if (!isWeb || !waits) return;
+    const leaves = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', leaves);
+    return () => window.removeEventListener('beforeunload', leaves);
+  }, [waits]);
   return <Ctx.Provider value={changes}>{children}</Ctx.Provider>;
 }
 

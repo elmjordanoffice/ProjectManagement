@@ -3,7 +3,7 @@ import { resetDatabase } from '../global-setup';
 import { USERS, drawn, expectAccessible, expectPage, presetLook, signInAs, trpc, trpcStatus } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
-import { fromMore } from './report-delivery';
+import { copyLink, fromMore } from './report-delivery';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -15,9 +15,10 @@ import { moveDay } from './wadi-ghaim';
  *   for Qamar Health Cluster with what it already had in it; the go-live photo added from what it hasn't had;
  *   the certificate and the date to answer by; and on a 390-wide phone, a file left out and put back.
  * - C2: Deputy's hand-written letter, one line kept and two left out; a hand edit; approval only once each
- *   thing that asks is settled, the photo sent on purpose among them.
+ *   thing that asks is settled, the photo let go on purpose among them.
  * - C3: the PDF in both languages side by side and the Word file; the pack with its files in one; the pack link
- *   made, opened with no account, a file taken through it, then stopped.
+ *   made, opened with no account, a file taken through it, then stopped; and what is copied again is only ever a link
+ *   that opens, once one was stopped and once the pack was opened and approved again.
  *
  * They run in order, each building on the one before; closure-answer.spec.ts follows on a database of its own.
  */
@@ -132,9 +133,9 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await expect(page.getByText('Qamar Health Cluster hasn’t had this one before')).toBeVisible();
   await page.getByRole('button', { name: 'Settle 2 files' }).click();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Send without it' }).click();
+  await page.getByRole('button', { name: 'Go without it' }).click();
   await expect(page.getByRole('button', { name: 'Settle 1 file' })).toBeVisible();
-  await page.getByRole('button', { name: 'Send it anyway' }).click();
+  await page.getByRole('button', { name: 'Give it anyway' }).click();
   // That nothing goes out yet is said before it is approved, not after.
   await expect(page.getByText('Approving sends nothing. You give it to them next, and can reopen it until then.')).toBeVisible();
   await approve.click();
@@ -194,5 +195,34 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
   await expect(reader.getByText('Ask Sarab Systems for a new one.', { exact: true })).toBeVisible();
   await expect(reader.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+  // A link made on this page is copied again only while it opens: neither once it was stopped, nor once the pack was opened again.
+  await links.getByRole('button', { name: 'Close' }).click();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const again = page.getByRole('button', { name: 'Copy the link again', exact: true });
+  const second = await copyLink(page, 'Copy the link');
+  expect(await copyLink(page, 'Copy the link again')).toBe(second);
+  await fromMore(page, 'Its links');
+  await before.getByRole('button', { name: /^Stop/ }).click();
+  await expect(before.getByText(/^Stopped/)).toHaveCount(2);
+  await links.getByRole('button', { name: 'Close' }).click();
+  await expect(again).toHaveCount(0);
+  const third = await copyLink(page, 'Copy the link');
+  await fromMore(page, 'Reopen it');
+  // Opened again it keeps what it was told of the file they never had, and asks only for the signed copy that still isn't here.
+  await expect(page.getByRole('button', { name: 'Settle 1 file' })).toBeVisible();
+  await expect(page.getByText('Qamar Health Cluster hasn’t had this one before')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go without it' }).click();
+  await page.getByRole('button', { name: 'Approve the pack' }).click();
+  await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
+  await expect(again).toHaveCount(0);
+  const fourth = await copyLink(page, 'Copy the link');
+  expect(new Set([url, second, third, fourth]).size).toBe(4);
+  for (const gone of [second, third]) {
+    await reader.goto(new URL(gone).pathname);
+    await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
+  }
+  await reader.goto(new URL(fourth).pathname);
+  await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance' })).toBeVisible();
   await anon.close();
 });

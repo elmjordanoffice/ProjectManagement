@@ -5,14 +5,15 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isIsoDate, LIMITS, type ColumnDef, type EntryCheck, type EntryOrigin, type ListItem, type PlanRef, type SectionValue, type TableRow } from '@almodeer/domain';
-import { formatDate, interpolate, planPageWords } from '@almodeer/i18n';
-import { Act, Acts, ChangedMeanwhile, DayField, Field, NotSaved, Panel, Second, useLanding, useLook, Words } from '../kit';
+import { formatDate, interpolate, type Locale, planPageWords } from '@almodeer/i18n';
+import { Act, Acts, ChangedMeanwhile, DayField, Field, NotSaved, Panel, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { parseDay } from '../lib/dates';
 import { Named } from '../documents/FileFields';
 import { newId } from './data';
 import { sectionWordsIn, type PlanPart } from './parts';
 import { CitesList, useCites } from './sheet/Cites';
 import { newItem } from './sheet/Lines';
+import { useTakeOut } from './useTakeOut';
 import { useOnSheet } from './sheet/onSheet';
 import type { Desk } from './usePlan';
 
@@ -88,14 +89,14 @@ export function SectionPanel({ open: { part, entryId = null, column }, title, wh
 }
 
 /** Of two people's words for a section, the lines that differ. */
-function lines(value: SectionValue): string[] {
+function lines(locale: Locale, value: SectionValue): string[] {
   switch (value.block) {
     case 'text':
       return [value.text];
     case 'list':
       return value.items.map((i) => i.text);
     case 'table':
-      return value.rows.map((r) => Object.values(r.cells).filter(Boolean).join(', '));
+      return value.rows.map((r) => Object.values(r.cells).filter(Boolean).join(locale === 'ar' ? '، ' : ', '));
     case 'matrix':
       return value.rows.map((r) => r.activity);
   }
@@ -105,7 +106,7 @@ function lines(value: SectionValue): string[] {
 export function BothStand({ of: { written: { meanwhile }, keep }, section, title }: { of: Pick<Desk, 'written' | 'keep'>; section: string; title: string }) {
   const { locale } = useLook();
   if (meanwhile?.section !== section) return null;
-  const [theirs, yours] = [lines(meanwhile.theirs), lines(meanwhile.yours)];
+  const [theirs, yours] = [lines(locale, meanwhile.theirs), lines(locale, meanwhile.yours)];
   const own = (of: string[], other: string[]) => of.filter((l) => !other.includes(l)).join('\n') || planPageWords(locale).sheet.empty;
   return (
     <View style={{ marginBottom: 16, rowGap: 8 }}>
@@ -133,7 +134,9 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
   const { locale } = useLook();
   const { desk } = useOnSheet();
   const land = useLanding();
+  const tell = useTell();
   const w = planPageWords(locale).edit;
+  const takeOut = useTakeOut(desk);
   const [added, setAdded] = useState<string | null>(null);
   if (value.block === 'text') {
     return (
@@ -171,7 +174,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
               )}
               <From refs={entry.refs} origin={entry.origin} check={entry.check} why={entry.why}>
                 {i ? (
-                  <Act small said={`${w.up}: ${name}`} landing={`up:${entry.id}`} onPress={() => write(moved(entries, i))}>
+                  <Act small said={`${w.up}: ${name}`} landing={`up:${entry.id}`} onPress={() => (write(moved(entries, i)), tell(w.moved))}>
                     {w.up}
                   </Act>
                 ) : null}
@@ -180,7 +183,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
                   said={`${w.out}: ${name}`}
                   landing={`out:${entry.id}`}
                   onPress={() => {
-                    write(entries.filter((e) => e.id !== entry.id));
+                    takeOut(section, entry.id, interpolate(w.took, { section: title, number: String(i + 1) }));
                     land(entries.length > 1 ? `out:${(entries[i + 1] ?? entries[i - 1]!).id}` : `add:${section}`);
                   }}
                 >

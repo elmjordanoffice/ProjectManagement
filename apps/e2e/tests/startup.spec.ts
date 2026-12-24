@@ -842,6 +842,33 @@ test('a section open for editing keeps what the manager typed when the co-manage
   await expect(page.getByText('Changes save as you type')).toBeVisible();
 });
 
+test('what a plan couldn’t save before its page was left is back when the manager is, is saved then, and the page says so', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  const scope = await planOf(page.request, 'scope');
+  if (scope.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: scope.documentId }, 'mutation');
+  await page.goto('/plan/plans/scope');
+  const field = page.getByRole('textbox', { name: 'Summary, the words' });
+  await expect(field).toBeEditable();
+  const saves = (url: URL) => url.pathname.includes('plans.editSection');
+  await page.route(saves, (route) => route.abort());
+  const typed = 'The portal in two releases, typed while nothing could be saved.';
+  await field.fill(typed);
+  await expect(page.getByText('Not saved yet')).toBeVisible();
+
+  // Beside a paper the navigation is folded to its spaces.
+  await page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true }).click();
+  await expectPage(page, 'Plan');
+  await expect(field).toHaveCount(0);
+  await page.unroute(saves);
+  expect((await planOf(page.request, 'scope')).version.content.sections.summary!.text).not.toBe(typed);
+
+  await page.goBack();
+  await expect(field).toHaveValue(typed);
+  await expect(page.getByText('Your unsaved words are back, and saved now')).toBeVisible();
+  expect((await planOf(page.request, 'scope')).version.content.sections.summary!.text).toBe(typed);
+});
+
 test('an outline the co-manager changes while the project manager edits it is not overwritten unseen', async ({ page, request }) => {
   type Outline = { rowVersion: number; outline: { slides: { title: string }[] } };
   const outlineOf = async (r: APIRequestContext) =>

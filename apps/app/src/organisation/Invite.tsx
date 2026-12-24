@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { formatDate, interpolate, isolate, isolateName, organisationPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { Act, Acts, Choices, Facts, Field, Go, NotSaved, Panel, Second, useLook, Words } from '../kit';
+import { Act, Acts, Choices, Facts, Field, Go, NotSaved, Panel, Second, useCopy, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useSaving } from '../lib/useSaving';
 import { useSaid } from '../plan/said';
@@ -74,11 +73,15 @@ export function InvitationPanel({ invitation: { id, email, role, link, worksUnti
   const client = useTRPCClient();
   const refresh = useAreaRefresh();
   const say = useSaid();
+  const { copy: put, byHand } = useCopy(true);
   const { busy, error, save } = useSaving();
   const w = organisationPageWords(locale).invitation;
   const date = formatDate(locale, worksUntil, 'long');
   const named = { organisation: isolateName(locale, organisation), link, date };
-  const copy = () => void Clipboard.setStringAsync(link).then(() => say.success(w.copied));
+  const copy = () =>
+    void put(link).then((ok) => {
+      if (ok) say.success(w.copied);
+    });
   const mail = () => void Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(interpolate(w.subject, named))}&body=${encodeURIComponent(interpolate(w.body, named).replaceAll('\n', '\r\n'))}`).catch(() => undefined);
   const withdraw = () =>
     save(async () => {
@@ -107,11 +110,13 @@ export function InvitationPanel({ invitation: { id, email, role, link, worksUnti
     >
       <View style={{ gap: 16 }}>
         <Words>{interpolate(w.yours, { email: isolate(email) })}</Words>
-        <View style={{ borderRadius: corners.choice, backgroundColor: c.quiet, padding: 14 }}>
-          <Words as="note" record="whole">
-            {link}
-          </Words>
-        </View>
+        {byHand ?? (
+          <View style={{ borderRadius: corners.choice, backgroundColor: c.quiet, padding: 14 }}>
+            <Words as="note" record="whole">
+              {link}
+            </Words>
+          </View>
+        )}
         <Words as="note" tone="mute">
           {interpolate(organisationPageWords(locale).people.linkUntil, { date })}
         </Words>

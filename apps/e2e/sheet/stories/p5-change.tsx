@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Locale } from '@almodeer/i18n';
+import { SignedPanel } from '@/documents/SignedPanel';
 import { useLook } from '@/kit';
 import type { ChangePage } from '@/money/data';
 import { ChangeView, type ChangeOpen } from '@/registers/scope/change/ChangeView';
@@ -8,6 +9,8 @@ import type { ChangeActs, ChangeSeen } from '@/registers/scope/change/contract';
 import { composeEdge } from '@/registers/scope/compose';
 import { change, decided, document, reading } from '@/registers/scope/test/change';
 import { contract, dates, ITEMS, TITLE, TODAY } from '@/registers/scope/test/qamar';
+import { project } from '../answers/files';
+import { served } from '../served';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -21,6 +24,9 @@ const ASKERS = [
   { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital', side: 'internal' as const },
 ];
 
+/** Who else could read the signed copy. */
+const PARTIES = [{ id: 'qamar', name: 'Qamar Health Cluster' }];
+
 type Show = Partial<Omit<ChangeSeen, 'page'>> & { opens?: ChangeOpen };
 
 function Shown({ page, opens = null, ...more }: Show & { page: ChangePage }) {
@@ -31,10 +37,10 @@ function Shown({ page, opens = null, ...more }: Show & { page: ChangePage }) {
   const acts: ChangeActs = {
     reword: none, setAssessBy: none, askDeputy: none, answer: none, answerAgain: none, toBacklog: none, compose: none, write: none, approve: none, reopen: none, cancel: none, sent: none, ended: none,
     file: async () => ({ url: '' }),
-    copy: none,
+    text: async () => '',
     read: setLanguage,
   };
-  return <ChangeView seen={{ page: shown, readOnly: false, edge, askers: ASKERS, language, backlog: null, signed: { fileId: null, canAttach: false }, ...more }} acts={acts} opens={opens} />;
+  return <ChangeView seen={{ page: shown, readOnly: false, edge, askers: ASKERS, language, backlog: null, signed: { fileId: null, canAttach: false }, ...more }} acts={acts} opens={opens} attach={(onClose) => <SignedPanel id="paper" name="CR-1" parties={PARTIES} onDone={onClose} onClose={onClose} />} />;
 }
 
 const show = (page: ChangePage, more: Show = {}) => whole({ facts, behind: <Shown page={page} {...more} /> });
@@ -73,6 +79,8 @@ const stories: Stories = {
   ended: show(paper({ status: 'sent' }, { status: 'sent' }), { opens: 'ended' }),
   cancel: show(paper(), { opens: 'cancel' }),
   file: show(paper({ status: 'approved' }), { opens: 'file' }),
+  /** Its panel sends the file to the server, so the page stands in the app's own frame. */
+  'add-signed': served({ at: '/plan/scope/changes/r1', params: { id: 'r1' }, answers: project }, () => <Shown page={paper({ status: 'sent', outcome: 'signed', outcomeOn: TODAY }, { status: 'signed' })} signed={{ fileId: null, canAttach: true }} opens="signed" />),
   words: show(change({ reading: reading() }), { opens: 'words' }),
   loading: whole({ facts, behind: <Waiting failed={null} onRetry={() => {}} /> }),
   failed: whole({ facts, behind: <Waiting failed={new Error('x')} onRetry={() => {}} /> }),

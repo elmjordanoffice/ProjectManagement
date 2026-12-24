@@ -5,10 +5,9 @@ import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { onChangeEnded } from './heard';
 import { forgetDrafts, takeDrafts } from '../task/drafts';
-import { forgetKept } from './kept';
+import { forgetAllButWaiting, forgetKept, forgetOthers } from './kept';
 import { kv } from './kv';
-import { local } from './local';
-import { cacheOwner, setCacheOwner, watchOwner } from './owner';
+import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
 import { httpStatus, setRequestOrg } from './trpc';
@@ -159,6 +158,9 @@ export function onLeft(leave: () => void): () => void {
 /** Forgets what this tab holds in memory, and says whether it held anybody's pages. What the device keeps is not touched. */
 function forgetHere(): boolean {
   const held = holder !== null;
+  // The address waits for whoever's session ran out, and goes with whoever signed out.
+  if (!sessionEnded()) setLeftBy(null);
+  else if (holder !== null) setLeftBy(holder);
   holder = null;
   answersOrg = null;
   queryClient.clear();
@@ -170,17 +172,23 @@ const leaveNow = () => leaving.forEach((leave) => leave());
 watchOwner(() => {
   if (holder === null || mayKeep()) return;
   forgetHere();
+  // What this tab still wrote under their name while the other one was forgetting it.
+  forgetAllButWaiting();
   leaveNow();
 });
 
-/** Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them has then been told. */
-export async function clearLocalData(): Promise<boolean> {
-  // First, so that no tab writes the copy again from here on.
+/**
+ * Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them
+ * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`).
+ */
+export async function clearLocalData({ signedOut = false } = {}): Promise<boolean> {
+  setSessionEnded(!signedOut && (sessionEnded() || cacheOwner() !== null));
+  // Before the rest, so that no tab writes the copy again from here on.
   setCacheOwner(null);
   const held = forgetHere();
-  // Filters, saved views and recent palette items say what the person looked at, and so does Today's scope.
-  forgetKept();
-  local.forget('todayScope:');
+  // The project they were in, the views they saved, the letters they were writing: everything here that was theirs.
+  if (signedOut) forgetKept();
+  else forgetAllButWaiting();
   if (persister) await persister.removeClient();
   // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
   if (held) leaveNow();
@@ -206,18 +214,23 @@ export function actIn(orgId: string): void {
 /**
  * Answers kept on this device belong to the account that fetched them. When a different account
  * is now signed in (a sign-in link opened on a shared computer, say), everything but the account
- * itself is forgotten before any page shows, so no one sees what was kept for someone else.
+ * itself is forgotten before any page shows, so no one sees what was kept for someone else. `after`: this tab stood on the page
+ * of somebody else, whose session ran out.
  */
-export async function keepFor(userId: string): Promise<void> {
+export async function keepFor(userId: string): Promise<{ after: boolean }> {
   const owner = cacheOwner();
   if (owner !== null && owner !== userId) {
     queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
     answersOrg = null;
     if (persister) await persister.removeClient();
   }
+  // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
+  forgetOthers(userId);
   holder = userId;
   setCacheOwner(userId);
+  setSessionEnded(false);
   takeDrafts(userId);
+  return { after: leftByAnother(userId) };
 }
 
 export function useOnline(): boolean {

@@ -11,6 +11,7 @@ import type { Side } from '../drawings/marks';
 import type { FlowChartsPage } from '../flow/data';
 import { useLook } from '../kit/look';
 import { flowColumn, sprintColumn } from '../lib/instant/kinds/column';
+import { httpStatus } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { useSaid } from '../plan/said';
 import { useInstant } from '../state/history';
@@ -64,8 +65,17 @@ export function useSave(says: typeof sprintsErrorText = sprintsErrorText) {
   const say = useSaid();
   const { m } = useLook();
   const save = useMutation({
-    mutationFn: async ({ run }: { run: () => Promise<unknown>; done?: string | undefined; then?: (() => void) | undefined }) => {
-      await run();
+    mutationFn: async ({ run, older }: { run: () => Promise<unknown>; done?: string | undefined; then?: (() => void) | undefined; older?: (() => void) | undefined }) => {
+      try {
+        await run();
+      } catch (error) {
+        // Somebody else changed it first: the page shows theirs before it says so.
+        if (httpStatus(error) === 409) {
+          await refresh();
+          older?.();
+        }
+        throw error;
+      }
       await refresh();
     },
     meta: { saysWhy: true },
@@ -75,7 +85,8 @@ export function useSave(says: typeof sprintsErrorText = sprintsErrorText) {
     },
   });
   return {
-    run: (run: () => Promise<unknown>, done?: string, then?: () => void) => save.mutate({ run, done, then }),
+    /** `older` is called where somebody else's change came first and has been read. */
+    run: (run: () => Promise<unknown>, done?: string, then?: () => void, older?: () => void) => save.mutate({ run, done, then, older }),
     busy: save.isPending,
     error: save.error,
     /** Why it was refused, in a person's words. */

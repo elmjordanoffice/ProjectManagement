@@ -4,7 +4,7 @@
  * before the project is archived, and what is in place. Once everything is kept, archiving is the page's action. An archived
  * project says since when, and is restored from here.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { archiveCheckLine, archivePageWords, documentsPageWords, formatNumber, interpolate, isolate, packTitle, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
@@ -12,20 +12,24 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
+import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
+import { lostOf } from '../../ui/untilHere';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh, type ArchiveCheck } from '../data';
 import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
 import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
 
 const STAGES = PAGE_HREF.stages;
-/** How many papers a check names before the rest fold. */
+/** How many papers a check names before the rest fold. The one that leads the page names them all. */
 const NAMED = 3;
+/** Where the page's action leads while its first check names several papers. */
+const LED = 'led';
 
 type Open = { is: 'answer'; line: CheckLine } | { is: 'signed'; id: string; name: string } | { is: 'archive' } | { is: 'restore' } | { is: 'export' };
 
@@ -36,9 +40,12 @@ export function ArchivePage() {
   useInFrame({ name, back });
   const manages = useManages();
   const check = useArchiveCheck(manages);
-  const today = useProject().data?.today;
+  const files = useArchiveItems();
+  const project = useProject();
+  const today = project.data?.today;
   if (!manages) return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
-  if (!check.data || !today) return <Brief name={name} back={<BackTo {...back} />} top={check.error ? <NotLoaded error={check.error} onRetry={() => void check.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  // The list of files says where each paper is read. Without it the rest of the page still stands.
+  if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Checked of={check.data} today={today} back={<BackTo {...back} />} />;
 }
 
@@ -48,22 +55,33 @@ const pressOf = (to: WayTo, open: (o: Open) => void, task: (id: string) => void)
 function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: ReactNode }) {
   const { locale, m } = useLook();
   const w = archivePageWords(locale);
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const task = useTaskSheet().open;
-  const index = useArchiveItems().data;
+  const files = useArchiveItems();
   const [panel, setPanel] = useState<Open | null>(null);
   const shut = () => setPanel(null);
   const date = (on: string) => slipDay({ locale, today }, on);
   const num = (n: number) => formatNumber(locale, n);
-  const manager = index?.isProjectManager === true;
+  const manager = projectRole === 'manager';
   const { open, settled } = sorted(of.lines.map((l) => namedLine(m, l)));
   const hrefOf = (id: string) => {
-    const item = index?.items.find((i) => i.id === id);
+    const item = files.data?.items.find((i) => i.id === id);
     return (item && heldOf(locale, m, item).href) ?? `/plan/documents/outgoing/${id}`;
   };
-  const ways = (l: CheckLine) => waysOf({ locale, m, hrefOf }, of.lines.find((x) => x.check === l.check)!);
+  /** Where the papers that a check names are read isn't known: that is said in their place. */
+  const lost = (l: CheckLine) => (l.check === 'outgoing_unsent' ? lostOf(files) : null);
+  const ways = (l: CheckLine) => (lost(l) ? [] : waysOf({ locale, m, hrefOf }, of.lines.find((x) => x.check === l.check)!));
   const [first, ...others] = of.archived ? [] : open;
-  const [way] = first ? ways(first) : [];
+  const led = first ? ways(first) : [];
+  const [way] = led;
+  // Several papers are never settled by the first of them: the action leads to where each is named, with its own way on.
+  const several = led.length > 1 && first ? w.several[first.check] : undefined;
+  const { spot, goTo } = useSpots();
+  const land = useLanding();
+  const toAll = () => {
+    goTo(LED);
+    land(LED);
+  };
   const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
   const archive = () => setPanel({ is: 'archive' });
 
@@ -77,8 +95,8 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     ) : null
   ) : first ? (
     <>
-      {way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : <Go onPress={() => answer(first)}>{w.answer}</Go>}
-      {way ? <Act onPress={() => answer(first)}>{w.answer}</Act> : null}
+      {several ? <Go onPress={toAll}>{pluralise(locale, w.ways.which, led.length)}</Go> : way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : lost(first) ? null : <Go onPress={() => answer(first)}>{w.answer}</Go>}
+      {way || lost(first) ? <Act onPress={() => answer(first)}>{w.answer}</Act> : null}
     </>
   ) : of.canArchive ? (
     <Go landing="archive" onPress={archive}>
@@ -92,6 +110,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       <LargeThing says={{ lines: says }} />
       {about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
       {first?.answer ? <Came of={first} /> : null}
+      {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
         <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed />
@@ -102,13 +121,20 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     </View>
   );
 
+  const press = (to: WayTo) => pressOf(to, setPanel, task);
   const asks: ReactNode[] = [
+    several ? (
+      <View key="led" ref={spot(LED)}>
+        <Heading landing={LED}>{several}</Heading>
+        <Named ways={led} label={several} place={LED} press={press} />
+      </View>
+    ) : null,
     others.length ? (
       <View key="others">
         <Heading>{w.others}</Heading>
         <Rows label={w.others}>
           {others.map((l) => (
-            <OpenCheck key={l.check} of={l} ways={ways(l)} press={(to) => pressOf(to, setPanel, task)} onAnswer={() => answer(l)} />
+            <OpenCheck key={l.check} of={l} ways={ways(l)} lost={lost(l)} press={press} onAnswer={() => answer(l)} />
           ))}
         </Rows>
       </View>
@@ -196,7 +222,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
         </Cols>
       </Band>
       {panel?.is === 'answer' ? <AnswerPanel line={panel.line} onClose={shut} /> : null}
-      {panel?.is === 'signed' ? <SignedPanel id={panel.id} name={panel.name} parties={index?.parties ?? []} onDone={shut} onClose={shut} /> : null}
+      {panel?.is === 'signed' ? <SignedPanel id={panel.id} name={panel.name} onDone={shut} onClose={shut} /> : null}
       {panel?.is === 'archive' ? <ArchivePanel of={of} onClose={shut} /> : null}
       {panel?.is === 'restore' ? <RestorePanel onClose={shut} /> : null}
       {panel?.is === 'export' ? <ExportAll onClose={shut} /> : null}
@@ -215,26 +241,62 @@ function Came({ of }: { of: CheckLine }) {
   );
 }
 
+type PressOf = (to: WayTo) => { href: string } | { onPress: () => void };
+
+/** The papers a check names, each a row that opens what settles it, and a `place` to land on. A signed copy is added from its row: the paper itself is here already. */
+function Named({ ways, label, place, press }: { ways: readonly WayTo[]; label: string; place: string; press: PressOf }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale).ways;
+  return (
+    <Rows label={label}>
+      {ways.map((to) => {
+        const name = to.typed ? to.name : <>{to.name}</>;
+        return to.is === 'signed' ? (
+          <Row
+            key={to.key}
+            plain
+            landing={place + to.key}
+            name={name}
+            acts={
+              <Act small said={to.words} {...press(to)}>
+                {w.signed}
+              </Act>
+            }
+          />
+        ) : (
+          <Row key={to.key} plain landing={place + to.key} name={name} open={press(to)} caret />
+        );
+      })}
+    </Rows>
+  );
+}
+
 /** A check that is still open: what it found, the way to each paper it names, and the way to leave it as it is. */
-function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; press: (to: WayTo) => { href: string } | { onPress: () => void }; onAnswer: () => void }) {
+function OpenCheck({ of, ways, lost, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; lost: ReactNode; press: PressOf; onAnswer: () => void }) {
   const { locale } = useLook();
   const w = archivePageWords(locale);
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
+  const id = useId();
   const words = archiveCheckLine(locale, of);
   const shown = all ? ways : ways.slice(0, NAMED);
+  const several = ways.length > 1;
   return (
     <View style={{ paddingVertical: 12, gap: 4 }}>
       <Words weight="600">{words}</Words>
       <Came of={of} />
+      {lost}
+      {several ? <Named ways={shown} label={words} place={id} press={press} /> : null}
       <Acts>
-        {shown.map((to) => (
-          <Act key={to.key} small {...press(to)}>
-            {to.words}
-          </Act>
-        ))}
+        {several
+          ? null
+          : ways.map((to) => (
+              <Act key={to.key} small {...press(to)}>
+                {to.words}
+              </Act>
+            ))}
         {ways.length > shown.length ? (
-          <Act small onPress={() => grows(() => setAll(true))}>
+          <Act small onPress={() => rest(id + ways[shown.length]!.key, () => setAll(true))}>
             {pluralise(locale, w.ways.more, ways.length - shown.length)}
           </Act>
         ) : null}
@@ -310,7 +372,16 @@ function Past({ date }: { date: (on: string) => string }) {
   const { locale } = useLook();
   const { project } = useSession();
   const w = archivePageWords(locale);
-  const past = useQuery(useTRPC().archive.history.queryOptions({ projectId: project!.id })).data;
+  const history = useQuery(useTRPC().archive.history.queryOptions({ projectId: project!.id }));
+  const past = history.data;
+  const lost = lostOf(history);
+  if (lost)
+    return (
+      <View>
+        <Heading>{w.history}</Heading>
+        {lost}
+      </View>
+    );
   if (!past?.length) return null;
   return (
     <View>

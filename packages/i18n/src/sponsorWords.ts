@@ -8,6 +8,7 @@ import { contractDateText, deliveredText, expectedText, finishedText, type Deliv
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { joinList } from './names';
 import { forecastSentence, projectStatusWord, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).sponsor;
@@ -128,18 +129,25 @@ export function commentReaders(locale: Locale, subject: CommentSubject): string 
 // The project's confidence trend
 // ---------------------------------------------------------------------------------------------
 
-/** The trend card's title, which says which way the line moves from last week to this week. */
+/** What the trend says in one line: which way it goes from last week to this week. */
 export function trendTitle(locale: Locale, points: readonly { count: number }[]): string {
   const t = words(locale).trend;
   const now = points.at(-1)?.count ?? 0;
   const before = points.at(-2)?.count ?? 0;
-  if (now === 0 && before === 0) return t.none;
+  if (now === 0) return before === 0 ? t.none : pluralise(locale, t.gone, before);
   if (now > before) return pluralise(locale, t.up, now);
   if (now < before) return pluralise(locale, t.down, now);
   return pluralise(locale, t.same, now);
 }
 
-/** Each week's point, for the text equivalent: "Week of 7 March 2027: 1 at risk". */
-export function trendPoint(locale: Locale, point: { weekOf: string; count: number }): string {
-  return pluralise(locale, words(locale).trend.point, point.count, { date: longDate(locale, point.weekOf) });
+/** The drawing as it is heard: "By week: none from the week of 14 February, 1 from the week of 28 February and 3 this week." `begin` is where a count becomes another one. */
+export function trendHeard(locale: Locale, points: readonly { weekOf: string; count: number }[], begin: readonly number[]): string {
+  const t = words(locale).trend;
+  const said = begin.map((i) => {
+    const { weekOf, count } = points[i]!;
+    const date = longDate(locale, weekOf);
+    if (i === points.length - 1) return count === 0 ? t.noneNow : pluralise(locale, t.now, count);
+    return count === 0 ? interpolate(t.noneFrom, { date }) : pluralise(locale, t.from, count, { date });
+  });
+  return interpolate(t.heard, { counts: joinList(locale, said) });
 }

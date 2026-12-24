@@ -3,10 +3,8 @@ import { View } from 'react-native';
 import Constants from 'expo-constants';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
-import { Act, Field, Row, Rows, useLook, Words } from '../kit';
+import { Act, Field, KeysOf, Row, Rows, useLook, Words } from '../kit';
 import { DEPUTY_KEYS } from '../kit/frame/DeputyButton';
-import { Keys } from '../kit/frame/Keys';
 import { FOLD_KEYS, SEARCH_KEYS } from '../kit/frame/Sidebar';
 import { Face } from '../drawings/marks';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -14,26 +12,30 @@ import { Logo } from '../shell/Logo';
 import { useShell } from '../shell/ShellContext';
 import { useGuest } from '../shell/useFrameFacts';
 import { useSession } from '../state/session';
+import { useCoarsePointer } from '../theme/prefs';
 import { useTheme } from '../theme/ThemeProvider';
 import { faceOf } from '../today/faces';
+import { shortcutText } from '../ui/keys';
 import { isWeb } from '../ui/web';
 import { AppearancePicture } from './AppearancePicture';
 import { PictureChoices } from './PictureChoices';
 import { Lock } from './Lock';
+import { OwnSwitch } from './OwnSwitch';
 import { Held, Section, Sections } from './Section';
 import { useKeeping } from './useKeeping';
 import { Vibration } from './Vibration';
 
 /** A person's own settings, kept with their account: they follow them to every device. */
 export function Yours() {
-  const { layout, touch } = useLook();
+  // By what the device is worked with, not by the window's width: a computer's page made four times as large is as narrow as a phone's.
+  const coarse = useCoarsePointer();
   return (
     <Sections>
       <You />
       <Language />
       <Appearance />
       {isWeb ? null : <Vibration />}
-      {isWeb && !touch && layout !== 'phone' ? <Keyboard /> : null}
+      {isWeb && !coarse ? <Keyboard /> : null}
       <About />
     </Sections>
   );
@@ -53,7 +55,7 @@ function You() {
   // The person's name stands across the app.
   const set = (to: string) => client.me.updateProfile.mutate({ name: to }).then(() => qc.invalidateQueries(trpc.me.get.queryFilter()));
   const leave = () => {
-    if (name && name !== was) keep('name', w.name, () => set(name).then(() => setTyped(null)), () => set(was));
+    if (name && name !== was) keep('name', w.name, () => set(name).then(() => setTyped((now) => (now?.trim() === name ? null : now))), () => set(was));
   };
   return (
     <Section name={w.title}>
@@ -123,7 +125,8 @@ function Appearance() {
 
 /** The keys a person uses every day, and the way to the rest. */
 function Keyboard() {
-  const { locale, layout } = useLook();
+  const { locale, layout, m } = useLook();
+  const { oneKeyShortcuts } = useSession().me.user;
   const { keyboard: w } = settingsPageWords(locale);
   const { openShortcuts } = useShell();
   // A client's or a vendor's representative has no Deputy in the frame.
@@ -138,21 +141,12 @@ function Keyboard() {
     <Section name={w.title} list>
       <Rows label={w.title}>
         {keys.map(({ words, of }) => (
-          <Row key={words} plain name={<>{words}</>} end={<Key of={of} />} />
+          <Row key={words} plain name={<>{words}</>} end={<KeysOf keys={[shortcutText(of)]} />} />
         ))}
-        <Row plain name={<>{w.every}</>} end={<Key of="?" />} open={{ onPress: openShortcuts }} />
+        <Row plain name={<>{w.every}</>} end={oneKeyShortcuts ? <KeysOf keys={['?']} /> : undefined} open={{ onPress: openShortcuts }} />
       </Rows>
+      <OwnSwitch of="oneKeyShortcuts" label={m.keys.oneKey} note={m.keys.oneKeyIs} />
     </Section>
-  );
-}
-
-/** Keys as they are printed, on the key itself. */
-function Key({ of }: { of: string }) {
-  const { c } = useLook();
-  return (
-    <View style={{ minWidth: 36, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: corners.field / 2, backgroundColor: c.fill }}>
-      <Keys of={of} />
-    </View>
   );
 }
 

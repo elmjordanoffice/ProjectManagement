@@ -7,8 +7,10 @@ import { styleOf } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
+import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Act, Drop, Either, Menu, Nothing } from '../kit/parts';
+import { moveTo } from '../kit/parts/keys';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
@@ -16,6 +18,8 @@ import { useSession } from '../state/session';
 import { Icon } from '../ui/Icon';
 import { Measured } from '../ui/Measured';
 import { CaretRightIcon, CheckIcon } from '../ui/icons';
+import { isWeb } from '../ui/web';
+import { lateWords, missedWords } from './Answer';
 import { landsOn } from './Rest';
 import { setApart, type SideCell } from './side';
 import { gainOf, type Option, type WhatIf } from './useWhatIf';
@@ -64,8 +68,8 @@ export function SideBySide({ page, picked, onPick }: { page: WhatIf; picked: Opt
       </View>
       {stacked ? (
         <>
-          <Counted title={w.count(w.side.missed, all.missed)} lanes={lanes} of={(lane) => lane.dates.missed[base]} />
-          <Counted title={w.fill(w.side.late, { count: all.late })} lanes={lanes} of={lateIn} />
+          <Counted title={w.count(w.side.missed, all.missed)} lanes={lanes} of={(lane) => lane.dates.missed[base]} none={w.list.noPace} />
+          <Counted title={w.fill(w.side.late, { count: all.late })} lanes={lanes} of={lateIn} none={w.list.noPace} />
         </>
       ) : null}
       <WhereTheyLand page={page} lanes={lanes} stacked={stacked} />
@@ -77,7 +81,7 @@ const ends = ({ dates }: Lane): LaneData['ends'] => ({ plan: dayNumber(dates.key
 
 function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: WhatIf; lanes: readonly Lane[]; picked: Option | null; onPick: (option: Option) => void; stacked: boolean; lateIn: (lane: Lane) => number; all: { missed: number; late: number } }) {
   const { w, base } = page;
-  const { c, locale, layout, scale } = useLook();
+  const { c, locale, layout, rtl, scale } = useLook();
   const roomOf = useWorkRoom();
   const month = monthOf(locale);
   const wide = (day: number) => month(day).length * styleOf('small', locale, layout).size * scale * 0.6 + 8;
@@ -115,7 +119,8 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
     const now = ends(of);
     const was = ends(lanes[0]!);
     const late = (on: string) => !!key.contract && on > key.contract;
-    const words = (at: string): ReactNode => {
+    // Beside each other the two have half of a narrow drawing each.
+    const words = (width: number) => (at: string): ReactNode => {
       const on = at === 'plan' ? dates.key.dates.earliest : dates.key.dates.likely!;
       return (
         <View style={{ alignItems: 'center' }}>
@@ -123,7 +128,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
             {w.day(on)}
           </Words>
           {first ? (
-            <Words as="small" tone="mute" align="center" style={desktop ? undefined : { maxWidth: 84 * scale }}>
+            <Words as="small" tone="mute" align="center" style={desktop ? undefined : { maxWidth: Math.min(84 * scale, (width - 14) / 2) }}>
               {at === 'plan' ? w.side.toPlan : w.side.atPace}
             </Words>
           ) : null}
@@ -135,7 +140,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
         said={`${of.name}: ${[`${w.long(dates.key.dates.earliest)} ${w.side.toPlan}`, ...(dates.key.dates.likely ? [`${w.long(dates.key.dates.likely)} ${w.side.atPace}`] : [])].join(w.comma)}`}
         draw={(room1) => {
           const laid = layLane(roomOf(room1), { ...axis, ends: now, was: first ? null : was });
-          return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words, () => true) };
+          return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words(room1.width), () => true) };
         }}
       />
     );
@@ -173,13 +178,21 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
       </View>
     );
   const [pick, name, count, open] = [30, desktop ? 298 : 190, desktop ? 124 : 92, 64];
-  const strong = (now: number | null, was: number | null) => (
+  const strong = (now: number | null, was: number | null, says: (count: number) => string) => (
     <View style={{ width: count, alignItems: 'flex-end' }}>
-      <Words weight={now === was ? '400' : '600'} tone={now === was ? 'mute' : 'ink'} figures>
-        {now === null ? '' : String(now)}
-      </Words>
+      <Figure now={now} was={was} says={now === null ? w.list.noPace : says(now)} />
     </View>
   );
+  const picks = lanes.flatMap(({ option }) => (option && option.state !== 'moved' ? [option] : []));
+  const stop = Math.max(0, picks.findIndex(({ key: its }) => its === picked?.key));
+  // The choices are one stop for the keyboard. What else a row holds keeps its own keys.
+  const keys = (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
+    const next = (e.target as HTMLElement).role === 'radio' ? moveTo(e.key, stop, picks.length, rtl) : null;
+    if (next === null) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+    onPick(picks[next]!);
+  };
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderColor: c.hair, paddingBottom: 4 }}>
@@ -198,7 +211,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
         ))}
         <View style={{ width: open }} />
       </View>
-      <View role="radiogroup" aria-label={w.bar.label}>
+      <View role="radiogroup" aria-label={w.bar.label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
         {lanes.map((of, i) => {
           const { option } = of;
           const on = !!option && option.key === picked?.key;
@@ -206,7 +219,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
             <View key={option?.key ?? 'plan'} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: c.hair }}>
               <View style={{ width: pick }}>
                 {option && option.state !== 'moved' ? (
-                  <Target to={{ onPress: () => onPick(option) }} role="radio" aria-checked={on} aria-label={w.named(w.side.pick, of.name)} style={{ width: 44, height: 44, marginStart: -13, alignItems: 'center', justifyContent: 'center' }}>
+                  <Target to={{ onPress: () => onPick(option) }} role="radio" aria-checked={on} tabIndex={option === picks[stop] ? 0 : -1} aria-label={w.named(w.side.pick, of.name)} style={{ width: 44, height: 44, marginStart: -13, alignItems: 'center', justifyContent: 'center' }}>
                     <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.ink : c.control, backgroundColor: on ? c.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon icon={CheckIcon} weight="bold" size={11} color={c.paper} /> : null}</View>
                   </Target>
                 ) : null}
@@ -221,8 +234,8 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
                 <Through axis={axis} />
                 {lane(of, i === 0)}
               </View>
-              {strong(of.dates.missed[base], lanes[0]!.dates.missed[base])}
-              {strong(lateIn(of), lateIn(lanes[0]!))}
+              {strong(of.dates.missed[base], lanes[0]!.dates.missed[base], (n) => missedWords(w, n))}
+              {strong(lateIn(of), lateIn(lanes[0]!), (n) => lateWords(w, n, all.late))}
               <View style={{ width: open, paddingStart: 20 }}>
                 {option ? (
                   <Act small href={page.hrefOf(option) as string} said={w.named(w.side.openNamed, of.name)}>
@@ -286,7 +299,7 @@ function Shown({ page }: { page: WhatIf }) {
   const ways = (of: readonly Option[]) =>
     of.map((option) => {
       const on = shown.some((o) => o.key === option.key);
-      return { words: option.name, on, off: on ? shown.length === 1 : shown.length >= WHAT_IF_LIMITS.compared, onPress: toggle(option) };
+      return { words: option.name, record: true, on, off: on ? shown.length === 1 : shown.length >= WHAT_IF_LIMITS.compared, onPress: toggle(option) };
     });
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, marginTop: 8 }}>
@@ -300,13 +313,15 @@ function Shown({ page }: { page: WhatIf }) {
           </Words>
         </>
       ) : null}
-      <Menu many label={w.side.swap} button={(way) => <Drop {...way}>{w.side.swap}</Drop>} groups={[ways(comparable), ways(options.filter((o) => o.state === 'moved'))]} />
+      <View style={{ flexShrink: 1 }}>
+        <Menu many label={w.side.swap} button={(way) => <Drop {...way}>{w.side.swap}</Drop>} groups={[ways(comparable), ways(options.filter((o) => o.state === 'moved'))]} />
+      </View>
     </View>
   );
 }
 
 /** On a phone each count is a question, and every option answers it. */
-function Counted({ title, lanes, of }: { title: string; lanes: readonly Lane[]; of: (lane: Lane) => number | null }) {
+function Counted({ title, lanes, of, none }: { title: string; lanes: readonly Lane[]; of: (lane: Lane) => number | null; /** What is heard where it isn't known. */ none: string }) {
   const { c } = useLook();
   const was = of(lanes[0]!);
   return (
@@ -322,9 +337,7 @@ function Counted({ title, lanes, of }: { title: string; lanes: readonly Lane[]; 
               <View style={{ flex: 1, paddingVertical: 8 }}>
                 <Words record={lane.option ? 'longer' : undefined}>{lane.name}</Words>
               </View>
-              <Words weight={now === was ? '400' : '600'} tone={now === was ? 'mute' : 'ink'} figures>
-                {now === null ? '' : String(now)}
-              </Words>
+              <Figure now={now} was={was} says={now === null ? none : null} />
             </View>
           );
         })}
@@ -333,10 +346,24 @@ function Counted({ title, lanes, of }: { title: string; lanes: readonly Lane[]; 
   );
 }
 
+/** How many there are, strong where it isn't what the plan has. It is heard as `says`, where what it counts stands only over its column or it isn't known. */
+function Figure({ now, was, says }: { now: number | null; was: number | null; says: string | null }) {
+  return (
+    <>
+      {says ? <Heard>{says}</Heard> : null}
+      <Words aria-hidden={says ? true : undefined} weight={now === was ? '400' : '600'} tone={now === was ? 'mute' : 'ink'} figures>
+        {now === null ? '–' : String(now)}
+      </Words>
+    </>
+  );
+}
+
 /** Every contract date and sum the options don't agree on, a column each; what is alike in all of them is one sentence. */
 function WhereTheyLand({ page, lanes, stacked }: { page: WhatIf; lanes: readonly Lane[]; stacked: boolean }) {
   const { w, base, setBase, plan } = page;
-  const { c, locale, m } = useLook();
+  const { c, locale, m, scale } = useLook();
+  /** Letters this large leave a cell no room beside its option's name, so it goes under it. */
+  const big = scale >= 1.4;
   const others = lanes.slice(1);
   const { rows: kept, alike } = setApart({ w, m, locale, base, today: page.dates.today, plan }, lanes.map(({ dates, result }) => ({ milestones: dates.milestones, money: result.money })));
   const basis = (
@@ -374,11 +401,11 @@ function WhereTheyLand({ page, lanes, stacked }: { page: WhatIf; lanes: readonly
                 ) : null}
               </View>
               {line.cells.map((cell, j) => (
-                <View key={heads[j]} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                <View key={heads[j]} style={big ? null : { flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                   <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
                     {heads[j]}
                   </Words>
-                  <CellWords cell={cell} inline />
+                  <CellWords cell={cell} inline={!big} />
                 </View>
               ))}
             </View>

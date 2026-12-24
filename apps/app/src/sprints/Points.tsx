@@ -214,8 +214,8 @@ export function PastDrawing({ bars, average, unit, w, scale, most = 460 }: { bar
         </Words>
       );
     return (
-      <Words as="small" tone={bar.href ? 'mute' : 'ink'} weight={bar.href ? '500' : '600'} align="center" balance={false}>
-        {bar.name}
+      <Words as="small" tone={bar.href ? 'mute' : 'ink'} weight={bar.href ? '500' : '600'} piece>
+        {w.sprint({ number: bar.number, name: null })}
       </Words>
     );
   };

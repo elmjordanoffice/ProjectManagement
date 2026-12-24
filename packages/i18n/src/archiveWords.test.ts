@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archiveCheckLine, archiveCheckSentence, archivePhrase, archivedBanner, archivedProjectsSentence, fileSentence, filesSentence, keepingLine } from './archiveWords';
+import { archiveCheckLine, archiveCheckSentence, archivePhrase, archivedBanner, archivedOnLine, archivedProjectsSentence, fileSentence, filesSentence, keepingLine, tombstoneLine } from './archiveWords';
 import { archiveAr } from './messages/archiveAr';
 import { archiveEn } from './messages/archiveEn';
 
@@ -35,6 +35,13 @@ describe('the archive’s words', () => {
     // Someone who isn't told by whom reads the day alone.
     expect(archivedBanner('en', { on: '2027-03-10', by: null }).rest).toBe('Archived on 10 March 2027.');
     expect(archivedBanner('ar', { on: '2027-03-10', by: null }).rest).toBe('أُرشف في 10 مارس 2027.');
+    expect(archivedOnLine('en', { on: '2027-03-03', by: 'Hana Aziz' })).toBe('Archived on 3 March 2027 by Hana Aziz');
+    expect(['en', 'ar'].map((l) => archivedOnLine(l as 'en' | 'ar', { on: '2027-03-03', by: null }))).toEqual(['Archived on 3 March 2027', 'أُرشف في 3 مارس 2027']);
+    // Whoever asked for a project to be deleted may have left the organisation, which then no longer knows them.
+    const gone = { name: 'Portal', code: 'PRT', deletedOn: '2027-03-03', files: 12, records: 40 };
+    expect(tombstoneLine('en', { ...gone, by: 'Hana Aziz' })).toBe('Portal (PRT): deleted on 3 March 2027, asked for by Hana Aziz; 12 files and 40 records went.');
+    expect(tombstoneLine('en', { ...gone, by: null })).toBe('Portal (PRT): deleted on 3 March 2027; 12 files and 40 records went.');
+    expect(tombstoneLine('ar', { ...gone, by: null }).replace(/[\u2066-\u2069]/g, '')).toBe('«Portal» (PRT): حُذف في 3 مارس 2027؛ وذهب معه 12 ملفًا و40 سجلًا.');
     // A keeping period is spoken of only where the organisation has set one.
     expect(archivedProjectsSentence('en', { count: 1, past: 0, years: null })).toBe('1 project archived, kept until an owner deletes it.');
     expect(archivedProjectsSentence('en', { count: 3, past: 0, years: null })).toBe('3 projects archived, each kept until an owner deletes it.');

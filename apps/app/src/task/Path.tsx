@@ -6,7 +6,7 @@ import type { StoneState } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Go, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type ForTask } from '../living/data';
@@ -78,21 +78,28 @@ export function Path() {
 
 function Way({ data }: { data: ForTask }) {
   const { m, locale } = useLook();
-  const { w, c, task, today, close, saidAt, said, go } = useTaskPage();
+  const { w, c, task, today, close, saidAt, said, go, hush } = useTaskPage();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
   const router = useRouter();
+  const tell = useTell();
   const p = w.path;
   const d = data.delivery;
   const party = data.task.partyName ?? '';
   const dates = task.deadlines.map((x) => x.date);
   const [due] = dates;
   const rule = data.rules.find((r) => r.id === (d ? d.reviewRuleId : data.presetRuleId));
-  const share = useMutation({ mutationFn: () => client.acceptance.share.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: refresh });
-  const remove = useMutation({ mutationFn: () => client.acceptance.remove.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: refresh });
+  const share = useMutation({ mutationFn: () => client.acceptance.share.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: () => (tell(w.fill(p.asked, { party: w.record(party) })), refresh()) });
+  // The first delivery goes whole; one made again gives way to the one before it.
+  const undo = useMutation({
+    mutationFn: async (): Promise<unknown> => (d!.actions.remove ? client.acceptance.remove.mutate({ id: d!.id, version: d!.version }) : client.acceptance.takeBack.mutate({ id: d!.id, version: d!.version, what: 'delivery' })),
+    meta: { saysWhy: true },
+    onSuccess: () => (hush(), tell(p.back[d!.actions.remove ? 'remove' : 'delivery'].told), refresh()),
+  });
   const [justGiven] = useState(() => new Set<string>());
-  if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(d.id);
+  const given = d ? `${d.id} ${d.round}` : '';
+  if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(given);
 
   const source = task.deadlineSource ? (
     <>
@@ -196,8 +203,8 @@ function Way({ data }: { data: ForTask }) {
       state: d ? 'done' : 'open',
       note: deliveredNote(),
       end:
-        d?.actions.remove && justGiven.has(d.id) ? (
-          <Act small onPress={() => remove.mutate()} waiting={remove.isPending}>
+        (d?.actions.remove || d?.actions.takeBack === 'delivery') && justGiven.has(given) ? (
+          <Act small onPress={() => undo.mutate()} waiting={undo.isPending}>
             {w.schedule.undo}
           </Act>
         ) : undefined,
@@ -215,7 +222,7 @@ function Way({ data }: { data: ForTask }) {
     </Words>
   );
   const deliver = !d ? <Act onPress={() => go({ at: 'deliver' })}>{w.more.deliver}</Act> : null;
-  const failed = share.error ?? remove.error;
+  const failed = share.error ?? undo.error;
   const open = d?.request;
   return (
     <View>

@@ -86,8 +86,9 @@ test('C1: each figure on the sheet says where it comes from: a milestone its tas
   await page.getByRole('dialog', { name: 'Solution design accepted: due' }).getByRole('button', { name: 'Open where it comes from' }).click();
   await expect(page.getByRole('dialog', { name: 'Solution design accepted' })).toBeVisible();
   await page.keyboard.press('Escape');
-  // Why the status is what it is stands on the sheet itself.
-  await expect(sheet.getByText('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.')).toBeVisible();
+  // Why the status is what it is stands on the sheet itself, and the date it names with where that is written stands once, under Milestones.
+  await expect(sheet.getByText('Solution design accepted is past its date in the contract and is not done or accepted.')).toBeVisible();
+  await expect(sheet.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Late\./)).toHaveCount(1);
   await sheet.getByRole('button', { name: 'SAR 3,600,000.00, open where it comes from' }).click();
   await page.getByRole('dialog', { name: 'Budget' }).getByRole('link', { name: 'Open where it comes from' }).click();
   await expect(page).toHaveURL(/\/plan\/budget$/);
@@ -133,7 +134,7 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   const keep = pm.getByRole('button', { name: 'Keep the words', exact: true });
   if ((await keep.count()) > 0) await keep.click();
   await expect(pm.getByRole('button', { name: 'Settle 1 part', exact: true })).toBeVisible();
-  await pm.getByRole('button', { name: 'Send it anyway', exact: true }).click();
+  await pm.getByRole('button', { name: 'Give it anyway', exact: true }).click();
   await pm.getByRole('button', { name: 'Approve the report', exact: true }).click();
   await expect(pm.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
   const content = await trpc<{ includedOnPurpose: string[]; status: string }>(pm.request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
@@ -146,7 +147,7 @@ test('C3: Layla approves the monthly report, which holds the budget, and marks i
   await signInAs(page, USERS.layla.email, null);
   await approveOnPage(page, ids.monthly!);
   await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
-  const panel = page.getByRole('dialog', { name: 'How it was sent' });
+  const panel = page.getByRole('dialog', { name: 'How it was given' });
   const readers = panel.getByRole('group', { name: 'Who else reads it in Almodeer' });
   // Off, with the reasons under them in words.
   const team = readers.getByRole('checkbox', { name: /^The team/ });
@@ -186,7 +187,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expectAccessible(page);
       await page.goto(`/report/reports/${id}`);
-      await expect(page.getByRole('button', { name: locale === 'ar' ? 'إرساله مع ذلك' : 'Send it anyway' })).toBeVisible();
+      await expect(page.getByRole('button', { name: locale === 'ar' ? 'تسليمه مع ذلك' : 'Give it anyway' })).toBeVisible();
       await expectAccessible(page);
       await page.getByRole('button', { name: locale === 'ar' ? 'إضافة جزء' : 'Add a part' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();

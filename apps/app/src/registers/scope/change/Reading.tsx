@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { quotesMatched, scopePageWords } from '@almodeer/i18n';
-import { Act, Quote, Unfolds, useLook, useTell, Words } from '../../../kit';
+import { Act, Quote, Unfolds, useEnded, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import type { ChangePage } from '../../../money/data';
 import { DeputyStone } from '../../../ui/DeputyStone';
@@ -29,17 +29,10 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
   const c = m.money.changes;
   const { busy, error, save } = useSaving();
   const { available, read, running, failed } = deputy;
-  const tell = useTell();
-  const was = useRef(running);
   const [why, setWhy] = useState(false);
   const whole = !folds || !reading || why;
   const line = folds && layout === 'phone';
-  const said = reading ? c.deputyReading[reading.reading] : failed ? c.deputyFailed : null;
-  // It comes a while after it was asked for, when the keyboard is elsewhere.
-  useEffect(() => {
-    if (was.current && !running && said) tell(said);
-    was.current = running;
-  }, [running, said, tell]);
+  useEnded(running, reading ? c.deputyReading[reading.reading] : failed ? c.deputyFailed : null);
   const open = !readOnly && decisions.find(({ id }) => id === currentDecisionId)?.status === 'open';
   if (!reading && !open) return null;
   const stands = running ? c.deputyChecking : !available ? c.deputyOff : failed ? c.deputyFailed : !read ? m.money.errors.noReading : null;

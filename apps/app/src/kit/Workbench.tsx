@@ -59,22 +59,26 @@ export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProp
   );
   return (
     <View style={{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }}>
-      {back}
       {phone ? (
-        // What is said beside the name goes under it where the two have no room beside each other.
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
-          {title}
-          {beside}
+        // With larger text the name keeps the width its longest word needs, and the tools go under it.
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {back}
+          {/* What is said beside the name goes under it where the two have no room beside each other. */}
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+            {title}
+            {beside}
+          </View>
         </View>
       ) : (
         <>
+          {back}
           {title}
           {beside}
         </>
       )}
       {/* Its words begin inside their own targets. */}
       {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
-      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+      {end ? <View style={{ marginStart: phone ? 0 : 'auto', maxWidth: '100%', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: 6 }}>{end}</View> : null}
     </View>
   );
 }
@@ -91,6 +95,8 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const own = phone && !!told?.alone;
   const [head, setHead] = useState(TOP_BAR);
   const [act, setAct] = useState<number>(TAB_BAR.height);
+  /** How much higher the bar is than one of one line: words of twice the size give it several. */
+  const more = Math.max(0, act - TAB_BAR.height);
   const lowest = useSafeAreaInsets().bottom;
   const kept = useKeptClear(alone ? STUCK : 0);
   const line = (
@@ -119,7 +125,7 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const bar = (
     <>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: phone ? 0 : columns.start - 14, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
-        <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : phone ? 208 : 132} over={phone ? 56 : 44} />
+        <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : (phone ? 208 : 132) + more} over={phone ? 56 : 44} />
       </Animated.View>
       {own ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
@@ -132,9 +138,9 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
           {dock}
         </View>
       ) : foot ? (
-        <View role="region" aria-label={name} pointerEvents="box-none" style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
+        <Measured role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
           {foot}
-        </View>
+        </Measured>
       ) : null}
     </>
   );
@@ -146,7 +152,7 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
           <ScrollView
             ref={scroller}
             style={[{ flex: 1, backgroundColor: c.paper }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]}
-            contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 : 128) : foot ? 128 : 40 }}
+            contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 + more : 128) : foot ? 128 + more : 40 }}
           >
             {own ? null : (
               <>
@@ -172,7 +178,7 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
         <View style={{ flex: 1, minHeight: 0, paddingTop: 12, paddingStart: columns.start }}>
           {line}
           {under}
-          <FootContext.Provider value={foot ? 128 : 0}>
+          <FootContext.Provider value={foot ? 128 + more : 0}>
             <View onLayout={measure} style={{ flex: 1, minHeight: 0, marginEnd: EDGE }}>
               {children}
             </View>

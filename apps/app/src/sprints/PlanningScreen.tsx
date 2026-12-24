@@ -4,7 +4,7 @@
  * the sprint that runs may leave behind lies at its foot, dashed. A line stands at the average. The page never stops
  * anyone and never turns red: it says how much room there is, or by how much it is over. Starting waits for the server.
  */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { Locale, SprintPageWords } from '@almodeer/i18n';
@@ -13,6 +13,7 @@ import { useUnderBar } from '../kit/frame/room';
 import { useLook } from '../kit/look';
 import { BackTo, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
+import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { chosenFor, estimateOf } from '../lib/instant/kinds/planning';
@@ -149,7 +150,7 @@ function Desk({ data }: { data: Planned }) {
   const manages = useManagesProject();
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   const [tall, setTall] = useState(0);
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = params.item ?? null;
   const [said, hush] = useHeard(!itemOpen);
   const under = useUnderBar();
@@ -295,6 +296,15 @@ function Desk({ data }: { data: Planned }) {
     </Go>
   );
   const beside = (layout === 'tablet' ? 300 : 400) * Math.min(1.3, scale);
+  const failed = start.error ? <NotSaved error={start.error} why={start.why} /> : null;
+  // On a phone the button is in the bar at the foot, so what became of the press stands over it.
+  const below =
+    go && phone ? (
+      <View style={{ rowGap: 10 }}>
+        {failed ? <OnFoot message>{failed}</OnFoot> : null}
+        <FootBar acts={startGo(false)}>{sum}</FootBar>
+      </View>
+    ) : undefined;
   return (
     <Workbench
       name={w.of(w.plan, sprint)}
@@ -311,18 +321,14 @@ function Desk({ data }: { data: Planned }) {
           {go && !phone ? <View style={{ marginStart: 10 }}>{startGo(false)}</View> : null}
         </>
       }
-      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : go && phone ? <FootBar acts={startGo(false)}>{sum}</FootBar> : undefined}
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : below}
       flow
     >
       <RowStyle hover={c.hover} />
       <CardStyle lifted={float} over={c.ink} quiet={false} />
-      {start.error ? (
-        <View style={{ paddingBottom: 12, maxWidth: 640 }}>
-          <NotSaved error={start.error} why={start.why} />
-        </View>
-      ) : null}
+      {failed && !below ? <View style={{ paddingBottom: 12, maxWidth: 640 }}>{failed}</View> : null}
       {lies ? (
-        <View ref={area}>
+        <View ref={setArea}>
           <View {...mark({ column: 'in' })} style={[{ backgroundColor: c.paper, paddingBottom: 12 }, scale < 1.6 ? web({ position: 'sticky', top: phone ? under : 0, zIndex: 6 }) : null]}>
             <LyingBox {...box} chosen={w.fill(p.chosen, { n: w.n(guide.chosen) })} onPress={() => setOpen('inside')} />
             {notes}
@@ -336,7 +342,7 @@ function Desk({ data }: { data: Planned }) {
           ) : null}
         </View>
       ) : (
-        <View ref={area} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: layout === 'tablet' ? 32 : 56 }}>
+        <View ref={setArea} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: layout === 'tablet' ? 32 : 56 }}>
           <View style={{ flex: 1, minWidth: 0 }}>{list}</View>
           <Measured
             onSize={({ height }) => setTall(height)}

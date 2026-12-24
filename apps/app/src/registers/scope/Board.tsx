@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { aroundClause, deliverableStands, feeShare, formatNumber, interpolate, isolateName, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Stones } from '../../drawings';
 import { Act, Facts, useLook, usePage, Words } from '../../kit';
+import { heardAs } from '../../kit/Heard';
 import { Clause } from '../clauses';
 import type { ScopeDeliverable, ScopeSeen } from './contract';
 import { Opens } from './Opens';
@@ -209,11 +210,14 @@ function Fee({ of }: { of: number | null }) {
   const { locale } = useLook();
   const w = scopePageWords(locale).board;
   if (of === null) return null;
-  return of ? (
-    <Words weight="500" figures>
-      {feeShare(locale, of)}
-    </Words>
-  ) : (
-    <Words tone="mute">{w.none}</Words>
+  // The heading over the column says what it is a share of to the eye alone.
+  const heard = heardAs(interpolate(w.share, { percent: feeShare(locale, of) }));
+  return (
+    <View accessible aria-label={heard.label}>
+      {heard.words}
+      <Words weight={of ? '500' : undefined} tone={of ? 'ink' : 'mute'} figures={!!of} hidden={heard.hidden}>
+        {of ? feeShare(locale, of) : w.none}
+      </Words>
+    </View>
   );
 }

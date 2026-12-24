@@ -203,7 +203,7 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
 
   // Deputy's covering letter goes into the draft first: it can't be approved while that is being written.
   await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Send without it' }).click();
+  await page.getByRole('button', { name: 'Go without it' }).click();
   await page.getByRole('button', { name: 'Approve the pack' }).click();
   await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
   await fromMore(page, 'Its links');
@@ -355,7 +355,7 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
 
   // The hosting guide's check fell due on 1 March, nine days before.
   const english = await open(browser, 'hana', '/knowledge?view=library', { project: QLR });
-  await english.getByText('Getting a hosting environment approved at Qamar Health Cluster').click();
+  await english.getByRole('button', { name: 'Getting a hosting environment approved at Qamar Health Cluster' }).click();
   await expect(english.getByRole('dialog').getByText('Due for a check since 1 March')).toBeVisible();
   await expect(english.getByText(/^The next check is on/)).toHaveCount(0);
   await english.context().close();

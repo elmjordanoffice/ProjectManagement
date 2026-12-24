@@ -17,6 +17,9 @@ export interface Meanwhile {
   yours: SectionValue;
 }
 
+/** What was typed in each section and isn't with the server, and what the section said there when the first letter of it was typed. */
+export type Unsaved = Readonly<Record<string, { value: SectionValue; from?: SectionValue | undefined }>>;
+
 export interface Written {
   /** The sections as they read now, where that isn't yet what the page was given. */
   mine: Readonly<Record<string, SectionValue>>;
@@ -24,6 +27,8 @@ export interface Written {
   /** What the last save failed with. The words stay, and the next letter or `flush` tries again. */
   failed: unknown;
   meanwhile: Meanwhile | null;
+  /** Words that an earlier visit couldn't save are here again. Until the next letter. */
+  back: boolean;
 }
 
 export interface Saves {
@@ -35,6 +40,8 @@ export interface Saves {
   changed: (error: unknown) => boolean;
   /** Nothing is left to save. */
   onSaved: () => void;
+  /** What is typed and not with the server, each time that changes: whoever keeps it can put it back on the next visit. */
+  onUnsaved?: (unsaved: Unsaved) => void;
   /** A section without what nobody has written yet, where that isn't whole lines of a list or a table. */
   tidy?: (value: SectionValue) => SectionValue;
 }
@@ -82,16 +89,17 @@ export function planWriter(saves: Saves, wait = WAIT) {
   let server: PlanAt | null = null;
   /** What each section said on the server when the first unsaved letter was typed in it. */
   const from = new Map<string, SectionValue | undefined>();
-  let state: Written = { mine: {}, saving: false, failed: null, meanwhile: null };
+  let state: Written = { mine: {}, saving: false, failed: null, meanwhile: null, back: false };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
   /** What is on its way to the server. */
-  let sending: { section: string; value: SectionValue } | null = null;
+  let sending: { section: string; value: SectionValue; was: SectionValue | undefined } | null = null;
   const listeners = new Set<() => void>();
 
   const set = (next: Partial<Written>) => {
     state = { ...state, ...next };
     for (const listener of listeners) listener();
+    saves.onUnsaved?.(Object.fromEntries(Object.entries(state.mine).flatMap(([key, value]) => (from.has(key) ? [[key, { value, from: from.get(key) }]] : sending?.section === key ? [[key, { value, from: sending.was }]] : []))));
   };
   const without = (section: string) => Object.fromEntries(Object.entries(state.mine).filter(([key]) => key !== section));
 
@@ -115,7 +123,7 @@ export function planWriter(saves: Saves, wait = WAIT) {
       const value = clean(state.mine[section]!);
       const was = from.get(section);
       from.delete(section);
-      sending = { section, value };
+      sending = { section, value, was };
       try {
         const rowVersion = await saves.save(section, value, server.rowVersion);
         server = { rowVersion, sections: { ...server.sections, [section]: value } };
@@ -160,6 +168,8 @@ export function planWriter(saves: Saves, wait = WAIT) {
       return () => void listeners.delete(listener);
     },
     now: () => state,
+    /** A section as it reads now, typed or kept. */
+    at: (section: string): SectionValue | undefined => state.mine[section] ?? server?.sections[section],
     /** The version that the server has now: what is approved is this one. */
     rowVersion: () => server?.rowVersion ?? null,
     /** The page was given the plan as the server has it. */
@@ -181,11 +191,20 @@ export function planWriter(saves: Saves, wait = WAIT) {
     write(section: string, value: SectionValue) {
       const kept = sending?.section === section ? sending.value : server?.sections[section];
       if (!from.has(section) && !sameWords(clean(value), kept)) from.set(section, kept);
-      set({ mine: { ...state.mine, [section]: value } });
+      set({ mine: { ...state.mine, [section]: value }, back: false });
       clearTimeout(timer);
       if (from.size) timer = setTimeout(() => void flush(), wait);
     },
     flush,
+    /** Puts back what an earlier visit left unsaved, unless the server has it by now, and saves it like anything typed. */
+    restore(unsaved: Unsaved) {
+      const back = Object.entries(unsaved).filter(([section, { value }]) => !state.mine[section] && !sameWords(clean(value), server?.sections[section]));
+      for (const [section, was] of back) from.set(section, was.from);
+      set({ mine: { ...state.mine, ...Object.fromEntries(back.map(([section, { value }]) => [section, value])) }, back: back.length > 0 });
+      if (!back.length) return;
+      set({ meanwhile: clash() });
+      void flush();
+    },
     /** Which of two people's words stand. */
     keep(which: 'theirs' | 'yours') {
       const { meanwhile } = state;

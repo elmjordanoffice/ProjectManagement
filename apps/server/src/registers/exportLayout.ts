@@ -47,6 +47,7 @@ import {
   logSentence,
   matrixSentence,
   messages,
+  nameWords,
   nextMessageTitle,
   pluralise,
   raidSentence,
@@ -501,7 +502,7 @@ function stakeholdersLayout(data: Extract<RegisterData, { kind: 'stakeholders' }
               title: sentence,
               dir: language === 'ar' ? 'rtl' : 'ltr',
             }),
-            `${sentence} ${placed.map((s) => interpolate(p.stakeholders.person, { name: name(s), quarter: p.stakeholders.quarters[quarterOf(s.influence!, s.interest!)] })).join('; ')}.`,
+            `${sentence} ${placed.map((s) => interpolate(p.stakeholders.person, { name: name(s), quarter: p.stakeholders.quarters[quarterOf(s.influence!, s.interest!)] })).join(language === 'ar' ? '؛ ' : '; ')}.`,
           ),
     landscape: true,
   };
@@ -510,7 +511,7 @@ function stakeholdersLayout(data: Extract<RegisterData, { kind: 'stakeholders' }
 const rank = (l: Level) => ({ low: 0, medium: 1, high: 2 })[l];
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = nameWords(name).filter(Boolean);
   return parts.length === 0 ? '' : parts.length === 1 ? parts[0]!.slice(0, 2).toUpperCase() : `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
 }
 

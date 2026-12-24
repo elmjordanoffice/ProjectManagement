@@ -1,14 +1,18 @@
+import type { ReactNode } from 'react';
+import { settingsPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import YoursRoute from '../../../app/app/(app)/settings/index';
 import ProjectRoute from '../../../app/app/(app)/settings/project';
 import { Brief } from '@/kit';
 import { Vibration } from '@/settings/Vibration';
 import recorded from '../answers/p5-settings.json';
+import { bare, Pressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories } from '../story';
 
 /** Settings, a person's own and a project's, as the demo's project manager and its technical lead read them on 10 March 2027, and in the states they can be in. */
 
+type Me = NonNullable<AppRouterOutputs['me']['get']>;
 type Project = AppRouterOutputs['projects']['get'];
 type Plan = AppRouterOutputs['plan']['get'];
 type Approach = AppRouterOutputs['approach']['get'];
@@ -58,8 +62,22 @@ const SENTENCES = [
 const asks: Approach = { ...approach, asks: true, conversions: [], can: { ...approach.can, convert: false } };
 const holidays = ['2027-02-22', '2027-03-28', '2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01', '2027-09-23'];
 
+/** A person's own settings, and what one of them opens over the page. */
+const me = qamar['me.get'] as Me;
+const quiet: Answers = { ...qamar, 'me.get': { ...me, user: { ...me.user, oneKeyShortcuts: false } } };
+const own = (press?: (w: ReturnType<typeof settingsPageWords>) => string, answers: Answers = qamar) => {
+  const each = press && [[bare(press(settingsPageWords('en'))), bare(press(settingsPageWords('ar')))] as const];
+  const opened = (it: ReactNode) => (each ? <Pressed each={each}>{it}</Pressed> : it);
+  return served({ at: '/settings', answers }, () => opened(<YoursRoute />));
+};
+
 const stories: Stories = {
-  yours: served({ at: '/settings', answers: qamar }, YoursRoute),
+  yours: own(),
+  // No key pressed by itself does anything: the switch is off, and every list of the shortcuts says so.
+  'yours-quiet': own(undefined, quiet),
+  shortcuts: own((w) => w.keyboard.every),
+  'shortcuts-quiet': own((w) => w.keyboard.every, quiet),
+  about: own((w) => w.about.deputy),
   // What only the apps show, by itself.
   'yours-phone': served({ at: '/settings', answers: qamar }, () => <Brief top={<Vibration />} />),
   project: page(),

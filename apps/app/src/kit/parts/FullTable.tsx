@@ -65,7 +65,7 @@ function AsList<R>(props: FullTableProps<R>) {
   );
 }
 
-function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, chosen = null }: FullTableProps<R>) {
+function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, opens, chosen = null }: FullTableProps<R>) {
   const all = useMemo(() => rows.map((row) => ({ id: idOf(row), row })), [rows, idOf]);
   const keyOf = (id: string) => `row:${id}`;
   const { shown, more } = useFold(all, false, keyOf);
@@ -74,7 +74,7 @@ function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, chosen = null 
     <>
       <Rows label={label}>
         {shown.map(({ id, row }) => (
-          <Row key={id} landing={keyOf(id)} name={first.cell(row)} here={id === chosen} {...entry(row)} {...(onOpen ? { open: { onPress: () => onOpen(row) } } : null)} />
+          <Row key={id} landing={keyOf(id)} name={first.cell(row)} here={id === chosen} {...entry(row)} {...(onOpen && (!opens || opens(row)) ? { open: { onPress: () => onOpen(row) } } : null)} />
         ))}
       </Rows>
       {more}
@@ -108,7 +108,7 @@ function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGrou
   );
 }
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
+function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
   const { c, dir, layout, locale, rtl, scale } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
@@ -229,7 +229,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
   const drawn = (row: R) => {
     const id = idOf(row);
     const its = (at: At | null) => (at?.row === id ? at : null);
-    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} ticked={ticks?.chosen.has(id)} onTick={ticks ? keys.pick : undefined} tickLabel={ticks?.label} span={span} room={wide} at={its(keys.at)} stop={its(keys.stop)} open={its(keys.open)} onCell={keys.press} onLeave={onLeave} refused={refused.get(id)} noted={noted} />;
+    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} opens={!opens || opens(row)} ticked={ticks?.chosen.has(id)} onTick={ticks ? keys.pick : undefined} tickLabel={ticks?.label} span={span} room={wide} at={its(keys.at)} stop={its(keys.stop)} open={its(keys.open)} onCell={keys.press} onLeave={onLeave} refused={refused.get(id)} noted={noted} />;
   };
   /** A group's head is as wide as the window, however wide its rows are, and stays in it while they slide. */
   const headOf = (group: TableGroup<R>) => (
@@ -395,6 +395,7 @@ interface TableRowProps<R> {
   slide: Slide | null;
   on: boolean;
   onOpen: ((row: R) => void) | undefined;
+  opens: boolean;
   /** Whether it is chosen; undefined where rows can't be. */
   ticked: boolean | undefined;
   onTick: ((id: string) => void) | undefined;
@@ -413,7 +414,7 @@ interface TableRowProps<R> {
 }
 
 /** A row is pressed anywhere, and the one that is open has a line of ink at its start. Its name is the button that says so to the keyboard and a screen reader. */
-function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked, onTick, tickLabel, span, room, at, stop, open: changing, onCell, onLeave, refused, noted }: TableRowProps<R>) {
+function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, opens, ticked, onTick, tickLabel, span, room, at, stop, open: changing, onCell, onLeave, refused, noted }: TableRowProps<R>) {
   const { c, locale } = useLook();
   const name = useRef<TargetNode>(null);
   const plain = useRowGround(false);
@@ -428,7 +429,7 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
       held
     );
   };
-  const open = onOpen ? () => onOpen(row) : undefined;
+  const open = onOpen && opens ? () => onOpen(row) : undefined;
   const press = open
     ? () => {
         (name.current as unknown as { focus?: () => void } | null)?.focus?.();
@@ -471,7 +472,7 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
       style={(s) => [{ flexDirection: 'row', minHeight: touch ? 52 : 44 }, isLit(s) ? lit : plain, web({ outlineStyle: 'none', cursor: press ? 'pointer' : 'auto' })]}
     >
       {(s) => (
-        <ByArrows.Provider value={isWeb && !!open}>
+        <ByArrows.Provider value={isWeb && !!onOpen}>
           {columns.slice(0, across ? 1 : undefined).map((column, i) => (
             <Cell key={column.id} first={i === 0} role={i ? 'cell' : 'rowheader'} slide={slide} lit={isLit(s)} line={c.hair} style={{ ...styles[i]!, ...(i ? null : { width: named }), paddingVertical: 6 }}>
               {i === 0 && on ? <View aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: 2, backgroundColor: c.ink }} /> : null}
@@ -484,6 +485,10 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
                 <Target ref={name} to={{ onPress: open }} {...rowMark(id)} tabIndex={isWeb ? (stop?.cell === null ? 0 : -1) : undefined} style={{ minHeight: 24, justifyContent: 'center' }}>
                   {({ hovered }) => holds(column, true, hovered)}
                 </Target>
+              ) : onOpen ? (
+                <GonePast id={id} stop={stop?.cell === null}>
+                  {holds(column, true)}
+                </GonePast>
               ) : (
                 holds(column, true)
               )}
@@ -499,6 +504,17 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
         </ByArrows.Provider>
       )}
     </Pressable>
+  );
+}
+
+/** The name of a row that opens nothing, in a table whose others do: the arrows come to it and go on, and it is only read. */
+function GonePast({ id, stop, children }: { id: string; stop: boolean; children: ReactNode }) {
+  const { c, focusRing, keyboard } = useLook();
+  const [on, setOn] = useState(false);
+  return (
+    <View {...rowMark(id)} tabIndex={isWeb ? (stop ? 0 : -1) : undefined} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={[{ minHeight: 24, justifyContent: 'center' }, web({ outlineStyle: 'none' }), on && keyboard ? { borderRadius: 6, outlineStyle: 'solid', outlineWidth: focusRing, outlineColor: c.focus, outlineOffset: 3 } : null]}>
+      {children}
+    </View>
   );
 }
 

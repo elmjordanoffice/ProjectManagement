@@ -44,5 +44,6 @@ export default {
   waiting: alone(() => <Waiting me={dana} />),
   waitingSeveral: alone(() => <Waiting me={{ ...dana, pending: [invitation, organisation] }} />),
   shut: alone(() => <Shut me={elsewhere} back={`/invite/${INVITED}`} />),
+  withdrawn: alone(() => <Shut me={elsewhere} back={`/invite/${INVITED}`} withdrawn />),
   unconfirmed: alone(() => <Shut me={{ ...elsewhere, user: { ...elsewhere.user, emailVerified: false } }} back={`/invite/${INVITED}`} />),
 };

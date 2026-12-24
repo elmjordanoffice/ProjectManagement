@@ -42,18 +42,21 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
       onClose={onClose}
       title={w.title}
       foot={
-        <Acts>
-          <Go
-            waiting={keep.isPending}
-            notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : null}
-            onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, description: said || null, tags: of.tags, roles: of.roles })}
-          >
-            {w.go}
-          </Go>
-          <Act small onPress={onTask}>
-            {w.task}
-          </Act>
-        </Acts>
+        <>
+          {keep.error && !refused ? <NotSaved error={keep.error} /> : null}
+          <Acts>
+            <Go
+              waiting={keep.isPending}
+              notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : form.day === undefined ? m.dates.rule.errors.anchorDate : null}
+              onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, datedOn: form.day, description: said || null, tags: of.tags, roles: of.roles })}
+            >
+              {w.go}
+            </Go>
+            <Act small onPress={onTask}>
+              {w.task}
+            </Act>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -66,7 +69,6 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
         <StateFields form={form} />
         <TagsField form={form} tags={tags} />
         <ReaderFields form={form} parties={[]} />
-        {keep.error && !refused ? <NotSaved error={keep.error} /> : null}
       </View>
     </Panel>
   );

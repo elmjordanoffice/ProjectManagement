@@ -3,7 +3,7 @@
  * when there is nothing in it, what moves is in cards, and what is done in quiet rows under the box that waits for its
  * answer. A card is moved by its menu or pulled to a column; a full column asks first and is never refused.
  */
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Ground } from '../kit/Ground';
@@ -33,7 +33,7 @@ export function BoardView({ page, before, after }: { page: Work; /** What stands
   const { w, phone, columns, shown, items, move } = page;
   const { touch, float, c, layout, scale } = useLook();
   const foot = useFootRoom();
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const [width, setWidth] = useState(0);
   useCardDrag<string>(area, (id, to) => {
     const item = items.find((i) => i.id === id);
@@ -43,7 +43,7 @@ export function BoardView({ page, before, after }: { page: Work; /** What stands
   const style = <CardStyle lifted={float} over={c.ink} quiet={!touch} />;
   if (phone)
     return (
-      <View ref={area} style={{ paddingTop: 10, gap: 16 }}>
+      <View ref={setArea} style={{ paddingTop: 10, gap: 16 }}>
         {style}
         {before}
         {shown ? (
@@ -66,7 +66,7 @@ export function BoardView({ page, before, after }: { page: Work; /** What stands
       <View>
         {before}
         <Measured onSize={(size) => setWidth(size.width)}>
-          <View ref={area} role="group" aria-label={w.board.label} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: GAP }}>
+          <View ref={setArea} role="group" aria-label={w.board.label} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: GAP }}>
             {across ? (
               columns.map((column) => <InBoard key={column.id} page={page} column={column} thin={thin(column)} style={thin(column) ? { width: THIN * Math.min(scale, 1.4) } : { flex: 1, minWidth: 0 }} />)
             ) : (
@@ -151,7 +151,7 @@ function InColumn({ page, column }: { page: Work; column: Column }) {
   const left = column.items.length - LONG;
   return (
     <View style={{ gap: done ? 0 : 12 }}>
-      {done ? <AcceptBox page={page} low={!phone} /> : null}
+      {done ? <AcceptBox page={page} column={!phone} /> : null}
       {done && flow && column.items.length ? (
         <Words as="note" tone="mute" style={{ paddingTop: page.waiting.length ? 14 : 0, paddingBottom: 4 }}>
           {w.board.doneLately}

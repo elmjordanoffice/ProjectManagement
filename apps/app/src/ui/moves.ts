@@ -1,17 +1,8 @@
 /**
  * The arithmetic of the moves the redesign names (docs/design-system.md section 7), apart from any
- * animation library so it can be tested: a ring filling from its last value and a marker sliding
- * along its track. A card opening into its page comes with the native app (docs/redesign.md
- * section 6). The functions marked as worklets also run on the UI thread, inside animated styles.
+ * animation library so it can be tested: a ring filling from its last value. A card opening into its page
+ * comes with the native app (docs/redesign.md section 6).
  */
-
-/** A rectangle in window coordinates, as measureInWindow gives it. */
-export interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 /** A share kept between none and all, so a ring never draws past its ends. */
 export function share(value: number): number {
@@ -25,25 +16,4 @@ export function share(value: number): number {
  */
 export function ringStart(current: number, lastSeen?: number | null): number {
   return share(lastSeen ?? current);
-}
-
-/** A marker's place along its track: how far its target sits from the track's start edge, and how long it is. */
-export interface Span {
-  offset: number;
-  length: number;
-}
-
-/**
- * The span of a laid-out child along its track. onLayout measures from the left edge in either
- * direction, so across a right-to-left track the offset is taken from the right edge, its start.
- */
-export function spanFromStart(child: Rect, trackLength: number, axis: 'x' | 'y', rtl: boolean): Span {
-  if (axis === 'y') return { offset: child.y, length: child.height };
-  return { offset: rtl ? trackLength - child.x - child.width : child.x, length: child.width };
-}
-
-/** How far to translate a marker that sits at its track's start edge so that it reaches `offset`. */
-export function shiftAlong(offset: number, axis: 'x' | 'y', rtl: boolean): number {
-  'worklet';
-  return axis === 'x' && rtl ? -offset : offset;
 }

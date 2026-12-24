@@ -14,7 +14,7 @@ import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSIONS, addUsage, type AiSetup, type ReportWords, type Usage } from '@almodeer/ai';
 import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
-import { recordAction, type Sent } from '../living/actions';
+import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { apart } from '../living/apart';
 import { loadDue } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
@@ -31,20 +31,31 @@ export const holdsSummary = (content: Pick<ReportContent, 'blocks'>) => content.
 
 /**
  * Queues Deputy's words for a draft as the manager asking, unless the report holds no summary for
- * them or a run is already queued or running for it.
+ * them or a run is already queued or running for it, whichever manager asked: then this one waits for that.
  */
 export async function queueDraftWords(tx: Tx, reportId: string): Promise<boolean> {
   const report = await readReport(tx, reportId);
   if (!report || !holdsSummary(report.content)) return false;
-  const busy = (await tx.execute(sql`select 1 from job where kind = 'draft_report' and subject_id = ${reportId} and status in ('queued', 'running')`)).rows.length > 0;
-  if (busy) return false;
-  await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), '{}'::jsonb)`);
-  return true;
+  if (await draftingNow(tx, reportId)) return false;
+  // Two who ask at the same moment both come this far: the second finds the first's run in its place.
+  const queued = await tx.execute(
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), '{}'::jsonb)
+        on conflict (subject_id) where kind = 'draft_report' and status in ('queued', 'running') do nothing returning id`,
+  );
+  return queued.rows.length > 0;
 }
 
-/** Whether Deputy's words are being drafted for a report now. */
-export async function draftingNow(tx: Tx, reportId: string): Promise<boolean> {
-  return (await tx.execute(sql`select 1 from job where kind = 'draft_report' and subject_id = ${reportId} and status in ('queued', 'running')`)).rows.length > 0;
+/** Whether Deputy's words are being drafted for a report now, whichever manager asked. */
+export const draftingNow = (tx: Tx, reportId: string): Promise<boolean> => deputyAtWork(tx, 'draft_report', reportId);
+
+/** Whether Deputy's last try at a report's words failed, after its last success. */
+export async function draftFailed(tx: Tx, reportId: string): Promise<boolean> {
+  const last = (
+    await tx.execute<{ status: string }>(
+      sql`select status from assistant_action where task = 'draft_report' and subject_type = 'outgoing' and subject_id = ${reportId} order by created_at desc limit 1`,
+    )
+  ).rows[0];
+  return last?.status === 'failed';
 }
 
 // ---------------------------------------------------------------------------------------------

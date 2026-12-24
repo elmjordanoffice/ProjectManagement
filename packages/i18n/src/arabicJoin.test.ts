@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { detachWaw, quoteMarksInside, wholeName } from './arabicJoin';
 import { FSI, PDI } from './format';
 
-describe('«و» before Latin letters and digits', () => {
-  it('stands apart before a digit or a Latin word, and joins an Arabic word or a quoted name', () => {
-    expect(detachWaw('في اليوم نفسه؛ و24 التزامًا تقع بعد مواعيد استحقاقها.')).toBe('في اليوم نفسه؛ و 24 التزامًا تقع بعد مواعيد استحقاقها.');
+describe('«و» before Latin letters and figures', () => {
+  it('stands apart before a Latin word, and joins an Arabic word, a figure or a quoted name', () => {
+    expect(detachWaw('في اليوم نفسه؛ و24 التزامًا تقع بعد مواعيد استحقاقها.')).toBe('في اليوم نفسه؛ و24 التزامًا تقع بعد مواعيد استحقاقها.');
     expect(detachWaw(`البند 4.3 و${FSI}Annex B${PDI}`)).toBe(`البند 4.3 و ${FSI}Annex B${PDI}`);
     expect(detachWaw('بالوتيرة حتى الآن؛ ولا التزام')).toBe('بالوتيرة حتى الآن؛ ولا التزام');
     expect(detachWaw(`«${FSI}A${PDI}» و«${FSI}B${PDI}»`)).toBe(`«${FSI}A${PDI}» و«${FSI}B${PDI}»`);

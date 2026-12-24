@@ -52,6 +52,8 @@ import { plansAr } from './plansAr';
 import { readingAr } from './readingAr';
 import { shellAr } from './shellAr';
 import { troubleAr } from './troubleAr';
+import { waitingAr } from './waitingAr';
+import { keysAr } from './keysAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -149,27 +151,6 @@ export const ar: Messages = {
       many: 'لديك {count} دعوة بانتظارك',
       other: 'لديك {count} دعوة بانتظارك',
     },
-  },
-  todayScreen: {
-    peopleWaiting: {
-      zero: 'لا أحد ينتظرك',
-      one: 'ينتظرك شخص واحد',
-      two: 'ينتظرك شخصان',
-      few: 'ينتظرك {count} أشخاص',
-      many: 'ينتظرك {count} شخصًا',
-      other: 'ينتظرك {count} شخص',
-    },
-    peopleBoth: '{waiting}، و{talk}',
-    peopleTalk: {
-      zero: 'لا أحد للحديث معه',
-      one: 'واحد للحديث معه',
-      two: 'اثنان للحديث معهما',
-      few: '{count} للحديث معهم',
-      many: '{count} للحديث معهم',
-      other: '{count} للحديث معهم',
-    },
-    showMore: 'عرض المزيد',
-    showLess: 'عرض أقل',
   },
   spaceHomes: {
     planGuest: {
@@ -343,7 +324,6 @@ export const ar: Messages = {
     pendingLevel: '{level}، انقر لحفظ {percent}',
     setThenTap: 'حدّد مقدار المنجز، ثم انقر على مدى ثقتك.',
     setPercent: 'تغييره إلى {percent}',
-    still: { sure: 'ما زال مؤكدًا', likely: 'ما زال مرجّحًا', at_risk: 'ما زال في خطر', will_miss: 'ما زال سيتأخر' },
     saveAs: 'حفظ: {level}',
     notSaved: 'لم يُحفظ: المنجز {percent} في «{name}».',
     notSavedHow: 'لم يُحفظ: المنجز {percent} في «{name}». انقر على مدى ثقتك لحفظه.',
@@ -388,22 +368,6 @@ export const ar: Messages = {
     laterHeld: 'تنتظر عملًا سابقًا، فلا يُطلب منك شيء بشأنها بعد.',
   },
   today: {
-    facts: {
-      zero: 'لا معلومات للمراجعة',
-      one: 'معلومة واحدة للمراجعة',
-      two: 'معلومتان للمراجعة',
-      few: '{count} معلومات للمراجعة',
-      many: '{count} معلومة للمراجعة',
-      other: '{count} معلومة للمراجعة',
-    },
-    people: {
-      zero: 'لا أحد للحديث معه',
-      one: 'شخص واحد للحديث معه',
-      two: 'شخصان للحديث معهما',
-      few: '{count} أشخاص للحديث معهم',
-      many: '{count} شخصًا للحديث معهم',
-      other: '{count} شخص للحديث معهم',
-    },
     comingUpTitle: 'المواعيد القادمة',
     comingUpNone: 'لا موعد قادمًا في العقد.',
     comingUpSeeAll: 'عرض كل مواعيد العقد',
@@ -891,17 +855,12 @@ export const ar: Messages = {
     columns: { name: 'المهمة', people: 'المسؤول', start: 'البداية', due: 'الاستحقاق', status: 'الحالة', done: 'نسبة الإنجاز', choose: 'اختيار', tick: 'منجزة' },
     taskName: 'اسم المهمة',
     add: 'إضافة',
-    capacity: { zero: 'لا أيام · المتاح {capacity}', one: 'يوم واحد · المتاح {capacity}', two: 'يومان · المتاح {capacity}', few: '{count} أيام · المتاح {capacity}', many: '{count} يومًا · المتاح {capacity}', other: '{count} يوم · المتاح {capacity}' },
-    overCapacity: { zero: 'لا أيام · المتاح {capacity}', one: 'يوم واحد · المتاح {capacity}', two: 'يومان · المتاح {capacity}', few: '{count} أيام · المتاح {capacity}', many: '{count} يومًا · المتاح {capacity}', other: '{count} يوم · المتاح {capacity}' },
-    noWorkingDays: { zero: 'لا أيام في أسبوع بلا أيام عمل', one: 'يوم واحد في أسبوع بلا أيام عمل', two: 'يومان في أسبوع بلا أيام عمل', few: '{count} أيام في أسبوع بلا أيام عمل', many: '{count} يومًا في أسبوع بلا أيام عمل', other: '{count} يوم في أسبوع بلا أيام عمل' },
     weekOf: 'أسبوع {date}',
     over: 'فوق الطاقة',
     full: 'ممتلئ',
     room: 'فيه متّسع',
     peak: 'أكثر الأيام انشغالًا {percent}',
     earlyWarning: 'إنذار مبكر',
-    warningLine: 'لدى {name} في أسبوع {date} عملٌ يعادل {days}، والمتاح {capacity} فقط.',
-    warningMine: 'لديك في أسبوع {date} عملٌ يعادل {days}، والمتاح {capacity} فقط.',
     warningWaits: {
       zero: 'ولا شيء منه بانتظار عمل سابق.',
       one: 'ومنه يوم واحد بانتظار عمل سابق.',
@@ -1460,7 +1419,6 @@ export const ar: Messages = {
     methodChoices: { percentage: '{percent} من إجمالي الأتعاب: {amount}', amount: 'المبلغ الذي يذكره شرط الدفع: {amount}' },
     documentLanguage: 'اعرضه بـ',
     nothingSent: 'لا يرسل «المدير» شيئًا. ترسله أنت من بريدك، ثم تعلّمه هنا مُرسَلًا.',
-    copyFailed: 'لم يُنسخ. حاول مرة أخرى.',
     markSentTitle: 'تعليم «{title}» مُرسَلًا',
     markSentBody: 'سجّل اليوم الذي أرسلته فيه من بريدك.',
     sentField: 'أُرسل في',
@@ -2507,60 +2465,9 @@ export const ar: Messages = {
     today: 'اليوم',
     late: 'فات موعده',
     withWord: '{text} · {word}',
-    todayRing: {
-      value: '{handled} من {total}',
-      name: 'أُنجز اليوم {handled} من {total}',
-    },
-    stack: {
-      more: { zero: 'لا مزيد', one: 'عرض بطاقة أخرى', two: 'عرض بطاقتين أخريين', few: 'عرض {count} بطاقات أخرى', many: 'عرض {count} بطاقة أخرى', other: 'عرض {count} بطاقة أخرى' },
-      fewer: 'عرض عدد أقل',
-    },
-    people: {
-      name: '{name}: {load}',
-      noLoad: 'لا عمل هذا الأسبوع',
-      load: 'هذا الأسبوع {load}',
-      loadBoth: 'هذا الأسبوع {load}، والأسبوع المقبل {next}',
-      noWork: 'لا عمل',
-      full: 'ممتلئ هذا الأسبوع',
-      over: 'فوق الطاقة هذا الأسبوع',
-      fullThenOver: 'ممتلئ هذا الأسبوع، وفوق الطاقة الأسبوع المقبل',
-      overBoth: 'فوق الطاقة هذا الأسبوع والمقبل',
-      overNext: 'فوق الطاقة الأسبوع المقبل',
-    },
-    timeBlocks: {
-      allDay: 'طوال اليوم',
-      nothing: 'لا شيء في هذا اليوم',
-      block: '{time}، {title}',
-      span: '{start}–{end}',
-    },
-    chain: {
-      item: '«{name}»، {owner}، {date}',
-      itemNoDate: '«{name}»، {owner}',
-      itemLate: '«{name}»، {owner}، {date}: فات موعده',
-      itemWaiting: '«{name}»، {owner}، {date}: ينتظر',
-    },
     riskMap: {
-      likelihood: 'الاحتمال',
-      impact: 'الأثر',
-      bands: { low: 'منخفض', medium: 'متوسط', high: 'مرتفع' },
       incomplete: 'غير مكتمل',
       overdue: 'فات موعده',
-      cell: {
-        zero: 'الاحتمال {likelihood}، الأثر {impact}: لا مخاطر',
-        one: 'الاحتمال {likelihood}، الأثر {impact}: خطر واحد',
-        two: 'الاحتمال {likelihood}، الأثر {impact}: خطران',
-        few: 'الاحتمال {likelihood}، الأثر {impact}: {count} مخاطر',
-        many: 'الاحتمال {likelihood}، الأثر {impact}: {count} خطرًا',
-        other: 'الاحتمال {likelihood}، الأثر {impact}: {count} خطر',
-      },
-      summary: { zero: 'لا مخاطر على الخريطة.', one: 'خطر واحد على الخريطة.', two: 'خطران على الخريطة.', few: '{count} مخاطر على الخريطة.', many: '{count} خطرًا على الخريطة.', other: '{count} خطر على الخريطة.' },
-      numbered: '{number}. {title}',
-      others: '+{count}',
-      empty: 'لا مخاطر في السجل بعد.',
-    },
-    thumbnails: {
-      tile: '«{title}»، {kind}، {state}',
-      tileNoState: '«{title}»، {kind}',
     },
   },
   money: moneyAr,
@@ -2615,4 +2522,6 @@ export const ar: Messages = {
   contractPage: contractPageAr,
   openQuestion: questionAr,
   feel: feelAr,
+  waiting: waitingAr,
+  keys: keysAr,
 };

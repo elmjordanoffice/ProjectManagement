@@ -77,7 +77,7 @@ export function KeptMenu({ page }: { page: WhatIf }) {
           {w.name1(chosen.name)}
         </Drop>
       )}
-      groups={listed(options).map(({ of }) => of.map((option) => ({ words: option.name, note: underOf(page, option), on: option.key === chosen.key, onPress: () => see(option) })))}
+      groups={listed(options).map(({ of }) => of.map((option) => ({ words: option.name, record: true, note: underOf(page, option), on: option.key === chosen.key, onPress: () => see(option) })))}
     />
   );
 }

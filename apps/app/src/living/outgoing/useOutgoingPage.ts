@@ -1,12 +1,11 @@
 /** One paper that goes out: what the server says of it for this person, and what may be done with it now. */
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import type { Locale } from '@almodeer/i18n';
 import { useRefusal } from '../../contract/RulePanel';
 import { useArchiveItems } from '../../archive/data';
 import { useLook } from '../../kit';
-import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
@@ -43,6 +42,9 @@ type Client = ReturnType<typeof useTRPCClient>;
 type Edit = Parameters<Client['outgoing']['edit']['mutate']>[0]['patch'];
 export type Shared = Parameters<Client['outgoing']['markSent']['mutate']>[0]['share'][number];
 
+/** The contract doesn't give such a request any more. The message is the name of why. */
+class NotGiven extends Error {}
+
 /** What can be done with the paper. Each step is read back from the server before it is done. */
 export function useSteps(page: ManagerPage) {
   const { m } = useLook();
@@ -54,11 +56,9 @@ export function useSteps(page: ManagerPage) {
   const at = { id: page.id, version: page.version };
   // Documents shows the same paper with its state, and its first page.
   const refresh = () => Promise.all([living(), qc.invalidateQueries(trpc.shelf.pathFilter()), qc.invalidateQueries(trpc.archive.pathFilter())]);
-  const [problem, setProblem] = useState<string | null>(null);
   const composed = async (r: { ok: true } | { ok: false; problem: keyof typeof m.payment.problems }) => {
-    setProblem(r.ok ? null : m.payment.problems[r.problem]);
-    if (r.ok) await refresh();
-    return r.ok;
+    if (!r.ok) throw new NotGiven(r.problem);
+    await refresh();
   };
   return {
     approve: useMutation({ mutationFn: () => client.outgoing.approve.mutate(at), onSuccess: refresh, meta: { saysWhy: true } }),
@@ -69,17 +69,10 @@ export function useSteps(page: ManagerPage) {
     markSent: useMutation({ mutationFn: (of: { sentOn: string; share: Shared[] }) => client.outgoing.markSent.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }),
     invoice: useMutation({ mutationFn: (on: string) => client.outgoing.invoiceReceived.mutate({ ...at, on }), onSuccess: refresh, meta: { saysWhy: true } }),
     paid: useMutation({ mutationFn: (on: string) => client.outgoing.outcome.mutate({ ...at, outcome: 'paid', on }), onSuccess: refresh, meta: { saysWhy: true } }),
-    copy: useMutation({
-      mutationFn: async (language: Locale) => {
-        await Clipboard.setStringAsync((await client.outgoing.text.mutate({ id: page.id, language })).text);
-      },
-      meta: { saysWhy: true },
-    }),
+    /** Its words, to copy. */
+    text: useMutation({ mutationFn: async (language: Locale) => (await client.outgoing.text.mutate({ id: page.id, language })).text, meta: { saysWhy: true } }),
     link: (of: { format: 'docx' | 'pdf'; language: Locale }) => client.outgoing.exportLink.mutate({ id: page.id, ...of }),
-    /** Why the contract doesn't give a request any more. */
-    problem,
-    why: (error: unknown) => refusal(error),
-    copyWhy: (error: unknown) => (errorCode(error) ? refusal(error) : m.outgoing.copyFailed),
+    why: (error: unknown) => (error instanceof NotGiven ? m.payment.problems[error.message as keyof typeof m.payment.problems] : refusal(error)),
   };
 }
 export type Steps = ReturnType<typeof useSteps>;

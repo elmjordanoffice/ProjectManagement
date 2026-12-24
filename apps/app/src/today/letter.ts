@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Linking } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { clientLetter, type LetterQuestion, type Locale } from '@almodeer/i18n';
 import type { QuestionFor } from '@almodeer/domain';
 import type { MessageStep, Person } from '../kit';
-import { local } from '../lib/local';
+import { kept } from '../lib/kept';
+import type { KeptKey } from '../lib/local';
+import { useKeptKey } from '../lib/useKept';
 import { faceOf } from './faces';
 
-interface Kept {
+interface Written {
   subject: string;
   body: string;
   /** What it asks or answers, so that a letter about other questions is never taken for this one. */
@@ -40,15 +41,14 @@ export interface Letter {
   change: (words: { subject: string; body: string }) => void;
   mail: () => void;
   sent: () => void;
-  copy: () => void;
   /** Back to where it was before: a letter marked as sent is a draft again, and a draft is gone. */
   back: () => void;
 }
 
-const read = (key: string): Kept | null => {
-  const words = local.get(key);
+const read = (key: KeptKey): Written | null => {
+  const words = kept.get(key);
   try {
-    return words ? (JSON.parse(words) as Kept) : null;
+    return words ? (JSON.parse(words) as Written) : null;
   } catch {
     return null;
   }
@@ -56,19 +56,20 @@ const read = (key: string): Kept | null => {
 
 /**
  * A letter that code fills and the person changes as they like, sent from their own email: the draft and its day are kept on
- * this device alone. `about` is what it asks: one that asked something else, or was sent on an earlier day, is over.
+ * this device alone, for them alone. `about` is what it asks: one that asked something else, or was sent on an earlier day, is over.
  */
-export function useKeptLetter({ at, about, today, to, email = '', language, fresh }: { /** Where this device keeps it. */ at: string; about: string; today: string; to: Person; email?: string; language: Locale; fresh: () => { subject: string; body: string } }): Letter {
+export function useKeptLetter({ projectId, is, about, today, to, email = '', language, fresh }: { projectId: string; /** Which of the project's letters. */ is: string; about: string; today: string; to: Person; email?: string; language: Locale; fresh: () => { subject: string; body: string } }): Letter {
   const [, redraw] = useState(0);
+  const at = useKeptKey(`letter.${is}`, projectId);
   const held = read(at);
-  const kept = held && held.about === about && (held.sentOn === null || held.sentOn === today) ? held : null;
-  const keep = (next: Kept | null) => {
-    local.set(at, next && JSON.stringify(next));
+  const mine = held && held.about === about && (held.sentOn === null || held.sentOn === today) ? held : null;
+  const keep = (next: Written | null) => {
+    kept.set(at, next && JSON.stringify(next));
     redraw((n) => n + 1);
   };
-  const now: Kept = kept ?? { ...fresh(), about, mailed: false, sentOn: null };
+  const now: Written = mine ?? { ...fresh(), about, mailed: false, sentOn: null };
   return {
-    step: kept ? (kept.sentOn ? 'sent' : 'drafted') : 'none',
+    step: mine ? (mine.sentOn ? 'sent' : 'drafted') : 'none',
     to,
     subject: now.subject,
     body: now.body,
@@ -81,8 +82,7 @@ export function useKeptLetter({ at, about, today, to, email = '', language, fres
       void Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(now.subject)}&body=${encodeURIComponent(now.body)}`);
     },
     sent: () => keep({ ...now, sentOn: today }),
-    copy: () => void Clipboard.setStringAsync(`${now.subject}\n\n${now.body}`),
-    back: () => keep(kept?.sentOn ? { ...kept, sentOn: null } : null),
+    back: () => keep(mine?.sentOn ? { ...mine, sentOn: null } : null),
   };
 }
 
@@ -90,7 +90,8 @@ export function useKeptLetter({ at, about, today, to, email = '', language, fres
 export function useClientLetter({ projectId, projectName, today, from, to, language, questions }: LetterFrom): Letter {
   const answers = questions.length > 0 && questions.every((q) => q.answer);
   return useKeptLetter({
-    at: `letter.${projectId}.${answers ? 'answers' : 'questions'}`,
+    projectId,
+    is: answers ? 'answers' : 'questions',
     about: questions.filter((q) => answers || !q.answer).map((q) => q.key).join(' '),
     today,
     to: faceOf(to ? { name: to.person?.name ?? to.partyName, side: to.side } : undefined, ''),

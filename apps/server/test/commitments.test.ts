@@ -4,7 +4,7 @@
  * (daily-fixtures.ts), never shown as its work.
  */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
 import { isAtRisk, placeOf, PLACES, ringKeys } from '@almodeer/domain';
@@ -607,5 +607,162 @@ describe('an answer taken back', () => {
     await api('yousef').commitments.takeBack.mutate({ projectId: P, checkinId });
     expect(await read()).toEqual(before);
     await expect(api('yousef').commitments.takeBack.mutate({ projectId: P, checkinId })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+  });
+});
+
+describe('an answer given without a connection, which comes once the device has one again', () => {
+  const HOUR = 3_600_000;
+  const on = (name: string) => ({ projectId: P, taskId: task(name) });
+  /** What is recorded of a piece for one person, oldest first, with the day each was given. */
+  const recorded = async (name: string, who: string) =>
+    (await owner.query('select confidence, note, checked_on::text as day, expected_on::text as lands from commitment_checkin where task_id = $1 and person_id = $2 order by created_at', [task(name), person(who)])).rows as {
+      confidence: string;
+      note: string | null;
+      day: string;
+      lands: string | null;
+    }[];
+  const refusedAs = (why: string) => (e: unknown) => message(e) === why;
+
+  it('is recorded once, however often the device sends it for want of an answer, also twice at the same moment', async () => {
+    const [piece, yousef] = [on('Hypercare support'), person('Yousef')];
+    const before = (await recorded('Hypercare support', 'Yousef')).length;
+    const answer = { ...piece, personId: yousef, confidence: 'at_risk' as const, note: 'The test server is full.', waited: { by: DEMO.users.yousef.id, ms: HOUR, percent: 0 } };
+    const both = await Promise.all([api('yousef').commitments.checkIn.mutate(answer), api('yousef').commitments.checkIn.mutate(answer)]);
+    const third = await api('yousef').commitments.checkIn.mutate({ ...answer, waited: { ...answer.waited, ms: HOUR + 5000 } });
+    expect(new Set([...both, third].map((said) => said.checkinId)).size).toBe(1);
+    expect(await recorded('Hypercare support', 'Yousef')).toHaveLength(before + 1);
+    // The day it lands is another answer to the same question, and is sent the same way.
+    const lands = { ...piece, personId: yousef, expectedOn: '2027-09-01', waited: { by: DEMO.users.yousef.id, ms: 0, percent: 0, seen: [third.checkinId] } };
+    const first = await api('yousef').commitments.expectLanding.mutate(lands);
+    expect(await api('yousef').commitments.expectLanding.mutate({ ...lands, waited: { ...lands.waited, ms: 2000 } })).toEqual(first);
+    expect((await recorded('Hypercare support', 'Yousef')).slice(before + 1)).toMatchObject([{ confidence: 'will_miss', lands: '2027-09-01' }]);
+  });
+
+  it('never goes over something newer: another answer, work that is done, or a share somebody has changed', async () => {
+    const [piece, yousef] = [on('Hypercare support'), person('Yousef')];
+    const waited = { by: DEMO.users.yousef.id, ms: HOUR, percent: 0 };
+    const before = await recorded('Hypercare support', 'Yousef');
+    // The last answer was recorded a moment ago, and this one is an hour old.
+    await expect(api('yousef').commitments.checkIn.mutate({ ...piece, personId: yousef, confidence: 'sure', waited })).rejects.toSatisfy(refusedAs('answeredSince'));
+    expect(await recorded('Hypercare support', 'Yousef')).toEqual(before);
+
+    const envs = { ...on('Set up development'), personId: person('Tariq') };
+    const { percentComplete, version } = (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === envs.taskId)!;
+    const told = { ...envs, confidence: 'likely' as const, percent: 90, waited: { by: DEMO.users.layla.id, ms: 0, percent: percentComplete } };
+    await expect(api('layla').commitments.checkIn.mutate({ ...told, waited: { ...told.waited, percent: percentComplete + 1 } })).rejects.toSatisfy(refusedAs('answeredSince'));
+    await api('layla').tasks.updateProgress.mutate({ taskId: envs.taskId, version, status: 'done' });
+    await expect(api('layla').commitments.checkIn.mutate({ ...told, percent: null })).rejects.toSatisfy(refusedAs('answeredSince'));
+  });
+
+  it('is its author’s alone: whoever signed in on the device since doesn’t send it as their own', async () => {
+    const envs = { ...on('Set up development'), personId: person('Tariq') };
+    // Hana may write down what Tariq said, and this was written down by Layla.
+    await expect(api('hana').commitments.checkIn.mutate({ ...envs, confidence: 'sure', waited: { by: DEMO.users.layla.id, ms: HOUR, percent: 0 } })).rejects.toSatisfy(refusedAs('otherAccount'));
+  });
+
+  it('is refused with the reason where the day it names has passed by now', async () => {
+    const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    await owner.query('delete from commitment_checkin where task_id = $1', [task('Release for user acceptance testing')]);
+    await expect(api('yousef').commitments.expectLanding.mutate({ ...on('Release for user acceptance testing'), personId: person('Yousef'), expectedOn: '2027-03-09', waited })).rejects.toSatisfy(refusedAs('expectedInPast'));
+  });
+
+  it('is refused in words where it is more than 30 days old, however large the number', async () => {
+    const answer = { ...on('Release for user acceptance testing'), personId: person('Yousef'), confidence: 'sure' as const };
+    const before = await recorded('Release for user acceptance testing', 'Yousef');
+    for (const ms of [30 * 24 * HOUR + 1, Number.MAX_SAFE_INTEGER]) {
+      await expect(api('yousef').commitments.checkIn.mutate({ ...answer, waited: { by: DEMO.users.yousef.id, ms, percent: 0 } })).rejects.toSatisfy(refusedAs('answerTooOld'));
+    }
+    expect(await recorded('Release for user acceptance testing', 'Yousef')).toEqual(before);
+  });
+
+  it('gives way only to what was given after it, whatever order the two came in', async () => {
+    const answer = { ...on('Release for user acceptance testing'), personId: person('Yousef') };
+    await owner.query("update plan_task set created_at = now() - interval '1 day' where id = $1", [answer.taskId]);
+    const waited = (ms: number) => ({ by: DEMO.users.yousef.id, ms, percent: 0 });
+    await owner.query('delete from commitment_checkin where task_id = $1', [answer.taskId]);
+    // Two devices: the first one to have a connection again held the older answer.
+    const old = { ...answer, confidence: 'at_risk' as const, waited: waited(3 * HOUR) };
+    const first = await api('yousef').commitments.checkIn.mutate(old);
+    await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'likely', waited: waited(HOUR) });
+    await expect(api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'sure', waited: waited(2 * HOUR) })).rejects.toSatisfy(refusedAs('answeredSince'));
+    // One whose own word was lost on the way back is known again, also under a newer one.
+    expect((await api('yousef').commitments.checkIn.mutate(old)).checkinId).toBe(first.checkinId);
+    expect((await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.confidence)).toEqual(['at_risk', 'likely']);
+  });
+
+  it('gives way to an answer the person hadn’t seen, however long its own way here took, and to none that they had', async () => {
+    const answer = { ...on('Release for user acceptance testing'), personId: person('Yousef') };
+    await owner.query('delete from commitment_checkin where task_id = $1', [answer.taskId]);
+    // The way takes a moment that no device can count: this one says that it was given just now, and was given before the other.
+    const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    const other = await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'sure' });
+    const late = { ...answer, confidence: 'at_risk' as const, waited };
+    await expect(api('yousef').commitments.checkIn.mutate(late)).rejects.toSatisfy(refusedAs('answeredSince'));
+    const said = async () => (await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.confidence);
+    expect(await said()).toEqual(['sure']);
+    // Whoever had the other before them has changed their mind.
+    await api('yousef').commitments.checkIn.mutate({ ...late, waited: { ...waited, seen: [other.checkinId] } });
+    expect(await said()).toEqual(['sure', 'at_risk']);
+    // One that was recorded a while before is older, seen or not.
+    await owner.query("update commitment_checkin set created_at = created_at - interval '5 minutes', given_at = given_at - interval '5 minutes' where task_id = $1", [answer.taskId]);
+    await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'likely', waited });
+    expect(await said()).toEqual(['sure', 'at_risk', 'likely']);
+  });
+
+  it('is another one where the person says the same again, and not the first one sent twice', async () => {
+    const answer = { ...on('Release for user acceptance testing'), personId: person('Yousef'), confidence: 'at_risk' as const };
+    await owner.query('delete from commitment_checkin where task_id = $1', [answer.taskId]);
+    const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    const first = await api('yousef').commitments.checkIn.mutate({ ...answer, waited });
+    const again = { ...answer, waited: { ...waited, seen: [first.checkinId] } };
+    // Meanwhile something else was said: it can't be passed off as recorded.
+    await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'sure' });
+    await expect(api('yousef').commitments.checkIn.mutate(again)).rejects.toSatisfy(refusedAs('answeredSince'));
+    expect((await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.confidence)).toEqual(['at_risk', 'sure']);
+  });
+
+  describe('on the project’s own calendar', () => {
+    const piece = 'Release for user acceptance testing';
+    const day = (at: number, zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+    let running: ReturnType<typeof createApp>;
+    let zone: string;
+    const giveAgo = (ms: number) =>
+      clientFor(running.app, cookies.yousef).commitments.checkIn.mutate({ ...on(piece), personId: person('Yousef'), confidence: 'sure', waited: { by: DEMO.users.yousef.id, ms, percent: 0 } });
+    const madeAgo = (days: number) => owner.query('update plan_task set created_at = now() - make_interval(days => $2) where id = $1', [task(piece), days]);
+    beforeAll(async () => {
+      running = createApp(loadEnv({ ...baseEnv }), pools, { ai: () => ai });
+      zone = ((await owner.query('select time_zone from project where id = $1', [P])).rows[0] as { time_zone: string }).time_zone;
+    });
+    afterAll(() => running.pdf.stop());
+    beforeEach(() => owner.query('delete from commitment_checkin where task_id = $1', [task(piece)]));
+
+    it('is recorded for the day it was given, and the history says when it came', async () => {
+      await madeAgo(20);
+      const now = Date.now();
+      await giveAgo(50 * HOUR);
+      expect((await recorded(piece, 'Yousef')).map((c) => c.day)).toEqual([day(now - 50 * HOUR, zone)]);
+      const said = (await clientFor(running.app, cookies.yousef).tasks.activity.query({ taskId: task(piece) })).items.filter((i) => i.kind === 'checkin');
+      expect(said).toMatchObject([{ checkedOn: day(now - 50 * HOUR, zone), recordedOn: day(now, zone) }]);
+      // One that is given with a connection says nothing of the kind.
+      await clientFor(running.app, cookies.yousef).commitments.checkIn.mutate({ ...on(piece), personId: person('Yousef'), confidence: 'likely' });
+      expect((await clientFor(running.app, cookies.yousef).tasks.activity.query({ taskId: task(piece) })).items.findLast((i) => i.kind === 'checkin')).toMatchObject({ confidence: 'likely', recordedOn: null });
+    });
+
+    it('is never dated before the task was made', async () => {
+      await madeAgo(3);
+      const now = Date.now();
+      await giveAgo(10 * 24 * HOUR);
+      expect((await recorded(piece, 'Yousef')).map((c) => c.day)).toEqual([day(now - 3 * 24 * HOUR, zone)]);
+    });
+
+    it('is never dated before the answer it follows', async () => {
+      await madeAgo(20);
+      const now = Date.now();
+      // Said six days ago, and dated a day later by the project's calendar as it was then.
+      await giveAgo(6 * 24 * HOUR);
+      await owner.query('update commitment_checkin set checked_on = $2 where task_id = $1', [task(piece), day(now - 4 * 24 * HOUR, zone)]);
+      await giveAgo(5 * 24 * HOUR);
+      expect((await recorded(piece, 'Yousef')).map((c) => c.day)).toEqual([day(now - 4 * 24 * HOUR, zone), day(now - 4 * 24 * HOUR, zone)]);
+    });
   });
 });

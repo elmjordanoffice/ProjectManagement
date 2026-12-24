@@ -15,6 +15,7 @@ import { useInFrame } from '../kit/frame/FrameTop';
 import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
 import { Act, Acts, BackTo, Choices, DayField, Facts, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, useLanding } from '../kit/parts';
+import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { parseDay } from '../lib/dates';
@@ -23,7 +24,7 @@ import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
 import { useSave, useSprintWords, type Save, type Work } from '../sprints/useWork';
 import { ArrowRightIcon, DotsThreeIcon, LightbulbIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
-import { ritualsWhy, useProjectId, type RetroView } from './data';
+import { ritualsWhy, useProjectId, useRemoving, type RetroView } from './data';
 import { useSprintNumber } from './Review';
 import { TypedLine } from './TypedLine';
 
@@ -107,9 +108,18 @@ export function Retrospective({ view, w, name, back, day, onDay, waits = null }:
       {w.records.retrospective}
     </Go>
   ) : null;
+  const failed = save.why && !open ? <NotSaved why={save.why} /> : null;
+  // On a phone the button floats at the foot, so what became of the press stands over it.
+  const below =
+    phone && go ? (
+      <View style={{ rowGap: 10 }}>
+        {failed ? <OnFoot message>{failed}</OnFoot> : null}
+        {go}
+      </View>
+    ) : undefined;
   const facts = retrospective ? [w.fill(w.ritual.on, { date: w.long(on) }), w.fill(w.ritual.by, { name: w.own(retrospective.recordedBy) })] : [waits ?? (starts ? w.fill(w.ritual.will, { date: w.long(on) }) : w.records.notYet)];
   return (
-    <Workbench name={name} back={phone ? undefined : <BackTo {...back} />} end={phone ? undefined : go} foot={phone && go ? go : undefined} flow>
+    <Workbench name={name} back={phone ? undefined : <BackTo {...back} />} end={phone ? undefined : go} foot={below} flow>
       <View style={{ gap: 30, paddingTop: phone ? 4 : 0 }}>
         <View testID="retro-held-on" style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
@@ -122,7 +132,7 @@ export function Retrospective({ view, w, name, back, day, onDay, waits = null }:
               </Act>
             ) : null}
           </View>
-          {save.why && !open ? <NotSaved why={save.why} /> : null}
+          {below ? null : failed}
         </View>
         <LastTries tries={lastTries} />
         {retrospective ? (
@@ -168,14 +178,16 @@ function DayPanel({ from, w, save, onDay, onClose }: { from: string; w: Say; sav
       onClose={onClose}
       title={w.records.day}
       foot={
-        <Go wide waiting={save.busy} notYet={day ? null : m.dates.rule.errors.anchorDate} onPress={() => day && onDay(day)}>
-          {w.records.save}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={day ? null : m.dates.rule.errors.anchorDate} onPress={() => day && onDay(day)}>
+            {w.records.save}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
         <DayField label={m.agile.review.heldOn} value={typed} onChange={setTyped} />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );
@@ -251,6 +263,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
   const projectId = useProjectId();
   const land = useLanding();
   const save = useSave(ritualsWhy);
+  const remove = useRemoving(save);
   const { retro: r } = m.rituals;
   const { retro: words } = m.agile;
   const [writing, setWriting] = useState(false);
@@ -274,7 +287,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
     yours && !became
       ? [
           { words: r.edit, icon: PencilSimpleIcon, onPress: () => setWriting(true) },
-          { words: r.remove, icon: TrashIcon, onPress: () => save.run(() => client.retrospective.removeNote.mutate(at), r.removed) },
+          { words: r.remove, icon: TrashIcon, onPress: () => remove(() => client.retrospective.removeNote.mutate(at), () => client.retrospective.putBackNote.mutate(at)) },
         ]
       : [],
   ].filter((group) => group.length);
@@ -349,14 +362,16 @@ function TaskPanel({ note, view, w, onClose }: { note: Note; view: RetroPage; w:
         </Words>
       }
       foot={
-        <Go wide waiting={save.busy} onPress={() => save.run(() => client.retrospective.toTask.mutate({ projectId, noteId: note.id, sprintId: next.id, ownerId: owner === 'none' ? null : owner }), w.of(r.madeTask, next), onClose)}>
-          {title}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} onPress={() => save.run(() => client.retrospective.toTask.mutate({ projectId, noteId: note.id, sprintId: next.id, ownerId: owner === 'none' ? null : owner }), w.of(r.madeTask, next), onClose)}>
+            {title}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Choices label={r.owner} choices={[{ id: 'none', words: r.noOwner }, ...(view.people ?? []).map((p) => ({ id: p.id, words: w.own(p.name) }))]} chosen={owner} onChoose={setOwner} />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

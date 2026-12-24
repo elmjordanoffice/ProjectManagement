@@ -45,6 +45,7 @@ export interface ChangeActs {
   sent: (input: { on: string; share: readonly SharedWith[] }) => Promise<void>;
   ended: (input: { outcome: Ending; on: string }) => Promise<void>;
   file: (asked: ExportAsked) => Promise<{ url: string }>;
-  copy: () => Promise<void>;
+  /** The words of the change request, to copy. */
+  text: () => Promise<string>;
   read: (language: Locale) => void;
 }

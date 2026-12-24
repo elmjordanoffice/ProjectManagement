@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import type { DueRule } from '@almodeer/domain';
-import { contractPageWords, factsPageWords, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
+import { contractPageWords, factsPageWords, firstName, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
 import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
 import { useTRPC } from '../lib/trpc';
@@ -79,6 +79,26 @@ function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
   return questions.questions.map((q) => askQuestion(locale, dates.today, q, { missing: view.missing, nameOf }));
 }
 
+/** What the page says, and beside it, where the page is wide, what comes first and the way there: neither leaves half of it empty. */
+function Beside({ says, fills, children }: { says: ReactNode; /** Whether there are words to stand beside it, and not a button alone. */ fills: boolean; children: ReactNode }) {
+  const { wide } = usePage();
+  if (!wide || !says || !fills)
+    return (
+      <View>
+        {says}
+        {children}
+      </View>
+    );
+  return (
+    <Cols>
+      <Col of={7}>{says}</Col>
+      <Col of={5}>
+        <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>{children}</View>
+      </Col>
+    </Cols>
+  );
+}
+
 /**
  * Before the facts are checked nothing rests on the contract, so the page says what comes first. From the moment its words
  * are out of the file it speaks with the contract's own dates, and what Deputy has found is there with each of its steps.
@@ -139,13 +159,21 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
     <Brief
       name={name}
       top={
-        <View>
-          {says ? <LargeThing says={says} /> : null}
-          {dated ? (
-            <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-              {nextWords(locale, today, days)}
-            </Words>
-          ) : null}
+        <Beside
+          fills={!!lines}
+          says={
+            says ? (
+              <>
+                <LargeThing says={says} />
+                {dated ? (
+                  <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
+                    {nextWords(locale, today, days)}
+                  </Words>
+                ) : null}
+              </>
+            ) : null
+          }
+        >
           {lines ? (
             <View aria-live="polite" style={{ marginTop: says ? (dated ? 14 : 8) : 0, maxWidth: 640 }}>
               <Words as={says ? 'body' : 'title'} heading={says ? undefined : 1} tone={says && !dated ? 'mute' : 'ink'}>
@@ -173,7 +201,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
             )}
             {reading.error ? <NotSaved error={reading.error} /> : null}
           </View>
-        </View>
+        </Beside>
       }
     >
       {points ? (
@@ -209,7 +237,7 @@ function AskClient({ asked, data }: { asked: readonly AskedQuestion[]; data: Con
   const { button, panel } = useLetter(`contract:${project!.id}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language, ...letter });
   return (
     <>
-      {button({ as: 'go', wide: layout === 'phone', name: person ? interpolate(w.button, { name: isolateName(locale, person.split(' ')[0]!) }) : w.buttonAnyone })}
+      {button({ as: 'go', wide: layout === 'phone', name: person ? interpolate(w.button, { name: isolateName(locale, firstName(person)) }) : w.buttonAnyone })}
       {panel}
     </>
   );

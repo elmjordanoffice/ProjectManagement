@@ -6,6 +6,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
 import { more } from './decision-pages';
+import { onProject } from './new-projects';
 import { DEMO, USERS, confirmDates, darkTile, drawn, expectAccessible, expectPage, heading, leads, presetLook, projectsTile, setUpContract, signInAs, tile, trpc, trpcStatus } from './helpers';
 
 /**
@@ -53,7 +54,7 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
   const page = await ctx.newPage();
   // The accessibility checks leave each person's account in Arabic and dark: the journeys read English, in light.
   await presetLook(page, 'en', 'light');
-  if (opts.project) await page.addInitScript(([org, id]) => localStorage.setItem(`almodeer.project:${org}`, id), [DEMO.org, opts.project] as const);
+  if (opts.project) await onProject(page, opts.project);
   await signInAs(page, USERS[who].email, at);
   return page;
 }

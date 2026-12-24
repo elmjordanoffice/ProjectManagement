@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { interpolate, joinList, scopePageWords, slipDay } from '@almodeer/i18n';
-import { Act, Acts, Answers, Field, Go, Heading, Menu, Panel, useLook, Words } from '../../../kit';
+import { Act, Acts, Answers, Field, Go, Heading, Menu, Panel, useCopy, useLook, Words } from '../../../kit';
 import { DayField } from '../../../kit/parts/DayField';
 import { parseDay } from '../../../lib/dates';
 import { useSaving } from '../../../lib/useSaving';
@@ -25,6 +25,7 @@ export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, te
   const w = words.change;
   const o = m.outgoing;
   const { busy, error, save } = useSaving();
+  const { copy, byHand } = useCopy();
   const { document, today, isPm } = page;
   const wide = layout === 'phone';
   const day = (on: string | null) => (on ? slipDay({ locale, today }, on) : '');
@@ -83,7 +84,7 @@ export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, te
         {main}
         {!readOnly && actions.edit && whole ? <Act onPress={() => onOpen('write')}>{w.changeIt}</Act> : null}
         {actions.export ? <Act onPress={() => onOpen('file')}>{w.file}</Act> : null}
-        {actions.export ? <Act onPress={press(acts.copy, w.copied)}>{o.copy}</Act> : null}
+        {actions.export ? <Act onPress={() => save(async () => void (await copy(acts.text(), w.copied)))}>{o.copy}</Act> : null}
         {signed.fileId ? (
           <Act href={`/plan/documents/${signed.fileId}`}>{m.archive.signedCopy.open}</Act>
         ) : signed.canAttach && !readOnly ? (
@@ -91,6 +92,7 @@ export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, te
         ) : null}
         {less.length ? <Menu label={words.more} button={(way) => <Act {...way}>{words.more}</Act>} groups={[less]} /> : null}
       </Acts>
+      {byHand}
       {error ? <Refused error={error} /> : null}
     </Stands>
   );

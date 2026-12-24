@@ -36,7 +36,7 @@ async function planTasks(request: APIRequestContext): Promise<Task[]> {
 }
 
 /** A task's line in the phone's two lists, by date and by phase: its day, its name and how it stands are one button. */
-const item = (page: Page, name: string) => page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^(\\d+ \\w+ (due |planned |starts )?)?${exactly(name)}( |$)`) });
+const item = (page: Page, name: string) => page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^(\\d+ \\w+ (due |planned |starts )?)?${exactly(name)}(\\.| |$)`) });
 
 test.describe('on a phone', () => {
   test.use({ viewport: PHONE });

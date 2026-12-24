@@ -4,8 +4,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, isolateName, personName, pluralise, reportPaperWords, type Locale, type Messages } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
+import { deputyDoneWords, interpolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
+import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -30,16 +30,21 @@ const signed = (key: string, of: Aside) => `${key}:${of.entries.map((e) => e.id)
 
 /** What must be settled before the report is approved, in the sheet's own order. */
 export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetOf) {
-  // A decision to send something of ours is made for this report as it stands, and written into it when it is approved.
+  // A decision to give something of ours is made for this report as it stands, and written into it when it is approved: a report
+  // that is opened again asks only what was never answered.
   const [settled, setSettled] = useState<readonly string[]>([]);
   const settle = (key: string) => setSettled((was) => [...was, key]);
   const words = page.words[laid.language];
   const stale = page.status === 'draft' && page.deputy && !page.drafting && !!words?.stale && !settled.includes(OPENING);
   const asides = new Map(laid.blocks.flatMap((b) => { const of = asideOf(b); return of ? [[b.key as string, of] as const] : []; }));
+  const isSettled = (key: string) => {
+    const of = asides.get(key);
+    return !!of && (settled.includes(signed(key, of)) || (of.whole ? [key] : of.entries.map((e) => e.id)).every((id) => page.includedOnPurpose.includes(id)));
+  };
   const { owed, rest } = arranged(sheet);
   const order = [...owed, ...rest, ...sheet.nothing].map((p) => p.key);
-  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => { const of = asides.get(key); return of && !settled.includes(signed(key, of)); })];
-  return { waits, stale, asides, isSettled: (key: string) => { const of = asides.get(key); return !!of && settled.includes(signed(key, of)); }, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
+  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => asides.has(key) && !isSettled(key))];
+  return { waits, stale, asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
 }
 export type ToSettle = ReturnType<typeof useToSettle>;
 
@@ -48,6 +53,9 @@ export const partName = (m: Messages, key: string): string => {
   const agile = m.agile.reports.blocks as Record<string, string>;
   return agile[key] ?? (m.reports.blocks as Record<string, string>)[key] ?? key;
 };
+
+/** Why it couldn't be taken out, if this is what was to go. The note of another part doesn't say it as well. */
+const stays = (set: ReportSteps['set'], ...changes: Change[]) => (set.error && !set.variables.adds && changes.some((c) => JSON.stringify(c) === JSON.stringify(set.variables.change)) ? set.error : null);
 
 interface DraftNotesProps {
   page: ManagedReport;
@@ -61,8 +69,11 @@ interface DraftNotesProps {
 }
 
 export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[]) => PartNote | undefined {
-  const { page, laid, settling } = props;
+  const { page, laid, settling, steps } = props;
   const { locale, m } = useLook();
+  const refused = useReportRefusal();
+  const done = deputyDoneWords(locale).report;
+  useEnded(page.drafting, page.draftFailed ? done.failed : done.done);
   if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
   return (keys) => {
     if (keys[0] === OPENING) return { asks: settling.stale, words: <Opening {...props} /> };
@@ -71,11 +82,14 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
     const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
     const gone = keys.some((key) => laid.blocks.find((b) => b.key === key) === undefined) ? page.removed : [];
     const share = held.length > 0 && page.entryChoices.length > 0;
-    if (!asks.length && !lines.length && !gone.length && !share) return undefined;
+    // Left out from the part's own menu. A card says it itself.
+    const failed = stays(steps.set, ...keys.filter((key) => !asks.includes(key)).map((key) => ({ of: 'block' as const, key: key as BlockKey })));
+    if (!asks.length && !lines.length && !gone.length && !share && !failed) return undefined;
     return {
       asks: asks.length > 0,
       words: (
         <View style={{ rowGap: 14 }}>
+          {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
           {asks.map((key) => (
             <OursAlone key={key} id={key} of={settling.asides.get(key)!} {...props} />
           ))}
@@ -110,7 +124,7 @@ function quietLines(locale: Locale, m: Messages, page: ManagedReport, laid: Laid
     ...(settling.isSettled(key) ? [w.included] : []),
     // The column says once, at its head, that nothing in it is in the report.
     ...said.map((line) => line.replace(m.reports.report.draftNotes.notInReport, '').trim()).filter(Boolean),
-    ...figures.filter((f) => f.edited).map((f) => interpolate(w.typed, { value: f.value, name: personName(locale, f.edited!.by ?? ''), counted: f.computedText })),
+    ...figures.filter((f) => f.edited).map((f) => typedFigure(locale, { value: f.value, by: f.edited!.by, counted: f.computedText })),
   ];
 }
 
@@ -130,6 +144,7 @@ function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string;
   const block = laid.blocks.find((b) => b.key === id)!;
   const part = page.parts.added.find((p) => (p === 'burndown' ? 'sprints' : 'releases') === id);
   const change: Change = part && !of.whole ? { of: 'part', key: part } : of.whole ? (part ? { of: 'part', key: part } : { of: 'block', key: id as BlockKey }) : { of: 'entry', ids: of.entries.map((e) => e.id) };
+  const failed = stays(steps.set, change, { of: 'block', key: id as BlockKey });
   const go = () => {
     land('approve');
     settling.send(id);
@@ -150,7 +165,7 @@ function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string;
           {w.out}
         </Act>
       </Acts>
-      {steps.set.error ? <NotSaved error={steps.set.error} why={refused(steps.set.error)} /> : null}
+      {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
     </NoteCard>
   );
 }
@@ -166,10 +181,12 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const none = !has || (!has.summary && has.points.length === 0);
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
   if (page.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
+  const unwritten = page.draftFailed ? <Quiet>{deputyDoneWords(locale).report.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {unwritten}
         <Acts>
           <Second small onPress={again}>
             {w.again}
@@ -192,6 +209,7 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
     <View>
       <Quiet>{none ? w.none : wrote}</Quiet>
       {has && !none && has.dropped > 0 ? <Quiet>{pluralise(locale, w.kept, has.dropped)}</Quiet> : null}
+      {unwritten}
       <Acts>
         <Act small onPress={onWords} landing="words">
           {none ? w.write : w.change}

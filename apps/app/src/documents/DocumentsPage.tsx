@@ -6,13 +6,13 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, firstName, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
 import { useStartReading } from '../contract/useContract';
-import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, useGrows, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
+import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
-import { local } from '../lib/local';
+import { useKept } from '../lib/useKept';
 import { useTyped } from '../lib/typed';
 import { useLetter } from '../matters/letter';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -151,7 +151,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
       ) : null}
 
       {panel}
-      {open?.is === 'signed' && asks.is === 'unsigned' ? <SignedPanel id={asks.file.id} name={asks.code} parties={data.parties} onDone={shut} onClose={shut} /> : null}
+      {open?.is === 'signed' && asks.is === 'unsigned' ? <SignedPanel id={asks.file.id} name={asks.code} onDone={shut} onClose={shut} /> : null}
       {open?.is === 'why' ? <WhyPanel onDone={shut} onClose={shut} /> : null}
       {open?.is === 'export' ? <ExportAll onClose={shut} /> : null}
       {open?.is === 'keep' ? <KeepTaskFile file={open.file} tags={data.tags} onTask={() => (shut(), task.open(open.file.taskId!))} onClose={shut} /> : null}
@@ -274,7 +274,7 @@ function AskForIt({ file, data }: { file: MissingFile; data: Shelved }) {
   const { button, panel } = useLetter(`file:${project!.id}:${file.name}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language: file.language, ...letter });
   return (
     <>
-      {button({ as: 'act', small: layout === 'phone', name: person ? interpolate(ask.file, { name: isolateName(locale, person.split(' ')[0]!) }) : ask.anyone })}
+      {button({ as: 'act', small: layout === 'phone', name: person ? interpolate(ask.file, { name: isolateName(locale, firstName(person)) }) : ask.anyone })}
       {panel}
     </>
   );
@@ -302,20 +302,20 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   const { spot, goTo } = useSpots();
   const find = useRef<ComponentRef<typeof TextInput>>(null);
   // How this person likes to see files is kept on this device. An address that asks for one way isn't.
-  const [as, setAs] = useState<'pages' | 'list'>(() => (list || local.get('documents.as') === 'list' ? 'list' : 'pages'));
+  const [last, keep] = useKept('documents.as', ['pages', 'list'], 'pages');
+  const [as, setAs] = useState(list ? 'list' : last);
   const { at, sent, put } = useAddress();
   const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
   const [words, setWords] = useTyped();
   const [whole, setWhole] = useState(false);
-  const grows = useGrows();
   const looking = words.trim().length > 1;
   const left = narrowed(files, narrow);
   const held = only === null ? left : left.filter((f) => (only === 'outgoing' ? f.item.type === 'outgoing' : order === 'stage' ? f.item.stage === only : f.shelf === only));
   const choose = (to: 'pages' | 'list') => {
     setAs(to);
     put({ only: null });
-    local.set('documents.as', to === 'list' ? to : null);
+    keep(to);
   };
   const all = (id: string) => {
     put({ only: id });
@@ -390,7 +390,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
               {small ? (
                 <SmallShelf of={data} open={open} files={held.filter((f) => !beside.includes(f))} manages={sees} />
               ) : order === 'new' ? (
-                <Newest of={data} open={open} files={held} all={whole} onAll={() => grows(() => setWhole(true))} />
+                <Newest of={data} open={open} files={held} all={whole} onAll={() => setWhole(true)} />
               ) : (
                 <Shelves of={data} open={open} files={held} by={order} onAll={all} />
               )}

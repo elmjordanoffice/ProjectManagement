@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { uuidv7 } from '@almodeer/domain';
 import { TITLES } from '../../../packages/db/test/registers-fixture';
 import { EVERYWHERE_LIMIT, type EverywhereHit } from '../src/routers/search';
 import { askSetup, type AskSetup, type Who } from './ask-setup';
@@ -104,6 +105,26 @@ describe('search across all my projects', () => {
     expect([...shown].sort()).toEqual(['document', 'entry']);
     const [payment] = (await find('hana', 'agreement signed')).filter((h) => h.hit.kind === 'document');
     expect(payment!.hit).toMatchObject({ snippet: 'The agreement was signed.' });
+  });
+
+  it('says the project of the record an address names to whoever may read it, and to nobody else that there is one', async () => {
+    const at = async (who: Who, id: string) => (await s.api(who).projects.whereIs.query({ id })).projectId;
+    const [certificate] = (await find('hana', 'signed acceptance certificate')).filter((h) => h.hit.kind === 'archiveFile' && h.hit.title === 'Acceptance certificate');
+    expect(certificate!.project!.id).toBe(s.qlr.project);
+    for (const who of ['hana', 'omar', 'salma'] as const) expect([who, await at(who, certificate!.hit.id)]).toEqual([who, s.qlr.project]);
+    // Yousef is on that project and may not read the certificate; Layla isn't on it.
+    for (const who of ['yousef', 'layla'] as const) expect([who, await at(who, certificate!.hit.id)]).toEqual([who, null]);
+
+    const [risk] = (await find('layla', 'scope disputes')).filter((h) => h.project?.id === DEMO.project && words(h).includes(TITLES.annexA));
+    expect([await at('layla', risk!.hit.id), await at('yousef', risk!.hit.id), await at('rami', risk!.hit.id)]).toEqual([DEMO.project, null, null]);
+
+    const message = uuidv7();
+    await s.api('layla').conversation.announce.mutate({ projectId: DEMO.project, id: message, words: 'The design review has moved to Sunday.' });
+    expect([await at('layla', message), await at('yousef', message), await at('salma', message), await at('rami', message)]).toEqual([DEMO.project, DEMO.project, null, null]);
+
+    const { tasks } = await s.api('layla').plan.get.query({ projectId: DEMO.project });
+    expect([await at('layla', tasks[0]!.id), await at('salma', tasks[0]!.id)]).toEqual([DEMO.project, null]);
+    expect(await at('layla', uuidv7())).toBeNull();
   });
 
   describe('once Hana archives Qamar lab results app', () => {

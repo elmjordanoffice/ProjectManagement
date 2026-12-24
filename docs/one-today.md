@@ -114,7 +114,7 @@ All my projects is a scope of Today, not a new space or a new top level (decisio
 
 ### 4.2 Landing
 
-- A person offered All my projects lands on Today in the scope they last chose on that device, kept per organisation in `local` (`todayScope:{org}`, beside the `project:{org}` key the session keeps now) and forgotten at sign-out with the rest of the device's copy.
+- A person offered All my projects lands on Today in the scope they last chose on that device, kept for the person per organisation (`lib/choice.ts`, beside the project they chose there) and forgotten at sign-out with the rest of the device's copy. A tab reads both once, as it opens, and keeps to them: what is chosen in another tab is for tabs opened later.
 - The first time on a device, that is All my projects: the person the step is for is the one with several projects, and the scope that shows all of them is where they should start. The choice is then theirs.
 - A sponsor on every project they hold lands on `/sponsor`, as now; leaders with no project role on the portfolio; everyone else on Today, as now (`landingFor` in `apps/app/src/shell/navOrder.ts` and `apps/app/app/(app)/index.tsx` gain the scope).
 

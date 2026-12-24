@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import type { View } from 'react-native';
 import { isWeb } from '../ui/web';
 
@@ -9,9 +9,10 @@ const PULL = 6;
  * A card is picked up and let go over another column. Escape puts it back. A finger scrolls the page instead, and moves
  * a card by its menu, as the keyboard does. It is heard once for the whole board: a card has `data-card`, a column
  * `data-column`. With `onPlace` the cards of a column have an order, and one let go in its own column is told its new
- * place there, which a line shows in the meantime.
+ * place there, which a line shows in the meantime. The board is given as it stands on the page now, not as a ref: it can
+ * come later than the page, and be another one after a phone is turned.
  */
-export function useCardDrag<To extends string>(board: RefObject<ComponentRef<typeof View> | null>, onDrop: (id: string, to: To) => void, onPlace?: { line: string; put: (id: string, at: number) => void }): void {
+export function useCardDrag<To extends string>(board: ComponentRef<typeof View> | null, onDrop: (id: string, to: To) => void, onPlace?: { line: string; put: (id: string, at: number) => void }): void {
   const drop = useRef(onDrop);
   const place = useRef(onPlace);
   useEffect(() => {
@@ -19,7 +20,7 @@ export function useCardDrag<To extends string>(board: RefObject<ComponentRef<typ
     place.current = onPlace;
   });
   useEffect(() => {
-    const area = board.current as unknown as HTMLElement | null;
+    const area = board as unknown as HTMLElement | null;
     if (!isWeb || !area) return;
     let held: { card: HTMLElement; id: string; from: string | undefined; x: number; y: number; copy: HTMLElement | null; over: HTMLElement | null; line: HTMLElement | null; at: number | null } | null = null;
 

@@ -8,7 +8,7 @@ import { deliveredDayText, deliveredText, type DeliveredForWords } from './finis
 import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
-import { isolateName, joinList, names as nameList } from './names';
+import { firstName, isolateName, joinList, names as nameList } from './names';
 import { slipLateness } from './slipWords';
 
 const words = (locale: Locale): typeof scheduleEn => (locale === 'ar' ? scheduleAr : scheduleEn);
@@ -42,7 +42,7 @@ export function scheduleWords(locale: Locale, today: string) {
     late: chain.workLate,
     /** Past the contract's date, or the two it holds, by so many days: a task's in the feminine, a milestone's in the masculine. */
     past: (days: number, or?: number, milestone = false) => (or !== undefined && or !== days ? slipLateness(locale, days, or) : milestone ? slipLateness(locale, days) : chain.workLate(days)),
-    names: (list: readonly string[], short = false) => nameList(locale, short ? list.map((name) => name.trim().split(/\s+/)[0]!) : list),
+    names: (list: readonly string[], short = false) => nameList(locale, short ? list.map(firstName) : list),
     list: (items: readonly string[]) => joinList(locale, items),
     /** What keeps it from starting, the one piece by name or how many: after how late it is, or as the whole of what is said. */
     because: (waits: readonly string[], alone = false) => {

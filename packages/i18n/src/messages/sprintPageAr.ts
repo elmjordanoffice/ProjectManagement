@@ -30,7 +30,10 @@ export const sprintPageAr: typeof sprintPageEn = {
     day: 'تغيير اليوم',
     enter: 'يضيفها مفتاح الإدخال، ثم يمكن كتابة التالية.',
     put: 'إضافة',
+    added: 'تمت الإضافة',
     save: 'حفظ',
+    again: 'إعادة المحاولة',
+    drop: 'تركه',
   },
 
   ritual: {

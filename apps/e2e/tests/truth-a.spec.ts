@@ -77,7 +77,9 @@ for (const locale of ['en', 'ar'] as const) {
     const rests = async (part: Locator, table: Locator, where: string) => {
       const [lines, cells] = [await linesOf(part), await linesOf(table)];
       expect(lines.filter((l) => PLANNED[locale].test(l)), where).toEqual([]);
-      const from = lines.indexOf(cells[0]!);
+      // Its first words can stand on the page before it too, where Arabic has no capital to tell the two apart.
+      const whole = lines.findIndex((_, i) => cells.every((cell, n) => lines[i + n] === cell));
+      const from = whole < 0 ? lines.indexOf(cells[0]!) : whole;
       expect(lines.slice(from, from + cells.length), where).toEqual(cells);
       const said = lines.filter((l, i) => EXPECTED[locale].test(l) && (i < from || i >= from + cells.length));
       // A page says a thing once, so one line beside the table is enough; every line that names the day names its basis.

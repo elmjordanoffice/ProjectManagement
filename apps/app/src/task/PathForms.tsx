@@ -2,9 +2,9 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { RECORDED_EVIDENCE, type RecordedEvidence } from '@almodeer/domain';
+import { RECORDED_EVIDENCE, type RecordedEvidence, type TakenBack } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
-import { Answers, Choices, DayField, Field, Go, NotSaved } from '../kit/parts';
+import { Answers, Choices, DayField, Field, Go, NotSaved, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type Delivery, type ForTask, type PaymentProblem } from '../living/data';
@@ -37,7 +37,8 @@ const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; childre
 /** A form of the path, as the panel shows it: what it is called, its fields, its button. Null while no form is open. */
 export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
   const { m, locale } = useLook();
-  const { w, acceptance, today, go, say } = useTaskPage();
+  const { w, acceptance, today, go, say, hush } = useTaskPage();
+  const tell = useTell();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
@@ -53,6 +54,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   const [evidence, setEvidence] = useState<RecordedEvidence | null>(null);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
+  // What goes: the whole of a first delivery, or what was recorded last. It stays what was asked, whatever comes of the delivery meanwhile.
+  const [back, setBack] = useState<'remove' | TakenBack>('remove');
   const [form, setForm] = useState(at);
   if (form !== at) {
     setForm(at);
@@ -63,6 +66,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     setEvidence(null);
     setNote('');
     setTried(false);
+    setBack(d?.actions.takeBack ?? 'remove');
   }
   const day = enteredDay(on, { today, ...(at === 'record' ? { from: d?.deliveredOn } : at === 'again' ? { from: d?.defectsOn } : at === 'count' ? { after: d?.reviewDue } : null) });
 
@@ -83,7 +87,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
                 : null;
   const save = useMutation({
     mutationFn: async (): Promise<Payment> => {
-      if (at === 'undeliver') return void (await client.acceptance.remove.mutate({ id: d!.id, version: d!.version }));
+      if (at === 'undeliver') return void (await (back === 'remove' ? client.acceptance.remove.mutate({ id: d!.id, version: d!.version }) : client.acceptance.takeBack.mutate({ id: d!.id, version: d!.version, what: back })));
       if (!day.ok) return;
       if (at === 'deliver') return void (await client.acceptance.deliver.mutate({ taskId: data!.task.id, deliveredOn: day.day, reviewRuleId: rule === NONE ? null : rule, payFactId: pay === NONE ? null : pay }));
       if (at === 'again') return void (await client.acceptance.deliverAgain.mutate({ id: d!.id, version: d!.version, deliveredOn: day.day }));
@@ -95,10 +99,13 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     meta: { saysWhy: true },
     onSuccess: async (payment) => {
       await refresh();
+      // What was said of it as it was recorded goes with it.
+      if (at === 'undeliver') hush();
       // An answer on a delivery that no payment rests on drafts no request, and says nothing of one.
       if (payment && !payment.ok) say('delivered', { tone: 'error', words: w.fill(w.path.notComposed, { reason: m.payment.problems[payment.problem] }) });
       else if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
       else if (at === 'deliver' || at === 'again') say('delivered', { tone: 'success', words: m.acceptance.recorded });
+      else tell(at === 'undeliver' ? w.path.back[back].told : m.acceptance.answerSaved);
       go({ at: 'task' });
     },
   });
@@ -115,8 +122,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     setTried(true);
     if (lacking) goTo(lacking.spot);
   };
-  const titles: Record<Form, string> = { deliver: f.deliver, again: f.again, record: w.fill(f.record, { party }), count: f.count, undeliver: w.path.removeTitle };
-  const button = at === 'undeliver' ? w.path.remove : at === 'record' ? f.saveAnswer : at === 'count' ? w.path.count : day.ok ? w.fill(f.saveDay, { date: w.long(day.day) }) : f.save;
+  const titles: Record<Form, string> = { deliver: f.deliver, again: f.again, record: w.fill(f.record, { party }), count: f.count, undeliver: w.path.back[back].title };
+  const button = at === 'undeliver' ? w.path.back[back].words : at === 'record' ? f.saveAnswer : at === 'count' ? w.path.count : day.ok ? w.fill(f.saveDay, { date: w.long(day.day) }) : f.save;
   return {
     title: titles[at],
     foot: (
@@ -129,7 +136,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     ),
     body:
       at === 'undeliver' ? (
-        <Words>{w.path.removeBody}</Words>
+        <Words>{w.path.back[back].body}</Words>
       ) : at === 'deliver' ? (
         <>
           {field(f.day, f.dayWhy)}

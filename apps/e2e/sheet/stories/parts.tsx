@@ -867,7 +867,7 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
           </View>
         </Panel>
       ) : kind === 'message' || kind === 'mailed' ? (
-        <MessagePanel open={open} onClose={close} to={people.salma} subject={letter.subject} body={letter.body} language="en" onChange={setLetter} mailed={mailed} onMail={() => setMailed(true)} onSent={close} onCopy={nothing} />
+        <MessagePanel open={open} onClose={close} to={people.salma} subject={letter.subject} body={letter.body} language="en" onChange={setLetter} mailed={mailed} onMail={() => setMailed(true)} onSent={close} />
       ) : (
         <ListPanel
           open={open}

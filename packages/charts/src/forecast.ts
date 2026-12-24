@@ -13,7 +13,7 @@
  * the project's confidence trend.
  */
 import { monthGridlines, packLabels, trackX, type MonthTick, type PlacedLabel } from './milestones';
-import { labelRoom, round, type Point } from './geometry';
+import { labelRoom, round } from './geometry';
 import { type Dir } from './sizes';
 import { dayNumber, isoOfDay } from './time';
 
@@ -162,36 +162,4 @@ export function layoutFinishForecast({
     bottomRows: rows(bottom),
     ticks: monthGridlines({ from, to, scale: (day) => trackX(axis, isoOfDay(day)), width, dir, minGap: minTickGap, monthWidth, years: true }),
   };
-}
-
-/**
- * The project's confidence trend (docs/design-system.md section 14.4): one point a week, how many
- * commitments' latest check-in is at risk or will miss, on a count axis that starts at 0 with
- * gridlines at whole numbers, the weeks running in the reading direction.
- */
-export interface TrendLayout {
-  width: number;
-  height: number;
-  points: (Point & { count: number })[];
-  /** The line through the points, as an SVG path. */
-  path: string;
-  /** Gridlines at whole numbers from 0, with the y of each. */
-  grid: { value: number; y: number }[];
-}
-
-export function layoutTrend({ counts, width, height, dir = 'ltr', inset = 8 }: { counts: readonly number[]; width: number; height: number; dir?: Dir; inset?: number }): TrendLayout {
-  const top = Math.max(1, ...counts);
-  // Whole-number gridlines, at most five, from 0 up to the largest count.
-  const step = Math.max(1, Math.ceil(top / 4));
-  const max = Math.ceil(top / step) * step;
-  const y = (v: number) => round(inset + (1 - v / max) * (height - inset * 2));
-  const n = counts.length;
-  const xAt = (i: number) => {
-    const at = n <= 1 ? width / 2 : inset + (i / (n - 1)) * (width - inset * 2);
-    return round(dir === 'rtl' ? width - at : at);
-  };
-  const points = counts.map((count, i) => ({ x: xAt(i), y: y(count), count }));
-  const grid: TrendLayout['grid'] = [];
-  for (let v = 0; v <= max; v += step) grid.push({ value: v, y: y(v) });
-  return { width, height, points, path: points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' '), grid };
 }
