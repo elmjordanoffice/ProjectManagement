@@ -865,6 +865,7 @@ When one of the four 1b plans is composed from the registers (section 13), Almod
 | After deciding | What happened since | The same, plus "Raise a risk from this consequence" «تسجيل خطر من هذه النتيجة» under the chosen option, the one consequence that will happen, which drafts a linked risk. Before deciding no option offers it |
 | Looking back | Outcome and note | The same. An outcome of worse, better or mixed drafts a lesson (section 6.7) |
 | Slips | The Phase 2 row opens Decisions | The same row opens the slip decision's page. A slip involves the owner who said it will miss, unless that owner is the sponsor, who reads no slip and is never among its people or those who agreed (section 16); the sponsor's agreement to a new date is asked in a decision of its own |
+| What it rests on | Its task and that task's progress | For whoever decides or reads it, open or decided: the working days its task takes in the plan now and took in the first plan, and the first dated milestone that waits for it, with its date and where it lands. Code reads all of it from the plan (`leadsTo`, `packages/domain/src/decisions.ts`) |
 | From minutes | Decisions in approved minutes join the log | Step 3e |
 
 The seeded decision of `docs/living-plans.md` section 15 stays: "How do we run the client’s design review?", decided by Layla on 24 February 2027, to look back on on 10 March 2027.

@@ -458,6 +458,11 @@ export const headlines = {
       ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
       ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
     ),
+    /** None is past or due soon, and the day to look back on some has come. */
+    back: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} to`, 'look back on'],
+      ({ n }) => [counted(n, ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار']), n === 1 ? 'حان وقت مراجعته' : n === 2 ? 'حان وقت مراجعتهما' : 'حان وقت مراجعتها'],
+    ),
     /** The last decision looked back on turned out as expected or better. */
     better: form<{ better: boolean }>(
       ({ better }) => ['The last decision', better ? 'turned out better' : 'went as expected'],
@@ -487,6 +492,12 @@ export const headlines = {
       ({ by }, on) => ['Your answer', `by ${on(by)}`],
       ({ by }, on) => ['إجابتك مطلوبة', `بحلول ${on(by)}`],
     ),
+    /** The reader decides, and no day was set for it. */
+    needed: fixed(['Your answer', 'is needed'], ['إجابتك', 'مطلوبة']),
+    /** Someone else decides, and no day was set for it. */
+    open: fixed(['Not decided', 'yet'], ['لم يُحسم', 'بعد']),
+    /** Written for the sponsor, who has been told nothing of it. */
+    ready: fixed(['Ready to ask,', 'not asked yet'], ['السؤال جاهز', 'ولم يُرسل بعد']),
     /** Decided in words yesterday, with nothing recorded yet. */
     unrecorded: fixed(['Decided yesterday,', 'not recorded yet'], ['قرار اتُّخذ أمس', 'ولم يُسجَّل بعد']),
     /** Recorded by the one who decided. */
