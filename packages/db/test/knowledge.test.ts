@@ -291,6 +291,11 @@ describe('lessons offered (app.lesson_offers, app.answer_lesson_offer, app.lesso
       await pin(q, '2027-03-10');
       expect(await back(q, QLR.l2)).toBeNull();
       expect(await q('select answer from app.lesson_offers($1) where id = $2', [DEMO.project, QLR.l2])).toEqual([{ answer: null }]);
+      // Who took it back is in the organisation's audit log, since the row that said who answered is gone; what was refused is not.
+      await q("select set_config('app.user_id', $1, true)", [U.maha.id]);
+      expect(await q("select actor_user_id as who, project_id as project, details from audit_event where action = 'lesson_offer.take_back'")).toEqual([
+        { who: U.layla.id, project: DEMO.project, details: { lesson: QLR.l2, answer: 'useful' } },
+      ]);
     });
   });
 

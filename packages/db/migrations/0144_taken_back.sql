@@ -17,6 +17,9 @@ begin
     raise exception 'an answer is taken back on its own day, while nothing stands on it' using errcode = '22023';
   end if;
   delete from public.lesson_offer l where l.id = o.id;
+  -- Its row said who answered and when, so the audit log says that it was taken back.
+  insert into public.audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details)
+  values (app.uuidv7(), o.org_id, o.project_id, app.user_id(), 'lesson_offer.take_back', 'lesson_offer', o.id, jsonb_build_object('lesson', o.lesson_id, 'answer', o.answer));
 end $$;
 revoke all on function app.take_back_lesson_answer(uuid, uuid) from public;
 grant execute on function app.take_back_lesson_answer(uuid, uuid) to almodeer_app;
