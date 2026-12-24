@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { heldProjects, type OrgRole, type ProjectRole } from '@almodeer/domain';
+import type { OrgRole, ProjectRole } from '@almodeer/domain/roles';
+import { heldProjects } from '@almodeer/domain/today';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { allowVibration } from '../kit/vibrate';
 import { signOutOnServer } from '../lib/auth';

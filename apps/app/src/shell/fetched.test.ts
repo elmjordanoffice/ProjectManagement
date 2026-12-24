@@ -101,6 +101,20 @@ describe('the way to a page', () => {
     expect(gone.map(([page]) => page)).toEqual(['/run', '/report', '/run']);
   });
 
+  it('keeps a press that was made before the app had opened its first page', async () => {
+    const { pages, end, gone, press } = site();
+    pages.arrive(null);
+    press('/knowledge');
+    // The person's projects are here, and Today opens; what was pressed still comes.
+    pages.arrive('/today', true);
+    expect(pages.onTheWay()).toBe('/knowledge');
+    end('/knowledge').come();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gone).toEqual([['/knowledge', true]]);
+    pages.arrive('/knowledge');
+    expect(pages.onTheWay()).toBeNull();
+  });
+
   it('is on its way until the page is there, however long a slow phone takes to draw it, and is over soon where it leads to the page that is open', async () => {
     const { pages, end, press } = site();
     void pages.fetch('/run');

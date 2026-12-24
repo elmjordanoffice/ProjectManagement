@@ -303,7 +303,7 @@ function Feedback(page: ReviewPage) {
 }
 
 function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['feedback'][number]; first: boolean }) {
-  const { c, m } = useLook();
+  const { c, m, locale } = useLook();
   const client = useTRPCClient();
   const projectId = useProjectId();
   const save = useSave(ritualsWhy);
@@ -316,7 +316,7 @@ function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['
   const ways = [
     [
       ...(can.toBacklog ? [{ words: words.toBacklog, icon: ArrowRightIcon, directional: true, onPress: () => save.run(() => client.sprintReview.feedbackToBacklog.mutate(at), r.madeItem) }] : []),
-      ...(can.toRequest ? parties.map((party) => ({ words: w.fill(words.requestFrom, { party: w.own(party.name) }), icon: FileTextIcon, onPress: () => save.run(() => client.sprintReview.feedbackToRequest.mutate({ ...at, partyId: party.id }), r.madeRequest) })) : []),
+      ...(can.toRequest ? parties.map((party) => ({ words: w.fill(words.requestFrom, { party: w.own(party.name) }), icon: FileTextIcon, onPress: () => save.run(() => client.sprintReview.feedbackToRequest.mutate({ ...at, partyId: party.id, language: locale }), r.madeRequest) })) : []),
     ],
     can.toBacklog ? [{ words: retro.remove, icon: TrashIcon, onPress: () => save.run(() => client.sprintReview.removeFeedback.mutate(at), retro.removed) }] : [],
   ].filter((group) => group.length);

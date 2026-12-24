@@ -1,7 +1,11 @@
-import { across, dashes, dayNumber, dayScale, diamond, down, spanBar, type Shape } from '@almodeer/charts';
+import { diamond, spanBar } from '@almodeer/charts/draw/marks';
+import { across, dashes, dayScale, down, type Shape } from '@almodeer/charts/draw/shapes';
+import { dayNumber } from '@almodeer/charts/time';
 import { EXAMPLE, exampleSaid, signInWords } from '@almodeer/i18n';
-import { Drawing, Shapes } from '../drawings';
-import { useLook, Words } from '../kit';
+import { Drawing } from '../drawings/Drawing';
+import { Shapes } from '../drawings/Shapes';
+import { useLook } from '../kit/look';
+import { Words } from '../kit/Words';
 
 /** The marks are as much larger than a page's own as the drawing is: it is the only one there. */
 const MARK = { wide: 13, narrow: 11 };
