@@ -6,7 +6,7 @@ import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, isolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../../drawings';
-import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
+import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useFound, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
 import { kept as device } from '../../lib/kept';
 import { useKeptKey } from '../../lib/useKept';
@@ -109,6 +109,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const drafts = useMemo(() => (on.size ? [] : kept(log.drafts, new Set(['closed']), find, says.all)), [log.drafts, on, find, says]);
   const { counts, groups } = useMemo(() => tableOf(show, left, drafts), [show, left, drafts]);
   const rows = useMemo(() => groups.flatMap((g) => g.entries), [groups]);
+  useFound([find.trim(), ...on].join(' ').trim(), rows.length);
   const filled = columns.filter((id) => rows.some((e) => e.state !== 'draft' && says.text[id](e)));
   const empty = rows.some((e) => e.state !== 'draft') ? columns.filter((id) => !filled.includes(id) && hasColumn(id, show === 'all' || show === 'confirm' ? RAID_KINDS : [show])) : [];
   const held = filled.join(',');

@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { changeParts, type ChangeStatus } from '@almodeer/domain';
-import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipLateness, daysPast, weighBy } from '@almodeer/i18n';
+import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipLateness, daysPast, weighBy, weighTold } from '@almodeer/i18n';
 import { Stones } from '../../drawings';
 import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, Row, Rows, useLanding, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
@@ -115,6 +115,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
           onSave={async (day) => {
             await acts.setAssessBy(now, day);
             setOpen(null);
+            tell(weighTold({ locale, today }, day));
           }}
           onClose={() => setOpen(null)}
         />

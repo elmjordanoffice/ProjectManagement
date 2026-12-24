@@ -4,17 +4,18 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { MAX_DESCRIPTION } from '@almodeer/domain';
 import { documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
-import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh } from '../archive/data';
+import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveItems, useArchiveRefresh } from '../archive/data';
 import { Acts, Field, Go, NotSaved, Panel, useLanding, useLook, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { untilHere } from '../ui/untilHere';
 import { dropped } from './AddPanel';
 import { ReaderFields, useKeptFields, WordsField } from './FileFields';
 
 /** What it is a copy of: "CR-2". It is found by the paper's name where nobody says more. */
-export function SignedPanel({ id, name, parties, onDone, onClose }: { id: string; name: string; parties: readonly { id: string; name: string }[]; onDone: () => void; onClose: () => void }) {
+export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: string; onDone: () => void; onClose: () => void }) {
   const { locale, m, layout } = useLook();
   const w = documentsPageWords(locale);
   const tell = useTell();
@@ -24,6 +25,7 @@ export function SignedPanel({ id, name, parties, onDone, onClose }: { id: string
   const [file, setFile] = useState<PickedFile | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const form = useKeptFields('signed_copy');
+  const files = useArchiveItems();
   const take = (picked: PickedFile | null) => {
     if (!picked) return;
     setFile(picked);
@@ -79,7 +81,7 @@ export function SignedPanel({ id, name, parties, onDone, onClose }: { id: string
           </View>
         ) : null}
         <WordsField form={form} needed={false} />
-        <ReaderFields form={form} parties={parties} />
+        {files.data ? <ReaderFields form={form} parties={files.data.parties} /> : untilHere(files, 3)}
       </View>
     </Panel>
   );

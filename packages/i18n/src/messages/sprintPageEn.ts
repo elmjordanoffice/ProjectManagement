@@ -30,6 +30,7 @@ export const sprintPageEn = {
     day: 'Change the day',
     enter: 'Enter adds it, and the next can be typed.',
     put: 'Add',
+    added: 'Added',
     save: 'Save',
     /** A typed line that was refused. */
     again: 'Try again',

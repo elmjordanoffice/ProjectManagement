@@ -49,6 +49,7 @@ export const benefitPageAr: typeof benefitPageEn = {
     why: 'السبب: {why}',
     correct: 'تغيير نصها',
     setAside: 'استبعاد',
+    asideDone: 'استُبعدت',
     confirmed: plural({
       one: 'اعتُمدت منفعة واحدة',
       two: 'اعتُمدت منفعتان',

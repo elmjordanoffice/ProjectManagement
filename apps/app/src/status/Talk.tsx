@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { commentMeta, commentReaders, interpolate, type CommentSubject } from '@almodeer/i18n';
-import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLanding, useLook, Words } from '../kit';
+import { commentMeta, commentReaders, type CommentSubject, interpolate } from '@almodeer/i18n';
+import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDraft } from '../task/drafts';
 import { useComments, useRefreshStatus } from './data';
@@ -23,6 +23,7 @@ export function Talk({ target }: { target: CommentTarget }) {
   const w = m.sponsor.comments;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
+  const tell = useTell();
   const subject = { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId };
   const thread = useComments(subject);
   const [body, setBody] = useDraft(`${target.subjectId} comment`);
@@ -40,6 +41,7 @@ export function Talk({ target }: { target: CommentTarget }) {
     onSuccess: () => {
       setBody('');
       setReplyTo(null);
+      tell(w.added);
       return refresh();
     },
   });
