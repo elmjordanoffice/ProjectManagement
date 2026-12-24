@@ -18,6 +18,7 @@ const atRisk: Waiting = {
   percent: null,
   note: 'The interface specification is late.',
   draftId: null,
+  seen: ['c-likely'],
   done: 60,
   at: Date.parse('2027-03-10T09:00:00Z'),
   refused: null,
@@ -35,12 +36,12 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers());
 
 describe('an answer given without a connection', () => {
-  it('goes to its organisation for the person who gave it, with how long ago that was, and is then done with', async () => {
+  it('goes to its organisation for the person who gave it, with how long ago that was and the answer they had before them, and is then done with', async () => {
     keepWaiting(key, atRisk);
     loadedAgain();
     const [send, tell] = [vi.fn<Send>(async () => undefined), told()];
     expect(await sendWaiting('yousef', send, tell)).toBe(false);
-    expect(send).toHaveBeenCalledExactlyOnceWith(atRisk, { by: 'yousef', ms: 8.5 * 3_600_000, percent: 60 });
+    expect(send).toHaveBeenCalledExactlyOnceWith(atRisk, { by: 'yousef', ms: 8.5 * 3_600_000, percent: 60, seen: ['c-likely'] });
     expect(tell.recorded).toHaveBeenCalledExactlyOnceWith(atRisk);
     expect(allWaiting('yousef')).toEqual([]);
     await sendWaiting('yousef', send, tell);

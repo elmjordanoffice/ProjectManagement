@@ -16,6 +16,8 @@ export const waitedInput = z.object({
   ms: z.number().int().min(0),
   /** The share of the work that was done when it was given. */
   percent: z.number().int().min(0).max(100),
+  /** The last answers on the same piece of work that the person had before them then, as far as the device knew any. */
+  seen: z.array(z.uuid()).max(3).default([]),
 });
 
 interface Answer {
@@ -29,6 +31,8 @@ interface Answer {
   waited: z.infer<typeof waitedInput>;
 }
 
+/** How long it may have been on its way here, which the device can't count: until then an answer it hadn't seen may be the newer one. */
+const ON_ITS_WAY_S = 60;
 /** Longer ago than this, it says nothing of how the work stands. */
 const MOST_MS = 30 * 24 * 60 * 60 * 1000;
 /** The same answer sent again: the way here may have taken a while, once or both times. */
@@ -48,6 +52,8 @@ export async function given(tx: Tx, userId: string, answer: Answer, today: strin
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${taskId}:${personId}`} || ':waited', 0))`);
   // Never before the work was there.
   const at = sql`greatest(now() - make_interval(secs => ${waited.ms / 1000}), t.created_at)`;
+  const seen = sql`(select max(s.created_at) from commitment_checkin s
+                     where s.project_id = ${projectId} and s.task_id = ${taskId} and s.person_id = ${personId} and s.id = any(${sql.param(waited.seen)}::uuid[]))`;
   const since = (
     await tx.execute<Recorded>(
       sql`select * from (
@@ -56,8 +62,8 @@ export async function given(tx: Tx, userId: string, answer: Answer, today: strin
                     and c.confidence = ${answer.confidence}::confidence and c.expected_on is not distinct from ${answer.expectedOn}::date
                     and c.percent_complete is not distinct from ${answer.percent ?? null}::smallint and c.note is not distinct from ${answer.note || null}::text) as same
             from commitment_checkin c join plan_task t on t.id = c.task_id
-            where c.project_id = ${projectId} and c.task_id = ${taskId} and c.person_id = ${personId}) c
-          where c.same or c.said_at > c.at
+            where c.project_id = ${projectId} and c.task_id = ${taskId} and c.person_id = ${personId} and c.created_at > coalesce(${seen}, '-infinity')) c
+          where c.same or c.said_at > c.at - make_interval(secs => ${ON_ITS_WAY_S})
           order by c.same desc, c.said_at desc limit 1`,
     )
   ).rows[0];

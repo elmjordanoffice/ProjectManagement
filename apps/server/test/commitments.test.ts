@@ -632,7 +632,7 @@ describe('an answer given without a connection, which comes once the device has 
     expect(new Set([...both, third].map((said) => said.checkinId)).size).toBe(1);
     expect(await recorded('Hypercare support', 'Yousef')).toHaveLength(before + 1);
     // The day it lands is another answer to the same question, and is sent the same way.
-    const lands = { ...piece, personId: yousef, expectedOn: '2027-09-01', waited: { by: DEMO.users.yousef.id, ms: 0, percent: 0 } };
+    const lands = { ...piece, personId: yousef, expectedOn: '2027-09-01', waited: { by: DEMO.users.yousef.id, ms: 0, percent: 0, seen: [third.checkinId] } };
     const first = await api('yousef').commitments.expectLanding.mutate(lands);
     expect(await api('yousef').commitments.expectLanding.mutate({ ...lands, waited: { ...lands.waited, ms: 2000 } })).toEqual(first);
     expect((await recorded('Hypercare support', 'Yousef')).slice(before + 1)).toMatchObject([{ confidence: 'will_miss', lands: '2027-09-01' }]);
@@ -662,6 +662,7 @@ describe('an answer given without a connection, which comes once the device has 
 
   it('is refused with the reason where the day it names has passed by now', async () => {
     const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    await owner.query('delete from commitment_checkin where task_id = $1', [task('Release for user acceptance testing')]);
     await expect(api('yousef').commitments.expectLanding.mutate({ ...on('Release for user acceptance testing'), personId: person('Yousef'), expectedOn: '2027-03-09', waited })).rejects.toSatisfy(refusedAs('expectedInPast'));
   });
 
@@ -687,6 +688,37 @@ describe('an answer given without a connection, which comes once the device has 
     // One whose own word was lost on the way back is known again, also under a newer one.
     expect((await api('yousef').commitments.checkIn.mutate(old)).checkinId).toBe(first.checkinId);
     expect((await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.confidence)).toEqual(['at_risk', 'likely']);
+  });
+
+  it('gives way to an answer the person hadn’t seen, however long its own way here took, and to none that they had', async () => {
+    const answer = { ...on('Release for user acceptance testing'), personId: person('Yousef') };
+    await owner.query('delete from commitment_checkin where task_id = $1', [answer.taskId]);
+    // The way takes a moment that no device can count: this one says that it was given just now, and was given before the other.
+    const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    const other = await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'sure' });
+    const late = { ...answer, confidence: 'at_risk' as const, waited };
+    await expect(api('yousef').commitments.checkIn.mutate(late)).rejects.toSatisfy(refusedAs('answeredSince'));
+    const said = async () => (await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.confidence);
+    expect(await said()).toEqual(['sure']);
+    // Whoever had the other before them has changed their mind.
+    await api('yousef').commitments.checkIn.mutate({ ...late, waited: { ...waited, seen: [other.checkinId] } });
+    expect(await said()).toEqual(['sure', 'at_risk']);
+    // One that was recorded a while before is older, seen or not.
+    await owner.query("update commitment_checkin set created_at = created_at - interval '5 minutes', given_at = given_at - interval '5 minutes' where task_id = $1", [answer.taskId]);
+    await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'likely', waited });
+    expect(await said()).toEqual(['sure', 'at_risk', 'likely']);
+  });
+
+  it('is another one where the person says the same again, and not the first one sent twice', async () => {
+    const answer = { ...on('Release for user acceptance testing'), personId: person('Yousef'), confidence: 'at_risk' as const };
+    await owner.query('delete from commitment_checkin where task_id = $1', [answer.taskId]);
+    const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    const first = await api('yousef').commitments.checkIn.mutate({ ...answer, waited });
+    const again = { ...answer, waited: { ...waited, seen: [first.checkinId] } };
+    // Meanwhile something else was said: it can't be passed off as recorded.
+    await api('yousef').commitments.checkIn.mutate({ ...answer, confidence: 'sure' });
+    await expect(api('yousef').commitments.checkIn.mutate(again)).rejects.toSatisfy(refusedAs('answeredSince'));
+    expect((await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.confidence)).toEqual(['at_risk', 'sure']);
   });
 
   describe('on the project’s own calendar', () => {

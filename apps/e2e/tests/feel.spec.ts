@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { en, interpolate, isolate } from '@almodeer/i18n';
 import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
@@ -135,7 +136,7 @@ test.describe('an answer given without a connection', () => {
     await page.goto('about:blank');
     await page.context().setOffline(false);
     await page.goto('/today');
-    await expect(page.getByText(`An answer you gave offline couldn’t be recorded: ${HANDBOOK}`)).toBeVisible();
+    await expect(page.getByText(interpolate(en.waiting.refused, { task: isolate(HANDBOOK) }))).toBeVisible();
     await page.getByRole('button', { name: 'See why' }).click();
     const panel = page.getByRole('dialog', { name: HANDBOOK });
     const why = panel.getByRole('alert').filter({ hasText: 'Something newer had been recorded by the time it went.' });
