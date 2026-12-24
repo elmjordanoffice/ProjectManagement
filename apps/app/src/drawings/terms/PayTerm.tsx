@@ -26,7 +26,7 @@ export function PayTerm({ from, due, today, said, words }: PayTermProps) {
         const drawn = payTerm({ from: dayNumber(from), due: dayNumber(due), today: dayNumber(today) }, width);
         const size = (key: string) => sizeOf(key)?.width ?? 0;
         const y = drawn.height + 4;
-        // Today says its name only where it stands clear of both dates.
+        // Today says its name only where it stands clear of both dates. Unsaid it is only measured, and widens nothing.
         const clear = drawn.today - size('today') / 2 > size('from') + 8 && drawn.today + size('today') / 2 < drawn.dueAt - size('due') - 8;
         const right = drawn.dueAt > width - size('due') / 2;
         const label = (key: 'from' | 'due' | 'today', s: number, a: 'start' | 'mid' | 'end', shown = true) => ({
@@ -41,7 +41,7 @@ export function PayTerm({ from, due, today, said, words }: PayTermProps) {
           height: y + line,
           under: <Shapes of={drawn.under} />,
           over: <Shapes of={drawn.over} />,
-          labels: [label('from', 0, 'start'), label('due', right ? width : drawn.dueAt, right ? 'end' : 'mid'), label('today', drawn.today, 'mid', clear)],
+          labels: [label('from', 0, 'start'), label('due', right ? width : drawn.dueAt, right ? 'end' : 'mid'), clear ? label('today', drawn.today, 'mid') : label('today', 0, 'start', false)],
         };
       }}
     />

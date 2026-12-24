@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { View } from 'react-native';
 import { frameWords, interpolate } from '@almodeer/i18n';
 import { Panel, useLook, Words } from '../kit';
+import type { PanelProps } from '../kit/parts/contract';
 import { useSession } from '../state/session';
 import { DeputyStone } from '../ui/DeputyStone';
 import { Logo } from './Logo';
@@ -22,11 +23,11 @@ function useDeputyText(): string[] {
 }
 
 /** What Almodeer is, and what Deputy does and never does: from Settings, and from Deputy's panel. */
-export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AboutPanel({ open, back, onClose }: Pick<PanelProps, 'open' | 'back' | 'onClose'>) {
   const { locale, m, scale } = useLook();
   const deputy = useDeputyText();
   return (
-    <Panel open={open} onClose={onClose} title={m.about.title}>
+    <Panel open={open} back={back} onClose={onClose} title={m.about.title}>
       <View style={{ gap: 12, alignItems: 'flex-start' }}>
         <Logo width={locale === 'ar' ? 128 : 176} />
         <Words>{m.about.body}</Words>
