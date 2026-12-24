@@ -598,7 +598,54 @@ const checks: Check[] = [
         for (let tries = 0; tries < 50 && (await again.count()) > left; tries += 1) await page.waitForTimeout(100);
         if ((await again.count()) !== left) return `${await again.count()} are left after a press on Try again`;
       }
-      return null;
+      await page.getByRole('button', { name: pick(lang, 'Add an item', 'إضافة بند') }).first().click();
+      return (await field.inputValue()) === 'A third, still being typed' ? null : `opened again, the field holds "${await field.inputValue()}"`;
+    },
+  },
+  {
+    name: 'typed lines: a task whose name was refused stands as a line of its own while the next is typed, and what is typed is back once the field is opened again',
+    story: 'typed/taskName',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'A new task in', 'مهمة جديدة في') });
+      await field.fill('Agree the icons');
+      await field.press('Enter');
+      await field.fill('Draw the empty pages');
+      await page.getByRole('button', { name: pick(lang, 'Leave it out', 'تركه') }).waitFor();
+      if (!(await page.getByText('Agree the icons', { exact: true }).isVisible())) return 'the refused name isn’t on the page';
+      if ((await field.inputValue()) !== 'Draw the empty pages') return `the field holds "${await field.inputValue()}"`;
+      await field.press('Escape');
+      if (await field.count()) return 'the field didn’t close';
+      if (!(await page.getByText('Agree the icons', { exact: true }).isVisible())) return 'the refused name is gone once the field is closed';
+      await page.getByRole('button', { name: new RegExp(`${pick(lang, 'Add a task to', 'إضافة مهمة إلى')} .?Design`) }).click();
+      return (await field.inputValue()) === 'Draw the empty pages' ? null : `opened again, the field holds "${await field.inputValue()}"`;
+    },
+  },
+  {
+    name: 'my stand-up: what was typed is back when the panel is opened again, says so, and can be cleared and had back',
+    story: 'typed/standup',
+    width: 1440,
+    run: async (page, lang) => {
+      const open = page.getByRole('main').getByRole('button').first();
+      const panel = page.getByRole('dialog');
+      const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
+      const line = panel.getByRole('textbox').last();
+      const help = panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي يساعد؟') });
+      await open.click();
+      if (await said.count()) return 'it says that something was written before anything was';
+      await panel.getByText(pick(lang, 'Stuck', 'متعثّر'), { exact: true }).click();
+      await help.fill('The branch hours');
+      await line.fill('Drawing the opening hours');
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open.click();
+      await said.waitFor();
+      const both = async () => `${await help.inputValue()} | ${await line.inputValue()}`;
+      if ((await both()) !== 'The branch hours | Drawing the opening hours') return `opened again, it holds "${await both()}"`;
+      await panel.getByRole('button', { name: pick(lang, 'Clear it', 'مسح ما كُتب') }).click();
+      if ((await line.inputValue()) || (await help.count())) return 'cleared, it still holds something';
+      await panel.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).click();
+      return (await both()) === 'The branch hours | Drawing the opening hours' ? null : `had back, it holds "${await both()}"`;
     },
   },
   {
