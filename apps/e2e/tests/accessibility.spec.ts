@@ -1085,10 +1085,13 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.goto('/report');
         await expectPage(page, m.nav.spaces.report);
+        // The page under its name, rather than what stands in its place while it loads.
+        const { how } = sponsorDayWords(locale, '2027-03-10').status;
+        const know = page.getByRole('main').getByRole('button', { name: how, exact: true });
+        await expect(know).toBeVisible();
         await check(page);
         // The chances are told with the rest of how the page knows what it says.
-        const { how } = sponsorDayWords(locale, '2027-03-10').status;
-        await page.getByRole('main').getByRole('button', { name: how, exact: true }).click();
+        await know.click();
         await expect(page.getByRole('dialog', { name: how })).toBeVisible();
         await check(page);
       });
