@@ -15,9 +15,9 @@ export const asShown = (words: string): RegExp => new RegExp(`^${exactly(words.r
 /** A task's line on the timeline: its name, its dates and how it stands are one button. */
 export const line = (page: Page, name: string): Locator => page.getByRole('list', { name: 'Timeline' }).getByRole('button', { name: new RegExp(`^${exactly(name)}\\. `) });
 
-/** The Schedule opens as its table, which holds every figure of the plan, whoever of the demo signs in: the view is kept under the person. */
-export async function asTable(page: Page): Promise<void> {
-  const people = Object.values(SEED.users).map((user) => user.id);
+/** The Schedule opens as its table, which holds every figure of the plan, whoever of the demo signs in, and whoever else is named: the view is kept under the person. */
+export async function asTable(page: Page, ...others: string[]): Promise<void> {
+  const people = [...Object.values(SEED.users).map((user) => user.id), ...others];
   await page.addInitScript((people) => people.forEach((person) => localStorage.setItem(`almodeer.kept.${person}.none.scheduleView`, 'table')), people);
 }
 
