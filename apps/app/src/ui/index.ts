@@ -18,7 +18,6 @@ export * from './PressLink';
 export * from './Canvas';
 export * from './Reveal';
 export * from './motion';
-export * from './Ring';
 export * from './Bento';
 export * from './Tooltip';
 export * from './keys';
