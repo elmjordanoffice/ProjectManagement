@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
 import { ensureAskProject } from './ask-project';
 import { onProject } from './new-projects';
 
@@ -101,7 +101,7 @@ test('H18: nothing found reads plainly over the results of the search Ask ran, a
   const dropped = await ask(page, Q5, 'All my projects');
   await expect(dropped.getByText('Clause 4.3 has the Supplier deliver the lab results app to Qamar’s patients by 30 September 2026.')).toBeVisible();
   await expect(page.getByText(/Kept 1, dropped 1/)).toBeVisible();
-  await expect(dropped.getByText('The go-live was then due by 30 October 2026.')).toHaveCount(0);
+  await expect(dropped.getByText(drawn('The go-live was then due by 30 October 2026.'))).toHaveCount(0);
   await page.context().close();
 });
 

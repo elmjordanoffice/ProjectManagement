@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, DEMO, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
+import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
@@ -90,10 +90,10 @@ test('the kick-off: its page says that the meeting was held, while its papers wa
   const page = await open(browser, 'layla', '/plan/plans');
   await preparePlanSet(page.request);
   await page.reload();
-  await expect(page.getByRole('region', { name: 'For the kick-off' })).toContainText('The kick-off was held on 21 January.');
+  await expect(page.getByRole('region', { name: 'For the kick-off' })).toContainText(drawn('The kick-off was held on 21 January.'));
   await page.goto('/plan/plans/kickoff');
   await expect(page.getByText('Deputy writes the slides and the first email from the approved charter. Nobody has approved it yet.')).toBeVisible();
-  await expect(page.getByText('The kick-off was held on 21 January.')).toBeVisible();
+  await expect(page.getByText(drawn('The kick-off was held on 21 January.'))).toBeVisible();
   await expect(page.getByText(/Approve the charter first/)).toHaveCount(0);
   await page.context().close();
 });
@@ -320,7 +320,7 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
   const page = await open(browser, 'hana', '/knowledge?view=library', { locale: 'ar', project: QLR });
   const terms = page.getByRole('list', { name: 'المصطلحات' });
   await expect(terms.getByText('التشغيل', { exact: true })).toBeVisible();
-  await expect(page.getByText('Go-live', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
   await terms.getByText('التشغيل', { exact: true }).click();
   await expect(heading(page, 'التشغيل')).toBeVisible();
   await page.keyboard.press('Control+k');

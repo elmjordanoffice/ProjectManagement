@@ -32,8 +32,22 @@ describe('what never parts at the end of a line', () => {
     expect(parts('في البند 4.3 والملحق B، البند B.2')).toBe('في|البند 4.3|والملحق B، البند B.2');
   });
 
-  it('holds go-live at its hyphen', () => {
+  it('holds a word at its hyphen, and lets one too long for a phone’s line part where the line needs it to', () => {
     expect(parts('Go-live moves')).toBe('Go-~live|moves');
+    expect(parts('the go-live date and the kick-off')).toBe('the|go-~live|date|and|the|kick-~off');
+    expect(parts('CR-1 (sign-off), day-to-day')).toBe('CR-~1|(sign-~off),|day-~to-~day');
+    expect(parts('high-severity defects, 10-12 days')).toBe('high-~severity|defects,|10-~12 days');
+    expect(parts('موعد Go-live')).toBe('موعد|Go-~live');
+    expect(parts('a multi-organisational team')).toBe('a|multi-organisational|team');
+  });
+
+  it('leaves a hyphen that stands between words, and one that was held already', () => {
+    expect(parts('Riyadh - Jeddah')).toBe('Riyadh|-|Jeddah');
+    expect(keepTogether(keepTogether('go-live, day-to-day'))).toBe('go-\u2060live, day-\u2060to-\u2060day');
+  });
+
+  it('puts nothing into an address or a file’s name, which are copied as they stand', () => {
+    for (const written of ['https://almodeer.example/r/ab-cd', 'salma@qamar-health.example', 'qamar-health.example', 'plan-v2.pdf', '/p/ab-cd']) expect(keepTogether(`See ${written}`)).toBe(`See ${written}`);
   });
 });
 

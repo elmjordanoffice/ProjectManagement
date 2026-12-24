@@ -11,11 +11,15 @@ import type { RegisterKind } from './registers';
 
 const MARKS = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
 
+/** What a page puts into its lines and nobody sees: a name copied from one and looked for is still that name. */
+const UNSEEN = /[\u200E\u200F\u2060\u2066-\u2069]/g;
+
 /** Text reduced to what a search compares. */
 export function fold(text: string): string {
   return text
     .normalize('NFKC')
     .replace(MARKS, '')
+    .replace(UNSEEN, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')

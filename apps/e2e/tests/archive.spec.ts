@@ -60,8 +60,8 @@ test('H1: Hana finds what waits for her first, then every file by kind, by stage
   const page = await open(browser, 'hana', '/plan/documents');
   await expectPage(page, 'Documents');
   await expect(heading(page, 'A signed copy is missing')).toBeVisible();
-  await expect(page.getByText('CR-2 is signed, and only our own copy is kept here.')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link').first()).toHaveAccessibleName(/^CR-2: .*Signed/);
+  await expect(page.getByText(drawn('CR-2 is signed, and only our own copy is kept here.'))).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link').first()).toHaveAccessibleName(/^CR-\u2060?2: .*Signed/);
   await expect(page.getByRole('button', { name: 'Add the signed copy', exact: true })).toBeVisible();
   await expectAccessible(page);
   await expect(files(page)).toHaveCount(17);
@@ -157,7 +157,7 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
   const page = await open(browser, 'hana', '/report/stages/archive');
   await expect(page.getByRole('heading', { level: 1, name: '1 thing still open before archiving' })).toBeVisible();
   await expect(page.getByText('9 of 10 checks are in place')).toBeVisible();
-  await expect(page.getByText('CR-2 is signed, but its signed copy is not in the archive.')).toBeVisible();
+  await expect(page.getByText(drawn('CR-2 is signed, but its signed copy is not in the archive.'))).toBeVisible();
   await expectAccessible(page);
   const changes = await trpc<{ log: { id: string; number: number }[] }>(page.request, 'changes.list', { projectId: QLR }, 'query');
   const cr2 = changes.log.find((r) => r.number === 2)!;
