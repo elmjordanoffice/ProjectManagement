@@ -8,6 +8,7 @@ import { estimateTextWidth } from '@almodeer/charts';
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale, type SayPart } from '@almodeer/i18n';
 import type { StyleWeight } from '@almodeer/tokens';
 import { longestThatFits } from '../kit/cut';
+import { useLettersCame } from '../kit/lettersCame';
 import { useLook, type Look } from '../kit/look';
 import { domProps, isWeb, web } from '../ui/web';
 
@@ -24,11 +25,14 @@ export interface Faces {
 let pen: CanvasRenderingContext2D | null = null;
 const known = new Map<string, number>();
 
-/** A browser says how wide words are in a face; the apps reckon it, a little wide. */
-function measured(text: string, face: Face): number {
+/**
+ * A browser says how wide words are in a face; the apps reckon it, a little wide. `came` is how many times letters have come
+ * in: a face that wasn't here yet was measured as another.
+ */
+function measured(text: string, face: Face, came: number): number {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return estimateTextWidth(text, face.fontSize as number);
   const font = `${face.fontSize as number}px ${face.fontFamily}`;
-  const key = `${font}|${text}`;
+  const key = `${came}|${font}|${text}`;
   const before = known.get(key);
   if (before !== undefined) return before;
   pen ??= document.createElement('canvas').getContext('2d');
@@ -40,7 +44,7 @@ function measured(text: string, face: Face): number {
   return width;
 }
 
-export function facesOf(look: Pick<Look, 'locale' | 'dir' | 'letters'>): Faces {
+export function facesOf(look: Pick<Look, 'locale' | 'dir' | 'letters'>, came = 0): Faces {
   const kept = new Map<string, Face & { lineHeight: number }>();
   const of: Faces['of'] = (style, weight, script) => {
     const key = `${style}${weight}${script}`;
@@ -54,13 +58,14 @@ export function facesOf(look: Pick<Look, 'locale' | 'dir' | 'letters'>): Faces {
     locale: look.locale,
     dir: look.dir,
     of,
-    wide: (text, style, weight) => scriptRuns(look.locale, keepTogether(text)).reduce((sum, run) => sum + measured(run.text, of(style, weight, run.script)), 0),
+    wide: (text, style, weight) => scriptRuns(look.locale, keepTogether(text)).reduce((sum, run) => sum + measured(run.text, of(style, weight, run.script), came), 0),
   };
 }
 
 export function useFaces(): Faces {
   const look = useLook();
-  return useMemo(() => facesOf(look), [look]);
+  const came = useLettersCame();
+  return useMemo(() => facesOf(look, came), [look, came]);
 }
 
 /** Each run of words in its own letters. */

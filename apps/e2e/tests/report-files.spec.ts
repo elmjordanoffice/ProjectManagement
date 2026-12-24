@@ -118,7 +118,7 @@ async function download(page: Page, report: string, format: ReportFormat, langua
   await panel.getByRole('group', { name: 'What kind of file' }).getByRole('button', { name: FORMATS[format] }).click();
   const languages = panel.getByRole('group', { name: 'Language' });
   if ((await languages.count()) > 0) await languages.getByRole('button', { name: LANGUAGES[language] }).click();
-  if (template) await panel.getByRole('radiogroup', { name: 'Layout' }).getByRole('radio', { name: template.label }).click();
+  if (template) await panel.getByRole('radiogroup', { name: 'Layout' }).getByRole('radio', { name: drawn(template.label) }).click();
   const file = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Download', exact: true }).click();
   const downloaded = await file;

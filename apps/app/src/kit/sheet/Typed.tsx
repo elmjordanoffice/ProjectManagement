@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import { type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../../ui/web';
+import { afterPress } from '../afterPress';
 import { useLook } from '../look';
 import { usePlace } from '../parts/landing';
 import { Words } from '../Words';
@@ -64,10 +65,19 @@ export function OnInk({ words, of }: { words: string; of?: string | readonly str
 export function Typed({ label, value, onChange, placeholder, as = 'body', weight = '400', style, most, landing, onEnter, onEmptied, onLeave, ask, marked }: TypedProps) {
   const { c, dir, letters, locale, focusRing, rtl } = useLook();
   const [on, setOn] = useState(false);
+  // Left by a press on something under it, it is as tall as it was until the press has landed there.
+  const [stays, setStays] = useState(false);
+  const open = on || stays;
   const [over, setOver] = useState(false);
   const [at, setAt] = useState({ start: 0, end: 0 });
   const node = usePlace<ComponentRef<typeof View>>(landing);
   const set = [letters(as, { weight, script: locale }), { color: c.ink, textAlign: rtl ? ('right' as const) : ('left' as const), writingDirection: dir }, style];
+  // What the press did may have changed the list by then, or taken this line out of it.
+  const leave = useRef(onLeave);
+  useLayoutEffect(() => {
+    leave.current = onLeave;
+    return () => void (leave.current = undefined);
+  });
   // Only when it is asked for: what is typed after that is the person's.
   const asked = useRef(0);
   useEffect(() => {
@@ -84,7 +94,7 @@ export function Typed({ label, value, onChange, placeholder, as = 'body', weight
       onPointerLeave={() => setOver(false)}
       style={[{ borderRadius: 4 }, on ? { backgroundColor: c.raised, boxShadow: `0 0 0 4px ${c.raised}, 0 0 0 ${4 + focusRing}px ${c.focus}`, zIndex: 3 } : over ? { backgroundColor: c.hover, boxShadow: `0 0 0 4px ${c.hover}` } : null]}
     >
-      {on ? (
+      {open ? (
         // The height of what is typed, letter for letter: a space at its end, a line just begun.
         <Text aria-hidden style={[set, { opacity: 0 }, web({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' })]}>
           {`${value}\u200B`}
@@ -103,7 +113,11 @@ export function Typed({ label, value, onChange, placeholder, as = 'body', weight
         onFocus={() => setOn(true)}
         onBlur={() => {
           setOn(false);
-          onLeave?.();
+          setStays(true);
+          afterPress(() => {
+            setStays(false);
+            leave.current?.();
+          });
         }}
         onSelectionChange={(e) => setAt(e.nativeEvent.selection)}
         onKeyPress={(e) => {
@@ -117,12 +131,12 @@ export function Typed({ label, value, onChange, placeholder, as = 'body', weight
           }
         }}
         submitBehavior={onEnter ? 'submit' : 'newline'}
-        placeholder={on ? placeholder : undefined}
+        placeholder={open ? placeholder : undefined}
         placeholderTextColor={c.mute}
         selectionColor={c.focus}
         aria-label={label}
         {...domProps({ dir, lang: locale })}
-        style={[StyleSheet.absoluteFill, set, { padding: 0, opacity: on ? 1 : 0, textAlignVertical: 'top' }, web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden', borderWidth: 0, backgroundColor: 'transparent', overflowWrap: 'anywhere' })]}
+        style={[StyleSheet.absoluteFill, set, { padding: 0, opacity: open ? 1 : 0, textAlignVertical: 'top' }, web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden', borderWidth: 0, backgroundColor: 'transparent', overflowWrap: 'anywhere' })]}
       />
     </View>
   );

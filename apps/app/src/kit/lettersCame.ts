@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 const faces = typeof document === 'undefined' ? undefined : document.fonts;
 let times = 0;
 const tells = new Set<() => void>();
-// The app waits for its letters, but not for ever: on a slow line it is drawn in the browser's own, and they come later.
+// The app waits for the letters of the person's language, but not for the other's, and on a slow line not for ever.
 faces?.addEventListener('loadingdone', () => {
   times += 1;
   tells.forEach((tell) => tell());

@@ -19,6 +19,7 @@ import { useRefreshReports, type ReportListRow } from './data';
 import { LANGUAGES } from './page/NewReport';
 import { useReportRefusal } from './page/refusals';
 import { everyWords, type Every } from './page/words';
+import { templateStill } from './templateStill';
 
 type Kind = ReportListRow['kind'];
 
@@ -74,7 +75,8 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
   const party = parties.find((p) => p.id === partyId) ?? null;
   const [kind, setKind] = useState<Kind>(existing?.kind ?? reportKindOf(of, party?.kind === 'client'));
   const [language, setLanguage] = useState<(typeof LANGUAGES)[number]>((existing?.language as (typeof LANGUAGES)[number] | null) ?? of.language ?? locale);
-  const [templateId, setTemplateId] = useState<string>(existing?.templateId ?? NONE);
+  const [picked, setPicked] = useState<string | null>(existing?.templateId ?? null);
+  const templateId = templateStill(rules.templates, picked);
   const [every, setEvery] = useState<Every>(existing?.every ?? rhythm ?? { n: 2, unit: 'weeks' });
   const [typed, setTyped] = useState(existing?.firstOn ? slipDay({ locale, today: '' }, existing.firstOn) : '');
   const [before, setBefore] = useState<number>(existing?.remindDays ?? 5);
@@ -83,12 +85,14 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
   const first = enteredDay(typed);
   const lacksClient = kind === 'client_progress' && party?.kind !== 'client';
   const save = useMutation({
-    mutationFn: (firstOn: string) => client.reports.schedule.mutate({ itemId: of.id, kind, audiencePartyId: party?.id ?? null, language, templateId: templateId === NONE ? null : templateId, every, firstOn, remindDays: before }),
+    mutationFn: (firstOn: string) => client.reports.schedule.mutate({ itemId: of.id, kind, audiencePartyId: party?.id ?? null, language, templateId, every, firstOn, remindDays: before }),
     onSuccess: async (_, firstOn) => {
       await refresh();
       tell(interpolate(w.saved, { date: slipDay({ locale, today: rules.today }, firstOn) }));
       onClose();
     },
+    // A template retired while this was open is offered no more once the list is read again.
+    onError: () => refresh(),
     meta: { saysWhy: true },
   });
   const stop = useMutation({
@@ -155,7 +159,7 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
           <Named title={create.language}>
             <Choices across label={create.language} choices={LANGUAGES.map((id) => ({ id, words: create.languages[id] }))} chosen={language} onChoose={setLanguage} />
           </Named>
-          {rules.templates.length ? <PickField label={w.template} groups={[[{ id: NONE, words: w.own }], rules.templates.map((x) => ({ id: x.id, words: x.name, record: true }))]} chosen={templateId} onChoose={setTemplateId} /> : null}
+          {rules.templates.length ? <PickField label={w.template} groups={[[{ id: NONE, words: w.own }], rules.templates.map((x) => ({ id: x.id, words: x.name, record: true }))]} chosen={templateId ?? NONE} onChoose={(id) => setPicked(id === NONE ? null : id)} /> : null}
         </Unfolds>
       </View>
     </Panel>

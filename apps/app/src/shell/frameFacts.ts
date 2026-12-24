@@ -51,7 +51,8 @@ export interface AroundFacts {
   held: number;
   project: { name: string; initials: string } | null;
   goLive: GoLiveProps | null;
-  org: { name: string; projects: number };
+  /** Its projects are null when they couldn't be read: then no number is said. */
+  org: { name: string; projects: number | null };
 }
 
 export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, org }: AroundFacts): Around | null {

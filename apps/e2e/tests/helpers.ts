@@ -107,6 +107,12 @@ export async function expectPage(page: Page, name: string, why?: string) {
   await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: asWritten(name) }).count()) > 0, why).toBe(true);
 }
 
+/** The page of that name is here, and nothing on it is on its way any more. */
+export async function whole(page: Page, name: string) {
+  await expectPage(page, name);
+  await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
+}
+
 /** Words as a page draws them: a word with a hyphen in it stays on one line, by a mark that is read here as it is there. */
 export const drawn = holdHyphens;
 

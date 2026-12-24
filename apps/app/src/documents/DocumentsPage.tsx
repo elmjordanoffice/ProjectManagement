@@ -170,7 +170,7 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
   readout: Parameters<typeof Readout>[0] | null;
   onOpen: (open: Open) => void;
 }) {
-  const { locale, layout, scale, m } = useLook();
+  const { locale, layout, m } = useLook();
   const room = useRoomBeside(pages.length + gaps.length);
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
@@ -256,8 +256,8 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
           {!arrived && one ? <Clause at={{ documentId: one.documentId, passageId: one.passageId, documentTitle: contract?.file.name ?? '', clause: one.clause, quote: one.name }} /> : null}
         </Words>
       ) : null}
-      {/* On a phone in large letters the pages take the whole window, so what can be done stands before them. */}
-      {phone && scale >= 1.5 ? [actions, shown] : [shown, actions]}
+      {/* On a phone the pages take what is left of the window, so what can be done stands before them. */}
+      {phone ? [actions, shown] : [shown, actions]}
       {beside && !(shown && room) ? <Readout {...beside} /> : null}
     </>
   );

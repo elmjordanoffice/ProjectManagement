@@ -153,7 +153,7 @@ export function SlipWords({ piece, of: hand, onList }: { piece: SlipPiece; of: S
       );
     case 'apart': {
       const { name, due } = apart[piece.i]!;
-      const lands = piece.on === null ? null : slipLanded(at, isoOfDay(piece.on), due);
+      const lands = piece.on === null ? null : [...slipLanded(at, isoOfDay(piece.on), due), ...(piece.rests ? [{ words: `${w.comma}${slipBasis(locale, [piece.rests])}` }] : [])];
       const given = interpolate(w.due, { date: slipDue(at, due, true) });
       const room = piece.before === null ? null : slipRoom(locale, piece.before);
       const rest = piece.stands ? [given, ...(room ? [room] : [])] : [[given, ...(room ? [room] : [])].map((words) => words.replaceAll(' ', '\u00A0')).join(' · ')];

@@ -86,21 +86,25 @@ export interface ExportDoc {
   branding?: ExportBranding | null;
 }
 
+const ISOLATED = new RegExp(`${ISOLATE_START}([^${ISOLATE_START}${ISOLATE_END}]*)${ISOLATE_END}`, 'g');
+const ARABIC_LETTER = /[\u0620-\u064a]/;
+
 /**
  * The direction a line of an export runs in: a leading right-to-left or Arabic letter mark decides it,
  * as Arabic amounts carry one ("‏3,600,000.00 SAR") so they sit right in Arabic text; otherwise its
- * first strong character outside an isolated part, falling back to the document's direction.
+ * first strong character outside an isolated part, falling back to the document's direction. In an Arabic
+ * document a sentence that opens with an English name, as Deputy may write one ("Integration complete هو
+ * المَعلَم التالي"), is still a line of Arabic.
  */
 export function directionOf(text: string, base: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
   if (/^[\u200f\u061c]/.test(text)) return 'rtl';
   if (text.startsWith('\u200e')) return 'ltr';
+  if (base === 'rtl' && ARABIC_LETTER.test(text.replace(ISOLATED, ''))) return 'rtl';
   return textDirection(text, base);
 }
 
 /** Tables with more columns than this are printed in a smaller type, across the page. */
 export const WIDE_TABLE = 8;
-
-const ISOLATED = new RegExp(`${ISOLATE_START}([^${ISOLATE_START}${ISOLATE_END}]*)${ISOLATE_END}`, 'g');
 
 /** A text cut where an isolated part starts and ends, the marks left out. */
 export function isolatedParts(text: string): { text: string; isolated: boolean }[] {

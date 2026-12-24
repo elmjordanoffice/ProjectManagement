@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, PAGE_HREF, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, outsideProjects, PAGE_HREF, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -549,5 +549,12 @@ describe('someone with no project yet', () => {
   it('is kept from the pages that only a project fills, and from nothing else', () => {
     for (const path of ['/plan', '/plan/team', '/plan/rehearsal', '/plan/documents/d1', '/run/tasks', '/report/stages/closure', '/today/review', '/sponsor']) expect(needsProject(path), path).toBe(true);
     for (const path of ['/today', '/today/all', '/organisation', '/organisation/projects', '/knowledge', '/knowledge/library/new', '/settings', '/settings/project', '/projects/new']) expect(needsProject(path), path).toBe(false);
+  });
+});
+
+describe('someone whose projects couldn’t be read', () => {
+  it('reads what is the same without them, and is told on every other page', () => {
+    for (const path of ['/organisation', '/organisation/projects', '/organisation/projects/p1', '/knowledge', '/knowledge/library/new', '/settings', '/projects/new']) expect(outsideProjects(path), path).toBe(true);
+    for (const path of ['/', '/today', '/today/all', '/plan', '/run/tasks', '/report/stages', '/sponsor', '/settings/project', '/my-tasks', '/documents/d1']) expect(outsideProjects(path), path).toBe(false);
   });
 });

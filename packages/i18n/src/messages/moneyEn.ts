@@ -349,6 +349,7 @@ export const moneyEn = {
     notWaiting: 'Only a request waiting for the client is decided again.',
     notAChange: 'Only a request treated as a change has a change request.',
     dateInFuture: 'The date can’t be after today.',
+    notFromClient: 'A client’s request names someone on the client’s side, or nobody.',
     beforeReceived: 'The date to assess it by can’t be before it was received.',
     setByRule: 'The contract’s rule sets this date.',
     noReading: 'Deputy reads a request against the contract’s reading. Read the documents first.',

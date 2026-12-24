@@ -170,7 +170,7 @@ export function ItemLine({ item, w, sized = true, chosen = false, onOpen, onEsti
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, maxWidth: '42%' }}>
           {quiet ? <View style={{ flexDirection: 'row', gap: 10 }}>{from}</View> : null}
           {note ? (
-            <Words as="note" tone="mute" record={1} style={{ flexShrink: 1 }}>
+            <Words as="note" tone="mute" record={1} align="end" style={{ flexShrink: 1 }}>
               {note}
             </Words>
           ) : null}

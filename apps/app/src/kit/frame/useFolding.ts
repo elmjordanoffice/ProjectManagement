@@ -3,7 +3,7 @@ import { Easing, ReduceMotion, useSharedValue, withTiming, type SharedValue } fr
 import { movement } from '@almodeer/tokens';
 import { isWeb } from '../../ui/web';
 import { useLook } from '../look';
-import { folding, rests, unfolded } from './folding';
+import { folding, PUT, rests, unfolded } from './folding';
 import type { Follow } from './room';
 
 /** The page has stood still for this long. */
@@ -51,7 +51,7 @@ export function useFolding(on: boolean, height: number, upwards = false): Folds 
     now.current = unfolded(y());
     const moved = () => {
       const was = now.current;
-      const next = folding(was, { y: y(), end: end(), seen: page.clientHeight, height });
+      const next = folding(was, { y: y(), end: end(), seen: page.clientHeight, height, put: page.hasAttribute(PUT) });
       clearTimeout(rest);
       if (next.whole) {
         now.current = { ...next, away: 0 };

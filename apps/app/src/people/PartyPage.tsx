@@ -22,6 +22,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useDocuments, useProject, useReadableContract } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useAbout, Way } from '../team/Crew';
+import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
 import { faceOf, mailTo, sideWords, useTeam, useTeamWords, type TeamMissed, type TeamRead } from '../team/useTeam';
@@ -278,7 +279,7 @@ function People({ party, read, missing, w, tw, onInvite, onInvitation }: Pick<Sh
         <Words tone="mute">{tw.nobody}</Words>
       )}
       {/* Whether they can sign in stands beside each name, and that alone is what didn't come. */}
-      {missing && people.some((one) => !one.hasAccount) ? <NotLoaded error={missing.error} onRetry={missing.retry} /> : null}
+      {missing && people.some((one) => !one.hasAccount) ? <InvitationGone error={missing.error} onRetry={missing.retry} /> : null}
     </View>
   );
 }

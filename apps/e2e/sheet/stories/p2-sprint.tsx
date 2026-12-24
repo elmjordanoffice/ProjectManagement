@@ -1,8 +1,10 @@
 import { sprintPageWords, type SprintPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import FlowScreen from '@/flow/FlowScreen';
+import { AcceptPanel } from '@/sprints/Panels';
 import PastSprintScreen from '@/sprints/PastSprintScreen';
 import SprintScreen from '@/sprints/SprintScreen';
+import { StandupPanel } from '@/sprints/StandupView';
 import inFlow from '../answers/flow.json';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
@@ -84,6 +86,17 @@ const page = (over: Answers = {}, { who = manager, view, item, press }: { who?: 
   );
 };
 const past = (over: Answers = {}): Story => served({ at: '/run/sprint/3', params: { number: '3' }, answers: { ...manager, ...over } }, () => <PastSprintScreen />);
+/** The two forms that open over Today: the reader's own stand-up, and finished work that waits for the product owner. */
+const form = (Form: typeof StandupPanel, over: Answers, press?: readonly Name[]): Story =>
+  served({ at: '/today', params: {}, answers: { ...lina, ...over } }, () =>
+    press ? (
+      <Pressed each={press}>
+        <Form onClose={() => undefined} />
+      </Pressed>
+    ) : (
+      <Form onClose={() => undefined} />
+    ),
+  );
 const flow = (view: string | undefined, over: Answers = {}, press?: readonly Name[]): Story =>
   served({ at: '/run/flow', params: view ? { view } : {}, answers: { ...flowing, 'projects.list': flowing['projects.list'].filter((p) => p.code === 'JSB'), ...over } }, () =>
     press ? (
@@ -131,6 +144,12 @@ const noted: Answers = {
     heldBack: [{ id: 'held', text: 'The branch list changed twice during the sprint.' }] as unknown as Out['sprints']['closeSheet']['heldBack'],
   },
 };
+const waiting = board.columns.flatMap((c) => (c.category === 'done' ? c.items : [])).slice(0, 4).map(({ id, name }) => ({ id, name }));
+const stuckToday: Mine = {
+  ...mine,
+  items: mine.items.map((i, at) => (at ? { ...i, confidence: null, name: LONG } : i)),
+  answer: { id: 'a', todayLine: 'Finishing the branch choice on the map.', stuck: [{ taskId: HOURS.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }], version: 2 },
+};
 const idle = { ...current, sprint: null, burndown: null, items: [], next: { ...current.next!, startsOn: '2027-03-14' } } as Current;
 
 const stories: Stories = {
@@ -169,6 +188,19 @@ const stories: Stories = {
   failed: page({ 'sprints.board': new Refused('INTERNAL_SERVER_ERROR') }),
   past: past(),
   cancelled: past({ 'sprints.one': { ...base['sprints.one'], sprint: { ...base['sprints.one'].sprint, state: 'cancelled', cancelReason: 'The client asked to stop until the new licence is signed.' } } }),
+  formStandup: form(StandupPanel, {}),
+  formStuck: form(StandupPanel, {}, [[en.standup.levels.stuck, ar.standup.levels.stuck]]),
+  formAgain: form(StandupPanel, { 'standup.mine': stuckToday }),
+  formDone: form(StandupPanel, { 'standup.mine': base.asLina['standup.mine'] }),
+  formFlow: form(StandupPanel, { 'standup.mine': { ...mine, sprint: null } }),
+  formNotAsked: form(StandupPanel, { 'standup.mine': null }),
+  formComing: form(StandupPanel, { 'standup.mine': undefined }),
+  formFailed: form(StandupPanel, { 'standup.mine': new Refused('INTERNAL_SERVER_ERROR') }),
+  accept: form(AcceptPanel, { 'sprintReview.waiting': [{ ...waiting[0]!, name: LONG }, ...waiting.slice(1)] }),
+  acceptReturn: form(AcceptPanel, { 'sprintReview.waiting': waiting }, [its((w) => `${w.waiting.return}: ${waiting[0]!.name}`)]),
+  acceptNone: form(AcceptPanel, { 'sprintReview.waiting': [] }),
+  acceptComing: form(AcceptPanel, { 'sprintReview.waiting': undefined }),
+  acceptFailed: form(AcceptPanel, { 'sprintReview.waiting': new Refused('INTERNAL_SERVER_ERROR') }),
   flow: flow(undefined),
   flowOld: flow(undefined, aged),
   flowOldAge: flow('age', aged),

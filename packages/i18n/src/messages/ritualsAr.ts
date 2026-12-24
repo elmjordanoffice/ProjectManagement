@@ -11,14 +11,8 @@ const plural = (p: Plural): Plural => p;
  */
 export const ritualsAr: typeof ritualsEn = {
   standup: {
-    sprintLine: '{sprint} · أمامها {days}',
-    sprintLastDay: '{sprint} · آخر أيامها',
-    item: 'ما مدى ثقتك في «{item}»؟',
-    // {item} comes with its marks, «…», set apart with the item's name in its own direction (design system section 11).
-    stuckLine: 'ما الذي يعيق {item}؟',
     saved: 'حُفظت وقفتك اليومية، ويمكن تعديلها حتى نهاية اليوم.',
-    stuckWhy: '«{line}»',
-    noStandupForSponsor: 'تضم الوقفة اليومية كلمات الفريق عن عمله، فلا تُعرض هنا.',
+    notAsked: 'لا تُطلب منك إجابة اليوم.',
   },
 
   review: {

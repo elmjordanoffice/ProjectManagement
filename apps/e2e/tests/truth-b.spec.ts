@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
+import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
@@ -15,6 +15,7 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 const PHONE = { width: 390, height: 844 };
 const ANSWER = 'Deputy’s answer';
+const LINE = 'Milestones on one line of days, done and still to come';
 let QLR = '';
 let WGR = '';
 
@@ -90,11 +91,14 @@ test('the kick-off: its page says that the meeting was held, while its papers wa
   const page = await open(browser, 'layla', '/plan/plans');
   await preparePlanSet(page.request);
   await page.reload();
-  await expect(page.getByRole('region', { name: 'For the kick-off' })).toContainText(drawn('The kick-off was held on 21 January.'));
-  await page.goto('/plan/plans/kickoff');
-  await expect(page.getByText('Deputy writes the slides and the first email from the approved charter. Nobody has approved it yet.')).toBeVisible();
-  await expect(page.getByText(drawn('The kick-off was held on 21 January.'))).toBeVisible();
-  await expect(page.getByText(/Approve the charter first/)).toHaveCount(0);
+  // Under the plans it stands as a record: its day, what was written for it, and the way to its page.
+  const kickoff = page.getByRole('region', { name: 'Kick-off', exact: true });
+  await expect(kickoff.getByText(/^Held on 21\sJanuary\.$/)).toBeVisible();
+  await kickoff.getByRole('link', { name: 'Slides and first email Not written', exact: true }).click();
+  await expect(page).toHaveURL(/\/plan\/plans\/kickoff$/);
+  await expect(page.getByRole('heading', { name: /^Held on 21\sJanuary$/ })).toBeVisible();
+  await expect(page.getByText(drawn('Nothing was written here for the kick-off.'))).toBeVisible();
+  await expect(page.getByText(/Approve the charter first|Nobody has approved it yet/)).toHaveCount(0);
   await page.context().close();
 });
 
@@ -145,11 +149,19 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const steering = await createReport(page.request, 'steering_pack', { audience: 'client' });
   await worded(page.request, steering.id);
   await page.goto(`/report/reports/${steering.id}`);
-  const charts = page.getByTestId('report-chart');
-  await expect(charts.first()).toBeVisible();
-  const approvedWith = await charts.count();
+  // Its milestones stand on one line of days, or down the page where there is no room for that; what else is drawn is a chart.
+  const paper = (p: Page) => p.getByRole('article').first();
+  const drawings = (p: Page) => paper(p).getByRole('img', { name: LINE }).or(paper(p).getByRole('list', { name: LINE })).or(paper(p).getByTestId('report-chart'));
+  const milestones = (await trpc<{ tasks: { name: string; milestone: boolean }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.filter((t) => t.milestone).map((t) => t.name);
+  const named = async (p: Page) => {
+    const words = (await paper(p).innerText()).replaceAll('\u2060', '').replace(/\s+/g, ' ');
+    return milestones.filter((name) => words.includes(name));
+  };
+  await expect(drawings(page).first()).toBeVisible();
+  const [approvedWith, itsMilestones] = [await drawings(page).count(), await named(page)];
+  expect(itsMilestones.length).toBeGreaterThan(1);
   await approveOnPage(page, steering.id);
-  await expect(charts).toHaveCount(approvedWith);
+  await expect(drawings(page)).toHaveCount(approvedWith);
   await fromMore(page, 'Its links');
   const links = page.getByRole('dialog', { name: 'Links to this report' });
   await links.getByRole('button', { name: 'Make a link and copy it' }).click();
@@ -159,7 +171,8 @@ test('a report: the approval page draws the charts its readers get, and a reader
   await presetLook(reader, 'en', 'light');
   await reader.goto(`/r/${token}`);
   await expect(reader.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
-  await expect(reader.getByTestId('report-chart')).toHaveCount(approvedWith);
+  await expect(drawings(reader)).toHaveCount(approvedWith);
+  expect(await named(reader)).toEqual(itsMilestones);
   await anon.close();
 
   // A report sent without a summary: its readers see no part that tells them so.
@@ -173,7 +186,7 @@ test('a report: the approval page draws the charts its readers get, and a reader
   await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await page.context().close();
   const omar = await open(browser, 'omar', `/report/reports/${monthly.id}`);
-  await expect(heading(omar, draft.title)).toBeVisible();
+  await expect(omar.getByRole('article', { name: draft.title }).getByRole('heading', { name: draft.title, exact: true })).toBeVisible();
   await expect(omar.getByText(/no opening words/)).toHaveCount(0);
   await omar.context().close();
 });
@@ -209,11 +222,17 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
 
 test('planning Sprint 5 on a phone: the two lists stand one over the other, and what may come over from Sprint 4 is named', async ({ browser }) => {
   const page = await open(browser, 'layla', '/run/sprint/next', { project: WGR, phone: true });
-  await expect(page.getByText('3 unfinished items from Sprint 4, 9 points, may come over when it closes.')).toBeVisible();
-  const [backlog, chosen] = [page.getByTestId('planning-backlog'), page.getByTestId('planning-chosen')];
-  await expect(backlog).toBeVisible();
-  const [a, b] = [(await backlog.boundingBox())!, (await chosen.boundingBox())!];
-  expect(a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+  // What the sprint holds lies over the backlog, which is one list for each release.
+  const [chosen, backlog] = [page.getByTestId('planning-summary'), page.getByRole('main').getByRole('group')];
+  await expect(backlog.first()).toBeVisible();
+  const box = (await chosen.boundingBox())!;
+  for (const group of await backlog.all()) expect((await group.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+  // Opened, it names each item that may come over, and says how much they come to.
+  await expect(page.getByText('Dashed: goes back in if Sprint 4 doesn’t finish it')).toBeVisible();
+  await chosen.getByRole('button', { name: /^In Sprint 5/ }).click();
+  const inside = page.getByRole('dialog', { name: 'In Sprint 5' });
+  await expect(inside.getByText('9 may come back from Sprint 4')).toBeVisible();
+  await expect(inside.getByRole('list', { name: 'In Sprint 5' }).getByRole('listitem').filter({ hasText: 'If Sprint 4 doesn’t finish it' })).toHaveCount(3);
   await page.context().close();
 });
 
@@ -224,6 +243,7 @@ test('a page or a save that failed says why, where the person is looking', async
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
   // The server refuses the entry: the message shows inside the panel, over its button, and what was written stays.
+  await startRegisters(page.request);
   await page.goto('/plan/risks');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'A new risk' });
@@ -322,7 +342,8 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
   await expect(terms.getByText('التشغيل', { exact: true })).toBeVisible();
   await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
   await terms.getByText('التشغيل', { exact: true }).click();
-  await expect(heading(page, 'التشغيل')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'التشغيل', exact: true }).getByRole('heading', { name: 'التشغيل', exact: true })).toBeVisible();
+  await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
   await page.keyboard.press('Control+k');
   await page.getByRole('dialog').getByRole('combobox').fill('التشغيل');
   await expect(page.getByRole('option').filter({ hasText: 'مصطلح' })).toHaveText(/^التشغيل/);
