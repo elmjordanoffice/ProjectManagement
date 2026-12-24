@@ -3,8 +3,9 @@
  *
  *   node sheet/words.ts                 every drawing of dates, people and work, and every part of a tile
  *   node sheet/words.ts slip/line       the stories named, or every story of a track with `slip/`
+ *   node sheet/words.ts --large         every page there is, or the stories named, at twice the text alone
  *
- * No word may lie on another. And a window that was pulled wide and narrow in quick steps must show what one opened at that
+ * No word may lie on another, and none may be cut by the box it stands in. And a window that was pulled wide and narrow in quick steps must show what one opened at that
  * width shows: a drawing measures its own words, and one measured on the way must not stay. The run fails where either is not so.
  */
 import { fileURLToPath } from 'node:url';
@@ -27,12 +28,17 @@ const AT_ONCE = 4;
 /** How long a pulled window has to end as the fresh one: a drawing of two hundred dates takes a second to measure on a busy machine. */
 const ENDS_WITHIN = 8000;
 const HEIGHT = 900;
+/** Every page is read at twice the text at the widths where its form changes: a wide window, a tablet, a phone and a narrow one. */
+const LARGE_WIDTHS = [1240, 820, 390, 320] as const;
 
 /** One line of one piece of text, by its letters and not by the room its line is given. */
 interface Line {
   words: string;
-  /** In a panel, which stands over the page and covers what is under it. */
-  over: boolean;
+  /** The bar or the panel it stands in, which stands over the page and covers what passes under it: 0 is the page. */
+  over: number;
+  /** The part that moves under the finger it stands in, and whether it is past that part's edge just now, where nothing of it is seen. */
+  part: number;
+  past: boolean;
   x: number;
   y: number;
   width: number;
@@ -44,22 +50,70 @@ function lines(page: Page): Promise<Line[]> {
   return page.evaluate(() => {
     const seen = (el: Element | null): boolean => !el || (!el.matches('[inert], [data-gauge], [style*="clip-path"]') && getComputedStyle(el).opacity !== '0' && seen(el.parentElement));
     const found: Line[] = [];
+    // A bar that keeps its place while the page passes under it, and a panel.
+    const covers = (el: Element | null): Element | null => (!el || (el.matches('[role=dialog], [role=complementary], nav, header, [role=navigation], [role=banner]') && stays(el)) ? el : covers(el.parentElement));
+    const stays = (el: Element) => [el, el.parentElement, el.parentElement?.parentElement].some((one) => !!one && /fixed|absolute|sticky/.test(getComputedStyle(one).position));
+    const bars: Element[] = [];
+    const over = (el: Element | null) => {
+      const bar = covers(el);
+      if (!bar) return 0;
+      if (!bars.includes(bar)) bars.push(bar);
+      return bars.indexOf(bar) + 1;
+    };
+    const moves = (el: Element | null): Element | null => (!el || el === document.body || (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) ? el : moves(el.parentElement));
+    const parts: Element[] = [];
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) => (node.textContent?.trim() && !node.parentElement!.closest('script, style') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
       if (!seen(node.parentElement)) continue;
+      const mover = moves(node.parentElement);
+      const part = !mover || mover === document.body ? null : mover;
+      if (part && !parts.includes(part)) parts.push(part);
+      const shown = part?.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(node);
-      for (const { x, y, width, height } of range.getClientRects()) if (width > 1) found.push({ words: node.textContent!.trim(), over: !!node.parentElement!.closest('[role=dialog], [role=complementary]'), x, y: y + height * 0.2, width, height: height * 0.6 });
+      for (const { x, y, width, height } of range.getClientRects()) {
+        const past = !!shown && (y + height * 0.8 <= shown.top || y + height * 0.2 >= shown.bottom);
+        if (width > 1) found.push({ words: node.textContent!.trim(), over: over(node.parentElement), part: part ? parts.indexOf(part) + 1 : 0, past, x, y: y + height * 0.2, width, height: height * 0.6 });
+      }
     }
     return found;
   });
 }
 
+/** Words whose tops or feet are cut by a box that shows only a part and can't be moved. `openStory` holds the sides. */
+function cutShort(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const drawn = (el: Element | null): boolean => !el || (!el.matches('[inert], [data-gauge], [style*="clip-path"]') && getComputedStyle(el).opacity !== '0' && drawn(el.parentElement));
+    const bounds = (el: Element | null): DOMRect | null => {
+      if (!el || el === document.body) return null;
+      const { overflowY } = getComputedStyle(el);
+      if (/auto|scroll/.test(overflowY)) return null;
+      return /hidden|clip/.test(overflowY) ? el.getBoundingClientRect() : bounds(el.parentElement);
+    };
+    const cut = new Set<string>();
+    const range = document.createRange();
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) => (node.textContent?.trim() && !node.parentElement!.closest('script, style') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const box = bounds(node.parentElement);
+      if (!box || !drawn(node.parentElement)) continue;
+      range.selectNodeContents(node);
+      for (const { y, width, height } of range.getClientRects()) {
+        const over = Math.max(box.top - (y + height * 0.2), y + height * 0.8 - box.bottom);
+        if (width > 1 && over > 1) cut.add(`"${node.textContent!.trim().slice(0, 60)}" is cut by ${Math.round(over)} in height`);
+      }
+    }
+    return [...cut];
+  });
+}
+
 const shared = (a: number, b: number, c: number, d: number) => Math.min(a + b, c + d) - Math.max(a, c);
+
+/** Whether two lines can be seen together: what is past the edge of the part it moves in meets only what moves with it. */
+const together = (a: Line, b: Line) => a.over === b.over && (a.part === b.part || !(a.past || b.past));
 
 /** The pairs of lines that lie on each other. A pixel is let off, as letters are never as wide as their box. */
 function meeting(all: readonly Line[]): string[] {
-  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.over === b.over && shared(a.x, a.width, b.x, b.width) > 1 && shared(a.y, a.height, b.y, b.height) > 1).map((b) => `"${a.words}" lies on "${b.words}"`));
+  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => together(a, b) && shared(a.x, a.width, b.x, b.width) > 1 && shared(a.y, a.height, b.y, b.height) > 1).map((b) => `"${a.words}" lies on "${b.words}"`));
 }
 
 /** What stands elsewhere in one than in the other. */
@@ -77,20 +131,21 @@ interface Job {
   read: () => Promise<string[]>;
 }
 
-function jobsFor(browser: Browser, sheet: string, story: string): Job[] {
+function jobsFor(browser: Browser, sheet: string, story: string, large: boolean): Job[] {
   return (['en', 'ar'] as const).flatMap((lang) => {
     const open = (width: number, text: number, touch?: boolean) => openStory(browser, sheet, { story, lang, look: 'light' as View['look'], text, width, height: HEIGHT, still: true, sharp: false, touch });
-    const still = TEXTS.flatMap((text) =>
-      WIDTHS.map((width): Job => ({
+    const still = (large ? [200] : TEXTS).flatMap((text) =>
+      (large ? LARGE_WIDTHS : WIDTHS).map((width): Job => ({
         view: `${story} ${width} ${lang} ${text}%`,
         read: async () => {
           const page = await open(width, text);
-          const all = await lines(page);
+          const [all, cut] = [await lines(page), await cutShort(page)];
           await page.close();
-          return all.length ? meeting(all) : ['no words were found'];
+          return all.length ? [...cut, ...meeting(all)] : ['no words were found'];
         },
       })),
     );
+    if (large) return still;
     const pulled = PULLS.map((steps): Job => ({
       view: `${story} ${lang}, pulled ${steps.join(' to ')}`,
       read: async () => {
@@ -113,16 +168,18 @@ function jobsFor(browser: Browser, sheet: string, story: string): Job[] {
 }
 
 async function main() {
-  const asked = process.argv.length > 2 ? process.argv.slice(2) : TRACKS;
+  const large = process.argv.includes('--large');
+  const named = process.argv.slice(2).filter((one) => one !== '--large');
+  const asked = named.length ? named : large ? [''] : TRACKS;
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
   const faults: string[] = [];
   let count = 0;
   try {
     const known = await storyNames(browser, sheet);
-    const stories = known.filter((name) => asked.some((one) => (one.endsWith('/') ? name.startsWith(one) : name === one)));
+    const stories = known.filter((name) => asked.some((one) => (one === '' || one.endsWith('/') ? name.startsWith(one) : name === one)));
     if (stories.length === 0) throw new Error(`No story called ${asked.join(', ')}. There are: ${known.join(', ')}`);
-    const jobs = stories.flatMap((story) => jobsFor(browser, sheet, story));
+    const jobs = stories.flatMap((story) => jobsFor(browser, sheet, story, large));
     count = jobs.length;
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {

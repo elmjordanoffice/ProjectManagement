@@ -13,12 +13,12 @@ import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery'
  * sets the contract's dates before journey J1 does. Deputy's words and answer are the HAND-WRITTEN
  * fixtures in fixtures/demo-reports.ts, never a model.
  */
-const CUSTOM = '/report/reports?view=custom';
+const CUSTOM = '/report/reports/custom';
 
 /** Asks in words, as the project manager does, and waits for Deputy to have read the question. */
 async function ask(page: Page, words: string) {
   await page.getByRole('textbox', { name: 'Ask in words' }).fill(words);
-  await page.getByRole('button', { name: 'Ask Deputy', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(page.getByText('Deputy is reading your question…')).toBeHidden({ timeout: 30_000 });
 }
 
@@ -30,26 +30,25 @@ test('C6: "What did we tell Qamar in March 2027?" lists the client progress repo
 
   const progress = await prepareOnPage(page, 'client_progress');
   await approveOnPage(page, progress.id);
-  await markSentOnPage(page, progress.title, [
+  await markSentOnPage(page, [
     { name: 'Salma Rahman', party: 'Qamar Health Cluster' },
     { name: 'Khalid Mansour', party: 'Qamar Health Cluster' },
   ]);
   const weekly = await prepareOnPage(page, 'weekly_status');
   await approveOnPage(page, weekly.id);
-  await markSentOnPage(page, weekly.title, [{ name: USERS.yousef.name, party: 'Sarab Systems' }], ['The team']);
+  await markSentOnPage(page, [{ name: USERS.yousef.name, party: 'Sarab Systems' }], ['The team']);
 
   await page.goto(CUSTOM);
   await ask(page, 'What did we tell Qamar in March 2027?');
-  await expect(page.getByText(/Documents sent · Party: Qamar Health Cluster · March 2027/)).toBeVisible();
+  await expect(page.getByText(/Documents sent · Party: Qamar Health Cluster · March\s2027/)).toBeVisible();
   const documents = page.getByTestId('custom-documents');
   const reports = documents.getByRole('list', { name: 'Reports' });
-  await expect(reports.getByRole('button', { name: new RegExp(`^${progress.title}`) })).toBeVisible();
-  // The row's lines are shown once and read once more after its name, so the first is the one in view.
+  await expect(reports.getByRole('link', { name: new RegExp(`^${progress.title}`) })).toBeVisible();
   // Both recipients, in the order the sheet offered them, by name.
   await expect(reports.getByText(/To Khalid Mansour \(Qamar Health Cluster\), Salma Rahman \(Qamar Health Cluster\)/).first()).toBeVisible();
   await expect(documents.getByText(weekly.title)).toHaveCount(0);
   const other = documents.getByRole('list', { name: 'Other documents' });
-  await expect(other.getByRole('button', { name: /Payment request 1/ })).toBeVisible();
-  await expect(other.getByText(/Solution design accepted · sent on 10 March 2027/).first()).toBeVisible();
+  await expect(other.getByRole('link', { name: /Payment request 1/ })).toBeVisible();
+  await expect(other.getByText(/Solution design accepted · sent on 10\sMarch\s2027/).first()).toBeVisible();
   await expect(other.getByText(/To Qamar Health Cluster/).first()).toBeVisible();
 });

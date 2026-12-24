@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { newProjectPageWords } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO, projectButton, trpc, USERS } from './helpers';
 import { confirmMilestones, WADI_CONTRACT_PATH } from './new-projects';
@@ -8,7 +9,7 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * Work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 7.1, 17.1, 17.5 and 17.8),
  * for the screenshot matrix and the `agile-plan` journeys: Plan → Schedule with the lane of sprints and
  * Build as the block of its sprints, a phase's "Runs in sprints", "Add sprints until {date}" on a
- * project in Sprints, the New project sheet's details filled from the contract, a client report's
+ * project in Sprints, a new project's details filled from the contract, a client report's
  * flagged parts and the plan set's "Releases and sprints", on Wadi Ghaim refill app as its fixture leaves
  * it on 10 March 2027. Deputy answers from the HAND-WRITTEN fixtures of fixtures/wadi-ghaim-reading.ts.
  */
@@ -158,7 +159,7 @@ export function agilePlanShots(): AgilePlanShot[] {
       },
     },
     {
-      // The New project sheet's second step, its details filled from the contract and marked with their clauses.
+      // A new project's second step, its details filled from the contract and marked with their clauses.
       name: 'new-project-details',
       signedIn: true,
       path: '/today',
@@ -166,13 +167,11 @@ export function agilePlanShots(): AgilePlanShot[] {
       ready: async (p, ar) => {
         await projectButton(p, 'Wadi Ghaim refill app').click();
         await p.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
-        const sheet = p.getByRole('dialog', { name: ar ? 'مشروع جديد' : 'New project' });
-        await sheet.getByRole('radio', { name: ar ? /^مختلط/ : /^Mixed\./ }).click();
+        const w = newProjectPageWords(ar ? 'ar' : 'en');
         const chooser = p.waitForEvent('filechooser');
-        await sheet.getByRole('button', { name: ar ? 'إضافة العقد وملاحقه' : 'Add the contract and its annexes' }).click();
+        await p.getByRole('button', { name: w.contract.choose }).click();
         await (await chooser).setFiles(WADI_CONTRACT_PATH);
-        await sheet.getByRole('button', { name: ar ? 'التالي' : 'Next' }).click();
-        await expect(sheet.getByText(ar ? /^من العقد، البند 2\.1/ : /^From the contract, clause 2\.1/)).toBeVisible({ timeout: 30_000 });
+        await expect(p.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
       },
     },
     {

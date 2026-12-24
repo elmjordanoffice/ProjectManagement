@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page, type Rou
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage, tile } from './helpers';
 import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
@@ -16,8 +16,6 @@ import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
-/** Why most of the build waits, as Commitments says it: both design pieces are late, and each is named with its owner and its own days. */
-const HELD_UP_BY_TWO = `Held up by two late pieces: ${SDD} (Yousef Karim, 24 days) and ${UX} (Dana Yassin, 28 days)`;
 
 interface Task {
   id: string;
@@ -564,7 +562,8 @@ test('a cell of the table never saves over a teammate’s change made while it w
     await changeElsewhere(page, UX, { notes: 'Prototype reviewed with the nurses.' });
     await third.press('Enter');
     await expect(length).toHaveText(days(16));
-    expect(await taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
+    // The cell says it from the press on, before it is saved.
+    await expect.poll(() => taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
   } finally {
     const task = await taskNamed(page.request, UX);
     await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, notes: original.notes }, 'mutation');
@@ -671,8 +670,8 @@ test('Undo never reaches back into a project left by switching organisation', as
     await projectButton(page, 'Qamar patient portal').click();
     await page.getByRole('menuitem', { name: 'Personal' }).click();
     // Its owner, with no project there, lands on Organisation → Projects (docs/delivery-and-agile.md section 4.7), the
-    // portfolio since Phase 5c, which says "No project yet" (docs/closure-and-portfolio.md section 3.5).
-    await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+    // portfolio since Phase 5c, which says "No projects yet" (docs/closure-and-portfolio.md section 3.5).
+    await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
     await projectButton(page, 'Personal').click();
     await page.getByRole('menuitem', { name: 'Sarab Systems' }).click();
     // Plan opens on its home, and the Schedule is one click from it.
@@ -721,6 +720,8 @@ test('Undo does not overwrite a teammate’s later change, and says why', async 
   const length = cell(page, UX, 'Length');
   await type(page, UX, 'Length', '18');
   await expect(length).toHaveText(days(18));
+  // The cell says it from the press on. The teammate changes it once it is saved.
+  await expect.poll(async () => (await taskNamed(page.request, UX)).duration).toBe(18);
   try {
     await changeElsewhere(page, UX, { duration: 20 });
     await expect(length).toHaveText(days(20));
@@ -790,7 +791,7 @@ test('a team member lands on Today, finds their tasks in Run, marks one done, ca
   await expectPage(page, 'Today');
   // Run opens on its home, and Tasks opens at their own tasks.
   await openSpace(page, 'Run');
-  await expect(heading(page, 'Run')).toBeVisible();
+  await expect(heading(page, '5 commitments are past their dates')).toBeVisible();
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mine', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -961,7 +962,7 @@ test('a team member not yet on the team list is not offered a workload that woul
   await pm.close();
 
   await signInAs(page, email, '/');
-  await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await page.getByRole('button', { name: 'Join the project' }).click();
   await expectPage(page, 'Today');
   await openSpace(page, 'Run');
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
@@ -1023,9 +1024,12 @@ test('the plan says when Go-live lands and what that rests on, keeps its contrac
 test('a task waiting on late work names every late piece that holds it up first, not its own owner, and opens them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  // The row's reason is what holds it up, not "Less is done than the plan expects by now".
-  const row = page.getByRole('table', { name: 'List' }).getByRole('row').filter({ hasText: 'Build appointment booking' });
-  await expect(row.getByText(HELD_UP_BY_TWO)).toBeVisible();
+  // The row says what it waits for, not "Less is done than the plan expects by now"; what it waits for says the same of what
+  // holds it up, so the two late pieces stand at the head of the list, late on their own.
+  const table = page.getByRole('table', { name: 'Commitments, by cause' });
+  const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Build appointment booking', exact: true }) });
+  await expect(row).toContainText('Waits for Solution design accepted');
+  await expect(table.getByRole('rowgroup').filter({ hasText: 'Late on their own' }).getByRole('row')).toHaveCount(3);
   await expect(row.getByText('Less is done than the plan expects by now')).toHaveCount(0);
 
   await page.goto('/plan/schedule');
@@ -1123,12 +1127,9 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   await signInAs(page, USERS.layla.email, '/today');
   await expectPage(page, 'Today');
   const main = page.getByRole('main');
-  const offer = main.getByRole('region', { name: /^\d+ tasks are still planned before today$/ });
-  // What the Schedule says of Go-live now, and what it would say, beside the contract.
-  await expect(offer).toContainText(/go-\u2060?live in the Schedule moves/);
-  await expect(offer).toContainText('22 August');
-  await expect(offer).toContainText('26 September');
-  await expect(offer).toContainText('26 days after the contract');
+  const offer = tile(page, /^\d+ tasks are still planned before today$/);
+  // What the Schedule says of Go-live now, and what it would say.
+  await expect(offer).toContainText(/takes go-\u2060?live from 22\sAugust to 26\sSeptember\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();
@@ -1153,7 +1154,9 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await signInAs(page, USERS.omar.email, '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await expectPage(page, 'Today');
-  await expect(page.getByRole('main')).toContainText(/What we promised: 31\sAugust\..* at the pace so far\. 26\sSeptember, 26\sdays late if the rest goes to plan\./);
+  const golive = tile(page, 'Go-live');
+  await expect(golive).toContainText(/99\s*days late\s*at the pace so far/);
+  await expect(golive.getByRole('img', { name: 'Go-live: 31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far.' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/planned before today|would move/);
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();

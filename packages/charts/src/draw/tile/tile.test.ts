@@ -56,6 +56,19 @@ describe('a bar in parts', () => {
   });
 });
 
+describe('a day that is near', () => {
+  it('never runs its line through today’s word, whichever side of its line that stands on', () => {
+    for (const width of [300, 364, 540, 760]) {
+      for (const today of ['2027-04-02', '2027-04-18', '2027-04-29']) {
+        const laid = layPins({ today, pins: [{ id: 'pace', on: '2027-04-30' }, { id: 'contract', on: '2027-05-04' }] }, { width, sizeOf });
+        const [from, to] = [laid.today.s, laid.today.s + SIZES.today!.width];
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(laid.pins.filter(({ x }) => x > from && x < to)).toEqual([]);
+      }
+    }
+  });
+});
+
 describe('pins on a grid of months', () => {
   const laid = layPins(GO_LIVE, { width: 364, sizeOf });
 

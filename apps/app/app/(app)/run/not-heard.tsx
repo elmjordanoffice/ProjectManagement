@@ -1,3 +1,3 @@
-import { NotHeardScreen } from '../../../src/foresight/NotHeardScreen';
+import { HeardPage } from '../../../src/foresight/heard/HeardPage';
 
-export default NotHeardScreen;
+export default HeardPage;

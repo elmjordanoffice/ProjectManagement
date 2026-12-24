@@ -1,6 +1,6 @@
-import { RehearsalScreen } from '../../../../src/rehearsal/RehearsalScreen';
+import { RehearsalPage } from '../../../../src/rehearsal/page/RehearsalPage';
 
-/** Plan → Rehearsal room, at the latest rehearsal (docs/foresight.md section 7). */
-export default function RehearsalRoom() {
-  return <RehearsalScreen rehearsalId={null} />;
+/** Plan → Rehearsal room «غرفة التمرين»: the latest rehearsal. */
+export default function Rehearsal() {
+  return <RehearsalPage rehearsalId={null} />;
 }

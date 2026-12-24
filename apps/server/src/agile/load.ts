@@ -502,19 +502,19 @@ export function sharedWith(data: AgileData, item: Pick<ItemView, 'id' | 'epicId'
   ];
 }
 
-/** Whether an item entered the active sprint after the sprint started: "Added after the start". */
-export function addedAfterStart(data: AgileData, sprint: SprintView, itemId: string): boolean {
-  if (!sprint.startedAt) return false;
+/** The day an item entered the active sprint after the sprint had started ("added 3 Mar"); null for what it held at its start. */
+export function addedOn(data: AgileData, sprint: SprintView, itemId: string): string | null {
+  if (!sprint.startedAt) return null;
   const start = Date.parse(sprint.startedAt);
   let inside = false;
-  let added = false;
+  let added: string | null = null;
   for (const r of data.rows) {
     if (r.itemId !== itemId) continue;
     const entering = r.sprintId === sprint.id && !inside;
-    if (entering) added = Date.parse(r.at) > start;
+    if (entering) added = Date.parse(r.at) > start ? r.on : null;
     inside = r.sprintId === sprint.id;
   }
-  return inside && added;
+  return inside ? added : null;
 }
 
 /** What a sprint holds now, as `app.start_sprint` and `app.close_sprint` would record it. */

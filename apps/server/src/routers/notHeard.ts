@@ -6,14 +6,14 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { messages, interpolate, type Locale } from '@almodeer/i18n';
-import { notHeardMessageRecords } from '@almodeer/domain';
+import { notHeardGroup, notHeardMessageRecords } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { requireManager, requireProjectManager } from '../access';
 import { loadNotHeard } from '../foresight/notHeard';
 import { myPerson } from '../commitments/load';
-import { askForDate, standingAsks } from '../foresight/askForDate';
+import { askForDate, standingAsks, takeBackAsk } from '../foresight/askForDate';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -21,31 +21,63 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const keyInput = projectInput.extend({ key: z.string().regex(/^(commitment|party|review|reply|dependency|duty|risk):[0-9a-f-]{36}(:\d{4}-\d{2}-\d{2})?$/) });
 
 export const notHeardRouter = router({
-  /** The lines, the soonest needed first, a party's own beneath it. */
+  /** The lines, the soonest needed first, a party's own beneath it; which party is the client; and what others owe us next. */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
-      return { today: data.today, lines: data.result.lines };
+      return { today: data.today, lines: data.result.lines, clientId: data.clientId, next: data.next };
     }),
   ),
 
-  /** "We heard; nothing to record", with a short note, or "Not needed", with a reason. */
+  /** The last day anything was recorded from each party outside our own organisation: null where nothing ever was. */
+  lastWords: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      return { today: data.today, parties: [...data.lastWords].map(([id, on]) => ({ id, on })) };
+    }),
+  ),
+
+  /**
+   * "We heard", and how, or "Not needed". A party's line stands for everything beneath it, so one answer settles them all:
+   * each keeps its own, with its own date. Gives the answers' ids, for taking them back.
+   */
   answer: orgProcedure
-    .input(keyInput.extend({ answer: z.enum(['heard', 'not_needed']), note: z.string().trim().min(1).max(500) }))
+    .input(
+      z.discriminatedUnion('answer', [
+        keyInput.extend({ answer: z.literal('heard'), how: z.enum(['phone', 'message', 'meeting']) }),
+        keyInput.extend({ answer: z.literal('not_needed') }),
+      ]),
+    )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
-        const line = data.result.lines.find((l) => l.key === input.key);
-        if (!line) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-        await tx.execute(sql`select app.answer_not_heard(${input.projectId}, ${input.key}, ${input.answer}, ${input.note}, ${input.answer === 'not_needed' ? line.neededOn : null}::date)`);
-        return { ok: true as const };
+        const lines = notHeardGroup(data.result, input.key);
+        if (lines.length === 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        const how = input.answer === 'heard' ? input.how : null;
+        const answerIds: string[] = [];
+        for (const l of lines) {
+          const kept = await tx.execute<{ id: string }>(
+            sql`select app.answer_not_heard(${input.projectId}, ${l.key}, ${input.answer}, null, ${input.answer === 'not_needed' ? l.neededOn : null}::date, ${how}) as id`,
+          );
+          answerIds.push(kept.rows[0]!.id);
+        }
+        return { answerIds };
       }),
     ),
+
+  /** Takes back answers and asks of the reader's own, on the day they were given: as if they never were. */
+  takeBack: orgProcedure.input(projectInput.extend({ answerIds: z.array(z.uuid()).min(1).max(100) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      for (const id of input.answerIds) await tx.execute(sql`select app.take_back_not_heard(${id})`);
+      return { ok: true as const };
+    }),
+  ),
 
   /**
    * "Ask for word": a note to the owners on our side, or, for another party, a draft message naming
    * the records and their dates in the contract's language, which reaches no one until the project
-   * manager approves it and marks it sent. Gives the draft's id when one was prepared.
+   * manager approves it and marks it sent. Gives the ask's id, and the draft's when one was prepared.
    */
   askForWord: orgProcedure.input(keyInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -54,8 +86,8 @@ export const notHeardRouter = router({
       if (!line || !line.ask) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       if (line.ask === 'owner') {
         const people = (data.owners.get(line.recordId) ?? []).filter((o) => o.ourSide && o.hasAccount && o.personId !== data.readerPersonId).map((o) => o.personId);
-        await tx.execute(sql`select app.ask_for_word(${input.projectId}, ${input.key}, ${sql.param(people)}::uuid[], null, null, null, null)`);
-        return { outgoingId: null };
+        const asked = await tx.execute<{ id: string }>(sql`select app.ask_for_word(${input.projectId}, ${input.key}, ${sql.param(people)}::uuid[], null, null, null, null) as id`);
+        return { outgoingId: null, answerId: asked.rows[0]!.id };
       }
       const party = line.party;
       if (!party) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -71,7 +103,7 @@ export const notHeardRouter = router({
         )
       ).rows[0]!.id;
       const id = (await tx.execute<{ id: string }>(sql`select outgoing_id as id from not_heard_answer where id = ${answer}`)).rows[0]?.id;
-      return { outgoingId: id ?? null };
+      return { outgoingId: id ?? null, answerId: answer };
     }),
   ),
 
@@ -86,6 +118,11 @@ export const notHeardRouter = router({
   askForDate: orgProcedure
     .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50), inPerson: z.boolean().default(false) }))
     .mutation(({ ctx, input }) => ctx.run((tx) => askForDate(tx, { projectId: input.projectId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds, inPerson: input.inPerson }))),
+
+  /** Takes back an ask on the day it was made, by whoever made it, while nobody has answered it. */
+  takeBackAsk: orgProcedure
+    .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50) }))
+    .mutation(({ ctx, input }) => ctx.run((tx) => takeBackAsk(tx, { projectId: input.projectId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds }))),
 
   /** The asks for word on the caller's own commitments, while they stand: their note, read once beside the commitment. */
   mine: orgProcedure.input(projectInput).query(({ ctx, input }) =>

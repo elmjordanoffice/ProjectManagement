@@ -77,7 +77,7 @@ export interface ReviewDecision {
 
 export interface ReviewFacts {
   /** The milestone's name as it was, or null where it would name someone. */
-  milestone: { taskId: string | null; name: string | null; occasion: ReviewOccasion; on: string };
+  milestone: { taskId: string | null; name: string | null; occasion: ReviewOccasion; on: string; /** The date it had. A review prepared before this was kept has none. */ due?: string };
   /** The period covered: since the previous review, or the project's start. */
   from: string;
   to: string;
@@ -297,6 +297,30 @@ export interface HabitSuggestion {
   actionId?: string | null;
 }
 
+/** A milestone of the plan, as a review looks at it. */
+export interface ReviewMilestone {
+  taskId: string;
+  name: string;
+  done: boolean;
+  doneOn: string | null;
+  delivered?: boolean;
+  dateOn: string;
+}
+
+/** The milestone whose review is the next to come: the first still ahead, neither done nor waiting for its party. */
+export function nextReviewed<M extends ReviewMilestone>(milestones: readonly M[], today: string): M | null {
+  return milestones.filter((m) => !m.done && !m.delivered && m.dateOn >= today).sort((a, b) => a.dateOn.localeCompare(b.dateOn))[0] ?? null;
+}
+
+/** A milestone that calls for a review: the day it was done, or the date it passed, and the date it had. */
+export interface ReviewDue {
+  taskId: string;
+  name: string;
+  occasion: 'done' | 'passed';
+  on: string;
+  due: string;
+}
+
 /**
  * The milestones that call for a review now, for the project manager. The first time, only the most
  * recent milestone done and the most recent past its date, neither done nor delivered (E168); after that, each one done or
@@ -305,13 +329,13 @@ export interface HabitSuggestion {
  */
 export function reviewsDue(input: {
   today: string;
-  milestones: readonly { taskId: string; name: string; done: boolean; doneOn: string | null; delivered?: boolean; dateOn: string }[];
+  milestones: readonly ReviewMilestone[];
   made: readonly { taskId: string | null; occasion: ReviewOccasion; on: string }[];
-}): { taskId: string; name: string; occasion: 'done' | 'passed'; on: string }[] {
-  const candidates: { taskId: string; name: string; occasion: 'done' | 'passed'; on: string }[] = [];
+}): ReviewDue[] {
+  const candidates: ReviewDue[] = [];
   for (const m of input.milestones) {
-    if (m.done && m.doneOn && m.doneOn <= input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'done', on: m.doneOn });
-    else if (!m.done && !m.delivered && m.dateOn < input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'passed', on: m.dateOn });
+    if (m.done && m.doneOn && m.doneOn <= input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'done', on: m.doneOn, due: m.dateOn });
+    else if (!m.done && !m.delivered && m.dateOn < input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'passed', on: m.dateOn, due: m.dateOn });
   }
   const latest = (o: 'done' | 'passed') => candidates.filter((c) => c.occasion === o).sort((a, b) => b.on.localeCompare(a.on))[0];
   if (input.made.length === 0) return [latest('done'), latest('passed')].filter((c): c is NonNullable<typeof c> => !!c).sort((a, b) => a.on.localeCompare(b.on));

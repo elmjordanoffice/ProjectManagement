@@ -205,7 +205,9 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
   });
 
   it('names, under a new risk’s title, the lessons it matches, for the managers alone', async () => {
-    expect((await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).map((l) => l.lessonId)).toEqual([k.lessons.L1]);
+    const [earlier, ...more] = await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' });
+    expect(more).toEqual([]);
+    expect(earlier).toEqual({ lessonId: k.lessons.L1, title: 'Hosting approval took seven weeks, not ten working days.', projectName: 'Qamar lab results app', costOrSaving: expect.objectContaining({ kind: 'cost', amountMinor: 6_400_000, currency: 'SAR' }) });
     expect(await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The booking screen needs another round.' })).toEqual([]);
     expect(await api('yousef').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).toEqual([]);
   });
@@ -223,6 +225,19 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       [k.lessons.L3, null],
       [k.lessons.L2, 'not_relevant'],
     ]);
+  });
+
+  it('offers a lesson again once its answer is taken back, by whoever gave it', async () => {
+    const answerOf = async (lessonId: string) => (await api('layla').lessons.offers.query({ projectId: DEMO.project })).offers.find((o) => o.lessonId === lessonId)!.answer;
+    const back = (who: 'layla' | 'hana' | 'yousef', lessonId: string) => api(who).lessons.takeBack.mutate({ projectId: DEMO.project, lessonId });
+    await api('layla').lessons.answer.mutate({ projectId: DEMO.project, lessonId: k.lessons.L3, answer: 'useful' });
+    for (const who of ['hana', 'yousef'] as const) await expect(back(who, k.lessons.L3)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await back('layla', k.lessons.L3);
+    expect(await answerOf(k.lessons.L3)).toBeNull();
+    await expect(back('layla', k.lessons.L3)).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    // One made into a risk stands in the register, so there is nothing to take back here.
+    await expect(back('layla', k.lessons.L1)).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    expect(await answerOf(k.lessons.L1)).toBe('made_risk');
   });
 });
 

@@ -119,6 +119,8 @@ export interface NotHeardLine {
   key: string;
   kind: NotHeardKind;
   recordId: string;
+  /** The task it opens: the commitment itself, or the work under review. */
+  taskId: string | null;
   /** The record's name or title, as the record holds it. */
   name: string;
   /** When word is needed: the due date, the review's end, the date needed. Lines are ordered by it. */
@@ -176,7 +178,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   const named = (id: string | null): { id: string; name: string } | null => (id && partyName.get(id) ? { id, name: partyName.get(id)! } : null);
   const answers = latestAnswers(input.answers);
   const raw: Omit<NotHeardLine, 'asked' | 'parentKey' | 'messageId'>[] = [];
-  const blank = { party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null } as const;
+  const blank = { taskId: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null } as const;
 
   // Commitments: due soon or overdue, the owners' last check-in 10 working days old or more, or none since it
   // started. Work held up by something late cannot start: its owner is asked nothing, and its party owes it to no one yet.
@@ -201,6 +203,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       key: notHeardKey('commitment', c.taskId),
       kind: 'commitment',
       recordId: c.taskId,
+      taskId: c.taskId,
       name: c.name,
       neededOn: c.due,
       lastWordOn: c.lastCheckin,
@@ -228,6 +231,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       key: notHeardKey('review', r.id),
       kind: 'review',
       recordId: r.id,
+      taskId: r.taskId,
       name: r.taskName,
       neededOn: r.reviewDue,
       lastWordOn: null,
@@ -338,6 +342,43 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
     if (l.kind === 'party') ordered.push(...lines.filter((c) => c.parentKey === l.key).sort(byNeeded));
   }
   return { lines: ordered };
+}
+
+/** Something others still owe us, on its day: nothing about it is overdue, and no word is asked for yet. */
+export interface ExpectedNext {
+  kind: 'dependency' | 'commitment' | 'review';
+  recordId: string;
+  name: string;
+  on: string;
+  /** The party it is expected from, where that is known. */
+  party: string | null;
+}
+
+/** At most this many things are said to come next. */
+export const EXPECTED_NEXT = 2;
+
+/**
+ * What others owe us next, the soonest first: dependencies, another party's work and deliveries under review, from today on
+ * and not on a line already. Work held up by something late is left out, because its own date can't hold.
+ */
+export function expectedNext(input: Pick<NotHeardInput, 'today' | 'parties' | 'dependencies' | 'commitments' | 'reviews'>, lines: readonly Pick<NotHeardLine, 'recordId'>[]): ExpectedNext[] {
+  const party = new Map(input.parties.map((p) => [p.id, p.name]));
+  const nameOf = (id: string | null) => (id && party.get(id)) || null;
+  const listed = new Set(lines.map((l) => l.recordId));
+  const all: ExpectedNext[] = [
+    ...input.dependencies.flatMap((d) => (d.neededBy ? [{ kind: 'dependency' as const, recordId: d.id, name: d.title, on: d.neededBy, party: nameOf(d.ownerPartyId) }] : [])),
+    ...input.commitments.flatMap((c) => (c.partyId && !c.heldUp && !c.delivered ? [{ kind: 'commitment' as const, recordId: c.taskId, name: c.name, on: c.due, party: nameOf(c.partyId) }] : [])),
+    ...input.reviews.map((r) => ({ kind: 'review' as const, recordId: r.id, name: r.taskName, on: r.reviewDue, party: r.partyName })),
+  ];
+  return all
+    .filter((e) => e.on >= input.today && !listed.has(e.recordId))
+    .sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name) || a.recordId.localeCompare(b.recordId))
+    .slice(0, EXPECTED_NEXT);
+}
+
+/** The lines an answer settles: the line itself, and beneath a party's own line everything it stands for. */
+export function notHeardGroup(result: NotHeardResult, key: string): NotHeardLine[] {
+  return result.lines.filter((l) => l.key === key || l.parentKey === key);
 }
 
 type Placed = Pick<NotHeardLine, 'parentKey'>;

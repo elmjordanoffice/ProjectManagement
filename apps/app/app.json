@@ -11,6 +11,6 @@
     "android": { "package": "app.almodeer", "blockedPermissions": ["android.permission.VIBRATE"] },
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png", "name": "Almodeer", "lang": "en" },
     "plugins": ["expo-router", "expo-font", "expo-localization"],
-    "experiments": { "typedRoutes": false }
+    "experiments": { "typedRoutes": false, "chunking": { "mode": "granular" } }
   }
 }

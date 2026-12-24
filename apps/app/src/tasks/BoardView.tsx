@@ -16,13 +16,11 @@ import { useFaces, type Faces } from '../schedule/type';
 import { endedOn } from '../schedule/work';
 import { ownersOf, sayingOf } from '../task/view';
 import { initialsOf } from '../ui';
-import { Icon } from '../ui/Icon';
-import { DotsThreeIcon } from '../ui/icons';
-import { domProps, web } from '../ui/web';
+import { web } from '../ui/web';
 import { boardOf, COLUMNS, inColumn, lanesOf, type Board, type Column, type Row, type Stack } from './board';
 import { CardStyle } from './CardStyle';
 import { sideOf } from './FilterTools';
-import { FacesOf, LEVEL, MilestoneOf, PieceRow, Unfold } from './pieces';
+import { FacesOf, LEVEL, MilestoneOf, MoveButton, PieceRow, Unfold } from './pieces';
 import { dueOf, lineOf } from './say';
 import { useCardDrag } from './useCardDrag';
 import type { TasksPage } from './useTasks';
@@ -50,7 +48,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   const foot = useFootRoom();
   const area = useRef<ComponentRef<typeof View>>(null);
   const panel = useMemo(() => taskPanelWords(locale, snapshot.today), [locale, snapshot.today]);
-  useCardDrag(area, (id, to) => {
+  useCardDrag<Column>(area, (id, to) => {
     const row = page.every.get(id);
     if (row && page.may(row.task)) move(row.task, to);
   });
@@ -328,24 +326,6 @@ function MoveMenu({ row: { task }, page }: { row: Row; page: TasksPage }) {
       button={({ opens, onPress }) => <MoveButton id={task.id} label={label} open={opens.open} size={touch ? 44 : 40} onPress={onPress} />}
       groups={[COLUMNS.map((status) => ({ words: w.schedule.statuses[status], on: status === task.status, onPress: () => to(status) }))]}
     />
-  );
-}
-
-function MoveButton({ id, label, open, size, onPress }: { id: string; label: string; open: boolean; size: number; onPress: () => void }) {
-  const { c, touch } = useLook();
-  const place = usePlace<TargetNode>(`move:${id}`);
-  return (
-    <Target
-      ref={place}
-      to={{ onPress }}
-      aria-label={label}
-      aria-expanded={open}
-      {...domProps({ 'aria-haspopup': 'menu' })}
-      {...mark({ more: '' })}
-      style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
-    >
-      <Icon icon={DotsThreeIcon} weight="bold" size={18} color={touch ? c.mute : c.ink} />
-    </Target>
   );
 }
 

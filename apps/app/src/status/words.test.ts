@@ -29,13 +29,13 @@ describe('the status in each reader’s words', () => {
     expect(whyLines('en', view('manager', [contract])).map((l) => l.text)).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
     expect(buildingLines('en', view('manager', [], [likely, cost(true)])).map((l) => [l.text, l.countsFrom])).toEqual([
       ['The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
-      ['At the rate so far the work would cost SAR 3,908,653.85, above the budget of SAR 3,600,000.00, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
+      ['Since 10 March 2027, the work would cost SAR 3,908,653.85 if costs carry on as they have so far, above the budget of SAR 3,600,000.00.', 'Counts from 24 March 2027 if it still holds.'],
     ]);
   });
 
   it('gives a team member or an observer the cost reason without an amount, which the server never sends them', () => {
     const counting = { ...cost(false), counting: true, since: '2027-03-24', countsFrom: null };
-    expect(whyLines('en', view('other', [counting])).map((l) => l.text)).toEqual(['At the rate so far the work would cost more than the budget, since 10 March 2027.']);
+    expect(whyLines('en', view('other', [counting])).map((l) => l.text)).toEqual(['Since 10 March 2027, the work would cost more than the budget if costs carry on as they have so far.']);
     expect(wordsReader({ reader: 'sponsor' })).toBe('sponsor');
     expect(wordsReader({ reader: 'leader' })).toBe('other');
   });

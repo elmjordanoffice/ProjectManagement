@@ -12,6 +12,7 @@ import {
   inDecisionFilter,
   issueOptions,
   latestOf,
+  leadsTo,
   outcomeDraftsLesson,
   quotedDate,
   slipLookBack,
@@ -244,5 +245,29 @@ describe('what a question to the sponsor offers (docs/reports-and-sponsor.md sec
     const approval = askOptions('approve', []);
     expect('options' in approval && askOptions('escalate', approval.options)).toEqual({ options: ['take_on', 'back_to_project'].map((id) => ({ id, label: id, origin: 'code', consequence: null })) });
     expect('options' in approval && askOptions('decide', approval.options)).toEqual({ refused: 'askOptions' });
+  });
+});
+
+describe('what a question about a piece of work puts at stake', () => {
+  const row = (id: string, over: { parentId?: string; milestone?: boolean; due?: string } = {}) => ({ id, parentId: null, milestone: false, due: null, ...over });
+  const link = (predecessorId: string, successorId: string) => ({ predecessorId, successorId });
+
+  it('is the first dated milestone that waits for it, however far along the links', () => {
+    const rows = [row('build'), row('test'), row('review', { milestone: true }), row('m4', { milestone: true, due: '2027-04-30' }), row('m9', { milestone: true, due: '2027-08-31' })];
+    const links = [link('build', 'test'), link('test', 'review'), link('review', 'm4'), link('m4', 'm9')];
+    expect(leadsTo('build', rows, links)?.id).toBe('m4');
+    expect(leadsTo('m4', rows, links)?.id).toBe('m9');
+    expect(leadsTo('m9', rows, links)).toBeNull();
+  });
+
+  it('follows what waits for its phase, and into a phase that waits', () => {
+    const rows = [row('design'), row('draw', { parentId: 'design' }), row('building'), row('code', { parentId: 'building' }), row('built', { parentId: 'building', milestone: true, due: '2027-05-01' })];
+    expect(leadsTo('draw', rows, [link('design', 'building')])?.id).toBe('built');
+  });
+
+  it('takes the earlier of two as near, and ends where the links go round', () => {
+    const rows = [row('a'), row('late', { milestone: true, due: '2027-06-01' }), row('soon', { milestone: true, due: '2027-05-01' })];
+    expect(leadsTo('a', rows, [link('a', 'late'), link('a', 'soon')])?.id).toBe('soon');
+    expect(leadsTo('a', [row('a'), row('b')], [link('a', 'b'), link('b', 'a')])).toBeNull();
   });
 });

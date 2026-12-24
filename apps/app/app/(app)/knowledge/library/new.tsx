@@ -1,6 +1,6 @@
-import { NewLibraryItemPage } from '../../../../src/knowledge/LibraryItemPage';
+import { KnowledgePage } from '../../../../src/knowledge/page/KnowledgePage';
 
 /** Adding to the Library, with `?kind=`. */
 export default function NewLibraryItemRoute() {
-  return <NewLibraryItemPage />;
+  return <KnowledgePage at="new" />;
 }

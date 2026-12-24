@@ -1,0 +1,87 @@
+import { OutgoingPage } from '@/living/outgoing/OutgoingPage';
+import { around, inBoth, pages, peopleOfSalma, readOn, wordRequest, type Managed } from '../answers/outgoing';
+import { lab, portal } from '../answers/documents';
+import { Refused, served, type Answers } from '../served';
+
+const { draft, approved, sent, due, paid, golive, signed, salma, change } = pages;
+const page = (answers: Answers) => served({ at: '/plan/documents/outgoing/r1', params: { id: 'r1' }, answers: { ...around, ...answers } }, () => <OutgoingPage id="r1" />);
+const as = (over: Partial<(typeof portal)['projects.list'][number]>) => ({ 'projects.list': portal['projects.list'].map((p) => ({ ...p, ...over })) });
+const actions = (of: Managed, over: Partial<Managed['actions']>) => ({ ...of.actions, ...over });
+const nothing = Object.fromEntries(Object.keys(draft.en.actions).map((k) => [k, false])) as Managed['actions'];
+const source = (state: 'changed' | 'gone', under: 'basis' | 'due') => ({ sources: draft.en.sources.map((s) => (s.under === under ? { ...s, state } : s)) });
+
+const NOTE = 'Kindly send the payment advice to our finance team, and tell us if anything is missing from this request.';
+const withNote = (of: typeof draft, words: string) => {
+  const one = (l: 'en' | 'ar'): Managed => {
+    const { doc } = of[l];
+    const end = doc.sections.length - 1;
+    return { ...of[l], note: words, doc: { ...doc, sections: words ? [...doc.sections.slice(0, end), { key: 'note', heading: l === 'en' ? 'Note' : 'ملاحظة', blocks: [{ type: 'paragraph', text: words, sources: null }] }, ...doc.sections.slice(end)] : doc.sections } };
+  };
+  return { en: one('en'), ar: one('ar') };
+};
+const twoSums = { methodChoice: { percent: 10, percentage: '48000000', amount: '45000000', digits: 2, currency: 'SAR', chosen: null } } as unknown as Partial<Managed>;
+
+/** The whole course of one request: what is pressed is kept, as the server would. */
+const course = (): Answers => {
+  let at: typeof draft = draft;
+  let over: Partial<Managed> = {};
+  const to = (next: typeof draft, more: Partial<Managed> = {}) => {
+    at = next;
+    over = more;
+    return { version: next.en.version, dueOn: due.en.dueOn, dueNonWorking: true, ok: true };
+  };
+  return {
+    'outgoing.get': ({ language }: { language?: 'en' | 'ar' }) => ({ ...at[language ?? 'en'], language: 'en', ...over }),
+    'outgoing.edit': ({ patch }: { patch: { note?: string; title?: string } }) => to(patch.note === undefined ? at : withNote(draft, patch.note), patch.title ? { title: patch.title } : {}),
+    'outgoing.composeAgain': () => to(draft),
+    'outgoing.approve': () => to(approved),
+    'outgoing.reopen': () => to(draft),
+    'outgoing.cancel': () => to(draft, { status: 'cancelled', actions: nothing }),
+    'outgoing.text': { text: 'Payment request 1' },
+    'outgoing.exportLink': { url: '#', filename: 'request.pdf' },
+    'outgoing.markSent': ({ share }: { share: Managed['readers'] }) => to(sent, { readers: share }),
+    'outgoing.invoiceReceived': () => to(due),
+    'outgoing.outcome': () => to(paid),
+  };
+};
+
+export default {
+  /** Worked out from the contract, for the project manager to approve. */
+  draft: page(inBoth(draft)),
+  /** Pressing goes all the way: approve it, take it, mark it as sent, the invoice, the payment. */
+  course: page(course()),
+  noted: page(inBoth(withNote(draft, NOTE))),
+  /** The co-manager prepares it. Approving it is the project manager's. */
+  coManager: page({ ...as({ myRole: 'co_manager' }), ...inBoth(draft, { actions: actions(draft.en, { approve: false, cancel: false }) }) }),
+  coManagerSums: page({ ...as({ myRole: 'co_manager' }), ...inBoth(draft, { ...twoSums, actions: actions(draft.en, { approve: false, cancel: false }) }) }),
+  /** What must be settled before it is approved. */
+  twoSums: page(inBoth(draft, twoSums)),
+  changed: page(inBoth(draft, source('changed', 'basis'))),
+  gone: page(inBoth(draft, { ...source('gone', 'due'), ...twoSums })),
+  approved: page(inBoth(approved)),
+  approvedByCo: page({ ...as({ myRole: 'co_manager' }), ...inBoth(approved, { actions: actions(approved.en, { markSent: false, reopen: false, cancel: false }) }) }),
+  /** A week after the approval, the days since then are offered. */
+  later: page(inBoth(approved, { today: '2027-03-17' })),
+  /** Something under it changed after it was approved, so it can't go out. */
+  stale: page(inBoth(approved, { ...source('changed', 'basis'), actions: actions(approved.en, { markSent: false, export: false }) })),
+  sent: page(inBoth(sent, { readers: ['team', 'sponsor'] })),
+  due: page(inBoth(due, { today: '2027-03-29' })),
+  late: page(inBoth(due, { today: '2027-04-28' })),
+  paid: page(inBoth(paid, { today: '2027-04-20', outcomeOn: '2027-04-19' })),
+  /** Released by a milestone, with a term that the client never got an invoice for. */
+  golive: page(inBoth(golive)),
+  signed: page(inBoth(signed)),
+  cancelled: page(inBoth(draft, { status: 'cancelled', actions: nothing })),
+  archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }), ...inBoth(sent) }),
+  longName: page(inBoth(draft, { title: 'Payment request for the acceptance of the integration with the hospital information systems of every site of the cluster' })),
+  /** The client's own representative reads what was sent. */
+  client: page({ ...as({ myRole: 'client_rep' }), ...inBoth(salma, readOn), 'projects.people': peopleOfSalma }),
+  /** A change request that was sent and came back signed, to someone who reads it. */
+  change: page({ ...as({ myRole: 'client_rep' }), ...inBoth(change, { ...readOn, outcome: 'signed', outcomeOn: '2026-10-22' }), 'projects.people': peopleOfSalma, 'archive.items': { ...lab['archive.items'], items: lab['archive.items'].items.slice(0, 1).map((i) => ({ ...i, id: 'f1', type: 'file' as const, subKind: 'signed_copy' as const, linkedId: 'r1' })) } }),
+  /** A request for word, which Not heard yet approves and sends: a manager reads it before that, and the client after. */
+  word: page(inBoth(wordRequest('draft'))),
+  wordSent: page({ ...as({ myRole: 'client_rep' }), ...inBoth(wordRequest('sent')), 'projects.people': peopleOfSalma }),
+  loading: page({}),
+  failed: page({ 'outgoing.get': new Refused('INTERNAL_SERVER_ERROR') }),
+  notShared: page({ 'outgoing.get': new Refused('notFound', 404) }),
+};

@@ -36,8 +36,29 @@ export async function latestRun(tx: Tx, projectId: string, succeeded: boolean): 
 }
 
 /**
+ * The reading whose facts are shown and checked: the latest that finished. Before any has, it is the one under way, from
+ * the moment its facts are found, so nobody waits for the rest of it to begin.
+ */
+export async function shownRun(tx: Tx, projectId: string): Promise<string | null> {
+  const rows = await tx.execute<{ id: string }>(
+    sql`select id from extraction_run
+        where project_id = ${projectId} and (status = 'succeeded' or (status in ('queued', 'running') and step <> 'extract'))
+        order by status = 'succeeded' desc, finished_at desc nulls last, created_at desc limit 1`,
+  );
+  return rows.rows[0]?.id ?? null;
+}
+
+/** Runs what copies decisions from one reading into another. The audit trail already holds them (app.audit_reading). */
+export async function carrying(tx: Tx, copy: () => Promise<void>): Promise<void> {
+  await tx.execute(sql`select set_config('app.carrying', 'on', true)`);
+  await copy();
+  await tx.execute(sql`select set_config('app.carrying', '', true)`);
+}
+
+/**
  * Queues a reading of every parsed document of the project, answers included, as the person in the
- * transaction, in their language. Says why not when a reading is already under way or nothing is
+ * transaction, in their language. Where the latest reading stopped partway and was of these same
+ * documents, the new one goes on from there with its facts, and pays for no step twice. Says why not when a reading is already under way or nothing is
  * parsed yet; Deputy being set up is the caller's to check.
  */
 export async function queueReading(tx: Tx, orgId: string, projectId: string): Promise<{ runId: string } | { refused: 'readingInProgress' | 'noDocuments' }> {
@@ -52,12 +73,38 @@ export async function queueReading(tx: Tx, orgId: string, projectId: string): Pr
     )
   ).rows.map((r) => r.id);
   if (docs.length === 0) return { refused: 'noDocuments' };
+  const latest = (
+    await tx.execute<{ id: string; step: string; same: boolean }>(
+      sql`select id, step, document_ids @> ${sql.param(docs)}::uuid[] and document_ids <@ ${sql.param(docs)}::uuid[] as same
+          from extraction_run where project_id = ${projectId} and status = 'succeeded' order by finished_at desc nulls last limit 1`,
+    )
+  ).rows[0];
+  const stopped = latest && latest.step !== 'done' && latest.same ? latest : null;
   const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
-  await tx.execute(sql`insert into extraction_run (id, org_id, project_id, document_ids, language, prompt_versions, requested_by)
+  await tx.execute(sql`insert into extraction_run (id, org_id, project_id, document_ids, language, prompt_versions, requested_by, step, continues)
                        values (${id}, ${orgId}, ${projectId}, ${sql.param(docs)}::uuid[], (select locale from app_user where id = app.user_id()),
-                               ${JSON.stringify(PROMPT_VERSIONS)}::jsonb, app.user_id())`);
+                               ${JSON.stringify(PROMPT_VERSIONS)}::jsonb, app.user_id(), ${stopped?.step ?? 'extract'}, ${stopped?.id ?? null})`);
+  if (stopped) await copyFound(tx, stopped.id, id);
   await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'read_documents', ${id}, app.user_id())`);
   return { runId: id };
+}
+
+/**
+ * Gives a reading what the one it goes on from had found: its facts as they were read, and its issues where they were
+ * looked for, each with its quotes. The decisions made on them come over when it finishes (pipeline.ts, carryReviews).
+ */
+async function copyFound(tx: Tx, from: string, to: string): Promise<void> {
+  await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation)
+                       select app.uuidv7(), org_id, project_id, ${to}, kind, ordinal, coalesce(extracted_fields, fields), origin, needs_confirmation from contract_item where run_id = ${from}`);
+  await tx.execute(sql`insert into finding (id, org_id, project_id, run_id, ordinal, kind, severity, title, explanation)
+                       select app.uuidv7(), org_id, project_id, ${to}, ordinal, kind, severity, title, explanation from finding where run_id = ${from}`);
+  // Both number what they found in the order it was read, so a quote finds its new subject by its number.
+  for (const [type, table] of [['contract_item', sql`contract_item`], ['finding', sql`finding`]] as const) {
+    await tx.execute(sql`insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset)
+                         select app.uuidv7(), c.org_id, c.project_id, c.subject_type, n.id, c.passage_id, c.quote, c.start_offset, c.end_offset
+                         from citation c join ${table} o on o.id = c.subject_id and o.run_id = ${from} join ${table} n on n.run_id = ${to} and n.ordinal = o.ordinal
+                         where c.subject_type = ${type}`);
+  }
 }
 
 /** The quotes each subject rests on, in reading order: the contract first, then its annexes and the rest. */

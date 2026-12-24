@@ -1,3 +1,3 @@
-import ScopeScreen from '../../../src/registers/ScopeScreen';
+import Scope from '../../../src/registers/scope/Scope';
 
-export default ScopeScreen;
+export default Scope;

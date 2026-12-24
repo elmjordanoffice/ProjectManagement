@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
-import { changeDates, changeFacts } from './whatIfDates';
+import { brings, changeDates, changeFacts, whyStays } from './whatIfDates';
 import { finishOf } from './finish';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 
@@ -69,6 +69,33 @@ const plan = (over: Partial<WhatIfPlan> = {}): WhatIfPlan => ({
   ...over,
 });
 const datesOf = (p: WhatIfPlan, changes: WhatIfChange[]) => changeDates(p, changes, workOutScenario(p, changes, 'plan'));
+
+describe('why the key date stays', () => {
+  const why = (p: WhatIfPlan, changes: WhatIfChange[]) => whyStays(p, workOutScenario(p, changes, 'plan'));
+
+  it('says what moves within the room it has, and what comes sooner while other work holds the date', () => {
+    expect(why(plan(), [])).toEqual({ why: 'still', tasks: 0 });
+    expect(why(plan(), [{ kind: 'duration', taskId: T.extra, days: 8 }])).toEqual({ why: 'room', tasks: 1 });
+    expect(why(plan(), [{ kind: 'duration', taskId: T.extra, days: 2 }])).toEqual({ why: 'others', tasks: 1 });
+  });
+
+  it('says nothing where the date moves, where a date somebody set holds it, or where some go later and some sooner', () => {
+    expect(why(plan(), [{ kind: 'duration', taskId: T.build, days: 15 }])).toBeNull();
+    const held = plan({ schedule: { ...schedule, tasks: schedule.tasks.map((t) => (t.id === T.golive ? { ...t, constraintType: 'SNET' as const, constraintDate: '2027-02-07' } : t)) } });
+    expect(why(held, [{ kind: 'duration', taskId: T.build, days: 5 }])).toBeNull();
+    expect(why(held, [{ kind: 'duration', taskId: T.build, days: 11 }])).toMatchObject({ why: 'room' });
+    expect(why(held, [{ kind: 'duration', taskId: T.build, days: 9 }, { kind: 'duration', taskId: T.extra, days: 8 }])).toBeNull();
+  });
+});
+
+describe('whether a change brings anything nearer to its day', () => {
+  it('is so where the key date comes sooner or something is back on its day, and not where all stays or slips', () => {
+    expect(brings(datesOf(plan(), []), 'plan')).toBe(false);
+    expect(brings(datesOf(plan(), [{ kind: 'duration', taskId: T.extra, days: 6 }]), 'plan')).toBe(false);
+    expect(brings(datesOf(plan(), [{ kind: 'duration', taskId: T.build, days: 15 }]), 'plan')).toBe(false);
+    expect(brings(datesOf(plan(), [{ kind: 'duration', taskId: T.build, days: 5 }]), 'plan')).toBe(true);
+  });
+});
 
 describe('every date of a change, on both bases', () => {
   it('counts what is missed and late if the rest goes to plan, and at the pace so far', () => {

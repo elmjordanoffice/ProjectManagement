@@ -78,6 +78,9 @@ export function slipLateness(locale: Locale, count: number, second?: number): st
   return count === 0 ? w.onDate : pluralise(locale, count > 0 ? w.late : w.early, Math.abs(count));
 }
 
+/** The same as a number, for a page that sets it in large digits. */
+export const daysLate = (due: string, on: string): number => days(due, on);
+
 /** How a landing stands to its date in the contract. */
 export const landedLateness = (locale: Locale, on: string, due: SlipDue): string => slipLateness(locale, days(due.on, on), due.or ? days(due.or, on) : undefined);
 

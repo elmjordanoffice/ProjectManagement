@@ -7,16 +7,17 @@
  * through `appRouter.createCaller` with the person's own context, as the register exports do
  * (apps/server/src/registers/exportRoutes.ts). Every route keeps its own checks, `app.project_role`,
  * row-level security and the definer functions' rules, so a digest can hold nothing the same person's
- * project Today would not show them. The calls run one after another, so a digest holds one of the
- * pool's connections at a time. Nothing reads across projects in one query, and nothing runs as anyone
- * else but the status pipeline, which every reader's status already uses.
+ * project Today would not show them. The status runs first, in a transaction of its own; then every call
+ * reads in the digest's one reading (`inOneReading`), so a digest holds one of the pool's connections at a
+ * time. Nothing reads across projects in one query, and nothing runs as anyone else but the status
+ * pipeline, which every reader's status already uses.
  *
  * Of each answer the digest keeps only what Today's composers need: the counts, ids, dates, names and
  * words of its lines (`TodayDigest`). A commitment says how many wait on it, never who; the people
  * prompts are a count; the only person's id is the reader's own, for a check-in from a line.
  */
-import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, notHeardMoreThanToday, notHeardOnToday, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
-import { sql, withContext, type Tx } from '@almodeer/db';
+import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, mattersOf, notHeardMoreThanToday, notHeardOnToday, todayCounts, type Commitment, type Matter, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
 import { createCalendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import type { appRouter } from '../router';
@@ -25,8 +26,9 @@ import { myPerson } from '../commitments/load';
 import { todayIn } from '../plan/snapshot';
 import { asksOf } from '../routers/sponsor';
 import { composeSince, sinceFinish } from '../since/compose';
+import { refreshStatus } from '../status/pipeline';
 import { readStatus, type StatusView } from '../status/view';
-import { withSharedLoads } from './shared';
+import { inOneReading, runAs, withSharedLoads, type Reader } from './shared';
 
 type Caller = ReturnType<typeof appRouter.createCaller>;
 
@@ -44,12 +46,10 @@ export async function callerFor(ctx: DigestContext): Promise<Caller> {
 
 /** Runs `fn` as the person, in the organisation open, with the pinned day where tests pin it. */
 export function asPerson<T>(ctx: DigestContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return withContext(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
-    const pinned = ctx.config.ALMODEER_TODAY;
-    if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
-    return fn(tx);
-  });
+  return runAs(readerOf(ctx), fn);
 }
+
+export const readerOf = (ctx: DigestContext): Reader => ({ db: ctx.db, userId: ctx.userId, orgId: ctx.orgId, pinned: ctx.config.ALMODEER_TODAY });
 
 /** The project as the person reads it, with the role they hold on it; null when they cannot read it. */
 export interface Held {
@@ -139,11 +139,12 @@ function managersOwn(list: Awaited<ReturnType<Caller['commitments']['list']>>, n
 
 /**
  * A client's or vendor's side, as their guest home reads it through their party: what their side owes and
- * has neither kept nor delivered. One that cannot start yet says what it waits for, as far as their page tells, and is not late.
+ * has neither kept nor delivered. One that cannot start yet says what it waits for, their own by name and ours as the project team, and is not late.
  */
 function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): TodayCommitment[] {
   return party.commitments
-    .filter((c) => c.relation === 'owes' && !c.kept && !c.delivered)
+    .filter((c) => c.relation === 'owes')
+    .filter((c) => !c.kept && !c.delivered)
     .sort((a, b) => (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31') || a.name.localeCompare(b.name))
     .map((c, i) => ({
       taskId: c.taskId,
@@ -155,7 +156,7 @@ function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): 
       reasons: c.overdue ? ['overdue' as const] : [],
       heldUp: c.waitsToStart,
       heldUpBy: c.heldUpBy.map((h) => ({ ...h, owners: [], yours: false })),
-      forProjectTeam: c.forProjectTeam,
+      forProjectTeam: c.needs > 0,
       waiting: c.waiting.length,
       teamWaits: c.teamWaits,
       downstream: 0,
@@ -198,32 +199,78 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
   };
 }
 
+/** The part of a digest that waits for the person themselves, by the role they hold: what their matters are made of (`mattersOf`). */
+type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'asks'>;
+
+/** What waits for someone who doesn't manage the project; `list` is a team member's commitments. */
+async function theirsOn(ctx: DigestContext, call: Caller, { projectId, role, today }: { projectId: string; role: ProjectRole; today: string }): Promise<Theirs> {
+  const theirs: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, asks: [] };
+  const guest = GUESTS.includes(role);
+  let taskNames = new Map<string, string>();
+  if (role === 'team') {
+    const list = await call.commitments.list({ projectId });
+    const names = new Map(list.people.map((p) => [p.id, p.name]));
+    taskNames = new Map(list.commitments.map((c) => [c.taskId, c.name]));
+    // A team member's own commitments late or at risk, most serious first: their Today's first things.
+    theirs.own = list.commitments
+      .filter((c) => isLateOrAtRisk(c) && c.owners.some((o) => o.personId === list.myPersonId))
+      .sort(byRisk)
+      .map((c) => commitmentLine(c, list.myPersonId, today, (id) => names.get(id) ?? ''));
+  }
+  if (guest) {
+    const party = await call.commitments.party({ projectId });
+    taskNames = new Map(party.commitments.map((c) => [c.taskId, c.name]));
+    // A client answers deliveries; a vendor is asked none.
+    theirs.guest = { partyName: party.partyName, owes: guestOwes(party), deliveries: role === 'client_rep' ? await call.acceptance.waiting({ projectId }) : [] };
+  }
+  if (role === 'sponsor') {
+    // A project where the person is sponsor gives its questions and values due only: no check-in, confidence, prompt or review (decision E32).
+    theirs.asks = await asPerson(ctx, (tx) => asksOf(tx, projectId, today));
+  } else {
+    const moments = await call.sprintMoments.today({ projectId });
+    theirs.moments = moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null;
+  }
+  // An owner asked for word, other than the managers, who read Not heard yet instead.
+  if (role === 'team' || guest) {
+    theirs.wordAsks = (await call.notHeard.mine({ projectId })).map((r) => ({ id: r.id, taskId: r.taskId, taskName: taskNames.get(r.taskId) ?? '', askedBy: r.askedBy, askedOn: r.askedOn }));
+  }
+  theirs.due = (await call.benefits.due({ projectId })).lines;
+  return theirs;
+}
+
+/** The matters of someone who doesn't manage the project, from the part of their digest they are made of. */
+export async function mattersOfTheirs(ctx: DigestContext, on: { projectId: string; role: ProjectRole; today: string }): Promise<Matter[]> {
+  return mattersOf({ role: on.role, today: on.today, ...(await theirsOn(ctx, await callerFor(ctx), on)) });
+}
+
 /**
  * The person's digest of one project. Refused where they hold no role on it (`notOnProject`), so an
  * owner, admin or portfolio lead never reaches a project's lines through it, and for an archived
  * project, whose values due come from `today.archivedDue`.
  */
 export function composeDigest(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
-  return withSharedLoads(ctx, () => compose(ctx, projectId));
+  return withSharedLoads(ctx, async () => {
+    const project = await asPerson(ctx, (tx) => heldProject(tx, projectId));
+    if (!project?.role) throw notOnProject();
+    if (project.archivedOn) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectArchived' });
+    // One run of the rule for the row and for "Since you last looked", so both read the same finish; recorded before the reading opens.
+    if (!GUESTS.includes(project.role)) await refreshStatus(ctx.db, ctx.orgId, ctx.userId, projectId, ctx.config.ALMODEER_TODAY);
+    return inOneReading(readerOf(ctx), () => compose(ctx, project, project.role!));
+  });
 }
 
-async function compose(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
+async function compose(ctx: DigestContext, project: Held, role: ProjectRole): Promise<TodayDigest> {
+  const projectId = project.id;
   const pinned = ctx.config.ALMODEER_TODAY;
-  const head = await asPerson(ctx, async (tx) => {
-    const project = await heldProject(tx, projectId);
-    if (!project?.role) return null;
-    return { project, role: project.role, personId: await myPerson(tx, projectId) };
-  });
-  if (!head) throw notOnProject();
-  if (head.project.archivedOn) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectArchived' });
-  const { project, role, personId } = head;
+  const personId = await asPerson(ctx, (tx) => myPerson(tx, projectId));
   const today = todayIn(project.timeZone, pinned);
   const call = await callerFor(ctx);
   const manages = MANAGERS.includes(role);
   const guest = GUESTS.includes(role);
   const pm = role === 'manager';
-  // One run of the rule for the row and for "Since you last looked", so both read the same finish.
   const { view, run } = guest ? { view: null, run: null } : await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned }, projectId);
+  // Those who read the plan read the commitments here: the managers. The team's are read with what waits for them.
+  const theirs: Theirs = manages ? { own: [], wordAsks: [], moments: null, due: [], guest: null, asks: [] } : await theirsOn(ctx, call, { projectId, role, today });
 
   const digest: TodayDigest = {
     project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn },
@@ -234,27 +281,25 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
     counts: null,
     warning: null,
     chooseApproach: false,
-    moments: null,
-    own: [],
+    moments: theirs.moments,
+    own: theirs.own,
     atRisk: [],
-    guest: null,
-    asks: [],
-    wordAsks: [],
+    guest: theirs.guest,
+    asks: theirs.asks,
+    wordAsks: theirs.wordAsks,
     notHeard: null,
     reviews: [],
-    due: [],
+    due: theirs.due,
     comingUp: [],
     briefs: [],
     offers: null,
     since: false,
   };
 
-  // Those who read the plan read the commitments: the managers, the team and the sponsor (whose lines here are only their questions).
-  const list = manages || role === 'team' ? await call.commitments.list({ projectId }) : null;
-  const names = new Map((list?.people ?? []).map((p) => [p.id, p.name]));
-  const nameOf = (id: string) => names.get(id) ?? '';
-
-  if (manages && list) {
+  if (manages) {
+    const list = await call.commitments.list({ projectId });
+    const names = new Map(list.people.map((p) => [p.id, p.name]));
+    const nameOf = (id: string) => names.get(id) ?? '';
     digest.counts = todayCounts({
       manages,
       pm,
@@ -284,43 +329,10 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
       .filter((b) => !b.past && b.meetsOn <= until)
       .map((b): TodayBrief => ({ id: b.id, meetsOn: b.meetsOn, with: b.with, partyName: b.partyName, title: b.title }));
     digest.offers = await offersOf(call, projectId);
-  }
-
-  if (role === 'team' && list) {
-    // A team member's own commitments late or at risk, most serious first: their Today's first things and its ring's items.
-    digest.own = list.commitments
-      .filter((c) => isLateOrAtRisk(c) && c.owners.some((o) => o.personId === list.myPersonId))
-      .sort(byRisk)
-      .map((c) => commitmentLine(c, list.myPersonId, today, nameOf));
-  }
-
-  let partyNames = new Map<string, string>();
-  if (guest) {
-    const party = await call.commitments.party({ projectId });
-    partyNames = new Map(party.commitments.map((c) => [c.taskId, c.name]));
-    digest.guest = {
-      partyName: party.partyName,
-      owes: guestOwes(party),
-      // A client answers deliveries; a vendor is asked none.
-      deliveries: role === 'client_rep' ? await call.acceptance.waiting({ projectId }) : [],
-    };
-  }
-
-  if (role === 'sponsor') {
-    // A project where the person is sponsor gives its questions and values due only: no check-in, confidence, prompt or review (decision E32).
-    digest.asks = await asPerson(ctx, (tx) => asksOf(tx, projectId, today));
-  } else {
     const moments = await call.sprintMoments.today({ projectId });
     digest.moments = moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null;
+    digest.due = (await call.benefits.due({ projectId })).lines;
   }
-
-  // An owner asked for word, other than the managers, who read Not heard yet instead.
-  if (role === 'team' || guest) {
-    const taskName = (id: string) => list?.commitments.find((c) => c.taskId === id)?.name ?? partyNames.get(id) ?? '';
-    digest.wordAsks = (await call.notHeard.mine({ projectId })).map((r) => ({ id: r.id, taskId: r.taskId, taskName: taskName(r.taskId), askedBy: r.askedBy, askedOn: r.askedOn }));
-  }
-
-  digest.due = (await call.benefits.due({ projectId })).lines;
 
   // The mark on the project's row: its "Since you last looked" holds a line not opened, read without a visit (decision E140).
   const since = await asPerson(ctx, (tx) => composeSince(tx, { projectId, space: role === 'sponsor' ? 'sponsor_home' : 'today', userId: ctx.userId, pinned, finish: sinceFinish(run), readOnly: true }));

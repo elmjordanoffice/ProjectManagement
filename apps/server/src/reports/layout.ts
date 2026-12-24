@@ -45,6 +45,7 @@ import {
   type ReasonForWords,
   type StatusReader,
 } from '@almodeer/i18n';
+import { periodWords } from '../delivery/document';
 import type { ReportChart } from '../exports/reportCharts';
 import { agileFigureLabel, agileName, releasesLines, sprintsLines, velocityLines } from './agileLayout';
 import { contentRule, flagOf, holdsFlaggedPart } from './compose';
@@ -140,6 +141,9 @@ export interface LayoutContext {
 
 const words = (locale: Locale) => messages(locale).reports;
 export const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+
+/** A record's name that stands as a sentence of its own before what is said of it, so it ends as one. */
+export const asSentence = (name: string) => (/[.!?؟…]\u2069?$/.test(name) ? name : `${name}.`);
 const day = (locale: Locale, iso: string) => formatDate(locale, iso, 'long');
 
 /** A figure's value in words. */
@@ -280,6 +284,7 @@ function deliveredLine(locale: Locale, r: ContentRow, shown: Shown, audience: Re
 function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: ReportContent, today: string): LaidLine[] {
   const l = words(locale).lines;
   const name = (r: ContentRow) => own(locale, r.name);
+  const alone = (r: ContentRow) => asSentence(name(r));
   const line = (r: ContentRow, text: string, source: FigureSource | null): LaidLine => ({ text, recordId: r.id, source, flagged: r.internal === true && flagOf(content.audience) !== null });
   switch (block.key) {
     case 'milestones':
@@ -315,7 +320,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         return line(
           r,
           sentences(
-            interpolate(l.milestone, { name: name(r) }),
+            interpolate(l.milestone, { name: alone(r) }),
             r.figures.baseline && interpolate(l.milestoneBaseline, { date: shown.text(r.figures.baseline) }),
             contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), r.source) }),
             r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : (deliveredLine(locale, r, shown, content.audience) ?? l.milestoneNotDone),
@@ -330,12 +335,12 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       return block.rows.map((r) => {
         const like = r.tags.find((x) => x.startsWith('likelihood_'))?.slice('likelihood_'.length) as keyof typeof l.ratings | undefined;
         const impact = r.tags.find((x) => x.startsWith('impact_'))?.slice('impact_'.length) as keyof typeof l.ratings | undefined;
-        const head = like && impact ? interpolate(l.risk, { name: name(r), likelihood: l.ratings[like], impact: l.ratings[impact] }) : interpolate(l.riskUnrated, { name: name(r) });
+        const head = like && impact ? interpolate(l.risk, { name: alone(r), likelihood: l.ratings[like], impact: l.ratings[impact] }) : interpolate(l.riskUnrated, { name: alone(r) });
         return line(r, sentences(head, r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id });
       });
     case 'issues':
     case 'lessons':
-      return block.rows.map((r) => line(r, sentences(interpolate(l.entry, { name: name(r) }), r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id }));
+      return block.rows.map((r) => line(r, sentences(interpolate(l.entry, { name: alone(r) }), r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id }));
     case 'benefits':
       // Each benefit with its latest value and what its values show, in the Benefits page's words (docs/closure-and-portfolio.md section 5.10).
       return block.rows.map((r) => line(r, benefitLine(locale, r, (key) => shown.raw(key)), { measure: 'register_entry', entryId: r.id }));
@@ -343,11 +348,11 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       return block.rows.map((r) => {
         const text = r.figures.decided
           ? r.source
-            ? interpolate(l.decided, { name: name(r), date: shown.text(r.figures.decided), chosen: own(locale, r.source) })
-            : interpolate(l.decidedPlain, { name: name(r), date: shown.text(r.figures.decided) })
+            ? interpolate(l.decided, { name: alone(r), date: shown.text(r.figures.decided), chosen: own(locale, r.source) })
+            : interpolate(l.decidedPlain, { name: alone(r), date: shown.text(r.figures.decided) })
           : r.figures.decideBy
-            ? interpolate(l.toDecide, { name: name(r), date: shown.text(r.figures.decideBy) })
-            : interpolate(l.toDecidePlain, { name: name(r) });
+            ? interpolate(l.toDecide, { name: alone(r), date: shown.text(r.figures.decideBy) })
+            : interpolate(l.toDecidePlain, { name: alone(r) });
         return line(r, text, { measure: 'decision', decisionId: r.id });
       });
     case 'changes':
@@ -822,7 +827,7 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
     }
   });
   const kindFor = interpolate(w.report.kindFor, { kind: reportKindName(locale, content.reportKind), audience: party && content.audience === 'client' ? own(locale, party) : audienceName(locale, content.audience) });
-  return { language: locale, title: ctx.title, period: periodText(locale, content.period), meta: [kindFor, ...(ctx.meta ?? [])], blocks };
+  return { language: locale, title: ctx.title, period: periodWords(locale, content.period.from, content.period.to), meta: [kindFor, ...(ctx.meta ?? [])], blocks };
 }
 
 /**

@@ -99,22 +99,24 @@ const ENTRY_ORDER: Record<string, number> = { risk: 0, issue: 1, assumption: 2, 
 
 /** This project as its managers read it: its clients, how its work runs, and its confirmed records that lessons are matched against. */
 async function matchProject(tx: Tx, projectId: string): Promise<MatchProject> {
-  const project = (
-    await tx.execute<{ approach: DeliveryApproach; chosen: boolean; cadence: Cadence | null }>(
+  const [found, parties, records, facts, work] = await Promise.all([
+    tx.execute<{ approach: DeliveryApproach; chosen: boolean; cadence: Cadence | null }>(
       sql`select p.approach, p.approach_chosen_at is not null as chosen, (select s.cadence from agile_setup s where s.project_id = p.id) as cadence
           from project p where p.id = ${projectId}`,
-    )
-  ).rows[0]!;
-  const clients = (await tx.execute<{ name: string }>(sql`select name from party where project_id = ${projectId} and kind = 'client' order by name`)).rows.map((r) => r.name);
-  const entries = (
-    await tx.execute<{ kind: MatchRecord['kind']; title: string }>(
+    ),
+    tx.execute<{ name: string }>(sql`select name from party where project_id = ${projectId} and kind = 'client' order by name`),
+    tx.execute<{ kind: MatchRecord['kind']; title: string }>(
       sql`select kind::text as kind, title from register_entry where project_id = ${projectId} and state = 'confirmed' order by kind, number`,
-    )
-  ).rows.sort((a, b) => ENTRY_ORDER[a.kind]! - ENTRY_ORDER[b.kind]!);
-  const deliverables = (await currentFacts(tx, projectId)).filter((f) => f.kind === 'deliverable').map((f) => ({ kind: 'deliverable' as const, title: f.link.label }));
-  const tasks = (await tx.execute<{ name: string }>(sql`select name from plan_task where project_id = ${projectId} order by position`)).rows.map((t) => ({ kind: 'task' as const, title: t.name }));
+    ),
+    currentFacts(tx, projectId),
+    tx.execute<{ name: string }>(sql`select name from plan_task where project_id = ${projectId} order by position`),
+  ]);
+  const project = found.rows[0]!;
+  const entries = [...records.rows].sort((a, b) => ENTRY_ORDER[a.kind]! - ENTRY_ORDER[b.kind]!);
+  const deliverables = facts.filter((f) => f.kind === 'deliverable').map((f) => ({ kind: 'deliverable' as const, title: f.link.label }));
+  const tasks = work.rows.map((t) => ({ kind: 'task' as const, title: t.name }));
   return {
-    clients,
+    clients: parties.rows.map((r) => r.name),
     approach: approachOf({ approach: project.approach, chosenAt: project.chosen ? 'chosen' : null, cadence: project.cadence }).choice,
     records: [...entries, ...deliverables, ...tasks],
   };
@@ -149,14 +151,12 @@ const asMatch = (c: Candidate): MatchLesson => ({ id: c.id, title: c.title, tags
 
 /** Each lesson offered to a project, scored now, with the answer kept for those answered. */
 export async function offersOf(tx: Tx, projectId: string) {
-  const all = await candidates(tx, projectId);
-  const project = await matchProject(tx, projectId);
-  const kept = new Map(
-    (await tx.execute<{ lesson_id: string; score: number; why: FitReason[] }>(sql`select lesson_id, score, why from lesson_offer where project_id = ${projectId}`)).rows.map((o) => [
-      o.lesson_id,
-      o,
-    ]),
-  );
+  const [all, project, answers] = await Promise.all([
+    candidates(tx, projectId),
+    matchProject(tx, projectId),
+    tx.execute<{ lesson_id: string; score: number; why: FitReason[] }>(sql`select lesson_id, score, why from lesson_offer where project_id = ${projectId}`),
+  ]);
+  const kept = new Map(answers.rows.map((o) => [o.lesson_id, o]));
   const offers = all
     .map((c) => {
       const answered = kept.get(c.id);
@@ -282,8 +282,10 @@ export const lessonsRouter = router({
     ctx.run(async (tx) => {
       const manages = (await tx.execute<{ m: boolean }>(sql`select app.manages_project(${input.projectId}) as m`)).rows[0]?.m ?? false;
       if (!manages || ctx.orgRole === 'guest') return { canManage: false, offers: [] };
-      const offers = await offersOf(tx, input.projectId);
-      const open = await openEntries(tx, input.projectId, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
+      const [offers, open] = await Promise.all([
+        offersOf(tx, input.projectId),
+        todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY).then((today) => openEntries(tx, input.projectId, today)),
+      ]);
       return { canManage: true, offers: offers.map((o) => ({ ...o, touches: lessonTouches(o, open) })) };
     }),
   ),
@@ -303,6 +305,15 @@ export const lessonsRouter = router({
       }),
     ),
 
+  /** Takes back what its author said of a lesson today: it is offered to the project again. A risk made of one stays in the register. */
+  takeBack: orgProcedure.input(projectInput.extend({ lessonId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      await tx.execute(sql`select app.take_back_lesson_answer(${input.projectId}, ${input.lessonId})`);
+      return { ok: true as const };
+    }),
+  ),
+
   /** "Make it a risk": a draft risk in this project from the lesson's words, for a manager to confirm. */
   makeRisk: orgProcedure.input(projectInput.extend({ lessonId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -320,7 +331,8 @@ export const lessonsRouter = router({
 
   /**
    * On a new risk's sheet, for the managers (section 14.2): the lessons of other projects, not answered
-   * here, that the risk being added matches by the rules of section 14.1, at most three, best first.
+   * here, that the risk being added matches by the rules of section 14.1, at most three, best first, each with
+   * what it cost or saved where that was recorded.
    */
   forRisk: orgProcedure.input(projectInput.extend({ title: z.string().trim().min(3).max(300) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -328,13 +340,18 @@ export const lessonsRouter = router({
       if (!manages || ctx.orgRole === 'guest') return [];
       const project = await matchProject(tx, input.projectId);
       const risk: MatchRecord = { kind: 'risk', title: input.title };
-      return (await candidates(tx, input.projectId))
+      const best = (await candidates(tx, input.projectId))
         .filter((c) => c.answer === null)
         .map((c) => ({ c, fit: lessonFit(asMatch(c), { ...project, records: [risk, ...project.records] }) }))
         .filter(({ fit }) => fit.score >= 2 && fit.why.some((w) => w.kind === 'term' && w.record === risk))
         .sort((a, b) => b.fit.score - a.fit.score || b.c.recorded_on.localeCompare(a.c.recorded_on))
-        .slice(0, 3)
-        .map(({ c }) => ({ lessonId: c.id, title: c.title, projectName: c.project_name }));
+        .slice(0, 3);
+      const lessons: { lessonId: string; title: string; projectName: string; costOrSaving: CostOrSaving | null }[] = [];
+      for (const { c } of best) {
+        const costOrSaving = (await orgLessons(tx, null, { lesson: c.id }))[0]?.costOrSaving ?? null;
+        lessons.push({ lessonId: c.id, title: c.title, projectName: c.project_name, costOrSaving });
+      }
+      return lessons;
     }),
   ),
 

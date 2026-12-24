@@ -2,11 +2,14 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { clausePlace, interpolate, isolate, partyDayWords, type Locale } from '@almodeer/i18n';
-import { Heading, Rows, SourceCard, SourceLink, Sources, useLook, Words, type Source } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { Term as Days } from '../../drawings';
+import { Rows, SourceCard, SourceLink, Sources, Tile, useLook, Words, type Source } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useDayPage } from '../day';
 import { quotedIn } from '../quoted';
-import type { Terms } from './party';
+import { Give } from './Lead';
+import type { Owe, Terms } from './party';
 import { usePartySides, usePartyWords } from './usePartyDay';
 
 type Term = Terms[number];
@@ -45,16 +48,20 @@ function TermCard({ term, language, source, onClose }: { term: Term; language: L
 }
 
 /** How long they have to answer a delivery, and what counts as accepting it, as the contract says it. */
-export function Rights() {
+export function RightsTile({ size, give = null }: { size: TileSize; /** The reader's review, which can't start yet: its days are drawn, and a day for it can be given already. */ give?: Owe | null }) {
   const { locale } = useLook();
   const { between } = usePartySides();
   const say = usePartyWords();
   const source = (t: Term): Source => ({ id: t.passageId, label: clausePlace(locale, t.clause, t.documentTitle) ?? isolate(t.documentTitle) });
-  if (!between.terms.length) return null;
+  const answer = between.terms.find((t) => t.term === 'answer' && t.days !== null);
   return (
-    <View role="region" aria-label={say.rights.title}>
-      <Heading size="name">{say.rights.title}</Heading>
-      <View style={{ marginTop: 8 }}>
+    <Tile size={size} name={say.rights.title}>
+      {give && answer ? (
+        <View style={{ marginTop: 20, marginBottom: 8 }}>
+          <Days days={answer.days!} from={say.time.from} to={say.time.to} />
+        </View>
+      ) : null}
+      <View style={{ marginTop: 4 }}>
         <Rows>
           {between.terms.map((t) => (
             <View key={`${t.term}:${t.passageId}`} style={{ gap: 2, alignItems: 'flex-start', paddingVertical: 11 }}>
@@ -73,6 +80,7 @@ export function Rights() {
           ))}
         </Rows>
       </View>
-    </View>
+      {give ? <Give c={give} words={say.time.give} /> : null}
+    </Tile>
   );
 }

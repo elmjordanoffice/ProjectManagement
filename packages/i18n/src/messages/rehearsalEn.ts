@@ -12,27 +12,13 @@ export const rehearsalEn = {
   title: 'Rehearsal room',
   /** Plan's home row. */
   row: 'How the project could fail, and what we would change',
-  /** Before kickoff, and after: the heading reads "the rest of the project". */
-  question: 'How could this project fail, and what would we change?',
-  questionRest: 'How could the rest of the project fail, and what would we change?',
   start: 'Rehearse the project',
-  again: 'Rehearse again',
-  /** The answer first: the ways, the closest first. */
-  ways: plural({ one: '1 way this project could fail.', other: '{count} ways this project could fail, the closest first.' }),
-  waysRest: plural({ one: '1 way the rest of the project could fail.', other: '{count} ways the rest of the project could fail, the closest first.' }),
-  /** With Deputy off, or no way kept: the signs, the closest first. */
-  signs: plural({ one: '1 sign in the records of how this project could fail.', other: '{count} signs in the records of how this project could fail, the closest first.' }),
-  noSigns: 'No sign in the records points to a way this project could fail. The checks run again each time it is rehearsed.',
-  notYet: 'Not rehearsed yet',
-  never: 'Almodeer reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail; Deputy joins them into ways, with what could be changed now.',
-  neverOff: 'Almodeer reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail, each with what could be changed now.',
   /** What a rehearsal needs, said when the project does not have it yet (docs/design-system.md section 9, the empty state). */
   needs: {
     both: 'This project has no contract and no Schedule yet, so a rehearsal now would find few signs. Rehearse again once they are in.',
     contract: 'This project has no contract yet, so a rehearsal now would find fewer signs. Rehearse again once it is read.',
     schedule: 'This project has no Schedule yet, so a rehearsal now would find fewer signs. Rehearse again once it has one.',
   },
-  heldOn: 'Rehearsed on {date} by {name}',
   waiting: 'Deputy is joining the signs into ways…',
   failed: 'Deputy couldn’t join the signs into ways this time. Rehearse again in a moment.',
   deputyOff: 'Deputy is off, so the signs are listed as Almodeer found them, each with what could be changed.',
@@ -41,53 +27,13 @@ export const rehearsalEn = {
   keptOf: 'Kept {kept} of {total}',
   droppedWhy: 'A way is dropped when it holds a figure, a date or a name its signs do not, or speaks of a chance.',
   order: 'Almodeer orders the ways by how close each is: already past a date first, then on the critical path, then from an earlier project or the outside view, then the rest. No way carries a chance.',
-  /** The rules behind the order and the dropping, one tap away. */
-  howWorked: 'How the ways are chosen',
-  handWritten: 'Demo ways, written by hand until Deputy is connected.',
-  /** A way. */
-  wayLabel: 'Way {n}',
   restsOn: 'Rests on',
-  /** On a phone the signs a way rests on are one tap away. */
-  restsOnCount: plural({ one: 'Rests on 1 sign', other: 'Rests on {count} signs' }),
-  toChange: 'What could be changed',
-  moves: 'Effect: {moves}',
-  /** A sign. */
-  signsHeading: 'Signs in the records',
-  signsCount: plural({ one: '1 sign', other: '{count} signs' }),
   showSigns: plural({ one: 'Show the sign', other: 'Show the {count} signs' }),
   hideSigns: plural({ one: 'Hide the sign', other: 'Hide the {count} signs' }),
-  noLonger: 'No longer holds',
-  noLongerHeading: 'Held at the last rehearsal, and no longer',
-  /** The four answers (section 7.4). */
-  answers: {
-    risk: 'Make it a risk',
-    tried: 'Try it in What if…',
-    covered: 'We have this covered',
-    not_likely: 'Not likely here',
-  },
-  answered: {
-    risk: 'Made a draft risk',
-    tried: 'Tried in What if…',
-    covered: 'Covered',
-    not_likely: 'Not likely here',
-  },
-  answeredBy: '{name}, {date}',
-  openRisk: 'Open the draft risk',
-  openScenario: 'Open the scenario',
   reasonLabel: 'Why',
   reasonCovered: 'What covers it',
   reasonHint: 'Kept with the rehearsal, with who answered and when.',
-  save: 'Save',
-  cancel: 'Cancel',
-  change: 'Change the answer',
-  unanswered: plural({ one: '1 still to answer', other: '{count} still to answer' }),
-  allAnswered: 'Every one is answered.',
-  /** Earlier rehearsals, read-only. */
-  earlier: 'Earlier rehearsals',
   earlierNote: 'Read-only, with how each was answered.',
-  readOnly: 'An earlier rehearsal: read-only.',
-  latest: 'Open the latest rehearsal',
-  loadError: 'The rehearsal room couldn’t load.',
   saveFailed: 'That was not kept. Try again.',
   /** Today's offer (section 7.5). */
   offer: 'Rehearse how the project could fail',
@@ -171,5 +117,4 @@ export const rehearsalEn = {
     try_holidays: 'Try them in the time machine',
     try_options: 'Try the options in the time machine',
   },
-  sources: { forecast: 'The finish forecast', outside_view: 'The outside view' },
 };

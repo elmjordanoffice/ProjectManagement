@@ -276,6 +276,24 @@ describe('lessons offered (app.lesson_offers, app.answer_lesson_offer, app.lesso
     await app.as(U.hana.id, DEMO.org, async (q) => expect(await count(q, 'select count(*) as n from app.lesson_offers($1)', [QLR.project])).toBe(0));
   });
 
+  it('an answer is taken back by its author, on the project’s day it was given, unless it made a risk', async () => {
+    const why = JSON.stringify([{ kind: 'client', client: 'Qamar Health Cluster' }]);
+    const back = (q: Query, lesson: string) => refusal(q, 'select app.take_back_lesson_answer($1, $2)', [DEMO.project, lesson]);
+    const pin = (q: Query, day: string) => q("select set_config('app.today', $1, true)", [day]);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await pin(q, '2027-03-10');
+      await q("select app.answer_lesson_offer($1, $2, 'useful', 2, $3, '2027-03-10')", [DEMO.project, QLR.l2, why]);
+      await q("select app.lesson_to_risk($1, $2, 2, $3, '2027-03-10')", [DEMO.project, QLR.l3, why]);
+      expect(await back(q, QLR.l3)).toBe('22023');
+      expect(await back(q, QLR.l4)).toBe('P0002');
+      await pin(q, '2027-03-11');
+      expect(await back(q, QLR.l2)).toBe('22023');
+      await pin(q, '2027-03-10');
+      expect(await back(q, QLR.l2)).toBeNull();
+      expect(await q('select answer from app.lesson_offers($1) where id = $2', [DEMO.project, QLR.l2])).toEqual([{ answer: null }]);
+    });
+  });
+
   it('an answer is kept once, read by the managers alone, and never written directly', async () => {
     const why = JSON.stringify([{ kind: 'client', client: 'Qamar Health Cluster' }]);
     await app.as(U.layla.id, DEMO.org, async (q) => {

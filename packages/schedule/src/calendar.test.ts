@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCalendar, SAUDI_WEEK, WESTERN_WEEK } from './calendar';
+import { createCalendar, dayNumber, SAUDI_WEEK, WESTERN_WEEK } from './calendar';
 import { ScheduleInputError } from './errors';
 
 // January 2027: Friday the 1st, so Sunday 3, 10, 17 … and Thursday 7, 14, 21 …
@@ -21,6 +21,19 @@ function code(run: () => unknown): string | undefined {
 }
 
 describe('calendar', () => {
+  it('counts and writes every day from 1890 to 2410 as Date does, and refuses a day no calendar has', () => {
+    const everyDay = createCalendar({ workingWeekdays: [0, 1, 2, 3, 4, 5, 6] });
+    const [first, last] = [Date.UTC(1890, 0, 1) / 86_400_000, Date.UTC(2410, 11, 31) / 86_400_000];
+    const wrong: string[] = [];
+    for (let day = first; day <= last; day++) {
+      const date = new Date(day * 86_400_000).toISOString().slice(0, 10);
+      if (dayNumber(date) !== day || everyDay.addWorkdays(date, 0) !== date) wrong.push(date);
+    }
+    expect(wrong).toEqual([]);
+    for (const no of ['2027-02-29', '2100-02-29', '2027-04-31', '2027-13-01', '2027-00-10', '2027-01-00', '0099-01-01', '2027-1-01', '2027-01-01T00:00', '']) expect([no, code(() => dayNumber(no))]).toEqual([no, 'invalid_date']);
+    expect(dayNumber('2028-02-29') - dayNumber('2028-02-28')).toBe(1);
+  });
+
   it('knows the Saudi weekend is Friday and Saturday', () => {
     expect(saudi.isWorkday('2027-01-07')).toBe(true); // Thursday
     expect(saudi.isWorkday('2027-01-08')).toBe(false); // Friday

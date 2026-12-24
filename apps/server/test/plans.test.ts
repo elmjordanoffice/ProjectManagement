@@ -205,6 +205,8 @@ describe('the second opinion and approval', () => {
     expect(charter.points[2]!.refs.map((r) => r.kind)).toEqual(['finding']);
     // Deputy's "23 working days" is in neither the issue it cites nor the charter, so the manager is asked to check it.
     expect(charter.points[2]!.unverified).toEqual(['23']);
+    // Its ready words come with the figure that no record gives left blank.
+    expect(charter.points[2]!.words).toBe('The client confirms the testing date by ____.');
   });
 
   it('approval waits for every answer, and is the project manager’s alone', async () => {
@@ -551,6 +553,10 @@ describe('readiness', () => {
     const r = await api('omar').readiness.get.query({ projectId: P });
     if (!r.visible) throw new Error('hidden');
     expect(r).toMatchObject({ stage: 'initiating', canMark: false, canMove: false });
+    // The stage is a manager's word, so the tasks that have started are counted beside it.
+    const started = await owner.query<{ n: number }>("select count(*)::int as n from plan_task t where t.project_id = $1 and t.status <> 'not_started' and t.duration > 0 and not exists (select 1 from plan_task c where c.parent_id = t.id)", [P]);
+    expect(r.begun).toBe(started.rows[0]!.n);
+    expect(r.begun).toBeGreaterThan(0);
     const initiating = r.lists.find((l) => l.stage === 'initiating')!.items;
     expect(initiating.map((i) => [i.key, i.status, i.reason])).toEqual([
       ['contractUnderstood', 'ready', 'facts_reviewed'],

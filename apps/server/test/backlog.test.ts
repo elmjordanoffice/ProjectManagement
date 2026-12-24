@@ -68,7 +68,7 @@ describe('adding, estimating and ordering (journey F7)', () => {
     const now = await ranks();
     for (const [name, rank] of before) expect(now.get(name)).toBe(rank);
     // Moving to the top of its group when it is already there changes nothing.
-    expect(await t.api('yousef').backlog.move.mutate({ projectId: t.wg.project, taskId: added.id, move: 'top' })).toEqual({ moved: false });
+    expect(await t.api('yousef').backlog.move.mutate({ projectId: t.wg.project, taskId: added.id, move: 'top' })).toEqual({ moved: false, at: expect.any(Number) });
   });
 
   it('moves an item past the rows shown next to it under “Not in a sprint”, an item of a later planned sprint among them', async () => {

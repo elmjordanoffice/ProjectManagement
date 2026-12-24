@@ -280,6 +280,8 @@ export const invitation = pgTable('invitation', {
   acceptedAt: ts('accepted_at'),
   acceptedBy: uuid('accepted_by'),
   revokedAt: ts('revoked_at'),
+  /** When its link was first copied or put in an email (0150). Until then nobody has been told. */
+  handedOn: ts('handed_on'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
@@ -374,6 +376,8 @@ export const extractionRun = pgTable('extraction_run', {
   cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
   cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
   errorCode: text('error_code'),
+  /** The reading of the same files that stopped partway, which this one goes on from. */
+  continues: uuid('continues'),
   requestedBy: uuid('requested_by').notNull(),
   startedAt: ts('started_at'),
   finishedAt: ts('finished_at'),
@@ -684,6 +688,7 @@ export const planChallenge = pgTable('plan_challenge', {
   why: text('why'),
   usually: text('usually'),
   fix: text('fix'),
+  words: text('words'),
   refs: jsonb('refs').notNull().default([]).$type<PlanRef[]>(),
   unverified: jsonb('unverified').notNull().default([]).$type<string[]>(),
   response: challengeResponse('response').notNull().default('open'),

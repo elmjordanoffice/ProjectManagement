@@ -32,7 +32,7 @@ import { peopleOf, personRef, registerRole } from '../registers/load';
 import { liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
 import { createDecision, decide } from '../decisions/record';
-import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, scheduleNow, withReadableCites, type DecisionRow } from '../decisions/load';
+import { changedSince, listItem, mustReadDecision, optionsOf, optionView, planNow, readDecisions, readingOf, restsOn, tasksOf, withReadableCites, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { slipFacts } from '../decisions/slips';
 import { citationsFor } from '../reading/shared';
@@ -134,7 +134,8 @@ export const decisionsRouter = router({
       const pm = await isProjectManager(tx, row.project_id);
       const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const ppl = await peopleOf(tx, row.project_id);
-      const schedule = await scheduleNow(tx, row.project_id, ctx.userId, today);
+      const snapshot = await planNow(tx, row.project_id, ctx.userId, today);
+      const schedule = tasksOf(snapshot);
       const tasks = new Map([...schedule].map(([id, t]) => [id, t.name]));
       const task = row.task_id ? schedule.get(row.task_id) : undefined;
       const all = await readDecisions(tx, row.project_id);
@@ -182,8 +183,9 @@ export const decisionsRouter = router({
       const addressedTo = row.addressed_to_person_id ? personRef(ppl, row.addressed_to_person_id) : null;
       const mine = !managing && role === 'sponsor' && !!addressedTo && (await isMe(tx, addressedTo.id));
       // A reminder is between the project's managers and the sponsor it went to; anyone else the decision involves reads none.
-      const remindedOn = managing || mine ? dayOrNone(await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY), row.reminded_at) : null;
-      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedBy: row.asked_by_name, remindedOn, mine } : null;
+      const clock = await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      const remindedOn = managing || mine ? dayOrNone(clock, row.reminded_at) : null;
+      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedOn: dayOrNone(clock, row.asked_at), askedBy: row.asked_by_name, askedByMe: row.asked_by === ctx.userId, remindedOn, mine } : null;
       return {
         ask,
         sponsors: managing ? await sponsorsOf(tx, row.project_id) : [],
@@ -198,6 +200,7 @@ export const decisionsRouter = router({
         // A question asked of the sponsor is theirs to answer, on their home.
         canDecide: pm && row.status === 'open' && !row.asked_at,
         task: task && row.task_id ? { id: row.task_id, name: task.name, percent: task.percent, status: task.status, start: task.start, finish: task.finish, deadline: task.deadline, doneOn: task.doneOn } : null,
+        rests: snapshot && row.task_id ? restsOn(snapshot, row.task_id) : null,
         change: change ? { id: change.id, number: change.number, document: doc ? { id: doc.id, status: doc.status, sentOn: doc.sent_on, outcome: doc.outcome, outcomeOn: doc.outcome_on } : null } : null,
         changed,
         replacedBy: replacedBy ? { id: replacedBy.id, question: replacedBy.question } : null,

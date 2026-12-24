@@ -219,13 +219,13 @@ describe('drafting a plan', () => {
 describe('the second opinion', () => {
   it('keeps at most six points, drops empty ones and resolves what they cite', async () => {
     const composed = composePlan('scope', brief, words, newId);
-    const point = (n: number) => ({ section: 'acceptance', weakness: `Weak ${n}`, why: 'It matters', usually: '', fix: 'Fix it', refs: ['G1', 'X3'] });
+    const point = (n: number) => ({ section: 'acceptance', weakness: `Weak ${n}`, why: 'It matters', usually: '', fix: 'Fix it', words: '', refs: ['G1', 'X3'] });
     let instruction = '';
     const result = await challengePlan(
       provider({
         challenge_plan: (request) => {
           instruction = request.instruction;
-          return { points: [{ ...point(0), fix: ' ' }, ...[1, 2, 3, 4, 5, 6, 7].map(point)] };
+          return { points: [{ ...point(0), fix: ' ' }, { ...point(1), words: 'The client answers within __ days. ' }, ...[2, 3, 4, 5, 6, 7].map(point)] };
         },
       }),
       rendered,
@@ -237,6 +237,9 @@ describe('the second opinion', () => {
     expect(result.output.map((p) => p.weakness)).toEqual(['Weak 1', 'Weak 2', 'Weak 3', 'Weak 4', 'Weak 5', 'Weak 6']);
     // The empty point and the seventh are dropped, for the log of what Deputy did.
     expect(result).toMatchObject({ kept: 6, dropped: 2 });
+    // The line that would settle it is ready to add, its blank always the same; most points have none.
+    expect(result.output.map((p) => p.words)).toEqual(['The client answers within ____ days.', null, null, null, null, null]);
+    expect(instruction).toContain('write that line, ready to add');
     expect(result.output[0]).toMatchObject({ usually: null, refs: [{ kind: 'finding', id: uuid(301) }] });
     expect(instruction).toContain('Section "included":\n- Build the patient portal [F1]');
     expect(instruction).toContain('- deliverables: deliverable without acceptance (Solution design document)');
@@ -254,15 +257,17 @@ describe('the second opinion', () => {
               why: 'The contract requires the monthly report by the 3rd and gives only 5 days to review.',
               usually: '',
               fix: 'Plan the release for testing on 2027-06-15 and the review after it.',
+              words: '',
               refs: ['F4'],
             },
-            { section: 'deliverables', weakness: 'The release for testing is due 2027-06-15 with no review time.', why: 'Acceptance runs into go-live.', usually: '', fix: 'Hold back time.', refs: [] },
+            { section: 'deliverables', weakness: 'The release for testing is due 2027-06-15 with no review time.', why: 'Acceptance runs into go-live.', usually: '', fix: 'Hold back time.', words: '', refs: [] },
             {
               section: 'acceptance',
               weakness: 'Deemed acceptance (F4) is not in the plan.',
               why: 'F4 deems a deliverable accepted after ten working days, and the release for testing [F3] is due 2027-06-15.',
               usually: '',
               fix: 'Say who reviews each deliverable within the ten days of F4.',
+              words: '',
               refs: ['F4', 'F3'],
             },
           ],
@@ -294,9 +299,10 @@ describe('the second opinion', () => {
               why: 'Its test report is due on the 15th, and the client reviews it in 6 days.',
               usually: '',
               fix: 'Keep the release on 2027-06-15 and the design 45 days after the start date, and plan the review between them.',
+              words: '',
               refs: [],
             },
-            { section: 'deliverables', weakness: 'The design review has no date.', why: 'Acceptance waits on it.', usually: '', fix: 'Agree the review for 1448-12-20هـ.', refs: [] },
+            { section: 'deliverables', weakness: 'The design review has no date.', why: 'Acceptance waits on it.', usually: '', fix: 'Agree the review for 1448-12-20هـ.', words: '', refs: [] },
           ],
         }),
       }),
@@ -316,7 +322,7 @@ describe('the second opinion', () => {
     const composed = composePlan('scope', brief, words, newId);
     await expect(
       challengePlan(
-        provider({ challenge_plan: () => ({ points: [{ section: 'budget', weakness: 'W', why: 'Y', usually: '', fix: 'F', refs: [] }] }) }),
+        provider({ challenge_plan: () => ({ points: [{ section: 'budget', weakness: 'W', why: 'Y', usually: '', fix: 'F', words: '', refs: [] }] }) }),
         rendered,
         'scope',
         composed,

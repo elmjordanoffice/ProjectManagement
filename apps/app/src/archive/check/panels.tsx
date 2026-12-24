@@ -1,0 +1,139 @@
+/** What the page about the archive asks for: the reason a check can stay open, archiving, and restoring. Each waits for the server. */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { archiveCheckLine, archivePageWords, isolate, pluralise } from '@almodeer/i18n';
+import { Named, Ticks } from '../../documents/FileFields';
+import { Face } from '../../drawings';
+import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLook, useTell, Words } from '../../kit';
+import { useTRPC } from '../../lib/trpc';
+import { useSession } from '../../state/session';
+import { initialsOf } from '../../ui';
+import { useArchiveRefresh, type ArchiveCheck } from '../data';
+import type { CheckLine } from './ways';
+
+/** As long as the server keeps of a reason. */
+const LONGEST = 500;
+
+interface Asking {
+  title: string;
+  sub?: string;
+  go: string;
+  /** Why it can't be done yet. */
+  needs: string | null;
+  waiting: boolean;
+  error: unknown;
+  onGo: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+function Asks({ title, sub, go, needs, waiting, error, onGo, onClose, children }: Asking) {
+  const { m } = useLook();
+  return (
+    <Panel
+      open
+      fills
+      onClose={onClose}
+      title={title}
+      sub={sub}
+      foot={
+        <>
+          <Acts>
+            <Go waiting={waiting} notYet={needs} onPress={onGo}>
+              {go}
+            </Go>
+            {needs ? null : <Act onPress={onClose}>{m.common.cancel}</Act>}
+          </Acts>
+          {error ? <NotSaved error={error} /> : null}
+        </>
+      }
+    >
+      <View style={{ gap: 24 }}>{children}</View>
+    </Panel>
+  );
+}
+
+/** Tells what was done once the page has it, and closes. */
+function useDone(words: string, onClose: () => void) {
+  const refresh = useArchiveRefresh();
+  const tell = useTell();
+  return async () => {
+    await refresh();
+    tell(words);
+    onClose();
+  };
+}
+
+export function AnswerPanel({ line, onClose }: { line: CheckLine; onClose: () => void }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale).why;
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const [reason, setReason] = useState('');
+  const keep = useMutation(trpc.archive.dismissCheck.mutationOptions({ onSuccess: useDone(w.kept, onClose) }));
+  return (
+    <Asks title={w.title} go={w.go} needs={reason.trim() ? null : w.needs} waiting={keep.isPending} error={keep.error} onGo={() => keep.mutate({ projectId: project!.id, check: line.check, reason: reason.trim() })} onClose={onClose}>
+      <Words>{archiveCheckLine(locale, line)}</Words>
+      <Field kind="lines" label={w.label} help={w.help} value={reason} onChange={(v) => setReason(v.slice(0, LONGEST))} />
+    </Asks>
+  );
+}
+
+export function ArchivePanel({ of, onClose }: { of: ArchiveCheck; onClose: () => void }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale).close;
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const [note, setNote] = useState('');
+  const archive = useMutation(trpc.archive.archive.mutationOptions({ onSuccess: useDone(w.done, onClose) }));
+  const { gaps } = of.summary;
+  return (
+    <Asks title={w.title} go={w.go} needs={gaps && !note.trim() ? w.needs : null} waiting={archive.isPending} error={archive.error} onGo={() => archive.mutate({ projectId: project!.id, note: note.trim() || null })} onClose={onClose}>
+      <View style={{ gap: 8 }}>
+        <Words>{w.readOnly}</Words>
+        <Words>{w.ours}</Words>
+        {of.guests.length ? null : <Words>{w.none}</Words>}
+      </View>
+      {of.guests.length ? (
+        <Named title={w.lose} note={w.loseNote}>
+          <Rows label={w.lose}>
+            {of.guests.map((g) => (
+              <Row key={`${g.party} ${g.name}`} face={<Face initials={initialsOf(g.name)} side="client" size="small" />} name={g.name} plain note={g.party ? isolate(g.party) : undefined} />
+            ))}
+          </Rows>
+        </Named>
+      ) : null}
+      {gaps ? <Field kind="lines" label={pluralise(locale, w.label, gaps)} help={w.help} value={note} onChange={(v) => setNote(v.slice(0, LONGEST))} /> : null}
+    </Asks>
+  );
+}
+
+export function RestorePanel({ onClose }: { onClose: () => void }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale).restore;
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const [note, setNote] = useState('');
+  const [back, setBack] = useState<string[]>([]);
+  const lost = useQuery(trpc.archive.restoreSheet.queryOptions({ projectId: project!.id }));
+  const restore = useMutation(trpc.archive.restore.mutationOptions({ onSuccess: useDone(w.done, onClose) }));
+  const guests = lost.data?.guests ?? [];
+  return (
+    <Asks title={w.title} go={w.confirm} needs={note.trim() ? null : w.needs} waiting={restore.isPending} error={restore.error} onGo={() => restore.mutate({ projectId: project!.id, note: note.trim(), guests: back, managerId: null })} onClose={onClose}>
+      <Words>{w.note}</Words>
+      <Field kind="lines" label={w.label} value={note} onChange={(v) => setNote(v.slice(0, LONGEST))} />
+      <Named title={w.guests} note={lost.data ? (guests.length ? w.guestsNote : w.none) : undefined}>
+        {lost.isPending ? <Loading blocks={[{ kind: 'rows', count: 1 }]} /> : null}
+        {lost.isError && !lost.data ? <NotLoaded error={lost.error} onRetry={() => void lost.refetch()} /> : null}
+        {guests.length ? (
+          <Ticks
+            label={w.guests}
+            of={guests.map((g) => ({ id: g.userId, words: g.name, record: true, face: <Face initials={initialsOf(g.name)} side="client" size="small" />, note: g.party ?? undefined, on: back.includes(g.userId) }))}
+            onFlip={(id) => setBack(back.includes(id) ? back.filter((x) => x !== id) : [...back, id])}
+          />
+        ) : null}
+      </Named>
+    </Asks>
+  );
+}

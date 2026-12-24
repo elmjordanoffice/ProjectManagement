@@ -54,6 +54,35 @@ export function changeDates(plan: WhatIfPlan, changes: readonly WhatIfChange[], 
   };
 }
 
+/** Why the key date stays although something changes, if the rest goes to plan. */
+export interface Stays {
+  /** `room`: what moves goes later, within the room it has before the key date. `others`: what moves comes sooner, and the key date waits for other work. `still`: no task moves. */
+  why: 'room' | 'others' | 'still';
+  tasks: number;
+}
+
+/** Null where the key date moves, where some work goes later and some comes sooner, and where the dates don't show why it stays. */
+export function whyStays(plan: Pick<WhatIfPlan, 'schedule'>, { key, tasks }: Pick<WhatIfResult, 'key' | 'tasks'>): Stays | null {
+  const stays = key.asIs.earliest;
+  if (key.dates.earliest !== stays) return null;
+  const moved = tasks.filter((t) => t.start !== t.asIsStart || t.finish !== t.asIsFinish);
+  if (!moved.length) return { why: 'still', tasks: 0 };
+  // What comes after the key date never held it.
+  if (moved.some((t) => t.taskId === key.taskId || t.finish > stays || t.asIsFinish > stays)) return null;
+  const count = moved.length;
+  if (moved.every((t) => t.start >= t.asIsStart && t.finish >= t.asIsFinish)) return { why: 'room', tasks: count };
+  // A day somebody gave to what ends there holds it as well as other work does.
+  const last = new Set(tasks.filter((t) => t.taskId === key.taskId || t.finish === stays).map((t) => t.taskId));
+  const free = plan.schedule.tasks.every((t) => !last.has(t.id) || (t.mode === 'auto' && t.constraintType === 'ASAP'));
+  return free && moved.every((t) => t.start <= t.asIsStart && t.finish <= t.asIsFinish) ? { why: 'others', tasks: count } : null;
+}
+
+/** Whether a change brings anything nearer to its day on a forecast: the key date sooner, or a contract date or a commitment back on its own. */
+export function brings({ key, milestones, backOnDates }: ChangeDates, base: WhatIfBase): boolean {
+  const at = (d: TwoDates) => (base === 'pace' ? (d.likely ?? d.earliest) : d.earliest);
+  return at(key.dates) < at(key.asIs) || backOnDates[base].length > 0 || milestones.some((m) => at(m.asIs) > m.deadline && at(m.dates) <= m.deadline);
+}
+
 /**
  * What a change is, for a name of two or three words at the head of a comparison: its kind, and the
  * record or the days it is about. The words are packages/i18n's; a person's own name for a change they

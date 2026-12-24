@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { ar, en, finishBasis, interpolate, isolate, piecesText, scheduleWords, taskPanelWords, tasksWords, type Locale } from '@almodeer/i18n';
+import { ar, comesFirstText, commitmentPageWords, dayWords, en, finishBasis, interpolate, isolate, piecesText, scheduleWords, taskPanelWords, tasksWords, type Locale } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, confirmRegisters, DEMO, ensureReading, expectAccessible, expectPage, heading, planTasks, presetLook, projectButton, signInAs, startRegisters, trpc, USERS } from './helpers';
+import { DEMO, USERS, confirmFacts, confirmRegisters, darkTile, drawn, ensureReading, expectAccessible, expectPage, heading, leads, planTasks, presetLook, projectButton, signInAs, startRegisters, tile, trpc } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { panelOf, unfold } from './plan-pages';
@@ -16,11 +16,11 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  *   untouched plan's 22 August, which only the offer to move the work names; a finished project says the day it was done.
  * - TA2: how much is late and at risk: 5 and 3 on Run, Commitments and Tasks, one's own on My tasks, and on Today the
  *   late tasks that hold others up, each as late as Commitments says.
- * - TA3: a client's piece that waits for our late work is never the client's to answer for, until it can start.
+ * - TA3: a client's piece that waits for our late work is never the client's to answer for, until it can start, and nothing of ours is said to be late.
  * - TA4: a date gone by stands under "Passed and not marked", never under "Coming up".
  * - TA5: the drawings that lost what they say: the risk names, the folded sidebar's current place, an Arabic line's names
  *   and the full table's headings.
- * - TA6: a held-up task names its cause under "What it waits on", and Fix on a grouped gap opens its entries.
+ * - TA6: a held-up task names its cause under "What it waits on", and a grouped gap opens its entries.
  *
  * TA3 finishes the two late design pieces, so it runs last.
  */
@@ -49,7 +49,6 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
 
 /** What the page's main part says, as it is laid out: one entry a line. */
 const linesOf = async (part: Locator): Promise<string[]> => (await part.innerText()).replaceAll('\u00a0', ' ').split('\n').map((l) => l.trim()).filter(Boolean);
-const own = (locale: Locale, name: string) => (locale === 'ar' ? isolate(name) : name);
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(420_000);
@@ -86,7 +85,7 @@ for (const locale of ['en', 'ar'] as const) {
     const page = await open(browser, 'layla', '/today', { locale });
     // Today names either day in one place, where moving the work is offered: what the Schedule says now, and what it would say.
     const main = page.getByRole('main');
-    const moves = main.getByRole('region', { name: locale === 'en' ? /^\d+ tasks are still planned before today$/ : /^\d+ مهام ما زالت مخططة قبل اليوم$/ });
+    const moves = tile(page, locale === 'en' ? /^\d+ tasks are still planned before today$/ : /^\d+ مهام ما زالت مخططة قبل اليوم$/);
     await expect(moves).toContainText(PLANNED[locale]);
     await expect(moves).toContainText(EXPECTED[locale]);
     const times = async (part: Locator, day: RegExp) => [...(await part.innerText()).matchAll(new RegExp(day, 'g'))].length;
@@ -130,7 +129,7 @@ for (const locale of ['en', 'ar'] as const) {
 
     // The move is about the plan as it stands, so what it lists names each task's day now and the one it would become.
     await page.goto('/today');
-    await moves.getByRole('button', { name: /24/ }).last().click();
+    await moves.getByRole('button', { name: dayWords(locale, '2027-03-10').seeAll(24), exact: true }).click();
     const move = page.getByRole('dialog', { name: locale === 'en' ? '24 tasks that would move' : '24 مهمة ستُنقل' });
     await move.getByRole('button', { name: /6/ }).click();
     const goLive = move.getByRole('listitem').filter({ hasText: /Go-/ });
@@ -153,16 +152,19 @@ for (const locale of ['en', 'ar'] as const) {
 
 test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s own on My tasks', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today');
-  // Today counts what the two late tasks hold up; how late each is, it says as Commitments does, and it gives no other count of late work.
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${DESIGN}, .*24 days late`) })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${PROTOTYPE}, .*28 days late`) })).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(/\d\slate|\d\sat risk/);
+  // Today counts what the two late tasks hold up, and says how late each is as Commitments does. It counts late work in one tile, with the same numbers.
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${DESIGN} .*24 days late$`) })).toBeVisible();
+  await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${PROTOTYPE} .*28 days late$`) })).toBeVisible();
+  await expect(tile(page, 'Commitments').getByRole('img', { name: /^28 commitments: 4 done, 5 late, 3 at risk and 16 not due yet\.$/ })).toBeVisible();
+  const counted = (await linesOf(page.getByRole('main'))).join('\n').match(/\d+\s(late|at risk)\b/g) ?? [];
+  for (const count of counted) expect(count.replace(/\s/g, ' ')).toMatch(/^(5 late|3 at risk)$/);
   const sentence = 'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk';
   await page.goto('/run');
-  await expect(page.getByTestId('work-card')).toContainText(sentence);
+  await expect(page.getByRole('heading', { name: '5 commitments are past their dates' })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('3 at risk, can’t start on their dates');
   await page.goto('/run/commitments');
-  await expect(page.getByRole('main')).toContainText('24 open · 5 late · 3 at risk');
+  await expect(page.getByRole('main')).toContainText('24 open: 5 late, 3 at risk');
   await page.goto('/run/tasks?view=list');
   // Tasks and the Schedule count them on the word that shows them, beside how many tasks there are.
   for (const at of [null, '/plan/schedule']) {
@@ -173,8 +175,9 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
 
   // Yousef's own page counts Yousef's tasks alone.
   const yousef = await open(browser, 'yousef', '/today');
-  await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
-  await expect(yousef.getByRole('main')).not.toContainText(/\d\slate/);
+  await expect(leads(yousef, /^\d+ commitments wait on your late task$/)).toBeVisible();
+  await expect(tile(yousef, 'Your commitments').getByRole('img', { name: /, 1 late, / })).toBeVisible();
+  await expect(yousef.getByRole('main')).not.toContainText(/[2-9]\slate\b/);
   await yousef.goto('/run/tasks');
   await expect(yousef.getByRole('main').getByText(/^1\slate, 6\slater$/)).toBeVisible();
   await expect(yousef.getByRole('main')).not.toContainText(/5\slate/);
@@ -183,11 +186,13 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
 test('TA4: a date gone by stands under its own heading, and Coming up starts today', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/contract?view=dates');
   const { passed, coming_up: coming } = en.dates.groups;
-  const gone = page.getByRole('region', { name: passed });
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+  const dates = page.getByRole('dialog', { name: 'Dates in the contract' });
+  const gone = dates.getByRole('list', { name: passed });
   await expect(gone).toContainText('Solution design accepted');
-  await expect(gone).toContainText('Sunday, 7 March 2027');
-  await expect(page.getByRole('region', { name: coming })).toContainText('Integration complete');
-  await expect(page.getByRole('region', { name: coming })).not.toContainText(/March 2027|Solution design accepted/);
+  await expect(gone).toContainText(/7\sMar/);
+  await expect(dates.getByRole('list', { name: coming })).toContainText('Integration complete');
+  await expect(dates.getByRole('list', { name: coming })).not.toContainText(/\sMar(ch)?\b|Solution design accepted/);
 
   await page.goto('/plan');
   const things = page.getByTestId('plan-things');
@@ -199,14 +204,17 @@ test('TA4: a date gone by stands under its own heading, and Coming up starts tod
   expect(next).not.toContain('Solution design accepted');
 
   await page.goto('/today');
-  // Today says that it has passed where it says what waits on it, and what is coming up starts today.
+  // Today says that it has passed where it says what waits for the late work, and what is coming up starts today.
   const main = page.getByRole('main');
-  await expect(main.getByText('3 days late, due 7 March')).toBeVisible();
+  await darkTile(page).getByRole('button', { name: 'See what waits', exact: true }).click();
+  const behind = page.getByRole('dialog', { name: 'What waits on two late tasks' });
+  await expect(behind.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\sMar\s*3\sdays late/);
+  await behind.getByRole('button', { name: 'Close', exact: true }).click();
   const ahead = main.getByRole('list').filter({ hasText: 'Build secure messaging' });
-  await expect(ahead.getByRole('listitem').first()).toContainText('15 Mar');
+  await expect(ahead.getByRole('listitem').first()).toContainText(/15\s*March/);
   await expect(ahead).not.toContainText('Solution design accepted');
   await page.goto('/today/all');
-  const waited = main.getByRole('region', { name: 'Others wait on you' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
+  const waited = tile(page, 'Others wait on you').getByRole('listitem').filter({ hasText: 'Solution design accepted' });
   await expect(waited).toContainText('7 Mar');
   await expect(waited).toContainText('3 days late');
   await expect(main.getByText('Coming up', { exact: true })).toHaveCount(0);
@@ -219,7 +227,7 @@ test('TA5: the drawings say what they hold: risk names, the current place, the p
   for (const size of ['desktop', 'tablet'] as const) {
     const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`, { size });
     for (const risk of risks) {
-      const names = omar.getByRole('region', { name: 'What could make it worse' }).getByText(risk);
+      const names = tile(omar, 'What could make it worse').getByText(risk);
       await expect(names.first()).toBeVisible();
       const read = await names.evaluateAll((els) =>
         els.map((el) => {
@@ -288,24 +296,32 @@ test('TA5: the drawings say what they hold: risk names, the current place, the p
   for (const { between, gap } of gaps) expect(gap, between).toBeGreaterThan(2);
   await arabic.context().close();
 
-  // The full table's headings each keep to their own column.
-  const table = await open(browser, 'layla', '/plan/risks');
-  await table.getByRole('button', { name: en.registerPages.fullTable, exact: true }).click();
-  const heads = table.getByRole('dialog').getByRole('columnheader');
+  // The full table's headings each keep to their own column, with four more columns chosen than it opens with.
+  const table = await open(browser, 'layla', '/plan/risks/table');
+  await table.getByRole('button', { name: 'Columns' }).click();
+  for (const column of ['Early sign', 'Raised', 'Sources', 'Who can see it']) await table.getByRole('menuitemcheckbox', { name: column, exact: true }).click();
+  await table.keyboard.press('Escape');
+  const heads = table.getByRole('table').getByRole('columnheader');
+  await expect(heads.filter({ hasText: 'Sources' })).toHaveCount(1);
   await expect(heads.first()).toBeVisible();
   const boxes = await heads.evaluateAll((els) =>
     els.map((el) => {
-      const words = document.createRange();
-      words.selectNodeContents(el);
-      const r = words.getBoundingClientRect();
-      return { text: el.textContent ?? '', left: r.left, right: r.right };
+      // Its words alone: the first column, which stays while the others pass under it, has a soft edge of its own beside them.
+      const rects: DOMRect[] = [];
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const words = document.createRange();
+        words.selectNodeContents(texts.currentNode);
+        rects.push(...words.getClientRects());
+      }
+      return { text: el.textContent ?? '', left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) };
     }),
   );
   expect(boxes.length).toBeGreaterThan(5);
   for (const [i, box] of boxes.entries()) if (i > 0) expect(box.left, `${boxes[i - 1]!.text} | ${box.text}`).toBeGreaterThanOrEqual(boxes[i - 1]!.right);
 });
 
-test('TA6: a held-up task names its cause under What it waits on, and Fix on a grouped gap opens its entries', async ({ browser }) => {
+test('TA6: a held-up task names its cause under What it waits on, and a grouped gap opens its entries', async ({ browser }) => {
   const page = await open(browser, 'layla', '/run/tasks?view=mine');
   await page.getByRole('main').getByRole('button', { name: 'Solution design accepted', exact: true }).first().click();
   const sheet = panelOf(page, 'Solution design accepted');
@@ -320,20 +336,24 @@ test('TA6: a held-up task names its cause under What it waits on, and Fix on a g
   await expect(sheet.getByRole('list', { name: 'Starts after', exact: true })).toContainText(REVIEW);
 
   await page.goto('/plan/risks');
-  const gaps = page.getByTestId('register-gaps');
-  await expect(gaps).toContainText('5 risks have no review date.');
-  await gaps.getByRole('button', { name: /^Fix/ }).first().click();
-  const each = gaps.getByRole('listitem').getByRole('listitem');
+  await page.getByRole('main').getByRole('button', { name: /^\d+ gaps$/ }).click();
+  const gaps = page.getByRole('dialog', { name: 'What the registers lack' });
+  const group = gaps.getByRole('listitem').filter({ hasText: '5 risks have no review date.' });
+  const each = group.getByRole('button', { name: /“.+”/ });
   await expect(each).toHaveCount(5);
-  const line = (await each.first().innerText()).split('\n')[0]!;
-  await each.first().getByRole('button', { name: /^Fix/ }).click();
+  const line = await each.first().innerText();
+  await each.first().click();
   await expect(page).toHaveURL(/entry=/);
-  const entry = page.getByRole('dialog');
-  await expect(entry.getByRole('button', { name: en.registerPages.sheet.correct, exact: true })).toBeVisible();
+  await expect(gaps).toHaveCount(0);
+  const entry = page.getByRole('main');
+  await expect(entry.getByRole('button', { name: 'Correct', exact: true })).toBeVisible();
   const title = /“(.+)”/.exec(line)?.[1];
   expect(title).toBeTruthy();
   await expect(entry).toContainText(title!);
 });
+
+/** The new pages give a name in another language a line of its own direction, not marks inside the words. */
+const unmarked = (words: string) => words.replace(/[\u2066-\u2069]/g, '');
 
 test('TA3: a client’s piece that waits for our late work asks nothing of the client until it can start', async ({ browser }) => {
   // Both languages at both sizes, two pages each, and then the project moves on.
@@ -341,25 +361,29 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
   const late = { en: /late|past (its|their) date/i, ar: /متأخر|فات موعد|تجاوز/ } as const;
   for (const locale of ['en', 'ar'] as const) {
     const m = WORDS[locale];
-    const waiting = `${waitsSentence(locale)} ${m.overview.guestNothingYet}`;
     for (const size of ['desktop', 'phone'] as const) {
       const page = await open(browser, 'salma', '/today', { size, locale });
       const main = page.getByRole('main');
-      await expect(heading(page, locale === 'en' ? 'Your next step waits for two deliveries' : 'خطوتك التالية بانتظار تسليمين')).toBeVisible();
+      await expect(leads(page, locale === 'en' ? 'Your next step waits for two deliveries' : 'خطوتك التالية بانتظار تسليمين')).toBeVisible();
       await expect(main.getByRole('listitem').filter({ hasText: REVIEW }).first()).toContainText(locale === 'en' ? 'Waits for both' : 'بانتظارهما');
       // Nothing on their page is said to be past its date, theirs or ours.
       await expect(main, `${locale} ${size}`).not.toContainText(late[locale]);
+      for (const name of [PROTOTYPE, DESIGN]) await expect(main, `${locale} ${size}`).not.toContainText(name);
       // No place in the navigation carries a number: nothing needs them.
       const places = page.getByRole('navigation', { name: m.nav.mainNavigation }).getByRole('link');
       await expect(places.first()).toBeVisible();
       expect((await places.allInnerTexts()).join(' '), `${locale} ${size}`).not.toMatch(/\d/);
       await page.goto('/run/commitments');
       const owes = page.getByRole('list', { name: m.commitments.partyGroups.owes });
-      await expect(owes).toContainText(waiting);
-      // Their own rows carry no Late tag and ask for no date; what their piece holds up, our milestone, is named as late.
-      await expect(owes.getByText(m.commitments.overdue, { exact: true })).toHaveCount(0);
-      await expect(owes, `${locale} ${size}`).not.toContainText(m.commitments.whenLand);
-      await expect(owes).toContainText(interpolate(m.commitments.linkHoldsUp, { items: interpolate(m.commitments.linkOverdue, { name: own(locale, 'Solution design accepted') }) }));
+      await expect(owes).toContainText(drawn(interpolate(commitmentPageWords(locale, '2027-03-10').waitsOnAlone, { what: comesFirstText(locale, [], 2) })));
+      await expect(owes).toContainText(unmarked(m.overview.guestNothingYet));
+      // Nothing on the page is late and nothing asks for a date; what comes after their piece, our milestone, is named with the contract's date.
+      const all = page.getByRole('main');
+      await expect(all.getByText(m.commitments.overdue, { exact: true })).toHaveCount(0);
+      await expect(all, `${locale} ${size}`).not.toContainText(m.commitments.whenLand);
+      const promised = interpolate(m.commitments.linkDue, { name: 'Solution design accepted', date: locale === 'en' ? '7 Mar' : '7 مارس' });
+      await expect(owes).toContainText(unmarked(interpolate(m.commitments.linkWaitsForThis, { items: promised })));
+      for (const name of [PROTOTYPE, DESIGN]) await expect(all, `${locale} ${size}`).not.toContainText(name);
       await page.context().close();
     }
   }
@@ -373,15 +397,10 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
     await trpc(layla.request, 'tasks.updateProgress', { taskId: task.id, version, status: 'done', percent: 100 }, 'mutation');
   }
   const salma = await open(browser, 'salma', '/today');
-  await expect(heading(salma, 'One of your tasks is past its date')).toBeVisible();
+  await expect(leads(salma, '1 of your tasks is past its date')).toBeVisible();
   await expect(salma.getByRole('main')).toContainText(REVIEW);
   await expect(salma.getByRole('main')).toContainText('10 days late');
   await expect(salma.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
   await salma.goto('/run/commitments');
   await expect(salma.getByRole('list', { name: en.commitments.partyGroups.owes })).toContainText('28 Feb');
 });
-
-/** "Client review of the design waits for two pieces from the project team: … and …." */
-function waitsSentence(locale: Locale): string {
-  return interpolate(WORDS[locale].overview.guestWaitsForTwo, { name: REVIEW, pieces: piecesText(locale, [PROTOTYPE, DESIGN]) });
-}

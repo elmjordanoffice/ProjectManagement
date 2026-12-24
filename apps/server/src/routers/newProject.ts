@@ -68,7 +68,7 @@ async function canCreate(tx: Tx): Promise<boolean> {
 
 /**
  * A milestone of the contract as the Schedule would hold it: its name, date and clause, from a
- * confirmed fact. Offered on a project made through the New project sheet, whose Schedule starts from
+ * confirmed fact. Offered on a project made through the New project page, whose Schedule starts from
  * the contract; a project made before step 3f keeps its Schedule exactly as it is (decision E42).
  */
 async function contractMilestones(tx: Tx, projectId: string) {
@@ -100,7 +100,7 @@ export const newProjectRouter = router({
   ),
 
   /**
-   * What the New project sheet offers: the organisation's name for our side, its active templates by
+   * What the New project page offers: the organisation's name for our side, its active templates by
    * name, line and how the work will run, whether Deputy is on, the codes in use that the person can see, and, for
    * an owner or admin, the members they may name the project manager.
    */

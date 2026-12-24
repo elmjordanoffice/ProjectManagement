@@ -4,7 +4,7 @@
  * and that the facts hold lists of records with no person and no count.
  */
 import { describe, expect, it } from 'vitest';
-import { composeReview, habitRecords, habitsFor, numberedFacts, reviewsDue, suggestionOffered, type ReviewInput } from './privateReview';
+import { composeReview, habitRecords, habitsFor, nextReviewed, numberedFacts, reviewsDue, suggestionOffered, type ReviewInput } from './privateReview';
 import { saudiCalendar } from './test/saudiCalendar';
 
 const cal = saudiCalendar();
@@ -151,5 +151,19 @@ describe('which milestones call for a review', () => {
       ['m2', 'done'],
       ['m3', 'passed'],
     ]);
+  });
+
+  it('keeps the date each had beside the day it was done', () => {
+    const late = milestones.map((m) => (m.taskId === 'kickoff' ? { ...m, doneOn: '2027-01-21' } : m));
+    expect(reviewsDue({ today: '2027-03-10', milestones: late, made: [] }).map((r) => [r.on, r.due])).toEqual([
+      ['2027-01-21', '2027-01-17'],
+      ['2027-03-07', '2027-03-07'],
+    ]);
+  });
+
+  it('says which one the next review waits for: the first still ahead, neither done nor delivered', () => {
+    expect(nextReviewed(milestones, '2027-03-10')?.taskId).toBe('m3');
+    expect(nextReviewed(milestones, '2027-01-12')?.taskId).toBe('m2');
+    expect(nextReviewed(milestones.map((m) => (m.taskId === 'm3' ? { ...m, delivered: true } : m)), '2027-03-10')).toBeNull();
   });
 });

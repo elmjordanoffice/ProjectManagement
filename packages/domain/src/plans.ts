@@ -471,6 +471,9 @@ export function hasDeputyWords(content: PlanContent): boolean {
 /** How many sections are written with nothing missing in them: what a tile's bar and its words count. */
 export const completeSections = (filled: number, gaps: readonly Pick<PlanGap, 'section'>[]): number => Math.max(0, filled - new Set(gaps.map((g) => g.section)).size);
 
+/** What stands in Deputy's ready words where a figure is needed that no record gives: a person's to fill in. */
+export const BLANK = '____';
+
 /** Second-opinion responses. A dismissal needs a reason; so does an adjustment. */
 export const CHALLENGE_RESPONSES = ['open', 'accepted', 'adjusted', 'dismissed'] as const;
 export type ChallengeResponse = (typeof CHALLENGE_RESPONSES)[number];

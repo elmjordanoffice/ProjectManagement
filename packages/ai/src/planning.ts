@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import { asciiDigits, datesIn, numbersIn } from '@almodeer/documents';
 import {
+  BLANK,
   ClientEmail,
   KickoffOutline,
   LEVELS,
@@ -46,7 +47,7 @@ import { canonicalJson } from './verify';
 
 export const PLANNING_PROMPT_VERSIONS = {
   draft_plan: 'plan-draft-2026-12-06',
-  challenge_plan: 'plan-challenge-2026-12-06',
+  challenge_plan: 'plan-challenge-2026-12-23',
   draft_kickoff_outline: 'kickoff-outline-2026-12-06',
   draft_client_email: 'client-email-2026-12-06',
 } as const;
@@ -611,6 +612,7 @@ export function challengeOutput(kind: PlanKind) {
         why: z.string().describe('Why it matters on this project.'),
         usually: z.string().describe('What usually goes wrong on projects when this is left as it is.'),
         fix: z.string().describe('The fix you suggest, specific enough to act on.'),
+        words: z.string().describe('The one line that would settle it once it is added to the section, written as the plan itself would say it. Empty when the fix is not a line to add. Put ____ where a figure, a date or a name is needed that no source gives.'),
         refs: Refs,
       }),
     ),
@@ -623,7 +625,7 @@ export function challengeInstruction(kind: PlanKind, plan: string, checks: strin
 Almodeer has already found these gaps, which you need not repeat:
 ${checks}
 
-Review this plan as an experienced delivery lead would before it goes to the client. Find its weak points: what is vague, missing, inconsistent with the brief or with itself, or likely to cause a dispute, a delay or a cost later. For each, say why it matters on this project, what usually goes wrong when it is left so, and the fix you suggest. Prefer a few points that matter to many that do not: at most 6, most important first, and none if the plan is sound. Write in ${LANGUAGE_NAMES[language]}.`;
+Review this plan as an experienced delivery lead would before it goes to the client. Find its weak points: what is vague, missing, inconsistent with the brief or with itself, or likely to cause a dispute, a delay or a cost later. For each, say why it matters on this project, what usually goes wrong when it is left so, and the fix you suggest. Where one more line in that section would settle it, write that line, ready to add. Prefer a few points that matter to many that do not: at most 6, most important first, and none if the plan is sound. Write in ${LANGUAGE_NAMES[language]}.`;
 }
 
 export interface ChallengePoint {
@@ -632,6 +634,8 @@ export interface ChallengePoint {
   why: string;
   usually: string | null;
   fix: string;
+  /** The line that would settle it once it is added to its section, a figure that no source gives left blank in it (`BLANK`). Null when the fix isn't a line to add. */
+  words: string | null;
   refs: PlanRef[];
   /** Numbers and dates in the point that neither its sources nor the plan it reviewed contain: shown for the manager to check. */
   unverified: string[];
@@ -670,9 +674,10 @@ export async function challengePlan(
       const why = clip(oneLine(p.why), 1000);
       const usually = p.usually.trim() === '' ? null : clip(oneLine(p.usually), 1000);
       const fix = clip(oneLine(p.fix), 1000);
+      const words = p.words.trim() === '' ? null : clip(oneLine(p.words).replace(/_{2,}/g, BLANK), LIMITS.item);
       // A point may quote the plan it reviews as well as the facts it cites.
       const cited = resolved.sources.map((s) => s.text).join('\n');
-      return { section: p.section, weakness, why, usually, fix, refs: resolved.refs, unverified: unverified([weakness, why, usually ?? '', fix], cited, plan) };
+      return { section: p.section, weakness, why, usually, fix, words, refs: resolved.refs, unverified: unverified([weakness, why, usually ?? '', fix, words ?? ''], cited, plan) };
     });
   return { output: points, usage: response.usage, model: response.model, replayed: response.replayed, kept: points.length, dropped: response.output.points.length - points.length };
 }

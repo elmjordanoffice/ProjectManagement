@@ -193,6 +193,11 @@ describe('decisions', () => {
     // What it rested on: the client's review was to finish on 28 February, has not begun, and waits for two late pieces.
     const page = await l.api('layla').decisions.get.query({ projectId: P, id: DESIGN_REVIEW.id });
     expect(page.task).toMatchObject({ finish: '2027-02-28', percent: 0, doneOn: null, status: 'not_started' });
+    // And what that puts at stake: the first dated milestone that waits for it.
+    expect(page.rests).toMatchObject({
+      name: 'Client review of the design', started: false, due: '2027-02-28', days: { now: 10, first: 10 },
+      next: { name: 'Solution design accepted', milestone: true, due: '2027-03-07', lands: expect.any(String), doneOn: null },
+    });
     expect(page.changed).toEqual([
       {
         kind: 'passed',
@@ -500,6 +505,8 @@ describe('client requests and change requests', () => {
     await l.built.worker.drain();
     const page = await l.api('hana').changes.get.query({ projectId: P, id: training });
     expect(page.request).toMatchObject({ label: 'CR1', status: 'assessing', assessBy: '2027-03-24', assessRule: { clause: '10.1' }, from: { name: 'Salma Rahman' } });
+    // The clause counts working days, so what is left is counted on them too.
+    expect(page.daysLeft).toEqual({ n: 10, unit: 'working_days' });
     expect(page.reading).toMatchObject({ reading: 'change', handWritten: true, dropped: 0 });
     expect(page.reading!.relied.map((q) => q.clauseRef)).toEqual(['2.3', '2.4']);
     expect(page.reading!.procedure.map((q) => q.clauseRef)).toEqual(['10.1', '10.2']);

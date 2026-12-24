@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApproachChoice } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useDrawn } from '../lib/instant/Provider';
 import { useTRPC } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -14,7 +15,6 @@ export type FlowBoardPage = AppRouterOutputs['flow']['board'];
 export type FlowChartsPage = AppRouterOutputs['flow']['charts'];
 export type KeptSprints = AppRouterOutputs['flow']['keptSprints'];
 export type ConversionPreview = AppRouterOutputs['approach']['conversion'];
-export type FlowRetroView = AppRouterOutputs['retrospective']['flowGet'];
 
 /** Whether the person reads Run → Flow on the open project. */
 function useReadsFlow(): boolean {
@@ -25,7 +25,9 @@ export function useFlowBoard() {
   const trpc = useTRPC();
   const { project } = useSession();
   const reads = useReadsFlow();
-  return useQuery(trpc.flow.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+  // Moves of this device that wait for the server are drawn in.
+  const select = useDrawn('flow.board');
+  return useQuery(trpc.flow.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads, select }));
 }
 
 export function useFlowCharts(enabled = true) {

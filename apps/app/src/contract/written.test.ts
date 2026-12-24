@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { CalendarRowView } from '../living/data';
+import { byDay, nameIn, provenBy, type WrittenDay, type WrittenPlace } from './written';
+
+const at = (sentence: string, day: string) => ({ sentence, day: [sentence.indexOf(day), sentence.indexOf(day) + day.length] as [number, number] });
+const day = (on: string): WrittenDay => ({ on, places: [], said: null });
+
+describe('the dates a contract writes', () => {
+  it('that come next stand first, and what has passed after them, the latest first', () => {
+    const { coming, passed } = byDay(['2026-12-01', '2027-01-10', '2027-03-10', '2027-04-30'].map(day), '2027-03-10');
+    expect(coming.map((d) => d.on)).toEqual(['2027-03-10', '2027-04-30']);
+    expect(passed.map((d) => d.on)).toEqual(['2027-01-10', '2026-12-01']);
+  });
+
+  it('are named by what the sentence says is due, without the words that only lead to the day', () => {
+    expect(nameIn(at('M6 Go-live: 31 August 2027.', '31 August 2027'))).toBe('M6 Go-live');
+    expect(nameIn(at('The release for user acceptance testing is due on 15 June 2027.', '15 June 2027'))).toBe('The release for user acceptance testing');
+    expect(nameIn(at('Go-live shall take place no later than 31 August 2027.', '31 August 2027'))).toBe('Go-live');
+    expect(nameIn(at('يقدّم الطرف الثاني الخطة التدريبية التفصيلية في موعد أقصاه ٣١ يناير ٢٠٢٧، متضمنةً محاور البرنامج.', '٣١ يناير ٢٠٢٧'))).toBe('يقدّم الطرف الثاني الخطة التدريبية التفصيلية');
+    expect(nameIn(at('31 May 2027: end of the pilot.', '31 May 2027'))).toBe('end of the pilot');
+  });
+
+  it('are left for a person to name where the sentence is too long to be a name', () => {
+    expect(nameIn(at(`${'and everything that the Client reasonably asks for '.repeat(3)}by 3 May 2027`, '3 May 2027'))).toBe('');
+  });
+});
+
+describe('the contract’s own words for a date of the plan', () => {
+  const place = (clauseRef: string, sentence: string) => ({ passageId: clauseRef, documentId: 'd', documentTitle: 'Services agreement', language: 'en', clauseRef, sentence }) as unknown as WrittenPlace;
+  const days: WrittenDay[] = [
+    { on: '2027-06-15', places: [place('4.3', 'The release is due on 15 June 2027.')], said: null },
+    { on: '2027-06-22', places: [place('B.2', 'M4 Release: 22 June 2027.')], said: null },
+    { on: '2027-08-31', places: [place('B.2', 'M6 Go-live: 31 August 2027.'), place('4.4', 'Go-live shall take place no later than 31 August 2027.')], said: null },
+  ];
+  const row = (on: string | null, source: string, candidates: { date: string; clause: string }[] | null = null) => ({ occurrence: on ? { on, candidates } : null, sourceLabel: { kind: 'written', source } }) as unknown as CalendarRowView;
+
+  it('stand in the clause that the plan names, where the day is written more than once', () => {
+    expect(provenBy(days, row('2027-08-31', 'Clause 4.4')).map((p) => p.at.clause)).toEqual(['4.4']);
+    expect(provenBy(days, row('2027-08-31', 'Annex B, B.2')).map((p) => p.at.clause)).toEqual(['B.2']);
+    // Clause 14.4 is not clause 4.4: the first place that writes the day is shown.
+    expect(provenBy(days, row('2027-08-31', 'Clause 14.4')).map((p) => p.at.clause)).toEqual(['B.2']);
+  });
+
+  it('are both given where the contract gives two days', () => {
+    const both = [{ date: '2027-06-15', clause: '4.3' }, { date: '2027-06-22', clause: 'B.2' }];
+    expect(provenBy(days, row('2027-06-15', 'Clause 4.3', both)).map((p) => [p.on, p.at.clause])).toEqual([['2027-06-15', '4.3'], ['2027-06-22', 'B.2']]);
+  });
+
+  it('are none for a day that the contract never writes', () => {
+    expect(provenBy(days, row('2027-05-13', 'Annex B, B.5'))).toEqual([]);
+    expect(provenBy(days, row(null, 'Clause 4.3'))).toEqual([]);
+  });
+});

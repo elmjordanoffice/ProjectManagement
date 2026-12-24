@@ -1,50 +1,106 @@
 import { describe, expect, it } from 'vitest';
-import { betweenSides, type SidesRow } from './betweenSides';
+import { betweenSides, type SidesLink, type SidesRow } from './betweenSides';
 
+const TODAY = '2027-03-10';
 const row = (taskId: string, relation: SidesRow['relation'], over: Partial<SidesRow> = {}): SidesRow => ({
-  taskId, name: taskId, due: '2027-03-20', agreed: true, otherDue: null, relation, kept: false, doneOn: null, overdue: false, waitsToStart: false, ...over,
+  taskId, name: taskId, due: '2027-03-20', agreed: true, otherDue: null, relation, kept: false, doneOn: null, ...over,
 });
-const link = (predecessorId: string, successorId: string) => ({ predecessorId, successorId });
+const link = (predecessorId: string, successorId: string, holds = true): SidesLink => ({ predecessorId, successorId, holds });
+const owe = (rows: SidesRow[], links: SidesLink[], id: string) => betweenSides(rows, links, TODAY).youOwe.find((r) => r.taskId === id)!;
 
 describe('what two sides owe each other, as the other side reads it', () => {
   const rows = [
-    row('prototype', 'waits_on', { due: '2027-02-10', overdue: true }),
-    row('design', 'waits_on', { due: '2027-02-14', overdue: true }),
-    row('review', 'owes', { due: '2027-02-28', waitsToStart: true }),
-    row('accepted', 'owed', { due: '2027-03-07', agreed: false, waitsToStart: true }),
+    row('prototype', 'waits_on', { due: '2027-02-10' }),
+    row('design', 'waits_on', { due: '2027-02-14' }),
+    row('review', 'owes', { due: '2027-02-28' }),
+    row('accepted', 'owed', { due: '2027-03-07', agreed: false }),
     row('go-live', 'owed', { due: '2027-08-31', agreed: false, otherDue: '2027-09-14' }),
   ];
   const links = [link('prototype', 'review'), link('design', 'review'), link('review', 'accepted')];
 
-  it('says how much of our work theirs needs first, and never which', () => {
-    const told = betweenSides(rows, links);
-    expect(told.youOwe).toEqual([{ taskId: 'review', name: 'review', due: '2027-02-28', agreed: true, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: true, needs: 2 }]);
+  it('says how much of our work theirs needs first, and never which, nor that any of it is late', () => {
+    const told = betweenSides(rows, links, TODAY);
+    // Its own date has passed too, and it can't start, so it waits and is not late.
+    expect(told.youOwe).toEqual([{ taskId: 'review', name: 'review', due: '2027-02-28', agreed: true, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: true, needs: 2, heldUpBy: [] }]);
     expect(JSON.stringify(told)).not.toMatch(/prototype|design/);
   });
 
   it('says what they are owed as it was promised, both dates while the contract gives two, without our lateness, and whether it needs them first', () => {
-    expect(betweenSides(rows, links).youAreOwed).toEqual([
+    expect(betweenSides(rows, links, TODAY).youAreOwed).toEqual([
       { taskId: 'accepted', name: 'accepted', due: '2027-03-07', agreed: false, otherDue: null, kept: false, doneOn: null, needsYou: true },
       { taskId: 'go-live', name: 'go-live', due: '2027-08-31', agreed: false, otherDue: '2027-09-14', kept: false, doneOn: null, needsYou: false },
     ]);
   });
 
-  it('says what was delivered and waits for their answer, which needs nothing of theirs first', () => {
-    const delivered = { on: '2027-03-05', daysAfter: 0, answerBy: '2027-03-19' };
-    const told = betweenSides([row('review', 'owes'), row('accepted', 'owed', { due: '2027-03-07', delivered }), row('data', 'owes', { delivered: { on: null, daysAfter: null, answerBy: null } }), row('design', 'waits_on')], [link('review', 'accepted'), link('design', 'data')]);
-    expect(told.youAreOwed).toEqual([expect.objectContaining({ taskId: 'accepted', kept: false, needsYou: false, delivered })]);
-    expect(told.youOwe.map((r) => [r.taskId, r.needs, r.delivered])).toEqual([
-      ['review', 0, undefined],
-      ['data', 0, { on: null, daysAfter: null, answerBy: null }],
+  it('says what was delivered and waits for their answer, never how long after its date, and that needs nothing of theirs first', () => {
+    const delivered = { on: '2027-03-09', daysAfter: 2, answerBy: '2027-03-19' };
+    const none = { on: null, daysAfter: null, answerBy: null };
+    const told = betweenSides(
+      [row('review', 'owes'), row('accepted', 'owed', { due: '2027-03-07', delivered }), row('data', 'owes', { due: '2027-03-01', delivered: none }), row('design', 'waits_on')],
+      [link('review', 'accepted'), link('design', 'data')],
+      TODAY,
+    );
+    expect(told.youAreOwed).toEqual([expect.objectContaining({ taskId: 'accepted', kept: false, needsYou: false, delivered: { ...delivered, daysAfter: null } })]);
+    // What they delivered themselves waits for nothing, and is late to nobody.
+    expect(told.youOwe.map((r) => [r.taskId, r.needs, r.waitsToStart, r.overdue, r.delivered])).toEqual([
+      ['review', 0, false, false, undefined],
+      ['data', 0, false, false, none],
     ]);
   });
 
   it('counts neither what is done nor their own earlier work', () => {
     const { youOwe, youAreOwed } = betweenSides(
       [row('design', 'owed', { kept: true }), row('names', 'owes'), row('review', 'owes'), row('approval', 'owes', { kept: true }), row('accepted', 'owed')],
-      [link('design', 'review'), link('names', 'review'), link('approval', 'accepted'), link('design', 'approval')],
+      [link('design', 'review', false), link('names', 'review'), link('approval', 'accepted', false), link('design', 'approval', false)],
+      TODAY,
     );
     expect(youOwe.map((r) => [r.taskId, r.needs])).toEqual([['names', 0], ['review', 0], ['approval', 0]]);
     expect(youAreOwed.map((r) => [r.taskId, r.needsYou])).toEqual([['design', false], ['accepted', false]]);
+  });
+});
+
+describe('the order of what they owe', () => {
+  it('puts what is late and can move first, then what is due soon, then what waits for our side, then the rest, and what needs nothing more last', () => {
+    const rows = [
+      row('done', 'owes', { due: '2027-01-20', kept: true }),
+      row('review', 'owes', { due: '2027-02-28' }),
+      row('late', 'owes', { due: '2027-03-01' }),
+      row('delivered', 'owes', { due: '2027-03-02', delivered: { on: null, daysAfter: null, answerBy: null } }),
+      row('in two weeks', 'owes', { due: '2027-03-24' }),
+      row('after that', 'owes', { due: '2027-03-25' }),
+      row('no date', 'owes', { due: null }),
+      row('design', 'waits_on'),
+    ];
+    expect(betweenSides(rows, [link('design', 'review')], TODAY).youOwe.map((r) => r.taskId)).toEqual(['late', 'in two weeks', 'review', 'after that', 'no date', 'done', 'delivered']);
+  });
+
+  it('keeps the order of the dates among those that stand alike', () => {
+    const rows = [row('first', 'owes', { due: '2027-02-02' }), row('second', 'owes', { due: '2027-02-03' }), row('names', 'owes', { due: '2027-03-12' }), row('approval', 'owes', { due: '2027-03-12' })];
+    expect(betweenSides(rows, [], TODAY).youOwe.map((r) => r.taskId)).toEqual(['first', 'second', 'names', 'approval']);
+  });
+});
+
+describe('their own work', () => {
+  it('is late once its date has passed and it can start, and only then', () => {
+    const late = row('review', 'owes', { due: '2027-02-28' });
+    expect(owe([late], [], 'review')).toMatchObject({ overdue: true, waitsToStart: false });
+    expect(owe([late, row('design', 'waits_on')], [link('design', 'review', false)], 'review')).toMatchObject({ overdue: true, waitsToStart: false, needs: 1 });
+    expect(owe([late, row('design', 'waits_on')], [link('design', 'review')], 'review')).toMatchObject({ overdue: false, waitsToStart: true, needs: 1 });
+    expect(owe([{ ...late, due: null }], [], 'review')).toMatchObject({ overdue: false });
+  });
+
+  it('names what it waits for on their own side: what is late and can move, however far back, before what only comes first', () => {
+    const rows = [row('data', 'owes', { due: '2027-03-01' }), row('names', 'owes'), row('design', 'owed', { due: '2027-03-02' }), row('review', 'owes')];
+    // The names are straight before the review; the data comes before our design, which comes before it too.
+    const links = [link('names', 'review'), link('design', 'review'), link('data', 'design')];
+    expect(owe(rows, links, 'review').heldUpBy).toEqual([{ taskId: 'data', name: 'data', daysLate: 9 }]);
+    expect(owe(rows.slice(1), links, 'review').heldUpBy).toEqual([{ taskId: 'names', name: 'names', daysLate: 0 }]);
+    // Never ours, late or not.
+    expect(owe(rows.slice(2), links, 'review')).toMatchObject({ needs: 1, heldUpBy: [] });
+  });
+
+  it('is asked after once, whatever goes round in a circle', () => {
+    const rows = [row('a', 'owes', { due: '2027-03-01' }), row('b', 'owes', { due: '2027-03-02' })];
+    expect(betweenSides(rows, [link('a', 'b'), link('b', 'a')], TODAY).youOwe.map((r) => r.heldUpBy.map((h) => h.taskId))).toEqual([['b'], ['a']]);
   });
 });

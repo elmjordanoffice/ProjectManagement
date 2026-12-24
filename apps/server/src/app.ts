@@ -86,6 +86,12 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
 
+  // What a request queues, a file to read above all, is taken up at once and not at the worker's next look.
+  app.use('*', async (c, next) => {
+    await next();
+    if (c.req.method === 'POST') worker.nudge();
+  });
+
   // A proxy in front may gather an answer before it passes it on, or pack it smaller. A live stream would then say nothing for minutes, so it asks not to be.
   app.use('/api/projects/*', async (c, next) => {
     await next();

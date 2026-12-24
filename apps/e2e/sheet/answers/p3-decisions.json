@@ -1,0 +1,3646 @@
+{
+ "get": {
+  "asked": {
+   "layla": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "approve",
+     "askedAt": "2026-12-23T06:30:51.399Z",
+     "askedBy": "Layla Haddad",
+     "askedByMe": true,
+     "remindedOn": null,
+     "mine": false,
+     "askedOn": "2027-03-09"
+    },
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+     "kind": "general",
+     "askedOfSponsor": true,
+     "askedOf": {
+      "name": "Omar Saleh",
+      "me": false
+     },
+     "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+     "raisedOn": "2027-03-09",
+     "decideBy": "2027-03-15",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+     "taskName": "Integrate with the hospital information system",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": "The integration now needs 40 working days, against 35 in the baseline.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "approve",
+      "label": "approve",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "decline",
+      "label": "decline",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+     "name": "Integrate with the hospital information system",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-01",
+     "finish": "2027-04-25",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Integrate with the hospital information system",
+     "milestone": false,
+     "start": "2027-03-01",
+     "due": "2027-04-18",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 40,
+      "first": 35
+     },
+     "next": {
+      "name": "Integration complete",
+      "milestone": true,
+      "start": "2027-04-25",
+      "due": "2027-04-30",
+      "lands": "2027-05-30",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "omar": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "approve",
+     "askedAt": "2026-12-23T06:30:51.399Z",
+     "askedBy": "Layla Haddad",
+     "askedByMe": false,
+     "remindedOn": null,
+     "mine": true,
+     "askedOn": "2027-03-09"
+    },
+    "sponsors": [],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+     "kind": "general",
+     "askedOfSponsor": true,
+     "askedOf": {
+      "name": "Omar Saleh",
+      "me": false
+     },
+     "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+     "raisedOn": "2027-03-09",
+     "decideBy": "2027-03-15",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+     "taskName": "Integrate with the hospital information system",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": "The integration now needs 40 working days, against 35 in the baseline.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "approve",
+      "label": "approve",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "decline",
+      "label": "decline",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": false,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+     "name": "Integrate with the hospital information system",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-01",
+     "finish": "2027-04-25",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Integrate with the hospital information system",
+     "milestone": false,
+     "start": "2027-03-01",
+     "due": "2027-04-18",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 40,
+      "first": 35
+     },
+     "next": {
+      "name": "Integration complete",
+      "milestone": true,
+      "start": "2027-04-25",
+      "due": "2027-04-30",
+      "lands": "2027-05-30",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": null,
+    "reading": null,
+    "lesson": null
+   },
+   "hana": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "approve",
+     "askedAt": "2026-12-23T06:30:51.399Z",
+     "askedBy": "Layla Haddad",
+     "askedByMe": false,
+     "remindedOn": null,
+     "mine": false,
+     "askedOn": "2027-03-09"
+    },
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+     "kind": "general",
+     "askedOfSponsor": true,
+     "askedOf": {
+      "name": "Omar Saleh",
+      "me": false
+     },
+     "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+     "raisedOn": "2027-03-09",
+     "decideBy": "2027-03-15",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+     "taskName": "Integrate with the hospital information system",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": "The integration now needs 40 working days, against 35 in the baseline.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "approve",
+      "label": "approve",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "decline",
+      "label": "decline",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+     "name": "Integrate with the hospital information system",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-01",
+     "finish": "2027-04-25",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Integrate with the hospital information system",
+     "milestone": false,
+     "start": "2027-03-01",
+     "due": "2027-04-18",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 40,
+      "first": 35
+     },
+     "next": {
+      "name": "Integration complete",
+      "milestone": true,
+      "start": "2027-04-25",
+      "due": "2027-04-30",
+      "lands": "2027-05-30",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "escalated": {
+   "layla": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "escalate",
+     "askedAt": "2026-12-23T06:30:51.399Z",
+     "askedBy": "Layla Haddad",
+     "askedByMe": true,
+     "remindedOn": null,
+     "mine": false,
+     "askedOn": "2027-03-09"
+    },
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+     "kind": "general",
+     "askedOfSponsor": true,
+     "askedOf": {
+      "name": "Omar Saleh",
+      "me": false
+     },
+     "question": "Ask Qamar for the interface specification of the hospital information system.",
+     "raisedOn": "2027-03-09",
+     "decideBy": "2027-03-24",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+     "taskName": "Write the solution design document",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": "Section 5 of the solution design, the integration design, waits for it.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "take_on",
+      "label": "take_on",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "back_to_project",
+      "label": "back_to_project",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+     "name": "Write the solution design document",
+     "percent": 60,
+     "status": "in_progress",
+     "start": "2027-01-25",
+     "finish": "2027-02-14",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Write the solution design document",
+     "milestone": false,
+     "start": "2027-01-25",
+     "due": "2027-02-14",
+     "lands": "2027-03-17",
+     "doneOn": null,
+     "started": true,
+     "days": {
+      "now": 15,
+      "first": 15
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "omar": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "escalate",
+     "askedAt": "2026-12-23T06:30:51.399Z",
+     "askedBy": "Layla Haddad",
+     "askedByMe": false,
+     "remindedOn": null,
+     "mine": true,
+     "askedOn": "2027-03-09"
+    },
+    "sponsors": [],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+     "kind": "general",
+     "askedOfSponsor": true,
+     "askedOf": {
+      "name": "Omar Saleh",
+      "me": false
+     },
+     "question": "Ask Qamar for the interface specification of the hospital information system.",
+     "raisedOn": "2027-03-09",
+     "decideBy": "2027-03-24",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+     "taskName": "Write the solution design document",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": "Section 5 of the solution design, the integration design, waits for it.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "take_on",
+      "label": "take_on",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "back_to_project",
+      "label": "back_to_project",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": false,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+     "name": "Write the solution design document",
+     "percent": 60,
+     "status": "in_progress",
+     "start": "2027-01-25",
+     "finish": "2027-02-14",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Write the solution design document",
+     "milestone": false,
+     "start": "2027-01-25",
+     "due": "2027-02-14",
+     "lands": "2027-03-17",
+     "doneOn": null,
+     "started": true,
+     "days": {
+      "now": 15,
+      "first": 15
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": null,
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "review": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": true,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "How do we run the client’s design review?",
+     "raisedOn": "2027-02-24",
+     "decideBy": null,
+     "status": "decided",
+     "chosen": {
+      "id": "workshop",
+      "label": "One review workshop with the client",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     },
+     "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+     "decidedOn": "2027-02-24",
+     "decidedBy": "Layla Haddad",
+     "lookBackOn": "2027-03-10",
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+       "name": "Layla Haddad",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+     "taskName": "Client review of the design",
+     "options": 2,
+     "late": false,
+     "toLookBack": true,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "workshop",
+      "label": "One review workshop with the client",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     },
+     {
+      "id": "written",
+      "label": "Written comments on each section",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+     "name": "Client review of the design",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-02-15",
+     "finish": "2027-02-28",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Client review of the design",
+     "milestone": false,
+     "start": "2027-02-15",
+     "due": "2027-02-28",
+     "lands": "2027-04-04",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 10,
+      "first": 10
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": [
+     {
+      "kind": "passed",
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "field": "finish",
+      "on": "2027-02-28",
+      "heldUpBy": [
+       {
+        "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+        "name": "Write the solution design document",
+        "owners": [
+         "Yousef Karim"
+        ],
+        "daysLate": 24
+       },
+       {
+        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+        "name": "UX design and clickable prototype",
+        "owners": [
+         "Dana Yassin"
+        ],
+        "daysLate": 28
+       }
+      ],
+      "name": "Client review of the design"
+     }
+    ],
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "yousef": {
+    "ask": null,
+    "sponsors": [],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "How do we run the client’s design review?",
+     "raisedOn": "2027-02-24",
+     "decideBy": null,
+     "status": "decided",
+     "chosen": {
+      "id": "workshop",
+      "label": "One review workshop with the client",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     },
+     "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+     "decidedOn": "2027-02-24",
+     "decidedBy": "Layla Haddad",
+     "lookBackOn": "2027-03-10",
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+       "name": "Layla Haddad",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+     "taskName": "Client review of the design",
+     "options": 2,
+     "late": false,
+     "toLookBack": true,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "workshop",
+      "label": "One review workshop with the client",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     },
+     {
+      "id": "written",
+      "label": "Written comments on each section",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     }
+    ],
+    "canManage": false,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+     "name": "Client review of the design",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-02-15",
+     "finish": "2027-02-28",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Client review of the design",
+     "milestone": false,
+     "start": "2027-02-15",
+     "due": "2027-02-28",
+     "lands": "2027-04-04",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 10,
+      "first": 10
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": null,
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "mine": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "When do the clinicians see the booking flow?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-14",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d1",
+       "name": "Dana Yassin",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+     "taskName": "UX design and clickable prototype",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "manager-1",
+      "label": "Before the design review",
+      "origin": "manager",
+      "consequence": "They can see it on Thursday.",
+      "coded": false
+     },
+     {
+      "id": "manager-2",
+      "label": "After the design review",
+      "origin": "manager",
+      "consequence": "Once Qamar has answered.",
+      "coded": false
+     }
+    ],
+    "canManage": true,
+    "canDecide": true,
+    "task": {
+     "id": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+     "name": "UX design and clickable prototype",
+     "percent": 50,
+     "status": "in_progress",
+     "start": "2027-01-21",
+     "finish": "2027-02-10",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "UX design and clickable prototype",
+     "milestone": false,
+     "start": "2027-01-21",
+     "due": "2027-02-10",
+     "lands": "2027-03-21",
+     "doneOn": null,
+     "started": true,
+     "days": {
+      "now": 15,
+      "first": 15
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "hana": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "When do the clinicians see the booking flow?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-14",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d1",
+       "name": "Dana Yassin",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+     "taskName": "UX design and clickable prototype",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "manager-1",
+      "label": "Before the design review",
+      "origin": "manager",
+      "consequence": "They can see it on Thursday.",
+      "coded": false
+     },
+     {
+      "id": "manager-2",
+      "label": "After the design review",
+      "origin": "manager",
+      "consequence": "Once Qamar has answered.",
+      "coded": false
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+     "name": "UX design and clickable prototype",
+     "percent": 50,
+     "status": "in_progress",
+     "start": "2027-01-21",
+     "finish": "2027-02-10",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "UX design and clickable prototype",
+     "milestone": false,
+     "start": "2027-01-21",
+     "due": "2027-02-10",
+     "lands": "2027-03-21",
+     "doneOn": null,
+     "started": true,
+     "days": {
+      "now": 15,
+      "first": 15
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "yousef": {
+    "ask": null,
+    "sponsors": [],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "When do the clinicians see the booking flow?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-14",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d1",
+       "name": "Dana Yassin",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+     "taskName": "UX design and clickable prototype",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "manager-1",
+      "label": "Before the design review",
+      "origin": "manager",
+      "consequence": "They can see it on Thursday.",
+      "coded": false
+     },
+     {
+      "id": "manager-2",
+      "label": "After the design review",
+      "origin": "manager",
+      "consequence": "Once Qamar has answered.",
+      "coded": false
+     }
+    ],
+    "canManage": false,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+     "name": "UX design and clickable prototype",
+     "percent": 50,
+     "status": "in_progress",
+     "start": "2027-01-21",
+     "finish": "2027-02-10",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "UX design and clickable prototype",
+     "milestone": false,
+     "start": "2027-01-21",
+     "due": "2027-02-10",
+     "lands": "2027-03-21",
+     "doneOn": null,
+     "started": true,
+     "days": {
+      "now": 15,
+      "first": 15
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": null,
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "noOptions": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Which company hosts the production environment?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-15",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "taskName": "Production environment ready",
+     "options": 0,
+     "late": false,
+     "toLookBack": false,
+     "context": "Clause 11.2 asks for the client’s approval in writing before a hosting company is used.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [],
+    "canManage": true,
+    "canDecide": true,
+    "task": {
+     "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "name": "Production environment ready",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-15",
+     "finish": "2027-04-25",
+     "deadline": "2027-05-13",
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Production environment ready",
+     "milestone": false,
+     "start": "2027-03-15",
+     "due": "2027-05-13",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 30,
+      "first": 30
+     },
+     "next": {
+      "name": "Go-live",
+      "milestone": true,
+      "start": "2027-08-22",
+      "due": "2027-08-31",
+      "lands": "2027-09-26",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "asking": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Which company hosts the production environment?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-15",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "taskName": "Production environment ready",
+     "options": 0,
+     "late": false,
+     "toLookBack": false,
+     "context": "Clause 11.2 asks for the client’s approval in writing before a hosting company is used.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [],
+    "canManage": true,
+    "canDecide": true,
+    "task": {
+     "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "name": "Production environment ready",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-15",
+     "finish": "2027-04-25",
+     "deadline": "2027-05-13",
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Production environment ready",
+     "milestone": false,
+     "start": "2027-03-15",
+     "due": "2027-05-13",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 30,
+      "first": 30
+     },
+     "next": {
+      "name": "Go-live",
+      "milestone": true,
+      "start": "2027-08-22",
+      "due": "2027-08-31",
+      "lands": "2027-09-26",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": true,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "hosting": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Which company hosts the production environment?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-15",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "taskName": "Production environment ready",
+     "options": 3,
+     "late": false,
+     "toLookBack": false,
+     "context": "Clause 11.2 asks for the client’s approval in writing before a hosting company is used.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 2
+    },
+    "options": [
+     {
+      "id": "deputy-my16nw02-1",
+      "label": "Wait for Qamar’s written approval of Bayan Hosting",
+      "origin": "deputy",
+      "consequence": "Work on the production environment starts once the Client approves the hosting company in writing.",
+      "why": "The written approval is still open.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       }
+      ],
+      "coded": false
+     },
+     {
+      "id": "deputy-my16nw02-2",
+      "label": "Start the environment with Bayan Hosting now",
+      "origin": "deputy",
+      "consequence": "The production environment starts as planned, before the approval is in writing.",
+      "why": "The production environment has a deadline.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       },
+       {
+        "kind": "task",
+        "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+        "label": "Production environment ready"
+       }
+      ],
+      "coded": false
+     },
+     {
+      "id": "deputy-my16nw02-3",
+      "label": "Line up a second hosting company",
+      "origin": "deputy",
+      "consequence": "A second company is ready if the approval does not come.",
+      "why": "A fallback if the approval is late.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       }
+      ],
+      "coded": false
+     }
+    ],
+    "canManage": true,
+    "canDecide": true,
+    "task": {
+     "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "name": "Production environment ready",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-15",
+     "finish": "2027-04-25",
+     "deadline": "2027-05-13",
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Production environment ready",
+     "milestone": false,
+     "start": "2027-03-15",
+     "due": "2027-05-13",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 30,
+      "first": 30
+     },
+     "next": {
+      "name": "Go-live",
+      "milestone": true,
+      "start": "2027-08-22",
+      "due": "2027-08-31",
+      "lands": "2027-09-26",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [
+      "Has the Client already approved Bayan Hosting in writing?"
+     ],
+     "kept": 4,
+     "dropped": 0,
+     "handWritten": true
+    },
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "prepared": {
+   "layla": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "approve",
+     "askedAt": null,
+     "askedBy": null,
+     "askedByMe": false,
+     "remindedOn": null,
+     "mine": false,
+     "askedOn": null
+    },
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-0cf5-77c9-b3ae-44524ce3b51c",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Approve a third tester for the user acceptance tests.",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-22",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+     "taskName": "User acceptance testing",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "approve",
+      "label": "approve",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "decline",
+      "label": "decline",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": true,
+    "canDecide": true,
+    "task": {
+     "id": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+     "name": "User acceptance testing",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-06-07",
+     "finish": "2027-07-25",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "User acceptance testing",
+     "milestone": false,
+     "start": "2027-06-07",
+     "due": "2027-07-25",
+     "lands": "2027-08-29",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 35,
+      "first": 35
+     },
+     "next": {
+      "name": "User acceptance testing complete",
+      "milestone": true,
+      "start": "2027-07-25",
+      "due": "2027-08-03",
+      "lands": "2027-08-29",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "hana": {
+    "ask": {
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "asks": "approve",
+     "askedAt": null,
+     "askedBy": null,
+     "askedByMe": false,
+     "remindedOn": null,
+     "mine": false,
+     "askedOn": null
+    },
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-0cf5-77c9-b3ae-44524ce3b51c",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Approve a third tester for the user acceptance tests.",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-22",
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+     "taskName": "User acceptance testing",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "approve",
+      "label": "approve",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     },
+     {
+      "id": "decline",
+      "label": "decline",
+      "origin": "code",
+      "consequence": null,
+      "coded": true
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+     "name": "User acceptance testing",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-06-07",
+     "finish": "2027-07-25",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "User acceptance testing",
+     "milestone": false,
+     "start": "2027-06-07",
+     "due": "2027-07-25",
+     "lands": "2027-08-29",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 35,
+      "first": 35
+     },
+     "next": {
+      "name": "User acceptance testing complete",
+      "milestone": true,
+      "start": "2027-07-25",
+      "due": "2027-08-03",
+      "lands": "2027-08-29",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "decided": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": true,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Which company hosts the production environment?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-15",
+     "status": "decided",
+     "chosen": {
+      "id": "deputy-my16nw02-2",
+      "label": "Start the environment with Bayan Hosting now",
+      "origin": "deputy",
+      "consequence": "The production environment starts as planned, before the approval is in writing.",
+      "why": "The production environment has a deadline.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       },
+       {
+        "kind": "task",
+        "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+        "label": "Production environment ready"
+       }
+      ],
+      "coded": false
+     },
+     "reason": "The written approval is a formality for Qamar, and the deadline is close.",
+     "decidedOn": "2027-03-10",
+     "decidedBy": "Layla Haddad",
+     "lookBackOn": "2027-04-15",
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "taskName": "Production environment ready",
+     "options": 3,
+     "late": false,
+     "toLookBack": false,
+     "context": "Clause 11.2 asks for the client’s approval in writing before a hosting company is used.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 3
+    },
+    "options": [
+     {
+      "id": "deputy-my16nw02-1",
+      "label": "Wait for Qamar’s written approval of Bayan Hosting",
+      "origin": "deputy",
+      "consequence": "Work on the production environment starts once the Client approves the hosting company in writing.",
+      "why": "The written approval is still open.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       }
+      ],
+      "coded": false
+     },
+     {
+      "id": "deputy-my16nw02-2",
+      "label": "Start the environment with Bayan Hosting now",
+      "origin": "deputy",
+      "consequence": "The production environment starts as planned, before the approval is in writing.",
+      "why": "The production environment has a deadline.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       },
+       {
+        "kind": "task",
+        "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+        "label": "Production environment ready"
+       }
+      ],
+      "coded": false
+     },
+     {
+      "id": "deputy-my16nw02-3",
+      "label": "Line up a second hosting company",
+      "origin": "deputy",
+      "consequence": "A second company is ready if the approval does not come.",
+      "why": "A fallback if the approval is late.",
+      "cites": [
+       {
+        "kind": "finding",
+        "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+        "label": "No date for approving the hosting company"
+       }
+      ],
+      "coded": false
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "name": "Production environment ready",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-15",
+     "finish": "2027-04-25",
+     "deadline": "2027-05-13",
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Production environment ready",
+     "milestone": false,
+     "start": "2027-03-15",
+     "due": "2027-05-13",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 30,
+      "first": 30
+     },
+     "next": {
+      "name": "Go-live",
+      "milestone": true,
+      "start": "2027-08-22",
+      "due": "2027-08-31",
+      "lands": "2027-09-26",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": [],
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [
+      "Has the Client already approved Bayan Hosting in writing?"
+     ],
+     "kept": 4,
+     "dropped": 0,
+     "handWritten": true
+    },
+    "reading": null,
+    "lesson": null
+   },
+   "yousef": {
+    "ask": null,
+    "sponsors": [],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Which company hosts the production environment?",
+     "raisedOn": "2027-03-10",
+     "decideBy": "2027-03-15",
+     "status": "decided",
+     "chosen": {
+      "id": "deputy-my16nw02-2",
+      "label": "Start the environment with Bayan Hosting now",
+      "origin": "deputy",
+      "consequence": "The production environment starts as planned, before the approval is in writing.",
+      "why": "The production environment has a deadline.",
+      "cites": [
+       {
+        "kind": "task",
+        "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+        "label": "Production environment ready"
+       }
+      ],
+      "coded": false
+     },
+     "reason": "The written approval is a formality for Qamar, and the deadline is close.",
+     "decidedOn": "2027-03-10",
+     "decidedBy": "Layla Haddad",
+     "lookBackOn": "2027-04-15",
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "taskName": "Production environment ready",
+     "options": 3,
+     "late": false,
+     "toLookBack": false,
+     "context": "Clause 11.2 asks for the client’s approval in writing before a hosting company is used.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 3
+    },
+    "options": [
+     {
+      "id": "deputy-my16nw02-1",
+      "label": "Wait for Qamar’s written approval of Bayan Hosting",
+      "origin": "deputy",
+      "consequence": "Work on the production environment starts once the Client approves the hosting company in writing.",
+      "why": "The written approval is still open.",
+      "cites": [],
+      "coded": false
+     },
+     {
+      "id": "deputy-my16nw02-2",
+      "label": "Start the environment with Bayan Hosting now",
+      "origin": "deputy",
+      "consequence": "The production environment starts as planned, before the approval is in writing.",
+      "why": "The production environment has a deadline.",
+      "cites": [
+       {
+        "kind": "task",
+        "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+        "label": "Production environment ready"
+       }
+      ],
+      "coded": false
+     },
+     {
+      "id": "deputy-my16nw02-3",
+      "label": "Line up a second hosting company",
+      "origin": "deputy",
+      "consequence": "A second company is ready if the approval does not come.",
+      "why": "A fallback if the approval is late.",
+      "cites": [],
+      "coded": false
+     }
+    ],
+    "canManage": false,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+     "name": "Production environment ready",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-03-15",
+     "finish": "2027-04-25",
+     "deadline": "2027-05-13",
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Production environment ready",
+     "milestone": false,
+     "start": "2027-03-15",
+     "due": "2027-05-13",
+     "lands": "2027-05-30",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 30,
+      "first": 30
+     },
+     "next": {
+      "name": "Go-live",
+      "milestone": true,
+      "start": "2027-08-22",
+      "due": "2027-08-31",
+      "lands": "2027-09-26",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": null,
+    "reading": null,
+    "lesson": null
+   }
+  },
+  "turned": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": null,
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": true,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "How do we run the client’s design review?",
+     "raisedOn": "2027-02-24",
+     "decideBy": null,
+     "status": "decided",
+     "chosen": {
+      "id": "workshop",
+      "label": "One review workshop with the client",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     },
+     "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+     "decidedOn": "2027-02-24",
+     "decidedBy": "Layla Haddad",
+     "lookBackOn": "2027-03-10",
+     "outcome": "worse",
+     "outcomeNote": "The review could not start: the two designs it reads were not ready on the day it was planned.",
+     "involved": [
+      {
+       "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+       "name": "Layla Haddad",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      }
+     ],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+     "taskName": "Client review of the design",
+     "options": 2,
+     "late": false,
+     "toLookBack": false,
+     "context": null,
+     "newDueOn": null,
+     "outcomeOn": "2027-03-10",
+     "outcomeBy": "Layla Haddad",
+     "version": 2
+    },
+    "options": [
+     {
+      "id": "workshop",
+      "label": "One review workshop with the client",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     },
+     {
+      "id": "written",
+      "label": "Written comments on each section",
+      "origin": "manager",
+      "consequence": null,
+      "coded": false
+     }
+    ],
+    "canManage": true,
+    "canDecide": false,
+    "task": {
+     "id": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+     "name": "Client review of the design",
+     "percent": 0,
+     "status": "not_started",
+     "start": "2027-02-15",
+     "finish": "2027-02-28",
+     "deadline": null,
+     "doneOn": null
+    },
+    "rests": {
+     "name": "Client review of the design",
+     "milestone": false,
+     "start": "2027-02-15",
+     "due": "2027-02-28",
+     "lands": "2027-04-04",
+     "doneOn": null,
+     "started": false,
+     "days": {
+      "now": 10,
+      "first": 10
+     },
+     "next": {
+      "name": "Solution design accepted",
+      "milestone": true,
+      "start": "2027-02-28",
+      "due": "2027-03-07",
+      "lands": "2027-04-04",
+      "doneOn": null
+     }
+    },
+    "change": null,
+    "changed": [
+     {
+      "kind": "passed",
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "field": "finish",
+      "on": "2027-02-28",
+      "heldUpBy": [
+       {
+        "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+        "name": "Write the solution design document",
+        "owners": [
+         "Yousef Karim"
+        ],
+        "daysLate": 24
+       },
+       {
+        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+        "name": "UX design and clickable prototype",
+        "owners": [
+         "Dana Yassin"
+        ],
+        "daysLate": 28
+       }
+      ],
+      "name": "Client review of the design"
+     }
+    ],
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": {
+     "id": "01a2a6bf-1408-7149-bbb6-1bd7e0a99a21",
+     "state": "draft",
+     "version": 1,
+     "title": "How do we run the client’s design review?",
+     "label": null
+    }
+   }
+  },
+  "issue-0": {
+   "layla": {
+    "ask": null,
+    "sponsors": [
+     {
+      "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh"
+     }
+    ],
+    "issue": {
+     "kind": "finding",
+     "id": "01a2a6be-f558-76ba-bbce-a16c5e765df5",
+     "title": "Two dates for the testing release",
+     "open": true,
+     "version": 1
+    },
+    "slip": null,
+    "risks": [],
+    "canRaiseRisk": false,
+    "today": "2027-03-10",
+    "decision": {
+     "id": "01a2a6bf-162c-7441-b82a-ca9d03e796a2",
+     "kind": "general",
+     "askedOfSponsor": false,
+     "askedOf": null,
+     "question": "Two dates for the testing release",
+     "raisedOn": "2027-03-10",
+     "decideBy": null,
+     "status": "open",
+     "chosen": null,
+     "reason": null,
+     "decidedOn": null,
+     "decidedBy": null,
+     "lookBackOn": null,
+     "outcome": null,
+     "outcomeNote": null,
+     "involved": [],
+     "agreed": [],
+     "replacesId": null,
+     "changeRequestId": null,
+     "taskId": null,
+     "taskName": null,
+     "options": 3,
+     "late": false,
+     "toLookBack": false,
+     "context": "Clause 4.3 says the release for user acceptance testing is due on 15 June 2027; Annex B puts it on 22 June 2027. The 30% instalment in clause 8.2 depends on accepting this release.",
+     "newDueOn": null,
+     "outcomeOn": null,
+     "outcomeBy": null,
+     "version": 1
+    },
+    "options": [
+     {
+      "id": "first_date",
+      "label": "Work to ⁨15 June 2027⁩ (clause ⁨4.3⁩).",
+      "origin": "code",
+      "consequence": "The plan keeps ⁨15 June 2027⁩. Clause ⁨B.2⁩ gives ⁨22 June 2027⁩.",
+      "cites": [
+       {
+        "kind": "clause",
+        "id": "01a2309e-7608-7970-92cb-af803a636027",
+        "label": "4.3"
+       },
+       {
+        "kind": "clause",
+        "id": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+        "label": "B.2"
+       }
+      ],
+      "words": {
+       "date": "2027-06-15",
+       "other": "B.2",
+       "clause": "4.3",
+       "client": "Qamar Health Cluster",
+       "otherDate": "2027-06-22"
+      },
+      "coded": true
+     },
+     {
+      "id": "second_date",
+      "label": "Work to ⁨22 June 2027⁩ (clause ⁨B.2⁩).",
+      "origin": "code",
+      "consequence": "The plan keeps ⁨22 June 2027⁩. Clause ⁨4.3⁩ gives ⁨15 June 2027⁩.",
+      "cites": [
+       {
+        "kind": "clause",
+        "id": "01a2309e-7608-7970-92cb-af803a636027",
+        "label": "4.3"
+       },
+       {
+        "kind": "clause",
+        "id": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+        "label": "B.2"
+       }
+      ],
+      "words": {
+       "date": "2027-06-22",
+       "other": "4.3",
+       "clause": "B.2",
+       "client": "Qamar Health Cluster",
+       "otherDate": "2027-06-15"
+      },
+      "coded": true
+     },
+     {
+      "id": "confirm_date",
+      "label": "Ask ⁨Qamar Health Cluster⁩ to confirm the date in writing.",
+      "origin": "code",
+      "consequence": "Both dates stand until ⁨Qamar Health Cluster⁩ answers.",
+      "cites": [
+       {
+        "kind": "clause",
+        "id": "01a2309e-7608-7970-92cb-af803a636027",
+        "label": "4.3"
+       },
+       {
+        "kind": "clause",
+        "id": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+        "label": "B.2"
+       }
+      ],
+      "words": {
+       "client": "Qamar Health Cluster"
+      },
+      "coded": true
+     }
+    ],
+    "canManage": true,
+    "canDecide": true,
+    "task": null,
+    "rests": null,
+    "change": null,
+    "changed": null,
+    "replacedBy": null,
+    "replaces": null,
+    "deputy": {
+     "available": true,
+     "running": false,
+     "failed": null,
+     "questions": [],
+     "kept": null,
+     "dropped": null,
+     "handWritten": false
+    },
+    "reading": null,
+    "lesson": null
+   }
+  }
+ },
+ "list": {
+  "demo": {
+   "layla": {
+    "today": "2027-03-10",
+    "canManage": true,
+    "canDecide": true,
+    "decisions": [
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": true
+     }
+    ]
+   },
+   "hana": {
+    "today": "2027-03-10",
+    "canManage": true,
+    "canDecide": false,
+    "decisions": [
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": true
+     }
+    ]
+   },
+   "yousef": {
+    "today": "2027-03-10",
+    "canManage": false,
+    "canDecide": false,
+    "decisions": [
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": true
+     }
+    ]
+   },
+   "omar": {
+    "today": "2027-03-10",
+    "canManage": false,
+    "canDecide": false,
+    "decisions": [
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": true
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": true
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     }
+    ]
+   },
+   "salma": {
+    "today": "2027-03-10",
+    "canManage": false,
+    "canDecide": false,
+    "decisions": []
+   }
+  },
+  "more": {
+   "layla": {
+    "today": "2027-03-10",
+    "canManage": true,
+    "canDecide": true,
+    "decisions": [
+     {
+      "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "When do the clinicians see the booking flow?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-14",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-8a01-7001-8001-0000000000d1",
+        "name": "Dana Yassin",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "taskName": "UX design and clickable prototype",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Which company hosts the production environment?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+      "taskName": "Production environment ready",
+      "options": 3,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-0cf5-77c9-b3ae-44524ce3b51c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Approve a third tester for the user acceptance tests.",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-22",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+      "taskName": "User acceptance testing",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": true
+     }
+    ]
+   },
+   "hana": {
+    "today": "2027-03-10",
+    "canManage": true,
+    "canDecide": false,
+    "decisions": [
+     {
+      "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "When do the clinicians see the booking flow?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-14",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-8a01-7001-8001-0000000000d1",
+        "name": "Dana Yassin",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "taskName": "UX design and clickable prototype",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Which company hosts the production environment?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+      "taskName": "Production environment ready",
+      "options": 3,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-0cf5-77c9-b3ae-44524ce3b51c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Approve a third tester for the user acceptance tests.",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-22",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+      "taskName": "User acceptance testing",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": true
+     }
+    ]
+   },
+   "yousef": {
+    "today": "2027-03-10",
+    "canManage": false,
+    "canDecide": false,
+    "decisions": [
+     {
+      "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "When do the clinicians see the booking flow?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-14",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-8a01-7001-8001-0000000000d1",
+        "name": "Dana Yassin",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "taskName": "UX design and clickable prototype",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Which company hosts the production environment?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+      "taskName": "Production environment ready",
+      "options": 3,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": true
+     }
+    ]
+   },
+   "omar": {
+    "today": "2027-03-10",
+    "canManage": false,
+    "canDecide": false,
+    "decisions": [
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": true
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": true
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     }
+    ]
+   }
+  },
+  "last": {
+   "layla": {
+    "today": "2027-03-10",
+    "canManage": true,
+    "canDecide": true,
+    "decisions": [
+     {
+      "id": "01a2a6bf-06a8-7f9d-81d0-5515708df75f",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "When do the clinicians see the booking flow?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-14",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-8a01-7001-8001-0000000000d1",
+        "name": "Dana Yassin",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "taskName": "UX design and clickable prototype",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-15",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "taskName": "Integrate with the hospital information system",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-0cf5-77c9-b3ae-44524ce3b51c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Approve a third tester for the user acceptance tests.",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-22",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-93b2-7dc8-b8f0-b2f40790a319",
+      "taskName": "User acceptance testing",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "kind": "general",
+      "askedOfSponsor": true,
+      "askedOf": {
+       "name": "Omar Saleh",
+       "me": false
+      },
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "raisedOn": "2027-03-09",
+      "decideBy": "2027-03-24",
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "taskName": "Write the solution design document",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-162c-7441-b82a-ca9d03e796a2",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Two dates for the testing release",
+      "raisedOn": "2027-03-10",
+      "decideBy": null,
+      "status": "open",
+      "chosen": null,
+      "reason": null,
+      "decidedOn": null,
+      "decidedBy": null,
+      "lookBackOn": null,
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": null,
+      "taskName": null,
+      "options": 3,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "How do we run the client’s design review?",
+      "raisedOn": "2027-02-24",
+      "decideBy": null,
+      "status": "decided",
+      "chosen": {
+       "id": "workshop",
+       "label": "One review workshop with the client",
+       "origin": "manager",
+       "consequence": null,
+       "coded": false
+      },
+      "reason": "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.",
+      "decidedOn": "2027-02-24",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-03-10",
+      "outcome": "worse",
+      "outcomeNote": "The review could not start: the two designs it reads were not ready on the day it was planned.",
+      "involved": [
+       {
+        "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+        "name": "Layla Haddad",
+        "onProject": true
+       },
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "taskName": "Client review of the design",
+      "options": 2,
+      "late": false,
+      "toLookBack": false
+     },
+     {
+      "id": "01a2a6bf-08b7-7d00-8be1-b2018a15fd3d",
+      "kind": "general",
+      "askedOfSponsor": false,
+      "askedOf": null,
+      "question": "Which company hosts the production environment?",
+      "raisedOn": "2027-03-10",
+      "decideBy": "2027-03-15",
+      "status": "decided",
+      "chosen": {
+       "id": "deputy-my16nw02-2",
+       "label": "Start the environment with Bayan Hosting now",
+       "origin": "deputy",
+       "consequence": "The production environment starts as planned, before the approval is in writing.",
+       "why": "The production environment has a deadline.",
+       "cites": [
+        {
+         "kind": "finding",
+         "id": "01a2a6be-f566-77ae-9bd4-eb6fc3a3e24f",
+         "label": "No date for approving the hosting company"
+        },
+        {
+         "kind": "task",
+         "id": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+         "label": "Production environment ready"
+        }
+       ],
+       "coded": false
+      },
+      "reason": "The written approval is a formality for Qamar, and the deadline is close.",
+      "decidedOn": "2027-03-10",
+      "decidedBy": "Layla Haddad",
+      "lookBackOn": "2027-04-15",
+      "outcome": null,
+      "outcomeNote": null,
+      "involved": [
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "agreed": [
+       {
+        "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+        "name": "Yousef Karim",
+        "onProject": true
+       }
+      ],
+      "replacesId": null,
+      "changeRequestId": null,
+      "taskId": "01a2309e-58d8-77b2-8327-665b7ec403b2",
+      "taskName": "Production environment ready",
+      "options": 3,
+      "late": false,
+      "toLookBack": false
+     }
+    ]
+   }
+  }
+ }
+}

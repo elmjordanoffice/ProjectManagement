@@ -424,6 +424,7 @@ A lesson scoring 2 or more is offered, highest first, then the newest. Never off
 
 - **Useful:** kept, and the card moves on.
 - **Not for this project:** kept, and the lesson is never offered here again.
+- **Undo.** "Useful" and "Not for this project" can be taken back by whoever said it, on the project's day it was said (`lessons.takeBack`, `app.take_back_lesson_answer`, migration 0144): the lesson is offered again. A risk made of a lesson stays in the register, where it can be set aside.
 - **Make it a risk:** a draft risk in this project, its title and early sign from the lesson's words, linked to the lesson (`record_link`, `raised_in`), confirmed by a manager as every draft is. The link opens the lesson only for those who may read it in its project; for everyone else the risk shows "From an earlier project's lesson" with the organisation's copy.
 
 Answers are kept as `lesson_offer` rows, read by this project's managers only. They count, without names, towards the measure of `docs/prd.md` section 10: how often a lesson offered is found useful.
@@ -443,7 +444,7 @@ Knowledge → Library «المكتبة» holds what an organisation knows that i
 - **Every member reads and adds.** An item's author is its keeper «المسؤول عنه» until they hand it on; the keeper and the organisation's owners and admins edit and retire it. Guests never read the Library.
 - **Sources.** An item can link to project records, passages or files (`knowledge_link`); a link shows its target only to those who may read it, and "You are not on this project" to everyone else, as a lesson's does.
 - **Kept true.** Each guide, contact and client question has a review date, a year after it is saved by default; once it passes, the item reads "Due for a check" «حان موعد التحقق منه» to everyone, and the keeper's "For you" lists it. The item's page then says "Due for a check since {date}" «حان موعد التحقق منه منذ {date}»; before that, "Review on {date}" «موعد المراجعة: {date}». "Still right" «لا يزال صحيحًا» moves the date on a year. The form says that a date left empty is a year from now, and how many files it lists out of those the writer reads.
-- **Project templates and report templates** stay in Organisation → Templates and the New project sheet, where they are filled; the Library's "Template files" view links there for those who may use them, so there is one place for each kind of template.
+- **Project templates and report templates** stay in Organisation → Templates and the New project page, where they are filled; the Library's "Template files" view links there for those who may use them, so there is one place for each kind of template.
 - **A term is called by its own name in the reader's language** (`termName`): the list, its page, search and Ask's source chip, so an Arabic page never lists "Go-live" over a card that says «التشغيل». What Deputy reads keeps the title.
 - **Terms and step 3e.** The project glossary of step 3e, which helps the speech service, will be able to start from the organisation's terms (section 16).
 - **No Deputy here.** Nothing in the Library is drafted by Deputy in this step: each item is someone's own knowledge, and a draft would have nothing to cite.

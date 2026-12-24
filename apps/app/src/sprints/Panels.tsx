@@ -1,0 +1,249 @@
+/** What opens beside the board: a full column's question, the answers finished work waits for, what done means, the past sprints, cancelling, and an item to add. */
+import { useState } from 'react';
+import { View } from 'react-native';
+import type { ItemKind } from '@almodeer/domain';
+import { useLook } from '../kit/look';
+import { Act, Acts, Answers, Field, Go, NotSaved, Panel, PickField, Row, Rows, Second } from '../kit/parts';
+import { Words } from '../kit/Words';
+import { useTRPCClient } from '../lib/trpc';
+import { useManagesProject } from '../money/data';
+import type { BacklogPage, SprintPage } from './data';
+import { SizeRow } from './pieces';
+import { useSave, type BoardItem, type Column, type Item, type Work } from './useWork';
+import { criteriaLines } from './words';
+
+/** A column that holds its limit already: it asks once, and nothing is refused. */
+export function FullPanel({ page, item, to }: { page: Work; item: BoardItem; to: Column }) {
+  const { w, put, close } = page;
+  const name = w.column(to);
+  return (
+    <Panel
+      open
+      onClose={close}
+      title={w.fill(w.full.title, { column: name })}
+      foot={
+        <>
+          <Go
+            wide
+            onPress={() => {
+              close();
+              put(item, to);
+            }}
+          >
+            {w.full.move}
+          </Go>
+          <Second wide onPress={close}>
+            {w.full.leave}
+          </Second>
+        </>
+      }
+    >
+      <View style={{ gap: 12 }}>
+        <Words>{w.fill(w.full.says, { column: name, limit: w.n(to.limit!) })}</Words>
+        <Words weight="600" record="whole">
+          {item.name}
+        </Words>
+      </View>
+    </Panel>
+  );
+}
+
+/** Accept with one press, or return with a reason. The product owner answers; for a client's own, a manager writes down what was said. */
+export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>; item: Pick<Item, 'id' | 'name'> & { can: 'answer' | 'record' } }) {
+  const { w, projectId } = page;
+  const client = useTRPCClient();
+  const save = useSave();
+  const [reason, setReason] = useState<string | null>(null);
+  const send = (outcome: 'accepted' | 'returned') => {
+    const base = { projectId, taskId: item.id, outcome, reason: outcome === 'returned' ? reason!.trim() : null };
+    const done = w.named(outcome === 'accepted' ? w.waiting.accepted : w.waiting.returned, item.name);
+    save.run(() => (item.can === 'answer' ? client.backlog.accept.mutate(base) : client.backlog.recordAcceptance.mutate({ ...base, evidence: 'said_in_review', note: null })), done, () => setReason(null));
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      {reason === null ? (
+        <Acts>
+          <Second waiting={save.busy} said={`${w.waiting.accept}: ${item.name}`} onPress={() => send('accepted')}>
+            {w.waiting.accept}
+          </Second>
+          <Act small said={`${w.waiting.return}: ${item.name}`} onPress={() => setReason('')}>
+            {w.waiting.return}
+          </Act>
+        </Acts>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Field label={w.waiting.why} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, 500))} focused />
+          <Acts>
+            <Go waiting={save.busy} notYet={reason.trim() ? null : w.waiting.why} onPress={() => send('returned')}>
+              {w.waiting.returnIt}
+            </Go>
+            <Act small onPress={() => setReason(null)}>
+              {w.cancel}
+            </Act>
+          </Acts>
+        </View>
+      )}
+      {save.why ? <NotSaved why={save.why} /> : null}
+    </View>
+  );
+}
+
+export function AnswersPanel({ page }: { page: Work }) {
+  const { w, waiting, board, close } = page;
+  const { c } = useLook();
+  const { can, productOwner } = board.acceptance;
+  return (
+    <Panel
+      open
+      onClose={close}
+      title={w.waiting.panel}
+      sub={
+        <Words as="note" tone="mute">
+          {can === 'record' && productOwner ? `${w.person(w.waiting.who, productOwner.name)}. ${w.waiting.note}` : productOwner && can !== 'answer' ? w.person(w.waiting.who, productOwner.name) : w.waiting.you}
+        </Words>
+      }
+    >
+      {waiting.length && can ? (
+        <View role="list" aria-label={w.waiting.panel}>
+          {waiting.map((item, i) => (
+            <View key={item.id} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair, paddingVertical: 14, gap: 6 }}>
+              <Words weight="600" record="whole" heading={3}>
+                {item.name}
+              </Words>
+              <SizeRow item={item} w={w} />
+              <AnswerActs page={page} item={{ ...item, can }} />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Words tone="mute">{w.waiting.none}</Words>
+      )}
+    </Panel>
+  );
+}
+
+export function MeansPanel({ page }: { page: Work }) {
+  const { w, board, close } = page;
+  const manages = useManagesProject();
+  return (
+    <Panel open onClose={close} title={w.means.title} foot={manages ? <Act href="/settings/project">{w.means.change}</Act> : undefined}>
+      {board.definitionOfDone.length ? <Lines of={board.definitionOfDone} label={w.means.title} /> : <Words tone="mute">{w.means.none}</Words>}
+    </Panel>
+  );
+}
+
+/** Conditions as they were written, one under the other. */
+export function Lines({ of, label }: { of: readonly string[]; label: string }) {
+  const { c } = useLook();
+  return (
+    <View role="list" aria-label={label}>
+      {of.map((line, i) => (
+        <View key={i} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair, paddingVertical: 10 }}>
+          <Words record="whole" weight="400" balance={false}>
+            {line}
+          </Words>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function PastPanel({ page, past }: { page: Work; past: SprintPage['past'] }) {
+  const { w, close } = page;
+  return (
+    <Panel open onClose={close} title={w.pastList.title}>
+      <PastRows w={w} past={past} />
+    </Panel>
+  );
+}
+
+/** The sprints that closed or were cancelled, the latest first, each its own page. */
+export function PastRows({ w, past }: { w: Work['w']; past: SprintPage['past'] }) {
+  if (!past.length) return <Words tone="mute">{w.pastList.none}</Words>;
+  return (
+    <Rows label={w.pastList.title}>
+      {past.map((s) => {
+        const unit = s.done?.pointsTenths == null || s.planned?.pointsTenths == null ? 'items' : 'points';
+        const size = (x: { pointsTenths: number | null; items: number }) => (unit === 'points' ? x.pointsTenths! / 10 : x.items);
+        const how = s.state === 'cancelled' ? w.fill(w.pastList.cancelled, { reason: w.own(s.cancelReason ?? '') }) : s.done && s.planned ? w.doneOf(w.one.closed, unit, size(s.done), size(s.planned)) : null;
+        return <Row key={s.id} name={<>{w.sprint(s)}</>} note={[w.span(s.startsOn, s.endsOn), how].filter(Boolean).join(' · ')} caret open={{ href: `/run/sprint/${s.number}` }} />;
+      })}
+    </Rows>
+  );
+}
+
+export function CancelPanel({ page, sprint }: { page: Work; sprint: NonNullable<SprintPage['sprint']> }) {
+  const { w, projectId, close } = page;
+  const client = useTRPCClient();
+  const save = useSave();
+  const [reason, setReason] = useState('');
+  const title = w.of(w.cancelling.title, sprint);
+  return (
+    <Panel
+      open
+      onClose={close}
+      title={title}
+      fills
+      foot={
+        <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.cancelling.why} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
+          {title}
+        </Go>
+      }
+    >
+      <View style={{ gap: 14 }}>
+        <Words>{w.cancelling.note}</Words>
+        <Field label={w.cancelling.why} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, 500))} focused />
+        {save.why ? <NotSaved why={save.why} /> : null}
+      </View>
+    </Panel>
+  );
+}
+
+type Kind = Exclude<ItemKind, 'epic'>;
+
+/** Where an item without an epic stands: under the first phase, where the plan has phases beside its sprints. */
+export const homeOf = ({ approach, phases }: Pick<BacklogPage, 'approach' | 'phases'>): string | null => (approach === 'hybrid' ? (phases[0]?.id ?? null) : null);
+
+/** An item for the backlog. Somebody who may only report a bug adds that, and it is asked for by its name. */
+export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed = '', onClose, onAdded }: { w: Work['w']; projectId: string; backlog: Pick<BacklogPage, 'can' | 'epics' | 'phases' | 'approach'>; bug?: boolean; /** What was typed of it already. */ name?: string; onClose: () => void; onAdded?: (id: string) => void }) {
+  const client = useTRPCClient();
+  const save = useSave();
+  const kinds = backlog.can.add;
+  const only = kinds.length === 1 ? kinds[0]! : null;
+  const [kind, setKind] = useState<Kind>(bug && kinds.includes('bug') ? 'bug' : (kinds[0] ?? 'story'));
+  const [name, setName] = useState(typed);
+  const [under, setUnder] = useState(backlog.epics[0]?.id ?? 'none');
+  const [criteria, setCriteria] = useState('');
+  const parentId = under === 'none' ? homeOf(backlog) : under;
+  const add = () =>
+    name.trim() &&
+    save.run(
+      async () => {
+        const made = await client.backlog.add.mutate({ projectId, kind, name: name.trim(), parentId, criteria: criteriaLines(criteria) });
+        onAdded?.(made.id);
+      },
+      w.named(w.add.added, name.trim()),
+      onClose,
+    );
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title={only === 'bug' ? w.add.titleBug : w.add.title}
+      fills
+      foot={
+        <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.name} onPress={add}>
+          {w.add.add}
+        </Go>
+      }
+    >
+      <View style={{ gap: 16 }}>
+        <Field label={w.add.name} value={name} onChange={(v) => setName(v.slice(0, 300))} onSubmit={add} focused />
+        {only ? null : <Answers snug label={w.add.kind} answers={kinds.map((id) => ({ id, words: w.kinds[id] }))} chosen={kind} onAnswer={setKind} />}
+        <PickField label={w.add.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={under} onChoose={setUnder} />
+        <Field label={w.item.criteria} help={w.item.criteriaNote} kind="lines" value={criteria} onChange={(v) => setCriteria(v.slice(0, 4000))} />
+        {save.why ? <NotSaved why={save.why} /> : null}
+      </View>
+    </Panel>
+  );
+}

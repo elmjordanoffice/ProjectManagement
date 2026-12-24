@@ -26,7 +26,7 @@ import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, Revie
 import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
 import { recordAction, supersedeEarlier } from './living/actions';
-import { queueReading } from './reading/shared';
+import { carrying, queueReading } from './reading/shared';
 
 export type ClaimedJob = {
   id: string;
@@ -92,7 +92,7 @@ export async function runParse(db: Db, files: FileStore, job: ClaimedJob, ai?: A
 }
 
 /**
- * A document added from the New project sheet asks to be read once parsed: when the last of the
+ * A document added from the New project page asks to be read once parsed: when the last of the
  * project's documents is parsed, the reading starts as the person who added them, so the project
  * opens with the reading under way (docs/delivery-and-agile.md section 4.2).
  */
@@ -282,11 +282,24 @@ async function stepNow(db: Db, job: ClaimedJob): Promise<Step> {
 }
 
 async function storeItems(tx: Tx, job: ClaimedJob, run: RunRow, items: VerifiedItem[], answerDocs: Set<string>) {
+  // A date that someone kept from the contract themselves (reading.keepDate) isn't asked of them a second time.
+  const kept = new Map(
+    (
+      await tx.execute<{ kind: string; day: string; passage_id: string; reviewed_by: string | null; reviewed_at: Date | null }>(
+        sql`select ci.kind, coalesce(ci.fields->>'date', ci.fields->>'dueDate') as day, c.passage_id, ci.reviewed_by, ci.reviewed_at
+            from contract_item ci join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id
+            where ci.project_id = ${run.project_id} and ci.origin = 'manual' and ci.review_status in ('confirmed', 'corrected') and ci.kind in ('milestone', 'deliverable')`,
+      )
+    ).rows.map((k) => [`${k.kind} ${k.day} ${k.passage_id}`, k]),
+  );
   for (const [i, item] of items.entries()) {
+    const day = item.kind === 'milestone' ? item.fields.date : item.kind === 'deliverable' ? item.fields.dueDate : null;
+    const twice = day ? item.citations.map((c) => kept.get(`${item.kind} ${day} ${c.passageId}`)).find(Boolean) : undefined;
     const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
     const origin = item.citations.some((c) => answerDocs.has(c.documentId)) ? 'answered' : 'extracted';
-    await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation)
-                         values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i}, ${JSON.stringify(item.fields)}::jsonb, ${origin}, ${item.needsConfirmation})`);
+    await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation, review_status, rejection_reason, reviewed_by, reviewed_at)
+                         values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i}, ${JSON.stringify(item.fields)}::jsonb, ${origin}, ${item.needsConfirmation},
+                                 ${twice ? 'rejected' : 'proposed'}, ${twice ? 'duplicate' : null}, ${twice?.reviewed_by ?? null}, ${twice?.reviewed_at ?? null})`);
     await insertCitations(tx, job, run.project_id, 'contract_item', id, item.citations);
   }
 }
@@ -300,6 +313,10 @@ async function storeItems(tx: Tx, job: ClaimedJob, run: RunRow, items: VerifiedI
  * (reading.review), because no screen shows the previous reading any more.
  */
 async function carryReviews(tx: Tx, projectId: string, runId: string): Promise<void> {
+  // A reading that went on from where one stopped has that one's issues, by the same numbers.
+  await tx.execute(sql`update finding n set status = o.status, resolution_note = o.resolution_note, resolved_by = o.resolved_by, resolved_at = o.resolved_at, updated_at = now()
+                       from finding o join extraction_run r on r.id = ${runId} and o.run_id = r.continues
+                       where n.run_id = r.id and n.ordinal = o.ordinal and n.title = o.title and o.status <> 'open'`);
   const prior = (
     await tx.execute<{
       kind: ContractItemKind; read: unknown; fields: unknown; review_status: ReviewStatus; rejection_reason: string | null;
@@ -392,7 +409,7 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob, held: () 
             await insertCitations(tx, job, projectId, 'question', id, q.citations);
           }
           await insertRejections(tx, job, projectId, result.rejected);
-          await carryReviews(tx, projectId, job.subject_id);
+          await carrying(tx, () => carryReviews(tx, projectId, job.subject_id));
           await recordStep(tx, job.subject_id, 'done', result.model, ai.effort, result.usage);
           await logReading(tx, job, rendered.text, 'succeeded', null);
         });
@@ -413,11 +430,18 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob, held: () 
  * Records why a reading stopped: a short code the app explains, never the model's text. `asked` is
  * the documents as sent, when Deputy was asked and failed. Otherwise the documents count as sent only
  * when an earlier step was answered; a reading that never reached Deputy logs no fingerprint.
+ *
+ * What it found is kept. A project's first reading that stops after its facts were found ends as a
+ * reading, with `step` naming what it never finished, so its facts can be checked and the next reading
+ * goes on from there (queueReading). Once a project has a finished reading, that one stands instead.
  */
 export async function failRun(db: Db, job: ClaimedJob, code: string, asked?: string): Promise<void> {
   await withContext(db, asJob(job), async (tx) => {
     const stopped = (
-      await tx.execute<{ document_ids: string[]; model: string | null }>(sql`update extraction_run set status = 'failed', error_code = ${code}, finished_at = now(),
+      await tx.execute<{ document_ids: string[]; model: string | null }>(sql`update extraction_run r
+                                                                            set status = case when r.step <> 'extract' and not exists (
+                                                                                  select 1 from extraction_run d where d.project_id = r.project_id and d.status = 'succeeded'
+                                                                                ) then 'succeeded'::run_status else 'failed'::run_status end, error_code = ${code}, finished_at = now(),
                                                                               updated_at = now(), version = version + 1
                                                                             where id = ${job.subject_id} and status in ('queued', 'running') returning document_ids, model`)
     ).rows[0];

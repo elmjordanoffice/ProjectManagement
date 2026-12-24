@@ -9,10 +9,10 @@ import type { Calendar } from '@almodeer/schedule';
 import { API_URL } from '../lib/config';
 import { useChanges, useDrawn } from '../lib/instant/Provider';
 import type { DrawnPlan } from '../lib/instant/types';
+import { listen } from '../lib/stream';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
-import { isWeb } from '../ui';
 import { calendarOf } from './engine';
 import { refreshFromPlan } from './refresh';
 
@@ -47,13 +47,8 @@ export function usePlan(enabled = true) {
 
 export { refreshFromPlan };
 
-/** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
-const POLL_MS = 15_000;
 /** What is heard while the person's own change is on its way waits for it, this long at most. */
 const QUIET_MS = 2_000;
-/** How long to wait before opening the stream again after the server refused it; the wait doubles each time, up to a minute. */
-const REOPEN_FIRST_MS = 3_000;
-const REOPEN_MAX_MS = 60_000;
 
 /**
  * Keeps the plan current while it is open: the server says when it changed, and the plan, the
@@ -86,57 +81,29 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
         });
       }, 120);
     };
-    if (typeof EventSource === 'undefined') {
-      const poll = setInterval(refresh, POLL_MS);
-      return () => {
-        ended = true;
-        clearInterval(poll);
-      };
-    }
-    let source: EventSource | null = null;
-    let reopen: ReturnType<typeof setTimeout> | null = null;
-    let wait = REOPEN_FIRST_MS;
-    const connect = () => {
-      reopen = null;
-      if (ended) return;
-      const current = new EventSource(`${API_URL}/api/projects/${project.id}/events?org=${org.id}`, { withCredentials: true });
-      source = current;
-      current.addEventListener('ready', () => {
-        wait = REOPEN_FIRST_MS;
-        setLive(true);
-      });
-      current.addEventListener('plan', refresh);
-      current.addEventListener('presence', (event) => {
-        try {
-          setViewers((JSON.parse((event as MessageEvent<string>).data) as { viewers: Viewer[] }).viewers);
-        } catch {
-          setViewers([]);
-        }
-      });
-      // Each time it connects, anything missed meanwhile is fetched again.
-      current.addEventListener('open', refresh);
-      // After a dropped connection the browser reconnects by itself. When the server answers with an
-      // error instead (while it restarts, or while its database is away) the browser gives up for
-      // good, so the plan opens a new stream itself, waiting longer each time.
-      current.addEventListener('error', () => {
-        setLive(false);
-        if (ended || reopen || current.readyState !== EventSource.CLOSED) return;
-        reopen = setTimeout(connect, wait);
-        wait = Math.min(wait * 2, REOPEN_MAX_MS);
-      });
-    };
-    connect();
+    const close = listen(`${API_URL}/api/projects/${project.id}/events?org=${org.id}`, {
+      again: refresh,
+      live: setLive,
+      on: {
+        plan: refresh,
+        presence: (data) => {
+          try {
+            setViewers((JSON.parse(data) as { viewers: Viewer[] }).viewers);
+          } catch {
+            setViewers([]);
+          }
+        },
+      },
+    });
     return () => {
       ended = true;
-      if (reopen) clearTimeout(reopen);
-      source?.close();
+      close();
       if (timer.current) clearTimeout(timer.current);
-      setLive(false);
       setViewers([]);
     };
   }, [project, org.id, sees, qc, trpc, changes]);
 
-  return { viewers, live: live && isWeb };
+  return { viewers, live };
 }
 
 export function useCalendar(snapshot: PlanSnapshot | undefined): Calendar | null {

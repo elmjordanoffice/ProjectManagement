@@ -12,6 +12,7 @@ import {
   DecisionEvidenceSchema,
   DecisionOptionsSchema,
   DeputyReadingSchema,
+  leadsTo,
   occurrences,
   pastDecideBy,
   toLookBackOn,
@@ -29,7 +30,7 @@ import {
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { loadCommitments } from '../commitments/load';
-import { computePlan, readPlan } from '../plan/snapshot';
+import { computePlan, readPlan, type PlanSnapshot, type PlanTaskView } from '../plan/snapshot';
 import { currentFacts, loadDue } from '../living/load';
 import { personRef } from '../registers/load';
 
@@ -66,6 +67,7 @@ export type DecisionRow = {
   addressed_to_person_id: string | null;
   asks: SponsorAsk | null;
   asked_at: string | null;
+  asked_by: string | null;
   asked_by_name: string | null;
   /** The last time the project manager reminded the sponsor of it. */
   reminded_at: string | null;
@@ -80,7 +82,7 @@ export async function readDecisions(tx: Tx, projectId: string, id?: string): Pro
                  d.involved_person_ids::text[], d.agreed_with_person_ids::text[], d.decide_by::text, d.options, d.deputy_reading, d.raised_on::text,
                  d.status, d.chosen_option, d.reason, d.evidence, ub.name as decided_by_name, d.decided_on::text, d.new_due_on::text, d.look_back_on::text,
                  d.outcome, d.outcome_note, d.outcome_on::text, uo.name as outcome_by_name,
-                 d.addressed_to_person_id, d.asks, to_char(d.asked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as asked_at, ua.name as asked_by_name,
+                 d.addressed_to_person_id, d.asks, to_char(d.asked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as asked_at, d.asked_by, ua.name as asked_by_name,
                  to_char(d.reminded_at[cardinality(d.reminded_at)] at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as reminded_at, d.version
           from decision d left join app_user ub on ub.id = d.decided_by left join app_user uo on uo.id = d.outcome_by left join app_user ua on ua.id = d.asked_by
           where d.project_id = ${projectId} ${id ? sql`and d.id = ${id}` : sql``}
@@ -204,11 +206,34 @@ export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks
   };
 }
 
+/** The Schedule as the reader may read it today; null for anyone who reads none. */
+export async function planNow(tx: Tx, projectId: string, userId: string, today: string): Promise<PlanSnapshot | null> {
+  const plan = await readPlan(tx, projectId, userId);
+  return plan && computePlan(plan, today).snapshot;
+}
+
+/** What a decision about a piece of work rests on: when it is due and lands, how long it is now and was in the first plan, and the first dated milestone that waits for it. */
+export function restsOn(snapshot: PlanSnapshot, taskId: string) {
+  const own = snapshot.tasks.find((t) => t.id === taskId);
+  if (!own) return null;
+  const dated = (t: PlanTaskView) => ({ name: t.name, milestone: t.milestone, start: t.start, due: t.due, lands: t.expected, doneOn: t.doneOn });
+  const next = own.doneOn ? null : leadsTo(taskId, snapshot.tasks.map((t) => ({ ...t, due: t.deadlines[0]?.date ?? null })), snapshot.links);
+  return {
+    ...dated(own),
+    started: own.status !== 'not_started',
+    /** Working days: a milestone and a phase have none of their own. */
+    days: own.milestone || own.summary ? null : { now: own.duration, first: own.baseline?.duration ?? null },
+    next: next && dated(snapshot.tasks.find((t) => t.id === next.id)!),
+  };
+}
+
 /** The Schedule's tasks the reader may read, with their dates as the Schedule computes them today. */
 export async function scheduleNow(tx: Tx, projectId: string, userId: string, today: string) {
-  const plan = await readPlan(tx, projectId, userId);
-  if (!plan) return new Map<string, { name: string; start: string | null; finish: string | null; deadline: string | null; percent: number; status: string; doneOn: string | null }>();
-  const { snapshot } = computePlan(plan, today);
+  return tasksOf(await planNow(tx, projectId, userId, today));
+}
+
+export function tasksOf(snapshot: PlanSnapshot | null) {
+  if (!snapshot) return new Map<string, { name: string; start: string | null; finish: string | null; deadline: string | null; percent: number; status: string; doneOn: string | null }>();
   return new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish, deadline: t.deadlines[0]?.date ?? null, percent: t.percentComplete, status: t.status, doneOn: t.doneOn, delivered: t.delivered }]));
 }
 

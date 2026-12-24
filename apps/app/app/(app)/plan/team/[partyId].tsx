@@ -1,3 +1,3 @@
-import PartyScreen from '../../../../src/people/PartyScreen';
+import PartyPage from '../../../../src/people/PartyPage';
 
-export default PartyScreen;
+export default PartyPage;

@@ -3,7 +3,7 @@
  * sponsorDayAr.ts. On an Arabic page a decision goes to «إدارة المشروع» where the manager's name is in Latin letters.
  */
 import { secondCount } from './counts';
-import { dayWords, firstName } from './dayWords';
+import { dayWords, figured, firstName, type Figured } from './dayWords';
 import { formatNumber, interpolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -30,8 +30,8 @@ export function sponsorDayWords(locale: Locale, today: string) {
     date,
     /** "By 15 March", and in red once it has passed. */
     by: (on: string) => interpolate(on < today ? w.needed : w.by, { date: date(on) }),
-    /** How far that is. */
-    left: (days: number) => (days === 0 ? w.today : days > 0 ? pluralise(locale, w.inDays, days) : pluralise(locale, w.ago, -days)),
+    /** The dark tile's line: how many days are left for a decision, or how long its day has passed. */
+    forDecision: (days: number | null): Figured => (days === null ? { words: w.undated } : days === 0 ? { words: w.isToday } : figured(locale, Math.abs(days), pluralise(locale, days > 0 ? w.left : w.over, Math.abs(days)))),
     /** A date of the contract that passed without its work. */
     missed: (name: string, due: string) => interpolate(w.missed, { name: isolateName(locale, name), date: date(due) }),
     reminder: (on: string) => interpolate(w.reminded, { date: date(on) }),

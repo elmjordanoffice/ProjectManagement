@@ -1,3 +1,3 @@
-import ImportScreen from '../../../../../src/benefits/ImportScreen';
+import Import from '../../../../../src/benefits/Import';
 
-export default ImportScreen;
+export default Import;

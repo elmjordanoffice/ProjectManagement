@@ -86,6 +86,7 @@ export { ClockClockwiseIcon } from 'phosphor-react-native/src/icons/ClockClockwi
 export { PrinterIcon } from 'phosphor-react-native/src/icons/Printer';
 export { ArrowUUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUUpRight';
 export { PaperclipIcon } from 'phosphor-react-native/src/icons/Paperclip';
+export { ArrowsOutSimpleIcon } from 'phosphor-react-native/src/icons/ArrowsOutSimple';
 export { ArrowsLeftRightIcon } from 'phosphor-react-native/src/icons/ArrowsLeftRight';
 export { FlowArrowIcon } from 'phosphor-react-native/src/icons/FlowArrow';
 export { CheckSquareIcon } from 'phosphor-react-native/src/icons/CheckSquare';
@@ -135,3 +136,10 @@ export { ImageIcon } from 'phosphor-react-native/src/icons/Image';
 export { TagIcon } from 'phosphor-react-native/src/icons/Tag';
 export { TableIcon } from 'phosphor-react-native/src/icons/Table';
 export { ArrowsSplitIcon } from 'phosphor-react-native/src/icons/ArrowsSplit';
+export { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
+export { SlidersHorizontalIcon } from 'phosphor-react-native/src/icons/SlidersHorizontal';
+export { MegaphoneIcon } from 'phosphor-react-native/src/icons/Megaphone';
+export { PushPinIcon } from 'phosphor-react-native/src/icons/PushPin';
+export { PushPinSlashIcon } from 'phosphor-react-native/src/icons/PushPinSlash';
+export { ArrowBendUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
+export { KeyIcon } from 'phosphor-react-native/src/icons/Key';

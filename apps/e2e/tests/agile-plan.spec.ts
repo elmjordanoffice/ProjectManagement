@@ -1,18 +1,21 @@
 import { readFileSync } from 'node:fs';
+import { newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
 import { confirmMilestones, onProject, WADI_CONTRACT_PATH } from './new-projects';
+import { more } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
 import { closePanel, exactly, openTask, show } from './plan-pages';
+import { approveOnPage } from './report-delivery';
 
 /**
  * Work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1, 17.5 and
  * 17.8, step 3f-a), on Wadi Ghaim refill app as its fixture plays it through the server's routes to
  * Wednesday 10 March 2027, on a database made afresh before they start. Deputy answers from the
  * HAND-WRITTEN fixtures of fixtures/wadi-ghaim-reading.ts; none of it is model output.
- * - The New project sheet's details filled from the contract's reading, each marked with its clause.
+ * - The New project page's details filled from the contract's reading, each marked with its clause.
  * - Plan → Schedule: Build as one block of its planned sprints, items dated by their sprint, the lane of
  *   sprints opening Run → Sprint, the backlog items in no sprint counted; sprint rows on a phone.
  * - "Runs in sprints" on a top-level row's task sheet, and back.
@@ -62,57 +65,49 @@ test.afterAll(async ({ browser }) => {
   await ctx.close();
 });
 
-/** Opens the New project sheet, chooses Mixed and adds the Wadi Ghaim contract, then goes on to the details. */
-async function toDetails(page: Page, ar: boolean) {
+/** Starts a new project from the project's menu with the Wadi Ghaim contract, which leads on to the details once it is read. */
+async function toDetails(page: Page, locale: 'en' | 'ar') {
+  const w = newProjectPageWords(locale);
   await projectButton(page, 'Wadi Ghaim refill app').click();
-  await page.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
-  const sheet = page.getByRole('dialog', { name: ar ? 'مشروع جديد' : 'New project' });
-  await sheet.getByRole('radio', { name: ar ? /^مختلط/ : /^Mixed\./ }).click();
+  await page.getByRole('menuitem', { name: locale === 'ar' ? 'مشروع جديد' : 'New project' }).click();
   const chooser = page.waitForEvent('filechooser');
-  await sheet.getByRole('button', { name: ar ? 'إضافة العقد وملاحقه' : 'Add the contract and its annexes' }).click();
+  await page.getByRole('button', { name: w.contract.choose }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
-  await expect(sheet.getByText('wadi-ghaim-contract.docx')).toBeVisible();
-  await sheet.getByRole('button', { name: ar ? 'التالي' : 'Next' }).click();
-  return sheet;
+  await expect(page.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
+  return w;
 }
 
-test('the reading fills the New project sheet’s details from the contract, each marked with its clause, and they stay the person’s to change', async ({ browser }) => {
+test('the reading fills a new project’s details from the contract, each with its clause, and they stay the person’s to change', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await open(browser, 'layla', '/today');
-  const sheet = await toDetails(page, false);
-  await expect(sheet.getByText('Step 2 of 3', { exact: true })).toBeVisible();
-  await expect(sheet.getByTestId('details-reading')).toContainText('The reading fills these in when it is done. You can type them now and the reading will not change what you typed.');
-  // The sheet learns the reading is done when its request answers, and fills what was left empty.
-  await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
-  await expect(sheet.getByText('From the contract, clause 1.1: “for the Wadi Ghaim refill app”')).toBeVisible();
-  await expect(sheet.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
-  await expect(sheet.getByText('From the contract, clause 1.1: “Wadi Ghaim Pharmacies ("the Customer")”')).toBeVisible();
-  await expect(sheet.getByRole('textbox', { name: 'Start' })).toHaveValue('3 Jan 2027');
-  await expect(sheet.getByText('From the contract, clause 2.1: “The Agreement starts on 3 January 2027”')).toBeVisible();
-  await expect(sheet.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 Jul 2027');
-  await expect(sheet.getByText('From the contract, clause 3.4: “complete the rollout to every branch by 29 July 2027”')).toBeVisible();
+  await toDetails(page, 'en');
+  await expect(page.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
+  await expect(page.getByRole('textbox', { name: 'Start' })).toHaveValue('3 January 2027');
+  await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
   // The short code follows the name; WGR is the fixture's own Wadi Ghaim refill app.
-  await expect(sheet.getByRole('textbox', { name: 'Short code' })).toHaveValue('WGRA');
+  await expect(page.getByRole('textbox', { name: 'Short code' })).toHaveValue('WGRA');
   await expectAccessible(page);
+  // A detail's clause opens the words it was read from.
+  await page.getByRole('button', { name: /^Clause 3\.4/ }).first().click();
+  await expect(page.getByText('complete the rollout to every branch by 29 July 2027')).toBeVisible();
+  await page.keyboard.press('Escape');
 
-  // Changed by the person, a detail is theirs: it no longer reads "From the contract".
-  await sheet.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
-  await expect(sheet.getByText(/^From the contract, clause 1\.1:\s“Wadi Ghaim Pharmacies/)).toHaveCount(0);
-  await expect(sheet.getByText('From the contract, clause 1.1: “for the Wadi Ghaim refill app”')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Next' }).click();
-  await expect(sheet.getByText('Step 3 of 3', { exact: true })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Create the project' }).click();
-  await expect(page).toHaveURL(/\/plan\/documents$/);
-  await expect(page.getByText('Wadi Ghaim refill app is ready. The contract is being read.')).toBeVisible();
+  // Changed by the person, a detail is theirs: it no longer carries a clause.
+  await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(2);
+  await page.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
+  await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Go on to people' }).click();
+  await page.getByRole('button', { name: 'Start the project' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your project is ready' })).toBeVisible();
   const made = (await trpc<{ code: string; startsOn: string | null; finishesOn: string | null; clientName: string | null }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'WGRA')!;
   expect([made.startsOn, made.finishesOn, made.clientName]).toEqual(['2027-01-03', '2027-07-29', 'Wadi Ghaim Pharmacies Co.']);
   await page.context().close();
 
-  // In Arabic and dark, the same details and marks pass axe.
+  // In Arabic and dark, the same details and clauses pass axe.
   const ar = await open(browser, 'layla', '/today', { look: ['ar', 'dark'] });
-  const arSheet = await toDetails(ar, true);
-  // The quote keeps its own direction, on its own line under the Arabic words.
-  await expect(arSheet.getByText(/^من العقد، البند 2\.1:\s«.?The Agreement starts on 3 January 2027.?»$/)).toBeVisible({ timeout: 30_000 });
+  const w = await toDetails(ar, 'ar');
+  await expect(ar.getByRole('textbox', { name: w.finish })).toHaveValue('29 يوليو 2027');
+  await expect(ar.getByRole('button', { name: /البند\s*3\.4/ }).first()).toBeVisible();
   await expectAccessible(ar);
   await ar.context().close();
 });
@@ -227,14 +222,18 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
       await sheet.getByRole('button', { name: 'Add sprints until 30 Apr 2027' }).click();
       await expect(page.getByText('4 sprints added.')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Plan Sprint 1' })).toBeVisible();
-      await expect(page.getByText('The last sprint laid out ends on 6 May 2027; the next starts with the week after it.')).toBeVisible();
+      // Asked for more, the sheet says where the last one ends.
+      await more(page, 'Add sprints until a date');
+      await expect(page.getByRole('dialog', { name: 'Add sprints' }).getByText('The last sprint laid out ends on 6 May 2027; the next starts with the week after it.')).toBeVisible();
     }
     await page.context().close();
   }
   // On Wadi Ghaim, a Mixed project, sprints come from its phases: Yousef, its team lead, is offered no date.
   const yousef = await open(browser, 'yousef', '/run/sprint/next');
-  await expect(yousef.getByTestId('planning-guide')).toBeVisible();
-  await expect(yousef.getByRole('button', { name: 'Add sprints' })).toHaveCount(0);
+  await expect(yousef.getByTestId('planning-summary')).toBeVisible();
+  await yousef.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(yousef.getByRole('menuitem', { name: 'Open the backlog' })).toBeVisible();
+  await expect(yousef.getByRole('menuitem', { name: 'Add sprints until a date' })).toHaveCount(0);
   await yousef.context().close();
 });
 
@@ -242,10 +241,8 @@ test('Plan → Backlog exports to Excel for the managers, the team lead, the spo
   test.setTimeout(120_000);
   for (const who of ['layla', 'yousef', 'omar', 'reem'] as const) {
     const page = await open(browser, who, '/plan/backlog');
-    const button = page.getByRole('button', { name: 'Export to Excel' });
-    await expect(button).toBeVisible();
     const download = page.waitForEvent('download');
-    await button.click();
+    await more(page, 'Export to Excel');
     const file = await download;
     expect(file.suggestedFilename()).toBe('WGR backlog.xlsx');
     // A workbook is a zip archive.
@@ -253,8 +250,10 @@ test('Plan → Backlog exports to Excel for the managers, the team lead, the spo
     await page.context().close();
   }
   const lina = await open(browser, 'lina', '/plan/backlog');
-  await expect(lina.getByTestId('backlog-sentence')).toBeVisible();
-  await expect(lina.getByRole('button', { name: 'Export to Excel' })).toHaveCount(0);
+  await expect(lina.getByTestId('backlog-list')).toBeVisible();
+  await lina.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(lina.getByRole('menuitem').first()).toBeVisible();
+  await expect(lina.getByRole('menuitem', { name: 'Export to Excel' })).toHaveCount(0);
   await lina.context().close();
 });
 
@@ -272,46 +271,59 @@ test('a client report leaves the releases’ likely dates out until added, flagg
   for (const look of [...LOOKS].reverse()) {
     const ar = look[0] === 'ar';
     const page = await open(browser, 'layla', `/report/reports/${report.id}`, { look });
-    const parts = page.getByTestId('client-parts');
-    await expect(parts.getByText(ar ? 'أجزاء تقرير Wadi Ghaim Pharmacies' : 'Parts for Wadi Ghaim Pharmacies')).toBeVisible();
-    await expect(parts.getByRole('switch', { name: ar ? 'المواعيد المتوقَّعة للإصدارات' : 'The releases’ likely dates' })).toHaveAttribute('aria-checked', 'false');
+    const add = page.getByRole('button', { name: ar ? 'إضافة جزء' : 'Add a part' });
+    const likely = ar ? 'المواعيد المتوقَّعة للإصدارات' : 'The releases’ likely dates';
+    await expect(add).toBeVisible();
+    // The report is written in English, whichever language its page is read in.
+    await expect(page.getByRole('article').getByText(/Likely done by/)).toHaveCount(0);
+    await expectAccessible(page);
+    await add.click();
+    const panel = page.getByRole('dialog', { name: ar ? 'إضافة جزء' : 'Add a part' });
+    // Offered among what comes of the sprints, and said to be ours alone.
+    const offered = panel.getByRole('list', { name: ar ? 'من العمل على دورات' : 'From the work in sprints' }).getByRole('listitem').filter({ hasText: likely });
+    await expect(offered).toContainText(ar ? 'لنا وحدنا' : 'Ours alone');
     await expectAccessible(page);
     if (!ar) {
-      await parts.getByRole('switch', { name: 'The releases’ likely dates' }).click();
-      await expect(page.getByText('The releases’ likely dates is in the report, flagged until you include it on purpose.')).toBeVisible();
-      await expect(parts.getByRole('switch', { name: 'The releases’ likely dates' })).toHaveAttribute('aria-checked', 'true');
-      await expect(parts.getByText('Added, flagged')).toBeVisible();
-      await page.getByRole('button', { name: 'Approve', exact: true }).first().click();
-      const approval = page.getByRole('dialog', { name: 'Approve this report' });
-      await expect(approval.getByText('Flagged for this report’s readers')).toBeVisible();
-      await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-      await approval.getByRole('checkbox', { name: 'Include these on purpose' }).click();
-      await approval.getByRole('button', { name: 'Approve', exact: true }).click();
-      await expect(approval).toHaveCount(0);
-      await expect(page.getByText(/^Approved by Layla Haddad on /)).toBeVisible();
+      await offered.getByRole('button').click();
+      await expect(page.getByRole('article').getByText(/Likely done by/).first()).toBeVisible();
+      await expect(page.getByText('It is in this report only if you say so.').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);
+      await approveOnPage(page, report.id);
+      await expect(page.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
     }
     await page.context().close();
   }
 });
 
 test('the plan set’s Schedule gains “Releases and sprints”, composed from the records', async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const setup = await open(browser, 'layla', null);
   await readContractInto(setup.request, project);
   await confirmMilestones(setup.request, project);
-  await trpc(setup.request, 'plans.draft', { projectId: project, kinds: ['schedule'], language: 'en' }, 'mutation');
-  await setup.context().close();
-  for (const look of LOOKS) {
-    const ar = look[0] === 'ar';
-    const page = await open(browser, 'layla', '/plan/plans/schedule', { look });
-    const section = page.getByRole('heading', { name: ar ? 'الإصدارات والدورات' : 'Releases and sprints' });
-    await expect(section).toBeVisible();
-    // The releases table reads in the reader's language, whichever language the plan was drafted in.
-    await expect(page.getByText(ar ? 'من الدورة 1 إلى الدورة 6' : 'Sprints 1 to 6').first()).toBeVisible();
-    await expect(page.getByText(ar ? 'الإصدار 2' : 'Release 2').first()).toBeVisible();
-    await expectAccessible(page);
-    await page.context().close();
+  type Draft = { version: { content: { language: string } } | null; draftRun: { status: string } | null };
+  // Written in English, then again in Arabic.
+  for (const language of ['en', 'ar'] as const) {
+    await trpc(setup.request, 'plans.draft', { projectId: project, kinds: ['schedule'], language }, 'mutation');
+    await expect
+      .poll(async () => {
+        const page = await trpc<Draft>(setup.request, 'plans.get', { projectId: project, kind: 'schedule' }, 'query');
+        return [page.draftRun?.status, page.version?.content.language];
+      })
+      .toEqual(['succeeded', language]);
+    // The page's words follow its reader. The plan keeps the language it is written in, its composed tables too: it is one paper.
+    const ar = language === 'ar';
+    for (const look of LOOKS) {
+      const page = await open(browser, 'layla', '/plan/plans/schedule', { look });
+      const sheet = page.getByRole('article');
+      await expect(sheet.getByRole('heading', { name: ar ? 'الإصدارات والدورات' : 'Releases and sprints' })).toBeVisible();
+      await expect(sheet.getByText(ar ? 'من الدورة 1 إلى الدورة 6' : 'Sprints 1 to 6').first()).toBeVisible();
+      await expect(sheet.getByText(ar ? 'الإصدار 2' : 'Release 2').first()).toBeVisible();
+      await expectAccessible(page);
+      await page.context().close();
+    }
   }
+  await setup.context().close();
   // The sponsor reads no draft; the project manager's page names the plan Schedule on a Mixed project.
   const check = await open(browser, 'layla', null);
   const plans = await trpc<{ plans: { kind: string; releasePlan: boolean; sprints: boolean }[] }>(check.request, 'plans.list', { projectId: project }, 'query');

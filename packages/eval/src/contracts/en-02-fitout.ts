@@ -100,7 +100,7 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
-      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      // Who the contract is between (step 3f-a): the New project page fills its client from these.
       { kind: 'party', fields: { name: 'Sahil Crescent Investments LLC', side: 'client' }, cites: ['~This Contract is made'] },
       { kind: 'party', fields: { name: 'Dar Al Masaar Interiors LLC', side: 'supplier' }, cites: ['~This Contract is made'] },
       { kind: 'scope', fields: { statement: 'Fit-out of Levels 21 and 22 of Sadaf Tower', boundary: 'included' }, cites: ['1.1'] },

@@ -1,0 +1,97 @@
+/**
+ * What Not heard yet says (docs/ui/pages/roles.md section 8), filled by code from messages/heardEn.ts and heardAr.ts. It names
+ * records and companies, never a person, and silence is said in ink: it isn't lateness.
+ */
+import { dayWords } from './dayWords';
+import { interpolate, pluralise, type Locale, type Plural } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { heardAr } from './messages/heardAr';
+import { heardEn } from './messages/heardEn';
+import { isolateName } from './names';
+
+/** A line of Not heard yet, as far as its words go. */
+export interface Unheard {
+  kind: 'commitment' | 'party' | 'review' | 'reply' | 'dependency' | 'duty' | 'risk';
+  name: string;
+  neededOn: string;
+  lastWordOn: string | null;
+  sentOn: string | null;
+  clause: string | null;
+  silenceAccepts: boolean;
+  documentKind: 'payment_request' | 'change_request' | 'question' | null;
+  sequence: number | null;
+  party: { name: string } | null;
+}
+
+export type HeardHow = keyof typeof heardEn.hows;
+
+/** A clause named as the contract names it: "clause 5.2", or as the record holds it when it already says so. */
+const clauseOf = (locale: Locale, clause: string) => (/^[0-9A-Z]{1,3}(\.[0-9]+)*$/.test(clause) ? interpolate((locale === 'ar' ? ar : en).notHeard.clause, { clause }) : isolateName(locale, clause));
+
+export function heardWords(locale: Locale, today: string) {
+  const w: typeof heardEn = locale === 'ar' ? heardAr : heardEn;
+  const { date } = dayWords(locale, today);
+  const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
+  const name = (words: string) => isolateName(locale, words.replace(/[.。]\s*$/, ''));
+  const past = (on: string) => on < today;
+  const kindOf = (l: Unheard): string => {
+    if (l.kind === 'reply') return l.documentKind === 'question' || !l.documentKind ? w.kinds.question : interpolate(w.kinds[l.documentKind], { number: String(l.sequence ?? '') }).trim();
+    if (l.kind === 'duty') return l.clause ? interpolate(w.kinds.dutyClause, { clause: clauseOf(locale, l.clause) }) : w.kinds.duty;
+    if (l.kind === 'commitment' || l.kind === 'party') return l.party ? w.kinds.theirs : w.kinds.ours;
+    return w.kinds[l.kind];
+  };
+  /** What was expected of it, and by when. */
+  const expected = (l: Unheard): string => {
+    const on = date(l.neededOn);
+    const say = (form: string) => interpolate(form, { date: on });
+    switch (l.kind) {
+      case 'commitment':
+        return say(l.lastWordOn ? (past(l.neededOn) ? w.asks.checkInWas : w.asks.checkIn) : past(l.neededOn) ? w.asks.firstWas : w.asks.first);
+      case 'review':
+        return [say(past(l.neededOn) ? w.asks.reviewWas : w.asks.review), l.silenceAccepts && l.clause ? interpolate(w.asks.silence, { clause: clauseOf(locale, l.clause) }) : null].filter(Boolean).join(' ');
+      case 'reply':
+        return say(past(l.neededOn) ? w.asks.replyWas : w.asks.reply);
+      case 'duty':
+        return say(w.asks.duty);
+      case 'risk':
+        return say(w.asks.risk);
+      case 'party':
+      case 'dependency':
+        return say(past(l.neededOn) ? w.asks.needWas : w.asks.need);
+    }
+  };
+  return {
+    ...w,
+    date,
+    /** What kind of thing it is, and whose. */
+    kind: (l: Unheard) => (l.party ? interpolate(w.of, { kind: kindOf(l), party: name(l.party.name) }) : kindOf(l)),
+    asks: expected,
+    /** What a company owes a word on: the one thing by its name, or how many. */
+    owes: (beneath: readonly Pick<Unheard, 'name' | 'neededOn'>[]) =>
+      beneath.length === 1 ? interpolate(past(beneath[0]!.neededOn) ? w.asks.one : w.asks.oneAhead, { name: name(beneath[0]!.name), date: date(beneath[0]!.neededOn) }) : plural(w.asks.many, beneath.length),
+    /** One of several under their company's name: what kind of thing it is, and what was expected. A review says so itself. */
+    under: (l: Unheard) => (l.kind === 'review' ? expected(l) : `${kindOf(l)}. ${expected(l)}`),
+    neededOn: (on: string) => interpolate(w.needed, { date: date(on) }),
+    /** Under the days: the last word and how long ago, or how long there is without one. */
+    silence: ({ since, sent, needed, days }: { since: string | null; sent: boolean; needed: string; days: number }) =>
+      since ? plural(sent ? w.sent : w.last, days, { date: date(since) }) : needed === today ? w.none.today : plural(needed > today ? w.none.ahead : w.none.past, days),
+    askedOn: (on: string) => (on === today ? w.askedToday : interpolate(w.asked, { date: date(on) })),
+    writeTo: (party: string) => interpolate(w.ways.write, { party: name(party) }),
+    messageTo: (party: string) => interpolate(w.letter.title, { party: name(party) }),
+    about: (way: string, of: string) => interpolate(w.ways.about, { way, name: name(of) }),
+    wentOn: (on: string) => interpolate(w.letter.went, { date: date(on) }),
+    /** What comes next, and from whom. */
+    from: (e: { kind: keyof typeof heardEn.next.kinds; party: string | null }) =>
+      e.party ? interpolate(w.of, { kind: w.next.kinds[e.kind], party: name(e.party) }) : e.kind === 'dependency' ? w.next.nobody : w.next.kinds[e.kind],
+  };
+}
+
+export type HeardWords = ReturnType<typeof heardWords>;
+
+/** The message that asks another company for word, in its own language, from the records it was kept with. */
+export function wordRequest(language: Locale, records: readonly { name: string; on: string; lastWordOn: string | null }[]): string {
+  const w = (language === 'ar' ? ar : en).notHeard;
+  const day = (on: string) => dayWords(language, '').date(on);
+  return [w.messageIntro, '', ...records.map((r) => `• ${interpolate(r.lastWordOn ? w.messageLineSince : w.messageLine, { name: isolateName(language, r.name), date: day(r.on), last: r.lastWordOn ? day(r.lastWordOn) : '' })}`)].join('\n');
+}

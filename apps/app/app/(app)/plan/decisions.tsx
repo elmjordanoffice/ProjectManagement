@@ -1,3 +1,3 @@
-import DecisionsPage from '../../../src/registers/DecisionsPage';
+import { PlanDecisions } from '../../../src/decisions/LogPage';
 
-export default DecisionsPage;
+export default PlanDecisions;

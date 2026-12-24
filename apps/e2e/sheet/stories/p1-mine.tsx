@@ -1,6 +1,7 @@
 import type { Matter } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
+import conversation from '../answers/p1-conversation.json';
 import captured from '../answers/p1-mine.json';
 import { Refused, served, type Answers } from '../served';
 
@@ -67,8 +68,23 @@ const flowing: Answers = {
   'flow.startRetrospective': { number: 2 },
 };
 
+const channel = conversation.yousef['conversation.page'];
+/** The announcement stands until the reader has it. */
+const talk: Answers = (() => {
+  let announcements = channel.onTop;
+  return {
+    'conversation.marks': () => ({ channelId: channel.channel.id, mentions: { count: 1, first: channel.messages[2]!.id }, announcements, fresh: true, waiting: 1 }),
+    'conversation.gotIt': () => {
+      announcements = [];
+      return {};
+    },
+  };
+})();
+
 export default {
   late: page(living()),
+  /** Something was announced to the team, a message names them, and one of their own may be a commitment. */
+  said: page({ ...living(), ...talk }),
   delivered: day([own], handed(['Solution design accepted'])),
   own: day([], as((c) => (c.name === DOC || c.due < '2027-03-01' || (mine(c) && !c.milestone && c.name !== HANDBOOK) ? { kept: true, overdue: false, doneOn: '2027-02-14' } : mine(c) && c.milestone ? { delivered: { on: '2027-03-10', daysAfter: 0, to: 'client' as const }, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : { overdue: false, heldUp: false }))),
   asked: page(living({ ...matters, matters: [{ ...own, askedBy: 'Layla Haddad', askedOn: matters.today }] })),

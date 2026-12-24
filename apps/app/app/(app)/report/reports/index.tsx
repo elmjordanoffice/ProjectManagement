@@ -1,4 +1,4 @@
-import { ReportsScreen } from '../../../../src/reports/ReportsScreen';
+import { ReportsPage } from '../../../../src/reports/page/ReportsPage';
 
-/** Report → Reports (docs/reports-and-sponsor.md section 3). */
-export default ReportsScreen;
+/** Report → Reports: the next report, what waits for the manager, and what has gone out. */
+export default ReportsPage;

@@ -49,6 +49,33 @@ async function projectOfRow(tx: Tx, table: RegisterTable, id: string): Promise<s
   return row.project_id;
 }
 
+type EntryRow = Awaited<ReturnType<typeof mustReadEntry>>;
+interface Rewrite {
+  version: number;
+  entry: z.output<typeof EntryInputSchema>;
+  fields: Record<string, unknown>;
+  status: string;
+  closedOn: string | null;
+  tags?: string[] | undefined;
+}
+
+/** An entry as a manager leaves it, at the version they saw. One Deputy drafted is the manager's from here, without Deputy's reason. */
+async function rewritten(tx: Tx, row: EntryRow, { version, entry: e, fields, status, closedOn, tags }: Rewrite): Promise<{ version: number }> {
+  if (!(ENTRY_STATUSES_3B[row.kind] as readonly string[]).includes(status)) throw bad('invalid');
+  const checked = checkedFields(row.kind, fields);
+  const rows = (
+    await tx.execute<{ version: number }>(
+      sql`update register_entry
+          set title = ${e.title}, description = ${e.description}, owner_person_id = ${e.ownerPersonId}, named_person_ids = ${sql.param(e.namedPersonIds)}::uuid[],
+              review_on = ${e.reviewOn}, sharing = ${e.sharing}, fields = ${JSON.stringify(checked)}::jsonb, status = ${status},
+              tags = coalesce(${tags ? sql`${sql.param(tags)}::text[]` : null}, tags),
+              closed_on = ${closedOn}, origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
+          where id = ${row.id} and version = ${version} returning version`,
+    )
+  ).rows;
+  return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
+}
+
 /** How a proposal's row reads now, for the managers' list. */
 async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, { label: string; version: number }>> {
   const out = new Map<string, { label: string; version: number }>();
@@ -101,10 +128,23 @@ export const registersRouter = router({
     }),
   ),
 
+  /** Every draft of an entry that waits for the managers, in its own words, the newest first: what Deputy's panel lists. */
+  drafts: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const rows = await tx.execute<{ id: string; kind: RegisterKind; title: string }>(
+        sql`select id, kind, title from register_entry where project_id = ${input.projectId} and state = 'draft'
+            order by created_at desc, array_position(array['issue', 'dependency', 'risk', 'assumption', 'lesson', 'benefit']::register_kind[], kind), id`,
+      );
+      return { today: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY), drafts: rows.rows };
+    }),
+  ),
+
   /**
    * One entry: its fields, its links that the reader may read both ends of, and for the managers its
-   * contract quotes and the changes proposed to it. The check-in an issue was drafted from comes
-   * through app.entry_checkin_source, to the managers and the person who checked in alone.
+   * contract quotes, the comment it was drafted from and the changes proposed to it. The check-in an
+   * issue was drafted from comes through app.entry_checkin_source, to the managers and the person who
+   * checked in alone.
    */
   entry: orgProcedure.input(z.object({ entryId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -122,11 +162,21 @@ export const registersRouter = router({
         )
       ).rows;
       const source = (
-        await tx.execute<{ checkin_id: string; task_id: string; person_id: string; checked_on: string }>(
-          sql`select checkin_id, task_id, person_id, checked_on::text from app.entry_checkin_source(${row.id})`,
+        await tx.execute<{ checkin_id: string; task_id: string; task: string; person_id: string; note: string | null; checked_on: string }>(
+          sql`select s.checkin_id, s.task_id, t.name as task, s.person_id, s.note, s.checked_on::text from app.entry_checkin_source(${row.id}) s join plan_task t on t.id = s.task_id`,
         )
       ).rows[0];
       const manages = role === 'manager';
+      const remark = manages ? row.refs.find((r) => r.kind === 'comment') : undefined;
+      const comment = remark
+        ? (
+            await tx.execute<{ task_id: string; task: string; author: string | null; body: string; said_on: string }>(
+              sql`select c.task_id, t.name as task, u.name as author, c.body, (c.created_at at time zone p.time_zone)::date::text as said_on
+                  from task_comment c join plan_task t on t.id = c.task_id join project p on p.id = c.project_id left join app_user u on u.id = c.author_id
+                  where c.id = ${remark.id}`,
+            )
+          ).rows[0]
+        : undefined;
       return {
         entry: entryView(row, people, role, me, today),
         links: links.map((l) => {
@@ -136,7 +186,8 @@ export const registersRouter = router({
             : { id: l.id, relation: l.relation, direction: 'from' as const, type: l.from_type, recordId: l.from_id, label: l.from_fact_label };
         }),
         quotes: manages ? ((await citationsFor(tx, 'register_entry', [row.id])).get(row.id) ?? []) : [],
-        checkin: source ? { id: source.checkin_id, taskId: source.task_id, person: people.get(source.person_id)?.name ?? null, checkedOn: source.checked_on } : null,
+        checkin: source ? { id: source.checkin_id, taskId: source.task_id, task: source.task, person: people.get(source.person_id)?.name ?? null, note: source.note, checkedOn: source.checked_on } : null,
+        comment: comment ? { taskId: comment.task_id, task: comment.task, person: comment.author, body: comment.body, saidOn: comment.said_on } : null,
         proposals: manages
           ? (
               await tx.execute<{ id: string; state: string }>(
@@ -184,20 +235,41 @@ export const registersRouter = router({
       ctx.run(async (tx) => {
         const row = await mustReadEntry(tx, input.entryId);
         await requireManager(tx, row.project_id);
-        if (!(ENTRY_STATUSES_3B[row.kind] as readonly string[]).includes(input.status)) throw bad('invalid');
-        const fields = checkedFields(row.kind, input.fields);
-        const e = input.entry;
-        const rows = (
-          await tx.execute<{ version: number }>(
-            sql`update register_entry
-                set title = ${e.title}, description = ${e.description}, owner_person_id = ${e.ownerPersonId}, named_person_ids = ${sql.param(e.namedPersonIds)}::uuid[],
-                    review_on = ${e.reviewOn}, sharing = ${e.sharing}, fields = ${JSON.stringify(fields)}::jsonb, status = ${input.status},
-                    tags = coalesce(${input.tags ? sql`${sql.param(input.tags)}::text[]` : null}, tags),
-                    closed_on = ${input.closedOn}, origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
-                where id = ${row.id} and version = ${input.version} returning version`,
-          )
-        ).rows;
-        return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
+        return rewritten(tx, row, input);
+      }),
+    ),
+
+  /**
+   * What a manager changed of an entry, and that alone, in a table or in the panel that corrects it: what isn't named stays
+   * as it is here, so two people who change two things of one entry, one after the other, both keep theirs.
+   */
+  change: orgProcedure
+    .input(
+      z
+        .object({
+          entryId: z.uuid(),
+          version: z.number().int(),
+          entry: EntryInputSchema.partial().default({}),
+          fields: z.record(z.string(), z.unknown()).default({}),
+          status: z.string().min(1).max(40).optional(),
+          closedOn: isoDate.nullable().optional(),
+          tags: TagsSchema.optional(),
+        })
+        .refine(({ entry, fields, status, closedOn, tags }) => Object.keys({ ...entry, ...fields }).length > 0 || [status, closedOn, tags].some((x) => x !== undefined)),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustReadEntry(tx, input.entryId);
+        await requireManager(tx, row.project_id);
+        const { title, description, owner_person_id: ownerPersonId, named_person_ids: namedPersonIds, review_on: reviewOn, sharing } = row;
+        return rewritten(tx, row, {
+          version: input.version,
+          entry: { title, description, ownerPersonId, namedPersonIds, reviewOn, sharing, ...input.entry },
+          fields: { ...row.fields, ...input.fields },
+          status: input.status ?? row.status,
+          closedOn: input.closedOn === undefined ? row.closed_on : input.closedOn,
+          tags: input.tags,
+        });
       }),
     ),
 
@@ -283,6 +355,14 @@ export const registersRouter = router({
         )
       ).rows;
       return { version: await expectUpdated(tx, rows, input.table, input.id) };
+    }),
+  ),
+
+  /** Puts a draft that was set aside back among the drafts, by whoever set it aside, within a day. */
+  putBack: orgProcedure.input(z.object({ entryId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const version = (await tx.execute<{ version: number }>(sql`select app.put_back_draft(${input.entryId}) as version`)).rows[0]!.version;
+      return { version };
     }),
   ),
 

@@ -1,324 +1,301 @@
 /**
- * Plan → Backlog for a client's or vendor's representative (docs/delivery-and-agile.md section 13):
- * only the items shared with their party, in order, with their releases. The client's product owner
- * also reads the estimates and the definition of done, orders the shared items among the places they
- * hold, accepts or returns done items, and asks for something new, which reaches the project manager
- * as a client request and meets the scope guard; never an item straight into the backlog. Nothing of
- * the team's own records shows: no note, comment, check-in, stand-up or retrospective.
+ * The backlog as a client's or a vendor's representative reads it (docs/delivery-and-agile.md section 13): only the items
+ * shared with their party, in their order, with their releases. The client's product owner also reads the estimates and what
+ * done means, orders the shared items among the places they hold, accepts or returns what is done, and asks for something
+ * new, which goes to the project manager. Nothing of the team's own records is here.
  */
-import { useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
 import type { BacklogMove } from '@almodeer/domain';
-import { amountPhrase, backlogSentenceText, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import type { SprintPageWords } from '@almodeer/i18n';
+import { useInFrame } from '../kit/frame/FrameTop';
+import { useLook } from '../kit/look';
+import { Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
+import { Facts } from '../kit/parts/Rows';
+import { Words } from '../kit/Words';
+import { Workbench } from '../kit/Workbench';
+import { placeOfShared } from '../lib/instant/kinds/backlog';
 import { useTRPCClient } from '../lib/trpc';
-import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { ExportBacklog } from './ExportBacklog';
-import { VisualCard } from '../overview/TodayVisuals';
-import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
-import { ListNumbersIcon, PaperPlaneTiltIcon } from '../ui/icons';
-import { GroupTitle } from './BacklogScreen';
+import { useHeard, useSaid } from '../plan/said';
+import { SaidBar } from '../schedule/Bars';
+import { mark } from '../schedule/mark';
+import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
-import { FootAction } from '../shell/FootAction';
-import { sprintsErrorText, useRefreshSprints, useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
-import { ItemRow, OrderedRows } from './ItemRow';
-import { goalLine, releaseLabel, sprintLabel } from './words';
+import { useInstant } from '../state/history';
+import { useSession } from '../state/session';
+import { CardStyle } from '../tasks/CardStyle';
+import { useCardDrag } from '../tasks/useCardDrag';
+import { DotsThreeIcon, DownloadSimpleIcon } from '../ui/icons';
+import { useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
+import { Section } from './ItemPanel';
+import { GroupHead, ItemLine, Some } from './ItemRows';
+import { AnswerActs, Lines } from './Panels';
+import { ReleaseBars } from './ReleaseBars';
+import { useExport } from './useExport';
+import { useLineKeys } from './useLineKeys';
+import { useSave, useSprintWords, waitsForAnswer } from './useWork';
+import { movesAt, releaseLabel } from './words';
 
 export function SharedBacklogScreen() {
-  const t = useTheme();
+  const { m } = useLook();
+  const nav = useAgileNav();
+  const page = useSharedBacklog();
+  const w = useSprintWords(page.data?.today ?? '');
+  useInFrame({ name: w.backlog.title });
+  if (page.data) return <Shared page={page.data} w={w} />;
+  return (
+    <Workbench name={w.backlog.title} flow>
+      {nav && !nav.backlog?.sharedOnly ? <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} /> : page.isError ? <NotLoaded error={page.error} onRetry={() => void page.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />}
+    </Workbench>
+  );
+}
+
+type Id = 'waiting' | 'open' | 'done';
+
+/** The product owner's answer, as their own side reads it. */
+const answered = (w: SprintPageWords, { outcome, reason }: NonNullable<SharedItem['answer']>): string => (outcome === 'accepted' ? w.backlog.row.accepted : w.fill(w.board.returned, { reason: w.own(reason ?? '') }));
+
+function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
+  const { c, locale, m, layout, float } = useLook();
   const router = useRouter();
   const params = useLocalSearchParams<{ item?: string }>();
-  const offer = useAgileNav();
-  const page = useSharedBacklog();
-  const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshSprints();
-  const { project } = useSession();
+  const projectId = useSession().project!.id;
+  const instant = useInstant();
+  const say = useSaid();
+  const exports = useExport();
+  const { items, releases, requests, can, productOwner } = page;
+  const { shared: b, groups: named, row, menu } = w.backlog;
+  const party = { party: w.own(page.party) };
   const [asking, setAsking] = useState(false);
-  const [showDone, setShowDone] = useState(false);
-  const move = useMutation({
-    mutationFn: (m: { id: string; move: BacklogMove } | { id: string; to: number }) => client.backlog.moveShared.mutate({ projectId: project!.id, taskId: m.id, ...('move' in m ? { move: m.move } : { to: m.to }) }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(t.m.sprints.backlog.row.moved);
-    },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
-  });
-  const shared = offer?.backlog?.sharedOnly === true;
-  if (!offer || (shared && page.isPending)) return <PageSkeleton rows={5} />;
-  if (!shared) return <EmptyState icon={ListNumbersIcon} title={t.m.agile.pages.backlog} body={t.m.common.notFound} />;
-  if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
-  const p = page.data;
-  const w = t.m.sprints.client;
-  const party = t.locale === 'ar' ? isolate(p.party) : p.party;
-  const open = p.items.filter((i) => i.status !== 'done');
-  const done = p.items.filter((i) => i.status === 'done');
-  const row = (item: SharedItem) => ({
-    ...item,
-    epic: null,
-    sharedWith: [],
-    stuck: false,
-    addedAfterStart: false,
-    carriedFrom: null,
-    answer: item.answer,
-    release: item.release,
-  });
-  const selected = p.items.find((i) => i.id === params.item) ?? null;
-  // Asking is the product owner's main action: in the header on a wider screen, a labelled button at the foot of a phone's
-  // screen, and the empty state's own button while nothing is shared yet.
-  const ask = p.can.ask ? { label: w.ask.open, icon: PaperPlaneTiltIcon, onPress: () => setAsking(true) } : null;
-  const empty = p.items.length === 0;
-  return (
-    <View style={{ gap: space[4] }}>
-      <PageHeader
-        compact
-        title={t.m.agile.pages.backlog}
-        fact={interpolate(w.line, { party })}
-        main={ask && !empty && t.layout !== 'phone' ? ask : undefined}
-        // The items shared with their party, without what they may not read (section 6.2).
-        action={p.items.length > 0 ? <ExportBacklog /> : undefined}
+  const [turned, setTurned] = useState<Partial<Record<Id, boolean>>>({});
+  const list = useRef<ComponentRef<typeof View>>(null);
+  const itemOpen = items.find((i) => i.id === params.item) ?? null;
+  const [said, hush] = useHeard(!itemOpen && !asking);
+  const phone = layout === 'phone';
+  const openItem = (id: string | null) => router.setParams({ item: id ?? undefined });
+
+  const open = useMemo(() => items.filter((i) => i.status !== 'done'), [items]);
+  const waiting = can.accept ? items.filter(waitsForAnswer) : [];
+  const done = items.filter((i) => i.status === 'done' && !waiting.includes(i));
+  const place = (id: string, to: number) => {
+    const item = open.find((i) => i.id === id);
+    if (!item) return;
+    const { undo } = instant(placeOfShared, { projectId, taskId: id, to }, page.readAt);
+    say.success(w.named(row.moved, item.name), { label: w.schedule.undo, run: undo });
+  };
+  const move = (id: string, how: BacklogMove) => {
+    const at = open.findIndex((i) => i.id === id);
+    if (movesAt(at, open.length).includes(how)) place(id, how === 'up' ? at - 1 : how === 'down' ? at + 1 : how === 'top' ? 0 : open.length - 1);
+  };
+  useCardDrag<Id>(list, () => undefined, can.order ? { line: c.ink, put: place } : undefined);
+  useLineKeys(list, { onMove: can.order ? move : undefined });
+
+  const sized = productOwner && page.estimates === 'points';
+  const line = (group: Id) => (item: SharedItem, index: number) => {
+    const moves = group === 'open' && can.order ? movesAt(index, open.length) : [];
+    const label = w.named(row.more, item.name);
+    return (
+      <ItemLine
+        key={item.id}
+        item={{ ...item, carriedFrom: null, addedOn: null }}
+        w={w}
+        sized={sized}
+        chosen={group === 'done'}
+        pulled={moves.length > 0}
+        note={[item.release ? releaseLabel(locale, item.release) : null, item.sprint && item.status !== 'done' ? w.sprint(item.sprint) : null].filter(Boolean).join(' · ') || null}
+        small={item.answer && !(item.answer.outcome === 'returned' && item.status === 'done') ? [answered(w, item.answer)] : []}
+        onOpen={() => openItem(item.id)}
+        end={
+          moves.length ? (
+            <View {...mark({ more: '', part: 'more' })} style={{ marginEnd: -2 }}>
+              <Menu label={label} groups={[moves.map((how) => ({ words: row[how], onPress: () => move(item.id, how) }))]} button={(way) => <Tool icon={DotsThreeIcon} label={label} {...way} />} />
+            </View>
+          ) : null
+        }
       />
-      <VisualCard title={backlogSentenceText(t.locale, p.sentence, false)} note={p.can.order ? w.orderHint : undefined} testID="backlog-sentence">
-        <SharedReleases page={p} />
-      </VisualCard>
-      {p.items.length === 0 ? (
-        <EmptyState icon={ListNumbersIcon} title={t.m.agile.pages.backlog} body={interpolate(w.nothingShared, { party })} action={ask ?? undefined} />
-      ) : (
+    );
+  };
+  const group = (id: Id, name: string, of: readonly SharedItem[], under?: ReactNode) => {
+    const folded = turned[id] ?? id === 'done';
+    return (
+      <View role="group" aria-label={name} {...(id === 'open' && can.order ? mark({ column: id }) : null)}>
+        <GroupHead id={id} name={name} note={w.size('items', of.length)} folded={folded} onFold={() => setTurned({ ...turned, [id]: !folded })} />
+        <Unfolds open={!folded} style={{ paddingBottom: 18 }}>
+          {under}
+          <Some of={of} w={w}>
+            {line(id)}
+          </Some>
+        </Unfolds>
+      </View>
+    );
+  };
+  const ask = can.ask ? (
+    <Go wide={phone} landing="ask" onPress={() => setAsking(true)}>
+      {b.ask}
+    </Go>
+  ) : null;
+  return (
+    <Workbench
+      name={w.backlog.title}
+      count={w.fill(b.line, party)}
+      end={
         <>
-          <Card padding={space[2]}>
-            <OrderedRows
-              items={open.map(row)}
-              label={t.m.agile.pages.backlog}
-              order={p.can.order}
-              showEstimate={p.productOwner}
-              onMove={(item, m) => move.mutate({ id: item.id, move: m })}
-              onPlace={(item, to) => move.mutate({ id: item.id, to })}
-              onOpen={(item) => router.setParams({ item: item.id })}
-            />
-          </Card>
-          {done.length > 0 ? (
-            <View style={{ gap: space[2] }}>
-              <GroupTitle title={t.m.agile.backlog.groups.done} count={done.length} />
-              <View style={{ alignItems: 'flex-start' }}>
-                <Button
-                  label={showDone ? t.m.sprints.backlog.doneToggle.hide : pluralise(t.locale, t.m.sprints.backlog.doneToggle.show, done.length)}
-                  variant="quiet"
-                  size="small"
-                  aria-expanded={showDone}
-                  onPress={() => setShowDone(!showDone)}
-                />
-              </View>
-              {showDone ? (
-                <Card padding={space[2]}>
-                  <View role="list" aria-label={t.m.agile.backlog.groups.done}>
-                    {done.map((item) => (
-                      <ItemRow key={item.id} item={row(item)} showEstimate={p.productOwner} moves={[]} onMove={() => undefined} onOpen={() => router.setParams({ item: item.id })} />
-                    ))}
-                  </View>
-                </Card>
-              ) : null}
-            </View>
-          ) : null}
+          {items.length ? <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={[[{ words: menu.export, icon: DownloadSimpleIcon, onPress: exports }]]} /> : null}
+          {ask && !phone ? <View style={{ marginStart: 10 }}>{ask}</View> : null}
         </>
-      )}
-      {p.requests.length > 0 ? (
-        <View style={{ gap: space[2] }}>
-          <GroupTitle title={w.requests} count={p.requests.length} />
-          <Card padding={space[4]}>
-            <View role="list" aria-label={w.requests} style={{ gap: space[3] }}>
-              {p.requests.map((r) => (
-                <View key={r.id} role="listitem" style={{ gap: 2 }}>
-                  <Text variant="body" autoDirection>
-                    {r.request}
-                  </Text>
-                  <Text variant="footnote" tone="muted">
-                    {`${w.states[r.state]} · ${formatDate(t.locale, r.received_on, 'long')}`}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </Card>
-        </View>
-      ) : null}
-      <FootAction main={empty ? null : ask} />
-      <AskSheet open={asking} onClose={() => setAsking(false)} />
-      <SharedItemSheet page={p} item={selected} onClose={() => router.setParams({ item: undefined })} />
-    </View>
-  );
-}
-
-/** The releases holding shared items: each one's shared items done of all, its due date when owed to this party, and its planned date. */
-function SharedReleases({ page }: { page: SharedBacklog }) {
-  const t = useTheme();
-  const date = (d: string) => formatDate(t.locale, d, 'long');
-  if (page.releases.length === 0) return null;
-  return (
-    <View role="list" aria-label={t.m.agile.backlogViews.releases} style={{ gap: space[2] }}>
-      {page.releases.map((r) => (
-        <View key={r.id} role="listitem" style={{ gap: 2 }}>
-          <Text variant="body" weight="600">
-            {releaseLabel(t.locale, r)}
-          </Text>
-          <Text variant="footnote" tabular>
-            {[
-              interpolate(t.m.sprints.client.releaseLine, { done: String(r.done), scope: amountPhrase(t.locale, r.unit, r.scope, 'of') }),
-              r.due ? interpolate(t.m.sprints.backlog.bars.due, { date: date(r.due) }) : null,
-              r.plannedOn ? interpolate(t.m.agile.release.plannedOn, { date: date(r.plannedOn) }) : null,
-              r.deliveredOn ? interpolate(t.m.sprints.backlog.releases.delivered, { date: date(r.deliveredOn) }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function AskSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useTheme();
-  const w = t.m.sprints.client.ask;
-  const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshSprints();
-  const { project } = useSession();
-  const [text, setText] = useState('');
-  const send = useMutation({
-    mutationFn: () => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: t.locale }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(w.sent);
-      setText('');
-      onClose();
-    },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
-  });
-  const phone = t.layout === 'phone';
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={w.open}
-      description={w.help}
-      width={560}
-      detent={phone ? 'full' : undefined}
-      footer={<Button label={w.send} variant="primary" block={phone} disabled={!text.trim()} loading={send.isPending} onPress={() => send.mutate()} />}
+      }
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : undefined}
+      flow
     >
-      <TextField label={w.field} value={text} onChangeText={setText} multiline maxLength={4000} autoFocus />
-    </Sheet>
+      <RowStyle hover={c.hover} />
+      <CardStyle lifted={float} over="transparent" quiet={false} />
+      <View style={{ gap: 26, paddingTop: 8 }}>
+        {phone ? ask : null}
+        {items.length ? null : (
+          <View style={{ gap: 4, maxWidth: 760 }}>
+            <Words as="title" heading={2}>
+              {w.fill(b.none.title, party)}
+            </Words>
+            <Words tone="mute">{b.none.words}</Words>
+          </View>
+        )}
+        <ReleaseBars label={m.agile.backlogViews.releases} w={w} of={releases.map((r) => ({ ...r, items: items.filter((i) => i.release?.number === r.number), under: <Facts of={daysOf(w, r)} /> }))} />
+        {items.length ? (
+          <View ref={list} testID="backlog-list">
+            {waiting.length ? group('waiting', w.waiting.panel, waiting) : null}
+            {open.length
+              ? group(
+                  'open',
+                  named.all,
+                  open,
+                  can.order && open.length > 1 ? (
+                    <Words as="note" tone="mute" style={{ paddingVertical: 10 }}>
+                      {b.order}
+                    </Words>
+                  ) : null,
+                )
+              : null}
+            {done.length ? group('done', named.done, done) : null}
+          </View>
+        ) : null}
+        {requests.length ? (
+          <View>
+            <Words weight="600" heading={2} balance={false} style={{ marginBottom: 6 }}>
+              {b.requests}
+            </Words>
+            <View role="list" aria-label={b.requests}>
+              {requests.map((r) => (
+                <View key={r.id} role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 2 }}>
+                  <Words record="whole">{r.request}</Words>
+                  <Facts
+                    of={[
+                      <Words key="state" as="note" weight="600">
+                        {b.states[r.state]}
+                      </Words>,
+                      w.fill(b.asked, { date: w.day(r.received_on) }),
+                    ]}
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </View>
+      {asking ? <AskPanel w={w} onClose={() => setAsking(false)} /> : null}
+      {itemOpen ? <ItemSheet page={page} item={itemOpen} w={w} onClose={() => openItem(null)} /> : null}
+    </Workbench>
   );
 }
 
-/** A shared item: its criteria, sprint and goal, owners and the product owner's answer, with Accept and Return for the product owner. */
-function SharedItemSheet({ page, item, onClose }: { page: SharedBacklog; item: SharedItem | null; onClose: () => void }) {
-  const t = useTheme();
-  const w = t.m.sprints.item;
+/** The day a release was handed over, or the day it is due to them and the day it is planned for. */
+const daysOf = (w: SprintPageWords, { due, plannedOn, deliveredOn }: SharedBacklog['releases'][number]): string[] =>
+  deliveredOn ? [w.fill(w.backlog.releases.delivered, { date: w.day(deliveredOn) })] : [...(due ? [w.fill(w.backlog.release.due, { date: w.day(due) })] : []), ...(plannedOn ? [w.fill(w.backlog.releases.planned, { date: w.day(plannedOn) })] : [])];
+
+function AskPanel({ w, onClose }: { w: SprintPageWords; onClose: () => void }) {
+  const { locale } = useLook();
   const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshSprints();
   const { project } = useSession();
-  const [returning, setReturning] = useState(false);
-  const [reason, setReason] = useState('');
-  const answer = useMutation({
-    mutationFn: (a: { outcome: 'accepted' | 'returned'; reason: string | null }) => client.backlog.accept.mutate({ projectId: project!.id, taskId: item!.id, ...a }),
-    onSuccess: async (_, a) => {
-      await refresh();
-      toast.success(a.outcome === 'accepted' ? w.answer.accepted : w.answer.returned);
-      setReturning(false);
-      setReason('');
-      onClose();
-    },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
-  });
-  const date = (d: string) => formatDate(t.locale, d, 'long');
+  const save = useSave();
+  const [text, setText] = useState('');
+  const { shared: b } = w.backlog;
   return (
-    <Sheet open={!!item} onClose={onClose} title={item?.name ?? ''} placement="end" width={520} detent="full">
-      {item ? (
-        <View style={{ gap: space[4] }}>
-          <Text variant="footnote" tone="muted">
-            {[t.m.agile.kinds[item.kind], t.m.task.statuses[item.status], item.release ? releaseLabel(t.locale, item.release) : null].filter(Boolean).join(' · ')}
-          </Text>
-          <View style={{ gap: space[1] }}>
-            <Text variant="footnote" weight="600">
-              {w.criteria}
-            </Text>
-            {item.criteria.length === 0 ? (
-              <Text variant="body" tone="muted">
-                {w.noCriteria}
-              </Text>
-            ) : (
-              item.criteria.map((c, i) => (
-                <Text key={i} variant="body" autoDirection>
-                  {`• ${c}`}
-                </Text>
-              ))
-            )}
-          </View>
-          {page.definitionOfDone.length > 0 ? (
-            <View style={{ gap: space[1] }}>
-              <Text variant="footnote" weight="600">
-                {w.definitionOfDone}
-              </Text>
-              {page.definitionOfDone.map((l, i) => (
-                <Text key={i} variant="body">{`• ${l}`}</Text>
-              ))}
-            </View>
-          ) : null}
-          {item.sprint ? (
-            <View style={{ gap: space[1] }}>
-              <Text variant="footnote" weight="600">
-                {w.sprint}
-              </Text>
-              <Text variant="body">{`${sprintLabel(t.locale, item.sprint)} · ${interpolate(t.m.sprints.sprint.dates, { start: date(item.sprint.startsOn), end: date(item.sprint.endsOn) })}`}</Text>
-              {item.sprint.goal ? <Text variant="footnote">{goalLine(t.locale, t.m, item.sprint.goal)}</Text> : null}
-            </View>
-          ) : null}
-          <View style={{ gap: space[1] }}>
-            <Text variant="footnote" weight="600">
-              {w.owners}
-            </Text>
-            <Text variant="body" autoDirection>
-              {item.owners.length > 0 ? item.owners.join(t.locale === 'ar' ? '، ' : ', ') : w.nobody}
-            </Text>
-          </View>
-          {page.productOwner && item.estimate !== null ? (
-            <Text variant="body">{interpolate(t.m.agile.backlog.estimatedPoints, { points: amountPhrase(t.locale, 'points', item.estimate, 'of') })}</Text>
-          ) : null}
-          <View style={{ gap: space[2] }}>
-            <Text variant="footnote" weight="600">
-              {w.answer.heading}
-            </Text>
-            <Text variant="body" tone={item.answer ? undefined : 'muted'}>
-              {item.answer
-                ? item.answer.outcome === 'accepted'
-                  ? w.answer.accepted
-                  : interpolate(w.answer.returnedReason, { reason: item.answer.reason ?? '' })
-                : item.status === 'done'
-                  ? w.answer.none
-                  : w.answer.waitsForDone}
-            </Text>
-            {page.can.accept && item.status === 'done' && item.answer?.outcome !== 'accepted' ? (
-              returning ? (
-                <View style={{ gap: space[2] }}>
-                  <TextField label={w.answer.reason} value={reason} onChangeText={setReason} multiline maxLength={500} autoFocus />
-                  <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-                    <Button label={w.answer.returnIt} disabled={!reason.trim()} loading={answer.isPending} onPress={() => answer.mutate({ outcome: 'returned', reason: reason.trim() })} />
-                    <Button label={t.m.common.cancel} variant="quiet" onPress={() => setReturning(false)} />
-                  </View>
-                </View>
-              ) : (
-                <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-                  <Button label={w.answer.accept} loading={answer.isPending} onPress={() => answer.mutate({ outcome: 'accepted', reason: null })} />
-                  <Button label={w.answer.return} variant="quiet" onPress={() => setReturning(true)} />
-                </View>
-              )
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-    </Sheet>
+    <Panel
+      open
+      onClose={onClose}
+      title={b.ask}
+      sub={
+        <Words as="note" tone="mute">
+          {b.goes}
+        </Words>
+      }
+      fills
+      foot={
+        <Go wide waiting={save.busy} notYet={text.trim() ? null : b.what} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
+          {b.send}
+        </Go>
+      }
+    >
+      <View style={{ gap: 14 }}>
+        <Field label={b.what} kind="lines" value={text} onChange={(v) => setText(v.slice(0, 4000))} focused />
+        {save.why ? <NotSaved why={save.why} /> : null}
+      </View>
+    </Panel>
+  );
+}
+
+/** One item as it is shared: what it has to do, when it is worked on, who does it, and the product owner's answer. */
+function ItemSheet({ page, item, w, onClose }: { page: SharedBacklog; item: SharedItem; w: SprintPageWords; onClose: () => void }) {
+  const { locale, m } = useLook();
+  const projectId = useSession().project!.id;
+  const { sprint } = item;
+  const waits = waitsForAnswer(item);
+  const answer = waits || item.answer ? (
+    <Section title={w.item.answer}>
+      <Words tone={item.answer ? 'ink' : 'mute'}>{item.answer ? answered(w, item.answer) : w.item.noAnswer}</Words>
+      {waits && page.can.accept ? <AnswerActs page={{ w, projectId }} item={{ id: item.id, name: item.name, can: 'answer' }} /> : null}
+    </Section>
+  ) : null;
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title={item.name}
+      named
+      sub={
+        <Words as="note" tone="mute">
+          {[w.kinds[item.kind], m.task.statuses[item.status], item.release ? releaseLabel(locale, item.release) : null].filter(Boolean).join(' · ')}
+        </Words>
+      }
+    >
+      <View style={{ gap: 26 }}>
+        {answer}
+        <Section title={w.item.criteria}>{item.criteria.length ? <Lines of={item.criteria} label={w.item.criteria} /> : <Words tone="mute">{w.item.noCriteria}</Words>}</Section>
+        {sprint ? (
+          <Section title={w.sprint(sprint)}>
+            <Words>{w.span(sprint.startsOn, sprint.endsOn)}</Words>
+            {sprint.goal ? <Words tone="mute">{w.own(sprint.goal)}</Words> : null}
+          </Section>
+        ) : null}
+        <Section title={w.item.who}>
+          <Words tone={item.owners.length ? 'ink' : 'mute'}>{item.owners.length ? w.names(item.owners) : w.board.nobody}</Words>
+        </Section>
+        {page.productOwner && item.estimate !== null ? (
+          <Section title={w.item.estimate}>
+            <Words>{w.fill(w.item.estimated, { points: w.size('points', item.estimate) })}</Words>
+          </Section>
+        ) : null}
+        {page.definitionOfDone.length ? (
+          <Section title={w.item.means}>
+            <Lines of={page.definitionOfDone} label={w.item.means} />
+          </Section>
+        ) : null}
+        {answer ? null : (
+          <Section title={w.item.answer}>
+            <Words tone="mute">{w.item.answerWaits}</Words>
+          </Section>
+        )}
+      </View>
+    </Panel>
   );
 }

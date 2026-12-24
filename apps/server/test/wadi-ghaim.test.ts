@@ -6,7 +6,7 @@
  * Release 1's 60 of 96 points, likely done by 22 April 2027 at the pace so far, and Release 2's 3 June 2027.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { burndownTitle, burndownUnderLine, comingOverText, en, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
+import { burndownTitle, burndownUnderLine, comingOverText, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
 import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
 
 let t: Played;
@@ -82,7 +82,8 @@ describe('the fixture as played to 10 March 2027', () => {
     const byName = new Map(current.items.map((i) => [i.name, i]));
     expect(current.items).toHaveLength(7);
     expect(byName.get('Choose a branch for pick-up')).toMatchObject({ status: 'in_progress', estimate: 3, owners: ['Tariq Habib'], carriedFrom: 3 });
-    expect(byName.get('The refill list shows expired prescriptions')).toMatchObject({ kind: 'bug', status: 'done', estimate: 2, owners: ['Lina Farouk'], addedAfterStart: true });
+    expect(byName.get('The refill list shows expired prescriptions')).toMatchObject({ kind: 'bug', status: 'done', estimate: 2, owners: ['Lina Farouk'], addedAfterStart: true, addedOn: '2027-03-03' });
+    expect(byName.get('Pay on pick-up or online')!.addedOn).toBeNull();
     expect(byName.get('Pay on pick-up or online')).toMatchObject({ criteria: [], status: 'done' });
     expect(current.waiting.map((i) => i.name).sort()).toEqual(
       ['Pay on pick-up or online', 'Reorder a refill from the prescription history', 'See when a refill is ready', 'The refill list shows expired prescriptions'].sort(),
@@ -95,6 +96,10 @@ describe('the fixture as played to 10 March 2027', () => {
       ['in_review', 1, 3, 'under'],
       ['done', 4, null, 'none'],
     ]);
+    // The client's product owner answers in their own backlog; what she says in the review is recorded by those who manage the project.
+    const productOwner = expect.objectContaining({ name: 'Reem Khatib' });
+    expect(board.acceptance).toEqual({ productOwner, can: null });
+    expect((await t.api('layla').sprints.board.query({ projectId: t.wg.project })).acceptance).toEqual({ productOwner, can: 'record' });
   });
 
   it('counts Release 1’s items not finished apart from those waiting for the product owner: 9 and 4, never 13', async () => {
@@ -126,7 +131,7 @@ describe('the fixture as played to 10 March 2027', () => {
       ['Pick-up and payment', 10, 25, 1],
       ['Branch tools', 0, 60, 2],
     ]);
-    expect(en.agile.backlog.openWithRelease).toContain('{release} is likely done by {likely}');
+    expect(page.releases.map((r) => r.forecast.likely)).toEqual(['2027-04-22', '2027-06-03']);
   });
 
   it('gives an epic on the Schedule the share its backlog has, with its items in no sprint counted and said (decision E48)', async () => {

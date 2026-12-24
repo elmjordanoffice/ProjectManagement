@@ -51,6 +51,7 @@ export class Worker {
   private current: Promise<unknown> = Promise.resolve();
   /** The job under way. */
   private job: ClaimedJob | null = null;
+  /** Set while it waits for something to do. */
   private timer: NodeJS.Timeout | null = null;
   private sweepTimer: NodeJS.Timeout | null = null;
   private sweeping: Promise<unknown> = Promise.resolve();
@@ -281,18 +282,37 @@ export class Worker {
     };
     sweep();
     this.sweepTimer = setInterval(sweep, SWEEP_MS);
-    const tick = () => {
-      if (!this.running) return;
-      this.current = this.runOnce().then(
-        (ran) => {
-          if (this.running) this.timer = setTimeout(tick, ran ? 0 : IDLE_MS);
-        },
-        () => {
-          if (this.running) this.timer = setTimeout(tick, IDLE_MS);
-        },
-      );
+    this.tick();
+  }
+
+  private readonly tick = (): void => {
+    this.timer = null;
+    if (!this.running) return;
+    const again = (ms: number) => {
+      if (this.running) this.timer = setTimeout(this.tick, ms);
     };
-    tick();
+    this.current = this.runOnce().then(
+      (ran) => again(ran || this.nudged() ? 0 : IDLE_MS),
+      () => again(IDLE_MS),
+    );
+  };
+
+  /** Something may have been queued just now: a worker that waits looks at once, and one that is looking looks once more. */
+  nudge(): void {
+    if (!this.running) return;
+    if (!this.timer) {
+      this.asked = true;
+      return;
+    }
+    clearTimeout(this.timer);
+    this.tick();
+  }
+
+  private asked = false;
+  private nudged(): boolean {
+    const was = this.asked;
+    this.asked = false;
+    return was;
   }
 
   /**

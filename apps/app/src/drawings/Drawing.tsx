@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg from 'react-native-svg';
 import { wordsAt } from '@almodeer/charts';
 import { useGround } from '../kit/Ground';
 import { useLook } from '../kit/look';
+import { Measured, type Size } from '../ui/Measured';
 
 /** Words over a drawing. They are real text, so they shape as Arabic, grow with the reader's size and are read aloud. */
 export interface Label {
@@ -27,10 +28,7 @@ export interface Label {
   words: ReactNode;
 }
 
-export interface LabelSize {
-  width: number;
-  height: number;
-}
+export type LabelSize = Size;
 
 export interface Drawn {
   height: number;
@@ -68,7 +66,7 @@ export interface DrawingProps {
 /**
  * The frame every drawing stands in. It measures its own width, sets the labels between two layers of marks, each on a
  * patch of the page's ground, and turns the marks over for Arabic; the words stay as they are. It shows itself once
- * its words have been measured, so no row is ever seen at the wrong height.
+ * its words have been measured, so no row is ever seen at the wrong height; in a browser that is with the page itself.
  */
 export function Drawing({ said, draw, clock }: DrawingProps) {
   const { scale, rtl, dir } = useLook();
@@ -96,7 +94,7 @@ export function Drawing({ said, draw, clock }: DrawingProps) {
   );
   const picture: ViewStyle = { position: 'absolute', top: 0, start: -reach, width: width + reach, height };
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch', height, opacity: shown ? 1 : 0, direction: dir }}>
+    <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ alignSelf: 'stretch', height, opacity: shown ? 1 : 0, direction: dir }}>
       <View role="img" aria-label={said} accessible pointerEvents="none" style={[picture, turned]}>
         {drawn?.under ? layer(drawn.under) : null}
       </View>
@@ -111,7 +109,7 @@ export function Drawing({ said, draw, clock }: DrawingProps) {
           {layer(drawn.over)}
         </View>
       ) : null}
-    </View>
+    </Measured>
   );
 }
 
@@ -137,12 +135,12 @@ function Placed({ label, across, size, measure, clock }: PlacedProps) {
   const w = Math.min(label.w, across);
   const room = Math.max(0, Math.min(start, across - w));
   const patch = (
-    <View
-      onLayout={(e) => measure(key, { width: e.nativeEvent.layout.width - PATCH * 2, height: e.nativeEvent.layout.height })}
+    <Measured
+      onSize={({ width, height }) => measure(key, { width: width - PATCH * 2, height })}
       style={{ position: 'relative', start: start - room, backgroundColor: bare ? undefined : ground, paddingHorizontal: PATCH, marginHorizontal: -PATCH, maxWidth: w + PATCH * 2, opacity: size ? 1 : 0 }}
     >
       {words}
-    </View>
+    </Measured>
   );
   const place: ViewStyle = { position: 'absolute', start: room, top: y, width: w, alignItems: 'flex-start', ...(mid ? { height: 0, justifyContent: 'center' } : {}) };
   if (!clock) {

@@ -12,7 +12,6 @@ const plural = (p: Plural): Plural => p;
 export const jiraAr: typeof jiraEn = {
   menu: 'المزيد لقائمة العمل',
   open: 'استيراد من Jira',
-  emptyImport: 'قائمة العمل فارغة. يمكنك إضافة أول بند، أو الاستيراد من Jira.',
   title: 'استيراد من Jira',
   body: 'يمكنك اختيار ملف مُصدَّر من Jira: «Export Excel CSV» بكل الحقول أو بالحقول الظاهرة، أو «Export XML». يُعرض ما فيه قبل أن يتغير أي شيء.',
   limits: 'حتى {size} ميغابايت و{max} بند. يقرأ «المدير» الملف ولا يتصل بـJira.',
@@ -60,7 +59,6 @@ export const jiraAr: typeof jiraEn = {
   statusesLine: 'تذهب كل حالة إلى عمود اللوحة الذي يحمل اسمها. ويُختار عمود لكلٍّ من البقية قبل الاستيراد.',
   chooseColumn: 'اختيار عمود',
   columnFor: 'عمود «{status}»',
-  matched: 'الاسم نفسه',
 
   sprintsTitle: 'الدورات في Jira',
   sprintsLine: 'يأتي كل بند خارج الدورات: يذكر التصدير أسماء الدورات لا تواريخها. ويحفظ كل بند في سجله الدورات التي كان فيها.',
@@ -171,7 +169,6 @@ export const jiraAr: typeof jiraEn = {
     types: plural({ one: 'نوع واحد', two: 'نوعان', few: '{count} أنواع', many: '{count} نوعًا', other: '{count} نوع' }),
     versions: plural({ one: 'إصدار واحد', two: 'إصداران', few: '{count} إصدارات', many: '{count} إصدارًا', other: '{count} إصدار' }),
   },
-  fromKey: 'من Jira · {key}',
   bannerDismiss: 'إخفاء',
   imported: plural({
     one: 'تم استيراد بند واحد من Jira.',

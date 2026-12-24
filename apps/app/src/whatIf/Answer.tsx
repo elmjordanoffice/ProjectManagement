@@ -1,0 +1,272 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import Svg from 'react-native-svg';
+import { calendarDaysBetween, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone } from '@almodeer/domain';
+import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
+import { chancesLine, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
+import { styleOf } from '@almodeer/tokens';
+import { Shapes } from '../drawings/Shapes';
+import { monthOf } from '../drawings/chain/shared';
+import { useLook } from '../kit/look';
+import { Either } from '../kit/parts';
+import { Words } from '../kit/Words';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { Target } from '../kit/Target';
+import { Measured } from '../ui/Measured';
+import type { WhatIf } from './useWhatIf';
+
+const NAMES = 320;
+const ROW = 51;
+
+/** The end date the change gives, which answers what it asks: how it stands to the contract's, what it was, and why it stays where it does. Beside it, which of the two forecasts it and every date under it are. */
+export function Headline({ page }: { page: WhatIf }) {
+  const { w, answer, base, setBase, settled, plan, result } = page;
+  const { layout, scale } = useLook();
+  if (!answer || !result) return null;
+  const { key } = answer;
+  const at = base === 'pace' ? 'likely' : 'earliest';
+  const [now, was] = [key.dates[at], key.asIs[at]];
+  const phone = layout === 'phone';
+  const stays = now === was;
+  const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
+  const stands = now ? standsOf(w, answer, now) : null;
+  const tone = stands?.late ? 'lateInk' : 'ink';
+  const why = stays && base === 'plan' && page.chosen?.state !== 'moved' ? whyStays(plan, result) : null;
+  return (
+    <View style={{ gap: phone ? 14 : 8 }}>
+      <View aria-busy={!settled} style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12 }}>
+          <Words as="title" heading={2}>
+            {now ? (
+              <>
+                {sentenceBits(w.keyed(says, key.name)).map((bit, i) =>
+                  'part' in bit ? (
+                    <Words key={i} tone={tone} piece>
+                      {w.long(now)}
+                    </Words>
+                  ) : (
+                    bit.words
+                  ),
+                )}
+                {stands ? (
+                  <>
+                    {w.comma}
+                    <Words tone={tone}>{stands.words}</Words>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              w.keyName(key.name)
+            )}
+          </Words>
+          {now && was && !stays ? <Words tone="mute">{w.fill(w.answer.was, { date: w.long(was) })}</Words> : null}
+        </View>
+        {!now ? (
+          <Words as="note" tone="mute">
+            {w.answer.noPace}
+          </Words>
+        ) : why ? (
+          <Words tone="mute">{why.why === 'still' ? w.answer.why.still : w.count(w.answer.why[why.why], why.tasks)}</Words>
+        ) : null}
+      </View>
+      {plan.pace || base === 'pace' ? (
+        <View style={phone || scale >= 1.6 ? null : { alignSelf: 'flex-start' }}>
+          <Either
+            label={w.answer.basis}
+            ways={[
+              { id: 'plan', words: w.answer.plan },
+              { id: 'pace', words: w.answer.pace },
+            ]}
+            chosen={base}
+            onChoose={(id: WhatIfBase) => setBase(id)}
+          />
+        </View>
+      ) : (
+        <Words as="note" tone="mute">
+          {w.answer.plan}
+        </Words>
+      )}
+    </View>
+  );
+}
+
+/** How the end date stands to the contract's, or to the two it holds: on it, so many days before it, or late. */
+function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'key' | 'milestones'>, now: string): { words: string; late: boolean } | null {
+  if (!key.contract) return null;
+  const past = calendarDaysBetween(key.contract, now);
+  const other = milestones.find((m) => m.taskId === key.taskId)?.other;
+  if (other) return { words: w.stands(past, calendarDaysBetween(other.date, now)), late: past > 0 };
+  return { words: past === 0 ? w.answer.onContract : w.count(past < 0 ? w.answer.before : w.answer.after, Math.abs(past)), late: past > 0 };
+}
+
+/** How many contract dates and commitments the change leaves after their days, each with what it was. */
+export function Counts({ page }: { page: WhatIf }) {
+  const { w, answer, base, result, settled } = page;
+  if (!answer || !result) return null;
+  const { milestones, missed, late } = answer;
+  const all = result.commitments.dates?.length ?? 0;
+  const asIs = countAsIs(result, milestones, base);
+  const lines = [
+    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missed[base] ? w.count(w.answer.missed, missed[base]) : w.answer.missedNone, all: 0 },
+    late[base] === null || !all ? null : { now: late[base], was: asIs.late, words: !late[base] ? w.answer.lateNone : late[base] === all ? (all === 1 ? w.answer.lateOne : w.fill(w.answer.lateAll, { count: all })) : w.count(w.answer.late, late[base], { all }), all },
+  ].filter((line) => line !== null);
+  return (
+    <View aria-busy={!settled} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 6 }}>
+      {lines.map(({ now, was, words, all: of }) => (
+        <Words key={words} as="note" tone="mute">
+          <Words as="note" weight="500" tone="ink">
+            {words}
+          </Words>
+          {w.comma}
+          {now === was ? w.answer.asPlan : w.fill(of > 1 && was === of ? w.answer.wasAll : w.answer.wasCount, { count: was })}
+        </Words>
+      ))}
+    </View>
+  );
+}
+
+const on = (dates: TwoDates, base: WhatIfBase): string => (base === 'pace' ? (dates.likely ?? dates.earliest) : dates.earliest);
+
+/** The same counts in the plan as it is. */
+function countAsIs(result: NonNullable<WhatIf['result']>, milestones: readonly WhatIfMilestone[], base: WhatIfBase) {
+  return {
+    missed: milestones.filter((m) => on(m.asIs, base) > m.deadline).length,
+    late: (result.commitments.dates ?? []).filter((c) => on(c.asIs, base) > c.due).length,
+  };
+}
+
+/** Every date the contract sets on one axis: its tick, where the plan lands, and where the change does. */
+export function ContractDates({ page }: { page: WhatIf }) {
+  const { w, answer, base, result, settled } = page;
+  const { c, locale, layout, scale, rtl } = useLook();
+  const [width, setWidth] = useState(0);
+  if (!answer || !result) return null;
+  const rows = result.milestones.filter((m) => !m.done);
+  const met = result.milestones.filter((m) => m.done);
+  if (!rows.length && !met.length) return null;
+  const today = dayNumber(result.today);
+  const under = layout === 'phone' || scale >= 1.6;
+  const all = rows.flatMap((m) => [m.deadline, ...(m.other ? [m.other.date] : []), ...(m.deliveredOn ? [m.deliveredOn] : [on(m.dates, base), on(m.asIs, base)])]).map(dayNumber);
+  const first = isoOfDay(Math.min(today, ...all)).slice(0, 8);
+  const axis = { from: dayNumber(`${first}01`), to: Math.max(today + 28, ...all) + 14 };
+  const month = monthOf(locale);
+  const wide = (words: string) => words.length * styleOf('small', locale, layout).size * scale * 0.58 + 8;
+  const place = Math.max(0, under ? width : width - NAMES);
+  const names = place ? landingAxis(place, axis, (d) => wide(month(d))).names : [];
+  return (
+    <View aria-busy={!settled}>
+      <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: c.control }}>
+        {under ? null : (
+          <View style={{ width: NAMES, paddingBottom: 4 }}>
+            <Words as="small" tone="mute">
+              {w.answer.dates}
+            </Words>
+          </View>
+        )}
+        <View aria-hidden style={{ flex: 1, minHeight: styleOf('small', locale, layout).line * scale + 4 }}>
+          {names.map(({ x, day: d }) => (
+            <View key={d} style={{ position: 'absolute', start: x + 4 }}>
+              <Words as="small" tone="mute" piece>
+                {month(d)}
+              </Words>
+            </View>
+          ))}
+        </View>
+      </Measured>
+      <View role="list" aria-label={w.answer.dates}>
+        {rows.map((m) => (
+          <Landing key={m.taskId} m={m} base={base} axis={axis} today={today} width={place} under={under} w={w} rtl={rtl} />
+        ))}
+      </View>
+      {met.length ? (
+        <View style={{ marginTop: 10 }}>
+          <Words as="note" tone="mute">
+            {w.fill(w.answer.met, { names: w.names(met.map((m) => m.name)) })}
+          </Words>
+        </View>
+      ) : null}
+      {base === 'pace' && result.chances ? <Chances page={page} /> : null}
+    </View>
+  );
+}
+
+function Landing({ m, base, axis, today, width, under, w, rtl }: { m: WhatIfMilestone; base: WhatIfBase; axis: { from: number; to: number }; today: number; width: number; under: boolean; w: WhatIfPageWords; rtl: boolean }) {
+  const { c, locale } = useLook();
+  const { open } = useTaskSheet();
+  const [high, setHigh] = useState(ROW);
+  const [now, was] = [on(m.dates, base), on(m.asIs, base)];
+  const past = calendarDaysBetween(m.deadline, now);
+  const pastOther = m.other ? calendarDaysBetween(m.other.date, now) : undefined;
+  const late = !m.deliveredOn && past > 0;
+  const height = under ? 36 : high;
+  const landing = width > 0 ? layLanding(width, height, { ...axis, today, dues: [m.deadline, ...(m.other ? [m.other.date] : [])].map(dayNumber), now: dayNumber(m.deliveredOn ?? now), was: dayNumber(m.deliveredOn ?? was), delivered: !!m.deliveredOn }) : null;
+  const picture = landing ? (
+    <View aria-hidden pointerEvents="none" style={[{ width, height }, rtl ? { transform: [{ scaleX: -1 }] } : null]}>
+      <Svg width={width} height={height}>
+        <Shapes of={[...landing.under, ...landing.over]} />
+      </Svg>
+    </View>
+  ) : null;
+  return (
+    <View role="listitem">
+      <Target to={{ onPress: () => open(m.taskId) }} ring="inside" style={({ hovered }) => ({ backgroundColor: hovered ? c.hover : 'transparent', borderBottomWidth: 1, borderColor: c.hair })}>
+        <Measured onSize={(size) => setHigh(Math.ceil(size.height))} style={{ flexDirection: under ? 'column' : 'row', alignItems: under ? 'stretch' : 'center', minHeight: ROW }}>
+          <View style={{ width: under ? undefined : NAMES, paddingTop: under ? 14 : 5, paddingBottom: under ? 6 : 5, paddingEnd: 16 }}>
+            <Words as="note" weight="500" record={under ? 'longer' : 1}>
+              {m.name}
+            </Words>
+            <Words as="note" tone="mute">
+              {m.deliveredOn ? (
+                <Words as="note" weight="500" tone="ink">
+                  {w.schedule.deliveredOn(m.deliveredOn)}
+                </Words>
+              ) : (
+                <>
+                  <Words as="note" weight="600" tone="ink" piece>
+                    {w.day(now)}
+                  </Words>
+                  {locale === 'ar' ? w.comma : ' '}
+                  <Words as="note" weight={late ? '400' : '500'} tone={late ? 'lateInk' : 'ink'} piece>
+                    {w.stands(past, pastOther)}
+                  </Words>
+                  {now === was ? '' : `${w.comma}${w.fill(w.answer.wasDate, { date: w.day(was) })}`}
+                  {base === 'pace' && !m.dates.likely ? ` · ${w.answer.noPaceYet}` : ''}
+                </>
+              )}
+            </Words>
+          </View>
+          {under ? picture : <View style={{ position: 'absolute', top: 0, start: NAMES }}>{picture}</View>}
+        </Measured>
+      </Target>
+    </View>
+  );
+}
+
+/** What the project's own stretches of work say of the end date, or why it is too early to say. */
+function Chances({ page: { result, w } }: { page: WhatIf }) {
+  const { locale, m } = useLook();
+  const r = m.whatIf.results;
+  const chances = result!.chances!;
+  const line = chancesLine(locale, chances.now, { dates: 'short' });
+  if (!line) return null;
+  const was = chances.asIs;
+  const asIs =
+    chances.now.case !== 'chances'
+      ? null
+      : was.m !== null && was.contract !== null
+        ? w.fill(was.m === 0 ? r.chancesAsIsNone : was.m === was.k ? r.chancesAsIsAll : r.chancesAsIs, { m: formatNumber(locale, was.m), k: formatNumber(locale, was.k) })
+        : w.fill(r.chancesAsIsLine, { line: chancesLine(locale, was, { dates: 'short' }) ?? '' });
+  return (
+    <View style={{ marginTop: 12, gap: 2 }}>
+      <Words as="note" tone="mute">
+        {line}
+      </Words>
+      {asIs ? (
+        <Words as="note" tone="mute">
+          {asIs}
+        </Words>
+      ) : null}
+    </View>
+  );
+}
+

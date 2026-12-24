@@ -12,6 +12,15 @@ export const mineDayEn = {
   lead: {
     asked: { one: 'You are asked about', two: 'one of your tasks' },
     mayMiss: { one: 'One of your tasks', two: 'may miss its date' },
+    /** After the days that are left: "8 days left for a task you are asked about". */
+    leftAsked: plural({ one: 'day left for a task you are asked about', other: 'days left for a task you are asked about' }),
+    askedToday: 'A task you are asked about is due today',
+    leftUnsure: plural({ one: 'day left for a task that may miss its date', other: 'days left for a task that may miss its date' }),
+    unsureToday: 'A task due today may miss its date',
+    /** The same with nothing known to wait on it: "2 of your tasks are past their dates". */
+    past: plural({ one: 'of your tasks is past its date', other: 'of your tasks are past their dates' }),
+    /** Once each of them is done, in the same place. */
+    allDone: plural({ one: 'Your late task is done', other: 'Your {count} late tasks are done' }),
     next: { one: 'Your next task', two: 'is due {date}' },
   },
   manager: 'the project manager',
@@ -57,16 +66,13 @@ export const mineDayEn = {
     then: 'can start after it',
     thenOnce: 'can start after it, once {names} is in too',
     thenOnceAll: 'can start after it, once {names} are in too',
-    /** After how long the next step takes. */
-    once: 'once {names} is in too',
-    onceAll: 'once {names} are in too',
     next: '{name} can start after it.',
     nextOnce: '{name} can start after it, once {names} is in too.',
     nextOnceAll: '{name} can start after it, once {names} are in too.',
   },
-  /** What stands behind the work, on a phone: "19 commitments wait on it". */
-  behind: { count: plural({ one: '1 commitment waits on it', other: '{count} commitments wait on it' }), more: plural({ one: '1 more', other: '{count} more' }), follows: plural({ one: 'starts after it', other: 'start after it' }), alone: plural({ one: 'and {count} waits on this task alone', other: 'and {count} wait on this task alone' }) },
-  parts: { next: 'Next for you', waits: 'What your work waits for' },
+  parts: { next: 'Next for you', waits: 'What your work waits for', stands: 'How your work stands', commitments: 'Your commitments', nextDate: 'Your next date' },
+  /** The dark tile's line, which its figure begins: "19 commitments wait on your late task". */
+  held: { count: plural({ one: 'commitment waits {on}', other: 'commitments wait {on}' }), on: plural({ one: 'on your late task', other: 'on your {count} late tasks' }) },
   all: plural({ one: 'Your task', other: 'Your {count} tasks' }),
   allWaits: 'Everything it waits for',
   row: {
@@ -78,8 +84,8 @@ export const mineDayEn = {
     forYours: '{name} waits for it',
     sayWhen: 'Say when it will be done',
     asIs: 'Say how it stands',
-    /** Under the day a piece is due, whose name stands over the drawing. */
-    itsDate: 'its date',
+    /** What a button is about, for whoever hears it. */
+    about: '{act}: {name}',
   },
   otherProjects: plural({ one: 'Your other project', other: 'Your other {count} projects' }),
 };

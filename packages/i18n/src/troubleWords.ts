@@ -3,6 +3,7 @@
  * panel (docs/architecture.md section 3.19). The facts are worked out by packages/domain/src/trouble.ts
  * and `heldUpBy` of packages/domain/src/commitments.ts; this only says them.
  */
+import { secondCount } from './counts';
 import { interpolate, pluralise, type Locale } from './format';
 import { troubleAr } from './messages/troubleAr';
 import { troubleEn } from './messages/troubleEn';
@@ -111,6 +112,16 @@ export function piecesText(locale: Locale, pieces: readonly string[], projectTea
   const w = words(locale);
   const list = pieces.map((name) => interpolate(w.pieceAlone, { name }));
   return joinList(locale, projectTeam ? [...list, w.projectTeam] : list);
+}
+
+/**
+ * What comes before a client's or vendor's own work: their side's earlier pieces by name, and ours by how many, since
+ * none of ours is named to them (`betweenSides`): "Name the approver and two deliveries from the project team".
+ */
+export function comesFirstText(locale: Locale, own: readonly string[], needs: number): string {
+  const w = words(locale);
+  const theirs = own.map((name) => interpolate(w.pieceAlone, { name }));
+  return joinList(locale, needs > 0 ? [...theirs, pluralise(locale, w.fromTeam, needs, locale === 'en' ? { count: secondCount(locale, needs) } : undefined)] : theirs);
 }
 
 /**

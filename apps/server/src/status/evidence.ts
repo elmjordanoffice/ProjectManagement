@@ -163,12 +163,30 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   if (!row) return null;
   const raw = row.evidence;
 
-  const plan = (await tx.execute<{ id: string; name: string; marked: string | null }>(sql`select id, name, actual_finish_on::text as marked from plan_task where project_id = ${projectId}`)).rows;
+  // Payment requests sent: their titles and amounts, which the reasons name for the managers.
+  const sent = raw.payments.filter((p) => p.dueOn !== null);
+  // Our duties, whose dates Contract → Dates works out from the contract's rules.
+  const ours = raw.duties.filter((d) => DUTY_KINDS.has(d.kind) && (d.owedBy === 'supplier' || d.owedBy === 'both'));
+  const [{ rows: plan }, finished, delivered, titles, due, spent] = await Promise.all([
+    tx.execute<{ id: string; name: string; marked: string | null }>(sql`select id, name, actual_finish_on::text as marked from plan_task where project_id = ${projectId}`),
+    // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
+    doneDays(tx, projectId),
+    // The day each milestone that waits for its party was delivered: its date is neither missed nor going to be (E168).
+    deliveredMilestones(tx, projectId),
+    sent.length > 0
+      ? tx.execute<{ id: string; title: string; amount_minor: string | null }>(
+          sql`select id, title, (content->>'amountMinor') as amount_minor from outgoing where id = any(${sql.param(sent.map((p) => p.id))}::uuid[])`,
+        )
+      : null,
+    ours.length > 0 ? loadDue(tx, projectId, userId, pinned) : null,
+    // The costs entered, summed by the day they were incurred, so the day they pass the budget is known.
+    raw.budget.costs > 0
+      ? tx.execute<{ on: string; amount_minor: string }>(
+          sql`select incurred_on::text as on, sum(amount_minor)::text as amount_minor from cost_entry where project_id = ${projectId} group by incurred_on order by incurred_on`,
+        )
+      : null,
+  ]);
   const names = new Map(plan.map((r) => [r.id, r.name]));
-  // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
-  const finished = await doneDays(tx, projectId);
-  // The day each milestone that waits for its party was delivered: its date is neither missed nor going to be (E168).
-  const delivered = await deliveredMilestones(tx, projectId);
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
   const acceptedOn = new Map(raw.acceptances.filter((a) => isAccepted(a.status)).map((a) => [a.taskId, a.acceptedOn]));
   const accepted = new Set(acceptedOn.keys());
@@ -213,23 +231,9 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
     baseline: raw.baseline ? { savedOn: projectDayOf(clockIn(raw.project.timeZone, pinned), raw.baseline.savedAt), tasks: raw.baseline.tasks } : null,
   };
 
-  // Payment requests sent: their titles and amounts, which the reasons name for the managers.
-  const sent = raw.payments.filter((p) => p.dueOn !== null);
-  const titled = sent.length
-    ? new Map(
-        (
-          await tx.execute<{ id: string; title: string; amount_minor: string | null }>(
-            sql`select id, title, (content->>'amountMinor') as amount_minor from outgoing where id = any(${sql.param(sent.map((p) => p.id))}::uuid[])`,
-          )
-        ).rows.map((r) => [r.id, r]),
-      )
-    : new Map<string, { title: string; amount_minor: string | null }>();
-
-  // Our duties' dates, from the contract's rules as Contract → Dates works them out.
-  const ours = raw.duties.filter((d) => DUTY_KINDS.has(d.kind) && (d.owedBy === 'supplier' || d.owedBy === 'both'));
+  const titled = new Map(titles?.rows.map((r) => [r.id, r]));
   const duties: StatusEvidence['duties'][number][] = [];
-  if (ours.length > 0) {
-    const due = await loadDue(tx, projectId, userId, pinned);
+  if (due) {
     const wanted = new Set(ours.map((d) => d.id));
     for (const rule of due.rules) {
       if (!wanted.has(rule.id)) continue;
@@ -240,16 +244,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
     }
     duties.sort((a, b) => a.on.localeCompare(b.on) || a.label.localeCompare(b.label));
   }
-
-  // The costs entered, summed by the day they were incurred, so the day they pass the budget is known.
-  const costs =
-    raw.budget.costs > 0
-      ? (
-          await tx.execute<{ on: string; amount_minor: string }>(
-            sql`select incurred_on::text as on, sum(amount_minor)::text as amount_minor from cost_entry where project_id = ${projectId} group by incurred_on order by incurred_on`,
-          )
-        ).rows.map((r) => ({ on: r.on, amountMinor: r.amount_minor }))
-      : [];
+  const costs = (spent?.rows ?? []).map((r) => ({ on: r.on, amountMinor: r.amount_minor }));
 
   const evidence: StatusEvidence = {
     schedule,

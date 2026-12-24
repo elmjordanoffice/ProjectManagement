@@ -1,7 +1,8 @@
-import { ar, en } from '@almodeer/i18n';
+import { ar, en, sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, trpcStatus } from './helpers';
+import { USERS, expectAccessible, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
+import { listed, spaced } from './agile-pages';
 import { onProject } from './new-projects';
 import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -49,26 +50,41 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test('F12: the sprint, the releases and done per sprint read their answers, and the status reads the same for the sponsor', async ({ browser }) => {
-  // Run → Sprint opens on Sprint 4, titled by its burndown's answer, with the drawing and its list one tap away.
-  const yousef = await open(browser, 'yousef', '/run/sprint');
-  await expect(yousef.getByTestId('burndown-title')).toHaveText('9 points left with 2 working days to go.');
-  await expect(yousef.getByText('A straight line from the start would leave 3.8 by now. 2 points were added after the start.')).toBeVisible();
-  await yousef.getByRole('button', { name: 'Show as a list: Work left in the sprint' }).click();
-  await expect(yousef.getByRole('listitem').filter({ hasText: 'left' }).first()).toBeVisible();
-  // The three things under it: the four done items wait for the product owner, and the bug was added after the start.
-  await expect(yousef.getByRole('list', { name: 'Done, waiting for the product owner', exact: true }).getByRole('listitem')).toHaveCount(4);
-  await expect(yousef.getByRole('list', { name: 'Added after the start', exact: true }).getByRole('listitem')).toHaveCount(1);
-  await expect(yousef.getByTestId('sprint-goal')).toHaveText('Goal: Reorder in one tap and know when a refill is ready.');
+  // Run → Sprint opens on Sprint 4 and its goal. Its burndown says what is left, and the same days are a list one press away.
+  const yousef = await open(browser, 'yousef', '/run/sprint?view=sprint');
+  const main = yousef.getByRole('main');
+  await expect(main.getByText('Reorder in one tap and know when a refill is ready.')).toBeVisible();
+  await expect(main.getByText(spaced('9 left'))).toBeVisible();
+  // A straight line from the start would leave 3.8 by now, and 2 points came in after the start.
+  await expect(main.getByText(spaced('5 points behind a steady pace'))).toBeVisible();
+  await expect(main.getByText(spaced('2 added'))).toBeVisible();
+  await expect(yousef.getByRole('img', { name: /13, 18 and 17 points: 16 on average/ })).toBeVisible();
+  await yousef.getByRole('button', { name: 'Show as a list: Points left' }).click();
+  await expect(listed(yousef, 'Points left').filter({ hasText: 'left' }).first()).toBeVisible();
+  // The four done items wait for the product owner, and on the board the bug says that it came in after the start.
+  await expect(main.getByRole('heading', { name: '4 wait to be accepted' })).toBeVisible();
+  await yousef.getByRole('radio', { name: 'Board', exact: true }).click();
+  await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMarch/ })).toHaveCount(1);
   await yousef.context().close();
 
-  // Report → Health: each release against its milestone, and done per sprint, which the forecast rests on.
+  // Project health: each release against its milestone, and the done per sprint its date rests on.
   const layla = await open(browser, 'layla', '/report/health');
+  await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
+  const releases = layla.getByRole('list', { name: 'Each release' }).getByRole('listitem');
+  await expect(releases).toHaveCount(2);
+  await expect(releases.nth(0)).toContainText(/22\s+April,\s+in\s+time/);
+  await expect(releases.nth(0)).toContainText(/60\s+of\s+96\s+points\s+done/);
+  await expect(releases.nth(0)).toContainText(/Planned\s+for\s+8\s+April/);
+  await expect(releases.nth(1)).toContainText(/3\s+June,\s+in\s+time/);
+  const finish = layla.getByTestId('health-finish');
+  await expect(finish).toContainText(/Release\s+1\s+is\s+likely\s+done\s+by\s+22\s+April,\s+at\s+the\s+average\s+of\s+the\s+last\s+three\s+sprints:\s+16\s+points/);
+  await expect(finish).toContainText(/15\s+July/);
+  // Done per sprint and the release's own drawing, with how its forecast is worked out in plain words, stand on Backlog and on the release.
+  await layla.goto('/plan/backlog?view=releases');
   await expect(layla.getByTestId('velocity-title')).toHaveText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
+  await layla.goto('/plan/backlog/releases/1');
   await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
-  await expect(layla.getByTestId('release-2-title')).toHaveText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.');
   await expect(layla.getByText('60 of 96 points are done. It was planned for 8 April 2027.')).toBeVisible();
-  await expect(layla.getByTestId('health-forecast')).toContainText('15 July 2027');
-  // How the forecast is worked out, in plain words.
   await layla.getByTestId('release-1').getByRole('button', { name: 'How this forecast is worked out' }).click();
   await expect(layla.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
@@ -81,22 +97,22 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
-  const rows = omar.getByRole('main').getByRole('region', { name: 'Your two projects' }).getByRole('button');
+  const rows = projectsTile(omar, 'Your two projects').getByRole('button');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
   await expect(rows.nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: On track, /);
   await rows.nth(1).click();
-  await expect(omar.getByRole('img', { name: /First release accepted: 29 Apr to 22 Apr, 7 days early, At the pace so far/ })).toBeVisible();
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'First release accepted' })).toHaveText(/^29\s*April\s*First release accepted\s*7\sdays early\. At the pace so far$/);
   // How many of its points are done is on the backlog, which the sponsor reads.
   await omar.goto('/plan/backlog');
-  await expect(omar.getByText('Release 1: 60 of 96 points', { exact: true })).toBeVisible();
+  await expect(listed(omar, 'Releases').filter({ hasText: 'Release 1' })).toContainText(spaced('60 of 96 points done'));
   await omar.context().close();
 });
 
 test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records three answers as told, and the summary names nobody missing', async ({ browser }) => {
   // The stand-up is what Lina's own Today leads with, and the one thing the navigation counts. It is answered over the page.
   const lina = await open(browser, 'lina', '/today');
-  await expect(heading(lina, 'Your stand-up for today')).toBeVisible();
+  await expect(leads(lina, 'Your stand-up for today')).toBeVisible();
   await expect(mainNav(lina).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   // Nothing is late a day before Sprint 4 ends, and the project's button reads as the Schedule does.
   await expect(lina.getByRole('main')).not.toContainText(/late/i);
@@ -116,43 +132,50 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await expect(lina.getByRole('button', { name: 'Change your stand-up answer', exact: true })).toBeVisible();
   await lina.context().close();
 
-  // Yousef, the team lead, records Tariq's answer and Sami's, Sami's with an item stuck.
+  // Yousef, the team lead, writes down Tariq's answer and Sami's, Sami's with an item stuck.
   const yousef = await open(browser, 'yousef', '/run/sprint?view=standup');
-  await expect(yousef.getByTestId('standup-summary')).toHaveText('1 of 4 answers are in. 3 answers are still to come. Nothing is stuck.');
+  const main = yousef.getByRole('main');
+  const heard = (words: string) => expect(main.getByRole('heading', { name: spaced(words) })).toBeVisible();
+  await heard('1 of 4 answers are in');
+  await expect(main.getByText(/items? (is|are) stuck/)).toHaveCount(0);
   const record = async (name: string, line: string | null, stuck?: { item: string; why: string }) => {
-    await yousef.getByRole('button', { name: 'Record an answer', exact: true }).click();
-    const sheet = yousef.getByRole('dialog', { name: 'Record an answer' });
-    await sheet.getByRole('button', { name: `Record an answer for ${name}` }).click();
-    const form = yousef.getByRole('dialog', { name: `Record an answer for ${name}` });
-    if (stuck) {
-      const item = form.getByRole('group', { name: stuck.item });
-      await item.getByRole('switch', { name: 'Stuck' }).click();
-      await item.getByRole('textbox', { name: `What holds “${stuck.item}” up?` }).fill(stuck.why);
-    }
-    if (line) await form.getByRole('textbox', { name: 'What I will work on today' }).fill(line);
-    await form.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(yousef.getByText('The answer is recorded.').first()).toBeVisible();
-    await expect(form).toBeHidden();
+    const first = name.split(' ')[0]!;
+    await main.getByRole('button', { name: `Record ${first}’s answer`, exact: true }).click();
+    const form = yousef.getByRole('dialog', { name: `Record ${first}’s answer` });
+    if (stuck) await form.getByRole('textbox', { name: stuck.item }).fill(stuck.why);
+    if (line) await form.getByRole('textbox', { name: 'What will you work on today?' }).fill(line);
+    await form.getByRole('button', { name: `Save ${first}’s answer`, exact: true }).click();
+    await expect(form).toHaveCount(0);
   };
   await record('Tariq Habib', 'Finishing the branch choice on the map.');
+  await heard('2 of 4 answers are in');
   await record('Sami Odeh', null, { item: 'Show each branch’s opening hours', why: 'Waiting for the branch hours from Wadi Ghaim.' });
-  const summary = yousef.getByTestId('standup-summary');
-  await expect(summary).toHaveText('3 of 4 answers are in. 1 answer is still to come. 1 item is stuck.');
-  // The answers, stuck ones first, each "as told to Yousef Karim"; nobody who has not answered is named.
-  await expect(yousef.getByText('Stuck: Show each branch’s opening hours')).toBeVisible();
-  await expect(yousef.getByText('as told to Yousef Karim')).toHaveCount(2);
-  await expect(yousef.getByText('Dana Yassin')).toHaveCount(0);
-  const listed = await trpc<{ answers: { name: string }[] }>(yousef.request, 'standup.summary', { projectId: project }, 'query');
-  expect(JSON.stringify(listed)).not.toContain('Dana Yassin');
-  // Once Dana's answer is recorded, all four are in.
+  await heard('3 of 4 answers are in');
+  await expect(main.getByText(spaced('1 item is stuck'))).toBeVisible();
+  // The answers, stuck ones first, each as it was told to Yousef; nobody who has not answered is among them.
+  const answers = listed(yousef, 'Answers today');
+  await expect(answers).toHaveCount(3);
+  await expect(answers.first()).toContainText('Stuck: Show each branch’s opening hours');
+  await expect(answers.filter({ hasText: /As told to Yousef\sKarim/ })).toHaveCount(2);
+  await expect(answers.filter({ hasText: 'Dana Yassin' })).toHaveCount(0);
+  const listedToday = await trpc<{ answers: { name: string }[] }>(yousef.request, 'standup.summary', { projectId: project }, 'query');
+  expect(JSON.stringify(listedToday)).not.toContain('Dana Yassin');
+  // Dana's items are done, and Dana's answer can be written down all the same: all four are in.
   await record('Dana Yassin', null);
-  await expect(summary).toHaveText('All 4 answers are in. 1 item is stuck.');
+  await heard('All 4 answers are in');
+  await expect(main.getByText(spaced('1 item is stuck'))).toBeVisible();
+  // For somebody who has no account, how sure they are is pressed for them, saved at once, and taken back.
+  const branch = listed(yousef, 'For someone who told you').filter({ hasText: 'Choose a branch for pick-up' });
+  await branch.getByRole('radio', { name: 'At risk' }).or(branch.getByRole('button', { name: 'At risk' })).first().click();
+  await expect(branch.getByText('As Tariq told you, today')).toBeVisible();
+  await branch.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(branch.getByText('As Tariq told you, today')).toHaveCount(0);
   // A stuck item becomes an issue: a draft, since the team lead makes it.
   await yousef.getByRole('button', { name: 'Make it an issue' }).click();
   const issue = yousef.getByRole('dialog', { name: 'Make it an issue' });
   await expect(issue.getByRole('textbox', { name: 'Title of the issue' })).toHaveValue('Show each branch’s opening hours is held up');
   await issue.getByRole('button', { name: 'Make it an issue' }).click();
-  await expect(yousef.getByText('The issue is a draft until a manager confirms it.')).toBeVisible();
+  await expect(main.getByText('It is a draft in the issue log until a manager confirms it')).toBeVisible();
   await yousef.context().close();
 
   // The sponsor reads no stand-up answer: the summary is refused, and Omar has no card of his own.
@@ -192,9 +215,20 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's review, as the fixture recorded it: a line of feedback becomes a story with one tap.
   const yousef = await open(browser, 'yousef', '/run/sprint/3/review');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 review' })).toBeVisible();
-  await expect(yousef.getByTestId('review-sentence')).toHaveText(/^Sprint 3: 17 of 20 points done; \d+ items accepted\.$/);
+  await expect(yousef.getByRole('main').getByText(/^17 of 20\spoints done$/)).toBeVisible();
+  // Every item that was done stands with Reem's answer as a mark, told once over the list.
+  const answers = yousef.getByRole('list', { name: 'The product owner’s answers' });
+  await expect(yousef.getByRole('main').getByText('Accepted by Reem Khatib')).toHaveCount(1);
+  await expect(answers.getByRole('img', { name: 'Accepted', exact: true })).toHaveCount(await answers.getByRole('listitem').count());
+  // Its day, who took part and what comes next are its details, one press away.
+  await yousef.getByRole('button', { name: 'Details', exact: true }).click();
+  const details = yousef.getByRole('dialog', { name: 'Details' });
+  await expect(details.getByRole('textbox', { name: 'Held on' })).toHaveValue('25 February 2027');
+  await expect(details.getByRole('checkbox', { name: 'Reem Khatib' })).toBeChecked();
+  await details.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(details).toBeHidden();
   const line = yousef.getByRole('listitem').filter({ hasText: 'Pharmacists would like a list of reasons when they query a refill.' });
-  await line.getByRole('button', { name: 'Feedback' }).click();
+  await line.getByRole('button', { name: /^What to do with / }).click();
   await yousef.getByRole('menuitem', { name: 'Add to the backlog' }).click();
   await expect(yousef.getByText('It is at the foot of the backlog.')).toBeVisible();
   await expect(line).toContainText('Added to the backlog');
@@ -202,7 +236,8 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's retrospective: no note carries a name; Yousef's own read "Yours".
   await yousef.goto('/run/sprint/3/retrospective');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 retrospective' })).toBeVisible();
-  await expect(yousef.getByText('1 helped, 1 held us back, 1 to try.')).toBeVisible();
+  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not made a task/]);
+  for (const list of ['helped', 'held_back', 'try']) await expect(yousef.getByTestId(`retro-${list}`).getByRole('listitem')).toHaveCount(1);
   await expect(yousef.getByTestId('retro-no-name')).toHaveText('Notes carry no name. Only you see which are yours.');
   const tryNote = yousef.getByTestId('retro-try').getByRole('listitem').filter({ hasText: 'Agree the branch list with Wadi Ghaim before planning.' });
   await expect(tryNote.getByText('Yours')).toBeVisible();
@@ -221,6 +256,17 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await yousef.getByRole('menuitem', { name: 'Make it a lesson' }).click();
   await expect(yousef.getByText('The lesson is a draft until a manager confirms it.')).toBeVisible();
   await expect(heldBack).toContainText('A draft lesson');
+  // A note is one line that opens when it is pressed; Enter adds it, the next can be typed, and Escape puts the line back.
+  const helped = yousef.getByTestId('retro-helped');
+  await helped.getByRole('button', { name: 'Add to “What helped”', exact: true }).click();
+  const typed = helped.getByRole('textbox', { name: 'Add to “What helped”' });
+  await typed.fill('Trying each story on a phone.');
+  await typed.press('Enter');
+  await expect(helped.getByRole('listitem').filter({ hasText: 'Trying each story on a phone.' }).getByText('Yours')).toBeVisible();
+  await expect(typed).toHaveValue('');
+  await typed.press('Escape');
+  await expect(typed).toHaveCount(0);
+  await expect(helped.getByRole('button', { name: 'Add to “What helped”', exact: true })).toBeFocused();
   await yousef.context().close();
 
   // Lina sees her own note as hers, and nobody's name on any note.
@@ -254,11 +300,11 @@ for (const locale of ['en', 'ar'] as const) {
             await expect(p.getByTestId('standup-card')).toBeVisible();
           },
         },
-        { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByTestId('burndown-title')).toBeVisible() },
-        { who: 'yousef', at: '/run/sprint?view=standup', ready: (p) => expect(p.getByTestId('standup-summary')).toBeVisible() },
-        { who: 'yousef', at: '/run/sprint/3/review', ready: (p) => expect(p.getByTestId('review-sentence')).toBeVisible() },
+        { who: 'yousef', at: '/run/sprint?view=sprint', ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
+        { who: 'yousef', at: '/run/sprint?view=standup', ready: (p) => expect(p.getByRole('heading', { name: sprintPageWords(locale, '2027-03-10').standup.answers })).toBeVisible() },
+        { who: 'yousef', at: '/run/sprint/3/review', ready: (p) => expect(p.getByTestId('review-held')).toBeVisible() },
         { who: 'yousef', at: '/run/sprint/3/retrospective', ready: (p) => expect(p.getByTestId('retro-try')).toBeVisible() },
-        { who: 'layla', at: '/report/health', ready: (p) => expect(p.getByTestId('velocity-title')).toBeVisible() },
+        { who: 'layla', at: '/report/health?ring=schedule', ready: (p) => expect(p.getByTestId('health-releases')).toBeVisible() },
       ];
       for (const shown of pages) {
         const page = await open(browser, shown.who, shown.at, { locale, appearance });

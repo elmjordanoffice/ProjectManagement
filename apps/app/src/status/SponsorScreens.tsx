@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { Redirect, type Href } from 'expo-router';
 import { sponsorDayWords } from '@almodeer/i18n';
 import { useSession } from '../state/session';
-import { BackTo, Brief, Nothing, useInFrame, useLook } from '../kit';
+import { BackTo, Go, LeadFoot, LeadLine, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
 import { ALL_TODAY, landingFor, PAGE_HREF, SPACE_HOME } from '../shell/navOrder';
 import { useManages, useSponsorChoice, useSponsorHome } from './data';
 import { AllDay } from '../today/all/AllDay';
@@ -40,9 +40,20 @@ export function SponsorPreviewScreen() {
 
 /** Nobody is the sponsor yet, so there is no view of theirs to show. */
 function NoSponsor({ name }: { name: string }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const back = { words: m.nav.spaces.report, href: SPACE_HOME.report! };
   const w = sponsorDayWords(locale, '').preview;
-  useInFrame({ name, back });
-  return <Brief name={name} back={<BackTo {...back} />} top={<Nothing words={w.none} start={{ words: w.invite, href: PAGE_HREF.team }} />} />;
+  useTilesInFrame({ name, back });
+  return (
+    <TilePage head={<PageHead title={name} back={<BackTo {...back} />} />}>
+      <Tile tone="lead" size="full">
+        <LeadLine words={w.none} />
+        <LeadFoot>
+          <Go arrow wide={layout === 'phone'} href={PAGE_HREF.team}>
+            {w.invite}
+          </Go>
+        </LeadFoot>
+      </Tile>
+    </TilePage>
+  );
 }

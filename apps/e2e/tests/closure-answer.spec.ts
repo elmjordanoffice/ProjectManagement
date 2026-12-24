@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
+import { drawn, expectAccessible, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { moveDay } from './wadi-ghaim';
@@ -12,17 +12,17 @@ import { moveDay } from './wadi-ghaim';
  * as journeys C1 and C2 leave it:
  *
  * - C4: Hana marks it sent, the team's tick refused with its reason and the sponsor's allowed; Salma reads it
- *   from Reports → Sent and downloads the photo through it, while Documents still does not list the photo for
+ *   from Reports and takes the photo through it, while Documents still does not list the photo for
  *   her; Yousef sees nothing of it.
  * - C6: the archive check lists Pack 1 sent and unanswered beneath its ten checks; once QLR is archived, the
  *   pack link still serves and Salma reads nothing more; QLR is restored with Salma's access.
  * - C5: on 15 March 2027 Salma returns Pack 1 with comments, handover stays unmet, Hana prepares Pack 2 from it;
- *   Pack 2 approved and sent, Salma accepts the handover, and Report → Stages reads handover as met.
+ *   Pack 2 approved and sent, Salma accepts the handover with one exception, and Report → Stages reads handover as met.
  */
 test.describe.configure({ mode: 'serial' });
 
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } } as const;
-const PHOTO = 'The results screen at the first clinic on go-live day.';
+const PHOTO = 'Go-live day';
 let QLR = '';
 let PACK = '';
 let TOKEN = '';
@@ -71,50 +71,58 @@ test.beforeAll(async ({ browser }) => {
 
 test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; Salma reads it and downloads the photo through it; Yousef sees nothing', async ({ browser }) => {
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
-  await page.getByRole('button', { name: 'Mark as sent' }).first().click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByText('Holds payments, which the team does not see.')).toBeVisible();
-  await expect(sheet.getByRole('switch', { name: 'Salma Rahman' })).toBeChecked();
-  await sheet.getByRole('switch', { name: 'The sponsor' }).click();
+  await page.getByRole('button', { name: 'Another day, or other people' }).click();
+  const how = page.getByRole('dialog', { name: 'How it was sent' });
+  const readers = how.getByRole('group', { name: 'Who else reads it here' });
+  await expect(readers.getByRole('checkbox', { name: /^The team/ })).toBeDisabled();
+  await expect(readers.getByText(/Holds payments, which the team does not see\./)).toBeVisible();
+  await expect(how.getByRole('checkbox', { name: /^Salma Rahman/ })).toBeChecked();
+  await readers.getByRole('checkbox', { name: /^The sponsor/ }).click();
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Mark as sent' }).click();
-  await expect(page.getByTestId('pack-sentence')).toHaveText('Sent to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
+  await how.getByRole('button', { name: 'Keep these' }).click();
+  await page.getByRole('button', { name: 'Mark as sent today' }).click();
+  await expect(page.getByRole('heading', { name: 'Qamar Health Cluster has it' })).toBeVisible();
+  await expect(page.getByText('Sent today. This copy never changes.')).toBeVisible();
+  await expect(page.getByText('Their answer is due by 24 March.')).toBeVisible();
 
-  const salma = await open(browser, 'salma', '/report/reports?view=sent');
-  await salma.getByRole('link', { name: /Closure pack 1 to Qamar Health Cluster/ }).click();
-  // The party reads who handed it over and by when to answer, and goes back to Reports → Sent.
-  await expect(salma.getByTestId('pack-sentence')).toHaveText('Sarab Systems handed this over on 10 March 2027; please answer by 24 March 2027.');
-  await expect(salma.getByText('Awaiting your answer', { exact: true })).toBeVisible();
-  await expect(salma.getByTestId('pack-answer')).toBeVisible();
+  const salma = await open(browser, 'salma', '/report/reports');
+  await salma.getByRole('main').getByRole('link', { name: /Closure pack 1/ }).first().click();
+  // The party gets the one question, by when, and the sheet it was sent, and goes back to Reports.
+  await expect(salma.getByRole('heading', { name: 'Do you accept the handover?' })).toBeVisible();
+  await expect(salma.getByText('Please answer by 24 March.', { exact: true })).toBeVisible();
+  const sheet = salma.getByRole('article', { name: 'Handover and acceptance' });
+  await expect(sheet.getByText('Approved by Hana Aziz, 10 March 2027')).toBeVisible();
+  await expect(sheet.getByRole('checkbox')).toHaveCount(0);
   const download = salma.waitForEvent('download');
-  await salma.getByRole('button', { name: `Download ${PHOTO}` }).click();
+  await sheet.getByRole('button', { name: new RegExp(`^${drawn(PHOTO)}`) }).click();
   expect((await download).suggestedFilename()).toMatch(/Go-live day\.jpg$/);
   await expectAccessible(salma);
   await salma.goto('/plan/documents');
-  await expect(salma.getByRole('list', { name: 'Files' }).getByRole('link').first()).toBeVisible();
-  await expect(salma.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Go-live day/ })).toHaveCount(0);
+  await expect(salma.getByRole('heading', { level: 1, name: /^\d+ files you can open$/ })).toBeVisible();
+  await expect(salma.getByRole('listitem').getByRole('link').first()).toBeVisible();
+  await expect(salma.getByRole('listitem').getByRole('link', { name: new RegExp(`^${drawn('Go-live day')}`) })).toHaveCount(0);
   // Omar, the sponsor ticked, reads it; Yousef sees nothing of it.
   const omar = await open(browser, 'omar', `/report/stages/closure/${PACK}`);
-  await expect(omar.getByTestId('pack-sentence')).toBeVisible();
+  await expect(omar.getByRole('article', { name: 'Handover and acceptance' })).toBeVisible();
+  await expect(omar.getByText('Do you accept the handover?')).toHaveCount(0);
   const yousef = await open(browser, 'yousef', '/report/stages');
   expect(await trpcStatus(yousef.request, 'closurePack.get', { projectId: QLR, id: PACK }, 'query')).toBe(404);
 });
 
 test('C6: the archive check lists Pack 1 awaiting an answer; archived, the link still serves and Salma reads nothing; restored with her access', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
-  await expect(page.getByTestId('archive-pack-line')).toHaveText(
-    'Closure pack 1 to Qamar Health Cluster was sent on 10 March 2027 and has no answer yet. Once the project is archived, recording one needs it restored.',
-  );
-  await expect(page.getByText(/^Closure pack 1 to Qamar Health Cluster, until/)).toBeVisible();
+  const pack = page.getByRole('list', { name: 'Before it is archived' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' });
+  await expect(pack).toContainText('Sent 10 March and not answered yet. After archiving, an answer can be recorded only once the project is restored.');
+  await expect(page.getByRole('list', { name: 'Links that still open' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' })).toContainText(/Opens until \d+\s\w+/);
   await expectAccessible(page);
   await trpc(page.request, 'archive.archive', { projectId: QLR, note: 'Closing with the handover pack sent.' }, 'mutation');
   const anon = await browser.newContext({ viewport: SIZES.desktop, reducedMotion: 'reduce' });
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');
   await reader.goto(`/p/${TOKEN}`);
-  await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance from Sarab Systems to Qamar Health Cluster.' })).toBeVisible();
+  await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance' })).toBeVisible();
   const item = reader.waitForEvent('download');
-  await reader.getByRole('button', { name: `Download ${PHOTO}` }).click();
+  await reader.getByRole('button', { name: new RegExp(`^${drawn(PHOTO)}`) }).click();
   await item;
   await anon.close();
   const salma = await open(browser, 'salma', '/report/stages');
@@ -126,15 +134,17 @@ test('C5: Salma returns Pack 1 with comments, Hana prepares Pack 2 from it, and 
   const hana = await open(browser, 'hana', '/report/stages');
   await moveDay(hana.request, '2027-03-15');
   const salma = await open(browser, 'salma', `/report/stages/closure/${PACK}`);
-  await salma.getByRole('button', { name: 'Return it with comments' }).click();
-  const back = salma.getByRole('dialog');
-  await back.getByRole('textbox', { name: 'What should change' }).fill('The user guide has no Arabic edition.');
-  await back.getByRole('button', { name: 'Return it with comments' }).click();
-  await expect(salma.getByTestId('pack-sentence')).toHaveText('Returned on 15 March 2027 · Qamar Health Cluster: The user guide has no Arabic edition.');
+  await salma.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: 'Return it' }).click();
+  await expect(salma.getByRole('button', { name: 'Return the pack' })).toBeDisabled();
+  await salma.getByRole('textbox', { name: 'What should change?' }).fill('The user guide has no Arabic edition.');
+  await salma.getByRole('button', { name: 'Return the pack' }).click();
+  await expect(salma.getByRole('heading', { name: 'You returned the pack' })).toBeVisible();
+  await expect(salma.getByText('On 15 March: “The user guide has no Arabic edition.”')).toBeVisible();
   await hana.goto(`/report/stages/closure/${PACK}`);
-  await expect(hana.getByTestId('pack-sentence')).toHaveText('Returned on 15 March 2027 · Qamar Health Cluster: The user guide has no Arabic edition.');
-  await hana.getByRole('button', { name: 'Prepare a new pack from this one' }).click();
-  await expect(hana.getByTestId('pack-sentence')).toHaveText('9 items and 1 milestone for Qamar Health Cluster; 1 flag to settle before approval.');
+  await expect(hana.getByRole('heading', { name: 'Returned, with what should change' })).toBeVisible();
+  await expect(hana.getByText('The user guide has no Arabic edition.')).toBeVisible();
+  await hana.getByRole('button', { name: 'Prepare pack 2' }).click();
+  await expect(hana.getByRole('article').getByText('Pack 2, 15 March 2027')).toBeVisible();
   const pack2 = hana.url().split('/closure/')[1]!.split('?')[0]!;
   const photo = (await trpc<{ items: { id: string; title: string }[] }>(hana.request, 'archive.items', { projectId: QLR }, 'query')).items.find((i) => i.title === 'Go-live day')!.id;
   await approvedPack(hana, pack2, photo);
@@ -143,14 +153,20 @@ test('C5: Salma returns Pack 1 with comments, Hana prepares Pack 2 from it, and 
   await trpc(hana.request, 'closurePack.markSent', { id: pack2, version: sent.version, sentOn: '2027-03-15', share: ['sponsor'], recipients: [salmaId] }, 'mutation');
 
   await salma.goto(`/report/stages/closure/${pack2}`);
-  await salma.getByRole('button', { name: 'Accept the handover' }).first().click();
-  const accept = salma.getByRole('dialog');
+  await salma.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: 'Accept' }).click();
+  // Their name and role stand on the certificate before they accept, and what they except is on it as they write it.
+  const certificate = salma.getByRole('article', { name: 'Handover and acceptance' });
+  await expect(certificate.getByText('Director of digital health')).toBeVisible();
+  await salma.getByRole('textbox', { name: 'Exceptions, if any' }).fill('The Arabic user guide follows in April.');
+  await expect(certificate.getByText('The Arabic user guide follows in April.')).toBeVisible();
   await expectAccessible(salma);
-  await accept.getByRole('button', { name: 'Accept the handover' }).click();
-  await expect(salma.getByTestId('pack-sentence')).toHaveText('Accepted in Almodeer on 15 March 2027 · Salma Rahman.');
+  await salma.getByRole('button', { name: 'Accept the handover' }).click();
+  await expect(salma.getByRole('heading', { name: 'You accepted the handover' })).toBeVisible();
+  await expect(certificate.getByText('Exceptions: The Arabic user guide follows in April.')).toBeVisible();
   await hana.goto(`/report/stages/closure/${pack2}`);
-  await expect(hana.getByTestId('pack-sentence')).toHaveText('Accepted in Almodeer on 15 March 2027 · Salma Rahman.');
+  await expect(hana.getByRole('heading', { name: 'Qamar Health Cluster accepted the handover' })).toBeVisible();
+  await expect(hana.getByText('With exceptions: “The Arabic user guide follows in April.”')).toBeVisible();
   await hana.goto('/report/stages');
-  await expect(hana.getByText('Closure pack accepted on 15 March 2027 · Qamar Health Cluster')).toBeVisible();
+  await expect(hana.getByText(/^Closure\s+pack\s+accepted\s+on\s+15\s+March\s+2027\s*·\s*Qamar\s+Health\s+Cluster$/)).toBeVisible();
   await expectAccessible(hana);
 });

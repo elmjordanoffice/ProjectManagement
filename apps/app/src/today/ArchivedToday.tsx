@@ -1,12 +1,16 @@
 import { headlines } from '@almodeer/i18n';
-import { View } from 'react-native';
 import { useBenefitsDue } from '../benefits/data';
-import { Act, Acts, Brief, LargeThing, Pile, useInFrame, useLook } from '../kit';
+import { PageHead, Second, Tile, TileActs, TilePage, useLook, useTilesInFrame } from '../kit';
+import { PAGE_HREF } from '../shell/navOrder';
+import { useAsk } from '../shell/useAsk';
 import { useSession } from '../state/session';
+import { isAside } from './aside';
+import { AsideTile } from './AsideParts';
 import { DayProvider, useDayPage } from './day';
 import { useDay, type Day } from './dayData';
 import { Panels } from './Panels';
-import { AsidePart, NoDay, SmallFoot } from './Parts';
+import { FootWays, NoDay, useOutWays } from './Parts';
+import { spoken } from './says';
 import { valueDue } from './sponsor/sponsor';
 
 /**
@@ -32,35 +36,23 @@ export function ArchivedToday({ projectId, on }: { projectId: string; on: string
 function TheDay({ on }: { on: string }) {
   const { layout, locale, m } = useLook();
   const { go, me, say, today, visit } = useDayPage();
-  useInFrame({ name: m.nav.spaces.today });
-  const above = { marginTop: layout === 'phone' ? 28 : 36 };
+  useTilesInFrame({ name: m.nav.spaces.today });
+  const date = say.day(today);
+  const [first, ...more] = visit.shown.filter(isAside);
+  // The reader's own private reviews stay theirs to read and delete (docs/foresight.md section 9.5).
+  const foot = useOutWays();
   return (
-    <Brief
-      name={say.greet(new Date().getHours(), me)}
-      beside={say.day(today)}
-      home
-      end={layout === 'phone' ? <View /> : undefined}
-      top={
-        <>
-          <LargeThing says={headlines.project.archived({ locale, today }, { on })} />
-          {visit.shown.length ? (
-            <View style={above}>
-              <Pile>
-                {visit.shown.map((matter, i) => (
-                  <AsidePart key={matter.key} matter={matter} lead={i === 0} />
-                ))}
-              </Pile>
-            </View>
-          ) : null}
-          <View style={above}>
-            <Acts>
-              <Act {...go({ href: '/plan/documents' })}>{m.archive.archiving.readArchive}</Act>
-            </Acts>
-          </View>
-          {/* The reader's own private reviews stay theirs to read and delete (docs/foresight.md section 9.5). */}
-          <SmallFoot since={false} />
-        </>
-      }
-    />
+    <TilePage head={<PageHead on={today} title={spoken(headlines.project.archived({ locale, today }, { on }))} line={layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date)} onAsk={useAsk()} />}>
+      {first ? <AsideTile matter={first} lead size={more.length ? undefined : 'full'} /> : null}
+      {more.map((matter, i) => (
+        <AsideTile key={matter.key} matter={matter} size={i ? undefined : 'beside'} />
+      ))}
+      <Tile size="full" name={m.archive.archiving.readOnly}>
+        <TileActs>
+          <Second {...go({ href: PAGE_HREF.documents })}>{m.archive.archiving.readArchive}</Second>
+        </TileActs>
+      </Tile>
+      <FootWays ways={foot} />
+    </TilePage>
   );
 }

@@ -1,0 +1,47 @@
+/** What a person says of the facts that were read: it is so, it is almost so, it isn't there, look at it again. */
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
+import { errorCode, useTRPC } from '../../lib/trpc';
+import { useRefreshContract } from '../useContract';
+
+export type Fact = AppRouterOutputs['reading']['items'][number];
+type Reviewing = AppRouterInputs['reading']['review'];
+type Each<T> = T extends unknown ? Omit<T, 'itemId' | 'version'> : never;
+export type Verdict = Each<Reviewing>;
+
+export function useFacts() {
+  const trpc = useTRPC();
+  const refresh = useRefreshContract();
+  const review = useMutation(trpc.reading.review.mutationOptions());
+  const [busy, setBusy] = useState<readonly string[]>([]);
+  const [failed, setFailed] = useState<{ id: string; error: unknown } | null>(null);
+  return {
+    /** The facts being kept now. */
+    busy,
+    failed,
+    /** Someone else changed it first: what stands now is on the page. */
+    elsewhere: failed ? errorCode(failed.error) === 'changedElsewhere' : false,
+    clear: () => setFailed(null),
+    say: async (facts: readonly Pick<Fact, 'id' | 'version'>[], verdict: Verdict): Promise<boolean> => {
+      setFailed(null);
+      setBusy(facts.map((f) => f.id));
+      let all = true;
+      // One after another, so that what was kept before one fails is known.
+      for (const fact of facts) {
+        try {
+          await review.mutateAsync({ ...verdict, itemId: fact.id, version: fact.version } as Reviewing);
+        } catch (error) {
+          setFailed({ id: fact.id, error });
+          all = false;
+          break;
+        }
+      }
+      await refresh();
+      setBusy([]);
+      return all;
+    },
+  };
+}
+
+export type Facts = ReturnType<typeof useFacts>;

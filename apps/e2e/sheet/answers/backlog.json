@@ -1,0 +1,1571 @@
+{
+ "jira.preview": {
+  "fileName": "wadi-ghaim-jira.csv",
+  "format": "csv",
+  "issues": 24,
+  "alreadyHere": 0,
+  "skipped": 0,
+  "kinds": {
+   "epics": 3,
+   "stories": 15,
+   "bugs": 4,
+   "tasks": 0,
+   "subtasks": 2,
+   "others": 0
+  },
+  "statuses": [
+   {
+    "name": "Done",
+    "issues": 6,
+    "columnId": "01a2a79c-6f33-7e07-9103-920e9f1ccf71"
+   },
+   {
+    "name": "In Progress",
+    "issues": 3,
+    "columnId": "01a2a79c-6f32-7312-a224-0f35962c359d"
+   },
+   {
+    "name": "To Do",
+    "issues": 9,
+    "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69"
+   },
+   {
+    "name": "In Review",
+    "issues": 2,
+    "columnId": "01a2a79c-6f32-790d-82cc-2f651604630f"
+   },
+   {
+    "name": "Waiting for client",
+    "issues": 1,
+    "columnId": null
+   }
+  ],
+  "types": [],
+  "sprints": [
+   "WGA Sprint 7",
+   "WGA Sprint 8"
+  ],
+  "versions": [
+   {
+    "name": "2.1",
+    "issues": 10,
+    "releaseId": null
+   }
+  ],
+  "people": {
+   "found": [
+    "Tariq Habib",
+    "Dana Yassin",
+    "Sami Odeh",
+    "Lina Farouk",
+    "Yousef Karim"
+   ],
+   "notFound": [
+    "Nadia Haroun"
+   ]
+  },
+  "rows": [
+   {
+    "key": "WGA-4",
+    "kind": "story",
+    "type": "Story",
+    "name": "Earn points on every refill",
+    "epic": "Loyalty points",
+    "estimate": 5,
+    "status": "Done",
+    "version": "2.1",
+    "owner": "Tariq Habib"
+   },
+   {
+    "key": "WGA-5",
+    "kind": "story",
+    "type": "Story",
+    "name": "See the points balance on the home screen",
+    "epic": "Loyalty points",
+    "estimate": 3,
+    "status": "Done",
+    "version": "2.1",
+    "owner": "Dana Yassin"
+   },
+   {
+    "key": "WGA-6",
+    "kind": "story",
+    "type": "Story",
+    "name": "Spend points at the counter",
+    "epic": "Loyalty points",
+    "estimate": 8,
+    "status": "In Progress",
+    "version": "2.1",
+    "owner": "Sami Odeh"
+   },
+   {
+    "key": "WGA-7",
+    "kind": "story",
+    "type": "Story",
+    "name": "Points expire a year after they are earned",
+    "epic": "Loyalty points",
+    "estimate": 2,
+    "status": "To Do",
+    "version": "2.1",
+    "owner": null
+   },
+   {
+    "key": "WGA-8",
+    "kind": "story",
+    "type": "Story",
+    "name": "Show the points earned on the receipt",
+    "epic": "Loyalty points",
+    "estimate": 0.5,
+    "status": "In Review",
+    "version": "2.1",
+    "owner": "Lina Farouk"
+   },
+   {
+    "key": "WGA-9",
+    "kind": "story",
+    "type": "Story",
+    "name": "Remind me before a refill runs out",
+    "epic": "Reminders",
+    "estimate": 5,
+    "status": "Done",
+    "version": "2.1",
+    "owner": "Dana Yassin"
+   },
+   {
+    "key": "WGA-11",
+    "kind": "story",
+    "type": "Story",
+    "name": "Turn reminders off for one medicine",
+    "epic": "Reminders",
+    "estimate": 2,
+    "status": "To Do",
+    "version": "2.1",
+    "owner": null
+   },
+   {
+    "key": "WGA-10",
+    "kind": "story",
+    "type": "Story",
+    "name": "Choose the time of day for reminders",
+    "epic": "Reminders",
+    "estimate": 3,
+    "status": "In Progress",
+    "version": "2.1",
+    "owner": null
+   },
+   {
+    "key": "WGA-12",
+    "kind": "story",
+    "type": "Story",
+    "name": "Remind a family member of their refill",
+    "epic": "Reminders",
+    "estimate": 3,
+    "status": "Waiting for client",
+    "version": null,
+    "owner": null
+   },
+   {
+    "key": "WGA-13",
+    "kind": "story",
+    "type": "Story",
+    "name": "Reminders in Arabic and English",
+    "epic": "Reminders",
+    "estimate": 2,
+    "status": "To Do",
+    "version": null,
+    "owner": "Yousef Karim"
+   },
+   {
+    "key": "WGA-14",
+    "kind": "story",
+    "type": "Story",
+    "name": "Find the nearest open branch",
+    "epic": "Branch finder",
+    "estimate": 5,
+    "status": "In Progress",
+    "version": "2.1",
+    "owner": "Tariq Habib"
+   },
+   {
+    "key": "WGA-15",
+    "kind": "story",
+    "type": "Story",
+    "name": "Filter branches by opening hours",
+    "epic": "Branch finder",
+    "estimate": 3,
+    "status": "To Do",
+    "version": null,
+    "owner": null
+   }
+  ],
+  "more": 7,
+  "dueDates": 2,
+  "links": 1,
+  "leftOut": {
+   "comments": 12,
+   "attachments": 3,
+   "labels": 40,
+   "components": 0,
+   "priorities": 0,
+   "timeTracking": 0,
+   "watchers": 0
+  },
+  "warnings": {
+   "estimates": [],
+   "otherLinks": [],
+   "linksMissing": 0,
+   "linksEpics": 0,
+   "linksLooping": 0,
+   "parentsMissing": 0,
+   "moreVersions": 0,
+   "unreadableDates": 0,
+   "unreadableExample": null
+  },
+  "columns": [
+   {
+    "id": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+    "name": null,
+    "preset": "to_do",
+    "category": "not_started"
+   },
+   {
+    "id": "01a2a79c-6f32-7312-a224-0f35962c359d",
+    "name": null,
+    "preset": "in_progress",
+    "category": "in_progress"
+   },
+   {
+    "id": "01a2a79c-6f32-790d-82cc-2f651604630f",
+    "name": null,
+    "preset": "in_review",
+    "category": "in_progress"
+   },
+   {
+    "id": "01a2a79c-6f33-7e07-9103-920e9f1ccf71",
+    "name": null,
+    "preset": "done",
+    "category": "done"
+   }
+  ],
+  "releases": [
+   {
+    "id": "01a2a79c-7caa-73be-8c9a-f67d348cc076",
+    "number": 1,
+    "name": null
+   },
+   {
+    "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+    "number": 2,
+    "name": null
+   }
+  ],
+  "undecided": {
+   "statuses": [
+    "Waiting for client"
+   ],
+   "versions": [
+    "2.1"
+   ],
+   "types": []
+  }
+ },
+ "releases.get": {
+  "today": "2027-03-10",
+  "estimates": "points",
+  "can": {
+   "edit": true,
+   "deliver": true
+  },
+  "release": {
+   "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+   "number": 2,
+   "name": null,
+   "milestone": {
+    "id": "01a2a79c-78ae-7cda-b95a-87279adf8d19",
+    "name": "Full release accepted",
+    "due": "2027-07-01",
+    "source": "Clause 3.3",
+    "owedToParty": "Wadi Ghaim Pharmacies"
+   },
+   "plannedOn": "2027-06-03",
+   "deliveredOn": null,
+   "version": 1
+  },
+  "forecast": {
+   "releaseId": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+   "number": 2,
+   "name": "",
+   "milestoneId": "01a2a79c-78ae-7cda-b95a-87279adf8d19",
+   "plannedOn": "2027-06-03",
+   "deliveredOn": null,
+   "unit": "points",
+   "unestimated": 0,
+   "scope": 60,
+   "done": 0,
+   "left": 60,
+   "leftWithBefore": 96,
+   "perSprint": 16,
+   "lastThree": [
+    13,
+    18,
+    17
+   ],
+   "sprintsNeeded": 6,
+   "likely": "2027-06-03",
+   "case": "forecast"
+  },
+  "chart": {
+   "points": [
+    {
+     "day": "2027-01-17",
+     "scope": 60,
+     "done": 0,
+     "today": false
+    },
+    {
+     "day": "2027-01-28",
+     "scope": 60,
+     "done": 0,
+     "today": false
+    },
+    {
+     "day": "2027-02-11",
+     "scope": 60,
+     "done": 0,
+     "today": false
+    },
+    {
+     "day": "2027-02-25",
+     "scope": 60,
+     "done": 0,
+     "today": false
+    },
+    {
+     "day": "2027-03-10",
+     "scope": 60,
+     "done": 0,
+     "today": true
+    }
+   ],
+   "likely": "2027-06-03",
+   "planned": "2027-06-03",
+   "due": "2027-07-01",
+   "sprints": [
+    {
+     "number": 1,
+     "endsOn": "2027-01-28"
+    },
+    {
+     "number": 2,
+     "endsOn": "2027-02-11"
+    },
+    {
+     "number": 3,
+     "endsOn": "2027-02-25"
+    },
+    {
+     "number": 4,
+     "endsOn": "2027-03-11"
+    },
+    {
+     "number": 5,
+     "endsOn": "2027-03-25"
+    },
+    {
+     "number": 6,
+     "endsOn": "2027-04-08"
+    },
+    {
+     "number": 7,
+     "endsOn": "2027-04-22"
+    },
+    {
+     "number": 8,
+     "endsOn": "2027-05-06"
+    },
+    {
+     "number": 9,
+     "endsOn": "2027-05-20"
+    },
+    {
+     "number": 10,
+     "endsOn": "2027-06-03"
+    }
+   ]
+  },
+  "groups": [
+   {
+    "epic": {
+     "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+     "name": "Branch tools"
+    },
+    "items": [
+     {
+      "id": "01a2a79c-84ca-7ffb-8965-c833de1e39db",
+      "kind": "story",
+      "name": "Branch stock of each medicine",
+      "rank": "0q",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 8,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Branch staff see the stock of each medicine.",
+       "Stock goes down when a refill is collected."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-8427-7699-b78b-ee0332d1cf33",
+      "kind": "story",
+      "name": "Branch staff see the day’s pick-ups",
+      "rank": "0r",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 8,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Lists the day’s pick-ups by time.",
+       "Shows which refills are ready."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-8395-7d57-819a-280aa57e1842",
+      "kind": "story",
+      "name": "Mark a refill as collected",
+      "rank": "0s",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 5,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Branch staff mark a refill collected at the counter.",
+       "The patient’s history shows it collected."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-82eb-7f67-b2d8-307da385f962",
+      "kind": "story",
+      "name": "Branch manager’s daily summary",
+      "rank": "0t",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 8,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Counts the day’s refills requested, ready and collected.",
+       "Arrives each morning."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-8253-72c8-a5f7-6ace57567daa",
+      "kind": "story",
+      "name": "Move a refill to another branch",
+      "rank": "0u",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 8,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Branch staff move a refill to another branch.",
+       "The patient is told the new branch."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-820a-73a1-874d-c4dadc098a24",
+      "kind": "story",
+      "name": "Branch staff set the opening hours",
+      "rank": "0v",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 5,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Branch staff set the hours for each day.",
+       "Patients see the new hours at once."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-81b5-7238-b8a8-1dece4e72988",
+      "kind": "story",
+      "name": "Print a pick-up slip",
+      "rank": "0w",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 3,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Prints the patient’s name, the medicine and the code.",
+       "Fits a receipt printer."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-816c-7ad0-8bc8-8be9db6ad6be",
+      "kind": "story",
+      "name": "Branch staff search for a patient",
+      "rank": "0x",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 5,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Finds a patient by name or phone number.",
+       "Shows only the branch’s own patients."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-80e7-7fd1-b96f-7eaa62caf824",
+      "kind": "story",
+      "name": "Hold a refill past its pick-up day",
+      "rank": "0y",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 5,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Branch staff hold a refill for up to three more days.",
+       "The patient is told the new last day."
+      ],
+      "jiraKey": null,
+      "version": 3
+     },
+     {
+      "id": "01a2a79c-8062-75a2-aadc-f204af3f95b1",
+      "kind": "story",
+      "name": "Branch report of uncollected refills",
+      "rank": "0z",
+      "epic": {
+       "id": "01a2a79c-7f5a-7218-ad15-787a3683ca4c",
+       "name": "Branch tools"
+      },
+      "estimate": 5,
+      "sprint": null,
+      "release": {
+       "id": "01a2a79c-7ce8-7ae7-8c84-df8c232b5aa8",
+       "number": 2,
+       "name": null
+      },
+      "status": "not_started",
+      "columnId": "01a2a79c-6f32-70cd-8101-9b08f84b5b69",
+      "owners": [],
+      "ownerIds": [],
+      "sharedWith": [],
+      "answer": null,
+      "carriedFrom": null,
+      "addedAfterStart": false,
+      "addedOn": null,
+      "stuck": false,
+      "criteria": [
+       "Lists refills not collected after their last day.",
+       "Can be exported to Excel."
+      ],
+      "jiraKey": null,
+      "version": 3
+     }
+    ]
+   }
+  ],
+  "left": {
+   "notDone": 10,
+   "waiting": 0
+  }
+ },
+ "releases.deliverSheet": {
+  "today": "2027-03-10",
+  "left": {
+   "notDone": 9,
+   "waiting": 4
+  },
+  "owedToParty": "Wadi Ghaim Pharmacies",
+  "rules": []
+ },
+ "asReem": {
+  "me.get": {
+   "user": {
+    "id": "01a2309e-8a01-7001-8001-0000000000e1",
+    "email": "reem@wadi-ghaim.example",
+    "name": "Reem Khatib",
+    "locale": "en",
+    "appearance": "system",
+    "emailVerified": true
+   },
+   "organisations": [
+    {
+     "id": "01a2309e-2400-7474-937c-3092767fea7f",
+     "name": "Sarab Systems",
+     "kind": "company",
+     "role": "guest"
+    }
+   ],
+   "pending": []
+  },
+  "projects.list": [
+   {
+    "id": "01a2a79c-6f0b-7e51-ba6e-ba3cd3c89560",
+    "name": "Wadi Ghaim refill app",
+    "code": "WGR",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-03",
+    "finishesOn": "2027-07-29",
+    "currency": "SAR",
+    "myRole": "client_rep",
+    "clientName": "Wadi Ghaim Pharmacies",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 1
+   }
+  ],
+  "projects.get": {
+   "id": "01a2a79c-6f0b-7e51-ba6e-ba3cd3c89560",
+   "name": "Wadi Ghaim refill app",
+   "code": "WGR",
+   "phase": "initiating",
+   "approach": "hybrid",
+   "startsOn": "2027-01-03",
+   "finishesOn": "2027-07-29",
+   "currency": "SAR",
+   "myRole": "client_rep",
+   "clientName": "Wadi Ghaim Pharmacies",
+   "documentCount": 0,
+   "peopleCount": 10,
+   "archived": null,
+   "deputyAuthority": "suggest",
+   "keyDate": {
+    "done": false,
+    "doneOn": null
+   },
+   "version": 1,
+   "today": "2027-03-10",
+   "can": {
+    "invite": false,
+    "readContent": true,
+    "manage": false,
+    "editDetails": false
+   },
+   "approachChoice": {
+    "choice": "mixed",
+    "chosen": true
+   },
+   "keptSprints": false,
+   "agile": {
+    "phaseInSprints": false,
+    "teamLead": false,
+    "productOwner": true,
+    "sharedWithParty": true
+   }
+  },
+  "status.finishes": [
+   {
+    "projectId": "01a2a79c-6f0b-7e51-ba6e-ba3cd3c89560",
+    "contract": "2027-07-29",
+    "status": null,
+    "since": null,
+    "finish": null,
+    "live": {
+     "on": null,
+     "done": false
+    }
+   }
+  ],
+  "matters.list": {
+   "project": {
+    "id": "01a2a79c-6f0b-7e51-ba6e-ba3cd3c89560",
+    "name": "Wadi Ghaim refill app",
+    "code": "WGR",
+    "identity": 1,
+    "finishesOn": "2027-07-29"
+   },
+   "role": "client_rep",
+   "today": "2027-03-10",
+   "matters": [
+    {
+     "kind": "sprint",
+     "key": "sprint:items_to_accept:",
+     "state": "open",
+     "parts": [
+      "sprint:items_to_accept:"
+     ],
+     "on": null,
+     "card": {
+      "kind": "items_to_accept",
+      "count": 4
+     },
+     "sprint": null
+    }
+   ],
+   "later": [],
+   "comingUp": [],
+   "people": 0
+  },
+  "backlog.shared": {
+   "today": "2027-03-10",
+   "party": "Wadi Ghaim Pharmacies",
+   "productOwner": true,
+   "can": {
+    "order": true,
+    "ask": true,
+    "accept": true
+   },
+   "estimates": "points",
+   "definitionOfDone": [
+    "Meets its acceptance criteria.",
+    "Reviewed by someone who did not build it."
+   ],
+   "sentence": {
+    "case": "open",
+    "open": 9,
+    "total": 26,
+    "release": null
+   },
+   "items": [
+    {
+     "id": "01a2a79c-925a-7354-b603-6122ebc1159b",
+     "kind": "story",
+     "name": "Sign in with a phone number",
+     "criteria": [
+      "A patient signs in with a code sent to their phone.",
+      "A wrong code three times locks sign-in for ten minutes."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 1,
+      "name": null,
+      "startsOn": "2027-01-17",
+      "endsOn": "2027-01-28",
+      "goal": "A patient signs in, sees their prescriptions and asks for a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Tariq Habib"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-91d4-7e0b-a5c0-53eb114e421d",
+     "kind": "story",
+     "name": "See my prescriptions",
+     "criteria": [
+      "Lists each prescription with its medicine and its last refill.",
+      "Shows prescriptions from every branch of Wadi Ghaim Pharmacies."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 1,
+      "name": null,
+      "startsOn": "2027-01-17",
+      "endsOn": "2027-01-28",
+      "goal": "A patient signs in, sees their prescriptions and asks for a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Dana Yassin"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-9134-7943-856e-08943fd07078",
+     "kind": "story",
+     "name": "Request a refill",
+     "criteria": [
+      "A patient asks for a refill of a listed prescription.",
+      "The request reaches the pharmacist’s queue at once."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 1,
+      "name": null,
+      "startsOn": "2027-01-17",
+      "endsOn": "2027-01-28",
+      "goal": "A patient signs in, sees their prescriptions and asks for a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Sami Odeh"
+     ],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-90af-7a2e-b595-0e2d87b687c1",
+     "kind": "story",
+     "name": "Get a message when a refill is approved",
+     "criteria": [
+      "A message reaches the patient when the pharmacist approves.",
+      "The message names the branch and the pick-up day."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 2,
+      "name": null,
+      "startsOn": "2027-01-31",
+      "endsOn": "2027-02-11",
+      "goal": "Pharmacists see, check and answer refill requests."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Lina Farouk"
+     ],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-9037-7373-911a-3faed4cbb1eb",
+     "kind": "story",
+     "name": "Pharmacist sees the refill queue",
+     "criteria": [
+      "The queue lists requests oldest first.",
+      "Each request shows the patient and the medicine."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 2,
+      "name": null,
+      "startsOn": "2027-01-31",
+      "endsOn": "2027-02-11",
+      "goal": "Pharmacists see, check and answer refill requests."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Sami Odeh"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-8fb2-70b2-99ba-1b8934eb6278",
+     "kind": "story",
+     "name": "Pharmacist checks the prescription",
+     "criteria": [
+      "The pharmacist sees the prescription’s doctor and date.",
+      "An expired prescription is marked before approval."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 2,
+      "name": null,
+      "startsOn": "2027-01-31",
+      "endsOn": "2027-02-11",
+      "goal": "Pharmacists see, check and answer refill requests."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Tariq Habib"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-8f38-7917-90c5-41f0eec0137b",
+     "kind": "story",
+     "name": "Cancel a refill request",
+     "criteria": [
+      "A patient cancels a request before it is approved.",
+      "The pharmacist’s queue drops the cancelled request."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 2,
+      "name": null,
+      "startsOn": "2027-01-31",
+      "endsOn": "2027-02-11",
+      "goal": "Pharmacists see, check and answer refill requests."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Dana Yassin"
+     ],
+     "estimate": 2
+    },
+    {
+     "id": "01a2a79c-8ebc-73ad-af89-254812a5a501",
+     "kind": "story",
+     "name": "Choose a pick-up time",
+     "criteria": [
+      "A patient picks a time within the branch’s hours.",
+      "Times already full are not offered."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 2,
+      "name": null,
+      "startsOn": "2027-01-31",
+      "endsOn": "2027-02-11",
+      "goal": "Pharmacists see, check and answer refill requests."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Lina Farouk"
+     ],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-8e43-7b46-94ac-d4d60f05de52",
+     "kind": "story",
+     "name": "Choose a branch for pick-up",
+     "criteria": [
+      "Shows the branches near the patient.",
+      "A patient can change the branch until approval."
+     ],
+     "status": "in_progress",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Tariq Habib"
+     ],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-8dd9-716a-85f3-ccce4de7d585",
+     "kind": "story",
+     "name": "Save a favourite branch",
+     "criteria": [
+      "A patient marks one branch as their favourite.",
+      "New requests start at the favourite branch."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 3,
+      "name": null,
+      "startsOn": "2027-02-14",
+      "endsOn": "2027-02-25",
+      "goal": "A patient chooses where and when to collect a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Dana Yassin"
+     ],
+     "estimate": 2
+    },
+    {
+     "id": "01a2a79c-8d76-7e1a-a4e8-d84bdf395a4e",
+     "kind": "story",
+     "name": "Pharmacist adds a note to a refill",
+     "criteria": [
+      "The pharmacist adds a note the patient can read.",
+      "The note shows on the patient’s request."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 3,
+      "name": null,
+      "startsOn": "2027-02-14",
+      "endsOn": "2027-02-25",
+      "goal": "A patient chooses where and when to collect a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Sami Odeh"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-8cf7-79e3-ba81-e90482e48c7b",
+     "kind": "story",
+     "name": "Refill reminders",
+     "criteria": [
+      "A patient chooses to be reminded before a refill runs out.",
+      "A reminder names the medicine and the day."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 3,
+      "name": null,
+      "startsOn": "2027-02-14",
+      "endsOn": "2027-02-25",
+      "goal": "A patient chooses where and when to collect a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Lina Farouk"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-8c9a-7259-bcd9-b84bc86b0477",
+     "kind": "story",
+     "name": "See the price before ordering",
+     "criteria": [
+      "Shows the price and what insurance covers.",
+      "The price matches what the branch charges."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 3,
+      "name": null,
+      "startsOn": "2027-02-14",
+      "endsOn": "2027-02-25",
+      "goal": "A patient chooses where and when to collect a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Tariq Habib"
+     ],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-8c16-7ad4-a977-a6ae0aa77aba",
+     "kind": "story",
+     "name": "Pharmacist rejects a refill with a reason",
+     "criteria": [
+      "The pharmacist chooses a reason from a list or writes one.",
+      "The patient sees the reason."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 3,
+      "name": null,
+      "startsOn": "2027-02-14",
+      "endsOn": "2027-02-25",
+      "goal": "A patient chooses where and when to collect a refill."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": {
+      "outcome": "accepted",
+      "reason": null
+     },
+     "owners": [
+      "Dana Yassin"
+     ],
+     "estimate": 2
+    },
+    {
+     "id": "01a2a79c-8b3e-74c8-831b-bbea6a695044",
+     "kind": "story",
+     "name": "Reorder a refill from the prescription history",
+     "criteria": [
+      "One tap reorders a past prescription.",
+      "The reorder keeps the last branch and pick-up time."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Tariq Habib"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-8ab2-74a9-b506-da53db575dba",
+     "kind": "story",
+     "name": "See when a refill is ready",
+     "criteria": [
+      "The patient sees the refill ready for pick-up.",
+      "The ready time shows in the patient’s language."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Dana Yassin"
+     ],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-8a19-7ca2-8f2f-725c0bc14aa3",
+     "kind": "story",
+     "name": "Pharmacist approves or queries a refill",
+     "criteria": [
+      "The pharmacist approves, or asks the patient a question.",
+      "A question waits for the patient’s answer before approval."
+     ],
+     "status": "in_progress",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Sami Odeh"
+     ],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-8983-7021-8e7c-d5b5592854aa",
+     "kind": "story",
+     "name": "Pay on pick-up or online",
+     "criteria": [],
+     "status": "done",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Dana Yassin"
+     ],
+     "estimate": 2
+    },
+    {
+     "id": "01a2a79c-8905-76f1-953a-1f8409bfc5a5",
+     "kind": "story",
+     "name": "Show each branch’s opening hours",
+     "criteria": [
+      "Hours show for every branch.",
+      "Today’s hours come first."
+     ],
+     "status": "in_progress",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Sami Odeh"
+     ],
+     "estimate": 1
+    },
+    {
+     "id": "01a2a79c-8880-7347-a693-d6a05c97c652",
+     "kind": "story",
+     "name": "Pay with a saved card",
+     "criteria": [
+      "A patient saves a card for later payments.",
+      "A saved card can be removed."
+     ],
+     "status": "not_started",
+     "sprint": null,
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-87c2-7101-b574-4d37cf2cafc8",
+     "kind": "story",
+     "name": "Order a refill for a family member",
+     "criteria": [
+      "A patient adds a family member’s prescription with their consent.",
+      "Each request shows whose prescription it is for."
+     ],
+     "status": "not_started",
+     "sprint": null,
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [],
+     "estimate": 8
+    },
+    {
+     "id": "01a2a79c-8722-7619-892e-d6bb3e50ce03",
+     "kind": "story",
+     "name": "Pharmacist sees the refill history",
+     "criteria": [
+      "Lists a patient’s past refills with their dates.",
+      "Shows who approved each refill."
+     ],
+     "status": "not_started",
+     "sprint": null,
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [],
+     "estimate": 5
+    },
+    {
+     "id": "01a2a79c-86a0-7cb3-92f1-688a09be025e",
+     "kind": "story",
+     "name": "Show a pick-up code at the counter",
+     "criteria": [
+      "The patient shows a code at the counter.",
+      "The code works once."
+     ],
+     "status": "not_started",
+     "sprint": null,
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-8619-7c3c-b0df-825a1ac4c80b",
+     "kind": "story",
+     "name": "Cancel a pick-up",
+     "criteria": [
+      "A patient cancels a pick-up before the day.",
+      "The branch sees the cancellation."
+     ],
+     "status": "not_started",
+     "sprint": null,
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79c-8584-77d0-aed6-b0861c679068",
+     "kind": "story",
+     "name": "Switch between Arabic and English",
+     "criteria": [
+      "Every screen reads in Arabic and in English.",
+      "The choice is kept for the next visit."
+     ],
+     "status": "not_started",
+     "sprint": null,
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [],
+     "estimate": 3
+    },
+    {
+     "id": "01a2a79d-3758-7194-bf55-7875df0eb8e6",
+     "kind": "bug",
+     "name": "The refill list shows expired prescriptions",
+     "criteria": [
+      "Expired prescriptions are left out of the refill list."
+     ],
+     "status": "done",
+     "sprint": {
+      "number": 4,
+      "name": null,
+      "startsOn": "2027-02-28",
+      "endsOn": "2027-03-11",
+      "goal": "Reorder in one tap and know when a refill is ready."
+     },
+     "release": {
+      "number": 1,
+      "name": null
+     },
+     "answer": null,
+     "owners": [
+      "Lina Farouk"
+     ],
+     "estimate": 2
+    }
+   ],
+   "releases": [
+    {
+     "id": "01a2a79c-7caa-73be-8c9a-f67d348cc076",
+     "number": 1,
+     "name": null,
+     "plannedOn": "2027-04-08",
+     "deliveredOn": null,
+     "due": "2027-04-29",
+     "unit": "points",
+     "done": 60,
+     "scope": 96,
+     "unestimated": 0
+    }
+   ],
+   "requests": []
+  }
+ }
+}

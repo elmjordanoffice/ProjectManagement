@@ -44,7 +44,9 @@ const FIRST = { width: 90, height: 20 };
 /**
  * Lays a drawing out from the real size of its words. Whatever `lay` asks of the pen is set unseen, measured, and the
  * drawing laid out again with it, until nothing is left to ask. What it returned the last time everything was measured
- * stays until then, so a drawing is never seen on guessed sizes. `of` is everything the words are written from.
+ * stays until then, so a drawing is never seen on guessed sizes. `of` is everything the words are written from. For that
+ * moment the facts are newer than the drawing, and can be fewer: what is drawn with `laid` has to come from the facts it was
+ * laid out from, so `lay` returns them with it.
  */
 export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (piece: P) => ReactNode, of: string): Laid<P, T> {
   const { locale, layout, scale } = useLook();

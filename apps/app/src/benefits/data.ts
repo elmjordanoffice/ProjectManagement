@@ -9,9 +9,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { errorCode, orgHeaders, useTRPC } from '../lib/trpc';
+import { orgHeaders, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import type { useTheme } from '../theme/ThemeProvider';
 
 export type BenefitsList = AppRouterOutputs['benefits']['list'];
 export type BenefitItem = BenefitsList['benefits'][number];
@@ -20,6 +19,7 @@ export type BenefitHistory = BenefitPage['history'][number];
 export type DueLine = AppRouterOutputs['benefits']['due']['lines'][number];
 export type ImportPreview = AppRouterOutputs['benefits']['importPreview'];
 export type ImportRow = ImportPreview['rows'][number];
+export type ImportsData = AppRouterOutputs['benefits']['imports'];
 export type StoredValuesFile = { key: string; sha256: string; name: string };
 
 /** The project's benefits as the person reads them. */
@@ -77,23 +77,4 @@ export async function readValuesFile(projectId: string, picked: PickedFile): Pro
   } catch {
     return { ok: false, error: 'failed' };
   }
-}
-
-type Theme = ReturnType<typeof useTheme>;
-
-/** A refusal of recording a value, in the reader's words. */
-export function valueErrorText(t: Theme, error: unknown): string {
-  const r = t.m.benefits.record.refusals;
-  const code = errorCode(error);
-  if (code && code in r) return r[code as keyof typeof r];
-  if (code === 'FORBIDDEN') return r.notOwner;
-  return r.failed;
-}
-
-/** A refusal of a verdict, in the reader's words. */
-export function verdictErrorText(t: Theme, error: unknown): string {
-  const r = t.m.benefits.verdict.refusals;
-  const code = errorCode(error);
-  if (code && code in r) return r[code as keyof typeof r];
-  return r.failed;
 }

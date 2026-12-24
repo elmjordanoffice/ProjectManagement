@@ -32,11 +32,14 @@ describe('the archive’s words', () => {
     expect(archiveCheckSentence('en', { met: 10, total: 10, gaps: 0 })).toBe('All 10 checks are in place.');
     expect(archiveCheckLine('en', { check: 'signed_copy_missing', state: 'gap', items: [{ label: 'CR-2' }] })).toBe('CR-2 is signed, but its signed copy is not in the archive.');
     expect(archivedBanner('en', { on: '2027-03-10', by: 'Hana Aziz' })).toEqual({ readOnly: 'Read-only.', rest: 'Archived on 10 March 2027 · Hana Aziz.' });
+    // Someone who isn't told by whom reads the day alone.
+    expect(archivedBanner('en', { on: '2027-03-10', by: null }).rest).toBe('Archived on 10 March 2027.');
+    expect(archivedBanner('ar', { on: '2027-03-10', by: null }).rest).toBe('أُرشف في 10 مارس 2027.');
     // A keeping period is spoken of only where the organisation has set one.
     expect(archivedProjectsSentence('en', { count: 1, past: 0, years: null })).toBe('1 project archived, kept until an owner deletes it.');
     expect(archivedProjectsSentence('en', { count: 3, past: 0, years: null })).toBe('3 projects archived, each kept until an owner deletes it.');
     expect(keepingLine('en', null)).toBe('Archived projects are kept until an owner deletes them.');
-    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years; owners and admins are told when one passes it.');
+    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years; owners and administrators are told when one passes it.');
     expect(archivedProjectsSentence('en', { count: 1, past: 1, years: 5 })).toBe('1 project archived, and it is past the keeping period.');
     expect(archivedProjectsSentence('en', { count: 1, past: 0, years: 5 })).toBe('1 project archived, and it is not past the keeping period.');
     expect(archivedProjectsSentence('en', { count: 3, past: 0, years: 5 })).toBe('3 projects archived; none past the keeping period.');

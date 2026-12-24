@@ -1,23 +1,26 @@
 import { View } from 'react-native';
-import { useTheme } from '../theme/ThemeProvider';
+import { useLook } from '../kit';
 import { Logo } from './Logo';
 
 /** What shows while the app starts: the logo on the page colour, nothing else. */
 export function Launch() {
-  const t = useTheme();
+  const { c, locale, m } = useLook();
   return (
-    <View role="progressbar" aria-label={t.m.common.loading} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.bg }}>
-      <Logo width={t.locale === 'ar' ? 140 : 200} />
+    <View role="progressbar" aria-label={m.common.loading} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.paper }}>
+      <Logo width={locale === 'ar' ? 140 : 200} />
     </View>
   );
 }
 
-/** A full-screen state (an error, or invitations to accept) centred on the page. */
+/** What stands in the place of the whole app, under the logo: it couldn't be opened, or it waits for the person. */
 export function Centered({ children }: { children: React.ReactNode }) {
-  const t = useTheme();
+  const { c, dir, locale } = useLook();
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: t.c.bg }}>
-      <View style={{ width: '100%', maxWidth: 520 }}>{children}</View>
+    <View role="main" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, direction: dir, backgroundColor: c.paper }}>
+      <View style={{ width: '100%', maxWidth: 520, gap: 32 }}>
+        <Logo width={locale === 'ar' ? 112 : 176} />
+        {children}
+      </View>
     </View>
   );
 }

@@ -27,7 +27,7 @@ import { z } from 'zod';
 import { projectToday } from '../commitments/load';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
-import { prepareReviews } from '../foresight/privateReview';
+import { prepareReviews, reviewToCome } from '../foresight/privateReview';
 import { queueHabit } from '../foresight/habitJobs';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -84,6 +84,8 @@ const summary = (r: Pick<ReviewRow, 'id' | 'milestone_task_id' | 'occasion' | 'm
   milestone: r.facts.milestone.name,
   occasion: r.occasion,
   milestoneOn: r.milestone_on,
+  /** The date the milestone had; null for a review prepared before it was kept. */
+  milestoneDue: r.facts.milestone.due ?? null,
   preparedOn: r.prepared_on,
   read: r.read_at !== null,
 });
@@ -110,6 +112,9 @@ export const privateReviewRouter = router({
       return rows.map(summary);
     }),
   ),
+
+  /** The milestone the caller's next review waits for, with the project's start and its day; null for anyone but its manager, and with none ahead. */
+  next: orgProcedure.input(projectInput).query(({ ctx, input }) => ctx.run((tx) => reviewToCome(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY))),
 
   /**
    * One review of the caller's, marked read when first opened, whatever their role on its project now: a

@@ -38,7 +38,7 @@ import { loadDue, todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { worksInSprints } from '../sprintRecords/load';
-import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
+import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { draftNotes } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
@@ -406,6 +406,7 @@ export const reportsRouter = router({
         const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale) })).map((l) => withoutLeftOut(outside ? outsideCopy(l) : l));
         return {
           view: 'shared' as const,
+          today,
           id: shared.id,
           title: shared.title,
           kind: shared.report_kind,
@@ -455,6 +456,7 @@ export const reportsRouter = router({
       const matches = approvalMatches(report);
       return {
         view: 'manager' as const,
+        today,
         id: report.id,
         projectId: report.project_id,
         title: report.title,
@@ -467,6 +469,8 @@ export const reportsRouter = router({
         digits: currencyDigits(currency.trim()),
         occursOn: report.occurs_on,
         period: c.period,
+        // The day its figures are from: a draft that has waited a while says so.
+        composedOn: composedDay(c),
         late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today,
         approvedBy: report.approved_by_name,
         // On the project's calendar, as its other days are, so a pinned day dates the approval too.

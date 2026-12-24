@@ -59,12 +59,12 @@ export function clientOf(ctx: DigestContext, projectId: string): Promise<Questio
 export type RaidEntries = readonly RegisterEntryView[];
 
 export async function openQuestions(ctx: DigestContext, call: Caller, projectId: string, entries: RaidEntries): Promise<OpenQuestion[]> {
-  const questions = (await call.reading.questions({ projectId })).filter((q) => q.status === 'open');
-  const findings = (await call.reading.findings({ projectId })).filter((f) => f.status === 'open');
+  const [asked, found] = await Promise.all([call.reading.questions({ projectId }), call.reading.findings({ projectId })]);
+  const questions = asked.filter((q) => q.status === 'open');
+  const findings = found.filter((f) => f.status === 'open');
   if (questions.length === 0 && findings.length === 0) return [];
   const open = entries.filter((e) => e.open && restsOnIt(e.kind));
-  const { links } = await call.registerPages.links({ projectId });
-  const { rehearsal } = await call.rehearsal.get({ projectId });
+  const [{ links }, { rehearsal }] = await Promise.all([call.registerPages.links({ projectId }), call.rehearsal.get({ projectId })]);
 
   // Which tasks and entries each entry is linked to, whichever end of the link it stands at.
   const tasksOf = new Map<string, string[]>();
@@ -78,34 +78,29 @@ export async function openQuestions(ctx: DigestContext, call: Caller, projectId:
     }
   }
   const taskIds = [...new Set(open.flatMap((e) => tasksOf.get(e.id) ?? []))];
-  const { sources, twice, decisions, names, client } = await asPerson(ctx, async (tx) => ({
-    // Where each linked task's date comes from ("Annex B, B.5"), which ties a dependency to the clause a question stands on.
-    sources: new Map(
-      (
-        await tx.execute<{ id: string; deadline_source: string | null; alt_deadline_source: string | null }>(
-          sql`select id, deadline_source, alt_deadline_source from plan_task where project_id = ${projectId} and id = any(${sql.param(taskIds)}::uuid[])`,
-        )
-      ).rows.map((t) => [t.id, [t.deadline_source, t.alt_deadline_source].filter((s): s is string => !!s)]),
-    ),
-    // The work the contract dates twice, which an answer can settle.
-    twice: (
-      await tx.execute<{ id: string; version: number; deadline: string; deadline_source: string | null; alt_deadline: string; alt_deadline_source: string | null }>(
+  const [dated, datedBoth, raised, parties] = await asPerson(ctx, (tx) =>
+    Promise.all([
+      tx.execute<{ id: string; deadline_source: string | null; alt_deadline_source: string | null }>(
+        sql`select id, deadline_source, alt_deadline_source from plan_task where project_id = ${projectId} and id = any(${sql.param(taskIds)}::uuid[])`,
+      ),
+      tx.execute<{ id: string; version: number; deadline: string; deadline_source: string | null; alt_deadline: string; alt_deadline_source: string | null }>(
         sql`select id, version, deadline::text, deadline_source, alt_deadline::text, alt_deadline_source from plan_task where project_id = ${projectId} and alt_deadline is not null order by position, id`,
-      )
-    ).rows.map((t) => ({
-      taskId: t.id,
-      version: t.version,
-      dates: contractDatesOf({ summary: false, deadline: t.deadline, deadlineSource: t.deadline_source, altDeadline: t.alt_deadline, altDeadlineSource: t.alt_deadline_source }).map((d) => ({ on: d.date, source: d.source })),
-    })),
-    decisions: new Map(
-      (await tx.execute<{ id: string; finding_id: string }>(sql`select id, finding_id from decision where project_id = ${projectId} and status = 'open' and finding_id is not null order by created_at desc`)).rows.map((d) => [
-        d.finding_id,
-        d.id,
-      ]),
-    ),
-    names: (await tx.execute<{ name: string }>(sql`select name from party where project_id = ${projectId}`)).rows.map((p) => p.name),
-    client: (await tx.execute<{ name: string }>(sql`select name from party where project_id = ${projectId} and kind = 'client' order by created_at, id limit 1`)).rows[0]?.name ?? null,
+      ),
+      tx.execute<{ id: string; finding_id: string }>(sql`select id, finding_id from decision where project_id = ${projectId} and status = 'open' and finding_id is not null order by created_at desc`),
+      tx.execute<{ name: string; kind: string }>(sql`select name, kind::text as kind from party where project_id = ${projectId} order by created_at, id`),
+    ]),
+  );
+  // Where each linked task's date comes from ("Annex B, B.5"), which ties a dependency to the clause a question stands on.
+  const sources = new Map(dated.rows.map((t) => [t.id, [t.deadline_source, t.alt_deadline_source].filter((s): s is string => !!s)]));
+  // The work the contract dates twice, which an answer can settle.
+  const twice = datedBoth.rows.map((t) => ({
+    taskId: t.id,
+    version: t.version,
+    dates: contractDatesOf({ summary: false, deadline: t.deadline, deadlineSource: t.deadline_source, altDeadline: t.alt_deadline, altDeadlineSource: t.alt_deadline_source }).map((d) => ({ on: d.date, source: d.source })),
   }));
+  const decisions = new Map(raised.rows.map((d) => [d.finding_id, d.id]));
+  const names = parties.rows.map((p) => p.name);
+  const client = parties.rows.find((p) => p.kind === 'client')?.name ?? null;
 
   const joined = joinQuestions({
     questions: questions.map((q) => ({ id: q.id, text: q.text, quotes: q.citations.map(joinQuote) })),

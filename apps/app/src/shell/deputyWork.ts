@@ -2,10 +2,12 @@
  * What the Deputy panel lists (UX-16): Deputy's work that waits for this person, or that Deputy is
  * still doing, each with its state, a reason in two short sentences and a link. Second-opinion
  * points still open, the difficult topic for the next meeting brief, the first client email not
- * yet marked as sent, the person's own progress drafts to confirm, and for the managers the registers'
- * drafts, each register opening where they are confirmed, and the changes proposed to them
- * (docs/spaces-and-registers.md section 15). Composed from what the server already lets the person
- * read, so nothing is shown that they could not open.
+ * yet marked as sent, the person's own progress drafts to confirm, and for the managers the drafts of
+ * the other registers, each opening where they are confirmed, and the changes proposed to them
+ * (docs/spaces-and-registers.md section 15). The drafts of entries, a risk or an issue, aren't listed
+ * here but one by one in the panel, which reads them once it is open; here they are only counted.
+ * Composed from what the server already lets the person read, so nothing is shown that they could not
+ * open.
  */
 import type { Href } from 'expo-router';
 import { PLAN_KINDS, type PlanKind } from '@almodeer/domain';
@@ -15,7 +17,7 @@ import type { BriefListItem, Draft } from '../commitments/data';
 import { day } from '../plan/format';
 import type { KickoffState, PlanList } from '../plans/data';
 import { isRunning } from '../plans/status';
-import { ALL_DRAFTS_HREF, DRAFT_HREF, DRAFT_PLACES, type DraftPlace } from '../registers/registerHref';
+import { ALL_DRAFTS_HREF, DRAFT_HREF, DRAFT_PLACES, ENTRY_PLACE, type DraftPlace } from '../registers/registerHref';
 
 /** What waits in the registers for the managers, from the drafting state: drafts by kind, proposed changes, and whether Deputy is drafting. */
 export interface RegistersWaiting {
@@ -110,7 +112,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
     });
   }
 
-  // The registers: Deputy drafting, each register's drafts opening it, then the proposed changes, listed with the drafts on Plan's home.
+  // The registers: Deputy drafting, the drafts of each register that holds no entries, then the proposed changes, listed with the drafts on Plan's home.
   const registers = s.registers;
   if (registers) {
     if (registers.running) {
@@ -118,7 +120,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
     }
     for (const place of DRAFT_PLACES) {
       const count = registers.drafts[place];
-      if (count === 0) continue;
+      if (count === 0 || place in ENTRY_PLACE) continue;
       items.push({
         key: `register-${place}`,
         state: 'ready',
@@ -148,13 +150,16 @@ export function planOnPage(pathname: string): PlanKind | undefined {
   return PLAN_KINDS.find((k) => k === kind);
 }
 
-/** What waits for the person: the count on the Deputy button, shown only when it is above zero. */
-export const waitingCount = (items: readonly DeputyItem[]) => items.filter((i) => i.state === 'ready').length;
+/** How many drafts of entries wait for the managers: the panel lists each of them. */
+export const entryDrafts = (drafts: RegistersWaiting['drafts'] | undefined): number => (drafts ? DRAFT_PLACES.filter((place) => place in ENTRY_PLACE).reduce((n, place) => n + drafts[place], 0) : 0);
 
-/** On a plan's page or with a task open, the items for it; the rest are a tap away. */
-export function narrowTo(items: readonly DeputyItem[], focus: { plan?: PlanKind; task?: string } | null): { here: DeputyItem[]; elsewhere: DeputyItem[] } {
-  if (!focus || (!focus.plan && !focus.task)) return { here: [...items], elsewhere: [] };
+/** What waits for the person: the count on the Deputy button, shown only when it is above zero, and beside "Drafted for you". */
+export const waitingCount = (items: readonly DeputyItem[], entries = 0) => items.filter((i) => i.state === 'ready').length + entries;
+
+/** On a plan's page or with a task open, the items for it (`onPage`), then the rest. */
+export function narrowTo(items: readonly DeputyItem[], focus: { plan?: PlanKind; task?: string } | null): { onPage: boolean; here: DeputyItem[]; elsewhere: DeputyItem[] } {
+  if (!focus || (!focus.plan && !focus.task)) return { onPage: false, here: [...items], elsewhere: [] };
   const here = items.filter((i) => (focus.plan && i.scope.plan === focus.plan) || (focus.task && i.scope.task === focus.task));
-  if (here.length === 0) return { here: [...items], elsewhere: [] };
-  return { here, elsewhere: items.filter((i) => !here.includes(i)) };
+  if (here.length === 0) return { onPage: false, here: [...items], elsewhere: [] };
+  return { onPage: true, here, elsewhere: items.filter((i) => !here.includes(i)) };
 }

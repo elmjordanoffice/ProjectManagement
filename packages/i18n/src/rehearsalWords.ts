@@ -102,11 +102,3 @@ export function optionWords(locale: Locale, key: string, { forReader = false }: 
 export function wayText(text: string): string {
   return text.replace(/\b(?:the )?time machine\b\.?/gi, en.whatIf.title).replace(/«?آلة الزمن»?/gu, `«${ar.whatIf.title}»`);
 }
-
-/** The page's answer: the ways, the closest first; with no way, the signs; with no sign, the sentence for none. */
-export function rehearsalSentence(locale: Locale, f: { ways: number; signs: number; rest: boolean }): string {
-  const w = words(locale);
-  if (f.ways > 0) return pluralise(locale, f.rest ? w.waysRest : w.ways, f.ways);
-  if (f.signs > 0) return pluralise(locale, w.signs, f.signs);
-  return w.noSigns;
-}

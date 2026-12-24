@@ -152,7 +152,7 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
   }
   if (guest) {
     const party = await api.commitments.party.query({ projectId });
-    const owes = party.commitments.filter((c) => c.relation === 'owes' && !c.kept);
+    const owes = party.commitments.filter((c) => c.relation === 'owes').filter((c) => !c.kept);
     out.owes = owes.map((c) => c.taskId).sort();
     out.deliveries = role === 'client_rep' ? (await api.acceptance.waiting.query({ projectId })).map((d) => d.id) : [];
     const late = owes.filter((c) => c.overdue && !c.owners.some((o) => o.checkedOn === party.today));

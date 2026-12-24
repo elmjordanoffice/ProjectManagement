@@ -173,20 +173,26 @@ export const whatIfRouter = router({
    * Every change kept and not applied, with all its dates on both bases, beside the plan as it is, in one
    * answer (packages/domain/src/whatIfDates.ts): what the drawing on Plan bends to, what Side by side sets
    * next to each other and what Today names, so no page works a date out again. An applied one is in the
-   * plan already. `facts` is what its short name is made of (`changeShortName`).
+   * plan already, so it has no dates of its own here. `facts` is what its short name is made of (`changeShortName`).
    */
   dates: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
       const asIs = workOutPlanAsIs(plan);
       const datesOf = (changes: WhatIfChange[]) => changeDates(plan, changes, workOutScenario(plan, changes, 'plan', asIs, { chances: false }));
-      const rows = (await readScenarios(tx, input.projectId)).filter((r) => r.state !== 'applied');
+      const [rows, applied] = [[] as ScenarioRow[], [] as ScenarioRow[]];
+      for (const r of await readScenarios(tx, input.projectId)) (r.state === 'applied' ? applied : rows).push(r);
       return {
         today: plan.today,
         /** Whether there is a pace to give a second date by. */
         paced: plan.pace !== null,
         planAsIs: datesOf([]),
         kept: rows.map((r) => ({ ...viewOf(r, fingerprint), facts: changeFacts(plan, r.changes), dates: datesOf(r.changes) })),
+        /** Those already in the Schedule, as records: `get` has what each showed when it was applied. */
+        applied: applied.map((r) => viewOf(r, fingerprint)),
+        limit: WHAT_IF_LIMITS.kept,
+        /** Once the project has finished there is nothing left to try. */
+        finished: plan.finish.finished !== null,
       };
     }),
   ),

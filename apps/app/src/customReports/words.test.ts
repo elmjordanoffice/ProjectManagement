@@ -144,12 +144,12 @@ describe('the history question', () => {
           title: 'Progress report, 11 March 2027',
           line: 'Client progress report · sent on 10 March 2027',
           to: 'To Salma Rahman (Qamar Health Cluster), Khalid Mansour (Qamar Health Cluster)',
-          by: 'Marked sent by Layla Haddad',
+          by: 'Marked as sent by Layla Haddad',
           byLink: false,
         },
         { id: 'sp', report: true, title: 'Steering committee pack', line: 'Steering committee pack · first opened by link on 10 March 2027', to: 'To Qamar Health Cluster', by: null, byLink: true },
       ],
-      other: [{ id: 'pr', report: false, title: 'Payment request 1', line: 'Solution design accepted · sent on 10 March 2027', to: 'To Qamar Health Cluster', by: 'Marked sent by Layla Haddad', byLink: false }],
+      other: [{ id: 'pr', report: false, title: 'Payment request 1', line: 'Solution design accepted · sent on 10 March 2027', to: 'To Qamar Health Cluster', by: 'Marked as sent by Layla Haddad', byLink: false }],
     });
     expect(answerSentence(EN, run)).toBe('3 documents sent.');
     expect(documentGroups(EN, delays)).toBeNull();

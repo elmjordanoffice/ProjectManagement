@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Matter, NotHeardLine, TodayDigest } from '@almodeer/domain';
 import { allDayWords, ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Visit } from '../visit';
-import { beganThisWeek, handledLast, placeOf, rowActs, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
+import { beganThisWeek, placeOf, rowActs, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
 
 const TODAY = '2027-03-10';
 const at = (locale: Locale): RowAt => ({ locale, m: locale === 'ar' ? ar : en, today: TODAY, say: dayWords(locale, TODAY), all: allDayWords(locale, TODAY) });
@@ -36,9 +36,6 @@ describe('several projects in one list', () => {
     expect(await own.act('late', async () => null)).toBe('wgr/late');
   });
 
-  it('puts what was dealt with at the end, in the order it had', () => {
-    expect(handledLast(visit([late, questions, review], ['late'])).map((m) => m.key)).toEqual(['questions:qamar', 'review', 'late']);
-  });
 });
 
 describe('a matter as a row', () => {

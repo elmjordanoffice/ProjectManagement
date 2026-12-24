@@ -5,7 +5,6 @@ import {
   checksSentence,
   communicationSentence,
   deliverablesSentence,
-  emptyLogSentence,
   lessonsSentence,
   logSentence,
   matrixSentence,
@@ -170,15 +169,6 @@ describe('the register sentences, as the demo reads them', () => {
     expect(logSentence(EN, 'assumptions', log({ total: 1, open: 1, asks: 1, due: '2027-01-10' }))).toBe('1 assumption not yet verified. The work that rests on it is done. Did it hold?');
     expect(logSentence(EN, 'assumptions', log({ total: 3, open: 3, late: 1, asks: 1 }))).toBe('3 assumptions not yet verified, 1 past its date. The work that rests on 1 of them is done: did it hold?');
     expect(logSentence(AR, 'assumptions', log({ total: 3, open: 3, late: 1, asks: 1 }))).toBe('3 افتراضات لم يُتحقَّق منها بعد، فات موعد واحد منها. أُنجز العمل المبني على واحد منها، فهل صحّ؟');
-  });
-
-  it('names what waits below an empty log instead of saying nothing was found', () => {
-    expect(emptyLogSentence(EN, 'issues', { drafted: 1, found: 4 })).toBe('No issue confirmed yet: 1 drafted for you to check, and 4 found in the contract.');
-    expect(emptyLogSentence(EN, 'issues', { drafted: 0, found: 4 })).toBe('No issue confirmed yet: 4 found in the contract.');
-    expect(emptyLogSentence(EN, 'assumptions', { drafted: 3, found: 0 })).toBe('No assumption confirmed yet: 3 drafted for you to check.');
-    expect(emptyLogSentence(EN, 'dependencies', { drafted: 0, found: 0 })).toBe('No dependency recorded yet.');
-    expect(emptyLogSentence(AR, 'issues', { drafted: 1, found: 4 })).toBe('لم تُؤكَّد أي مشكلة بعد: مسودة واحدة بانتظار مراجعتك، و4 مسائل في العقد.');
-    expect(emptyLogSentence(AR, 'issues', { drafted: 0, found: 2 })).toBe('لم تُؤكَّد أي مشكلة بعد: مسألتان في العقد.');
   });
 
   it('counts a message with a rhythm as scheduled', () => {

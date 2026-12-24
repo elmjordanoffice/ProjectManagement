@@ -25,6 +25,9 @@ export function domProps(props: Record<string, string | number | boolean | undef
 
 export const isWeb = Platform.OS === 'web';
 
+/** Marks what opens a record, so that the way back finds it again (`shell/usePlaces.ts`). */
+export const rowMark = (id: string): object => (isWeb ? { dataSet: { row: id } } : {});
+
 /**
  * The browser tab's title, from the most specific part to the app's name ("Tasks · Qamar patient
  * portal · Almodeer"). Each page has its own title in the interface language, so screen readers,

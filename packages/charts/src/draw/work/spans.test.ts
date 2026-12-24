@@ -28,6 +28,25 @@ describe('two waits', () => {
       expect(outside(all, width, laid.height)).toEqual([]);
     }
   });
+
+  it('give the days it has grown by their own strokes, and their number room at the line’s end', () => {
+    const grown = [
+      { id: 'first', days: 35, past: false },
+      { id: 'now', days: 40, past: false, more: 5 },
+    ];
+    const words = (key: string): Said => (key === 'now:more' ? '5 more' : key === 'first' ? '35 working days in the first plan' : '40 working days in the plan now');
+    for (const width of [480, 350, 320]) {
+      const { laid, room } = settle(width, 1, words, (r) => layTwoWaits(r, grown));
+      expect(laid.shapes.map((s) => pieces(s.d).length)).toEqual([35, 35, 5]);
+      const [first, now, more] = laid.shapes.map((s) => pieces(s.d).map(([x]) => x));
+      expect(now).toEqual(first);
+      expect(Math.min(...more!)).toBeGreaterThan(Math.max(...now!));
+      const all = setWords(laid.places, room);
+      expect(crossed(all, laid.shapes)).toEqual([]);
+      expect(outside(all, width, laid.height)).toEqual([]);
+      expect(overlapping(all)).toEqual([]);
+    }
+  });
 });
 
 describe('days to a date', () => {
@@ -46,6 +65,20 @@ describe('days to a date', () => {
     expect(overlapping(all)).toEqual([]);
     expect(crossed(all, laid.shapes)).toEqual([]);
     expect(broken(laid.places, say, room)).toEqual([]);
+  });
+
+  it('keeps names on the page that stand far apart and are too long to stand beside each other', () => {
+    for (const [width, scale, on] of [
+      [350, 2, ['2027-04-19', '2027-05-14']],
+      [350, 1, ['2027-04-19', '2027-05-04', '2027-05-14']],
+      [735, 2, ['2027-04-19', '2027-05-01', '2027-05-14']],
+    ] as const) {
+      const long = (key: string): Said => (key.startsWith('note') ? 'Qamar Health Cluster and the sponsors on both sides' : say(key));
+      const { laid, room } = settle(width, scale, long, (r) => layCountdown(r, { ...data, until: d('2027-05-14'), notes: on.map(d) }));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height), `${width} ${scale}`).toEqual([]);
+      expect(overlapping(all), `${width} ${scale}`).toEqual([]);
+    }
   });
 
   it('gives each day one tick, days off lowest, and a diamond to the days that matter', () => {
@@ -82,6 +115,22 @@ describe('days to a date', () => {
       const middles = laid.shapes.filter((s) => s.fill === 'ground').map((s) => pieces(s.d)[0]![0]);
       for (const [i, x] of middles.slice(1).entries()) expect(x - middles[i]!).toBeGreaterThanOrEqual(11);
       expect(laid.places.filter((p) => p.key.startsWith('on'))).toHaveLength(new Set(notes).size);
+      expect(laid.places.filter((p) => p.key.startsWith('note'))).toHaveLength(notes.length);
+    }
+  });
+
+  it('leaves out the dates in the middle where large text has no room for them all, and never the nearest or the last while they fit', () => {
+    const notes = ['2027-04-22', '2027-04-23', '2027-04-30', '2027-05-02'].map(d);
+    for (const [width, scale, kept] of [
+      [350, 1, [0, 1, 2, 3]],
+      [350, 2, [0, 3]],
+      [280, 2, [3]],
+    ] as const) {
+      const { laid, room } = settle(width, scale, (key) => (key.startsWith('note') ? 'You' : say(key)), (r) => layCountdown(r, { ...data, until: notes[3]!, notes }));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height), `${width} ${scale}`).toEqual([]);
+      expect(overlapping(all), `${width} ${scale}`).toEqual([]);
+      expect(laid.places.filter((p) => p.key.startsWith('on')).map((p) => Number(p.key.slice(3)))).toEqual(kept);
       expect(laid.places.filter((p) => p.key.startsWith('note'))).toHaveLength(notes.length);
     }
   });

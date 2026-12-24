@@ -36,6 +36,3 @@ export const FACT_TONE = { proposed: 'grey', confirmed: 'green', corrected: 'ink
 
 /** A question for the client or a finding: answered or resolved is green, the rest neutral. */
 export const ANSWER_TONE = { open: 'grey', answered: 'green', resolved: 'green', dismissed: 'grey' } as const satisfies Record<string, StatusTone>;
-
-/** An item on the readiness list. */
-export const READINESS_TONE = { ready: 'green', missing: 'grey', not_applicable: 'grey' } as const satisfies Record<string, StatusTone>;
