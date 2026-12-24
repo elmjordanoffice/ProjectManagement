@@ -13,6 +13,8 @@ export const outgoingPageEn = {
   /** Under the title on the sheet, in the document's own language. */
   for: 'For {client}',
   told: { approved: 'Approved. It can’t change now.', reopened: 'It’s a draft again', again: 'Worked out again from the contract', saved: 'Saved', out: 'Taken out', cancelled: 'Cancelled', sent: 'Marked as sent {date}', due: 'Payment is due {date}', paid: 'Paid' },
+  /** A request for word is approved and marked as sent where it was prepared. */
+  inNotHeard: 'Open it in {page}',
   menu: { again: 'Work it out again', name: 'Change its line in Documents', cancel: 'Cancel the request', reopen: 'Reopen it' },
   /** Beside the draft. */
   note: {

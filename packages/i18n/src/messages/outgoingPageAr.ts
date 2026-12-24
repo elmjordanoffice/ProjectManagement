@@ -10,6 +10,7 @@ export const outgoingPageAr: typeof outgoingPageEn = {
   go: { approve: 'اعتماد الطلب', approving: 'جارٍ الاعتماد', waits: 'الاعتماد لدى {name}', waitsAnyone: 'الاعتماد لدى مدير المشروع' },
   for: '{client}',
   told: { approved: 'اعتُمد، ولا يتغيّر بعد الآن.', reopened: 'عاد مسودة', again: 'أُعيد حسابه من العقد', saved: 'حُفظ', out: 'حُذفت', cancelled: 'أُلغي', sent: 'سُجّل إرساله في {date}', due: 'يستحق السداد في {date}', paid: 'سُجّل السداد' },
+  inNotHeard: 'فتحه في «{page}»',
   menu: { again: 'إعادة حسابه', name: 'تغيير سطره في المستندات', cancel: 'إلغاء الطلب', reopen: 'إعادة فتحه' },
   note: {
     from: 'محسوب من المعلومات المؤكدة في العقد',

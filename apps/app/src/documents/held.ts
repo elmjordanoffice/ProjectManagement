@@ -43,7 +43,7 @@ export interface FirstWords extends CoverOf {
 
 const SHELF_OF: Record<string, Shelf> = {
   signed_copy: 'agreed', correspondence: 'agreed', approval: 'out', deliverable: 'out', drawing: 'out', photo: 'other', other: 'other',
-  change_request: 'agreed', payment_request: 'paid', report: 'out', closure_pack: 'out',
+  change_request: 'agreed', payment_request: 'paid', report: 'out', word_request: 'out', closure_pack: 'out',
 };
 /** The order of the shelves; a tablet has less room beside Payments, so Delivery comes before our plans there. */
 export const SHELVES: Record<'wide' | 'narrow', readonly Shelf[]> = { wide: ['agreed', 'paid', 'plans', 'out', 'other'], narrow: ['agreed', 'paid', 'out', 'plans', 'other'] };

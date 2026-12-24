@@ -69,7 +69,7 @@ export const archiveAr: typeof archiveEn = {
   sizeKb: '{size} ك.ب',
   sizeMb: '{size} م.ب',
   outgoingLabels: { payment_request: 'طلب الدفعة {n}', change_request: 'CR-{n}', report: 'تقرير', minutes: 'محضر', closure_pack: 'حزمة الإغلاق {n}' },
-  coverKinds: { plan: 'خطة', payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', closure_pack: 'حزمة الإغلاق' },
+  coverKinds: { plan: 'خطة', payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', word_request: 'طلب إفادة', closure_pack: 'حزمة الإغلاق' },
 
   file: {
     question: 'هل هذا هو الملف الصحيح، وأحدث نسخة منه؟',

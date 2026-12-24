@@ -85,7 +85,7 @@ export const documentsPageEn = {
   /** What a file is. */
   what: {
     contract: 'Contract', rfp: 'Request for proposal', proposal: 'Proposal', annex: 'Annex', minutes: 'Minutes', message: 'Message', answer: 'Answer', document: 'Document',
-    payment_request: 'Payment request', change_request: 'Change request', report: 'Report', closure_pack: 'Closure pack', plan: 'Plan',
+    payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack', plan: 'Plan',
     deliverable: 'Deliverable', correspondence: 'Letter', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file',
   },
   /** One word for one state, on every paper: a list, a filter and a file's own page say the same. */

@@ -438,6 +438,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    pack_link_holds: one('select * from app.pack_link_holds($1)', [REPORTS.token]),
+    pack_approval: each('select * from app.pack_approval($1)', reports),
     // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
     reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),
     reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),

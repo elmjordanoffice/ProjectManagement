@@ -168,7 +168,7 @@ export const closureEn = {
     outgoing: 'Document sent',
     task_file: 'File on a task',
     /** A document sent, by its kind, as a page shows it beside its name. */
-    sent: { payment_request: 'Payment request', change_request: 'Change request', report: 'Report', minutes: 'Minutes' },
+    sent: { payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', minutes: 'Minutes' },
   },
   /** "Since you last looked" (Phase 5's join; section 4.8): the party's answer to a pack, for the managers and, when it was shared with them, the sponsor. */
   since: {

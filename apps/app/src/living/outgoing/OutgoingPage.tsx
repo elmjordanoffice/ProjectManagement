@@ -1,7 +1,8 @@
 /**
  * A payment request as the client reads it (docs/ui/pages/paper.md, "What the papers share"): the sheet, what must be
  * settled before it is approved, then giving it to the client and what came of it. Only the project manager approves it.
- * A shared document of another kind, such as a change request, is the same sheet to read.
+ * A shared document of another kind, such as a change request, is the same sheet to read, and so is a request for word,
+ * which is approved and sent from Not heard yet.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -61,9 +62,10 @@ function InLanguage({ language, onLanguage }: Shown) {
 
 /** Someone it was given to reads it: the same sheet, and its signed copy where there is one. */
 function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> } & Shown) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const w = outgoingPageWords(locale);
   const signed = useSignedCopy(page.id);
+  const from = page.kind === 'word_request' && page.status !== 'sent';
   return (
     <Paper
       name={paperNamed(locale, page)}
@@ -72,9 +74,10 @@ function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> 
       language={page.doc.language}
       end={<InLanguage {...shown} />}
       aside={
-        signed ? (
+        signed || from ? (
           <Acts>
-            <Act href={`${PAGE_HREF.documents}/${signed}`}>{w.has.signed}</Act>
+            {signed ? <Act href={`${PAGE_HREF.documents}/${signed}`}>{w.has.signed}</Act> : null}
+            {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
           </Acts>
         ) : undefined
       }

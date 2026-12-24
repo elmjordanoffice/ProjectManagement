@@ -9,6 +9,7 @@ import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent
 import { formatDate, sumWords, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
+import { wordRequestLine, type WordRequestContent } from '../foresight/wordRequestExport';
 import type { LaidOutContent } from '../living/export';
 import { languagesOf, parseContent } from '../reports/content';
 import { titleIn } from '../reports/frozen';
@@ -185,6 +186,16 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
       on,
       ...doc.sections.flatMap((s): CoverLine[] => [{ as: 'heading', text: s.heading }, ...s.lines.slice(0, 3).map((l): CoverLine => ({ as: 'text', text: l.text }))]),
     ], head('closure_pack'));
+  }
+  if (o.kind === 'word_request') {
+    const { party, records } = o.content as WordRequestContent;
+    const w = m.notHeard;
+    return cover(language, [
+      { as: 'title', text: interpolate(w.messageTitle, { party: party.name }) },
+      on,
+      { as: 'text', text: w.messageIntro },
+      ...records.map((r): CoverLine => ({ as: 'text', text: wordRequestLine(r, language) })),
+    ], head('word_request'));
   }
   const content = parseContent(o.content);
   const [locale] = languagesOf(content.language);

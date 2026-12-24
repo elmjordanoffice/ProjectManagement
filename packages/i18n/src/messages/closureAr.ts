@@ -180,7 +180,7 @@ export const closureAr: typeof closureEn = {
     plan: 'نسخة خطة',
     outgoing: 'مستند مرسَل',
     task_file: 'ملف مهمة',
-    sent: { payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', minutes: 'محضر' },
+    sent: { payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', word_request: 'طلب إفادة', minutes: 'محضر' },
   },
   since: {
     accepted: 'قُبل التسليم في التطبيق: {title}',

@@ -168,6 +168,18 @@ describe('a sent request for word in the pack (review finding 2)', () => {
     }
   });
 
+  it('opens from Documents for the managers and for whom it was sent to, with its first words on its cover', async () => {
+    for (const who of ['hana', 'salma'] as const) {
+      const page = await p.api(who).outgoing.get.query({ projectId: p.qlr.project, id: wordRequest });
+      expect([who, page.view, page.kind, page.sentOn, page.head.to, page.doc.title]).toEqual([who, 'shared', 'word_request', '2027-03-05', 'Qamar Health Cluster', 'Request for word: Qamar Health Cluster']);
+      const { covers } = await p.api(who).shelf.covers.query({ projectId: p.qlr.project });
+      expect(covers[wordRequest]).toMatchObject({ head: { kind: 'Request for word' } });
+      expect(covers[wordRequest]!.lines.at(-1)!.text).toMatch(/^Test accounts for the clinic staff: needed by 1\sMarch\s2027/);
+    }
+    // The team wasn't given it.
+    await expect(p.api('yousef').outgoing.get.query({ projectId: p.qlr.project, id: wordRequest })).rejects.toMatchObject({ message: 'notFound' });
+  });
+
   it('proposes it, packages it, and serves it through the link', async () => {
     const offer = (await offers()).offers.find((o) => o.id === wordRequest)!;
     expect(offer.offer).toBe('proposed');

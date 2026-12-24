@@ -1,5 +1,5 @@
 import { OutgoingPage } from '@/living/outgoing/OutgoingPage';
-import { around, inBoth, pages, peopleOfSalma, readOn, type Managed } from '../answers/outgoing';
+import { around, inBoth, pages, peopleOfSalma, readOn, wordRequest, type Managed } from '../answers/outgoing';
 import { lab, portal } from '../answers/documents';
 import { Refused, served, type Answers } from '../served';
 
@@ -78,6 +78,9 @@ export default {
   client: page({ ...as({ myRole: 'client_rep' }), ...inBoth(salma, readOn), 'projects.people': peopleOfSalma }),
   /** A change request that was sent and came back signed, to someone who reads it. */
   change: page({ ...as({ myRole: 'client_rep' }), ...inBoth(change, { ...readOn, outcome: 'signed', outcomeOn: '2026-10-22' }), 'projects.people': peopleOfSalma, 'archive.items': { ...lab['archive.items'], items: lab['archive.items'].items.slice(0, 1).map((i) => ({ ...i, id: 'f1', type: 'file' as const, subKind: 'signed_copy' as const, linkedId: 'r1' })) } }),
+  /** A request for word, which Not heard yet approves and sends: a manager reads it before that, and the client after. */
+  word: page(inBoth(wordRequest('draft'))),
+  wordSent: page({ ...as({ myRole: 'client_rep' }), ...inBoth(wordRequest('sent')), 'projects.people': peopleOfSalma }),
   loading: page({}),
   failed: page({ 'outgoing.get': new Refused('INTERNAL_SERVER_ERROR') }),
   notShared: page({ 'outgoing.get': new Refused('notFound', 404) }),

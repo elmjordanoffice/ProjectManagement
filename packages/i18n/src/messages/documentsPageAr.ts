@@ -82,7 +82,7 @@ export const documentsPageAr: typeof documentsPageEn = {
   columns: { name: 'الاسم', what: 'النوع', state: 'الحالة', date: 'التاريخ' },
   what: {
     contract: 'عقد', rfp: 'طلب عروض', proposal: 'عرض', annex: 'ملحق', minutes: 'محضر', message: 'رسالة', answer: 'إجابة', document: 'مستند',
-    payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', closure_pack: 'حزمة الإغلاق', plan: 'خطة',
+    payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', word_request: 'طلب إفادة', closure_pack: 'حزمة الإغلاق', plan: 'خطة',
     deliverable: 'مُخرَج', correspondence: 'خطاب', approval: 'موافقة', signed_copy: 'نسخة موقَّعة', drawing: 'مخطط', photo: 'صورة', other: 'ملف آخر', task_file: 'ملف مهمة',
   },
   state: { received: 'مستلَم', draft: 'مسودة', approved: 'معتمد', sent: 'مرسَل', signed: 'موقَّع', replaced: 'مستبدَل', on_task: 'في مهمة', in_conversation: 'في المحادثة', cancelled: 'ملغى', toSend: 'معتمد، ولم يُرسل بعد' },

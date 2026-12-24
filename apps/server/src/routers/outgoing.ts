@@ -18,6 +18,7 @@ import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, s
 import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
+import { layoutWordRequest, readWordRequest, type WordRequestContent } from '../foresight/wordRequestExport';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -213,7 +214,8 @@ export const outgoingRouter = router({
    * One document laid out as it will be exported. The managers get its quotes, the state of each fact
    * it rests on, what they may do, and the dates the forms are bounded by: no date after today, a sent
    * date no earlier than the approval, and a payment no earlier than the day it was sent. Everyone else
-   * gets a sent document shared with them, with each quote as its clause number only.
+   * gets a sent document shared with them, with each quote as its clause number only. A request for word
+   * is approved and marked sent from Not heard yet, so here the managers read it as its reader does.
    */
   get: orgProcedure.input(z.object({ projectId: z.uuid(), id: z.uuid(), language: languageInput.optional() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -228,6 +230,20 @@ export const outgoingRouter = router({
           // A change request shared with the reader: each quote as its clause number, and who sent the full text.
           doc = layoutChangeRequest(
             { ...source, outcome: shared.outcome, outcomeOn: shared.outcome_on, content: ChangeRequestContent.parse(shared.content) },
+            language,
+          );
+        } else if (shared.kind === 'word_request') {
+          doc = layoutWordRequest(
+            {
+              status: 'sent',
+              content: shared.content as unknown as WordRequestContent,
+              sent_on: shared.sent_on,
+              approved_by: null,
+              approved_on: null,
+              project: source.project.name,
+              code: source.project.code,
+              organisation: source.organisation,
+            },
             language,
           );
         } else {
@@ -247,10 +263,34 @@ export const outgoingRouter = router({
           actions: null,
           version: null,
           today: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY),
+          approvedOn: null as string | null,
           sentOn: shared.sent_on as string | null,
           /** What came of it, as the list of what was sent says it. */
           outcome: shared.outcome,
           outcomeOn: shared.outcome_on,
+        };
+      }
+      const word = await readWordRequest(tx, input.id, ctx.config.ALMODEER_TODAY);
+      if (word?.project_id === input.projectId) {
+        const doc = layoutWordRequest(word, input.language ?? word.language);
+        return {
+          view: 'shared' as const,
+          id: word.id,
+          kind: 'word_request' as const,
+          sequence: word.sequence,
+          status: word.status as OutgoingStatus,
+          title: word.title,
+          language: word.language,
+          head: headOf({ organisation: word.organisation, client: word.content.party.name, project: { name: word.project, code: word.code } }, doc),
+          doc,
+          sources: [],
+          actions: null,
+          version: null,
+          today: await todayOf(tx, word.project_id, ctx.config.ALMODEER_TODAY),
+          approvedOn: word.approved_on,
+          sentOn: word.sent_on,
+          outcome: null,
+          outcomeOn: null,
         };
       }
       const row = await mustRead(tx, input.id);
