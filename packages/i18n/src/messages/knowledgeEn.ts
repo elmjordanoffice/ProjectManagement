@@ -22,7 +22,6 @@ export const knowledgeEn = {
     contacts: plural({ one: '1 contact', other: '{count} contacts' }),
     questions: plural({ one: '1 client question', other: '{count} client questions' }),
     templateFiles: plural({ one: '1 template file', other: '{count} template files' }),
-    more: plural({ one: '1 more', other: '{count} more' }),
   },
 
   lessons: {

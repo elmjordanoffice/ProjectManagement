@@ -4,7 +4,7 @@ import { dayNumber, layMoves } from '@almodeer/charts';
 import { formOf } from '@almodeer/tokens';
 import type { Span } from '../../kit/hand';
 import { useLook } from '../../kit/look';
-import { Act } from '../../kit/parts/Buttons';
+import { Act, Acts } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
 import { Icon } from '../../ui/Icon';
 import { ArrowRightIcon } from '../../ui/icons';
@@ -16,9 +16,10 @@ import { DateEnd, monthOf, placed, useAxisWords, useChainWords, useNames, useWor
 const stretch = ([from, to]: Span) => [dayNumber(from), dayNumber(to)] as const;
 
 /** Unfinished work planned before today and where it goes, and under it what that does to go-live. */
-export function MovingWork({ today, rows, follow, goLive, onList }: MovingWorkProps) {
-  const { c, locale } = useLook();
+export function MovingWork({ today, rows, follow, goLive, way, onList }: MovingWorkProps) {
+  const { c, layout, locale } = useLook();
   const say = useChainWords(today);
+  const phone = layout === 'phone';
   const roomOf = useWorkRoom();
   const axis = useAxisWords(today);
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -28,7 +29,7 @@ export function MovingWork({ today, rows, follow, goLive, onList }: MovingWorkPr
     monthName: monthOf(locale),
   };
   const past = (day: string) => (goLive ? dayNumber(goLive.to) - dayNumber(day) : 0);
-  const after = goLive && say.afterContract(past(goLive.due.on), goLive.due.or ? past(goLive.due.or) : undefined);
+  const after = goLive && say.afterContract(past(goLive.due.on), goLive.due.or ? past(goLive.due.or) : undefined, phone);
 
   return (
     <View style={{ alignSelf: 'stretch' }}>
@@ -58,9 +59,9 @@ export function MovingWork({ today, rows, follow, goLive, onList }: MovingWorkPr
         }}
       />
       {goLive && after ? (
-        <View style={{ marginTop: 14 }}>
+        <View style={{ marginTop: phone ? 8 : 14 }}>
           <Words as="note" tone="mute" balance>
-            {say.movesGoLive(follow)}
+            {say.movesGoLive(follow, phone)}
           </Words>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
             <Words as="name" piece>
@@ -73,7 +74,9 @@ export function MovingWork({ today, rows, follow, goLive, onList }: MovingWorkPr
             <Words as="note" weight="600" tone={after.late ? 'lateInk' : 'mute'}>
               {after.words}
             </Words>
+            {way && phone ? <View style={{ marginVertical: -11 }}>{way}</View> : null}
           </View>
+          {way && !phone ? <Acts>{way}</Acts> : null}
         </View>
       ) : null}
     </View>

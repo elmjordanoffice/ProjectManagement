@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -64,7 +64,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await page.goto(link);
   await page.getByRole('button', { name: 'Accept invitation' }).click();
   // A team member lands on Today in the project they just joined, not on an empty organisation.
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
 
   // The project's menu switches to the personal organisation straight away, without reloading the page.
@@ -79,7 +79,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await searchField(page).fill('Sarab');
   await page.getByRole('option', { name: 'Sarab Systems' }).click();
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
 
   // Reopened in the same organisation, with the company's answers kept, requests still name the
@@ -95,7 +95,7 @@ test('on a phone, the project’s name in the bar switches organisation, by poin
   await personInTwoOrganisations(browser, email);
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
 
   const switcher = projectButton(page, 'Qamar patient portal');
   // Opened from the keyboard, the menu puts focus on the project open now.
@@ -140,7 +140,7 @@ test('on a phone, the project’s name in the bar switches organisation, by poin
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Sarab Systems' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await expect(switcher).toBeVisible();
 });
 
@@ -148,11 +148,11 @@ test('two tabs of one browser stay in different organisations without undoing ea
   const email = 'tala.mansour@example.test';
   await personInTwoOrganisations(browser, email);
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   // A second tab moves to the personal organisation.
   const other = await page.context().newPage();
   await other.goto('/');
-  await expect(heading(other, 'Today')).toBeVisible();
+  await expectPage(other, 'Today');
   await projectButton(other, 'Qamar patient portal').click();
   await other.getByRole('menuitem', { name: 'Personal' }).click();
   await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
@@ -170,7 +170,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
   expect(asked).toEqual(['me.updatePreferences']);
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
 
   // The first tab then writes the offline copy, with the company's projects in it. The second tab,
@@ -193,9 +193,10 @@ test('two tabs of one browser stay in different organisations without undoing ea
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  // The people prompts' card, among the cards waiting for a decision, says they are hers alone.
-  await waitingForDecision(page, (list) => list.getByText('Only you can see these.'));
-  await expect(page.getByText('Only you can see these.').first()).toBeVisible();
+  // The prompts about people are Layla's alone, folded away on Today and opened in a panel that says so.
+  await page.getByRole('button', { name: 'Private to you', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: /^Prompts about people/ }).click();
+  await expect(page.getByRole('dialog', { name: 'People to talk to' }).getByText('Only you can see these.')).toBeVisible();
   // Wait until the offline copy holds the project manager's private people prompts.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
 
@@ -204,7 +205,7 @@ test('a failed check of who is signed in never falls back to what was kept for t
     const w = window as unknown as { sawPrevious: boolean };
     w.sawPrevious = false;
     new MutationObserver(() => {
-      if (document.body?.innerText.includes('Only you can see these.')) w.sawPrevious = true;
+      if (/Only you can see these\.|People to talk to/.test(document.body?.innerText ?? '')) w.sawPrevious = true;
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   // The co-manager signs in on the same browser while the server cannot say who is signed in.
@@ -215,11 +216,10 @@ test('a failed check of who is signed in never falls back to what was kept for t
   await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
 
-  // Once the server answers, the co-manager sees their own overview.
+  // Once the server answers, the co-manager sees their own Today.
   await page.unroute(/\/trpc\/[^?]*me\.get/);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await showMore(page);
-  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
 });
@@ -258,7 +258,7 @@ test('the account menu holds the appearance and the language, Settings and signi
   await signInAs(page, email, null);
   await trpc(page.request, 'invitations.accept', { id }, 'mutation');
   await page.goto('/');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
 
   const account = page.getByRole('button', { name: /^Panel Check/ });
   await expect(account).toHaveAttribute('aria-haspopup', 'menu');

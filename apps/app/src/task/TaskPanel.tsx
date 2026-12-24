@@ -1,0 +1,355 @@
+/**
+ * A task, opened from anywhere (docs/ui/pages/sheets-states.md sections 1 and 2): how it stands, who has it, the one
+ * thing to do about it, and the rest folded under it. What is filled in, a day or an answer, takes the panel's place
+ * for as long as it is filled in, with a way back.
+ */
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { Stone } from '../drawings/marks';
+import { usePrivateReviews } from '../foresight/data';
+import { land } from '../kit/parts/landing';
+import { useLook } from '../kit/look';
+import { Field, Go, Loading, NotLoaded, Panel } from '../kit/parts';
+import { Target } from '../kit/Target';
+import { Words } from '../kit/Words';
+import { usePlanActions } from '../plan/actions';
+import { recordedProgress } from '../plan/data';
+import { Icon } from '../ui/Icon';
+import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
+import { Clauses } from './clause';
+import { CommentFoot } from './Comment';
+import { DatesFold } from './Dates';
+import { DonePart } from './DonePart';
+import { useDraft } from './drafts';
+import { useGiveDate } from './GiveDate';
+import { LeadPart, PersonRow, Stands, Time } from './Lead';
+import { NotesFold } from './Notes';
+import { AddLink, OrderFold, useLinkForm } from './Order';
+import { Block, Said } from './parts';
+import { Path } from './Path';
+import { usePathForm } from './PathForms';
+import { Question, useAskingHelp } from './Question';
+import { Share } from './Share';
+import { useSpots } from './spots';
+import { SprintsFold } from './Sprints';
+import { TaskPageProvider, useTask, useTaskPage, type TaskPage } from './useTask';
+import { canUpdateProgress, pastDates, troubled } from './view';
+import { Voices } from './Voices';
+import { WaitsFold, WaitsList, WaitsOn } from './Waits';
+import { Who } from './Who';
+
+/** The head's stone stands beside a name at the title's size. */
+const STONE = 1.25;
+const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
+
+export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
+  const { plan, w, page, gone } = useTask(taskId, { see: onSee, close: onClose });
+  // Deleted by someone else while it was open: there is nothing left to show.
+  useEffect(() => {
+    if (gone) onClose();
+  }, [gone, onClose]);
+  if (gone) return null;
+  if (!page)
+    return (
+      <Panel open onClose={onClose} title={plan.error ? w.failed : w.loading}>
+        {plan.error ? <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]} />}
+      </Panel>
+    );
+  return (
+    <TaskPageProvider value={page}>
+      <Clauses>
+        <Opened page={page} />
+      </Clauses>
+    </TaskPageProvider>
+  );
+}
+
+function Opened({ page }: { page: TaskPage }) {
+  const { w, task, step, go, close, owners, canEdit, readOnly } = page;
+  const more = useMore();
+  const owner = step.at === 'give' || step.at === 'answer' ? (owners.find((o) => o.id === step.owner) ?? null) : null;
+  const give = useGiveDate(step.at === 'give' ? owner : null);
+  const form = usePathForm(FORMS.find((f) => f === step.at) ?? null);
+  const link = useLinkForm(step.at === 'link' ? step.id : null);
+  const name = useNameForm(step.at === 'name');
+  const helping = useAskingHelp();
+  const back = { words: w.back, onPress: () => go({ at: 'task' }) };
+  const panel = { open: true, onClose: close, step: `${task.id} ${step.at}` };
+  const inside = { ...panel, back, sub: w.record(task.name), fills: true };
+
+  // What a step was about may have gone meanwhile: an owner taken off, a link removed.
+  if (step.at === 'give' && owner) return <Panel {...inside} title={w.give.title} foot={give.foot}>{give.body}</Panel>;
+  if (step.at === 'answer' && owner)
+    return (
+      <Panel {...inside} title={w.person(w.ask.recordOf, owner.name)}>
+        <Question owner={owner} />
+      </Panel>
+    );
+  if (form) return <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
+  if (link) return <Panel {...inside} title={link.title} foot={link.foot}>{link.body}</Panel>;
+  if (step.at === 'name') return <Panel {...inside} title={w.name.title} foot={name.foot}>{name.body}</Panel>;
+  if (step.at === 'addLink')
+    return (
+      <Panel {...inside} title={w.order.add}>
+        <AddLink />
+      </Panel>
+    );
+  if (step.at === 'who')
+    return (
+      <Panel {...inside} title={w.who.title}>
+        <Who />
+      </Panel>
+    );
+  if (step.at === 'list')
+    return (
+      <Panel {...inside} title={w.waits.fold}>
+        <WaitsList />
+      </Panel>
+    );
+  return (
+    <Panel
+      {...panel}
+      title={task.name}
+      named
+      onTitle={canEdit ? { words: w.named(w.name.press, task.name), onPress: () => go({ at: 'name' }) } : undefined}
+      sub={
+        <Words as="note" tone="mute">
+          <Sub />
+        </Words>
+      }
+      mark={<Stone state={page.stone} size={STONE} />}
+      more={more}
+      foot={readOnly || helping ? undefined : <CommentFoot key={task.id} />}
+    >
+      <Parts key={task.id} />
+    </Panel>
+  );
+}
+
+/** Where it belongs and what rests on it; on one's own, how it stands and who shares it. */
+function Sub() {
+  const { w, task, row, byId, data, owners, mine, lead, c, today } = useTaskPage();
+  const s = w.sub;
+  if (row.phase) {
+    const { done, all } = row.phase;
+    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done), all: w.number(all) })}` : ''}`;
+  }
+  if (mine && lead !== 'path') {
+    const others = owners.filter((o) => !o.me).map((o) => o.name);
+    const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
+    const trouble = task.delivered ? null : troubled(owners);
+    const names = { names: w.names(others) };
+    if (!late && !trouble) return others.length ? w.fill(s.yoursWith, names) : s.yours;
+    return (
+      <>
+        <Words weight="600" tone={late ? 'lateInk' : 'ink'}>
+          {late ?? w.question.levels[trouble!].words}
+        </Words>
+        {others.length ? w.fill(s.andYoursWith, names) : s.andYours}
+      </>
+    );
+  }
+  const phase = task.parentId ? (byId.get(task.parentId)?.name ?? null) : null;
+  const party = data?.parties.find((p) => p.id === task.owedToPartyId)?.name ?? null;
+  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' });
+}
+
+/** What the panel shows of a task: how it stands and what to do about it, then the rest, folded. */
+function Parts() {
+  const page = useTaskPage();
+  const { task, lead, mine, snapshot, readOnly } = page;
+  const path = lead === 'path';
+  // A milestone's way to its acceptance says how it stands; that it was just marked met here is said under it.
+  const done = lead === 'done' || task.recorded !== null || (path && page.notDone !== null);
+  // One's own name isn't said to oneself, unless the client's milestone has a way of its own to show.
+  const person = !task.summary && (path || !mine);
+  return (
+    <>
+      {person ? <PersonRow /> : null}
+      {path ? (
+        <Stands />
+      ) : (
+        <View style={{ marginTop: person ? 14 : 0 }}>
+          <Time />
+          <Stands />
+        </View>
+      )}
+      <Path />
+      {done ? (
+        <Block gap={18}>
+          <DonePart />
+        </Block>
+      ) : (
+        <LeadPart />
+      )}
+      {task.milestone ? null : (
+        <Block gap={26}>
+          <Share can={canUpdateProgress(snapshot, task) && !readOnly} />
+        </Block>
+      )}
+      <Said at="task" />
+      {task.late && !path && !mine ? <WaitsOn /> : null}
+      <Folds />
+    </>
+  );
+}
+
+function Folds() {
+  const { task, lead, mine } = useTaskPage();
+  // What a client's milestone, and one's own work, hold up is folded with the rest; for late work of someone else's it stands open.
+  const waits = !task.late || lead === 'path' || !!mine;
+  return (
+    <View style={{ marginTop: 26 }}>
+      {waits ? <WaitsFold /> : null}
+      <ReviewRow />
+      {lead === 'path' ? null : <Voices />}
+      <SprintsFold />
+      <DatesFold />
+      <OrderFold />
+      {lead === 'path' ? <Voices /> : null}
+      <NotesFold />
+    </View>
+  );
+}
+
+/** The milestone's private review, for the one person who holds one of it: nobody else is told that there is one. */
+function ReviewRow() {
+  const { c } = useLook();
+  const { w, task, close } = useTaskPage();
+  const router = useRouter();
+  const review = usePrivateReviews(false).data?.find((r) => r.milestoneTaskId === task.id);
+  if (!task.milestone || !review) return null;
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: c.hair }}>
+      <Target
+        to={{
+          onPress: () => {
+            close();
+            router.push(`/today/review/${review.id}` as Href);
+          },
+        }}
+        ring="inside"
+        role="link"
+        style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+      >
+        {({ hovered }) => (
+          <>
+            <Icon icon={LockSimpleIcon} size={18} color={c.ink} />
+            <Words weight="500" style={[{ flexGrow: 1, flexShrink: 1 }, hovered ? { textDecorationLine: 'underline' } : null]}>
+              {w.review.title}
+            </Words>
+            <Words as="note" tone="mute" align="end" style={{ flexShrink: 1 }}>
+              {w.review.note}
+            </Words>
+            <Icon icon={CaretRightIcon} weight="bold" size={14} color={c.mute} directional />
+          </>
+        )}
+      </Target>
+    </View>
+  );
+}
+
+/** What is done with the whole of it. */
+function useMore() {
+  const { w, m, task, snapshot, canEdit, readOnly, owners, acceptance, go, close, progress } = useTaskPage();
+  const actions = usePlanActions();
+  const router = useRouter();
+  const can = canUpdateProgress(snapshot, task) && !readOnly;
+  const now = recordedProgress(task).status;
+  const inside = snapshot.tasks.filter((t) => t.wbs.startsWith(`${task.wbs}.`)).length;
+  const { delivery = null } = acceptance?.data ?? {};
+  const q = w.more;
+  return [
+    can
+      ? (['not_started', 'in_progress', 'done'] as const).map((status) => ({
+          words: w.states[status],
+          on: now === status,
+          onPress: () => {
+            if (now !== status) progress('task', task, { status });
+          },
+        }))
+      : [],
+    [
+      ...(task.summary ? [] : [{ words: canEdit ? (owners.length ? q.assign : q.who) : w.who.title, icon: UserPlusIcon, onPress: () => go({ at: 'who' as const }) }]),
+      ...(acceptance?.data && !delivery && !readOnly ? [{ words: q.deliver, icon: PackageIcon, onPress: () => go({ at: 'deliver' as const }) }] : []),
+      ...(delivery?.actions.remove ? [{ words: w.path.remove, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
+      {
+        words: q.show,
+        icon: CalendarBlankIcon,
+        onPress: () => {
+          close();
+          router.push({ pathname: '/plan/schedule', params: { row: task.id } });
+        },
+      },
+    ],
+    canEdit
+      ? [
+          {
+            words: task.summary ? q.removePhase : task.milestone ? q.removeMilestone : q.remove,
+            ...(inside ? { note: w.count(m.plan.deleteBodyChildren, inside) } : null),
+            icon: TrashIcon,
+            onPress: () => {
+              close();
+              // The row it was opened from goes with it.
+              void actions.deleteTasks([task]).then(() => land('deleted'));
+            },
+          },
+        ]
+      : [],
+  ].filter((group) => group.length);
+}
+
+/** Its name, being changed. */
+function useNameForm(on: boolean) {
+  const { w, task, go, change } = useTaskPage();
+  const actions = usePlanActions();
+  const [draft, setDraft] = useDraft(`${task.id} name`);
+  const [began, setBegan] = useState({ name: task.name, version: task.version, on });
+  const [busy, setBusy] = useState(false);
+  const { spot, goTo } = useSpots();
+  if (began.on !== on) setBegan({ name: task.name, version: task.version, on });
+  const words = draft || began.name;
+  const [emptied, setEmptied] = useState(false);
+  const shown = emptied && !draft ? '' : words;
+  const save = async () => {
+    const name = shown.trim();
+    if (!name) return;
+    if (name === task.name) {
+      setDraft('');
+      go({ at: 'task' });
+      return;
+    }
+    setBusy(true);
+    // On top of the task as it is now, unless someone gave it another name meanwhile.
+    const kept = await change('name', () => actions.updateTask({ ...task, version: task.name === began.name ? task.version : began.version }, { name }));
+    setBusy(false);
+    if (!kept) return;
+    setDraft('');
+    go({ at: 'task' });
+  };
+  return {
+    foot: (
+      <View style={{ gap: 8 }}>
+        <Said at="name" />
+        <Go wide onPress={() => void save()} waiting={busy} notYet={shown.trim() ? null : w.name.needed} missing={() => goTo('name')}>
+          {w.name.save}
+        </Go>
+      </View>
+    ),
+    body: (
+      <View ref={spot('name')}>
+        <Field
+          label={w.name.label}
+          value={shown}
+          onChange={(next) => {
+            setEmptied(!next);
+            setDraft(next);
+          }}
+          onSubmit={() => void save()}
+          focused
+        />
+      </View>
+    ),
+  };
+}

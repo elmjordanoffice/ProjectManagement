@@ -24,14 +24,6 @@ export function useNotHeard() {
   return { managing: managing && !project?.archivedOn, query };
 }
 
-/** The asks for word on the person's own commitments, read beside them. */
-export function useMyWordRequests() {
-  const trpc = useTRPC();
-  const { project, projectRole } = useSession();
-  const owns = projectRole !== null && projectRole !== 'observer' && projectRole !== 'sponsor';
-  return useQuery(trpc.notHeard.mine.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && owns && !project.archivedOn }));
-}
-
 /** Answers and asks, each reading the lines again once kept. */
 export function useNotHeardActions() {
   const trpc = useTRPC();

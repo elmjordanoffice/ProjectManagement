@@ -107,7 +107,6 @@ export const reportingEn = {
       cost_forecast_over: 'the cost forecast comes back within the budget',
       owed_work_at_risk: '{names} update their answer, or the work is done',
     },
-    seeWhy: 'See why',
     addNote: 'Add a note for {sponsor}',
   },
   /** The finish forecast (section 6). `{likely}` and `{earliest}` are dates with what they rest on, from finishWords: "8 December 2027 at the pace so far". */

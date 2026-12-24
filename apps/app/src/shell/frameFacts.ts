@@ -98,4 +98,4 @@ export function countedOf(allShown: boolean, held: readonly { id: string }[], pr
 const STONES = { on_track: 'done', finished: 'done', at_risk: 'risk', off_track: 'late' } as const satisfies Record<ProjectStatus | 'finished', StoneState>;
 
 /** The stone beside a project's state in words. */
-export const stateStone = (state: keyof typeof STONES): StoneState => STONES[state];
+export const stateStone = (state: keyof typeof STONES): (typeof STONES)[keyof typeof STONES] => STONES[state];

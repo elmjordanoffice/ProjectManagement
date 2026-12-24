@@ -26,11 +26,11 @@ export type PeoplePrompt = AppRouterOutputs['people']['prompts']['prompts'][numb
 export const WORKING_POLL_MS = 2000;
 
 /** Every commitment, for everyone who sees the Project plan. */
-export function useCommitments() {
+export function useCommitments(enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();
   const sees = useSeesPlan();
-  return useQuery(trpc.commitments.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees }));
+  return useQuery(trpc.commitments.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees && enabled }));
 }
 
 /** For a client or vendor representative: the commitments between their side and ours. */

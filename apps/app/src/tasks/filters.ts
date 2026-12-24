@@ -1,6 +1,6 @@
 /**
- * The one filter bar of All tasks, the Board and the Commitments list (UX-45): who, which party,
- * which phase, what status, when it is due, and four switches (late, critical, waiting, late or at risk)
+ * The one filter of the tasks as a list and on the board, and of the Commitments list (UX-45): who, which party,
+ * which phase, what status, when it is due, what can start, and four switches (late, critical, waiting, late or at risk)
  * that combine, so "Tariq's late work in Build" is three choices rather than a search. What is
  * chosen lives in the page's address, so a filtered list can be reloaded, shared or reached with
  * Back, and is kept apart from the router here so it can be tested on its own.
@@ -11,6 +11,7 @@ import type { Commitment } from '../commitments/data';
 import { workPlace, type WorkPlace } from '../overview/answers';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { dayNumber } from '../plan/scale';
+import { canStart, shouldHaveStarted } from './board';
 
 export const SWITCHES = ['late', 'critical', 'waiting', 'risk'] as const;
 export type Switch = (typeof SWITCHES)[number];
@@ -24,6 +25,10 @@ export type Status = (typeof STATUSES)[number];
 export const GROUPINGS = ['person', 'phase'] as const;
 /** How the Board is split into rows besides its status columns. */
 export type Grouping = (typeof GROUPINGS)[number];
+
+export const STARTS = ['should', 'can'] as const;
+/** Work nothing keeps from starting: it should have started, or it can. */
+export type Start = (typeof STARTS)[number];
 
 /** In the Person choice: work with nobody assigned to it. */
 export const NOBODY = 'none';
@@ -45,12 +50,14 @@ export interface Filters {
   work: WorkPartKind[];
   /** The Board's rows; no other page has them. */
   group: Grouping | null;
+  /** What nothing keeps from starting: one of the words over Tasks. */
+  start?: Start | null;
 }
 
-export const NO_FILTERS: Filters = { people: [], party: null, phase: null, status: null, due: null, switches: [], work: [], group: null };
+export const NO_FILTERS: Filters = { people: [], party: null, phase: null, status: null, due: null, switches: [], work: [], group: null, start: null };
 
 /** The address's parameters for a filter. `?filter=risk` opens what is late or at risk, the one set the badges count. */
-export const FILTER_KEYS = ['people', 'party', 'phase', 'status', 'due', 'filter', 'work', 'group'] as const;
+export const FILTER_KEYS = ['people', 'party', 'phase', 'status', 'due', 'filter', 'work', 'group', 'start'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 type Params = Partial<Record<string, string | string[] | undefined>>;
 
@@ -70,6 +77,7 @@ export function filtersFrom(params: Params): Filters | null {
     switches: SWITCHES.filter((s) => list(params.filter).includes(s)),
     work: WORK_PARTS.filter((k) => list(params.work).includes(k)),
     group: pick(GROUPINGS, one(params.group)),
+    start: pick(STARTS, one(params.start)),
   };
 }
 
@@ -84,12 +92,13 @@ export function paramsOf(f: Filters): Record<FilterKey, string | undefined> {
     filter: f.switches.length > 0 ? SWITCHES.filter((s) => f.switches.includes(s)).join(',') : undefined,
     work: f.work.length > 0 ? WORK_PARTS.filter((k) => f.work.includes(k)).join(',') : undefined,
     group: f.group ?? undefined,
+    start: f.start ?? undefined,
   };
 }
 
 /** How many choices narrow the list; the Board's rows narrow nothing. */
 export function activeCount(f: Filters): number {
-  return f.people.length + Number(!!f.party) + Number(!!f.phase) + Number(!!f.status) + Number(!!f.due) + f.switches.length + Number(f.work.length > 0);
+  return f.people.length + Number(!!f.party) + Number(!!f.phase) + Number(!!f.status) + Number(!!f.due) + f.switches.length + Number(f.work.length > 0) + Number(!!f.start);
 }
 
 export function sameFilters(a: Filters, b: Filters): boolean {
@@ -115,6 +124,7 @@ export function filtersParse(text: string | null): Filters | null {
       switches: SWITCHES.filter((s) => strings(value.switches).includes(s)),
       work: WORK_PARTS.filter((k) => strings(value.work).includes(k)),
       group: pick(GROUPINGS, text1(value.group) ?? undefined),
+      start: pick(STARTS, text1(value.start) ?? undefined),
     };
   } catch {
     return null;
@@ -139,6 +149,8 @@ export interface Filterable {
   risk: boolean;
   /** Where the work bar counts it; a task that is not a commitment is on no part of the bar. */
   work: WorkPlace | null;
+  /** Nothing keeps it from starting, and whether its day to start has gone by. */
+  start?: Start | null;
 }
 
 /**
@@ -165,6 +177,7 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
   if (f.status && item.status !== f.status) return false;
   if (f.due && !inWindow(f.due, item.due, item.status === 'done' || !!item.delivered, today, weekStart)) return false;
   if (f.work.length > 0 && !(item.work && item.work !== 'later' && f.work.includes(item.work))) return false;
+  if (f.start && item.start !== f.start) return false;
   return f.switches.every((s) => item[s]);
 }
 
@@ -174,8 +187,9 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
  * commitment's place on the work bar is read as the bar reads it (workPlace), from the commitments'
  * today and, for the sponsor, the dated reasons only.
  */
-export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
+export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & Partial<Pick<PlanSnapshot, 'today'>>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
+  const { today } = snapshot;
   const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
   const phaseOf = (id: string): string | null => {
     let top: string | null = null;
@@ -198,6 +212,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         waiting: x.waiting,
         risk: atRisk.has(x.id),
         work: null,
+        start: !today ? null : shouldHaveStarted(x, today) ? 'should' : canStart(x, today) ? 'can' : null,
       };
     },
     commitment(c: Commitment): Filterable {

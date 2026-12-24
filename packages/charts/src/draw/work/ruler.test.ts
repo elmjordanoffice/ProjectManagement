@@ -85,6 +85,25 @@ describe('the day ruler', () => {
   });
 });
 
+describe('a ruler with a first day of its own', () => {
+  const first = d('2027-04-05');
+
+  it('gives no day before it, by a press or by a pull, and still shows the days before it', () => {
+    expect(withinRuler(d('2027-03-20'), { ...data, first })).toBe(first);
+    expect(withinRuler(d('2027-04-12'), { ...data, first })).toBe(d('2027-04-12'));
+    const { laid } = lay(350, { first, value: d('2027-04-06') });
+    expect(laid.places.some((p) => p.key === `day:${d('2027-04-04')}`)).toBe(true);
+    expect(dayOnRuler(20, { width: 350, scale: 1 }, { ...data, first, value: d('2027-04-06') })).toBe(first);
+  });
+
+  it('begins there where it is before today, so that a day already given stands among its own', () => {
+    const { laid } = lay(350, { first: d('2027-02-01'), value: d('2027-02-20') });
+    expect(laid.numbers).toContain(d('2027-02-14'));
+    expect(lay(350, { first: d('2027-02-01'), value: d('2027-02-03') }).laid.numbers.every((day) => day >= d('2027-02-01'))).toBe(true);
+    expect(lay(350, { value: d('2027-03-12') }).laid.numbers.every((day) => day > data.today)).toBe(true);
+  });
+});
+
 describe('the rating square', () => {
   const needs = ({ likelihood, impact }: RatingPlace) => Math.max(likelihood, impact) >= 4 && Math.min(likelihood, impact) >= 3;
 

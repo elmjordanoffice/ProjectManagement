@@ -12,7 +12,7 @@ import { Text } from './Text';
 
 interface ToastItem {
   id: number;
-  tone: 'success' | 'error';
+  tone: 'success' | 'error' | 'asked';
   message: string;
   action?: { label: string; run: () => void };
 }
@@ -129,7 +129,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
         boxShadow: shadow(2, t.appearance),
       }}
     >
-      <Icon icon={item.tone === 'success' ? CheckIcon : WarningIcon} size={18} color={t.c.onButton} />
+      {item.tone === 'asked' ? null : <Icon icon={item.tone === 'success' ? CheckIcon : WarningIcon} size={18} color={t.c.onButton} />}
       <Text variant="body" tone="onButton" style={{ flexShrink: 1 }}>
         {item.message}
       </Text>
@@ -158,6 +158,8 @@ export function useToast() {
     () => ({
       success: (message: string, action?: ToastItem['action']) => show({ tone: 'success', message, action }),
       error: (message: string, action?: ToastItem['action']) => show({ tone: 'error', message, action }),
+      /** Neither: something to answer, such as whether to undo a change made on another page. */
+      asked: (message: string, action?: ToastItem['action']) => show({ tone: 'asked', message, action }),
     }),
     [show],
   );

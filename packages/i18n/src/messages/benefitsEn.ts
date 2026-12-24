@@ -257,14 +257,12 @@ export const benefitsEn = {
     file: 'From the file: {file}',
   },
   due: {
-    todayTitle: 'Benefit values due',
     line: '{benefit}: the value for {period} is due.',
     caption: 'Record a value · Due since {date}',
     archived: plural({
       one: 'This project was archived on {date}. 1 benefit value is due.',
       other: 'This project was archived on {date}. {count} benefit values are due.',
     }),
-    record: 'Record a value',
   },
   import: {
     title: 'Import values',

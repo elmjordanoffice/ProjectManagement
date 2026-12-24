@@ -11,6 +11,7 @@ import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { Done } from './Buttons';
+import { useTabBarTop, useUnderBar, useWholeBars } from '../frame/room';
 import type { DeckProps, StripProps } from './contract';
 import type { KeyPress } from './Floating';
 import { land, putOn, usePlace } from './landing';
@@ -18,6 +19,7 @@ import { Basis, LargeThing, spoken, Together } from './LargeThing';
 import { together } from './lead';
 import { useLeaving } from './leaving';
 import { useTell } from './tell';
+import { useWholeCard } from './Whole';
 
 /** How something settled leaves, in 250 ms; where less motion is asked for it only fades. */
 function useGoing() {
@@ -33,7 +35,7 @@ export function Strip({ matters }: StripProps) {
   if (!matters.length) return null;
   const gap = marks.stone.gap * scale;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 44 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12, minHeight: 44 }}>
       <Words as={layout === 'phone' ? 'note' : 'body'} weight="500">
         {partsWords(locale).needs(matters.length)}
       </Words>
@@ -51,12 +53,14 @@ export function Strip({ matters }: StripProps) {
 /** The screen less this is a card, so the next one shows at the reading side. */
 const BESIDE = 52;
 const GAP = 12;
-/** What a phone keeps of its height for its two bars and the line over the deck, with 12 clear of the tab bar. */
-const BARS = 198;
+/** Over the line above the deck, under that line, and between a card and the tab bar. */
+const [OVER, UNDER, CLEAR] = [8, 4, 8];
 /** The line over the deck, where the count and the stones share it. */
 const HEAD = 44;
 /** Arabic stands one step smaller over a card, so its two lines hold. */
 const ARABIC = 32 / 36;
+/** A finger that comes in from the screen's own edge is on its way back, and doesn't move the deck. */
+const EDGE = 24;
 /** No scrolling for this long, and the deck has come to rest. */
 const RESTS = 140;
 
@@ -71,6 +75,7 @@ export function Deck({ cards, settled = [] }: DeckProps) {
   const { columns, dir, locale, rtl, still, window } = useLook();
   const w = partsWords(locale);
   const tell = useTell();
+  useWholeBars(true);
   const held = useLeaving(cards);
   const [asked, setAsked] = useState(0);
   const [head, setHead] = useState(HEAD);
@@ -78,6 +83,8 @@ export function Deck({ cards, settled = [] }: DeckProps) {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const deck = useRef<ComponentRef<typeof View>>(null);
   const step = window.width - BESIDE + GAP;
+  // A card stands between the line over it and the tab bar, so that what can be done about it is seen whole.
+  const room = window.height - useUnderBar() - OVER - head - UNDER - CLEAR - useTabBarTop();
   /** Where a press is taking it, so the cards it passes aren't named on the way. */
   const aim = useRef<number | null>(null);
   const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -193,28 +200,35 @@ export function Deck({ cards, settled = [] }: DeckProps) {
       ) : null}
       {held.length ? (
         <Together.Provider value={lead}>
-          <ScrollView
-            ref={scroller}
-            horizontal
-            role="group"
-            aria-label={w.deck.label}
-            showsHorizontalScrollIndicator={false}
-            onScroll={onScroll}
-            onScrollBeginDrag={() => {
-              aim.current = null;
-            }}
-            scrollEventThrottle={16}
-            snapToInterval={step}
-            snapToAlignment="start"
-            decelerationRate="fast"
-            disableIntervalMomentum
-            style={[{ marginStart: -columns.start, marginEnd: -columns.end, direction: dir }, web({ scrollSnapType: still ? 'none' : 'x mandatory', scrollPaddingInline: `${columns.start}px`, scrollbarWidth: 'none' })]}
-            contentContainerStyle={{ gap: GAP, paddingStart: columns.start, paddingEnd: BESIDE - columns.start, paddingTop: 4, paddingBottom: 26 }}
-          >
-            {held.map(({ item, leaving }) => (
-              <Leaf key={item.id} card={item} under={head - HEAD} leaving={leaving} first={item.id === held[0]!.item.id} on={!leaving && item.id === cards[at]?.id} />
-            ))}
-          </ScrollView>
+          <View>
+            <ScrollView
+              ref={scroller}
+              horizontal
+              role="group"
+              aria-label={w.deck.label}
+              showsHorizontalScrollIndicator={false}
+              onScroll={onScroll}
+              onScrollBeginDrag={() => {
+                aim.current = null;
+              }}
+              scrollEventThrottle={16}
+              snapToInterval={step}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              disableIntervalMomentum
+              style={[{ marginStart: -columns.start, marginEnd: -columns.end, direction: dir }, web({ scrollSnapType: still ? 'none' : 'x mandatory', scrollPaddingInline: `${columns.start}px`, scrollbarWidth: 'none' })]}
+              contentContainerStyle={{ gap: GAP, paddingStart: columns.start, paddingEnd: BESIDE - columns.start, paddingTop: UNDER, paddingBottom: 26 }}
+            >
+              {held.map(({ item, leaving }) => (
+                <Leaf key={item.id} card={item} room={room} leaving={leaving} first={item.id === held[0]!.item.id} on={!leaving && item.id === cards[at]?.id} />
+              ))}
+            </ScrollView>
+            {isWeb
+              ? (['start', 'end'] as const).map((side) => (
+                  <View key={side} aria-hidden style={[{ position: 'absolute', top: 0, bottom: 0, width: EDGE, [side]: -columns[side] }, web({ touchAction: 'pan-y' })]} />
+                ))
+              : null}
+          </View>
         </Together.Provider>
       ) : null}
       {settled.map(({ id, ...one }) => (
@@ -242,7 +256,7 @@ function Dot({ state, on, label, onPress }: { state: DeckProps['cards'][number][
 }
 
 /** One matter: its large words over its card, the proof on it and the action at the thumb. */
-function Leaf({ card, under, first, on, leaving }: { card: DeckProps['cards'][number]; /** How much further down it starts than under one line of stones. */ under: number; first: boolean; on: boolean; leaving: boolean }) {
+function Leaf({ card, room, first, on, leaving }: { card: DeckProps['cards'][number]; room: number; first: boolean; on: boolean; leaving: boolean }) {
   const { lift, letters, locale, still, window } = useLook();
   const width = window.width - BESIDE;
   const { says, proof, foot } = card;
@@ -255,8 +269,9 @@ function Leaf({ card, under, first, on, leaving }: { card: DeckProps['cards'][nu
   const line = letters('lead').lineHeight * (locale === 'ar' ? ARABIC : 1);
   const { basis, ...large } = says;
   const going = useGoing();
+  const { height, body } = useWholeCard(room, { proof, foot });
   return (
-    <Animated.View style={[{ width, minHeight: window.height - BARS - under, opacity: leaving ? 0 : 1, marginEnd: leaving ? -(width + GAP) : 0 }, going, web({ scrollSnapAlign: leaving ? undefined : 'start', scrollSnapStop: 'always' })]}>
+    <Animated.View style={[{ width, opacity: leaving ? 0 : 1, marginEnd: leaving ? -(width + GAP) : 0 }, height, going, web({ scrollSnapAlign: leaving ? undefined : 'start', scrollSnapStop: 'always' })]}>
       <View
         ref={place}
         role="group"
@@ -276,8 +291,7 @@ function Leaf({ card, under, first, on, leaving }: { card: DeckProps['cards'][nu
               <Basis of={basis} />
             </View>
           ) : null}
-          {proof}
-          {foot ? <View style={{ marginTop: 'auto', paddingTop: 14, gap: 2 }}>{foot}</View> : null}
+          {body}
         </Ground>
       </View>
     </Animated.View>

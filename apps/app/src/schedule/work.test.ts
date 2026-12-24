@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import { scheduleWords } from '@almodeer/i18n';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, onlyToStart, owes, rowsOf, sayingsOf, standingOf, type ScheduleRow } from './work';
+
+const today = '2027-03-10';
+/** The days that are left of a piece of work, as the server says them. */
+const rest = (start?: string, finish?: string) => {
+  const days = {} as Pick<PlanTask, 'left'>;
+  days.left = start && finish ? { start, finish } : null;
+  return days;
+};
+const task = (more: Partial<PlanTask>): PlanTask =>
+  ({
+    id: 'a',
+    parentId: null,
+    row: 1,
+    name: 'Write the design',
+    summary: false,
+    milestone: false,
+    status: 'not_started',
+    percentComplete: 0,
+    progress: 'not_started',
+    start: '2027-03-20',
+    finish: '2027-03-30',
+    expected: '2027-03-30',
+    ...rest('2027-03-20', '2027-03-30'),
+    canStartOn: null,
+    doneOn: null,
+    actualStartOn: null,
+    actualFinishOn: null,
+    due: '2027-03-30',
+    dueSource: 'plan',
+    deadlines: [],
+    late: false,
+    waiting: false,
+    behind: false,
+    critical: false,
+    waitingOn: [],
+    assignees: [],
+    baseline: null,
+    ...more,
+  }) as PlanTask;
+const plan = (tasks: PlanTask[], more: Partial<PlanSnapshot> = {}) => ({ tasks, people: [{ id: 'p', name: 'Yousef Karim' }], parties: [], today, myPersonId: 'p', links: [], issues: [], ...more }) as unknown as PlanSnapshot;
+const only = (more: Partial<PlanTask>): ScheduleRow => ({ ...rowsOf(plan([task(more)])).get('a')!, folded: false });
+const says = (more: Partial<PlanTask>, reading: 'plan' | 'today' = 'plan', locale: 'en' | 'ar' = 'en') =>
+  sayingsOf(only(more), reading, today, scheduleWords(locale, today), { names: true }).map((s) => s.parts.map((p) => p.words).join(''));
+
+describe('from today', () => {
+  it('starts what waits on the day it can, and what is under way today', () => {
+    const passed = { start: '2027-03-01', finish: '2027-03-08', expected: '2027-03-20' };
+    expect(daysFromToday(task({ ...passed, ...rest(today, '2027-03-20') }), today)).toEqual([today, '2027-03-20']);
+    expect(daysFromToday(task({ ...passed, ...rest(), canStartOn: '2027-03-14' }), today)).toEqual(['2027-03-14', '2027-03-20']);
+    expect(daysFromToday(task({ ...passed, percentComplete: 50 }), today)).toEqual([today, '2027-03-20']);
+  });
+  it('leaves alone what stays where the plan has it, what is done, and what has no day', () => {
+    expect(daysFromToday(task({}), today)).toBeNull();
+    expect(daysFromToday(task({ status: 'done', expected: null }), today)).toBeNull();
+    expect(daysFromToday(task({ expected: null }), today)).toBeNull();
+  });
+  it('closes a phase over what happened and what is still to come', () => {
+    const rows = rowsOf(
+      plan([
+        task({ id: 'top', summary: true, start: '2027-02-01', finish: '2027-03-08' }),
+        task({ id: 'x', parentId: 'top', status: 'done', actualStartOn: '2027-02-03', doneOn: '2027-02-10', expected: null }),
+        task({ id: 'y', parentId: 'top', start: '2027-03-01', finish: '2027-03-08', expected: '2027-03-17', ...rest(today, '2027-03-17') }),
+      ]),
+    );
+    const { phase, work } = rows.get('top')!;
+    expect(phase).toEqual({ done: 1, all: 2 });
+    expect(work.now).toEqual([rows.get('x')!.work.began, rows.get('y')!.work.now![1]]);
+  });
+});
+
+describe('what a row owes', () => {
+  it('is the contract’s day, both while it holds two, or its baseline’s where the plan passes it', () => {
+    expect(owes(task({ deadlines: [{ date: '2027-06-15', source: null }, { date: '2027-06-22', source: null }] }))).toEqual(['2027-06-15', '2027-06-22']);
+    expect(owes(task({ due: '2027-03-25', dueSource: 'baseline' }))).toEqual(['2027-03-25']);
+    expect(owes(task({}))).toEqual([]);
+  });
+});
+
+describe('what a row says', () => {
+  it('says of a phase only how it runs, when it runs in sprints', () => {
+    const phase = only({ summary: true });
+    const words = scheduleWords('en', today);
+    expect(sayingsOf(phase, 'plan', today, words, { names: true })).toEqual([]);
+    expect(sayingsOf(phase, 'plan', today, words, { names: true, detail: 'A block of 10 sprints' }).map(({ parts, state }) => [parts.map((p) => p.words).join(''), state])).toEqual([['A block of 10 sprints', true]]);
+    // Before it holds anything it is drawn as a task, and still says it wherever its marks stand.
+    expect(sayingsOf(only({ inSprints: true, start: '2027-08-01', finish: '2027-08-05' }), 'plan', today, words, { names: true, detail: 'A block of 2 sprints' }).map(({ parts, state }) => [parts.map((p) => p.words).join(''), state])).toEqual([['A block of 2 sprints', true]]);
+  });
+  const late = { late: true, start: '2027-02-01', finish: '2027-02-14', due: '2027-02-14', status: 'in_progress', percentComplete: 60, assignees: [{ personId: 'p', allocation: 100 }] } as Partial<PlanTask>;
+  it('says how late first, and lets the owner’s name go before that', () => {
+    expect(says(late)).toEqual(['24 days late · 60%\u00A0done · Yousef Karim'.replace('60%', '\u206860%\u2069'), '24 days late · \u206860%\u2069\u00A0done · Yousef', '24 days late · Yousef', '24 days late · \u206860%\u2069\u00A0done', '24 days late']);
+  });
+  it('says what late work waits for', () => {
+    const rows = rowsOf(plan([task({ ...late, percentComplete: 0, status: 'not_started', waiting: true, waitingOn: ['b'], assignees: [] }), task({ id: 'b', name: 'Client review' })]));
+    const lines = sayingsOf({ ...rows.get('a')!, folded: false }, 'plan', today, scheduleWords('en', today), { names: true });
+    expect(lines[0]!.parts.map((p) => p.words).join('')).toBe('24 days late, waits for Client review');
+  });
+  it('says what work waits for once the day it was planned to start has come, and not that it should have started', () => {
+    const waits = (start: string) => {
+      const rows = rowsOf(plan([task({ start, waiting: true, waitingOn: ['b'], assignees: [] }), task({ id: 'b', name: 'Client review' })]));
+      return sayingsOf({ ...rows.get('a')!, folded: false }, 'plan', today, scheduleWords('en', today), { names: true }).map(({ parts }) => parts.map((p) => p.words).join(''));
+    };
+    expect(waits('2027-03-01')[0]).toBe('Waits for Client review');
+    // Once it has started, what before it is unfinished holds it up no longer.
+    const begun = rowsOf(plan([task({ start: '2027-03-01', status: 'in_progress', percentComplete: 30, waiting: false, waitingOn: ['b'], behind: true }), task({ id: 'b', name: 'Client review' })])).get('a')!;
+    expect(standingOf(begun, today, scheduleWords('en', today))).toMatchObject({ words: 'Behind plan', why: '' });
+    expect(waits('2027-04-01')).toEqual([]);
+  });
+  it('says when it should have started, and what is still due', () => {
+    expect(says({ start: '2027-03-01', behind: true, deadlines: [{ date: '2027-04-18', source: null }] })[0]).toBe('Should have started 1 Mar, due 18 Apr');
+  });
+  it('says where a contract’s date lands from today, and how far past', () => {
+    const m = { milestone: true, start: '2027-04-25', finish: '2027-04-25', expected: '2027-05-30', deadlines: [{ date: '2027-04-30', source: null }] } as Partial<PlanTask>;
+    expect(says(m, 'today')[0]).toBe('30 May, 30 days late');
+    expect(says(m)[0]).toBe('25 Apr, due 30 Apr');
+    expect(says(m, 'today', 'ar')[0]).toMatch(/^30 مايو، متأخر /);
+  });
+  it('says a milestone that was delivered and waits, in ink and with neither how late nor a day still expected', () => {
+    const m = { milestone: true, start: '2027-04-04', finish: '2027-04-04', expected: null, late: false, due: '2027-03-07', deadlines: [{ date: '2027-03-07', source: null }], delivered: { on: today, daysAfter: 3, to: 'client' }, assignees: [{ personId: 'p', allocation: 100 }] } as Partial<PlanTask>;
+    const plain = (reading: 'plan' | 'today') => says(m, reading).map((text) => text.replaceAll('\u00A0', ' '));
+    for (const reading of ['plan', 'today'] as const) {
+      const whole = 'Delivered on 10 Mar, 3 days after its date, waiting for the client';
+      expect(plain(reading)).toEqual([`${whole} · Yousef Karim`, whole, 'Delivered on 10 Mar, waiting for the client', 'Delivered on 10 Mar']);
+      expect(sayingsOf(only(m), reading, today, scheduleWords('en', today), { names: true }).flatMap((s) => s.parts).some((p) => p.tone === 'lateInk')).toBe(false);
+    }
+    expect(only(m).work).toMatchObject({ now: null, own: null, ended: null, done: false, late: false });
+    expect(only(m).work.delivered).toBe(only(m).work.dues[0]! + 3);
+    expect(daysOf(only(m), 'plan')).toEqual([today, today]);
+  });
+  it('says nothing of a phase or of finished work but who had it', () => {
+    expect(says({ summary: true })).toEqual([]);
+    expect(says({ status: 'done', percentComplete: 100, assignees: [{ personId: 'p', allocation: 100 }] })[0]).toBe('Yousef Karim');
+  });
+});
+
+it('counts what each filter leaves, and names each row the plan can’t keep', () => {
+  const p = plan([task({ late: true, assignees: [{ personId: 'p', allocation: 100 }] }), task({ id: 'b', behind: true, start: '2027-03-01', deadlines: [{ date: '2027-04-18', source: null }] }), task({ id: 'c', status: 'done' })], {
+    issues: [{ code: 'link_conflict', taskId: 'b', linkId: 'l' }],
+  } as Partial<PlanSnapshot>);
+  const conflicts = conflictsOf(p);
+  expect(conflicts.get('b')).toEqual({ why: 'link', linkId: null });
+  expect(countsOf(p, new Set(conflicts.keys()))).toEqual({ all: 3, mine: 1, late: 1, behind: 1, critical: 0, dates: 1, conflicts: 1 });
+  expect(onlyToStart(p)).toBe(true);
+});
+
+describe('a phone’s list by date', () => {
+  const b = task({ id: 'b', name: 'Client review', start: '2027-04-04', finish: '2027-04-10', expected: '2027-04-10', ...rest('2027-04-04', '2027-04-10') });
+  const tasks = [
+    task({ id: 'top', summary: true }),
+    task({ id: 'late', late: true, due: '2027-02-14', start: '2027-02-01', finish: '2027-02-14', status: 'in_progress', percentComplete: 60, expected: '2027-03-17' }),
+    task({ id: 'start', start: '2027-03-01', behind: true }),
+    task({ id: 'waits', start: '2027-02-22', waiting: true, waitingOn: ['b'], ...rest(), canStartOn: '2027-04-11', expected: '2027-05-01' }),
+    b,
+    task({ id: 'done', status: 'done', percentComplete: 100, doneOn: '2027-02-04' }),
+  ];
+  const all = plan(tasks);
+  const rows = tasks.map((x) => ({ ...rowsOf(all).get(x.id)!, folded: false }));
+  const told = (reading: 'plan' | 'today') => byDate(rows, reading, today).map((s) => `${s.id}: ${s.rows.map(({ row, on, what }) => `${row.task.id} ${what} ${on}`).join(', ')}`);
+  it('begins with what is late, then what should have started, then what waits though its day has come', () => {
+    expect(told('plan').slice(0, 4)).toEqual(['late: late due 2027-02-14', 'toStart: start planned 2027-03-01', 'waiting: waits planned 2027-02-22', '2027-04: b starts 2027-04-04']);
+  });
+  it('says what has started as under way, whichever dates are shown, and not under the month it began in', () => {
+    const begun = task({ id: 'begun', start: '2027-02-22', finish: '2027-03-21', status: 'in_progress', percentComplete: 30 });
+    const row = { ...rowsOf(plan([begun])).get('begun')!, folded: false };
+    for (const reading of ['plan', 'today'] as const) expect(byDate([row], reading, today).map((s) => s.id)).toEqual(['progress']);
+  });
+  it('keeps a milestone that was delivered under what waits, on the day it was delivered, whichever dates are shown', () => {
+    const m2 = task({ id: 'm2', milestone: true, start: '2027-04-04', finish: '2027-04-04', expected: null, delivered: { on: today, daysAfter: 0, to: 'client' } });
+    const row = { ...rowsOf(plan([m2])).get('m2')!, folded: false };
+    for (const reading of ['plan', 'today'] as const) expect(byDate([row], reading, today)).toEqual([{ id: 'waiting', month: null, rows: [{ row, on: today, what: 'delivered' }] }]);
+  });
+  it('begins from today with what is under way, and gives the rest under the month it starts in', () => {
+    const [first, ...rest] = told('today');
+    expect(first).toBe('progress: late ends 2027-03-17');
+    expect(rest).toContain('2027-04: b starts 2027-04-04, waits starts 2027-04-11');
+  });
+  it('ends with what is done, and leaves the phases out', () => {
+    for (const reading of ['plan', 'today'] as const) {
+      expect(told(reading).at(-1)).toMatch(/^done: done ends/);
+      expect(told(reading).join()).not.toContain('top');
+    }
+  });
+});
+
+describe('how a row stands', () => {
+  const w = scheduleWords('en', today);
+  const stands = (more: Partial<PlanTask>, waits: string[] = []) => {
+    const { stone, words, why } = standingOf({ task: task(more), waits }, today, w);
+    return [stone, words, why];
+  };
+  it('is late before all else, with what it waits for', () => {
+    expect(stands({ late: true, due: '2027-02-28', waiting: true }, ['Client review'])).toEqual(['late', '10 days late', 'waits for Client review']);
+  });
+  it('waits, and names what for once its planned day has come', () => {
+    expect(stands({ waiting: true, start: '2027-03-01' }, ['Client review'])).toEqual(['open', 'Waits for Client review', '']);
+    expect(stands({ waiting: true, start: '2027-04-01' }, ['Client review'])).toEqual(['open', 'Waiting', '']);
+  });
+  it('should have started where nothing holds it up', () => {
+    expect(stands({ start: '2027-03-01', behind: true })[1]).toBe('Should have started 1 Mar');
+  });
+  it('was delivered and waits, open and in ink, and is late again once it is sent back', () => {
+    const m = { milestone: true, late: false, due: '2027-03-07', delivered: { on: today, daysAfter: 3, to: 'client' } } as Partial<PlanTask>;
+    expect(stands(m, ['Client review']).map((x) => x!.replaceAll('\u00A0', ' '))).toEqual(['open', 'Delivered on 10 Mar', 'waiting for the client']);
+    expect(stands({ ...m, delivered: null, late: true })[0]).toBe('late');
+  });
+  it('is done once it is done', () => {
+    expect(stands({ status: 'done', late: true })[0]).toBe('done');
+  });
+});

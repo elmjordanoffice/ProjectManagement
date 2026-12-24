@@ -3,31 +3,26 @@
  * since the person last cleared their list, newest first, each line saying what changed, who changed
  * it where the record names them, and when, and opening its item. A calm block: no count, no badge
  * and no colour. A line clears once opened, and the rest with "Mark all as seen"; a visit alone
- * clears nothing. It sits on Today beside "Coming up", so the two read as one list, and is block 6 of
- * the sponsor's home, where it is mounted as `<SinceList projectId={id} space="sponsor_home" />`.
- * The managers' preview of the sponsor's home passes `previewOf`, the sponsor's name: the list is the
- * manager's own, and says so.
+ * clears nothing. It opens from Plan's and Run's home; Today has its own (`today/Panels`).
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SinceSpace } from '@almodeer/domain';
-import { earlierNotListedText, sincePreviewText } from '@almodeer/i18n';
+import { earlierNotListedText } from '@almodeer/i18n';
 import { corner, radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, GroupRow, Skeleton, Text, isWeb } from '../ui';
+import { Button, Card, GroupRow, Skeleton, Text } from '../ui';
 import { lineWords, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceOpen, type SinceTargetView } from './lines';
 
 export interface SinceListProps {
   projectId: string;
   /** Today's list, the sponsor's home's, or what moved on Plan's or Run's home; each keeps its own last look. */
   space?: SinceSpace;
-  /** In the managers' preview of the sponsor's home: the sponsor's name, to say the list is the reader's own. */
-  previewOf?: string;
   /** Where a line opens on a screen that opens some items in place; null leaves it to the usual place. */
   open?: (target: SinceTargetView) => SinceOpen | null;
   /** Off where a sheet already titles the list. */
@@ -36,19 +31,17 @@ export interface SinceListProps {
   onGo?: (to: SinceOpen) => void;
 }
 
-/** Goes where a line opens: a task's sheet, a page, or a part of the screen brought into view. */
+/** Goes where a line opens: a task's sheet, or a page. */
 export function useSinceGo(): (to: SinceOpen) => void {
-  const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
   return (to) => {
     if ('task' in to) sheet.open(to.task);
-    else if ('href' in to) router.push(to.href as Href);
-    else if (isWeb) document.getElementById(to.seek)?.scrollIntoView({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
+    else router.push(to.href as Href);
   };
 }
 
-export function SinceList({ projectId, space: which = 'today', previewOf, open, heading = true, onGo }: SinceListProps) {
+export function SinceList({ projectId, space: which = 'today', open, heading = true, onGo }: SinceListProps) {
   const t = useTheme();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -104,11 +97,6 @@ export function SinceList({ projectId, space: which = 'today', previewOf, open, 
           />
         ) : null}
       </View>
-      {previewOf ? (
-        <Text variant="footnote" tone="muted">
-          {sincePreviewText(t.locale, previewOf)}
-        </Text>
-      ) : null}
       <Card padding={space[2]}>
         {list.isPending ? (
           <View style={{ gap: space[3], padding: space[3] }} aria-busy>

@@ -1,0 +1,123 @@
+import { View } from 'react-native';
+import { corners } from '@almodeer/tokens';
+import { Icon } from '../../ui/Icon';
+import { CaretDownIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
+import { domProps } from '../../ui/web';
+import { edge } from '../edge';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import { pressedIn } from './Buttons';
+import type { DropProps, EitherProps, FootBarProps, ToolProps } from './contract';
+
+/** A tool of one shape, 40 to a pointer and 44 to a finger, whatever the window's width. Pointed at or reached by a key, it says its name and its keys. */
+export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens }: ToolProps) {
+  const { c, touch } = useLook();
+  const size = touch ? 44 : 40;
+  return (
+    <Target
+      to={{ onPress: off ? () => undefined : onPress }}
+      off={off}
+      aria-label={label}
+      aria-expanded={opens?.open}
+      {...domProps({ title: off ? label : undefined, 'aria-haspopup': opens ? 'menu' : undefined, 'aria-keyshortcuts': keys })}
+      {...(on === undefined ? null : pressedIn(on))}
+      style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.fill : hovered && !off ? c.hover : undefined })}
+    >
+      {({ hovered, focused }) => (
+        <>
+          <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
+          <Tooltip label={label} shortcut={keys} show={(hovered || focused) && !off && !opens?.open} />
+        </>
+      )}
+    </Target>
+  );
+}
+
+/** Words that open a menu under themselves. */
+export function Drop({ children, icon, label, opens, onPress }: DropProps) {
+  const { c, touch } = useLook();
+  return (
+    <Target
+      to={{ onPress }}
+      aria-label={label ? `${label}: ${children}` : undefined}
+      aria-expanded={opens.open}
+      {...domProps({ 'aria-haspopup': 'menu' })}
+      style={({ hovered }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 7,
+        minHeight: touch ? 44 : 36,
+        paddingHorizontal: 12,
+        borderRadius: corners.field,
+        backgroundColor: hovered || opens.open ? c.hover : undefined,
+      })}
+    >
+      {icon ? <Icon icon={icon} size={16} color={c.mute} /> : null}
+      <Words as="note" weight="500" piece>
+        {children}
+      </Words>
+      <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.mute} />
+    </Target>
+  );
+}
+
+/** Two readings of one drawing in one frame. The one that is on is ink. */
+export function Either<Id extends string>({ label, ways, chosen, onChoose }: EitherProps<Id>) {
+  const { c, touch, focusRing } = useLook();
+  return (
+    <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: 0 }, edge(c.control)]}>
+      {ways.map(({ id, words }, i) => {
+        const on = id === chosen;
+        return (
+          <Target
+            key={id}
+            to={{ onPress: () => onChoose(id) }}
+            ring="inside"
+            {...pressedIn(on)}
+            style={({ hovered, focused }) => [
+              { minHeight: touch ? 44 : 36, justifyContent: 'center', paddingHorizontal: 14 },
+              i ? null : { borderTopStartRadius: corners.field, borderBottomStartRadius: corners.field },
+              i === ways.length - 1 ? { borderTopEndRadius: corners.field, borderBottomEndRadius: corners.field } : null,
+              on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+              // The ring's blue is too close to ink's white in the dark, so a line of the page parts them.
+              on && focused ? edge(c.paper, focusRing + 1.5) : null,
+            ]}
+          >
+            <Words as="note" weight="600" piece tone={on ? 'paper' : 'ink'}>
+              {words}
+            </Words>
+          </Target>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One bar in one place, over the end of the tool it is about. */
+export function FootBar({ children, acts, tight = false }: FootBarProps) {
+  const { c, float, layout } = useLook();
+  const phone = layout === 'phone';
+  return (
+    <View
+      style={{
+        minHeight: 64,
+        flexDirection: 'row',
+        flexWrap: phone ? 'wrap' : 'nowrap',
+        alignItems: 'center',
+        columnGap: tight ? 6 : 20,
+        rowGap: 4,
+        paddingVertical: 8,
+        paddingStart: tight ? 20 : 22,
+        paddingEnd: tight ? 8 : 12,
+        borderRadius: corners.card,
+        backgroundColor: c.raised,
+        boxShadow: `0 0 0 1px ${c.hair}, ${float}`,
+      }}
+    >
+      {children}
+      {acts ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 0 }}>{acts}</View> : null}
+    </View>
+  );
+}

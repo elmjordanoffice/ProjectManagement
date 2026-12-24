@@ -71,7 +71,7 @@ export function yourCommitmentLine(locale: Locale, s: { title: string; due: stri
 }
 
 /** "Thursday 11 March", with its year when it is not this one. */
-function dayWords(locale: Locale, date: string, today: string): string {
+export function recordDayWords(locale: Locale, date: string, today: string): string {
   if (date.slice(0, 4) !== today.slice(0, 4)) return weekdayDate(locale, date);
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlTag(locale), { ...options, timeZone: 'UTC' }).format(new Date(date));
   return `${part({ weekday: 'long' })} ${part({ day: 'numeric', month: 'long' })}`;
@@ -86,7 +86,7 @@ export function addButton(locale: Locale, s: Added): string {
     case 'commitment':
     case 'task':
       if (s.inBacklog) return save.backlog;
-      return s.due ? interpolate(save.planDue, { date: dayWords(locale, s.due, s.today) }) : save.plan;
+      return s.due ? interpolate(save.planDue, { date: recordDayWords(locale, s.due, s.today) }) : save.plan;
     case 'decision':
       return save.decision;
     case 'request':

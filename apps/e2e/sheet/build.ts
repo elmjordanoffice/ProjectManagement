@@ -69,8 +69,11 @@ const forWeb: Plugin = {
       'node:async_hooks': 'export const AsyncLocalStorage = undefined;',
       // A press on a drawing makes this sound on Android.
       '../fabric/NativeSvgSoundModule': 'export default null;',
+      // The sheet has no pages to fetch ahead of a press: a story is all there is.
+      './pages': 'export const PAGES = {}; export const pageAt = () => null;',
     };
     b.onResolve({ filter: /^node:async_hooks$|\/NativeSvgSoundModule$/ }, ({ path: name }) => ({ path: name, namespace: 'nothing' }));
+    b.onResolve({ filter: /^\.\/pages$/ }, ({ path: name, importer }) => (importer.endsWith('/shell/ahead.ts') ? { path: name, namespace: 'nothing' } : undefined));
     b.onLoad({ filter: /.*/, namespace: 'nothing' }, ({ path: name }) => ({ contents: nothing[name] ?? '' }));
     b.onResolve({ filter: /^@react-native\/assets-registry\/registry$/ }, () => ({
       path: path.join(app, 'node_modules/react-native-web/dist/modules/AssetRegistry/index.js'),
@@ -102,7 +105,7 @@ const options = (): BuildOptions => ({
   // Web forms first, as Metro resolves them.
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'],
   loader: { '.js': 'jsx', '.ttf': 'file', '.png': 'file' },
-  define: { __DEV__: 'false', global: 'globalThis', 'process.env': '{"NODE_ENV":"production","EXPO_OS":"web"}' },
+  define: { __DEV__: 'false', global: 'globalThis', 'process.env': '{"NODE_ENV":"production","EXPO_OS":"web","EXPO_PUBLIC_API_URL":"http://sheet"}' },
   plugins: [forWeb, worklets()],
 });
 

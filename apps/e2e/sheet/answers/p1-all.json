@@ -1,0 +1,1898 @@
+{
+ "layla": {
+  "projects.list": [
+   {
+    "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+    "name": "Qamar patient portal",
+    "code": "QPP",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-10",
+    "finishesOn": "2027-08-31",
+    "currency": "SAR",
+    "myRole": "manager",
+    "clientName": "Qamar Health Cluster",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 0
+   },
+   {
+    "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+    "name": "Wadi Ghaim refill app",
+    "code": "WGR",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-03",
+    "finishesOn": "2027-07-29",
+    "currency": "SAR",
+    "myRole": "manager",
+    "clientName": "Wadi Ghaim Pharmacies",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 1
+   }
+  ],
+  "matters.list": {
+   "01a2309e-27e8-727b-948b-9670cde03c71": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "manager",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "chain",
+      "key": "chain:01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "state": "late",
+      "on": "2027-02-10",
+      "parts": [
+       "chain:01a2309e-04cd-7700-b18b-850f8d9db9d9",
+       "chain:01a2309e-b95b-73d3-8445-cad65c448e8b"
+      ],
+      "tasks": [
+       {
+        "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+        "name": "Write the solution design document",
+        "due": "2027-02-14",
+        "otherDue": null,
+        "daysLate": 24,
+        "percent": 60,
+        "owners": [
+         {
+          "name": "Yousef Karim",
+          "side": "internal"
+         }
+        ],
+        "askedOn": null,
+        "expectedOn": null,
+        "needsDay": true
+       },
+       {
+        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+        "name": "UX design and clickable prototype",
+        "due": "2027-02-10",
+        "otherDue": null,
+        "daysLate": 28,
+        "percent": 50,
+        "owners": [
+         {
+          "name": "Dana Yassin",
+          "side": "internal"
+         }
+        ],
+        "askedOn": null,
+        "expectedOn": null,
+        "needsDay": true
+       }
+      ],
+      "holds": 19,
+      "next": [
+       {
+        "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+        "name": "Client review of the design"
+       },
+       {
+        "taskId": "01a2309e-f419-72ec-8e25-5f036e8f3879",
+        "name": "Solution design accepted"
+       },
+       {
+        "taskId": "01a2309e-929d-77c0-809e-2674096c5e95",
+        "name": "Build appointment booking"
+       },
+       {
+        "taskId": "01a2309e-0596-787e-848c-c4530adce997",
+        "name": "Build test results and prescription renewals"
+       },
+       {
+        "taskId": "01a2309e-7e9e-77cb-9bd1-8302e43b1b1d",
+        "name": "System testing"
+       }
+      ]
+     },
+     {
+      "kind": "replan",
+      "key": "replan:2027-03-07",
+      "state": "open",
+      "parts": [
+       "replan:2027-03-07"
+      ],
+      "on": null,
+      "replan": {
+       "week": "2027-03-07",
+       "plannedBeforeToday": 8,
+       "keyDate": {
+        "name": "Go-live",
+        "deadline": "2027-08-31",
+        "before": "2027-08-22",
+        "after": "2027-09-26"
+       },
+       "closeFirst": []
+      }
+     },
+     {
+      "kind": "look_back",
+      "key": "look_back:01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "state": "open",
+      "parts": [
+       "look_back:01a2309e-41c8-798f-8972-e2dd7b93de7c"
+      ],
+      "on": "2027-03-10",
+      "decision": {
+       "decisionId": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+       "question": "How do we run the client’s design review?",
+       "lookBackOn": "2027-03-10",
+       "decidedOn": "2027-02-24"
+      }
+     }
+    ],
+    "later": [
+     {
+      "key": "gaps",
+      "kind": "gaps",
+      "count": 2
+     }
+    ],
+    "comingUp": [
+     {
+      "kind": "decision",
+      "on": "2027-03-15",
+      "decisionId": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "withSponsor": true
+     },
+     {
+      "kind": "commitment",
+      "on": "2027-03-21",
+      "other": null,
+      "taskId": "01a2309e-07f0-7e76-b473-51c66c012c63",
+      "name": "Build secure messaging",
+      "milestone": false,
+      "confidence": null,
+      "waits": true,
+      "owners": [
+       {
+        "name": "Sami Odeh",
+        "side": "internal"
+       }
+      ]
+     },
+     {
+      "kind": "decision",
+      "on": "2027-03-24",
+      "decisionId": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "withSponsor": true
+     }
+    ],
+    "people": 0
+   },
+   "01a2a291-7325-7b5e-a1bd-db36f6638cf8": {
+    "project": {
+     "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+     "name": "Wadi Ghaim refill app",
+     "code": "WGR",
+     "identity": 1,
+     "finishesOn": "2027-07-29"
+    },
+    "role": "manager",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "sprint",
+      "key": "sprint:plan_sprint:5",
+      "state": "open",
+      "parts": [
+       "sprint:plan_sprint:5"
+      ],
+      "on": "2027-03-14",
+      "card": {
+       "kind": "plan_sprint",
+       "number": 5,
+       "on": "2027-03-14"
+      },
+      "sprint": 4
+     },
+     {
+      "kind": "sprint",
+      "key": "sprint:review_and_retrospective:4",
+      "state": "open",
+      "parts": [
+       "sprint:review_and_retrospective:4"
+      ],
+      "on": "2027-03-11",
+      "card": {
+       "kind": "review_and_retrospective",
+       "number": 4,
+       "on": "2027-03-11"
+      },
+      "sprint": 4
+     }
+    ],
+    "later": [
+     {
+      "key": "gaps",
+      "kind": "gaps",
+      "count": 1
+     }
+    ],
+    "comingUp": [
+     {
+      "kind": "commitment",
+      "on": "2027-03-11",
+      "other": null,
+      "taskId": "01a2a346-e271-777e-a560-a0515727aa97",
+      "name": "Pharmacist approves or queries a refill",
+      "milestone": false,
+      "confidence": "likely",
+      "waits": false,
+      "owners": [
+       {
+        "name": "Sami Odeh",
+        "side": "internal"
+       }
+      ]
+     },
+     {
+      "kind": "commitment",
+      "on": "2027-03-11",
+      "other": null,
+      "taskId": "01a2a346-e1c6-76dc-9991-6fc25971e5db",
+      "name": "Show each branch’s opening hours",
+      "milestone": false,
+      "confidence": "likely",
+      "waits": false,
+      "owners": [
+       {
+        "name": "Sami Odeh",
+        "side": "internal"
+       }
+      ]
+     },
+     {
+      "kind": "commitment",
+      "on": "2027-03-11",
+      "other": null,
+      "taskId": "01a2a346-e475-79aa-9348-1036f3ff437b",
+      "name": "Choose a branch for pick-up",
+      "milestone": false,
+      "confidence": "likely",
+      "waits": false,
+      "owners": [
+       {
+        "name": "Tariq Habib",
+        "side": "internal"
+       }
+      ]
+     }
+    ],
+    "people": 0
+   }
+  },
+  "today.project": {
+   "01a2309e-27e8-727b-948b-9670cde03c71": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "manager",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "on_track",
+     "since": "2027-03-10",
+     "updated": {
+      "on": "2027-03-10",
+      "at": "2026-12-23T14:22:17.724Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2309e-2838-737f-ad67-448374e1b944",
+       "name": "Go-live"
+      },
+      "contract": {
+       "date": "2027-08-31",
+       "source": "Clause 4.4"
+      },
+      "finished": null,
+      "restToPlan": {
+       "on": "2027-09-26",
+       "days": 26
+      },
+      "atPace": {
+       "on": "2027-12-08",
+       "days": 99
+      },
+      "oneDate": false,
+      "noDate": null
+     },
+     "contract": "2027-08-31"
+    },
+    "personId": "01a2309e-5ab0-7a99-8926-695991c7e895",
+    "counts": {
+     "pm": true,
+     "reading": null,
+     "secondOpinion": [],
+     "toReview": [],
+     "toApprove": 0,
+     "contract": {
+      "datesToSet": 0,
+      "draftDocuments": 0,
+      "unanswered": 0,
+      "unansweredTask": null
+     },
+     "money": {
+      "requestsToCheck": 0,
+      "toDecide": 0,
+      "toLookBack": 1,
+      "slips": []
+     },
+     "registers": {
+      "drafts": 0,
+      "draftsIn": null,
+      "pastDate": 0,
+      "pastDateIn": null
+     },
+     "willMiss": 0,
+     "people": 0
+    },
+    "warning": {
+     "today": "2027-03-10",
+     "status": "on_track",
+     "worse": null,
+     "better": null,
+     "sponsorName": "Omar Saleh",
+     "owedNames": [],
+     "money": {
+      "currency": "SAR",
+      "digits": 2
+     }
+    },
+    "chooseApproach": false,
+    "moments": null,
+    "own": [],
+    "atRisk": [
+     {
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "name": "Write the solution design document",
+      "due": "2027-02-14",
+      "otherDue": null,
+      "overdue": true,
+      "lateBy": 24,
+      "reasons": [
+       "overdue"
+      ],
+      "heldUp": false,
+      "heldUpBy": [],
+      "forProjectTeam": false,
+      "waiting": 2,
+      "teamWaits": false,
+      "downstream": 19,
+      "row": 7,
+      "checkedToday": false,
+      "mine": false,
+      "owners": [
+       {
+        "name": "Yousef Karim",
+        "confidence": "likely",
+        "checkedOn": "2027-03-02"
+       }
+      ],
+      "confidence": "likely",
+      "confidenceOn": "2027-03-02",
+      "expectedOn": null,
+      "stale": true,
+      "dueSource": "baseline",
+      "finish": "2027-02-14",
+      "inProgressSince": null
+     },
+     {
+      "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "name": "UX design and clickable prototype",
+      "due": "2027-02-10",
+      "otherDue": null,
+      "overdue": true,
+      "lateBy": 28,
+      "reasons": [
+       "overdue",
+       "at_risk"
+      ],
+      "heldUp": false,
+      "heldUpBy": [],
+      "forProjectTeam": false,
+      "waiting": 1,
+      "teamWaits": false,
+      "downstream": 17,
+      "row": 8,
+      "checkedToday": false,
+      "mine": false,
+      "owners": [
+       {
+        "name": "Dana Yassin",
+        "confidence": "at_risk",
+        "checkedOn": "2027-03-04"
+       }
+      ],
+      "confidence": "at_risk",
+      "confidenceOn": "2027-03-04",
+      "expectedOn": null,
+      "stale": true,
+      "dueSource": "baseline",
+      "finish": "2027-02-10",
+      "inProgressSince": null
+     },
+     {
+      "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+      "name": "Client review of the design",
+      "due": "2027-02-28",
+      "otherDue": null,
+      "overdue": true,
+      "lateBy": 10,
+      "reasons": [
+       "overdue",
+       "held_up"
+      ],
+      "heldUp": true,
+      "heldUpBy": [
+       {
+        "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+        "name": "Write the solution design document",
+        "owners": [
+         "Yousef Karim"
+        ],
+        "daysLate": 24,
+        "yours": false
+       },
+       {
+        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+        "name": "UX design and clickable prototype",
+        "owners": [
+         "Dana Yassin"
+        ],
+        "daysLate": 28,
+        "yours": false
+       }
+      ],
+      "forProjectTeam": false,
+      "waiting": 0,
+      "teamWaits": false,
+      "downstream": 16,
+      "row": 9,
+      "checkedToday": false,
+      "mine": false,
+      "owners": [
+       {
+        "name": "Salma Rahman",
+        "confidence": "sure",
+        "checkedOn": "2027-02-17"
+       }
+      ],
+      "confidence": "sure",
+      "confidenceOn": "2027-02-17",
+      "expectedOn": null,
+      "stale": false,
+      "dueSource": "baseline",
+      "finish": "2027-02-28",
+      "inProgressSince": null
+     },
+     {
+      "taskId": "01a2309e-4e1c-7aa5-a161-65649880fe7a",
+      "name": "Set up development and test environments",
+      "due": "2027-02-21",
+      "otherDue": null,
+      "overdue": true,
+      "lateBy": 17,
+      "reasons": [
+       "overdue",
+       "held_up"
+      ],
+      "heldUp": true,
+      "heldUpBy": [
+       {
+        "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+        "name": "Write the solution design document",
+        "owners": [
+         "Yousef Karim"
+        ],
+        "daysLate": 24,
+        "yours": false
+       }
+      ],
+      "forProjectTeam": false,
+      "waiting": 1,
+      "teamWaits": false,
+      "downstream": 11,
+      "row": 12,
+      "checkedToday": false,
+      "mine": false,
+      "owners": [
+       {
+        "name": "Tariq Habib",
+        "confidence": "likely",
+        "checkedOn": "2027-03-01"
+       }
+      ],
+      "confidence": "likely",
+      "confidenceOn": "2027-03-01",
+      "expectedOn": null,
+      "stale": false,
+      "dueSource": "baseline",
+      "finish": "2027-02-21",
+      "inProgressSince": null
+     },
+     {
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "name": "Integrate with the hospital information system",
+      "due": "2027-04-18",
+      "otherDue": null,
+      "overdue": false,
+      "lateBy": 7,
+      "reasons": [
+       "lands_late"
+      ],
+      "heldUp": false,
+      "heldUpBy": [],
+      "forProjectTeam": false,
+      "waiting": 1,
+      "teamWaits": false,
+      "downstream": 5,
+      "row": 16,
+      "checkedToday": false,
+      "mine": false,
+      "owners": [
+       {
+        "name": "Sami Odeh",
+        "confidence": null,
+        "checkedOn": null
+       },
+       {
+        "name": "Yousef Karim",
+        "confidence": null,
+        "checkedOn": null
+       }
+      ],
+      "confidence": null,
+      "confidenceOn": null,
+      "expectedOn": null,
+      "stale": false,
+      "dueSource": "baseline",
+      "finish": "2027-04-25",
+      "inProgressSince": null
+     }
+    ],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": {
+     "lines": [],
+     "more": 0
+    },
+    "reviews": [],
+    "due": [],
+    "comingUp": [
+     {
+      "group": "coming_up",
+      "month": "2027-04",
+      "source": "plan",
+      "occurrence": {
+       "ruleId": null,
+       "subject": {
+        "kind": "task",
+        "id": "01a2309e-8e22-7fe9-9d89-65b4eeb23398",
+        "label": "Integration complete"
+       },
+       "on": "2027-04-30",
+       "candidates": null,
+       "nonWorking": true,
+       "remindFrom": "2027-04-22",
+       "state": "upcoming",
+       "mark": null,
+       "linkState": "current",
+       "issueIds": []
+      },
+      "rule": null,
+      "fact": null,
+      "label": "Integration complete",
+      "owedBy": "supplier",
+      "sourceLabel": {
+       "kind": "written",
+       "source": "Annex B, M3"
+      },
+      "planTask": null,
+      "needs": null,
+      "linkState": "current",
+      "issueIds": []
+     }
+    ],
+    "briefs": [],
+    "offers": {
+     "lesson": null,
+     "moreLessons": 0,
+     "rehearse": false,
+     "moveUnfinished": {
+      "plannedBeforeToday": 8,
+      "keyDate": {
+       "name": "Go-live",
+       "deadline": "2027-08-31",
+       "before": "2027-08-22",
+       "after": "2027-09-26"
+      },
+      "closeFirst": []
+     }
+    },
+    "since": false
+   },
+   "01a2a291-7325-7b5e-a1bd-db36f6638cf8": {
+    "project": {
+     "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+     "name": "Wadi Ghaim refill app",
+     "code": "WGR",
+     "identity": 1,
+     "finishesOn": "2027-07-29"
+    },
+    "role": "manager",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "on_track",
+     "since": "2026-12-31",
+     "updated": {
+      "on": "2027-03-08",
+      "at": "2026-12-23T14:21:24.971Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2a346-d9c3-7c6a-8ebd-aadad4b1d742",
+       "name": "Rollout complete"
+      },
+      "contract": {
+       "date": "2027-07-29",
+       "source": "Clause 3.4"
+      },
+      "finished": null,
+      "restToPlan": {
+       "on": "2027-07-15",
+       "days": -14
+      },
+      "atPace": {
+       "on": "2027-07-15",
+       "days": -14
+      },
+      "oneDate": true,
+      "noDate": null
+     },
+     "contract": "2027-07-29"
+    },
+    "personId": "01a2a346-d633-751c-9849-d3f386d78c45",
+    "counts": {
+     "pm": true,
+     "reading": null,
+     "secondOpinion": [],
+     "toReview": [],
+     "toApprove": 0,
+     "contract": {
+      "datesToSet": 0,
+      "draftDocuments": 0,
+      "unanswered": 0,
+      "unansweredTask": null
+     },
+     "money": {
+      "requestsToCheck": 0,
+      "toDecide": 0,
+      "toLookBack": 0,
+      "slips": []
+     },
+     "registers": {
+      "drafts": 0,
+      "draftsIn": null,
+      "pastDate": 0,
+      "pastDateIn": null
+     },
+     "willMiss": 0,
+     "people": 0
+    },
+    "warning": {
+     "today": "2027-03-10",
+     "status": "on_track",
+     "worse": null,
+     "better": null,
+     "sponsorName": "Omar Saleh",
+     "owedNames": [],
+     "money": {
+      "currency": "SAR",
+      "digits": 2
+     }
+    },
+    "chooseApproach": false,
+    "moments": {
+     "cards": [
+      {
+       "kind": "plan_sprint",
+       "number": 5,
+       "on": "2027-03-14"
+      },
+      {
+       "kind": "review_and_retrospective",
+       "number": 4,
+       "on": "2027-03-11"
+      }
+     ],
+     "sprint": 4
+    },
+    "own": [],
+    "atRisk": [],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": {
+     "lines": [],
+     "more": 0
+    },
+    "reviews": [],
+    "due": [],
+    "comingUp": [
+     {
+      "group": "coming_up",
+      "month": "2027-04",
+      "source": "plan",
+      "occurrence": {
+       "ruleId": null,
+       "subject": {
+        "kind": "task",
+        "id": "01a2a346-d8eb-7afa-9f90-edfb12cae3b5",
+        "label": "First release accepted"
+       },
+       "on": "2027-04-29",
+       "candidates": null,
+       "nonWorking": false,
+       "remindFrom": "2027-04-22",
+       "state": "upcoming",
+       "mark": null,
+       "linkState": "current",
+       "issueIds": []
+      },
+      "rule": null,
+      "fact": null,
+      "label": "First release accepted",
+      "owedBy": "supplier",
+      "sourceLabel": {
+       "kind": "written",
+       "source": "Clause 3.2"
+      },
+      "planTask": null,
+      "needs": null,
+      "linkState": "current",
+      "issueIds": []
+     }
+    ],
+    "briefs": [],
+    "offers": {
+     "lesson": null,
+     "moreLessons": 0,
+     "rehearse": false,
+     "moveUnfinished": null
+    },
+    "since": false
+   }
+  },
+  "status.finishes": [
+   {
+    "projectId": "01a2309e-27e8-727b-948b-9670cde03c71",
+    "contract": "2027-08-31",
+    "status": "on_track",
+    "since": "2027-03-10",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2309e-2838-737f-ad67-448374e1b944",
+      "name": "Go-live"
+     },
+     "contract": {
+      "date": "2027-08-31",
+      "source": "Clause 4.4"
+     },
+     "finished": null,
+     "restToPlan": {
+      "on": "2027-09-26",
+      "days": 26
+     },
+     "atPace": {
+      "on": "2027-12-08",
+      "days": 99
+     },
+     "oneDate": false,
+     "noDate": null
+    },
+    "live": {
+     "on": null,
+     "done": false
+    }
+   },
+   {
+    "projectId": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+    "contract": "2027-07-29",
+    "status": "on_track",
+    "since": "2026-12-31",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2a346-d9c3-7c6a-8ebd-aadad4b1d742",
+      "name": "Rollout complete"
+     },
+     "contract": {
+      "date": "2027-07-29",
+      "source": "Clause 3.4"
+     },
+     "finished": null,
+     "restToPlan": {
+      "on": "2027-07-15",
+      "days": -14
+     },
+     "atPace": {
+      "on": "2027-07-15",
+      "days": -14
+     },
+     "oneDate": true,
+     "noDate": null
+    },
+    "live": {
+     "on": null,
+     "done": false
+    }
+   }
+  ]
+ },
+ "yousef": {
+  "projects.list": [
+   {
+    "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+    "name": "Qamar patient portal",
+    "code": "QPP",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-10",
+    "finishesOn": "2027-08-31",
+    "currency": "SAR",
+    "myRole": "team",
+    "clientName": "Qamar Health Cluster",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 0
+   },
+   {
+    "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+    "name": "Wadi Ghaim refill app",
+    "code": "WGR",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-03",
+    "finishesOn": "2027-07-29",
+    "currency": "SAR",
+    "myRole": "team",
+    "clientName": "Wadi Ghaim Pharmacies",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 1
+   },
+   {
+    "id": "01a2a292-116f-7baf-b999-573c5959e23e",
+    "name": "Qamar lab results app",
+    "code": "QLR",
+    "phase": "closing",
+    "approach": "predictive",
+    "startsOn": "2026-03-01",
+    "finishesOn": "2026-09-30",
+    "currency": "SAR",
+    "myRole": "team",
+    "clientName": "Qamar Health Cluster",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 2
+   }
+  ],
+  "matters.list": {
+   "01a2309e-27e8-727b-948b-9670cde03c71": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "team",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "own",
+      "key": "own:01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "state": "late",
+      "parts": [
+       "own:01a2309e-04cd-7700-b18b-850f8d9db9d9:late"
+      ],
+      "on": "2027-02-14",
+      "commitment": {
+       "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+       "name": "Write the solution design document",
+       "due": "2027-02-14",
+       "otherDue": null,
+       "overdue": true,
+       "lateBy": 24,
+       "reasons": [
+        "overdue"
+       ],
+       "heldUp": false,
+       "heldUpBy": [],
+       "forProjectTeam": false,
+       "waiting": 2,
+       "teamWaits": false,
+       "downstream": 19,
+       "row": 7,
+       "checkedToday": false
+      },
+      "askedBy": null,
+      "askedOn": null
+     },
+     {
+      "kind": "own",
+      "key": "own:01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "state": "open",
+      "parts": [
+       "own:01a2309e-b77d-7397-8195-ae17a2b6310a"
+      ],
+      "on": "2027-04-18",
+      "commitment": {
+       "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+       "name": "Integrate with the hospital information system",
+       "due": "2027-04-18",
+       "otherDue": null,
+       "overdue": false,
+       "lateBy": 7,
+       "reasons": [
+        "lands_late"
+       ],
+       "heldUp": false,
+       "heldUpBy": [],
+       "forProjectTeam": false,
+       "waiting": 1,
+       "teamWaits": false,
+       "downstream": 5,
+       "row": 16,
+       "checkedToday": false
+      },
+      "askedBy": null,
+      "askedOn": null
+     }
+    ],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   },
+   "01a2a291-7325-7b5e-a1bd-db36f6638cf8": {
+    "project": {
+     "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+     "name": "Wadi Ghaim refill app",
+     "code": "WGR",
+     "identity": 1,
+     "finishesOn": "2027-07-29"
+    },
+    "role": "team",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "sprint",
+      "key": "sprint:standup_summary:4",
+      "state": "open",
+      "parts": [
+       "sprint:standup_summary:4"
+      ],
+      "on": null,
+      "card": {
+       "kind": "standup_summary",
+       "asked": 4,
+       "answered": 0,
+       "stuck": 0
+      },
+      "sprint": 4
+     },
+     {
+      "kind": "sprint",
+      "key": "sprint:plan_sprint:5",
+      "state": "open",
+      "parts": [
+       "sprint:plan_sprint:5"
+      ],
+      "on": "2027-03-14",
+      "card": {
+       "kind": "plan_sprint",
+       "number": 5,
+       "on": "2027-03-14"
+      },
+      "sprint": 4
+     },
+     {
+      "kind": "sprint",
+      "key": "sprint:review_and_retrospective:4",
+      "state": "open",
+      "parts": [
+       "sprint:review_and_retrospective:4"
+      ],
+      "on": "2027-03-11",
+      "card": {
+       "kind": "review_and_retrospective",
+       "number": 4,
+       "on": "2027-03-11"
+      },
+      "sprint": 4
+     }
+    ],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   },
+   "01a2a292-116f-7baf-b999-573c5959e23e": {
+    "project": {
+     "id": "01a2a292-116f-7baf-b999-573c5959e23e",
+     "name": "Qamar lab results app",
+     "code": "QLR",
+     "identity": 2,
+     "finishesOn": "2026-09-30"
+    },
+    "role": "team",
+    "today": "2027-03-10",
+    "matters": [],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   }
+  },
+  "today.project": {
+   "01a2309e-27e8-727b-948b-9670cde03c71": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "team",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "on_track",
+     "since": "2027-03-10",
+     "updated": {
+      "on": "2027-03-10",
+      "at": "2026-12-23T14:22:17.724Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2309e-2838-737f-ad67-448374e1b944",
+       "name": "Go-live"
+      },
+      "contract": {
+       "date": "2027-08-31",
+       "source": "Clause 4.4"
+      },
+      "finished": null,
+      "restToPlan": {
+       "on": "2027-09-26",
+       "days": 26
+      },
+      "atPace": {
+       "on": "2027-12-08",
+       "days": 99
+      },
+      "oneDate": false,
+      "noDate": null
+     },
+     "contract": "2027-08-31"
+    },
+    "personId": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+    "counts": null,
+    "warning": null,
+    "chooseApproach": false,
+    "moments": null,
+    "own": [
+     {
+      "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+      "name": "Write the solution design document",
+      "due": "2027-02-14",
+      "otherDue": null,
+      "overdue": true,
+      "lateBy": 24,
+      "reasons": [
+       "overdue"
+      ],
+      "heldUp": false,
+      "heldUpBy": [],
+      "forProjectTeam": false,
+      "waiting": 2,
+      "teamWaits": false,
+      "downstream": 19,
+      "row": 7,
+      "checkedToday": false
+     },
+     {
+      "taskId": "01a2309e-b77d-7397-8195-ae17a2b6310a",
+      "name": "Integrate with the hospital information system",
+      "due": "2027-04-18",
+      "otherDue": null,
+      "overdue": false,
+      "lateBy": 7,
+      "reasons": [
+       "lands_late"
+      ],
+      "heldUp": false,
+      "heldUpBy": [],
+      "forProjectTeam": false,
+      "waiting": 1,
+      "teamWaits": false,
+      "downstream": 5,
+      "row": 16,
+      "checkedToday": false
+     }
+    ],
+    "atRisk": [],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": null,
+    "reviews": [],
+    "due": [],
+    "comingUp": [],
+    "briefs": [],
+    "offers": null,
+    "since": false
+   },
+   "01a2a291-7325-7b5e-a1bd-db36f6638cf8": {
+    "project": {
+     "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+     "name": "Wadi Ghaim refill app",
+     "code": "WGR",
+     "identity": 1,
+     "finishesOn": "2027-07-29"
+    },
+    "role": "team",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "on_track",
+     "since": "2026-12-31",
+     "updated": {
+      "on": "2027-03-08",
+      "at": "2026-12-23T14:21:24.971Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2a346-d9c3-7c6a-8ebd-aadad4b1d742",
+       "name": "Rollout complete"
+      },
+      "contract": {
+       "date": "2027-07-29",
+       "source": "Clause 3.4"
+      },
+      "finished": null,
+      "restToPlan": {
+       "on": "2027-07-15",
+       "days": -14
+      },
+      "atPace": {
+       "on": "2027-07-15",
+       "days": -14
+      },
+      "oneDate": true,
+      "noDate": null
+     },
+     "contract": "2027-07-29"
+    },
+    "personId": "01a2a346-d65b-7945-b9db-221a29fa8e0a",
+    "counts": null,
+    "warning": null,
+    "chooseApproach": false,
+    "moments": {
+     "cards": [
+      {
+       "kind": "standup_summary",
+       "asked": 4,
+       "answered": 0,
+       "stuck": 0
+      },
+      {
+       "kind": "plan_sprint",
+       "number": 5,
+       "on": "2027-03-14"
+      },
+      {
+       "kind": "review_and_retrospective",
+       "number": 4,
+       "on": "2027-03-11"
+      }
+     ],
+     "sprint": 4
+    },
+    "own": [],
+    "atRisk": [],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": null,
+    "reviews": [],
+    "due": [],
+    "comingUp": [],
+    "briefs": [],
+    "offers": null,
+    "since": false
+   },
+   "01a2a292-116f-7baf-b999-573c5959e23e": {
+    "project": {
+     "id": "01a2a292-116f-7baf-b999-573c5959e23e",
+     "name": "Qamar lab results app",
+     "code": "QLR",
+     "identity": 2,
+     "finishesOn": "2026-09-30"
+    },
+    "role": "team",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "finished",
+     "since": "2026-11-04",
+     "updated": {
+      "on": "2026-11-10",
+      "at": "2026-08-25T14:21:37.733Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2a347-5ad1-7ffd-a000-9ca0c54284a6",
+       "name": "Go-live"
+      },
+      "contract": {
+       "date": "2026-09-30",
+       "source": "Clause 4.3"
+      },
+      "finished": {
+       "on": "2026-10-28",
+       "days": 28
+      },
+      "restToPlan": null,
+      "atPace": null,
+      "oneDate": false,
+      "noDate": null
+     },
+     "contract": "2026-09-30"
+    },
+    "personId": "01a2a347-525a-77cf-82a1-9de6a0fadf32",
+    "counts": null,
+    "warning": null,
+    "chooseApproach": false,
+    "moments": null,
+    "own": [],
+    "atRisk": [],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": null,
+    "reviews": [],
+    "due": [],
+    "comingUp": [],
+    "briefs": [],
+    "offers": null,
+    "since": false
+   }
+  },
+  "status.finishes": [
+   {
+    "projectId": "01a2309e-27e8-727b-948b-9670cde03c71",
+    "contract": "2027-08-31",
+    "status": "on_track",
+    "since": "2027-03-10",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2309e-2838-737f-ad67-448374e1b944",
+      "name": "Go-live"
+     },
+     "contract": {
+      "date": "2027-08-31",
+      "source": "Clause 4.4"
+     },
+     "finished": null,
+     "restToPlan": {
+      "on": "2027-09-26",
+      "days": 26
+     },
+     "atPace": {
+      "on": "2027-12-08",
+      "days": 99
+     },
+     "oneDate": false,
+     "noDate": null
+    },
+    "live": {
+     "on": null,
+     "done": false
+    }
+   },
+   {
+    "projectId": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+    "contract": "2027-07-29",
+    "status": "on_track",
+    "since": "2026-12-31",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2a346-d9c3-7c6a-8ebd-aadad4b1d742",
+      "name": "Rollout complete"
+     },
+     "contract": {
+      "date": "2027-07-29",
+      "source": "Clause 3.4"
+     },
+     "finished": null,
+     "restToPlan": {
+      "on": "2027-07-15",
+      "days": -14
+     },
+     "atPace": {
+      "on": "2027-07-15",
+      "days": -14
+     },
+     "oneDate": true,
+     "noDate": null
+    },
+    "live": {
+     "on": null,
+     "done": false
+    }
+   },
+   {
+    "projectId": "01a2a292-116f-7baf-b999-573c5959e23e",
+    "contract": "2026-09-30",
+    "status": "finished",
+    "since": "2026-11-04",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2a347-5ad1-7ffd-a000-9ca0c54284a6",
+      "name": "Go-live"
+     },
+     "contract": {
+      "date": "2026-09-30",
+      "source": "Clause 4.3"
+     },
+     "finished": {
+      "on": "2026-10-28",
+      "days": 28
+     },
+     "restToPlan": null,
+     "atPace": null,
+     "oneDate": false,
+     "noDate": null
+    },
+    "live": {
+     "done": true,
+     "on": "2026-10-28"
+    }
+   }
+  ]
+ },
+ "omar": {
+  "projects.list": [
+   {
+    "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+    "name": "Qamar patient portal",
+    "code": "QPP",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-10",
+    "finishesOn": "2027-08-31",
+    "currency": "SAR",
+    "myRole": "sponsor",
+    "clientName": "Qamar Health Cluster",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 0
+   },
+   {
+    "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+    "name": "Wadi Ghaim refill app",
+    "code": "WGR",
+    "phase": "initiating",
+    "approach": "hybrid",
+    "startsOn": "2027-01-03",
+    "finishesOn": "2027-07-29",
+    "currency": "SAR",
+    "myRole": "sponsor",
+    "clientName": "Wadi Ghaim Pharmacies",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 1
+   },
+   {
+    "id": "01a2a292-116f-7baf-b999-573c5959e23e",
+    "name": "Qamar lab results app",
+    "code": "QLR",
+    "phase": "closing",
+    "approach": "predictive",
+    "startsOn": "2026-03-01",
+    "finishesOn": "2026-09-30",
+    "currency": "SAR",
+    "myRole": "sponsor",
+    "clientName": "Qamar Health Cluster",
+    "archivedOn": null,
+    "archivedBy": null,
+    "identity": 2
+   }
+  ],
+  "matters.list": {
+   "01a2309e-27e8-727b-948b-9670cde03c71": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "decide",
+      "key": "decide:01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "state": "open",
+      "parts": [
+       "decide:01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7"
+      ],
+      "on": "2027-03-15",
+      "ask": {
+       "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+       "version": 1,
+       "asks": "approve",
+       "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+       "why": "The integration now needs 40 working days, against 35 in the baseline.",
+       "decideBy": "2027-03-15",
+       "late": false,
+       "remindedOn": null,
+       "options": [
+        {
+         "id": "approve",
+         "label": "approve",
+         "origin": "code",
+         "consequence": null
+        },
+        {
+         "id": "decline",
+         "label": "decline",
+         "origin": "code",
+         "consequence": null
+        }
+       ]
+      }
+     },
+     {
+      "kind": "decide",
+      "key": "decide:01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "state": "open",
+      "parts": [
+       "decide:01a2309e-1087-7c71-bd5a-3b97d29cd5ed"
+      ],
+      "on": "2027-03-24",
+      "ask": {
+       "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+       "version": 1,
+       "asks": "escalate",
+       "question": "Ask Qamar for the interface specification of the hospital information system.",
+       "why": "Section 5 of the solution design, the integration design, waits for it.",
+       "decideBy": "2027-03-24",
+       "late": false,
+       "remindedOn": null,
+       "options": [
+        {
+         "id": "take_on",
+         "label": "take_on",
+         "origin": "code",
+         "consequence": null
+        },
+        {
+         "id": "back_to_project",
+         "label": "back_to_project",
+         "origin": "code",
+         "consequence": null
+        }
+       ]
+      }
+     }
+    ],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   },
+   "01a2a291-7325-7b5e-a1bd-db36f6638cf8": {
+    "project": {
+     "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+     "name": "Wadi Ghaim refill app",
+     "code": "WGR",
+     "identity": 1,
+     "finishesOn": "2027-07-29"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "matters": [],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   },
+   "01a2a292-116f-7baf-b999-573c5959e23e": {
+    "project": {
+     "id": "01a2a292-116f-7baf-b999-573c5959e23e",
+     "name": "Qamar lab results app",
+     "code": "QLR",
+     "identity": 2,
+     "finishesOn": "2026-09-30"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "matters": [],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   }
+  },
+  "today.project": {
+   "01a2309e-27e8-727b-948b-9670cde03c71": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "on_track",
+     "since": "2027-03-10",
+     "updated": {
+      "on": "2027-03-10",
+      "at": "2026-12-23T14:22:17.724Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2309e-2838-737f-ad67-448374e1b944",
+       "name": "Go-live"
+      },
+      "contract": {
+       "date": "2027-08-31",
+       "source": "Clause 4.4"
+      },
+      "finished": null,
+      "restToPlan": {
+       "on": "2027-09-26",
+       "days": 26
+      },
+      "atPace": {
+       "on": "2027-12-08",
+       "days": 99
+      },
+      "oneDate": false,
+      "noDate": null
+     },
+     "contract": "2027-08-31"
+    },
+    "personId": "01a2309e-6668-7215-9cdb-07ca3604286e",
+    "counts": null,
+    "warning": null,
+    "chooseApproach": false,
+    "moments": null,
+    "own": [],
+    "atRisk": [],
+    "guest": null,
+    "asks": [
+     {
+      "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "version": 1,
+      "asks": "approve",
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "why": "The integration now needs 40 working days, against 35 in the baseline.",
+      "decideBy": "2027-03-15",
+      "late": false,
+      "remindedOn": null,
+      "options": [
+       {
+        "id": "approve",
+        "label": "approve",
+        "origin": "code",
+        "consequence": null
+       },
+       {
+        "id": "decline",
+        "label": "decline",
+        "origin": "code",
+        "consequence": null
+       }
+      ]
+     },
+     {
+      "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "version": 1,
+      "asks": "escalate",
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "why": "Section 5 of the solution design, the integration design, waits for it.",
+      "decideBy": "2027-03-24",
+      "late": false,
+      "remindedOn": null,
+      "options": [
+       {
+        "id": "take_on",
+        "label": "take_on",
+        "origin": "code",
+        "consequence": null
+       },
+       {
+        "id": "back_to_project",
+        "label": "back_to_project",
+        "origin": "code",
+        "consequence": null
+       }
+      ]
+     }
+    ],
+    "wordAsks": [],
+    "notHeard": null,
+    "reviews": [],
+    "due": [],
+    "comingUp": [],
+    "briefs": [],
+    "offers": null,
+    "since": false
+   },
+   "01a2a291-7325-7b5e-a1bd-db36f6638cf8": {
+    "project": {
+     "id": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+     "name": "Wadi Ghaim refill app",
+     "code": "WGR",
+     "identity": 1,
+     "finishesOn": "2027-07-29"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "on_track",
+     "since": "2026-12-31",
+     "updated": {
+      "on": "2027-03-08",
+      "at": "2026-12-23T14:21:24.971Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2a346-d9c3-7c6a-8ebd-aadad4b1d742",
+       "name": "Rollout complete"
+      },
+      "contract": {
+       "date": "2027-07-29",
+       "source": "Clause 3.4"
+      },
+      "finished": null,
+      "restToPlan": {
+       "on": "2027-07-15",
+       "days": -14
+      },
+      "atPace": {
+       "on": "2027-07-15",
+       "days": -14
+      },
+      "oneDate": true,
+      "noDate": null
+     },
+     "contract": "2027-07-29"
+    },
+    "personId": "01a2a346-d65d-7279-afda-fd8512055ba2",
+    "counts": null,
+    "warning": null,
+    "chooseApproach": false,
+    "moments": null,
+    "own": [],
+    "atRisk": [],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": null,
+    "reviews": [],
+    "due": [],
+    "comingUp": [],
+    "briefs": [],
+    "offers": null,
+    "since": false
+   },
+   "01a2a292-116f-7baf-b999-573c5959e23e": {
+    "project": {
+     "id": "01a2a292-116f-7baf-b999-573c5959e23e",
+     "name": "Qamar lab results app",
+     "code": "QLR",
+     "identity": 2,
+     "finishesOn": "2026-09-30"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "status": {
+     "status": "on_track",
+     "shown": "finished",
+     "since": "2026-11-04",
+     "updated": {
+      "on": "2026-11-10",
+      "at": "2026-08-25T14:21:37.733Z"
+     },
+     "finish": {
+      "today": "2027-03-10",
+      "key": {
+       "taskId": "01a2a347-5ad1-7ffd-a000-9ca0c54284a6",
+       "name": "Go-live"
+      },
+      "contract": {
+       "date": "2026-09-30",
+       "source": "Clause 4.3"
+      },
+      "finished": {
+       "on": "2026-10-28",
+       "days": 28,
+       "accepted": "2026-11-03"
+      },
+      "restToPlan": null,
+      "atPace": null,
+      "oneDate": false,
+      "noDate": null
+     },
+     "contract": "2026-09-30"
+    },
+    "personId": "01a2a347-525c-7071-9430-bcbfc4ed62d7",
+    "counts": null,
+    "warning": null,
+    "chooseApproach": false,
+    "moments": null,
+    "own": [],
+    "atRisk": [],
+    "guest": null,
+    "asks": [],
+    "wordAsks": [],
+    "notHeard": null,
+    "reviews": [],
+    "due": [],
+    "comingUp": [],
+    "briefs": [],
+    "offers": null,
+    "since": false
+   }
+  },
+  "status.finishes": [
+   {
+    "projectId": "01a2309e-27e8-727b-948b-9670cde03c71",
+    "contract": "2027-08-31",
+    "status": "on_track",
+    "since": "2027-03-10",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2309e-2838-737f-ad67-448374e1b944",
+      "name": "Go-live"
+     },
+     "contract": {
+      "date": "2027-08-31",
+      "source": "Clause 4.4"
+     },
+     "finished": null,
+     "restToPlan": {
+      "on": "2027-09-26",
+      "days": 26
+     },
+     "atPace": {
+      "on": "2027-12-08",
+      "days": 99
+     },
+     "oneDate": false,
+     "noDate": null
+    },
+    "live": {
+     "on": null,
+     "done": false
+    }
+   },
+   {
+    "projectId": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
+    "contract": "2027-07-29",
+    "status": "on_track",
+    "since": "2026-12-31",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2a346-d9c3-7c6a-8ebd-aadad4b1d742",
+      "name": "Rollout complete"
+     },
+     "contract": {
+      "date": "2027-07-29",
+      "source": "Clause 3.4"
+     },
+     "finished": null,
+     "restToPlan": {
+      "on": "2027-07-15",
+      "days": -14
+     },
+     "atPace": {
+      "on": "2027-07-15",
+      "days": -14
+     },
+     "oneDate": true,
+     "noDate": null
+    },
+    "live": {
+     "on": null,
+     "done": false
+    }
+   },
+   {
+    "projectId": "01a2a292-116f-7baf-b999-573c5959e23e",
+    "contract": "2026-09-30",
+    "status": "finished",
+    "since": "2026-11-04",
+    "finish": {
+     "today": "2027-03-10",
+     "key": {
+      "taskId": "01a2a347-5ad1-7ffd-a000-9ca0c54284a6",
+      "name": "Go-live"
+     },
+     "contract": {
+      "date": "2026-09-30",
+      "source": "Clause 4.3"
+     },
+     "finished": {
+      "on": "2026-10-28",
+      "days": 28,
+      "accepted": "2026-11-03"
+     },
+     "restToPlan": null,
+     "atPace": null,
+     "oneDate": false,
+     "noDate": null
+    },
+    "live": {
+     "done": true,
+     "on": "2026-10-28"
+    }
+   }
+  ]
+ }
+}

@@ -757,6 +757,8 @@ export const commitmentCheckin = pgTable('commitment_checkin', {
   checkedOn: date('checked_on', { mode: 'string' }).notNull(),
   /** When the owner says overdue work will land (0015, app.expect_landing). */
   expectedOn: date('expected_on', { mode: 'string' }),
+  /** The share of the work the task had before this answer reported another one, for taking the answer back (0145). */
+  percentBefore: smallint('percent_before'),
   createdBy: uuid('created_by').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
