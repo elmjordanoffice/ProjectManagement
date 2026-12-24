@@ -157,6 +157,17 @@ export const standupRouter = router({
               order by t.backlog_rank`,
         )
       ).rows;
+      // What was made an issue already, for those who can make one of a stuck item. The issue itself is read as the register lets
+      // the caller: a draft is the managers' alone, so the team lead knows that there is one and doesn't open it.
+      const issues = (
+        await tx.execute<{ answer_id: string; task_id: string; id: string | null; title: string | null }>(
+          sql`select i.answer_id, i.task_id, e.id, e.title from standup_issue i left join register_entry e on e.id = i.entry_id where i.answer_id = any(${sql.param(answers.map((a) => a.id))}::uuid[])`,
+        )
+      ).rows;
+      const entryOf = (answer: string, task: string) => {
+        const made = issues.find((i) => i.answer_id === answer && i.task_id === task);
+        return made ? { id: made.id, title: made.title } : null;
+      };
       return {
         today,
         sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null,
@@ -172,7 +183,7 @@ export const standupRouter = router({
           at: a.at,
           todayLine: a.today,
           asTold: a.recordedBy,
-          stuck: a.stuck.map((s) => ({ taskId: s.itemId, line: s.line, item: items.find((i) => i.id === s.itemId)?.name ?? '' })),
+          stuck: a.stuck.map((s) => ({ taskId: s.itemId, line: s.line, item: items.find((i) => i.id === s.itemId)?.name ?? '', entry: entryOf(a.id, s.itemId) })),
           items: items.filter((i) => i.person_id === a.personId).map((i) => ({ id: i.id, name: i.name, done: i.done, confidence: i.confidence })),
         })),
         canRecord: me.runsSprints,
@@ -215,7 +226,8 @@ export const standupRouter = router({
   /**
    * A stuck item becomes an issue owned by the team lead, linked to the item: confirmed when a manager
    * makes it, a draft a manager confirms when the team lead does. The title is the caller's own; the
-   * stuck line is not copied, so the person's own words stay in the stand-up.
+   * stuck line is not copied, so the person's own words stay in the stand-up. Once: whoever presses
+   * after that is told (`alreadyBecame`), and `summary` gives the issue it became.
    */
   stuckToIssue: orgProcedure.input(projectInput.extend({ answerId: z.uuid(), taskId: z.uuid(), title: z.string().trim().min(1).max(300) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {

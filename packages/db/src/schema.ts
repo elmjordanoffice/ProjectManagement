@@ -1683,6 +1683,21 @@ export const standupAnswer = pgTable('standup_answer', {
   ...versioned,
 });
 
+/** Which stuck item of a stand-up answer became which issue, once; written by `app.stuck_to_issue` alone (0178). */
+export const standupIssue = pgTable(
+  'standup_issue',
+  {
+    answerId: uuid('answer_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    orgId: uuid('org_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.answerId, t.taskId] })],
+);
+
 /** A sprint's review: when it was held, who took part, what comes next (0044). */
 export const sprintReview = pgTable('sprint_review', {
   id: uuid('id').primaryKey(),

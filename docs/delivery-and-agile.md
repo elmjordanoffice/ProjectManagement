@@ -585,6 +585,7 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 - Then the answers, stuck items first, each "{name} · {time}" with the person's items, their latest level and the stuck line, then "Today: {line}".
 - **Never who has not answered** (D6). The summary shows a count of answers still to come and no list of names, on screen, in any response and in any export. A person's reminder is the card on their own Today, which nobody else sees.
 - **"Make it an issue"** «تحويله إلى مشكلة» on a stuck item: for a manager, a confirmed issue in the issue log, owned by the team lead, linked to the item (`affects`); for a team lead who is a team member, a draft issue that a manager confirms, as every register draft is (`docs/spaces-and-registers.md` section 8). Its title is the person's own choice, prefilled "{item} is held up" «{item} متعثّر»; the stuck line is not copied into it, so the person's own words stay in the stand-up.
+- **Once.** Where the button was, the issue then stands with its link, "Issue: {title}" «المشكلة: {title}», for whoever reads it in the register; the team lead, who doesn't read a draft, reads "It was made an issue" «حُوِّل إلى مشكلة» until a manager confirms it. Somebody who presses the button on a page that hasn't caught up is told so, and makes no second one. The issue stays when the person changes their answer, and is still the one that stuck item became if they say it is stuck again that day. The next day's stand-up is a new answer, which can become an issue of its own.
 
 **Who reads stand-up answers:** the managers, the team lead and the team members on our side. A vendor's person on the team answers their own and reads their own party's. The sponsor, client representatives, observers and the organisation's leaders read none (decision E55; section 20). The answers hold people's own words about their work, as check-ins do, and the sponsor reads no one else's check-in (E32).
 
@@ -827,7 +828,7 @@ Continuous flow is agile work with no sprints: items are pulled through the boar
 ### 14.1 What changes
 
 - **The approach:** `agile` with cadence `flow`, named Continuous flow «تدفّق مستمر» (section 5.1). The check `agile_setup_cadence_3fa`, which holds cadence to `sprints` in 3f-a, is replaced by `agile_setup_cadence_3fb`.
-- **No sprints.** The backlog is the same; there is no sprint, no planning and no review. The stand-up runs each working day for everyone with an item in a column of category `in_progress`. The retrospective is offered every four weeks from the project's start, or when the team lead starts one.
+- **No sprints.** The backlog is the same; there is no sprint, no planning and no review. The stand-up runs each working day for everyone with an item in a column of category `in_progress`. The retrospective is offered every four weeks from the project's start, or when the team lead starts one; there is one a day, so two who start it at once are in the same one.
 - **Run → Flow** «التدفّق»: views Board «اللوحة», Flow over time «التدفّق عبر الزمن», Item age «عمر البنود». Today's stand-up and the retrospectives sit under the Board, for the team, as built: a fourth segment does not fit a 390-wide phone in Arabic (section 3.5).
 - **The board** is section 9's, the same columns and limits, showing every item not done, and the done items of the last two weeks.
 - **Commitments.** An item in continuous flow has no sprint and so no planned date. It is a commitment once it has an owner and is in a column of category `in_progress`, or has a deadline; it is due on its deadline, and with none it reads "In progress since {date}" «قيد التنفيذ منذ {date}» and is never overdue.
@@ -1151,6 +1152,7 @@ The tables, columns and functions in full are `docs/architecture.md` section 3.1
 | `item_acceptance` | Append-only: a product owner's accept or return, with evidence |
 | `backlog_share` | What the project manager shared with which party |
 | `standup_answer` | One per person, sprint and day |
+| `standup_issue` | Which stuck item of an answer became which issue, once |
 | `sprint_review`, `review_feedback` | Section 10.2 |
 | `retrospective`, `retro_note` | Section 10.3 |
 | `plan_baseline.releases` | Each release's planned date when a baseline is saved |

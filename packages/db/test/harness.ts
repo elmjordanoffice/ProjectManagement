@@ -527,6 +527,7 @@ async function insertAgile(c: pg.Client): Promise<void> {
      values ($1, $2, $3, $4, $5, '2027-03-10', 'Other line', $6, $7, true)`,
     [OTHER.standup, ...base, OTHER.sprint, OTHER.person, JSON.stringify([{ taskId: OTHER.story, line: 'Other stuck line' }]), by],
   );
+  await c.query('insert into standup_issue (answer_id, task_id, org_id, project_id, entry_id, created_by) values ($1, $2, $3, $4, $5, $6)', [OTHER.standup, OTHER.story, ...base, OTHER.entry, by]);
   await c.query("insert into sprint_review (id, org_id, project_id, sprint_id, held_on, people, recorded_by) values ($1, $2, $3, $4, '2027-03-18', $5, $6)", [
     OTHER.review, ...base, OTHER.sprint, [OTHER.person], by,
   ]);
@@ -819,6 +820,7 @@ export const TENANT_TABLES = [
   'item_acceptance',
   'backlog_share',
   'standup_answer',
+  'standup_issue',
   'sprint_review',
   'review_feedback',
   'retrospective',

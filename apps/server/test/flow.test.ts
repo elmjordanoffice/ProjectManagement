@@ -190,8 +190,11 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     day('2027-04-07');
     const r = await api('layla').flow.retrospectives.query({ projectId: J });
     expect([r.due, r.since, r.retrospectives]).toEqual([true, '2027-03-10', []]);
-    const started = await api('layla').flow.startRetrospective.mutate({ projectId: J });
-    expect(started.number).toBe(1);
+    // Started by two at the same moment, or pressed twice: it is one, and both land on it.
+    const start = () => api('layla').flow.startRetrospective.mutate({ projectId: J });
+    expect(await Promise.all([start(), start()])).toEqual([{ number: 1 }, { number: 1 }]);
+    expect(await start()).toEqual({ number: 1 });
+    expect((await api('layla').flow.retrospectives.query({ projectId: J })).retrospectives.map((x) => x.heldOn)).toEqual(['2027-04-07']);
     const view = await api('layla').retrospective.flowGet.query({ projectId: J, number: 1 });
     await api('layla').retrospective.addNote.mutate({ projectId: J, retrospectiveId: view.retrospective.id, list: 'helped', text: 'Limits kept us finishing.' });
     expect((await api('layla').retrospective.flowGet.query({ projectId: J, number: 1 })).counts).toMatchObject({ helped: 1 });

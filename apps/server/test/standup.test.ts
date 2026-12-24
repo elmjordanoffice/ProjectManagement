@@ -143,15 +143,44 @@ describe('the stand-up of 10 March 2027', () => {
   });
 
   it('makes the stuck item an issue: a draft when the team lead makes it, confirmed when a manager does', async () => {
-    const summary = await api('yousef').standup.summary.query(P());
-    const sami = summary.answers.find((a) => a.name === 'Sami Odeh')!;
-    const draft = await api('yousef').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Show each branch’s opening hours is held up' });
+    const stuckOf = async (who: Who, name: string) => {
+      const answer = (await api(who).standup.summary.query(P())).answers.find((a) => a.name === name)!;
+      return { answer, stuck: answer.stuck[0]! };
+    };
+    const make = (who: Who, at: Awaited<ReturnType<typeof stuckOf>>, title: string) => api(who).standup.stuckToIssue.mutate({ ...P(), answerId: at.answer.id, taskId: at.stuck.taskId, title });
+    const issues = async () => (await t.owner.query("select title, state from register_entry where project_id = $1 and kind = 'issue' and origin in ('team', 'manager') order by created_at, id", [wg.project])).rows;
+    const before = (await issues()).length;
+    const sami = await stuckOf('yousef', 'Sami Odeh');
+    const draft = await make('yousef', sami, 'Show each branch’s opening hours is held up');
     expect(draft.confirmed).toBe(false);
     const state = (await t.owner.query('select state, title, owner_person_id from register_entry where id = $1', [draft.entryId])).rows[0];
     expect(state).toEqual({ state: 'draft', title: 'Show each branch’s opening hours is held up', owner_person_id: wg.people['Yousef Karim']! });
-    const made = await api('layla').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Branch hours are held up' });
-    expect(made.confirmed).toBe(true);
-    await expect(api('lina').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Mine' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(make('lina', sami, 'Mine')).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    // It is an issue already, whoever presses next: Layla opens it, Yousef knows of the draft the managers confirm, and Lina is told nothing.
+    for (const who of ['layla', 'yousef'] as const) await expect(make(who, sami, 'Branch hours are held up')).rejects.toSatisfy((e) => message(e) === 'alreadyBecame');
+    expect((await stuckOf('layla', 'Sami Odeh')).stuck).toMatchObject({ entry: { id: draft.entryId, title: 'Show each branch’s opening hours is held up' } });
+    expect((await stuckOf('yousef', 'Sami Odeh')).stuck).toMatchObject({ entry: { id: null, title: null } });
+    expect((await stuckOf('lina', 'Sami Odeh')).stuck).toMatchObject({ entry: null });
+
+    // Said not to be stuck, and stuck again: the issue stays, and is still the one it became.
+    const say = async (stuck: { taskId: string; line: string }[]) => {
+      const answer = (await api('yousef').standup.summary.query(P())).answers.find((a) => a.id === sami.answer.id)!;
+      await api('yousef').standup.answer.mutate({ ...P(), sprintId: wg.sprints[4]!, personId: answer.personId, todayLine: null, stuck, version: answer.version });
+    };
+    await say([]);
+    await say([{ taskId: sami.stuck.taskId, line: 'The hours came with one branch missing.' }]);
+    expect((await stuckOf('layla', 'Sami Odeh')).stuck).toMatchObject({ line: 'The hours came with one branch missing.', entry: { id: draft.entryId } });
+    await expect(make('layla', sami, 'Branch hours are held up')).rejects.toSatisfy((e) => message(e) === 'alreadyBecame');
+
+    // Two managers press it at the same moment for Tariq: one issue is made, and the other is told.
+    const tariq = (await api('yousef').standup.team.query(P())).people.find((p) => p.name === 'Tariq Habib')!;
+    const told = (await api('yousef').standup.summary.query(P())).answers.find((a) => a.personId === tariq.id)!;
+    await api('yousef').standup.answer.mutate({ ...P(), sprintId: wg.sprints[4]!, personId: tariq.id, todayLine: told.todayLine, stuck: [{ taskId: tariq.items.find((i) => !i.done)!.id, line: 'The map service is down.' }], version: told.version });
+    const map = await stuckOf('layla', 'Tariq Habib');
+    const both = await Promise.allSettled([make('layla', map, 'The map is held up'), make('hana', map, 'The map is held up')]);
+    expect(both.flatMap((r) => (r.status === 'fulfilled' ? [r.value.confirmed] : []))).toEqual([true]);
+    expect(both.flatMap((r) => (r.status === 'rejected' ? [message(r.reason)] : []))).toEqual(['alreadyBecame']);
+    expect((await issues()).slice(before)).toEqual([{ title: 'Show each branch’s opening hours is held up', state: 'draft' }, { title: 'The map is held up', state: 'confirmed' }]);
   });
 });
 

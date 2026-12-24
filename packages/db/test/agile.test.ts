@@ -1151,17 +1151,29 @@ describe('the stand-up (section 10.1, decision D6)', () => {
   it('a stuck item becomes an issue owned by the team lead: a draft from the team lead, confirmed from a manager; the stuck line is not copied', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const make = (task: string) => q("select app.stuck_to_issue($1, $2, 'Show each branch’s opening hours is held up', $3) as id", [WG.answers.sami, task, TODAY]);
+      const make = (task: string, of: string = WG.answers.sami!) => q("select app.stuck_to_issue($1, $2, 'Show each branch’s opening hours is held up', $3) as id", [of, task, TODAY]);
       await expect(make(I.approve)).rejects.toThrow(/notStuck/);
       const draft = (await make(I.hours))[0]!.id as string;
+      const dana = (await answer(q, P.dana, null, [{ taskId: I.ready, line: 'The scanner is late.' }]))[0]!.answer_id as string;
       await actAs(q, U.layla.id);
       expect((await q('select state, origin, owner_person_id, kind, title from register_entry where id = $1', [draft]))[0]).toEqual({
         state: 'draft', origin: 'team', owner_person_id: P.yousef, kind: 'issue', title: 'Show each branch’s opening hours is held up',
       });
-      const confirmed = (await make(I.hours))[0]!.id as string;
+      // Once: which stuck item became which entry is kept, for those who can make one, and nobody writes it themselves.
+      await expect(make(I.hours)).rejects.toThrow(/alreadyBecame/);
+      const kept = [{ answer_id: WG.answers.sami, task_id: I.hours, entry_id: draft }];
+      expect(await q('select answer_id, task_id, entry_id from standup_issue')).toEqual(kept);
+      await expect(q('delete from standup_issue')).rejects.toThrow(/permission denied/);
+      const confirmed = (await make(I.ready, dana))[0]!.id as string;
       expect((await q('select state, origin from register_entry where id = $1', [confirmed]))[0]).toEqual({ state: 'confirmed', origin: 'manager' });
-      expect(await q('select relation from record_link where from_id = $1 and to_id = $2', [confirmed, I.hours])).toEqual([{ relation: 'affects' }]);
+      expect(await q('select relation from record_link where from_id = $1 and to_id = $2', [confirmed, I.ready])).toEqual([{ relation: 'affects' }]);
       expect(JSON.stringify(await q('select title, description, note, fields from register_entry where id in ($1, $2)', [draft, confirmed]))).not.toContain(TEAM_WORDS.samiStuck);
+      await actAs(q, U.yousef.id);
+      expect(await count(q, 'select count(*) as n from standup_issue')).toBe(2);
+      for (const id of [U.lina.id, U.omar.id, U.reem.id, U.rami.id]) {
+        await actAs(q, id);
+        expect(await q('select * from standup_issue')).toEqual([]);
+      }
       await actAs(q, U.lina.id);
       await expect(make(I.hours)).rejects.toThrow(/only the managers and the team lead/);
     });

@@ -14,6 +14,7 @@ import { Words } from '../kit/Words';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { NOTHING_SAID, saidMeanwhile, whyOf, withTyped, type SaidToday, type Typed } from '../rituals/answer';
 import { ritualsErrorText, useRefreshRituals, type StandupCardView, type StandupSummaryView, type StandupTeamView } from '../rituals/data';
+import { registerHref } from '../registers/registerHref';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { LEVEL } from '../tasks/pieces';
 import { STONE_OF } from '../task/Voices';
@@ -526,7 +527,9 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
                 <Words as="note" record="whole" weight="400">
                   {x.line}
                 </Words>
-                {canIssue ? (
+                {x.entry ? (
+                  <Made page={page} entry={x.entry} landing={`issue:${x.taskId}`} />
+                ) : canIssue ? (
                   <Act small landing={`issue:${x.taskId}`} onPress={() => setIssue({ answerId: a.id, taskId: x.taskId, name: x.item })}>
                     {w.standup.issue}
                   </Act>
@@ -549,6 +552,22 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
   );
 }
 
+/** The issue it became, to open; or that it became one, for the team lead while it is a draft, which the managers alone read. */
+function Made({ page, entry, landing }: { page: Work; entry: { id: string | null; title: string | null }; landing: string }) {
+  const { w } = page;
+  if (!entry.id || !entry.title)
+    return (
+      <Words as="note" tone="mute">
+        {w.standup.issueThere}
+      </Words>
+    );
+  return (
+    <Act small landing={landing} href={registerHref('issues', entry.id)}>
+      {w.fill(w.standup.issueIs, { name: w.own(entry.title) })}
+    </Act>
+  );
+}
+
 /** What is stuck becomes an issue with a title of the reader's own. The person's words stay in the stand-up. */
 function IssuePanel({ page, at, onClose }: { page: Work; at: { answerId: string; taskId: string; name: string }; onClose: () => void }) {
   const { w, say, projectId } = page;
@@ -564,6 +583,8 @@ function IssuePanel({ page, at, onClose }: { page: Work; at: { answerId: string;
       say.success(confirmed ? w.standup.issueMade : w.standup.issueDraft);
       onClose();
     },
+    // Somebody else may have made it one meanwhile: the page then shows theirs, as the refusal says.
+    onError: () => refresh(),
   });
   return (
     <Panel

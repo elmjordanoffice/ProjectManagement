@@ -484,14 +484,14 @@ describe('the sponsor reads no one else’s confidence', () => {
       expect.arrayContaining([
         'commitment_checkin', 'register_entry', 'risk_register', 'raid_log', 'decision', 'people_prompt', 'progress_draft',
         'status_snapshot', 'status_note', 'last_seen', 'report', 'report_figure', 'report_link', 'report_template', 'saved_report', 'comment',
-        'agile_setup', 'board_column', 'sprint', 'release', 'item_state', 'item_acceptance', 'backlog_share', 'standup_answer', 'sprint_review',
+        'agile_setup', 'board_column', 'sprint', 'release', 'item_state', 'item_acceptance', 'backlog_share', 'standup_answer', 'standup_issue', 'sprint_review',
         'review_feedback', 'retrospective', 'retro_note', 'project_template',
       ]),
     );
     // The status reaches the sponsor through app.project_status only, and reports through app.shared_outgoing.
     for (const table of ['status_snapshot', 'report', 'report_figure', 'report_link', 'report_template']) expect([table, read[table]]).toEqual([table, []]);
     // No stand-up answer and no retrospective, of any sprint.
-    for (const table of ['standup_answer', 'retrospective', 'retro_note']) expect([table, read[table]]).toEqual([table, []]);
+    for (const table of ['standup_answer', 'standup_issue', 'retrospective', 'retro_note']) expect([table, read[table]]).toEqual([table, []]);
     // No row of the team channel.
     for (const table of CONVERSATION_TABLES) expect([table, read[table]]).toEqual([table, []]);
     // The plan of Wadi Ghaim refill app, its sprints, releases and reviews, which hold no one's confidence.
