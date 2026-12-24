@@ -83,7 +83,8 @@ for (const locale of ['en', 'ar'] as const) {
       // A page says a thing once, so one line beside the table is enough; every line that names the day names its basis.
       expect(said.length, where).toBeGreaterThan(0);
       for (const line of said) expect(based.test(line), `${where}: ${line}`).toBe(true);
-      const columns = await table.getByRole('radio').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''));
+      // Each as it is heard: its name comes from the words inside it.
+      const columns = await Promise.all((await table.getByRole('radio').all()).map(async (one) => (await one.ariaSnapshot()).split('\n')[0]!));
       const named = columns.filter((l) => EXPECTED[locale].test(l));
       expect(named.length, where).toBeGreaterThan(0);
       for (const line of named) expect(line, where).toMatch(new RegExp(`${EXPECTED[locale].source}\\S*\\s${spaced(basis)}`, 'i'));

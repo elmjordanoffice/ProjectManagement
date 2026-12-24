@@ -39,6 +39,22 @@ const cited = {
   start: 4,
   end: 4 + quote.length,
 };
+/** As Deputy writes them: each names its clauses itself. */
+const SENTENCES = [
+  {
+    text: 'The contract asks for the portal in fortnightly increments, each shown to the client (Clause 3.4).',
+    texts: { en: 'The contract asks for the portal in fortnightly increments, each shown to the client (Clause 3.4).', ar: 'يطلب العقد تسليم البوابة على دفعات كل أسبوعين، تُعرض كل منها على العميل (البند 3.4).' },
+    quotes: [cited],
+  },
+  {
+    text: 'It also fixes a date for each of five milestones and for go-live (Clauses 4.2 and 4.4).',
+    texts: { en: 'It also fixes a date for each of five milestones and for go-live (Clauses 4.2 and 4.4).', ar: 'ويحدد أيضًا موعدًا لكل من خمسة معالم وموعدًا للتشغيل (البندان 4.2 و4.4).' },
+    quotes: [
+      { ...cited, clauseRef: '4.2' },
+      { ...cited, clauseRef: '4.4' },
+    ],
+  },
+];
 const asks: Approach = { ...approach, asks: true, conversions: [], can: { ...approach.can, convert: false } };
 const holidays = ['2027-02-22', '2027-03-28', '2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01', '2027-09-23'];
 
@@ -57,7 +73,7 @@ const stories: Stories = {
     'approach.get': {
       ...asks,
       deputy: true,
-      suggestion: { pending: false, latest: { state: 'suggested', choice: 'mixed', kept: 2, dropped: 1, handWritten: false, outcome: null, sentences: [{ text: 'The contract sets fixed dates for five milestones.', texts: { en: 'The contract sets fixed dates for five milestones.', ar: 'يحدد العقد مواعيد ثابتة لخمسة معالم.' }, quotes: [{ ...cited, clauseRef: '4.4' }] }, { text: 'It also asks for the portal in short increments.', texts: { en: 'It also asks for the portal in short increments.', ar: 'ويطلب كذلك تسليم البوابة على دفعات قصيرة.' }, quotes: [cited] }] } },
+      suggestion: { pending: false, latest: { state: 'suggested', choice: 'mixed', kept: 2, dropped: 1, handWritten: false, outcome: null, sentences: SENTENCES } },
     },
   }),
   passages: page({ 'approach.get': { ...asks, suggestion: { pending: false, latest: null }, passages: [{ ...cited, words: [] }] } }),

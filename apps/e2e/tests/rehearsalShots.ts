@@ -82,7 +82,8 @@ const roomWords = (ar: boolean) => rehearsalPageWords(localeOf(ar), DAY);
 /** The room says first how it stands, and nothing on it is on its way. */
 async function room(page: Page, ar: boolean) {
   await whole(page, roomWords(ar).title);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // A new contract's ways are worked out from the whole plan as the room first opens.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
 }
 
 /** What is asked about: a line each, which its name opens. */
@@ -155,7 +156,7 @@ export function rehearsalShots(): RehearsalShot[] {
         await ways(page, ar);
         const hosting = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2 }) }).nth(1);
         await hosting.getByRole('heading', { level: 2 }).getByRole('button').click();
-        await hosting.getByRole('button', { name: new RegExp(`^${roomWords(ar).answers.tried.words}`) }).click();
+        await hosting.getByRole('button', { name: new RegExp(`^${within(roomWords(ar).answers.tried.words).source}`) }).click();
         // The approval arrives seven weeks after it is needed, as the earlier project's lesson says it did.
         await expect(page).toHaveURL(/\/plan\/what-if\/new\?.*&on=2027-05-03&/);
         await whole(page, w.name);

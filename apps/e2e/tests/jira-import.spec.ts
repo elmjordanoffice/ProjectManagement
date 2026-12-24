@@ -254,8 +254,8 @@ test.describe('F14 and F15', () => {
     expect((await trpc<BacklogPage>(page.request, 'backlog.page', { projectId: project }, 'query')).groups.current!.items.map((i) => i.name)).toEqual(currentBefore);
     await expect(page.getByText('The points balance shows Latin digits in Arabic', { exact: true })).toBeVisible();
 
-    // Its history keeps Jira's sprints.
-    await page.getByRole('button', { name: /Spend points at the counter/ }).first().click();
+    // Its history keeps Jira's sprints. The line's first button is its estimate, which bears its name too.
+    await page.getByRole('button', { name: /^Spend points at the counter/ }).click();
     const item = page.getByRole('dialog', { name: 'Spend points at the counter' });
     await expect(item.getByTestId('jira-history')).toContainText('In Jira: WGA Sprint 7 and WGA Sprint 8');
     await item.getByRole('button', { name: 'Close' }).first().click();

@@ -29,7 +29,7 @@ export function useFolding(on: boolean, height: number, upwards = false): Folds 
   const away = useSharedValue(0);
   const [small, setSmall] = useState(false);
   const [page, setPage] = useState<HTMLElement | null>(null);
-  const now = useRef(unfolded(0));
+  const now = useRef(unfolded(0, 0));
 
   const goTo = useCallback(
     (to: number) => {
@@ -39,7 +39,7 @@ export function useFolding(on: boolean, height: number, upwards = false): Folds 
     [away, still],
   );
   const unfold = useCallback(() => {
-    now.current = unfolded(now.current.y);
+    now.current = unfolded(now.current.y, now.current.end);
     goTo(0);
   }, [goTo]);
 
@@ -48,7 +48,7 @@ export function useFolding(on: boolean, height: number, upwards = false): Folds 
     let rest: ReturnType<typeof setTimeout> | undefined;
     const end = () => page.scrollHeight - page.clientHeight;
     const y = () => (upwards ? end() - page.scrollTop : page.scrollTop);
-    now.current = unfolded(y());
+    now.current = unfolded(y(), end());
     const moved = () => {
       const was = now.current;
       const next = folding(was, { y: y(), end: end(), seen: page.clientHeight, height, put: page.hasAttribute(PUT) });
@@ -77,7 +77,7 @@ export function useFolding(on: boolean, height: number, upwards = false): Folds 
     return () => {
       clearTimeout(rest);
       page.removeEventListener('scroll', moved);
-      now.current = unfolded(y());
+      now.current = unfolded(y(), end());
       goTo(0);
     };
   }, [page, on, height, upwards, still, away, goTo]);

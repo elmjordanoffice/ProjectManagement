@@ -71,7 +71,7 @@ import { opens } from './agile-pages';
 import { asked, more } from './decision-pages';
 import { exactly, show } from './plan-pages';
 import { failAnswer } from './shot-states';
-import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, tableOf, taskPanel, toTop, todayReady, wordsOf } from './shot-page';
+import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, tableOf, taskPanel, toTop, todayReady, within, wordsOf } from './shot-page';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -334,7 +334,8 @@ function reportShots(): Shot[] {
       ready: async (p, ar) => {
         await at(p, ar, (m) => m.reports.page.title);
         await expect(darkTile(p).getByRole('heading', { level: 2 })).toBeVisible();
-        await expect(tile(p, reportsPageWords(localeOf(ar)).owed.name)).toBeVisible();
+        // What is owed: the reports and their days, or, while the contract gives two rhythms, which of them holds.
+        await expect(tile(p, reportsPageWords(localeOf(ar)).owed.name).or(tile(p, questionWords(localeOf(ar)).name.rhythm))).toBeVisible();
       },
     },
     {
@@ -414,7 +415,7 @@ function registerShots(): Shot[] {
     },
     page('scope', '/plan/scope', scope, (p, ar) => main(p).getByRole('list', { name: scopePageWords(localeOf(ar)).board.label }).getByRole('listitem')),
     page('scope-changes', '/plan/scope?view=changes', scope, (p) => main(p).getByText(drawn(CHANGE))),
-    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد الإطلاق)$/ })),
+    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد التشغيل)$/ })),
     page('risks', '/plan/risks?show=risks', risks, (p) => listedEntry(p, ANNEX)),
     entry('risk-sheet', inRegisters(async (r) => `/plan/risks?entry=${await firstEntry(r, 'risks')}`), (p, ar) => main(p).getByRole('group', { name: riskWords(ar).stands }).getByRole('button')),
     page('risks-map', '/plan/risks/table?as=map', risks, (p) => main(p).getByRole('group', { name: /on the map|على الخريطة/ }).getByRole('button')),
@@ -717,7 +718,7 @@ function reportFileShots(): Shot[] {
   const files = async (p: Page, ar: boolean) => {
     const w = organisationPageWords(localeOf(ar));
     await at(p, ar, (m) => m.projects.organisation.pages.templates);
-    await expect(p.getByRole('list', { name: w.reports.name }).getByRole('listitem').filter({ hasText: 'sarab-steering' })).toBeVisible();
+    await expect(p.getByRole('list', { name: w.reports.name }).getByRole('listitem').filter({ hasText: within('sarab-steering') })).toBeVisible();
     return w.reports;
   };
   const approved = async (p: Page, ar: boolean) => {
@@ -775,7 +776,9 @@ function reportFileShots(): Shot[] {
     }),
     live('live-link-page', 'live', async (p) => {
       await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(p.getByRole('article').getByText(ANNEX).first()).toBeVisible();
+      // The report itself: its main points, and who approved it, which it ends with.
+      await expect(p.getByRole('article').getByRole('listitem').first()).toBeVisible();
+      await expect(p.getByRole('article').getByText(/Layla\sHaddad/).last()).toBeVisible();
     }),
     live('live-link-expired', 'expired', (p, ar) => expect(p.getByRole('heading', { level: 1 })).toHaveText(reportPaperWords(localeOf(ar)).open.gone)),
   ];
@@ -1446,6 +1449,8 @@ for (const shot of SHOTS.filter((s, at) => inPart(at) && (!ONLY || ONLY.has(s.na
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
+          // The first shot of a project makes it, its contract read and its sprints run, which takes longer than any page.
+          if (shot.prepare || shot.project || typeof shot.path === 'function') test.setTimeout(180_000);
           const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
