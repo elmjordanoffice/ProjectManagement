@@ -1,3 +1,7 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
 /** The page of the two papers for the kick-off: the outline for its slides and the first email to the client. How far each is, is worded as Charter and plans words it. */
 export const kickoffPageEn = {
   name: 'Kick-off',
@@ -14,7 +18,7 @@ export const kickoffPageEn = {
   },
   drafting: { title: 'Deputy is writing it', body: 'You can leave this page.' },
   failed: { title: 'Deputy didn’t finish writing it', go: 'Have it written again' },
-  outline: { title: 'Kick-off meeting', body: 'Only the project’s managers see it here. Copy it into your slides.', copy: 'Copy the slides', slide: 'Slide {number}', heading: 'Title of slide {number}', point: 'Slide {number}, point {point}', points: 'What it says', perLine: 'One point on each line, {most} at most.', begin: 'Title', write: 'Write a point' },
+  outline: { title: 'Kick-off meeting', body: 'Only the project’s managers see it here. Copy it into your slides.', copy: 'Copy the slides', slide: 'Slide {number}', heading: 'Title of slide {number}', point: 'Slide {number}, point {point}', points: 'What it says', perLine: 'One point on each line, {most} at most.', begin: 'Title', write: 'Write a point', /** On a slide that holds more than it has room for. */ more: plural({ one: '1 more point', other: '{count} more points' }), less: 'Show less' },
   email: {
     body: 'Almodeer sends nothing. It goes to the client from your own email.',
     opened: 'Send it from your own email, then say so here.',
