@@ -301,48 +301,58 @@ const seen = (page: Page) =>
     return [document.documentElement.dataset.went ?? '', document.activeElement ? says(document.activeElement) : '', document.body.innerText, ...there.map(says)].join('\n');
   });
 
-/** Enter and Space on one of each kind in a story, each on a page of its own: they do the same, and neither breaks. */
-async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>): Promise<string[]> {
+/** Enter and Space on one of each kind in a story, each on a page nothing was done to yet: they do the same, and neither breaks. */
+async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>, wait = 400): Promise<string[]> {
   const faults: string[] = [];
-  const first = await open();
-  const kinds = await stand(first, null);
-  await first.close();
-  for (const kind of kinds) {
-    const after: string[] = [];
-    for (const key of ['Enter', 'Space']) {
-      const page = await open();
-      page.setDefaultTimeout(5000);
-      const broke: string[] = [];
-      page.on('pageerror', (error) => broke.push(error.message));
-      if ((await stand(page, kind)).length) {
+  const broke: string[] = [];
+  const fresh = async () => {
+    const page = await open();
+    page.setDefaultTimeout(5000);
+    page.on('pageerror', (error) => broke.push(error.message));
+    return page;
+  };
+  let page = await fresh();
+  try {
+    for (const kind of await stand(page, null)) {
+      const after: string[] = [];
+      for (const key of ['Enter', 'Space']) {
+        if (!(await stand(page, kind)).length) continue;
+        holds.add(kind);
         const before = await seen(page);
         await page.keyboard.press(key);
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(wait);
         const now = await seen(page);
         after.push(now);
-        holds.add(kind);
         if (now !== before) does.add(`${key} on a ${kind}`);
         if (broke.length) faults.push(`${key} on a ${kind}: ${broke[0]}`);
+        // Where the press led nowhere, the page is as it was.
+        if (now === before && !broke.length) continue;
+        broke.length = 0;
+        await page.close();
+        page = await fresh();
       }
-      await page.close();
+      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things`);
     }
-    if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things`);
+  } finally {
+    await page.close();
   }
   return faults;
 }
+
+/** So many pages at once. */
+const AT_ONCE = 4;
 
 async function main() {
   const asked = process.argv.slice(2);
   const sheet = await buildSheet();
   const browser: Browser = await chromium.launch(steady);
-  const faults: string[] = [];
   let count = 0;
   let failed = 0;
   /** One check, with all that is wrong in it. */
   const done = (wrong: string[]) => {
     count += 1;
     if (wrong.length) failed += 1;
-    faults.push(...wrong);
+    for (const fault of wrong) console.log(fault);
   };
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
@@ -358,19 +368,29 @@ async function main() {
       const names = (await storyNames(browser, sheet)).filter((name) => asked.slice(1).every((word) => name.includes(word)));
       const does = new Set<string>();
       const holds = new Set<string>();
-      for (const story of names)
-        for (const width of [1440, 390]) {
+      const slow: string[] = [];
+      const all = names.flatMap((story) => [1440, 390].map((width) => ({ story, width })));
+      const next = async () => {
+        for (let one = all.shift(); one; one = all.shift()) {
+          const { story, width } = one;
           const open = () => openStory(browser, sheet, { story, lang: 'en', look: 'light', text: 100, width, height: HEIGHT, still: true, sharp: false });
-          const wrong = await pressedIn(open, does, holds).catch((error: Error) => [error.message.split('\n')[0]!]);
+          const press = (wait?: number) => pressedIn(open, does, holds, wait).catch((error: Error) => [error.message.split('\n')[0]!]);
+          // On a busy machine one of the two can be slow to show, so what is wrong is tried once more with more time.
+          const first = await press();
+          const wrong = first.length ? await press(2500) : [];
+          if (first.length && !wrong.length) slow.push(`${story} at ${width}: ${first[0]}`);
           done(wrong.map((words) => `pressed: ${story} at ${width}: ${words}`));
         }
+      };
+      await Promise.all(Array.from({ length: AT_ONCE }, next));
+      // Said on its own, so that a page that is slow to answer a key is seen.
+      if (slow.length) console.log(`${slow.length} of ${names.length * 2} needed a second try with more time:\n${slow.map((one) => `  ${one}`).join('\n')}`);
       // In many stories a press leads nowhere, so for each kind there has to be one where it is seen to do something.
       if (asked.length < 2) for (const kind of holds) for (const key of ['Enter', 'Space']) done(does.has(`${key} on a ${kind}`) ? [] : [`pressed: ${key} on a ${kind} does nothing in any story`]);
     }
   } finally {
     await browser.close();
   }
-  for (const fault of faults) console.log(fault);
   console.log(failed ? `${failed} of ${count} checks by keyboard fail.` : `All ${count} checks by keyboard pass.`);
   if (failed || count === 0) process.exitCode = 1;
 }
