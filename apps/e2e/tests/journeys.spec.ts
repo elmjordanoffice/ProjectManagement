@@ -676,13 +676,15 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
 
   // Every sub-page, for every role, is two taps from the tab bar: its tab, then its row on the space's home,
   // the drill-down list that takes the place of a row of pills on a phone (docs/spaces-and-registers.md
-  // section 3.7). A space without a home opens its one page from the tab, in one tap.
+  // section 3.7). A space without a home opens its one page from the tab, in one tap. One that was left on another of its
+  // pages opens there, and its tab pressed again leads to its home: one tap more, and none at all for the page it was left on.
   for (const who of WHO) {
     const spaces = SPACES[who];
     await landOnToday(page, who);
     const names = Object.keys(spaces) as SpaceName[];
     expect(await tabs(), who).toEqual(names);
     for (const space of names) {
+      let left: string | null = null;
       // The rehearsal room, a row of Plan's home alone for the managers, is two taps away as every sub-page is.
       for (const name of homePages(who, space)) {
         // Back to Today first, which is not counted: the taps are counted from the tab bar.
@@ -691,6 +693,12 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
         let taps = 0;
         await openSpace(page, space);
         taps += 1;
+        const again = left !== null && opensOn(who, space) !== name;
+        if (again) {
+          await expectPage(page, left!, `${who}: ${space}, where it was left`);
+          await openSpace(page, space);
+          taps += 1;
+        }
         if (opensOn(who, space) !== name) {
           await expect(heading(page, space), `${who}: ${space}`).toBeVisible();
           expect(await namesIn(pages(space), 'link'), `${who}: ${space}`).toEqual(homePages(who, space));
@@ -698,7 +706,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
           taps += 1;
         }
         await expectPage(page, name, `${who}: ${name}`);
-        expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(2);
+        expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(again ? 3 : 2);
+        left = name;
       }
     }
   }
