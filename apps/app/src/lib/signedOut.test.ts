@@ -153,6 +153,14 @@ describe('what is kept by name', () => {
     expect(Object.fromEntries(small)).toEqual({ 'almodeer.cacheOwner': 'yousef' });
   });
 
+  it('goes from this tab’s memory as well, where it stands under a project alone: what was tried in What if…', async () => {
+    const one = await signedIn('layla');
+    const { keepTries, triesOf } = await import('../whatIf/store');
+    keepTries('qpp', (was) => ({ ...was, base: 'plan' }));
+    await one.clearLocalData({ signedOut: true });
+    expect(triesOf('qpp')).toMatchObject({ drafts: [], base: null });
+  });
+
   it('is never there for the next person, nor what an earlier version of the app kept without a name', async () => {
     small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
     small.set('almodeer.letter.qpp.questions', 'Dear Dana');
