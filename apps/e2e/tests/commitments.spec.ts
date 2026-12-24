@@ -178,7 +178,7 @@ test('a team member updates every commitment they own in under a minute, confirm
   await expect(main.getByRole('group', { name: 'How sure are you?' })).toHaveCount(0);
   await main.getByRole('button', { name: 'Use this', exact: true }).click();
   await typeTheDay(page, '2027-03-21');
-  await main.getByRole('button', { name: 'Say 21 March', exact: true }).click();
+  await main.getByRole('button', { name: 'Give 21 March', exact: true }).click();
   await expect(main.getByText('Deputy can write it from what you wrote here')).toHaveCount(0);
   await expect(main.getByText(/^You expect it on 21\sMarch$/)).toBeVisible();
   for (const name of names.filter((n) => n !== SDD)) {

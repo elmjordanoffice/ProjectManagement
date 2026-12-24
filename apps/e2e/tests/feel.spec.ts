@@ -615,6 +615,36 @@ test.describe('a long list on a phone', () => {
       expect((await bars(page)).tall).toBe(whole.tall);
     });
 
+  test('folds its bars without drawing the page again', async ({ page }) => {
+    // React tells whoever asks what it drew. Only the bars, the control under them and what the pointer is over may be drawn while the page is read.
+    await page.addInitScript(() => {
+      interface Fiber { tag: number; flags: number; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null }
+      const drawn: number[] = [];
+      const COMPONENTS = [0, 11, 15];
+      const count = (fiber: Fiber | null): number => {
+        let sum = 0;
+        for (let at = fiber; at; at = at.sibling) {
+          if (at.alternate && COMPONENTS.includes(at.tag) && at.flags & 1) sum += 1;
+          if (at.child !== at.alternate?.child) sum += count(at.child);
+        }
+        return sum;
+      };
+      Object.assign(window, {
+        drawn,
+        __REACT_DEVTOOLS_GLOBAL_HOOK__: { supportsFiber: true, renderers: new Map(), inject: () => 1, onCommitFiberUnmount: () => undefined, onPostCommitFiberRoot: () => undefined, onCommitFiberRoot: (_: number, root: { current: Fiber }) => drawn.push(count(root.current)) },
+      });
+    });
+    await openTasks(page);
+    const most = () => page.evaluate(() => Math.max(0, ...(window as unknown as { drawn: number[] }).drawn.splice(0)));
+    // Opening the page draws hundreds of its parts, which is how the count is known to work.
+    expect(await most()).toBeGreaterThan(250);
+    await read(page, 20, 15);
+    await expect.poll(async () => (await bars(page)).tabs).toBe(64);
+    await read(page, -10, 12);
+    await expect.poll(async () => (await bars(page)).bar).toBe(0);
+    expect(await most()).toBeLessThan(250);
+  });
+
   test('starts under one control, whose sheet has the views and what is kept, and Back closes it', async ({ page }) => {
     await openTasks(page);
     // One control's height between the page's title and the first row.

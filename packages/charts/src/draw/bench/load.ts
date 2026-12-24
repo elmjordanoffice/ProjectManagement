@@ -2,8 +2,9 @@ import { across, box, type Shape } from '../shapes';
 
 /**
  * A person's weeks: a block for each, as tall as its days of planned work, under a line at the week's own working days.
- * None of the work has begun, so every block is an outline. What is over the line stands on it as a block of its own,
- * heavier and hatched: how much work somebody has is never told by a colour.
+ * None of the work has begun, so every block is an outline. What is over the line stands on it as a block of its own, in
+ * the soft yellow of what is at risk. It is heavier and hatched as well, so nothing is told by the colour alone, and it is
+ * never red: how much work somebody has isn't a date that was missed.
  */
 export interface LoadWeek {
   /** Days of planned work in it. */
@@ -57,6 +58,9 @@ const WIDEST = 56;
 const OUTLINE = 1.5;
 const HEAVY = 2;
 const HATCH = 7;
+/** Of the at-risk yellow: a ground the slanting lines are read on. */
+export const OVER_TINT = 0.35;
+export const HATCH_INK = 0.55;
 /** Between the words of a run and what stands beside them. */
 const APART = 8;
 
@@ -82,7 +86,7 @@ function hatch(x: number, y: number, w: number, h: number): Shape | null {
   const n = (v: number) => Number(v.toFixed(1));
   let d = '';
   for (let c = HATCH; c < w + h; c += HATCH) d += `M${n(x + Math.max(0, c - h))} ${n(foot - Math.min(c, h))}L${n(x + Math.min(c, w))} ${n(foot - Math.max(0, c - w))}`;
-  return d ? { d, line: 'ink', width: 1, opacity: 0.55 } : null;
+  return d ? { d, line: 'ink', width: 1, opacity: HATCH_INK } : null;
 }
 
 export function layLoad(weeks: readonly LoadWeek[], { width, unit, lift = 0 }: LoadLook): LoadLayout {
@@ -106,7 +110,8 @@ export function layLoad(weeks: readonly LoadWeek[], { width, unit, lift = 0 }: L
     const over = daysOver(week) * unit;
     if (!over) return;
     const top = base - within - over;
-    blocks.push(outline(x, top, wide, over, HEAVY, Math.max(0.5, Math.min(4, over / 2 - 1))));
+    const around = outline(x, top, wide, over, HEAVY, Math.max(0.5, Math.min(4, over / 2 - 1)));
+    blocks.push({ d: around.d, fill: 'ground' }, { d: around.d, fill: 'risk', opacity: OVER_TINT }, { d: around.d, line: 'ink', width: HEAVY });
     const slants = hatch(x + HEAVY, top + HEAVY, wide - HEAVY * 2, over - HEAVY * 2);
     if (slants) blocks.push(slants);
   });
