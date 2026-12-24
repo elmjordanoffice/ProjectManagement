@@ -55,10 +55,12 @@ const QUIET_ROUTES = new Set([
   'sprintReview.save',
   'sprintReview.addFeedback',
   'sprintReview.removeFeedback',
+  'sprintReview.putBackFeedback',
   'retrospective.save',
   'retrospective.addNote',
   'retrospective.editNote',
   'retrospective.removeNote',
+  'retrospective.putBackNote',
   'retrospective.toLesson',
   // A card that waits, or leaves the lists, is no record yet; a link to a message, or the words kept with a record, changes nothing the status
   // reads (docs/conversation.md section 10). Recording and undoing change the project's records, so they are not here.

@@ -73,6 +73,13 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
     await expect(api('yousef').retrospective.editNote.mutate({ ...P(), noteId: linas.id, text: 'Changed', version: linas.version })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
     await expect(api('yousef').retrospective.removeNote.mutate({ ...P(), noteId: linas.id })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
     await api('lina').retrospective.editNote.mutate({ ...P(), noteId: linas.id, text: 'The stand-up showed the stuck item early.', version: linas.version });
+    // Removed, it comes back with Undo as it was: Lina's own, with no name on it for the others.
+    const before = await api('lina').retrospective.get.query({ ...P(), number: 4 });
+    await api('lina').retrospective.removeNote.mutate({ ...P(), noteId: linas.id });
+    expect((await api('lina').retrospective.get.query({ ...P(), number: 4 })).lists.helped).toEqual([]);
+    await expect(api('yousef').retrospective.putBackNote.mutate({ ...P(), noteId: linas.id })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    await api('lina').retrospective.putBackNote.mutate({ ...P(), noteId: linas.id });
+    expect((await api('lina').retrospective.get.query({ ...P(), number: 4 })).lists).toEqual(before.lists);
   });
 
   it('makes a “What we will try” note a task in Sprint 5, and a “What held us back” note a draft lesson', async () => {

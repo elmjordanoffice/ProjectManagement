@@ -576,6 +576,56 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a removed note: Undo puts it back where it stood, and is offered again when the server failed',
+    story: 'p2-rituals/retroRemoving',
+    width: 1440,
+    run: async (page, lang) => {
+      const list = page.getByRole('main').getByRole('list', { name: pick(lang, 'What helped', 'ما ساعدنا') });
+      const mine = 'Trying each story on a pharmacist’s own phone.';
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') });
+      const before = asWritten(await list.innerText());
+      await list.getByRole('button', { name: mine }).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: pick(lang, 'Remove', 'حذف'), exact: true }).press('Enter');
+      await undo.waitFor();
+      if ((await list.innerText()).includes(mine)) return 'the note is still there';
+      await page.waitForTimeout(700);
+      if ((await standsAt(page)) === null) return 'the keyboard is nowhere once the note is gone';
+      await listen(page);
+      for (const [press, says] of [['first', pick(lang, 'That did not save', 'لم يُحفظ ذلك')], ['second', pick(lang, 'Undone.', 'تم التراجع.')]] as const) {
+        await undo.click();
+        for (let tries = 0; tries < 40 && !(await heard(page)).includes(says); tries += 1) await page.waitForTimeout(100);
+        if (!(await heard(page)).includes(says)) return `after the ${press} press on Undo this was heard: ${await heard(page)}`;
+      }
+      return asWritten(await list.innerText()) === before ? null : `the list holds: ${asWritten(await list.innerText())}`;
+    },
+  },
+  {
+    name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
+    story: 'p2-task/commented',
+    width: 1440,
+    run: async (page, lang) => {
+      const list = page.getByRole('list', { name: pick(lang, 'What was said', 'ما قيل') });
+      await list.waitFor();
+      const before = asWritten(await list.innerText());
+      await list.getByRole('button', { name: pick(lang, 'What to do with this comment', 'خيارات هذا التعليق') }).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: pick(lang, 'Delete it', 'حذفه') }).press('Enter');
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).last();
+      await undo.waitFor();
+      if ((await list.innerText()).includes('Please share section 4 first.')) return 'the comment is still there';
+      await page.waitForTimeout(700);
+      const told = asWritten((await focused(page)).name);
+      if (told !== pick(lang, 'The comment is deleted.', 'حُذف التعليق.')) return `the keyboard is on "${told}" once the comment is gone`;
+      await undo.focus();
+      await page.keyboard.press('Enter');
+      for (let tries = 0; tries < 40 && asWritten(await list.innerText()) !== before; tries += 1) await page.waitForTimeout(100);
+      if (asWritten(await list.innerText()) !== before) return `the list holds: ${asWritten(await list.innerText())}`;
+      const now = asWritten((await focused(page)).name);
+      return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
+    },
+  },
+  {
     name: 'typed lines: two that are refused both stay with why, the field closed or not, and each goes when it is asked for again',
     story: 'p2-backlog/typingRefused',
     width: 1440,
