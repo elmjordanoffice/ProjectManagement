@@ -1,7 +1,3 @@
-import type { Plural } from '../format';
-
-const plural = (p: Plural): Plural => p;
-
 /**
  * Not heard yet and the private milestone review (docs/foresight.md sections 8, 9 and 16), in English.
  * `foresightBAr.ts` has exactly the same shape. Code fills every date, name and count. A line names a
@@ -10,80 +6,12 @@ const plural = (p: Plural): Plural => p;
 export const notHeardEn = {
   title: 'Not heard yet',
   question: 'What should we have heard by now?',
-  sentence: plural({
-    one: '1 thing we have not heard about.',
-    other: '{count} things we have not heard about, the soonest needed first.',
-  }),
-  explainer: 'Records we expected word on by now: commitments, parties, review periods, replies, dependencies, contract duties and risks. It reads only the dates on records, never what anyone opened or when they signed in.',
-  emptyTitle: 'Nothing is waiting for word',
-  emptyBody: 'Every record we expected news on has had some, or its line has your answer. Work that waits for something late is not listed, because it cannot start yet. Lines appear here when a date nears and nothing has been recorded.',
-  loading: 'Reading the records’ dates…',
-  /**
-   * Each line is its record's name, then what has not been heard, with the date it is needed by: the
-   * name is said once, as the line's title (section 8.2). A party's line is its sentence alone.
-   */
-  lines: {
-    commitment: 'No check-in since {date}. Due {due}.',
-    commitmentNever: 'No check-in yet. Due {due}.',
-    party: 'Nothing recorded from {party} since {date}. Needed by {needed}.',
-    partyNever: 'Nothing recorded from {party} yet. Needed by {needed}.',
-    review: '{party}’s review ends on {date}; nothing recorded yet.',
-    reviewUnder: 'The review ends on {date}; nothing recorded yet.',
-    reviewSilence: 'Under {clause}, silence counts as accepted.',
-    reply: 'Sent on {date}; no answer recorded. Needed by {needed}.',
-    dependency: 'Needed by {date}; nothing recorded since {last}.',
-    duty: 'Owed by {party} under {clause}, due by {date}; nothing records that it was done.',
-    dutyNoClause: 'Owed by {party}, due by {date}; nothing records that it was done.',
-    dutyUnder: 'Under {clause}, due by {date}; nothing records that it was done.',
-    dutyUnderNoClause: 'Due by {date}; nothing records that it was done.',
-    risk: 'Due for review on {date}; no review recorded since.',
-  },
-  /** Beside a line whose date has passed, in words as well as red. */
-  overdue: 'Overdue',
-  documents: { payment_request: 'Payment request {number}', change_request: 'Change request {number}', question: '“{title}”' },
-  theParty: 'the other party',
   clause: 'clause {clause}',
-  asked: 'Asked on {date}',
-  prepared: 'Message prepared on {date}, waiting for your approval',
-  actions: {
-    askForWord: 'Ask for word',
-    prepareMessage: 'Prepare a message',
-    heard: 'We heard; nothing to record',
-    notNeeded: 'Not needed',
-    more: 'Answer {name}',
-    /** Each answer names its line for a screen reader. */
-    on: '{action}: {name}',
-    openMessage: 'Open the message',
-    openTask: 'Open the task',
-    showAll: 'Show every line',
-  },
-  failed: 'That was not kept. Try again.',
-  loadError: 'Not heard yet couldn’t load.',
-  alreadyAsked: 'Word was already asked for on this line.',
-  sheet: {
-    heardTitle: 'We heard; nothing to record',
-    heardBody: 'The line stays quiet for 10 working days.',
-    heardLabel: 'What we heard',
-    notNeededTitle: 'Not needed',
-    notNeededBody: 'The line stays closed until the record’s date changes.',
-    notNeededLabel: 'Why it is not needed',
-    save: 'Save',
-  },
-  askedOwners: 'Asked. The owners read it beside their commitment.',
-  askedParty: 'The message is a draft. It reaches no one until you approve it and mark it sent.',
-  askedCoManager: 'The message is a draft. It reaches no one until the project manager approves it and marks it sent.',
-  saved: 'Kept, with who answered and when.',
-  /** The owner's note, beside their own commitment. */
-  askNote: '{manager} asks for word on {task}.',
   /** The draft message to another party. */
   messageTitle: 'Request for word: {party}',
   messageIntro: 'We have not yet had word on the following, and would be grateful for an update:',
   messageLine: '{name}: needed by {date}',
   messageLineSince: '{name}: needed by {date}; the last we recorded was on {last}',
-  messageActions: { approve: 'Approve', markSent: 'Mark as sent today' },
-  messageStatuses: { draft: 'Draft', approved: 'Approved', sent: 'Sent', cancelled: 'Cancelled' },
-  /** The stakeholders ring's check. */
-  partiesQuiet: 'Parties gone quiet',
 };
 
 /** What a private review's records are called, in the words Deputy reads them in for "Suggest a habit". The page's own words are in `reviewEn`. */

@@ -1,7 +1,4 @@
-import type { Plural } from '../format';
 import type { notHeardEn, privateReviewEn } from './foresightBEn';
-
-const plural = (p: Plural): Plural => p;
 
 /**
  * لم يصلنا بعد والمراجعة الخاصة (docs/foresight.md sections 8, 9 and 16)، بالعربية، بشكل
@@ -12,75 +9,11 @@ const plural = (p: Plural): Plural => p;
 export const notHeardAr: typeof notHeardEn = {
   title: 'لم يصلنا بعد',
   question: 'ما الذي كان ينبغي أن يصلنا خبره حتى الآن؟',
-  sentence: plural({
-    one: 'أمر واحد لم يصلنا عنه خبر بعد.',
-    two: 'أمران لم يصلنا عنهما خبر بعد، الأقرب موعدًا أولًا.',
-    few: '{count} أمور لم يصلنا عنها خبر بعد، الأقرب موعدًا أولًا.',
-    many: '{count} أمرًا لم يصلنا عنه خبر بعد، الأقرب موعدًا أولًا.',
-    other: '{count} أمر لم يصلنا عنه خبر بعد، الأقرب موعدًا أولًا.',
-  }),
-  explainer: 'سجلات توقّعنا خبرًا عنها حتى الآن: الالتزامات والأطراف وفترات المراجعة والردود والاعتماديات وواجبات العقد والمخاطر. لا يقرأ إلا تواريخ السجلات، ولا يقرأ أبدًا ما فتحه أحد أو متى دخل.',
-  emptyTitle: 'لا شيء ينتظر خبرًا',
-  emptyBody: 'وصلنا خبر عن كل سجلّ توقّعنا خبرًا عنه، أو سُجّلت الإجابة عن سطره. ولا يُدرَج العمل الذي ينتظر عملًا فات موعده لأنه لا يمكن أن يبدأ بعد. تظهر هنا السطور حين يقترب موعد ولم يُسجَّل شيء.',
-  loading: 'قراءة تواريخ السجلات…',
-  lines: {
-    commitment: 'لا تقدير منذ {date}. الاستحقاق {due}.',
-    commitmentNever: 'لا تقدير بعد. الاستحقاق {due}.',
-    party: 'لم يُسجَّل شيء من {party} منذ {date}. مطلوب بحلول {needed}.',
-    partyNever: 'لم يُسجَّل شيء من {party} بعد. مطلوب بحلول {needed}.',
-    review: 'تنتهي مراجعة {party} في {date}، ولم يُسجَّل شيء بعد.',
-    reviewUnder: 'تنتهي المراجعة في {date}، ولم يُسجَّل شيء بعد.',
-    reviewSilence: 'وبموجب {clause} يُعدّ السكوت قبولًا.',
-    reply: 'أُرسل في {date}، ولم يُسجَّل رد. مطلوب بحلول {needed}.',
-    dependency: 'مطلوب بحلول {date}، ولم يُسجَّل شيء منذ {last}.',
-    duty: 'على {party} بموجب {clause}، وموعده {date}، ولا شيء يُسجّل أنه تم.',
-    dutyNoClause: 'على {party}، وموعده {date}، ولا شيء يُسجّل أنه تم.',
-    dutyUnder: 'بموجب {clause}، موعده {date}، ولا شيء يُسجّل أنه تم.',
-    dutyUnderNoClause: 'موعده {date}، ولا شيء يُسجّل أنه تم.',
-    risk: 'كان موعد المراجعة {date}، ولم تُسجَّل مراجعة منذ ذلك.',
-  },
-  overdue: 'فات الموعد',
-  documents: { payment_request: 'طلب الدفع {number}', change_request: 'طلب التغيير {number}', question: '«{title}»' },
-  theParty: 'الطرف الآخر',
   clause: 'البند {clause}',
-  asked: 'طُلبت إفادة في {date}',
-  prepared: 'أُعدّت رسالة في {date}، بانتظار اعتمادك',
-  actions: {
-    askForWord: 'طلب إفادة',
-    prepareMessage: 'إعداد رسالة',
-    heard: 'وصلنا الخبر، ولا شيء يُسجَّل',
-    notNeeded: 'لا حاجة',
-    more: 'الرد على «{name}»',
-    on: '{action}: «{name}»',
-    openMessage: 'فتح الرسالة',
-    openTask: 'فتح المهمة',
-    showAll: 'عرض كل السطور',
-  },
-  failed: 'لم يُحفظ ذلك. يُرجى المحاولة مرة أخرى.',
-  loadError: 'تعذّر تحميل «لم يصلنا بعد».',
-  alreadyAsked: 'طُلبت إفادة على هذا السطر من قبل.',
-  sheet: {
-    heardTitle: 'وصلنا الخبر، ولا شيء يُسجَّل',
-    heardBody: 'يبقى السطر هادئًا 10 أيام عمل.',
-    heardLabel: 'ما وصلنا',
-    notNeededTitle: 'لا حاجة',
-    notNeededBody: 'يبقى السطر مغلقًا حتى يتغيّر تاريخ السجل.',
-    notNeededLabel: 'سبب عدم الحاجة',
-    save: 'حفظ',
-  },
-  askedOwners: 'طُلبت الإفادة. يقرؤها أصحاب الالتزام بجانبه.',
-  askedParty: 'الرسالة مسودة، ولا تصل إلى أحد قبل اعتمادها ووسمها بأنها أُرسلت.',
-  askedCoManager: 'الرسالة مسودة، ولا تصل إلى أحد قبل أن يعتمدها مدير المشروع ويسمها بأنها أُرسلت.',
-  saved: 'حُفظ، مع من ردّ ومتى.',
-  // A noun rather than a verb, so the line takes no gender from the manager who asked.
-  askNote: 'طلبُ إفادة من {manager} عن {task}.',
   messageTitle: 'طلب إفادة: {party}',
   messageIntro: 'لم تصلنا بعد إفادة عن الأمور التالية، ونرجو موافاتنا بما استجدّ:',
   messageLine: '«{name}»: مطلوب بحلول {date}',
   messageLineSince: '«{name}»: مطلوب بحلول {date}، وآخر ما سجّلناه كان في {last}',
-  messageActions: { approve: 'اعتماد', markSent: 'وسمها بأنها أُرسلت اليوم' },
-  messageStatuses: { draft: 'مسودة', approved: 'معتمدة', sent: 'مرسَلة', cancelled: 'ملغاة' },
-  partiesQuiet: 'أطراف انقطع خبرها',
 };
 
 export const privateReviewAr: typeof privateReviewEn = {

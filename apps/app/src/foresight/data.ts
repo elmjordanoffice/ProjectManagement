@@ -4,7 +4,7 @@
  * anyone else nothing is asked, so no one learns from a refusal that either exists.
  */
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { freshen } from '../lib/freshen';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -22,22 +22,6 @@ export function useNotHeard() {
   const managing = projectRole === 'manager' || projectRole === 'co_manager';
   const query = useQuery(trpc.notHeard.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && managing && !project.archivedOn }));
   return { managing: managing && !project?.archivedOn, query };
-}
-
-/** Answers and asks, each reading the lines again once kept. */
-export function useNotHeardActions() {
-  const trpc = useTRPC();
-  const client = useTRPCClient();
-  const qc = useQueryClient();
-  const { project } = useSession();
-  const refresh = () => freshen(qc, [trpc.notHeard.pathFilter()]);
-  return {
-    answer: useMutation({
-      mutationFn: (v: { key: string; answer: 'heard' | 'not_needed'; note: string }) => client.notHeard.answer.mutate({ projectId: project!.id, ...v }),
-      onSuccess: refresh,
-    }),
-    ask: useMutation({ mutationFn: (key: string) => client.notHeard.askForWord.mutate({ projectId: project!.id, key }), onSuccess: refresh }),
-  };
 }
 
 /** The project manager's reviews, prepared once when they open Today (as people prompts are). No one else asks. */

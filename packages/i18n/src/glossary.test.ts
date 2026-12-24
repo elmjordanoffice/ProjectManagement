@@ -158,7 +158,6 @@ const STILL_OVERDUE = [
   'reporting.custom.measures.amount_overdue',
   'customReports.values.amount_overdue',
   'reports.lines.overdue',
-  'notHeard.overdue',
 ];
 
 describe('the English glossary', () => {
@@ -256,7 +255,7 @@ describe('the Arabic glossary', () => {
       ['overview.chainLate.few', '«{name}» متأخر {count} أيام.'],
       ['handheld.quickAdd.due', 'تاريخ الاستحقاق'],
       ['overview.guestDue', 'موعد استحقاق «{name}» {date}.'],
-      ['notHeard.lines.party', 'لم يُسجَّل شيء من {party} منذ {date}. الموعد المطلوب {needed}.'],
+      ['notHeard.messageLine', '«{name}»: الموعد المطلوب {date}'],
       ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
       ['visuals.workBar.trouble', 'متعثّر {late}'],
       ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
