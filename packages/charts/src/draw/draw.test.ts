@@ -35,6 +35,12 @@ describe('stones', () => {
     expect(stone('forecast', 0, 0).dash).toBe('2.6 2.4');
   });
 
+  it('keep the strength of their edge when they are drawn larger, and no less when smaller', () => {
+    expect(stone('open', 0, 0, 2).width).toBe(3.2);
+    expect(stone('open', 0, 0, 0.72).width).toBe(1.6);
+    expect(stone('done', 0, 0, 2).width).toBeUndefined();
+  });
+
   it('stand 5 apart in a row that grows with the words beside it', () => {
     const row = stoneRow(['done', 'late', 'open']);
     expect(row).toMatchObject({ width: 16 + 5 + 10 + 5 + 16, height: 16 });

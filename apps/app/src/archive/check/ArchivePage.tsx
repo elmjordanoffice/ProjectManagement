@@ -12,7 +12,8 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLook, useRest, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
+import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -25,8 +26,10 @@ import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
 import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
 
 const STAGES = PAGE_HREF.stages;
-/** How many papers a check names before the rest fold. */
+/** How many papers a check names before the rest fold. The one that leads the page names them all. */
 const NAMED = 3;
+/** Where the page's action leads while its first check names several papers. */
+const LED = 'led';
 
 type Open = { is: 'answer'; line: CheckLine } | { is: 'signed'; id: string; name: string } | { is: 'archive' } | { is: 'restore' } | { is: 'export' };
 
@@ -69,7 +72,16 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const lost = (l: CheckLine) => (l.check === 'outgoing_unsent' ? lostOf(files) : null);
   const ways = (l: CheckLine) => (lost(l) ? [] : waysOf({ locale, m, hrefOf }, of.lines.find((x) => x.check === l.check)!));
   const [first, ...others] = of.archived ? [] : open;
-  const [way] = first ? ways(first) : [];
+  const led = first ? ways(first) : [];
+  const [way] = led;
+  // Several papers are never settled by the first of them: the action leads to where each is named, with its own way on.
+  const several = led.length > 1 && first ? w.several[first.check] : undefined;
+  const { spot, goTo } = useSpots();
+  const land = useLanding();
+  const toAll = () => {
+    goTo(LED);
+    land(LED);
+  };
   const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
   const archive = () => setPanel({ is: 'archive' });
 
@@ -83,7 +95,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     ) : null
   ) : first ? (
     <>
-      {way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : lost(first) ? null : <Go onPress={() => answer(first)}>{w.answer}</Go>}
+      {several ? <Go onPress={toAll}>{pluralise(locale, w.ways.which, led.length)}</Go> : way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : lost(first) ? null : <Go onPress={() => answer(first)}>{w.answer}</Go>}
       {way || lost(first) ? <Act onPress={() => answer(first)}>{w.answer}</Act> : null}
     </>
   ) : of.canArchive ? (
@@ -109,13 +121,20 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     </View>
   );
 
+  const press = (to: WayTo) => pressOf(to, setPanel, task);
   const asks: ReactNode[] = [
+    several ? (
+      <View key="led" ref={spot(LED)}>
+        <Heading landing={LED}>{several}</Heading>
+        <Named ways={led} label={several} place={LED} press={press} />
+      </View>
+    ) : null,
     others.length ? (
       <View key="others">
         <Heading>{w.others}</Heading>
         <Rows label={w.others}>
           {others.map((l) => (
-            <OpenCheck key={l.check} of={l} ways={ways(l)} lost={lost(l)} press={(to) => pressOf(to, setPanel, task)} onAnswer={() => answer(l)} />
+            <OpenCheck key={l.check} of={l} ways={ways(l)} lost={lost(l)} press={press} onAnswer={() => answer(l)} />
           ))}
         </Rows>
       </View>
@@ -222,8 +241,38 @@ function Came({ of }: { of: CheckLine }) {
   );
 }
 
+type PressOf = (to: WayTo) => { href: string } | { onPress: () => void };
+
+/** The papers a check names, each a row that opens what settles it, and a `place` to land on. A signed copy is added from its row: the paper itself is here already. */
+function Named({ ways, label, place, press }: { ways: readonly WayTo[]; label: string; place: string; press: PressOf }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale).ways;
+  return (
+    <Rows label={label}>
+      {ways.map((to) => {
+        const name = to.typed ? to.name : <>{to.name}</>;
+        return to.is === 'signed' ? (
+          <Row
+            key={to.key}
+            plain
+            landing={place + to.key}
+            name={name}
+            acts={
+              <Act small said={to.words} {...press(to)}>
+                {w.signed}
+              </Act>
+            }
+          />
+        ) : (
+          <Row key={to.key} plain landing={place + to.key} name={name} open={press(to)} caret />
+        );
+      })}
+    </Rows>
+  );
+}
+
 /** A check that is still open: what it found, the way to each paper it names, and the way to leave it as it is. */
-function OpenCheck({ of, ways, lost, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; lost: ReactNode; press: (to: WayTo) => { href: string } | { onPress: () => void }; onAnswer: () => void }) {
+function OpenCheck({ of, ways, lost, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; lost: ReactNode; press: PressOf; onAnswer: () => void }) {
   const { locale } = useLook();
   const w = archivePageWords(locale);
   const [all, setAll] = useState(false);
@@ -231,17 +280,21 @@ function OpenCheck({ of, ways, lost, press, onAnswer }: { of: CheckLine; ways: r
   const id = useId();
   const words = archiveCheckLine(locale, of);
   const shown = all ? ways : ways.slice(0, NAMED);
+  const several = ways.length > 1;
   return (
     <View style={{ paddingVertical: 12, gap: 4 }}>
       <Words weight="600">{words}</Words>
       <Came of={of} />
       {lost}
+      {several ? <Named ways={shown} label={words} place={id} press={press} /> : null}
       <Acts>
-        {shown.map((to) => (
-          <Act key={to.key} small landing={id + to.key} {...press(to)}>
-            {to.words}
-          </Act>
-        ))}
+        {several
+          ? null
+          : ways.map((to) => (
+              <Act key={to.key} small {...press(to)}>
+                {to.words}
+              </Act>
+            ))}
         {ways.length > shown.length ? (
           <Act small onPress={() => rest(id + ways[shown.length]!.key, () => setAll(true))}>
             {pluralise(locale, w.ways.more, ways.length - shown.length)}

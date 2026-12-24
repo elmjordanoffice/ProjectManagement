@@ -9,7 +9,7 @@ import { useSession } from '../../state/session';
 import type { ReportListRow, ReportsList } from '../data';
 import { daysOf, leadOf, othersWaiting, type Lead, type Reports } from './compose';
 import { reportPage, REPORTS_PAGE } from './hrefs';
-import { Owed } from './Owed';
+import { NothingOwed, Owed, type useOwed } from './Owed';
 import { OwnReports } from './OwnReports';
 import { ReportCover } from './ReportCover';
 import { dayCard, forWhom, reportNamed, reportSpan, reportsTitle } from './words';
@@ -20,7 +20,7 @@ const DAYS = 3;
 const FEW = 3;
 
 /** The managers' page of reports. */
-export function ReportsView({ of, others, onNew }: { of: Reports; others: ReportsList['others']; onNew: () => void }) {
+export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: ReportsList['others']; owed: ReturnType<typeof useOwed>; onNew: () => void }) {
   const { locale, layout } = useLook();
   const w = reportsPageWords(locale);
   const { project, projectRole } = useSession();
@@ -45,8 +45,8 @@ export function ReportsView({ of, others, onNew }: { of: Reports; others: Report
         />
       }
     >
-      <LeadReport lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} onNew={onNew} another={phone ? another : null} />
-      <Owed today={of.today} rules={of.rules} readOnly={readOnly} />
+      <LeadReport size={owed.nothing ? 'full' : 'lead'} lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} onNew={onNew} another={phone ? another : null} />
+      {owed.nothing ? <NothingOwed /> : <Owed of={owed} today={of.today} rules={of.rules} readOnly={readOnly} />}
       {rest.length ? <Waiting of={rest} today={of.today} /> : null}
       {days.length || of.sent.length || others.length ? (
         <>
@@ -70,8 +70,11 @@ export function ReportsView({ of, others, onNew }: { of: Reports; others: Report
   );
 }
 
+/** The whole width where nothing stands beside it. */
+type LeadSize = 'lead' | 'full';
+
 /** The report that needs somebody first, or the way to the next one. */
-function LeadReport({ lead, today, approves, readOnly, onNew, another }: { lead: Lead; today: string; approves: boolean; readOnly: boolean; onNew: () => void; another: ReactNode }) {
+function LeadReport({ size, lead, today, approves, readOnly, onNew, another }: { size: LeadSize; lead: Lead; today: string; approves: boolean; readOnly: boolean; onNew: () => void; another: ReactNode }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const at = { locale, today };
@@ -80,7 +83,7 @@ function LeadReport({ lead, today, approves, readOnly, onNew, another }: { lead:
     const of = report ?? { ...rule!, audience: null };
     const kind = reportKindName(locale, of.kind);
     return (
-      <Tile tone="lead" size="lead">
+      <Tile tone="lead" size={size}>
         <LeadLine figure={formatNumber(locale, lead.days)} words={`${pluralise(locale, w.lead.late, lead.days)}: ${kind}`} />
         <Words tone="mute" style={{ marginTop: 10 }}>
           {[forWhom(locale, of), interpolate(w.lead.wasDue, { date: slipDay(at, lead.on) })].filter(Boolean).join(locale === 'ar' ? '، ' : '. ')}
@@ -91,7 +94,7 @@ function LeadReport({ lead, today, approves, readOnly, onNew, another }: { lead:
   }
   if (lead.is === 'next')
     return (
-      <Tile tone="lead" size="lead">
+      <Tile tone="lead" size={size}>
         {lead.days === 0 ? <LeadLine words={w.lead.today} /> : <LeadLine figure={formatNumber(locale, lead.days)} words={pluralise(locale, w.lead.next, lead.days)} />}
         <Words weight="600" style={{ marginTop: 12 }}>
           {[reportKindName(locale, lead.rule.kind), slipDay(at, lead.on)].join(locale === 'ar' ? '، ' : ', ')}
@@ -102,7 +105,7 @@ function LeadReport({ lead, today, approves, readOnly, onNew, another }: { lead:
     );
   if (lead.is === 'first')
     return (
-      <Tile tone="lead" size="lead">
+      <Tile tone="lead" size={size}>
         <LeadLine words={lead.another ? w.lead.another : w.lead.first} />
         <Words tone="mute" style={{ marginTop: 10 }}>
           {w.lead.firstNote}
@@ -110,7 +113,7 @@ function LeadReport({ lead, today, approves, readOnly, onNew, another }: { lead:
         {readOnly ? null : <Prepare onNew={onNew}>{w.go.prepare}</Prepare>}
       </Tile>
     );
-  return <OneReport report={lead.report} today={today} approves={approves} beside={another} />;
+  return <OneReport size={size} report={lead.report} today={today} approves={approves} beside={another} />;
 }
 
 const Prepare = ({ children, onNew }: { children: string; onNew: () => void }) => (
@@ -134,7 +137,7 @@ const Open = ({ report, approves, beside }: { report: ReportListRow; approves: b
 };
 
 /** A report with its first page beside it: what it is, for whom, which days it covers, and what it waits for. */
-function OneReport({ report, today, approves, beside }: { report: ReportListRow; today: string; approves: boolean; beside: ReactNode }) {
+function OneReport({ size, report, today, approves, beside }: { size: LeadSize; report: ReportListRow; today: string; approves: boolean; beside: ReactNode }) {
   const { locale, layout } = useLook();
   const w = reportsPageWords(locale);
   const manager = useProjectManager();
@@ -152,7 +155,7 @@ function OneReport({ report, today, approves, beside }: { report: ReportListRow;
     </>
   );
   return (
-    <Tile tone="lead" size="lead">
+    <Tile tone="lead" size={size}>
       {layout === 'phone' ? words : <WithDrawing width={148} drawing={<ReportCover of={report} today={today} width={148} />}>{words}</WithDrawing>}
       <Open report={report} approves={approves} beside={beside} />
     </Tile>
