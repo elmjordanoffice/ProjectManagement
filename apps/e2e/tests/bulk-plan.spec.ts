@@ -94,7 +94,7 @@ test('the project manager chooses rows with Shift and Ctrl, shifts their dates i
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
     await answered(page, () => page.keyboard.press('Control+y'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(shifted);
-    await expect(told(page, 'Redone.')).toBeVisible();
+    await expect(told(page, 'Made again: 2 tasks moved 3 days later.')).toBeVisible();
     // Nothing is left to redo, so its button is off.
     await expect(turn(page, 'Redo')).toBeDisabled();
   } finally {
