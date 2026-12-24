@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import superjson from 'superjson';
 import { goesAgain } from './felt';
+import { changesAnswered, changesGoing } from './heard';
 import { queryClient } from './query';
 import { createClient } from './trpc';
 
@@ -41,5 +42,51 @@ describe('a change that a page sends by itself', () => {
     expect(stale(benefit)).toBe(false);
     await send();
     expect(stale(benefit)).toBe(true);
+  });
+});
+
+describe('the changes that are on their way', () => {
+  const change = () => createClient().benefits.verdict.mutate({ id, verdict: 'realised', reason: null });
+  /** A server that answers when it is told to. */
+  function slow(): (() => void)[] {
+    const waits: (() => void)[] = [];
+    vi.stubGlobal('fetch', () => new Promise((resolve) => waits.push(() => resolve(new Response(JSON.stringify([{ result: { data: superjson.serialize(null) } }]), { headers: { 'content-type': 'application/json' } })))));
+    return waits;
+  }
+
+  it('are waited for, with the one that goes once the first has landed', async () => {
+    const waits = slow();
+    const heard: string[] = [];
+    void change().then(change);
+    const all = changesAnswered(5000).then(() => heard.push('answered'));
+    expect(changesGoing()).toBe(true);
+    await vi.waitFor(() => expect(waits).toHaveLength(1));
+    waits[0]!();
+    await vi.waitFor(() => expect(waits).toHaveLength(2));
+    expect([changesGoing(), heard]).toEqual([true, []]);
+    waits[1]!();
+    await all;
+    expect(changesGoing()).toBe(false);
+  });
+
+  it('are waited for no longer than is said, and a question isn’t one', async () => {
+    const waits = slow();
+    const asked = createClient().me.get.query();
+    expect(changesGoing()).toBe(false);
+    await vi.waitFor(() => expect(waits).toHaveLength(1));
+    waits[0]!();
+    await asked;
+    const one = change();
+    await changesAnswered(20);
+    expect(changesGoing()).toBe(true);
+    waits[1]!();
+    await one;
+    expect(changesGoing()).toBe(false);
+  });
+
+  it('are none once one has failed', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    await change().catch(() => null);
+    expect(changesGoing()).toBe(false);
   });
 });

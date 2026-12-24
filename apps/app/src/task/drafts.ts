@@ -24,6 +24,9 @@ export function writeDraft<T>(place: string, written: T, holds: (written: T) => 
   else kept.delete(place);
 }
 
+/** What is kept of a place, the same object until it changes. */
+export const draftAt = <T>(place: string): T | undefined => kept.get(place) as T | undefined;
+
 /** Lets go of what was written in a place, once it is sent. */
 export const letGo = (place: string): void => void kept.delete(place);
 
