@@ -10,10 +10,13 @@ import { readTiming } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { interpolate, pluralise, reportKindName, reportsPageWords, slipDay } from '@almodeer/i18n';
 import { Named } from '../documents/FileFields';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Choices, DayField, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Stepper, Unfolds, useLook, useTell, Words } from '../kit';
 import { enteredDay } from '../lib/dates';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { useWrittenOver } from '../registers/Stands';
 import { usePeople } from '../screens/hooks';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useRefreshReports, type ReportListRow } from './data';
 import { LANGUAGES } from './page/NewReport';
@@ -61,50 +64,94 @@ export function ScheduleRowSheet({ row, onClose }: { row: SchedulableRow; onClos
 
 type Rules = AppRouterOutputs['reports']['rules'];
 
+/** What is set in the panel. The first day stays as it was typed; what is sent is the day it says. */
+interface DaysSet {
+  partyId: string;
+  kind: Kind;
+  language: (typeof LANGUAGES)[number];
+  templateId: string | null;
+  every: Every;
+  firstOn: string;
+  before: number;
+}
+
 function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: () => void; rules: Rules; parties: readonly { id: string; name: string; kind: string }[] }) {
   const { locale } = useLook();
   const { schedule: w, create } = reportsPageWords(locale);
   const client = useTRPCClient();
   const refresh = useRefreshReports();
+  const atPress = useGoOn();
   const tell = useTell();
   const why = useReportRefusal();
   const existing = rules.rules.find((r) => r.itemId === of.id) ?? null;
+  // Once somebody stops them the days still stand here as they were, and the panel says that they were stopped.
+  const [known, setKnown] = useState(existing);
+  if (existing && existing !== known) setKnown(existing);
+  const stopped = !existing && known !== null;
   const read = readTiming(of.frequency ?? '', /[\u0600-\u06ff]/.test(of.frequency ?? '') ? 'ar' : 'en').proposal.every ?? null;
   const rhythm = read?.unit === 'weeks' || read?.unit === 'months' ? { n: read.n, unit: read.unit } : null;
-  const [partyId, setPartyId] = useState<string>(existing?.partyId ?? of.audiencePartyId ?? NONE);
-  const party = parties.find((p) => p.id === partyId) ?? null;
-  const [kind, setKind] = useState<Kind>(existing?.kind ?? reportKindOf(of, party?.kind === 'client'));
-  const [language, setLanguage] = useState<(typeof LANGUAGES)[number]>((existing?.language as (typeof LANGUAGES)[number] | null) ?? of.language ?? locale);
-  const [picked, setPicked] = useState<string | null>(existing?.templateId ?? null);
-  const templateId = templateStill(rules.templates, picked);
-  const [every, setEvery] = useState<Every>(existing?.every ?? rhythm ?? { n: 2, unit: 'weeks' });
-  const [typed, setTyped] = useState(existing?.firstOn ? slipDay({ locale, today: '' }, existing.firstOn) : '');
-  const [before, setBefore] = useState<number>(existing?.remindDays ?? 5);
+  const partyOf = (id: string) => parties.find((p) => p.id === id) ?? null;
+  const nameOf = (id: string | null) => rules.templates.find((x) => x.id === id)?.name ?? w.own;
+  const stands: DaysSet = {
+    partyId: (known ? known.partyId : of.audiencePartyId) ?? NONE,
+    kind: known?.kind ?? reportKindOf(of, partyOf(known?.partyId ?? of.audiencePartyId ?? NONE)?.kind === 'client'),
+    language: (known?.language as DaysSet['language'] | null | undefined) ?? of.language ?? locale,
+    templateId: templateStill(rules.templates, known?.templateId ?? null),
+    every: known?.every ?? rhythm ?? { n: 2, unit: 'weeks' },
+    firstOn: known?.firstOn ?? '',
+    before: known?.remindDays ?? 5,
+  };
+  const form = useWrittenOver<DaysSet>('reportDays', of.id, known?.version ?? 0, stands, {
+    partyId: { label: create.for, said: partyOf(stands.partyId)?.name ?? w.nobody },
+    kind: { label: create.kind, said: reportKindName(locale, stands.kind) },
+    language: { label: create.language, said: create.languages[stands.language] },
+    templateId: { label: w.template, said: nameOf(stands.templateId) },
+    every: { label: w.every, said: everyWords(locale, stands.every) },
+    firstOn: { label: w.first, said: stands.firstOn ? slipDay({ locale, today: '' }, stands.firstOn) : null },
+    before: { label: w.before, said: pluralise(locale, w.beforeDays, stands.before) },
+  });
+  const { partyId, kind, language, every, before } = form.draft;
+  const party = partyOf(partyId);
+  const templateId = templateStill(rules.templates, form.draft.templateId);
   const [more, setMore] = useState(false);
   const moreId = useId();
-  const first = enteredDay(typed);
+  const first = enteredDay(form.draft.firstOn);
+  const inMore = (['kind', 'partyId', 'language', 'templateId'] as const).some((key) => form.clashes.includes(key));
   const lacksClient = kind === 'client_progress' && party?.kind !== 'client';
   const save = useMutation({
-    mutationFn: (firstOn: string) => client.reports.schedule.mutate({ itemId: of.id, kind, audiencePartyId: party?.id ?? null, language, templateId, every, firstOn, remindDays: before }),
-    onSuccess: async (_, firstOn) => {
+    mutationFn: (firstOn: string) => client.reports.schedule.mutate({ itemId: of.id, version: existing ? form.version : null, kind, audiencePartyId: party?.id ?? null, language, templateId, every, firstOn, remindDays: before }),
+    onMutate: atPress,
+    onSuccess: async (_, firstOn, goOn) => {
+      form.done();
       await refresh();
-      tell(interpolate(w.saved, { date: slipDay({ locale, today: rules.today }, firstOn) }));
-      onClose();
+      const said = interpolate(w.saved, { date: slipDay({ locale, today: rules.today }, firstOn) });
+      goOn(() => {
+        tell(said);
+        onClose();
+      }, said);
     },
-    // A template retired while this was open is offered no more once the list is read again.
-    onError: () => refresh(),
+    // Read again: a template retired while this was open is offered no more, and what a colleague set is told.
+    onError: (error) => {
+      form.failed(error);
+      return refresh();
+    },
     meta: { saysWhy: true },
   });
   const stop = useMutation({
     mutationFn: () => client.reports.stopSchedule.mutate({ id: existing!.id, version: existing!.version }),
-    onSuccess: async () => {
+    onMutate: atPress,
+    onSuccess: async (_, _none, goOn) => {
+      form.done();
       await refresh();
-      tell(w.stopped);
-      onClose();
+      goOn(() => {
+        tell(w.stopped);
+        onClose();
+      }, w.stopped);
     },
     meta: { saysWhy: true },
   });
   const failed = save.error ?? stop.error;
+  const changed = stopped && errorCode(failed) === 'changedElsewhere';
   return (
     <Panel
       open
@@ -128,20 +175,33 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
               </Act>
             ) : null}
           </Acts>
-          {failed ? <NotSaved error={failed} why={why(failed)} /> : null}
+          {failed ? <NotSaved error={failed} why={changed ? w.gone : (form.why ?? why(failed))} /> : null}
         </>
       }
     >
       <View style={{ gap: 28 }}>
+        {stopped && !changed ? (
+          <View role="status">
+            <Words as="note" weight="600">
+              {w.gone}
+            </Words>
+          </View>
+        ) : null}
+        <Brought of={form} changed={form.clashes.length > 0} />
         <Named title={w.every}>
           <View style={{ gap: 14 }}>
-            <Choices across label={w.every} choices={(['weeks', 'months'] as const).map((unit) => ({ id: unit, words: w.units[unit] }))} chosen={every.unit} onChoose={(unit) => setEvery({ ...every, unit })} />
-            <Stepper label={w.every} value={every.n} from={1} to={12} sayOf={(n) => everyWords(locale, { ...every, n })} onChange={(n) => setEvery({ ...every, n })} />
+            <Choices across label={w.every} choices={(['weeks', 'months'] as const).map((unit) => ({ id: unit, words: w.units[unit] }))} chosen={every.unit} onChoose={(unit) => form.set({ every: { ...every, unit } })} />
+            <Stepper label={w.every} value={every.n} from={1} to={12} sayOf={(n) => everyWords(locale, { ...every, n })} onChange={(n) => form.set({ every: { ...every, n } })} />
+            {form.under('every')}
           </View>
         </Named>
-        <DayField label={w.first} help={w.firstHelp} value={typed} onChange={setTyped} />
+        <View>
+          <DayField label={w.first} help={form.help('firstOn') ?? w.firstHelp} value={form.draft.firstOn} onChange={(firstOn) => form.set({ firstOn })} />
+          {form.under('firstOn', true)}
+        </View>
         <Named title={w.before}>
-          <Stepper label={w.before} value={before} from={0} to={60} sayOf={(n) => pluralise(locale, w.beforeDays, n)} onChange={setBefore} />
+          <Stepper label={w.before} value={before} from={0} to={60} sayOf={(n) => pluralise(locale, w.beforeDays, n)} onChange={(days) => form.set({ before: days })} />
+          {form.under('before')}
         </Named>
         <Words as="note" tone="mute">
           {w.note}
@@ -153,13 +213,25 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
             </Act>
           </Acts>
         </View>
-        <Unfolds open={more || lacksClient} id={moreId} style={{ gap: 28 }}>
-          <PickField label={create.kind} groups={[KINDS.map((id) => ({ id, words: reportKindName(locale, id) }))]} chosen={kind} onChoose={setKind} />
-          <PickField label={create.for} groups={[[{ id: NONE, words: w.nobody }], parties.map((p) => ({ id: p.id, words: p.name, record: true }))]} chosen={partyId} onChoose={setPartyId} error={lacksClient ? w.needsClient : null} />
+        <Unfolds open={more || lacksClient || inMore} id={moreId} style={{ gap: 28 }}>
+          <View>
+            <PickField label={create.kind} groups={[KINDS.map((id) => ({ id, words: reportKindName(locale, id) }))]} chosen={kind} onChoose={(to) => form.set({ kind: to })} />
+            {form.under('kind')}
+          </View>
+          <View>
+            <PickField label={create.for} groups={[[{ id: NONE, words: w.nobody }], parties.map((p) => ({ id: p.id, words: p.name, record: true }))]} chosen={partyId} onChoose={(to) => form.set({ partyId: to })} error={lacksClient ? w.needsClient : null} />
+            {form.under('partyId')}
+          </View>
           <Named title={create.language}>
-            <Choices across label={create.language} choices={LANGUAGES.map((id) => ({ id, words: create.languages[id] }))} chosen={language} onChoose={setLanguage} />
+            <Choices across label={create.language} choices={LANGUAGES.map((id) => ({ id, words: create.languages[id] }))} chosen={language} onChoose={(to) => form.set({ language: to })} />
+            {form.under('language')}
           </Named>
-          {rules.templates.length ? <PickField label={w.template} groups={[[{ id: NONE, words: w.own }], rules.templates.map((x) => ({ id: x.id, words: x.name, record: true }))]} chosen={templateId ?? NONE} onChoose={(id) => setPicked(id === NONE ? null : id)} /> : null}
+          {rules.templates.length ? (
+            <View>
+              <PickField label={w.template} groups={[[{ id: NONE, words: w.own }], rules.templates.map((x) => ({ id: x.id, words: x.name, record: true }))]} chosen={templateId ?? NONE} onChoose={(id) => form.set({ templateId: id === NONE ? null : id })} />
+              {form.under('templateId')}
+            </View>
+          ) : null}
         </Unfolds>
       </View>
     </Panel>

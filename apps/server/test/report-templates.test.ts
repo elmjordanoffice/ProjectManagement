@@ -44,8 +44,9 @@ async function remove(id: string): Promise<void> {
 
 /** Schedules a row of the communication plan with a template. */
 async function schedule(row: 'report' | 'steering', templateId: string | null) {
+  const days = (await l.api('layla').reports.rules.query({ projectId: P })).rules.find((r) => r.itemId === ROWS[row]);
   const { ruleId } = await l.api('layla').reports.schedule.mutate({
-    itemId: ROWS[row], kind: row === 'report' ? 'client_progress' : 'steering_pack', audiencePartyId: DEMO.partyClient, language: 'en', templateId,
+    itemId: ROWS[row], version: days?.version ?? null, kind: row === 'report' ? 'client_progress' : 'steering_pack', audiencePartyId: DEMO.partyClient, language: 'en', templateId,
     every: row === 'report' ? { n: 2, unit: 'weeks' } : { n: 1, unit: 'months' }, firstOn: row === 'report' ? '2027-03-11' : '2027-04-07', remindDays: 5,
   });
   rules[row] = ruleId;
