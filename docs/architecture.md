@@ -1242,6 +1242,7 @@ Tests: `pages.test.ts`, `fetched.test.ts` and `places.test.ts` in `apps/app/src/
 - **What never changes is kept** (`apps/server/src/web.ts`). The build writes the sum of its content into the name of each part of the app, each picture and each font. A browser keeps those for a year without asking again. Everything else, `index.html` first, is asked for each time, so a new version is there at the next visit.
 - **They are sent small.** `pnpm build:web` ends by writing a brotli and a gzip copy beside each file (`apps/app/scripts/smaller.mts`), and the server sends the one the browser can read. Only the app's own files: an answer, an export or a signed link is sent as it always was.
 - **A file that isn't there is said to be missing.** A tab that was open before a new version asks for parts that are gone. Under `/_expo/` and `/assets/` that is a 404 that nothing keeps, and never the app's page, which a browser would try to run.
+- **The first load holds what the first page needs.** What two or more pages share comes with the first of them that is opened, and only what every page needs comes with the frame (`experiments.chunking` in `apps/app/app.json`).
 
 Tests: `apps/server/src/web.test.ts`.
 
