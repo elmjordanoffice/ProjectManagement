@@ -58,18 +58,40 @@ describe('one reading', () => {
     expect(await withReading(db, LAYLA, (tx) => nameOf(tx, DEMO.project))).not.toBe('Changed');
   });
 
-  it('makes a setting each time it is asked to, and carries it to what is asked after', async () => {
-    const day = (tx: Tx) => tx.execute<{ on: string }>(sql`select current_setting('app.today', true) as on, ${Math.random()}::float8`).then((r) => r.rows[0]!.on);
+  it('keeps no answer from before a setting: the same plain question is answered for the day set last', async () => {
+    const day = (tx: Tx) => tx.execute<{ on: string }>(sql`select current_setting('app.today', true) as on`).then((r) => r.rows[0]!.on);
     const set = (tx: Tx, on: string) => tx.execute(sql`select set_config('app.today', ${on}, true)`);
     const days = await withReading(db, LAYLA, async (tx) => {
       await set(tx, '2027-03-10');
       const first = await day(tx);
       await set(tx, '2027-03-11');
       const second = await day(tx);
+      await tx.execute(sql.raw(`set local app.today = '2027-03-12'`));
+      const third = await day(tx);
       await set(tx, '2027-03-10');
-      return [first, second, await day(tx)];
+      return [first, second, third, await day(tx)];
     });
-    expect(days).toEqual(['2027-03-10', '2027-03-11', '2027-03-10']);
+    expect(days).toEqual(['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-10']);
+  });
+
+  it('gives nobody what was answered for the person set before them, even what was asked in the same breath', async () => {
+    const as = (tx: Tx, who: { userId: string; orgId: string }) => tx.execute(sql`select set_config('app.user_id', ${who.userId}, true), set_config('app.org_id', ${who.orgId}, true)`);
+    const both = async (tx: Tx) => ({ who: await reader(tx), ours: await nameOf(tx, DEMO.project), others: await nameOf(tx, OTHER.project) });
+    const layla = { who: LAYLA.userId, ours: expect.any(String), others: null };
+    const theirs = { who: THEIRS.userId, ours: null, others: 'Other project' };
+    const [first, second, third, again] = await withReading(db, LAYLA, async (tx) => {
+      const before = await both(tx);
+      await as(tx, THEIRS);
+      const after = await both(tx);
+      // Asked together, one before the setting and one after it: each is answered for whoever was set when it was asked.
+      const asked = reader(tx);
+      const setting = as(tx, LAYLA);
+      const askedAfter = reader(tx);
+      await setting;
+      return [before, after, [await asked, await askedAfter], await both(tx)] as const;
+    });
+    expect([first, second, again]).toEqual([layla, theirs, layla]);
+    expect(third).toEqual([THEIRS.userId, LAYLA.userId]);
   });
 });
 

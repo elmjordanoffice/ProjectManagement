@@ -89,11 +89,16 @@ export async function withContext<T>(db: Db, ctx: RequestContext, fn: (tx: Tx) =
 
 const dialect = new PgDialect();
 
+/** What changes a setting of the transaction, and with it whom or which day the rows are read for. */
+const SETS = /\bset_config\b|^\s*(?:set|reset)\b/i;
+
 /**
  * One reading as the person in the organisation: a transaction that sees the records as they stood when it
  * opened and can change nothing, so a question asked twice in it has one answer. That question is asked of
  * the database once, and its answer, which whoever asks must leave as it is, ends with the reading. It is
- * opened as one person in one organisation, so nothing in it can be another's.
+ * opened as one person in one organisation, so nothing in it can be another's. A setting made inside it (the
+ * person, the organisation, the day, a replay) can change every answer, so nothing answered before it is given
+ * after it.
  */
 export function withReading<T>(db: Db, ctx: RequestContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return withContext(
@@ -104,15 +109,19 @@ export function withReading<T>(db: Db, ctx: RequestContext, fn: (tx: Tx) => Prom
       return fn(
         askingWith(tx, (query) => {
           const { sql: text, params } = typeof query === 'string' ? { sql: query, params: [] } : dialect.sqlToQuery(query.getSQL());
-          // A setting is made each time it is asked for; everything else a reading asks is a question.
-          if (text.includes('set_config')) return tx.execute(query);
+          if (SETS.test(text)) {
+            answers.clear();
+            return tx.execute(query);
+          }
           const key = JSON.stringify([text, params], (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v));
           const found = answers.get(key);
           if (found) return found;
           const asked: Promise<unknown> = tx.execute(query);
           answers.set(key, asked);
           // One that fails is forgotten, so the next to ask hears the refusal for itself.
-          asked.catch(() => answers.delete(key));
+          asked.catch(() => {
+            if (answers.get(key) === asked) answers.delete(key);
+          });
           return asked;
         }),
       );

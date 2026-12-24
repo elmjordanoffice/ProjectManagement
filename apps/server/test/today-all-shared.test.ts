@@ -8,9 +8,11 @@
  * the status that run recorded.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createDb, createPool, DEMO, sql, withReading } from '@almodeer/db';
 import type * as Db from '@almodeer/db';
 import type { TodayDigest } from '@almodeer/domain';
 import type * as Shared from '../src/today/shared';
+import { baseEnv } from './helpers';
 import { heldBy, PEOPLE, playedToday, type Person, type PlayedToday } from './today-all-setup';
 
 /** Whether loads are shared, how many times each kind of load was made, and how many readings were opened. */
@@ -117,6 +119,25 @@ describe('loads shared within a digest, and within a list of matters', () => {
     const lists = [...shared.values()].flatMap((r) => r.matters);
     expect([...new Set(lists.map((l) => l.myRole))].sort()).toEqual(['client_rep', 'manager', 'co_manager', 'sponsor', 'team', 'vendor_rep'].sort());
     for (const role of ['manager', 'co_manager', 'team', 'sponsor']) expect([role, lists.some((l) => l.myRole === role && l.list.matters.length > 0)]).toEqual([role, true]);
+  });
+
+  it('are frozen while they are compared: a sort in place, a row added or a changed field throws', async () => {
+    const pool = createPool(baseEnv.DATABASE_URL, 1);
+    try {
+      await withReading(createDb(pool), { userId: DEMO.users.layla.id, orgId: DEMO.org }, async (tx) => {
+        const ask = () => tx.execute<{ id: string; made: { by: string } }>(sql`select id, jsonb_build_object('by', name) as made from project order by code`);
+        const { rows } = await ask();
+        expect(rows.length).toBeGreaterThan(1);
+        expect(() => rows.sort((a, b) => b.id.localeCompare(a.id))).toThrow(TypeError);
+        expect(() => rows.push(rows[0]!)).toThrow(TypeError);
+        expect(() => (rows[0]!.id = 'another')).toThrow(TypeError);
+        expect(() => (rows[0]!.made.by = 'another')).toThrow(TypeError);
+        // Whoever asks next is handed the very same rows.
+        expect((await ask()).rows).toBe(rows);
+      });
+    } finally {
+      await pool.end();
+    }
   });
 
   it('a project manager’s list of matters reads the plan, its commitments, the contract calendar and the status once each', async () => {
