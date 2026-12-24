@@ -640,9 +640,9 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
                   {x.line}
                 </Words>
                 {x.entry ? (
-                  <Made page={page} entry={x.entry} landing={`issue:${x.taskId}`} />
+                  <Made page={page} entry={x.entry} landing={`issue:${a.id}:${x.taskId}`} />
                 ) : canIssue ? (
-                  <Act small landing={`issue:${x.taskId}`} onPress={() => setIssue({ answerId: a.id, taskId: x.taskId, name: x.item })}>
+                  <Act small landing={`issue:${a.id}:${x.taskId}`} onPress={() => setIssue({ answerId: a.id, taskId: x.taskId, name: x.item })}>
                     {w.standup.issue}
                   </Act>
                 ) : null}
