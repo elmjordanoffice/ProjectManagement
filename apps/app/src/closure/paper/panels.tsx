@@ -233,7 +233,7 @@ export function ByPanel({ pack, steps, onClose }: PanelOf) {
   const w = all.by;
   const refused = usePackRefusal(pack.party);
   const tell = useTell();
-  const form = useWrittenOver('answerBy', pack.id, pack.version, { on: pack.answerBy }, { on: { label: w.field, said: formatDate(locale, pack.answerBy) } });
+  const form = useWrittenOver('answerBy', pack.id, pack.version, { on: pack.answerBy }, { on: { label: w.field, said: formatDate(locale, pack.answerBy, 'long') } });
   const typed = form.draft.on;
   const day = parseDay(typed);
   const past = !!day && day < pack.today;
