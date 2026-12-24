@@ -95,6 +95,7 @@ export * from './documentsPageWords';
 export * from './factsPageWords';
 export * from './outgoingPageWords';
 export * from './plansPageWords';
+export * from './planHomeWords';
 export * from './planPageWords';
 export * from './kickoffPageWords';
 export * from './scheduleWords';
