@@ -140,7 +140,7 @@ export function stretchRows(locale: Locale, c: ChancesForWords): { show: string;
     rows: c.stretches.map((s) => {
       const from = longDate(locale, s.from);
       const to = longDate(locale, s.to);
-      const share = interpolate(w.share, { done: daysDone(locale, s.doneDays), planned: pluralise(locale, words(locale).phrases.daysOfWork, s.plannedDays), per100: per100(locale, s.pace) });
+      const share = interpolate(w.share, { done: daysDone(locale, s.doneDays), planned: pluralise(locale, words(locale).phrases.daysOwed, s.plannedDays), per100: per100(locale, s.pace) });
       const date = dated ? stretchDate(locale, s) : null;
       return { dates: interpolate(w.dates, { from, to }), share, date, line: date ? interpolate(w.row, { from, to, share, date }) : interpolate(w.rowTooEarly, { from, to, share }) };
     }),

@@ -29,7 +29,8 @@ export const foresightAr: typeof foresightEn = {
     }),
     // After «بفارق» and «بين», so two is «يومين» and never «يومان».
     days: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
-    daysOfWork: plural({ one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
+    // After «من أصل», with «مستحق» in the form that each count asks for.
+    daysOwed: plural({ one: 'يوم عمل واحد مستحق', two: 'يومَي عمل مستحقَّين', few: '{count} أيام عمل مستحقة', many: '{count} يوم عمل مستحقًا', other: '{count} يوم عمل مستحق' }),
   },
   approach: { step_by_step: 'خطوة بخطوة', sprints: 'على دورات', mixed: 'بنهج مختلط', flow: 'بتدفق مستمر' },
   approachRun: { step_by_step: 'خطوة بخطوة', sprints: 'على دورات', mixed: 'بنهج مختلط', flow: 'بتدفق مستمر' },
@@ -69,7 +70,7 @@ export const foresightAr: typeof foresightEn = {
     title: 'كيف تُحسب الفرص',
     stretchesTitle: '{stretches}.',
     stretchesBody:
-      'منذ بدء أول مهمة في خط الأساس يوم {date}، تنتهي كل أسبوع فترة عمل من أربعة أسابيع. وفي كل فترة أُنجز من العمل المتاح للتنفيذ جزءٌ مما كان مستحقًا منه، وهذه وتيرتها. وتراوحت بين {lowest} و {highest} من كل 100 يوم عمل مستحق، وكانت في الأسابيع الأربعة الأخيرة {last} من كل 100.',
+      'منذ بدء أول مهمة في خط الأساس يوم {date}، تنتهي كل أسبوع فترة عمل من أربعة أسابيع. وفي كل فترة أُنجز من العمل المتاح للتنفيذ جزءٌ مما كان مستحقًا منه، وهذه وتيرتها. وتراوحت بين {lowest} و{highest} من كل 100 يوم عمل مستحق، وكانت في الأسابيع الأربعة الأخيرة {last} من كل 100.',
     replayTitle: 'إعادة كل فترة.',
     replayBody: 'لكل فترة، يُعاد تشغيل باقي الجدول الزمني بوتيرة تلك الفترة، مع الإبقاء على الروابط وأيام عمل المشروع، ويُقرأ متى ينتهي «{key}». وينتهي بحلول موعد العقد في {m} من أصل {k}.',
     replayBodyNone: 'لكل فترة، يُعاد تشغيل باقي الجدول الزمني بوتيرة تلك الفترة، مع الإبقاء على الروابط وأيام عمل المشروع، ويُقرأ متى ينتهي «{key}». ولا ينتهي بحلول موعد العقد في أيٍّ من الفترات الـ{k}.',
@@ -95,14 +96,14 @@ export const foresightAr: typeof foresightEn = {
     slowest: 'الأبطأ · {date}',
     row: 'من {from} إلى {to}: {share}؛ والموعد الناتج {date}.',
     rowTooEarly: 'من {from} إلى {to}: {share}.',
-    share: 'أُنجز {done} من أصل {planned} كانت مستحقة، أي {per100} من كل\u00a0100',
+    share: 'أُنجز {done} من أصل {planned}، أي {per100} من كل\u00a0100',
     dates: 'من {from} إلى {to}',
     beyond: 'بعد {date}',
-    more: 'و {n} غيرها',
+    more: 'و{n} غيرها',
     dot: 'فترة من {from} إلى {to}: {date}',
   },
   outside: {
-    line: 'من {projects}، انتهى {late} بعد موعد خط الأساس الأول، بفارق بين {min} و {days}.',
+    line: 'من {projects}، انتهى {late} بعد موعد خط الأساس الأول، بفارق بين {min} و{days}.',
     lineOne: 'من {projects}، انتهى {late} بعد موعد خط الأساس الأول، بفارق {days}.',
     noneLate: 'من {projects}، لم ينتهِ أيٌّ منها بعد موعد خط الأساس الأول.',
     title: 'نظرة من الخارج',

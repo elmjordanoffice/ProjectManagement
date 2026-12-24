@@ -85,6 +85,26 @@ export function archivedBanner(locale: Locale, a: { on: string; by: string | nul
   return { readOnly: w.bannerReadOnly, rest: a.by ? interpolate(w.banner, { date: longDate(locale, a.on), name: own(locale, a.by) }) : interpolate(w.bannerAlone, { date: longDate(locale, a.on) }) };
 }
 
+/** "Archived on 3 March by Layla", or without the person once the organisation no longer knows them. */
+export function archivedOnLine(locale: Locale, a: { on: string; by: string | null }): string {
+  const w = words(locale).retention;
+  const date = longDate(locale, a.on);
+  return a.by ? interpolate(w.archivedOn, { date, name: own(locale, a.by) }) : interpolate(w.archivedAlone, { date });
+}
+
+/** What a deleted project was, when it went and who asked, where the organisation still knows them. */
+export function tombstoneLine(locale: Locale, t: { name: string; code: string; deletedOn: string; by: string | null; files: number; records: number }): string {
+  const w = words(locale).retention;
+  const of = {
+    name: own(locale, t.name),
+    code: own(locale, t.code),
+    date: longDate(locale, t.deletedOn),
+    files: archivePhrase(locale, 'files', t.files),
+    records: pluralise(locale, w.recordsCount, t.records),
+  };
+  return t.by ? interpolate(w.tombstone, { ...of, by: own(locale, t.by) }) : interpolate(w.tombstoneAlone, of);
+}
+
 /** Organisation → Projects → Archived's sentence (section 3.2). */
 export function archivedProjectsSentence(locale: Locale, f: { count: number; past: number; years: number | null }): string {
   const w = words(locale).retention;

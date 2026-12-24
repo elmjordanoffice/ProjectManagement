@@ -337,6 +337,8 @@ export const archiveEn = {
     keptUntilDeleted: 'Kept until deleted',
     past: 'Past the keeping period',
     archivedOn: 'Archived on {date} by {name}',
+    /** Whoever did it isn't known any more. */
+    archivedAlone: 'Archived on {date}',
     today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',
@@ -352,6 +354,8 @@ export const archiveEn = {
     restore: 'Restore',
     tombstones: 'Deleted projects',
     tombstone: '{name} ({code}): deleted on {date}, asked for by {by}; {files} and {records} went.',
+    /** Whoever asked has left the organisation, so it no longer knows them. */
+    tombstoneAlone: '{name} ({code}): deleted on {date}; {files} and {records} went.',
     recordsCount: plural({ one: '1 record', other: '{count} records' }),
   },
 

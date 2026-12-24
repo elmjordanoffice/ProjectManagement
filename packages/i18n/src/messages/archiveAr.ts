@@ -374,6 +374,7 @@ export const archiveAr: typeof archiveEn = {
     keptUntilDeleted: 'محفوظ حتى يُحذف',
     past: 'تجاوز مدة الحفظ',
     archivedOn: 'أُرشف في {date}، أرشفه {name}',
+    archivedAlone: 'أُرشف في {date}',
     today: 'اليوم',
     delete: 'حذف هذا المشروع نهائيًا',
     deleteTitle: 'حذف «{project}» نهائيًا',
@@ -389,6 +390,7 @@ export const archiveAr: typeof archiveEn = {
     restore: 'استعادة',
     tombstones: 'المشاريع المحذوفة',
     tombstone: '«{name}» ({code}): حُذف في {date}، بطلب من {by}؛ وذهب معه {files} و{records}.',
+    tombstoneAlone: '«{name}» ({code}): حُذف في {date}؛ وذهب معه {files} و{records}.',
     recordsCount: plural({ one: 'سجل واحد', two: 'سجلان', few: '{count} سجلات', many: '{count} سجلًا', other: '{count} سجل' }),
   },
 
