@@ -417,7 +417,8 @@ const checks: Check[] = [
       const once = await inTable(page);
       if (once.at !== 'response' || once.row !== 'R3') return `the first press led to ${once.at} of ${once.row}`;
       await cell.click();
-      await page.waitForTimeout(120);
+      // As long as a busy machine takes to draw the field.
+      await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA', null, { timeout: 3000 }).catch(() => {});
       const twice = await inTable(page);
       return twice.at === 'textarea' && twice.words.length > 0 ? null : `the second press led to ${twice.at}`;
     },
