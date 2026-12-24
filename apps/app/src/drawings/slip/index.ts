@@ -4,5 +4,6 @@ export { Changes } from './Changes';
 export { RoomLine, ShortSlip } from './Flat';
 export { GoLiveLine, GoLiveWords } from './GoLive';
 export { useSlipList } from './list';
+export { Offers } from './Offers';
 export { Post } from './Post';
 export { SlipLine } from './SlipLine';

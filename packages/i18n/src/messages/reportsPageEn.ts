@@ -112,6 +112,7 @@ export const reportsPageEn = {
   },
   reader: {
     earlier: 'Earlier ones',
+    empty: 'The project’s reports come here once they have been sent to you.',
   },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },
   foot: { communication: 'Communication plan', documents: 'Documents', health: 'Project health' },

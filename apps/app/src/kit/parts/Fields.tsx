@@ -46,7 +46,7 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
       {unlabelled ? null : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, marginBottom: 6 }}>
           {/* A press on the label goes to the field. A screen reader hears it as the field's own name. */}
-          <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()}>
+          <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()} style={{ maxWidth: '100%' }}>
             <Words as="note" weight="600">
               {label}
             </Words>

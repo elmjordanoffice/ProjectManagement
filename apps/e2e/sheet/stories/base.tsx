@@ -281,7 +281,6 @@ function PlanBrief() {
     <Brief
       name={say('Plan', 'الخطة')}
       home
-      ends="quiet"
       top={
         <>
           <Words as="lead" heading={1}>

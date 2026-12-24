@@ -101,6 +101,7 @@ export const reportsPageAr: typeof reportsPageEn = {
   },
   reader: {
     earlier: 'ما سبقه',
+    empty: 'تظهر هنا تقارير المشروع بعد إرسالها إليك.',
   },
   groups: { out: 'ما سُلِّم، وما يأتي', time: 'عند اتساع الوقت' },
   foot: { communication: 'خطة التواصل', documents: 'المستندات', health: 'صحة المشروع' },
