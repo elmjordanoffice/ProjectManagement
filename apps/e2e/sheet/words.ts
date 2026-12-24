@@ -36,6 +36,9 @@ interface Line {
   words: string;
   /** The bar or the panel it stands in, which stands over the page and covers what passes under it: 0 is the page. */
   over: number;
+  /** The part that moves under the finger it stands in, and whether it is past that part's edge just now, where nothing of it is seen. */
+  part: number;
+  past: boolean;
   x: number;
   y: number;
   width: number;
@@ -57,12 +60,21 @@ function lines(page: Page): Promise<Line[]> {
       if (!bars.includes(bar)) bars.push(bar);
       return bars.indexOf(bar) + 1;
     };
+    const moves = (el: Element | null): Element | null => (!el || el === document.body || (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) ? el : moves(el.parentElement));
+    const parts: Element[] = [];
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) => (node.textContent?.trim() && !node.parentElement!.closest('script, style') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
       if (!seen(node.parentElement)) continue;
+      const mover = moves(node.parentElement);
+      const part = !mover || mover === document.body ? null : mover;
+      if (part && !parts.includes(part)) parts.push(part);
+      const shown = part?.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(node);
-      for (const { x, y, width, height } of range.getClientRects()) if (width > 1) found.push({ words: node.textContent!.trim(), over: over(node.parentElement), x, y: y + height * 0.2, width, height: height * 0.6 });
+      for (const { x, y, width, height } of range.getClientRects()) {
+        const past = !!shown && (y + height * 0.8 <= shown.top || y + height * 0.2 >= shown.bottom);
+        if (width > 1) found.push({ words: node.textContent!.trim(), over: over(node.parentElement), part: part ? parts.indexOf(part) + 1 : 0, past, x, y: y + height * 0.2, width, height: height * 0.6 });
+      }
     }
     return found;
   });
@@ -96,9 +108,12 @@ function cutShort(page: Page): Promise<string[]> {
 
 const shared = (a: number, b: number, c: number, d: number) => Math.min(a + b, c + d) - Math.max(a, c);
 
+/** Whether two lines can be seen together: what is past the edge of the part it moves in meets only what moves with it. */
+const together = (a: Line, b: Line) => a.over === b.over && (a.part === b.part || !(a.past || b.past));
+
 /** The pairs of lines that lie on each other. A pixel is let off, as letters are never as wide as their box. */
 function meeting(all: readonly Line[]): string[] {
-  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.over === b.over && shared(a.x, a.width, b.x, b.width) > 1 && shared(a.y, a.height, b.y, b.height) > 1).map((b) => `"${a.words}" lies on "${b.words}"`));
+  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => together(a, b) && shared(a.x, a.width, b.x, b.width) > 1 && shared(a.y, a.height, b.y, b.height) > 1).map((b) => `"${a.words}" lies on "${b.words}"`));
 }
 
 /** What stands elsewhere in one than in the other. */

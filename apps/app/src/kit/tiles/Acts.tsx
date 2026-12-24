@@ -17,7 +17,7 @@ export function Third({ children, said, landing, ...to }: ThirdProps) {
   const { c } = useLook();
   const node = usePlace<TargetNode>(landing, { leaves: true });
   return (
-    <Target ref={node} to={to as Press} aria-label={said} gives style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: corners.full, backgroundColor: hovered ? c.hover : undefined })}>
+    <Target ref={node} to={to as Press} aria-label={said} gives style={({ hovered }) => ({ maxWidth: '100%', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: corners.full, backgroundColor: hovered ? c.hover : undefined })}>
       {({ hovered }) => (
         <Words weight="600" tight tone={hovered ? 'ink' : 'mute'}>
           {children}

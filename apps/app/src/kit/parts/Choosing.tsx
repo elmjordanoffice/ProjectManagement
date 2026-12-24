@@ -12,7 +12,7 @@ import { Words } from '../Words';
 import { Acts, pressedIn } from './Buttons';
 import type { AnswersProps, ChoicesProps, FilterProps, StepperProps, TriesProps } from './contract';
 import type { KeyPress } from './Floating';
-import { Gauge, useWidths } from './Gauge';
+import { Gauge, Room, useWidths } from './Gauge';
 import { moveTo } from './keys';
 import { useTell } from './tell';
 
@@ -220,9 +220,11 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
                       {said(on)}
                     </Words>
                     {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
-                    <Words as={as} weight="600" tight={!small} figures hidden style={{ height: 0, overflow: 'hidden' }}>
-                      {said(true)}
-                    </Words>
+                    <Room>
+                      <Words as={as} weight="600" tight={!small} figures>
+                        {said(true)}
+                      </Words>
+                    </Room>
                   </View>
                 );
               }}

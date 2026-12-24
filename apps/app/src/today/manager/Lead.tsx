@@ -93,7 +93,8 @@ function Kinds() {
   const read = useQuery(trpc.reading.items.queryOptions({ projectId }));
   if (read.isError) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
   if (!read.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
-  const beside = width / scale >= 480 ? 3 : 2;
+  // By the room their letters leave: a kind never runs into the next.
+  const beside = width / scale >= 480 ? 3 : width / scale >= 240 ? 2 : 1;
   return (
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, rowGap: 4 }}>
       {factsByKind(read.data).map(({ kind, count }) => (
