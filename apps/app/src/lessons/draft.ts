@@ -1,5 +1,5 @@
 /** A lesson as its panel holds it, and what of it goes to the server. */
-import type { CostOrSaving } from '@almodeer/domain';
+import { DEFAULT_LESSON_SCOPE, type CostOrSaving, type LessonScope } from '@almodeer/domain';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { costDraftOf, type CostDraft } from '../knowledge/costDraft';
 import { tagsFrom } from '../knowledge/words';
@@ -16,6 +16,8 @@ export interface LessonDraft {
   /** One line, with commas between them. */
   tags: string;
   owner: string | null;
+  /** Who may read a new one once it is confirmed. One that is there is shared by itself, not here. */
+  scope: LessonScope;
 }
 
 export const draftOf = (e: Entry | null, joined: (tags: readonly string[]) => string): LessonDraft => ({
@@ -27,6 +29,7 @@ export const draftOf = (e: Entry | null, joined: (tags: readonly string[]) => st
   cost: costDraftOf(e && costOf(e)),
   tags: joined(e?.tags ?? []),
   owner: e?.owner?.id ?? null,
+  scope: DEFAULT_LESSON_SCOPE,
 });
 
 type Sent = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version'>;

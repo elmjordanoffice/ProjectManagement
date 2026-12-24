@@ -52,7 +52,8 @@ export interface RequestInput {
 
 export interface ChangesActs {
   record: (input: RequestInput) => Promise<{ id: string; label: string }>;
-  reword: (request: ChangeItem, input: Omit<RequestInput, 'origin'>) => Promise<void>;
+  /** At the version the person last saw: the server refuses an older one. */
+  reword: (request: Pick<ChangeItem, 'id' | 'version'>, input: Omit<RequestInput, 'origin'>) => Promise<void>;
   setAssessBy: (request: ChangeItem, day: string) => Promise<void>;
   exportLink: (asked: ExportAsked) => Promise<{ url: string }>;
 }

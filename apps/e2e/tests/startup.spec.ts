@@ -842,6 +842,73 @@ test('a section open for editing keeps what the manager typed when the co-manage
   await expect(page.getByText('Changes save as you type')).toBeVisible();
 });
 
+test('what a colleague writes in a plan meanwhile is shown under a gap that is filled in here, and under the words on a point’s card, and stands until it was seen', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  await asHana(request);
+  const scope = await planOf(request, 'scope');
+  if (scope.version.status !== 'draft') await trpc(request, 'plans.newVersion', { documentId: scope.documentId }, 'mutation');
+  type Table = { rows: { cells: Record<string, string> }[] };
+  const sections = async () => (await planOf(request, 'scope')).version.content.sections;
+  const accepted = async () => ((await sections()).deliverables as unknown as Table).rows.slice(0, 2).map((r) => r.cells.acceptance ?? '');
+  const elsewhere = async (section: string, change: (was: never) => object) => {
+    const { version } = await planOf(request, 'scope');
+    await trpc(request, 'plans.editSection', { versionId: version.id, rowVersion: version.rowVersion, section, value: change(version.content.sections[section] as never) }, 'mutation');
+  };
+  const fill = (words: readonly string[]) => elsewhere('deliverables', (was: Table) => ({ ...was, rows: was.rows.map((r, i) => (i < words.length ? { ...r, cells: { ...r.cells, acceptance: words[i] } } : r)) }));
+  // Two deliverables lose their criteria, so that the second opinion finds them.
+  await fill(['', '']);
+  await page.goto('/plan/plans/scope');
+  await expect(heading(page, 'Scope statement')).toBeVisible();
+  await askForSecondOpinion(page);
+
+  // Hana's words for the first reach the server before the page has heard of them.
+  const [mine, theirs] = ['The client signs the acceptance form within its review period.', 'Hana’s criteria: both sides sign the design.'];
+  await page.getByRole('note').filter({ hasText: '2 deliverables have no acceptance criteria' }).getByRole('button', { name: 'Fill them in' }).click();
+  const panel = page.getByRole('dialog', { name: 'Fill them in' });
+  const fields = panel.getByRole('textbox', { name: 'Accepted when', exact: true });
+  for (const i of [0, 1]) await fields.nth(i).fill(mine);
+  let hold = true;
+  await page.route(
+    (url) => url.pathname.includes('plans.get'),
+    async (route) => {
+      while (hold) await new Promise((done) => setTimeout(done, 50));
+      await route.continue();
+    },
+  );
+  await fill([theirs, '']);
+  const keep = panel.getByRole('button', { name: 'Keep them' });
+  await keep.click();
+  hold = false;
+  await expect(panel.getByRole('alert')).toContainText('Someone changed “Solution design document” while you were writing.');
+  await expect(panel.getByText(`Now: ${theirs}`, { exact: true })).toBeVisible();
+  await expect(fields.first()).toHaveValue(mine);
+  expect(await accepted()).toEqual([theirs, '']);
+  await keep.click();
+  await expect(panel).toBeHidden();
+  expect(await accepted()).toEqual([mine, mine]);
+
+  // On a point's card, where the page has heard of Hana's words by the time these are kept.
+  const card = page.getByRole('note').filter({ hasText: 'It does not say which of the two testing dates the plan follows' });
+  const was = (await sections()).acceptance!.text as string;
+  await card.getByRole('button', { name: 'Change it' }).click();
+  const words = card.getByRole('textbox', { name: 'In “How acceptance works”, write' });
+  await expect(words).toHaveValue(was);
+  const here = `${was} Testing follows the 15 June release.`;
+  await words.fill(here);
+  const there = `${was} Hana’s: the date the client confirms holds.`;
+  await elsewhere('acceptance', (now: object) => ({ ...now, text: there }));
+  await expect(card.getByText(`Now: ${there}`, { exact: true })).toBeVisible();
+  const change = card.getByRole('button', { name: 'Keep the words' });
+  await change.click();
+  await expect(card.getByRole('alert')).toContainText('Someone changed “How acceptance works” while you were writing.');
+  expect((await sections()).acceptance!.text).toBe(there);
+  await change.click();
+  await expect(words).toHaveCount(0);
+  await expect.poll(async () => (await sections()).acceptance!.text).toBe(here);
+});
+
 test('what a plan couldn’t save before its page was left is back when the manager is, is saved then, and the page says so', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');

@@ -2000,7 +2000,7 @@ export const en = {
     },
     shortcuts: {
       title: 'Keyboard shortcuts',
-      intro: 'The first of these work anywhere. The others work while you are not typing in a field.',
+      intro: 'The first group works anywhere. The others work while you are not typing in a field.',
       everywhere: 'Everywhere',
       plan: 'Schedule',
       lists: 'Lists',

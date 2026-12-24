@@ -13,7 +13,7 @@ import { useLook } from '../kit/look';
 import type { Channel, RecordedView, Waiting, WaitingCard } from './data';
 import { everyMessage, type Held, type Said, type Thread } from './hold';
 import { toSend } from './naming';
-import { outbox, type Unsent, type Written } from './outbox';
+import { outbox, useOutboxPlace, type Unsent, type Written } from './outbox';
 
 /** What is open over the page. */
 export type Opened =
@@ -77,6 +77,8 @@ export interface Acts {
   deputyReads: (reads: boolean) => Promise<void>;
   send: (written: Written, replyTo: string | null) => Promise<void>;
   sendAgain: (one: Unsent) => Promise<void>;
+  /** Takes away what wasn't sent. */
+  takeAway: (one: Unsent) => void;
   /** Says what a panel's press did, once the panel is gone. */
   said: (words: string) => void;
   /** Has everything a record can change read again. The channel's page is joined to by its own stream. */
@@ -107,6 +109,7 @@ export function useActs(projectId: string, w: TalkWords, channel: Channel): Acts
   const [refused, setRefused] = useState<Readonly<Record<string, { error?: unknown; why?: string }>>>({});
   const [undos, setUndos] = useState<Readonly<Record<string, () => void>>>({});
   const now = useRef(going);
+  const place = useOutboxPlace();
 
   const refusal = useCallback(
     (error: unknown) => {
@@ -157,7 +160,7 @@ export function useActs(projectId: string, w: TalkWords, channel: Channel): Acts
     });
 
   const send = async (one: Unsent) => {
-    outbox.put(projectId, { ...one, failed: null });
+    outbox.put(place, { ...one, failed: null });
     const { words, records } = toSend(one.text, one.named);
     // A new message names only records, since `keep` is for one that is being changed.
     const refs = records.flatMap((r) => ('keep' in r ? [] : [r]));
@@ -165,9 +168,9 @@ export function useActs(projectId: string, w: TalkWords, channel: Channel): Acts
     try {
       const sent = await client.conversation.post.mutate({ projectId, channelId: files[0]?.channelId ?? null, id, words, replyTo, files: files.map((f) => f.id), records: refs });
       await news();
-      outbox.take(projectId, sent.id);
+      outbox.take(place, sent.id);
     } catch (error) {
-      outbox.put(projectId, { ...one, failed: { why: w.refused(errorCode(error)) } });
+      outbox.put(place, { ...one, failed: { why: w.refused(errorCode(error)) } });
     }
   };
 
@@ -232,6 +235,7 @@ export function useActs(projectId: string, w: TalkWords, channel: Channel): Acts
       }),
     send: (written, replyTo) => send({ ...written, id: uuidv7(), replyTo, failed: null }),
     sendAgain: send,
+    takeAway: (one) => outbox.take(place, one.id),
   };
 }
 

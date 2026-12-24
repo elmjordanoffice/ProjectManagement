@@ -128,8 +128,8 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
           request={request}
           today={today}
           askers={seen.askers}
-          onSave={async (input) => {
-            await acts.reword(input);
+          onSave={async (input, version) => {
+            await acts.reword(version, input);
             close();
             tell(w.ask.wordsSaved);
           }}

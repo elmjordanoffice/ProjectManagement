@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Field, Loading, NotLoaded, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { usePlanActions, type Saved } from '../plan/actions';
+import { useCorrection } from '../registers/useCorrection';
 import { File } from './Comment';
-import { useDraft } from './drafts';
 import { Fold, Heading, Said } from './parts';
 import { useTaskPage } from './useTask';
 
@@ -19,36 +20,20 @@ export function NotesFold({ first = false }: { first?: boolean }) {
 }
 
 function Inside() {
-  const { w, task, canEdit, activity, change, say } = useTaskPage();
+  const { w, m, task, canEdit, activity, change, say } = useTaskPage();
   const actions = usePlanActions();
-  const [draft, setDraft] = useDraft(`${task.id} note`);
-  const [touched, setTouched] = useState(draft !== '');
   const [why, setWhy] = useState<string | null>(null);
   const saved = task.notes ?? '';
-  // What the note held, and the task's version, when this edit began: a teammate's note written meanwhile is never overwritten unseen.
-  const [began, setBegan] = useState({ value: saved, version: task.version });
-  const [refused, setRefused] = useState(false);
-  // It stands under one's own words once those were refused, so keeping them is a choice made over it.
-  const theirs = touched && refused && saved !== began.value ? saved : null;
-  const latest = useRef(draft);
+  const own = useCorrection('taskNote', task.id, task.version, { words: saved });
+  const { words } = own.draft;
+  const latest = useRef(words);
+  latest.current = words;
   // The field was left while its last save was on its way.
   const left = useRef(false);
-  const write = (words: string) => {
-    latest.current = words;
-    if (!touched) setBegan({ value: saved, version: task.version });
-    setTouched(true);
-    setDraft(words);
-  };
   const [busy, setBusy] = useState(false);
-  const keep = async () => {
-    if (busy) left.current = true;
-    if (!touched || busy) return;
-    if (draft.trim() === saved.trim()) {
-      setTouched(false);
-      setDraft('');
-      return;
-    }
-    const version = theirs !== null || saved === began.value ? task.version : began.version;
+  // A teammate's note, written since this one was begun: it stands under one's own, and only a press puts one's own in its place.
+  const theirs = !busy && own.clashes.length ? saved : null;
+  const keep = async (version: number) => {
     setBusy(true);
     let sent: string;
     let kept: Saved | null;
@@ -56,22 +41,24 @@ function Inside() {
       sent = latest.current;
       left.current = false;
       kept = await change('notes', () => actions.updateTask({ ...task, version }, { notes: sent.trim() || null }));
+      if (kept) own.saved({ words: sent.trim() });
     } while (kept && left.current && latest.current !== sent);
     setBusy(false);
-    setRefused(!kept);
-    if (!kept) return;
-    if (latest.current === sent) {
-      setTouched(false);
-      setDraft('');
-    } else setBegan({ value: sent.trim(), version });
-    say('notes', { tone: 'success', words: w.dates.saved, undo: kept.undo });
+    if (kept) say('notes', { tone: 'success', words: w.dates.saved, undo: kept.undo });
+  };
+  const leave = () => {
+    if (busy) left.current = true;
+    else if (theirs !== null) say('notes', { tone: 'error', words: m.plan.errors.changedElsewhere });
+    else if (own.changed.words !== undefined) void keep(own.version);
+    else own.done();
   };
   const files = activity.data?.files ?? [];
   return (
     <View style={{ gap: 16 }}>
       {canEdit ? (
         <View>
-          <Field kind="lines" label={w.notes.label} placeholder={w.notes.hint} value={touched ? draft : saved} onChange={write} onLeave={() => void (theirs === null && keep())} />
+          <Brought of={own} changed={theirs !== null} />
+          <Field kind="lines" label={w.notes.label} placeholder={w.notes.hint} value={words} onChange={(next) => own.set({ words: next })} onLeave={leave} />
           <Said at="notes" />
           {theirs === null ? null : (
             <View style={{ marginTop: 10, gap: 8 }}>
@@ -80,17 +67,10 @@ function Inside() {
                 {theirs}
               </Words>
               <Acts>
-                <Act small waiting={busy} onPress={() => void keep()}>
+                <Act small waiting={busy} onPress={() => void keep(task.version)}>
                   {w.notes.mine}
                 </Act>
-                <Act
-                  small
-                  onPress={() => {
-                    setTouched(false);
-                    setRefused(false);
-                    setDraft('');
-                  }}
-                >
+                <Act small onPress={own.done}>
                   {w.notes.keepTheirs}
                 </Act>
               </Acts>

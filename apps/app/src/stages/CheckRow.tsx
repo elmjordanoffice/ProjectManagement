@@ -2,6 +2,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { interpolate, partsWords, stagesPageWords } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Stone } from '../drawings';
 import { Act, Acts, Answers, Field, Go, NotSaved, Second, Unfolds, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
@@ -98,6 +100,7 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
         <Unfolds open={asking && offered.length > 0} id={id} style={{ marginTop: 10, marginBottom: 6, maxWidth: 520 }}>
           <Asked
             name={name}
+            about={landing}
             offered={offered}
             onMark={async (as, words) => {
               await onMark(as, words);
@@ -113,17 +116,20 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
 }
 
 /** What the reader says of a check, and a few words with it, since everyone who reads the check reads them. `main` where keeping it is the page's one action. */
-export function Asked({ name, offered, onMark, opens, main = false }: { main?: boolean; name: string; offered: readonly MarkAs[]; onMark: CheckRowProps['onMark']; opens: MarkAs | undefined }) {
+export function Asked({ name, about, offered, onMark, opens, main = false }: { main?: boolean; name: string; /** Which check it is. */ about: string; offered: readonly MarkAs[]; onMark: CheckRowProps['onMark']; opens: MarkAs | undefined }) {
   const { locale, m } = useLook();
   const w = stagesPageWords(locale);
-  const [as, setAs] = useState<MarkAs | null>(opens ?? (offered.length > 1 ? null : offered[0]!));
-  const [words, setWords] = useState('');
+  const form = useForm<{ as: MarkAs | null; words: string }>('stageCheck', about, { as: null, words: '' }, { holds: (it) => it.words.trim() !== '', brings: (was) => (opens ? { ...was, as: opens } : was) });
+  const { words } = form.written;
+  const said = form.written.as;
+  // What isn't offered any more was said of a check that stood otherwise.
+  const as = said && offered.includes(said) ? said : (opens ?? (offered.length > 1 ? null : offered[0]!));
   const [tried, setTried] = useState(0);
   const { busy, error, save } = useSaving();
   const Keep = main ? Go : Second;
   const keep = () => {
     if (!words.trim()) return setTried(tried + 1);
-    save(() => onMark(as!, words.trim()));
+    save(() => onMark(as!, words.trim()).then(form.letGo));
   };
   return (
     <View style={{ gap: 14 }}>
@@ -135,12 +141,13 @@ export function Asked({ name, offered, onMark, opens, main = false }: { main?: b
             { id: 'not_applicable', words: w.out },
           ]}
           chosen={as}
-          onAnswer={setAs}
+          onAnswer={(next) => form.set({ as: next })}
         />
       ) : null}
+      <Brought of={form} />
       {as ? (
         <>
-          <Field key={`${as}${tried}`} label={as === 'ready' ? w.shows : w.why} kind="lines" value={words} onChange={(typed) => setWords(typed.slice(0, NOTE))} focused error={tried && !words.trim() ? w.missing : null} />
+          <Field key={`${as}${tried}`} label={as === 'ready' ? w.shows : w.why} kind="lines" value={words} onChange={(typed) => form.set({ words: typed.slice(0, NOTE) })} focused error={tried && !words.trim() ? w.missing : null} />
           <Keep onPress={keep} waiting={busy}>
             {as === 'ready' ? w.keepReady : w.keepOut}
           </Keep>

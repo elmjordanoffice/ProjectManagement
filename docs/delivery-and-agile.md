@@ -209,7 +209,7 @@ A page of its own at `/projects/new`, on every screen, with none of the app's ba
 
 **After "Start the project".** `app.create_project` (section 21) creates the project, our party, the client's party, the creator's person and membership, the template's settings and outline, in one transaction, then the invitations and the uploads. The page then says "Your project is ready" «المشروع جاهز» and what stands: Deputy is reading the contract; or how many things it says wait for review, with "Review the contract" as the main action; or that there is no contract yet. Under it come what can follow when the person is ready: send the invitations, add the contract, choose how to work, set the first sprint or draw up the plan.
 
-**If something fails after the project exists,** such as one upload refused, the project stays, and the page names each file and each invitation that wasn't made, each with "Try again". Creating never half-happens: the project and its rows are one transaction, and the uploads and invitations are each their own request afterwards.
+**If something fails after the project exists,** such as one upload refused, the project stays, and the page names each file and each invitation that wasn't made, each with "Try again". Creating never half-happens: the project and its rows are one transaction, and the uploads and invitations are each their own request afterwards. They go on when the page is left, and each belongs to the organisation the project was begun in, also when the person opens another meanwhile (`newProject/project.ts`). What is said when they are through leads back there.
 
 ### 4.3 Templates
 

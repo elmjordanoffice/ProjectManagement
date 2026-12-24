@@ -252,7 +252,7 @@ function NoteList({ list, view, w, even }: { list: RetroList; view: RetroPage; w
           {r.emptyList}
         </Words>
       )}
-      {view.can.add ? <TypedLine label={interpolate(r.addTo, { list: name })} says={w.ritual.note} most={MOST} add={(text) => client.retrospective.addNote.mutate({ projectId, retrospectiveId: view.retrospective!.id, list, text })} /> : null}
+      {view.can.add ? <TypedLine list={`retro ${view.retrospective!.id} ${list}`} label={interpolate(r.addTo, { list: name })} says={w.ritual.note} most={MOST} add={(text) => client.retrospective.addNote.mutate({ projectId, retrospectiveId: view.retrospective!.id, list, text })} /> : null}
     </Ground>
   );
 }

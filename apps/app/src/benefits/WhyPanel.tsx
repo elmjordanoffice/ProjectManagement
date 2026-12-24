@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import { BENEFIT_LIMITS } from '@almodeer/domain';
+import { Brought } from '../drafts/Brought';
+import { useDraft } from '../drafts/useDraft';
 import { Field, Go, Panel, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
-import { useDraft } from '../task/drafts';
 import { NotDone } from './NotDone';
 
 export interface WhyPanelProps {
@@ -23,7 +24,8 @@ export interface WhyPanelProps {
 /** One step that is kept with a person's reason: a verdict, setting a benefit aside, saying that what it lacks is fine. */
 export function WhyPanel({ of, title, name, body, label, missing, action, onSave, onClose }: WhyPanelProps) {
   const { layout } = useLook();
-  const [why, setWhy] = useDraft(`${of} why`);
+  const draft = useDraft('benefitReason', of, '');
+  const why = draft.written;
   const { busy, error, save } = useSaving();
   const words = why.trim() || null;
   return (
@@ -35,7 +37,7 @@ export function WhyPanel({ of, title, name, body, label, missing, action, onSave
       foot={
         <>
           {error ? <NotDone error={error} /> : null}
-          <Go wide waiting={busy} notYet={missing && !words ? missing : null} onPress={() => save(() => onSave(words).then(() => setWhy('')))}>
+          <Go wide waiting={busy} notYet={missing && !words ? missing : null} onPress={() => save(() => onSave(words).then(draft.letGo))}>
             {action}
           </Go>
         </>
@@ -48,7 +50,8 @@ export function WhyPanel({ of, title, name, body, label, missing, action, onSave
           </Words>
           {body ? <Words tone="mute">{body}</Words> : null}
         </View>
-        <Field label={label} kind="lines" value={why} onChange={(typed) => setWhy(typed.slice(0, BENEFIT_LIMITS.reason))} />
+        <Brought of={draft} />
+        <Field label={label} kind="lines" value={why} onChange={(typed) => draft.write(typed.slice(0, BENEFIT_LIMITS.reason))} />
       </View>
     </Panel>
   );

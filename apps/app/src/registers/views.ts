@@ -53,6 +53,21 @@ export function viewsOffered(page: RegisterPage, role: ProjectRole | null, reach
   return PAGE_VIEWS[page].filter((v) => reach[v] === true && v !== 'changes' && v !== 'from-others' && !(role === 'team' && v === 'register'));
 }
 
+/** What has been heard of what a person may read, as the page asks the server for it. */
+export interface Heard {
+  data: { views: Reach } | undefined;
+  error: unknown;
+}
+
+/**
+ * The views of a page that a person is offered, once that is known. Until the server has answered it `waits`, and where the
+ * server couldn't answer, `error` says so: nobody is told that a page isn't shared with them, or sent away from it, before that.
+ */
+export function viewsHeard(page: RegisterPage, role: ProjectRole | null, { data, error }: Heard): { offered: RegisterView[]; waits: boolean; error: unknown } {
+  const asks = role !== null && READERS.includes(role) && !data;
+  return { offered: viewsOffered(page, role, data?.views ?? null), waits: asks && !error, error: asks && error ? error : null };
+}
+
 /** Whether a register page is offered at all: it is while one of its views is. */
 export function pageOffered(page: RegisterPage, role: ProjectRole | null, reach: Reach | null): boolean {
   return viewsOffered(page, role, reach).length > 0;

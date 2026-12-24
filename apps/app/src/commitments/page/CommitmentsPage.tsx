@@ -13,7 +13,6 @@ import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui/initials';
 import { useManages, useTrend } from '../../status/data';
-import { letGo } from '../../task/drafts';
 import { activeCount, filterChoices, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
 import { lowersConfidence, useCommitments, usePartyCommitments, useRefreshCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
@@ -21,8 +20,8 @@ import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
 import { FilterPanel } from './FilterPanel';
 import { PartyView } from './PartyView';
 import { Say } from './Say';
-import { helpNote, SayHow } from './SayHow';
-import { landNote, SayWhen } from './SayWhen';
+import { SayHow } from './SayHow';
+import { SayWhen } from './SayWhen';
 import { TrendPanel, type TrendPanelProps } from './TrendPanel';
 import { useAsks } from './useAsks';
 import { calendarOf, lastDay, useSayWhen } from './useSayWhen';
@@ -215,7 +214,6 @@ function PartyLoaded({ data }: { data: PartyData }) {
   const [said, setSaid] = useState<ReadonlyMap<string, string>>(new Map());
   const mine = asked?.owners.find((o) => o.personId === data.myPersonId);
   const done = async (id: string, words: string) => {
-    [landNote(id), helpNote(id)].forEach(letGo);
     await refresh();
     setSaid((all) => new Map(all).set(id, words));
     setAsked(null);
@@ -246,7 +244,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
         managerName={data.managerName}
         saving={how.isPending}
         error={how.error}
-        onSay={(given) => target && how.mutate({ ...target, ...given })}
+        onSay={(given, sent) => target && void how.mutateAsync({ ...target, ...given }).then(sent, () => undefined)}
         onClose={close}
       />
       <SayWhen
@@ -257,7 +255,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
         calendar={calendarOf(data.calendar.workingWeekdays, data.calendar.holidays)}
         saving={when.isPending}
         error={when.error}
-        onSay={({ on: expectedOn, ...rest }) => target && when.mutate({ ...target, expectedOn, ...rest })}
+        onSay={({ on: expectedOn, ...rest }, sent) => target && void when.mutateAsync({ ...target, expectedOn, ...rest }).then(sent, () => undefined)}
         onClose={close}
       />
     </PartyView>

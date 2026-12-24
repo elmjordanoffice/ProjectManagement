@@ -7,6 +7,8 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { DEFAULT_LESSON_SCOPE, LESSON_SCOPES, type LessonScope } from '@almodeer/domain';
 import { clausePlace, deputyDraftWords, interpolate, isolateName, type DeputyDraftWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, ChangedMeanwhile, Choices, Done, Fact, Field, Go, Loading, NotLoaded, NotSaved, PickField, Quote, Second, SourceCard, Sources, useLook, Words, type OpenDraft } from '../kit';
 import { Round } from '../kit/parts/Choosing';
 import { httpStatus, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -15,7 +17,6 @@ import { useEntry, useRefreshRegisters, type EntryDetail } from '../registers/da
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import { usePeople } from '../screens/hooks';
 import { useDid } from '../state/history';
-import { useDraft } from '../task/drafts';
 import { quotedIn } from '../today/quoted';
 import { PencilSimpleIcon } from '../ui/icons';
 import { aboutOf, before, corrected, holds, ownersOf, saidBy, waitsFor, type Change, type WaitingDraft } from './deputyDraft';
@@ -35,6 +36,14 @@ interface Standing {
   did: { how: 'recorded' | 'aside'; undo?: () => void } | null;
   failed: 'elsewhere' | { error: unknown } | null;
 }
+/** What the person writes in place of its words, null for nothing yet, and the words it had when they began. */
+interface Rewritten {
+  words: string | null;
+  began: string;
+}
+const AS_IT_IS: Rewritten = { words: null, began: '' };
+const rewrites = { holds: ({ words, began }: Rewritten) => words !== null && words.trim() !== began.trim() };
+
 const fresh = (id: string | null): Standing => ({ id, editing: false, scope: DEFAULT_LESSON_SCOPE, did: null, failed: null });
 
 export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTask }: {
@@ -61,7 +70,7 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
   const at = state.id === id ? state : fresh(id);
   // An answer that comes once another draft is open says nothing about that one.
   const set = (about: string, change: Partial<Standing>) => setState((was) => (was.id === about ? { ...was, ...change } : was));
-  const [written, write] = useDraft(`deputy-draft:${id}`);
+  const form = useForm('draftWords', id, AS_IT_IS, rewrites);
   const quiet = { meta: { saysWhy: true } };
   const correct = useMutation(trpc.registers.correct.mutationOptions(quiet));
   const confirm = useMutation(trpc.registers.confirm.mutationOptions(quiet));
@@ -130,13 +139,19 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
     }
   };
 
-  const editing = entry.state === 'draft' && !at.did && (at.editing || written !== '');
+  const { words, began } = form.written;
+  const editing = entry.state === 'draft' && !at.did && (at.editing || words !== null || !!form.back);
+  const written = words ?? entry.title;
+  // Somebody else gave it other words since these were begun.
+  const elsewhere = words !== null && began !== entry.title && written.trim() !== entry.title;
   const leave = () => {
-    write('');
+    form.letGo();
     set(id, { editing: false, failed: null });
   };
-  const keep = async () => {
+  /** `seen` once the person chose theirs over what it says now. */
+  const keep = async (seen = false) => {
     const title = written.trim();
+    if (elsewhere && !seen) return set(id, { failed: 'elsewhere' });
     if (!title || title === entry.title || (await change({ title }, w.changed))) leave();
   };
   const trouble = at.failed === 'elsewhere' ? (
@@ -152,8 +167,8 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
     </Acts>
   ) : null;
 
-  if (editing && at.failed === 'elsewhere') {
-    return { ...shell, step: `${id} words`, fills: true, children: <ChangedMeanwhile who={null} theirs={entry.title} yours={written.trim()} onKeep={(which) => (which === 'theirs' ? leave() : void keep())} /> };
+  if (editing && (at.failed === 'elsewhere' || (elsewhere && form.back))) {
+    return { ...shell, step: `${id} words`, fills: true, children: <ChangedMeanwhile who={null} theirs={entry.title} yours={written.trim()} onKeep={(which) => (which === 'theirs' ? leave() : void keep(true))} /> };
   }
   if (editing) {
     return {
@@ -171,7 +186,12 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
           </Acts>
         </>
       ),
-      children: <Field label={w.words} kind="lines" focused value={written} onChange={write} />,
+      children: (
+        <View style={{ gap: 12 }}>
+          <Brought of={form} />
+          <Field label={w.words} kind="lines" focused value={written} onChange={(next) => form.set({ words: next, began: words === null ? entry.title : began })} />
+        </View>
+      ),
     };
   }
 
@@ -216,10 +236,7 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
         onWords={
           settled
             ? null
-            : () => {
-                write(entry.title);
-                set(id, { editing: true, failed: null });
-              }
+            : () => set(id, { editing: true, failed: null })
         }
         owner={at.owner === undefined ? (entry.owner?.id ?? null) : at.owner}
         onOwner={

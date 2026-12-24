@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { scopeCount, scopePageWords } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Field, Go, Panel, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
-import { useDraft } from '../../task/drafts';
 import { Refused } from '../Refused';
 import type { Back, ScopeActs, ScopeDeliverable } from './contract';
 import { Ticks } from './Ticks';
@@ -22,8 +22,10 @@ export function ExcusePanel({ kind, of, acts, onClose, onDone }: ExcusePanelProp
   const { locale } = useLook();
   const w = scopePageWords(locale).excuse;
   const several = kind === 'criteria';
-  const [chosen, setChosen] = useState<string[]>(several && of.length > 1 ? [] : of.map(({ id }) => id));
-  const [why, setWhy] = useDraft(`${kind} ${of[0]!.id} why`);
+  const form = useForm('excuse', several ? kind : `${kind} ${of[0]!.id}`, { chosen: several && of.length > 1 ? [] : of.map(({ id }) => id), why: '' });
+  const { why } = form.written;
+  // One that was given its criteria meanwhile isn't asked about any more.
+  const chosen = form.written.chosen.filter((id) => of.some((one) => one.id === id));
   const { busy, error, save } = useSaving();
   const ready = chosen.length > 0 && why.trim() !== '';
   return (
@@ -46,7 +48,7 @@ export function ExcusePanel({ kind, of, acts, onClose, onDone }: ExcusePanelProp
                   of.filter(({ id }) => chosen.includes(id)),
                   why.trim(),
                 );
-                setWhy('');
+                form.letGo();
                 onDone(several ? scopeCount(locale, w.done, chosen.length) : w.openDone, back);
               })
             }
@@ -58,8 +60,9 @@ export function ExcusePanel({ kind, of, acts, onClose, onDone }: ExcusePanelProp
     >
       <View style={{ gap: 22 }}>
         {several ? <Words tone="mute">{w.body}</Words> : null}
-        {several ? <Ticks label={w.which} of={of.map(({ id, name }) => ({ id, words: name }))} chosen={chosen} onChange={setChosen} /> : null}
-        <Field label={several ? w.why : w.openWhy} kind="lines" value={why} onChange={(words) => setWhy(words.slice(0, 500))} />
+        {several ? <Ticks label={w.which} of={of.map(({ id, name }) => ({ id, words: name }))} chosen={chosen} onChange={(ids) => form.set({ chosen: ids })} /> : null}
+        <Brought of={form} />
+        <Field label={several ? w.why : w.openWhy} kind="lines" value={why} onChange={(words) => form.set({ why: words.slice(0, 500) })} />
       </View>
     </Panel>
   );
