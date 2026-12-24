@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Side } from '@almodeer/domain';
 import { contractPageWords, formatNumber, interpolate, joinList, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Choices, Field, Go, Heading, NotSaved, Panel, Quote, useGrows, useLook, usePage, useTell, Words, type Source } from '../kit';
+import { Act, Acts, Choices, Field, Go, Heading, Lands, NotSaved, Panel, Quote, useLook, usePage, useRest, useTell, Words, type Source } from '../kit';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { clauseSource } from './clauses';
@@ -60,7 +60,7 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
   const { locale, layout } = useLook();
   const w = contractPageWords(locale).written;
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const { coming, passed } = byDay(written.days, today);
   const most = layout === 'phone' ? 4 : 8;
   const first = all ? coming : coming.slice(0, most);
@@ -77,7 +77,7 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
       ) : null}
       {first.length + last.length < written.days.length ? (
         <View style={{ marginTop: 14 }}>
-          <Act small onPress={() => grows(() => setAll(true))}>
+          <Act small onPress={() => rest(`written:${(coming[first.length] ?? passed[last.length])!.on}`, () => setAll(true))}>
             {interpolate(w.showAll, { count: formatNumber(locale, written.days.length) })}
           </Act>
         </View>
@@ -98,7 +98,7 @@ function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
         const [place, ...others] = d.places;
         const also = [...new Set(others.flatMap((p) => sourceOf(locale, p)?.label ?? []))];
         return (
-          <View key={d.on} role="listitem" style={[{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: c.hair }, beside ? { flexDirection: 'row', columnGap: 28 } : { gap: 4 }]}>
+          <Lands key={d.on} at={`written:${d.on}`} role="listitem" style={[{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: c.hair }, beside ? { flexDirection: 'row', columnGap: 28 } : { gap: 4 }]}>
             <Words weight="600" figures piece style={beside ? { width: 150 } : null}>
               {slipDay({ locale, today }, d.on)}
             </Words>
@@ -110,7 +110,7 @@ function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
                 </Words>
               ) : null}
             </View>
-          </View>
+          </Lands>
         );
       })}
     </View>

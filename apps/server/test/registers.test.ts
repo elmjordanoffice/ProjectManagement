@@ -473,4 +473,20 @@ describe('links between records', () => {
     await api('hana').registers.unlink.mutate({ linkId: id });
     expect((await api('layla').registers.entry.query({ entryId: FIXTURE.dependencyHosting })).links).toEqual([]);
   });
+
+  it('a link takes the place of another in one act: neither goes without the other', async () => {
+    const from = { type: 'register_entry' as const, id: FIXTURE.dependencyHosting };
+    const link = (task: string, instead?: string) => api('layla').registers.link.mutate({ projectId: P, from, to: { type: 'plan_task', id: task }, relation: 'depends_on', instead });
+    const links = async () => (await api('layla').registers.entry.query({ entryId: from.id })).links.map((l) => [l.id, l.recordId]);
+    const first = await link(planId('hosting'));
+    const second = await link(planId('m6'), first.id);
+    expect(await links()).toEqual([[second.id, planId('m6')]]);
+    // The task is in no project of theirs, so the link can't be made: the one it was to replace stays.
+    await expect(link('00000000-0000-7000-8000-000000000000', second.id)).rejects.toThrow();
+    expect(await links()).toEqual([[second.id, planId('m6')]]);
+    // Somebody took the first off already: nothing is made in its place.
+    await expect(link(planId('hosting'), first.id)).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    expect(await links()).toEqual([[second.id, planId('m6')]]);
+    await api('layla').registers.unlink.mutate({ linkId: second.id });
+  });
 });

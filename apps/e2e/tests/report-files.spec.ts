@@ -57,7 +57,7 @@ const WORDS = {
     settingsPage: 'الإعدادات',
     add: 'إضافة قالب',
     choose: 'اختيار الملف',
-    templates: 'ملفات Word وPowerPoint',
+    templates: 'ملفات Word و PowerPoint',
     logo: `شعار ${isolate('Sarab Systems')}`,
     download: 'تنزيل',
     more: 'المزيد',

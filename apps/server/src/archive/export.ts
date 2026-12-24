@@ -173,7 +173,7 @@ export async function buildArchiveExport(
       file = s.file_name ?? `${r.title ?? 'file'}${format ? `.${ARCHIVE_EXTENSIONS[format]}` : ''}`;
     } else if (r.item_type === 'plan') {
       if (r.lifecycle === 'draft') continue;
-      title = `${planName(r.sub_kind ?? '')}, ${interpolate(m.file.versionRow, { k: String(r.version_number ?? 1) })}`;
+      title = `${planName(r.sub_kind ?? '')}${lang === 'ar' ? '،' : ','} ${interpolate(m.file.versionRow, { k: String(r.version_number ?? 1) })}`;
       bytes = await fetched(signExportLink(secret, { versionId: r.id, format: 'pdf', language: lang, ...grant }));
       file = `${title}.pdf`;
     } else if (r.item_type === 'outgoing') {

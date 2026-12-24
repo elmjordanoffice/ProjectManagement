@@ -17,7 +17,7 @@ const UNITS =
 const WORD_END = '(?![A-Za-z\\u0621-\\u064A])';
 
 const DATE = new RegExp(`(\\d) (${MONTHS})${WORD_END}(?: (\\d{4}))?`, 'g');
-const MONTH_AND_YEAR = new RegExp(`(${MONTHS}) (\\d{4})(?!\\d)`, 'g');
+const MONTH_AND_YEAR = new RegExp(`(${MONTHS})[ ${NBSP}](\\d{4})(?!\\d)`, 'g');
 const AMOUNT = new RegExp(`(\\d) (${UNITS})${WORD_END}`, 'g');
 const REFERENCE = /(Clause|Annex|البند|الملحق|SAR|USD|AED) (?=[\dA-Z])/g;
 const PART_OF_ANNEX = /((?:Annex|الملحق)\u00A0[A-Z][,،]) (?=[\dA-Z]|البند)/g;
@@ -37,12 +37,14 @@ export const holdHyphens = (text: string): string =>
 /**
  * A line with what belongs together held together: a number and its unit, a day, its month and its year, a currency and
  * its amount, a clause and its number, two numbers that are one doubt, and a word with a hyphen in it. Every line a
- * person reads goes through it, so a date never ends one line and starts the next.
+ * person reads goes through it, so a date never ends one line and starts the next. `yearApart`: with very large letters on
+ * a phone "5 September 2027" is wider than the line, so there its year may start the next.
  */
-export function keepTogether(text: string): string {
+export function keepTogether(text: string, yearApart = false): string {
   return holdHyphens(text)
-    .replace(DATE, (_, day: string, month: string, year?: string) => `${day}${NBSP}${month}${year ? NBSP + year : ''}`)
-    .replace(MONTH_AND_YEAR, `$1${NBSP}$2`)
+    .replace(DATE, (_, day: string, month: string, year?: string) => `${day}${NBSP}${month}${year ? ` ${year}` : ''}`)
+    // Some dates come with their year held already.
+    .replace(MONTH_AND_YEAR, `$1${yearApart ? ' ' : NBSP}$2`)
     .replace(EITHER, `$1${NBSP}$2${NBSP}`)
     .replace(AMOUNT, (_, figure: string, unit: string) => `${figure}${NBSP}${unit.replaceAll(' ', NBSP)}`)
     .replace(REFERENCE, `$1${NBSP}`)

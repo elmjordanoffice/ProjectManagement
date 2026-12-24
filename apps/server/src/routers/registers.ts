@@ -460,12 +460,19 @@ export const registersRouter = router({
     }),
   ),
 
-  /** Links two records of the project, a manager's act. A deliverable is linked by its confirmed fact, whose key and fingerprint the server computes. */
+  /**
+   * Links two records of the project, a manager's act. A deliverable is linked by its confirmed fact, whose key and fingerprint the
+   * server computes. `instead`: the link that this one takes the place of, which goes as this one is made, or stays where this one is refused.
+   */
   link: orgProcedure
-    .input(projectInput.extend({ from: linkEnd, to: linkEnd, relation: z.enum(LINK_RELATIONS) }))
+    .input(projectInput.extend({ from: linkEnd, to: linkEnd, relation: z.enum(LINK_RELATIONS), instead: z.uuid().optional() }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
+        if (input.instead) {
+          const gone = (await tx.execute(sql`delete from record_link where id = ${input.instead} and project_id = ${input.projectId} returning id`)).rows;
+          if (!gone[0]) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        }
         const facts = input.from.type === 'deliverable' || input.to.type === 'deliverable' ? await currentFacts(tx, input.projectId) : [];
         const end = (e: z.infer<typeof linkEnd>) => {
           if (e.type !== 'deliverable') return { type: e.type, id: e.id, fact: null };

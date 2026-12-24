@@ -46,6 +46,12 @@ describe('what never parts at the end of a line', () => {
     expect(keepTogether(keepTogether('go-live, day-to-day'))).toBe('go-\u2060live, day-\u2060to-\u2060day');
   });
 
+  it('lets a year go to the next line where the letters are very large, and never a day from its month', () => {
+    expect(keepTogether('Finished on 5 September 2027, five days late', true)).toBe('Finished on 5\u00A0September 2027, five days late');
+    expect(keepTogether('ديسمبر 2026', true)).toBe('ديسمبر 2026');
+    expect(keepTogether('31\u00A0December\u00A02026', true)).toBe('31\u00A0December 2026');
+  });
+
   it('puts nothing into an address or a file’s name, which are copied as they stand', () => {
     for (const written of ['https://almodeer.example/r/ab-cd', 'salma@qamar-health.example', 'qamar-health.example', 'plan-v2.pdf', '/p/ab-cd']) expect(keepTogether(`See ${written}`)).toBe(`See ${written}`);
   });

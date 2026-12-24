@@ -148,6 +148,22 @@ export const newProjectPageAr: typeof newProjectPageEn = {
     inviteFailed: 'لم تُجهَّز دعوة {name}',
     again: 'إعادة المحاولة',
   },
+  away: {
+    started: 'بدأ المشروع {project}',
+    without: 'بدأ المشروع {project} من دون {list}',
+    withoutMany: {
+      zero: 'بدأ المشروع {project}، ولحق به كل ما أُضيف إليه',
+      one: 'بدأ المشروع {project}، ولم يلحق به أمر واحد',
+      two: 'بدأ المشروع {project}، ولم يلحق به اثنان من ملفاته ودعواته',
+      few: 'بدأ المشروع {project}، ولم يلحق به {count} من ملفاته ودعواته',
+      many: 'بدأ المشروع {project}، ولم يلحق به {count} من ملفاته ودعواته',
+      other: 'بدأ المشروع {project}، ولم يلحق به {count} من ملفاته ودعواته',
+    },
+    invitation: 'دعوة {name}',
+    see: 'عرض ما بقي',
+    refused: 'لم يبدأ المشروع {project}. {why}',
+    back: 'العودة إليه',
+  },
   refused: {
     notAllowed: 'تحدد مؤسستك من يبدأ المشاريع، ولست ضمن قائمتها. يمكن لمالك المؤسسة أو أحد مسؤوليها إضافتك.',
     guest: 'لا يبدأ الضيوف مشاريع. يمكن لأحد أعضاء المؤسسة بدء المشروع وإضافتك إليه.',

@@ -5,7 +5,7 @@
  */
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { clausePlace, contractPageWords, isolate, pluralise, sumWords, type Locale } from '@almodeer/i18n';
+import { clausePlace, contractPageWords, inMarks, isolate, pluralise, sumWords, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Choices, Done, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { presetClientParty } from '../living/contract';
@@ -224,7 +224,7 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
     const annex = clausePlace(locale, null, title) !== null;
     const place = [clausePlace(locale, clause, title), files.size > 1 && !annex ? isolate(title) : null].filter(Boolean).join(' · ');
     // The marks are the quote's own, so they stand at its ends whichever way the page reads.
-    return `${isolate(`“${quote}”`)}${place ? ` ${place}` : ''}`;
+    return `${isolate(inMarks(quote))}${place ? ` ${place}` : ''}`;
   };
   const part = (key: keyof Four, title: string, none: string | null, choices: Omit<Parameters<typeof Choices<string>>[0], 'label' | 'chosen' | 'onChoose'>) => (
     <View style={{ gap: 8 }}>

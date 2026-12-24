@@ -131,9 +131,6 @@ const RULES: Rule[] = [
 const GENDERED = /(?:^|[\s«(،])(?:اطلب|اطلبي|تملك|تملكين|لديك|أنت)(?=[\s.،؛:»)]|$)/;
 const NEUTRAL = (key: string) => /^(closure|benefits|portfolio)\./.test(key) || key.startsWith('reportDelivery.page.') || isConversation(key);
 
-/** «و» stands apart before digits, Latin letters and a count, as joinList writes it («و 6 معالم»، «Excel و PDF»), in Phase 5's words and the conversation's. */
-const JOINED_WAW = /(^|[\s(«،])و(?=[A-Za-z0-9]|\{count\})/;
-
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
 const COMMANDS = [
   'أضف', 'اقرأ', 'اعرض', 'افتح', 'أرسل', 'احذف', 'أعد', 'اطلب', 'راجع', 'عدّل', 'اختر', 'انسخ', 'أكّد', 'صحّح', 'صحِّح', 'ارفض',
@@ -199,10 +196,6 @@ describe('the Arabic glossary', () => {
 
   it('addresses the reader of Phase 5’s words, the link pages and the conversation without a gender', () => {
     expect(strings.filter(([key, value]) => NEUTRAL(key) && GENDERED.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
-  });
-
-  it('keeps «و» apart from digits and Latin letters in Phase 5’s words and the conversation’s', () => {
-    expect(strings.filter(([key, value]) => NEUTRAL(key) && JOINED_WAW.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
   it('gives no stage the name of a space', () => {
@@ -282,8 +275,5 @@ describe('the Arabic glossary', () => {
     expect(GENDERED.test('انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا من Sarab Systems.')).toBe(true);
     expect(GENDERED.test('هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.')).toBe(true);
     expect(GENDERED.test('ويمكن طلب رابط جديد من Sarab Systems.')).toBe(false);
-    expect(JOINED_WAW.test('لا عناصر و6 معالم')).toBe(true);
-    expect(JOINED_WAW.test('بصيغتي Excel وPDF')).toBe(true);
-    expect(JOINED_WAW.test('و {count} متأخرة')).toBe(false);
   });
 });

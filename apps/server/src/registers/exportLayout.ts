@@ -502,7 +502,7 @@ function stakeholdersLayout(data: Extract<RegisterData, { kind: 'stakeholders' }
               title: sentence,
               dir: language === 'ar' ? 'rtl' : 'ltr',
             }),
-            `${sentence} ${placed.map((s) => interpolate(p.stakeholders.person, { name: name(s), quarter: p.stakeholders.quarters[quarterOf(s.influence!, s.interest!)] })).join('; ')}.`,
+            `${sentence} ${placed.map((s) => interpolate(p.stakeholders.person, { name: name(s), quarter: p.stakeholders.quarters[quarterOf(s.influence!, s.interest!)] })).join(language === 'ar' ? '؛ ' : '; ')}.`,
           ),
     landscape: true,
   };
