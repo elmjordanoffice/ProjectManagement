@@ -354,6 +354,31 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'workload: a week that a narrower window no longer shows is closed, the page stays, and each person’s weeks still have one stop',
+    story: 'p2-tasks/weeksFit',
+    width: 1440,
+    run: async (page) => {
+      const people = page.locator('[role=group]:has(> [aria-expanded])');
+      const [weeks, rows] = [people.first().locator('[aria-expanded]'), await people.count()];
+      const open = people.locator('> [aria-expanded=true]');
+      const wide = await weeks.count();
+      await weeks.first().focus();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      if (!(await open.count())) return 'the last week didn’t open';
+      const broke: string[] = [];
+      page.on('pageerror', (error) => broke.push(error.message));
+      await page.setViewportSize({ width: 1130, height: HEIGHT });
+      for (let tries = 0; tries < 50 && (await weeks.count()) >= wide; tries += 1) await page.waitForTimeout(100);
+      if (broke.length || (await people.count()) !== rows) return `the page broke: ${broke[0] ?? 'its rows are gone'}`;
+      if ((await weeks.count()) >= wide) return `it still shows ${wide} weeks, so nothing was tried`;
+      if (await open.count()) return 'a week is still open';
+      const stops = await people.evaluateAll((all) => all.map((one) => one.querySelectorAll('[tabindex="0"]').length));
+      return stops.every((n) => n === 1) ? null : `the weeks have ${stops.join(', ')} stops`;
+    },
+  },
+  {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
     width: 1440,
