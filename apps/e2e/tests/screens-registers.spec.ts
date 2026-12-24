@@ -2,7 +2,7 @@ import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -194,7 +194,6 @@ const UNREACHED = /^No message planned\s*for one party$/;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${escape(drawn(title))}`) }).first();
 /** The names of a list's links or buttons, in order. */
-const namesIn = async (page: Page, list: string, role: 'link' | 'button' = 'link') => (await page.getByRole('main').getByRole('list', { name: list }).getByRole(role).allInnerTexts()).map((t) => t.split('\n')[0]!.trim());
 
 test('every register opens on its sentence and its visual, with its plain list, and the full table one tap away', async ({ page }) => {
   test.setTimeout(180_000);
@@ -589,10 +588,9 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   // once the pages this role is offered have come.
   const planPages = async (offered: readonly string[] = []) => {
     await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
-    await expect(heading(page, 'Plan')).toBeVisible();
-    const list = page.getByRole('main').getByRole('list', { name: 'Pages in Plan' });
-    for (const name of offered) await expect(list.getByRole('link', { name, exact: true })).toBeVisible();
-    return namesIn(page, 'Pages in Plan');
+    await expectPage(page, 'Plan');
+    for (const name of offered) await expect(plansPages(page).getByRole('link', { name, exact: true })).toBeVisible();
+    return plansPageNames(page);
   };
   await switchTo(page, 'layla', '/today');
   const all = ['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons'];
@@ -660,7 +658,7 @@ test('on a phone, the list is a page and so is each entry, and the one control o
   await page.setViewportSize({ width: 390, height: 844 });
   await switchTo(page, 'layla', '/today');
   await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
-  await page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Risks and issues', exact: true }).click();
+  await plansPages(page).getByRole('link', { name: 'Risks and issues', exact: true }).click();
   await expect(heading(page, 'Risks and issues')).toBeVisible();
   // What it holds and the first entries fit the first screen, and no entry is open.
   await expect(inHand(page, '12 entries, 7 need attention')).toBeInViewport();

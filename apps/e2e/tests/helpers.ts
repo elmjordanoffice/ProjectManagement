@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
-import { holdHyphens } from '@almodeer/i18n';
+import { holdHyphens, planHomeWords, type Locale } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 export const USERS = {
@@ -179,6 +179,20 @@ export async function openFromSidebar(page: Page, space: 'Plan' | 'Run' | 'Repor
   const pages = mainNav(page).getByRole('list', { name: `Pages in ${space}` });
   if (!(await pages.isVisible())) await openSpace(page, space);
   await pages.getByRole('link', { name, exact: true }).click();
+}
+
+/** The pages of Plan on Plan's own page: every row of what the plan rests on, in its three tiles or, where there are few, in one. */
+export function plansPages(page: Page, locale: Locale = 'en'): Locator {
+  const { title, groups } = planHomeWords(locale, '2027-01-01').rests;
+  return page.getByRole('main').getByRole('list', { name: new RegExp(`^(${[title, ...Object.values(groups)].join('|')})$`) });
+}
+
+/** Their names, in the order they stand in. */
+export async function plansPageNames(page: Page): Promise<string[]> {
+  const lists = plansPages(page);
+  await expect(lists.getByRole('link').first()).toBeVisible();
+  const said = await Promise.all((await lists.all()).map((list) => list.ariaSnapshot()));
+  return said.flatMap((list) => [...list.matchAll(/- link "([^"]+)"/g)].map(([, name]) => name!));
 }
 
 /** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */

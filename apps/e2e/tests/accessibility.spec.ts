@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,7 @@ import {
   heading,
   openIssueEntry,
   openSlip,
+  plansPages,
   prepareContractWork,
   prepareKickoff,
   preparePlanSet,
@@ -49,8 +50,8 @@ async function settled(target: Locator) {
 const DELIVERED = { en: /acceptance criteria$|^\w+ deliverables? /i, ar: /معايير قبول$|مُخرَج/ };
 /** `page` is the name of a page that is headed by its large thing, which changes with the project. */
 const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string | RegExp }; page?: undefined } | { page: { en: string; ar: string }; title?: undefined }))[] = [
-  // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
-  { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
+  // Each space's own page, headed by what it has to say (docs/spaces-and-registers.md section 3.2).
+  { path: '/plan', page: { en: 'Plan', ar: 'الخطة' } },
   { path: '/run', page: { en: 'Run', ar: 'التنفيذ' } },
   { path: '/plan/schedule', title: { en: 'Schedule', ar: 'الجدول الزمني' } },
   { path: '/run/tasks?view=mine', title: { en: 'Tasks', ar: 'المهام' } },
@@ -198,23 +199,33 @@ for (const locale of ['en', 'ar'] as const) {
         });
       }
 
-      // Step 3b's drafting and gap checks (docs/spaces-and-registers.md sections 7 and 8): Plan's home
-      // with the checks and the drafts waiting, the sheet that dismisses a check with its reason, and
+      // Step 3b's drafting and gap checks (docs/spaces-and-registers.md sections 7 and 8): Plan's own page
+      // with the checks and the drafts that wait, each opened over it, a check being dismissed with its reason, and
       // project memory's results in the palette.
-      test('Plan’s home with its gap checks and drafts, the dismiss sheet, and memory in the palette', async ({ page }) => {
+      test('Plan’s home with its gap checks and drafts, a check being dismissed, and memory in the palette', async ({ page }) => {
         const m = MESSAGES[locale];
         await signInAs(page, USERS.layla.email, '/plan');
-        await expect(heading(page, m.nav.spaces.plan)).toBeVisible();
-        const things = page.getByTestId('plan-things');
-        await expect(things.getByRole('heading', { name: m.gapChecks.title })).toBeVisible();
+        await expectPage(page, m.nav.spaces.plan);
+        const waits = Object.values(planHomeWords(locale, '2027-03-10').rests.gaps).map((words) => words.replace('{count}', '\\d+'));
+        const gaps = page.getByRole('main').getByRole('button', { name: new RegExp(`^(${waits.join('|')})$`) });
+        await expect(gaps).toBeVisible();
+        await check(page);
+        await gaps.click();
+        const sheet = page.getByRole('dialog', { name: m.gapChecks.title });
+        await settled(sheet);
         await check(page);
         const dismissing = [m.gapChecks.dismissFor, m.gapChecks.dismissAllFor].map((w) => w.replace('{line}', '')).join('|');
-        await things.getByRole('button', { name: new RegExp(`^(${dismissing})`) }).first().click();
-        const sheet = page.getByRole('dialog', { name: new RegExp(`^(${m.gapChecks.dismissTitle}|${m.gapChecks.dismissAllTitle})$`) });
-        await settled(sheet);
+        await sheet.getByRole('button', { name: new RegExp(`^(${dismissing})`) }).first().click();
+        await settled(sheet.getByRole('textbox', { name: m.gapChecks.reason }));
         await check(page);
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
+        await page.goto('/plan?focus=drafts-to-confirm');
+        const drafts = page.getByRole('dialog', { name: m.drafting.waitingTitle });
+        await settled(drafts);
+        await check(page);
+        await page.keyboard.press('Escape');
+        await expect(drafts).toHaveCount(0);
         await page.keyboard.press('Control+k');
         await page.getByRole('combobox').fill('Annex');
         await expect(page.getByRole('option', { name: /Scope disputes because Annex A is missing/ })).toBeVisible();
@@ -751,7 +762,6 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the labelled rail and a space’s home on a tablet, and the phone tab bar with the main action', async ({ page }) => {
-        const pagesInPlan = interpolate(m.nav.pagesIn, { space: m.nav.spaces.plan });
         await page.setViewportSize({ width: 1024, height: 768 });
         await signInAs(page, USERS.layla.email, '/plan/documents');
         const plan = page.getByRole('navigation', { name: m.nav.mainNavigation }).getByRole('link', { name: m.nav.spaces.plan, exact: true });
@@ -759,7 +769,8 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         // The rail holds the spaces, and a space's own screen its pages.
         await plan.click();
-        await expect(page.getByRole('main').getByRole('list', { name: pagesInPlan })).toBeVisible();
+        await expect(plansPages(page, locale)).toHaveCount(3);
+        await expect(plansPages(page, locale).getByRole('link', { name: m.nav.documents, exact: true })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto('/plan/documents?view=reading');
