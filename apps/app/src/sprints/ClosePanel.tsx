@@ -33,15 +33,17 @@ export function ClosePanel({ page, sprint, retrospective }: { page: Work; sprint
       fills
       foot={
         data ? (
-          <Go wide waiting={save.busy} notYet={data.sheet.canClose ? null : w.of(w.closing.from, sprint, { date: w.long(sprint.endsOn) })} onPress={send}>
-            {title}
-          </Go>
+          <>
+            {save.why ? <NotSaved why={save.why} /> : null}
+            <Go wide waiting={save.busy} notYet={data.sheet.canClose ? null : w.of(w.closing.from, sprint, { date: w.long(sprint.endsOn) })} onPress={send}>
+              {title}
+            </Go>
+          </>
         ) : undefined
       }
     >
       {data ? (
         <View style={{ gap: 26 }}>
-          {save.why ? <NotSaved why={save.why} /> : null}
           <Recorded data={data} w={w} />
           <View>
             <Words as="name" heading={3}>

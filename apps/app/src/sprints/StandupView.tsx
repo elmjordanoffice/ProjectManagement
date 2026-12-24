@@ -65,7 +65,7 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
   const others = (team.data?.people ?? []).filter((p) => p.id !== mine.data?.personId);
   const told = (id: string): Today => s.answers.find((a) => a.personId === id && a.asTold !== null) ?? NOTHING_SAID;
   return (
-    <View style={{ gap: phone ? 30 : 34, paddingTop: 8, maxWidth: 1080 }}>
+    <View style={{ gap: phone ? 30 : 34, paddingTop: 8, maxWidth: 1104 }}>
       <View aria-live="polite">
         <Words weight="600" heading={2} balance={false}>
           {opens ? w.heard(s.summary) : s.summary.case === 'not_running' ? (flow ? w.standup.notRunningFlow : w.standup.notRunning) : w.standup.nobody}
@@ -521,9 +521,12 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
       }
       fills
       foot={
-        <Go wide waiting={save.isPending} notYet={stuck.some(([, { words }]) => !words) ? w.standup.sayWhy : null} onPress={() => save.mutate()}>
-          {w.standup.save}
-        </Go>
+        <>
+          {save.error ? <NotSaved why={ritualsErrorText(m, save.error)} /> : null}
+          <Go wide waiting={save.isPending} notYet={stuck.some(([, { words }]) => !words) ? w.standup.sayWhy : null} onPress={() => save.mutate()}>
+            {w.standup.save}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -540,7 +543,6 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
           <Field label={w.standup.today} value={line ?? today.todayLine ?? ''} onChange={(v) => setLine(v.slice(0, LINE))} />
           <Meanwhile page={page} words={saidMeanwhile(today.todayLine, before.todayLine, line)} by={null} />
         </View>
-        {save.error ? <NotSaved why={ritualsErrorText(m, save.error)} /> : null}
       </View>
     </Panel>
   );
@@ -577,9 +579,12 @@ function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; pe
       }
       fills
       foot={
-        <Go wide waiting={save.isPending} onPress={send}>
-          {w.first(w.standup.recordSave, person.name)}
-        </Go>
+        <>
+          {why ? <NotSaved why={why} /> : null}
+          <Go wide waiting={save.isPending} onPress={send}>
+            {w.first(w.standup.recordSave, person.name)}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -605,7 +610,6 @@ function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; pe
             {w.standup.theirs}
           </Words>
         ) : null}
-        {why ? <NotSaved why={why} /> : null}
       </View>
     </Panel>
   );
@@ -640,9 +644,9 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
                   {x.line}
                 </Words>
                 {x.entry ? (
-                  <Made page={page} entry={x.entry} landing={`issue:${x.taskId}`} />
+                  <Made page={page} entry={x.entry} landing={`issue:${a.id}:${x.taskId}`} />
                 ) : canIssue ? (
-                  <Act small landing={`issue:${x.taskId}`} onPress={() => setIssue({ answerId: a.id, taskId: x.taskId, name: x.item })}>
+                  <Act small landing={`issue:${a.id}:${x.taskId}`} onPress={() => setIssue({ answerId: a.id, taskId: x.taskId, name: x.item })}>
                     {w.standup.issue}
                   </Act>
                 ) : null}
@@ -706,14 +710,16 @@ function IssuePanel({ page, at, onClose }: { page: Work; at: { answerId: string;
       title={w.standup.issue}
       fills
       foot={
-        <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.issueTitle} onPress={() => make.mutate()}>
-          {w.standup.issue}
-        </Go>
+        <>
+          {make.error ? <NotSaved why={ritualsErrorText(m, make.error)} /> : null}
+          <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.issueTitle} onPress={() => make.mutate()}>
+            {w.standup.issue}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Field label={w.standup.issueTitle} kind="lines" value={title} onChange={(v) => setTitle(v.slice(0, 300))} focused />
-        {make.error ? <NotSaved why={ritualsErrorText(m, make.error)} /> : null}
       </View>
     </Panel>
   );

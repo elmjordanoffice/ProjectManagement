@@ -135,13 +135,15 @@ function Retrospectives({ page }: { page: Work }) {
       }
       foot={
         data?.canStart ? (
-          <Go wide waiting={save.busy} onPress={start}>
-            {m.flow.retrospective.start}
-          </Go>
+          <>
+            {save.why ? <NotSaved why={save.why} /> : null}
+            <Go wide waiting={save.busy} onPress={start}>
+              {m.flow.retrospective.start}
+            </Go>
+          </>
         ) : undefined
       }
     >
-      {save.why ? <NotSaved why={save.why} /> : null}
       {!data ? (
         list.isError ? <NotLoaded error={list.error} onRetry={() => void list.refetch()} /> : <Loading blocks={[{ kind: 'rows', count: 2 }]} />
       ) : data.retrospectives.length ? (

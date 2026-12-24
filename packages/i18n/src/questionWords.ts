@@ -7,7 +7,7 @@ import { clauseLabel } from './clauseLabel';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { questionAr } from './messages/questionAr';
 import { questionEn } from './messages/questionEn';
-import { personName } from './names';
+import { firstName, personName } from './names';
 import { slipDay } from './slipWords';
 
 export const questionWords = (locale: Locale): typeof questionEn => (locale === 'ar' ? questionAr : questionEn);
@@ -105,9 +105,8 @@ export function questionLetter(language: Locale, today: string, to: string | nul
     if (q.by === 'file' && q.file) return interpolate(w.file, { file: clauseLabel(language, q.file) });
     return q.question?.text ?? q.findings[0]?.explanation ?? '';
   };
-  const first = to?.split(' ')[0];
   return {
     subject: pluralise(language, w.subject, n),
-    body: [first ? interpolate(w.greeting, { name: personName(language, first) }) : w.greetingAnyone, pluralise(language, w.intro, n), ...questions.map((q, i) => (n > 1 ? `${i + 1}. ${line(q)}` : line(q))), w.end, w.thanks].join('\n\n'),
+    body: [to ? interpolate(w.greeting, { name: personName(language, firstName(to)) }) : w.greetingAnyone, pluralise(language, w.intro, n), ...questions.map((q, i) => (n > 1 ? `${i + 1}. ${line(q)}` : line(q))), w.end, w.thanks].join('\n\n'),
   };
 }

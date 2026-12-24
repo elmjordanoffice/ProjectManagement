@@ -39,6 +39,8 @@ const AIR = 8;
 /** Of a phone's height, for a sheet that is read and for one that is filled in: its foot never stands on the field being asked for. */
 const READ = 0.78;
 const FILLED = 0.88;
+/** A name that can be pressed stands over the handle, which reaches down into its line. */
+const OVER_HANDLE = { zIndex: 2 } as const;
 /** A finger here moves the sheet, not the page behind it, and a pointer selects no words on the way. */
 const PULLED = web({ touchAction: 'none', userSelect: 'none' });
 /** Between the foot of a sheet and the keys under it, and round the field that is written in. */
@@ -159,7 +161,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
             >
               <InPanel.Provider value>
                 {phone ? <Handle pull={pull} /> : null}
-                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
+                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null, phone && onTitle ? OVER_HANDLE : null]}>
                   {back ? (
                     <View style={{ height: line, justifyContent: 'center', marginStart: -12, marginEnd: -6 }}>
                       <Round icon={CaretLeftIcon} label={back.words} onPress={back.onPress} size={18} directional />

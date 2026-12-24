@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import { partsWords, wordRequest, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { Act, Acts, edge, Go, Loading, NotLoaded, NotSaved, Panel, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, edge, Go, Loading, NotLoaded, NotSaved, Panel, useCopy, useLook, useTell, Words } from '../../kit';
 import { freshen } from '../../lib/freshen';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 
@@ -23,6 +22,7 @@ export function Letter({ id, party, today, w, onClose }: { id: string; party: st
   const client = useTRPCClient();
   const qc = useQueryClient();
   const tell = useTell();
+  const { copy, byHand } = useCopy();
   const read = useQuery(trpc.notHeard.message.queryOptions({ id }));
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<unknown>(null);
@@ -67,10 +67,6 @@ export function Letter({ id, party, today, w, onClose }: { id: string; party: st
       onClose();
     }
   };
-  const copy = () => {
-    void Clipboard.setStringAsync(`${d!.title}\n\n${body!}`);
-    tell(say.copied);
-  };
   return (
     <Panel
       open
@@ -81,6 +77,7 @@ export function Letter({ id, party, today, w, onClose }: { id: string; party: st
         d && (
           <>
             {refused ? <NotSaved error={refused} /> : null}
+            {byHand}
             <Acts>
               {d.canApprove ? (
                 <Go onPress={() => void mail()} waiting={busy}>
@@ -92,7 +89,7 @@ export function Letter({ id, party, today, w, onClose }: { id: string; party: st
                 </Go>
               ) : null}
               {d.canMarkSent ? <Act onPress={() => void mail()}>{say.again}</Act> : null}
-              <Act onPress={copy}>{say.copy}</Act>
+              <Act onPress={() => void copy(`${d.title}\n\n${body!}`, say.copied)}>{say.copy}</Act>
               {d.canCancel ? <Act onPress={() => void drop()}>{w.letter.drop}</Act> : null}
             </Acts>
             {d.status === 'draft' || d.status === 'approved' ? (

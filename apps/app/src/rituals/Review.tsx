@@ -15,6 +15,7 @@ import { useInFrame } from '../kit/frame/FrameTop';
 import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
 import { Act, Acts, BackTo, Drop, Facts, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Second, Tool } from '../kit/parts';
+import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -84,6 +85,15 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
       {w.records.review}
     </Go>
   ) : null;
+  const failed = record.save.why && !open ? <NotSaved why={record.save.why} /> : null;
+  // On a phone the button floats at the foot, so what became of the press stands over it.
+  const below =
+    phone && go ? (
+      <View style={{ rowGap: 10 }}>
+        {failed ? <OnFoot message>{failed}</OnFoot> : null}
+        {go}
+      </View>
+    ) : undefined;
   const facts = review
     ? [w.fill(w.ritual.on, { date: w.long(review.heldOn) }), review.people.length ? w.count(w.ritual.took, review.people.length) : null, w.fill(w.ritual.by, { name: w.own(review.recordedBy) })]
     : [!sprint.offered ? w.fill(r.notYet, { date: w.long(sprint.endsOn) }) : starts ? w.fill(w.ritual.will, { date: w.long(record.day) }) : r.notRecorded];
@@ -98,7 +108,7 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
     </View>
   ) : null;
   return (
-    <Workbench name={name} count={figures.scope ? w.doneOf(w.tally, unit, figures.done, figures.scope) : undefined} back={back} end={phone ? undefined : go} foot={phone && go ? go : undefined} flow>
+    <Workbench name={name} count={figures.scope ? w.doneOf(w.tally, unit, figures.done, figures.scope) : undefined} back={back} end={phone ? undefined : go} foot={below} flow>
       <View style={{ gap: 30, paddingTop: phone ? 4 : 0 }}>
         <View testID="review-held" style={{ gap: 2 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
@@ -112,7 +122,7 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
             ) : null}
           </View>
           {phone ? null : next}
-          {record.save.why && !open ? <NotSaved why={record.save.why} /> : null}
+          {below ? null : failed}
         </View>
         <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 48 } : { gap: 34 }}>
           <View style={beside ? { flex: 1, minWidth: 0 } : null}>

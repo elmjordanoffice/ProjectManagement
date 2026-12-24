@@ -5,7 +5,7 @@
  * In Arabic a decision is masculine and a task feminine, and a name stands at a line's end or on a line of its own.
  */
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
-import { isolateName, names, personName } from './names';
+import { firstName, isolateName, names, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -273,7 +273,7 @@ export function decisionPageWords(locale: Locale, today: string) {
   const w = words[locale];
   const near = (on: string) => !today || on.slice(0, 4) === today.slice(0, 4);
   const day = (on: string) => formatDate(locale, on, near(on) ? 'dayMonth' : 'long');
-  const called = (name: string) => personName(locale, name.split(' ')[0]!);
+  const called = (name: string) => personName(locale, firstName(name));
   const days = (n: number) => pluralise(locale, w.days, n, { count: formatNumber(locale, n) });
   return {
     ...w,

@@ -53,11 +53,14 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
       onClose={onClose}
       title={w.title}
       foot={
-        <Acts>
-          <Go waiting={of.busy.includes(fact.id)} onPress={() => void save()}>
-            {w.save}
-          </Go>
-        </Acts>
+        <>
+          {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? (form.why ?? contractPaperWords(locale).elsewhere) : undefined} /> : null}
+          <Acts>
+            <Go waiting={of.busy.includes(fact.id)} onPress={() => void save()}>
+              {w.save}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
@@ -83,7 +86,6 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
           </View>
         ))}
         <Field label={w.why} help={w.whyHelp} kind="lines" value={why} onChange={setWhy} />
-        {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? (form.why ?? contractPaperWords(locale).elsewhere) : undefined} /> : null}
       </View>
     </Panel>
   );
@@ -134,17 +136,20 @@ export function LeaveOut({ fact, of, onClose, onDone }: { fact: Fact; of: Facts;
       onClose={onClose}
       title={w.title}
       foot={
-        <Acts>
-          <Go
-            waiting={of.busy.includes(fact.id)}
-            notYet={reason ? null : w.needs}
-            onPress={() => {
-              if (reason) void of.say([told.of], { action: 'reject', reason, ...(note.trim() ? { note: note.trim() } : {}) }).then((done) => (done ? onDone() : told.refused()));
-            }}
-          >
-            {w.do}
-          </Go>
-        </Acts>
+        <>
+          {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? contractPaperWords(locale).elsewhere : undefined} /> : null}
+          <Acts>
+            <Go
+              waiting={of.busy.includes(fact.id)}
+              notYet={reason ? null : w.needs}
+              onPress={() => {
+                if (reason) void of.say([told.of], { action: 'reject', reason, ...(note.trim() ? { note: note.trim() } : {}) }).then((done) => (done ? onDone() : told.refused()));
+              }}
+            >
+              {w.do}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
@@ -161,7 +166,6 @@ export function LeaveOut({ fact, of, onClose, onDone }: { fact: Fact; of: Facts;
           <Choices label={w.reason} choices={REVIEW_REJECTION_REASONS.map((id) => ({ id, words: m.review.rejectReasons[id] }))} chosen={reason} onChoose={setReason} />
         </View>
         <Field label={change.why} help={change.whyHelp} kind="lines" value={note} onChange={setNote} />
-        {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? contractPaperWords(locale).elsewhere : undefined} /> : null}
       </View>
     </Panel>
   );

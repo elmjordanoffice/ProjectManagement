@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { corners } from '@almodeer/tokens';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, Acts, Go, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Go, NotSaved, Panel, Second, useCopy, useLook, useTell, Words } from '../kit';
 import { edge } from '../kit/edge';
 import { useSession } from '../state/session';
 import { dayOf } from './Crew';
@@ -30,7 +29,7 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
   const { me, project } = useSession();
   const { handed, withdraw } = useInviteActs();
   const [copied, setCopied] = useState(false);
-  const [uncopied, setUncopied] = useState(false);
+  const { copy: put, byHand } = useCopy(true);
   const [sure, setSure] = useState(false);
   if (!of) return null;
   const l = w.link;
@@ -38,10 +37,11 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
   // The first time it is handed on is the one that is kept.
   const hand = () => (of.handedOn || handed.isPending ? undefined : handed.mutate(of.id));
   const copy = () =>
-    void Clipboard.setStringAsync(of.link).then(
-      () => (setCopied(true), setUncopied(false), tell(l.copied), hand()),
-      () => setUncopied(true),
-    );
+    void put(of.link, l.copied).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      hand();
+    });
   const until = dayOf(of.expiresAt);
   const mail = () => {
     void Linking.openURL(mailTo(of.email, w.mailOf({ from: me.user.name, project: project?.name ?? '', link: of.link, until })));
@@ -63,6 +63,7 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
     </View>
   ) : (
     <View style={{ gap: 12 }}>
+      {handed.error ? <NotSaved error={handed.error} /> : null}
       {copied || of.handedOn ? (
         <Second wide landing="copy" onPress={copy}>
           {l.again}
@@ -103,11 +104,13 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
           <Words as="note" weight="600" style={{ marginBottom: 8 }}>
             {l.send}
           </Words>
-          <View style={[{ borderRadius: corners.field, paddingVertical: 12, paddingHorizontal: 14 }, edge(c.control)]}>
-            <Words as="note" record="whole">
-              {of.link}
-            </Words>
-          </View>
+          {byHand ?? (
+            <View style={[{ borderRadius: corners.field, paddingVertical: 12, paddingHorizontal: 14 }, edge(c.control)]}>
+              <Words as="note" record="whole">
+                {of.link}
+              </Words>
+            </View>
+          )}
           <Words as="note" tone="mute" style={{ marginTop: 8 }}>
             {w.untilOf(until)}
           </Words>
@@ -116,16 +119,6 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
               {l.untold}
             </Words>
           )}
-          {uncopied ? (
-            <Words as="note" weight="600" style={{ marginTop: 8 }}>
-              {l.uncopied}
-            </Words>
-          ) : null}
-          {handed.error ? (
-            <View style={{ marginTop: 8 }}>
-              <NotSaved error={handed.error} />
-            </View>
-          ) : null}
         </View>
       </View>
     </Panel>

@@ -1,20 +1,21 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { healthPageWords, sponsorDayWords, taskPanelWords } from '@almodeer/i18n';
 import { DEMO } from '../../../packages/db/seed/demo';
 import { planId } from '../../../packages/db/seed/plan';
 import { playProgress } from '../fixtures/foresight-progress';
-import { failAnswer } from './shot-states';
 import { trpc, USERS } from './helpers';
 import { ensureJabalFlow, JABAL_SAHR } from './jabal-sahr';
+import { DAY, fromFoot, localeOf, notLoaded, openTaskPanel, toTop, within, wordsOf } from './shot-page';
+import { failAnswer } from './shot-states';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 4a's finish forecast chances and progress history
- * (docs/foresight.md sections 4 and 5; written to docs/design-review/phase-4a/after): on the seeded
- * Qamar patient portal on 10 March 2027, Report → Health with "Too early for chances", how the chances
- * are worked out with the five stretches listed, the sponsor's home with the same line, and the task sheet
- * with Requirements workshops' actual dates; then, with QPP's hand-written fixture progress played to
- * Sunday 28 March 2027, the forecast with its chances drawn, a dot per stretch. They come last: the last
- * moves the demo's day.
+ * (docs/foresight.md sections 4 and 5): on the seeded Qamar patient portal on 10 March 2027, what is too
+ * early to say on the Schedule's health, how the chances are worked out with the five stretches listed, the
+ * sponsor's Today saying the same in "How we know", and the task panel with Requirements workshops' actual
+ * dates; then, with QPP's hand-written fixture progress played to Sunday 28 March 2027, the chances drawn, a
+ * stone per stretch. They come last: the last moves the demo's day.
  */
 export interface ForecastShot {
   name: string;
@@ -27,19 +28,13 @@ export interface ForecastShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** Brings a part of the page to the top, or the middle, of the screen, so the shot shows it whole where it fits. */
-async function toTop(page: Page, id: string, block: 'start' | 'center' = 'start') {
-  const target = page.getByTestId(id);
-  await expect(target).toBeVisible();
-  await target.evaluate((el, b) => el.scrollIntoView({ block: b }), block);
-}
+/** When the project ends, on the page of the Schedule's health. */
+const SCHEDULE_HEALTH = '/report/health?ring=schedule';
 
-/** Opens "How this forecast is worked out" on a card, then the stretches. */
-async function openMethod(page: Page, card: string, ar: boolean) {
-  await page.getByTestId(card).getByRole('button', { name: ar ? 'كيف يُحسب هذا التوقّع' : 'How this forecast is worked out' }).click();
-  await expect(page.getByTestId('forecast-chances-method')).toBeVisible();
-  await page.getByTestId('forecast-stretches-toggle').click();
-  await expect(page.getByTestId('forecast-stretches')).toBeVisible();
+/** That page has everything there is to say of the finish. */
+async function finishReady(page: Page) {
+  await expect(page.getByTestId('health-finish')).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
 }
 
 /** QPP's fixture progress played to Sunday 28 March 2027, once: its design is then done. */
@@ -153,101 +148,102 @@ async function jabalSahrEightStretches(request: APIRequestContext): Promise<stri
 }
 
 /**
- * The release chances of work in sprints and in continuous flow (docs/foresight.md section 5.5), on
- * Report → Health's forecast card. They change Wadi Ghaim refill app and Jabal Sahr clinics booking and
+ * The release chances of work in sprints and in continuous flow (docs/foresight.md section 5.5), each beside
+ * its release on the Schedule's health. They change Wadi Ghaim refill app and Jabal Sahr clinics booking and
  * move the day, so they come after every other shot.
  */
 export function releaseChancesShots(): (ForecastShot & { project: (request: APIRequestContext) => Promise<string> })[] {
-  const ready = async (page: Page) => {
-    await expect(page.locator('[data-testid^="forecast-release-chances-"]').first()).toBeVisible();
-    await toTop(page, 'health-forecast');
+  const shows = (of: 'sprints' | 'flow') => async (page: Page, ar: boolean) => {
+    const releases = page.getByTestId('health-releases');
+    // The sentence says of each sprint or stretch what it would mean; before there are enough of them it says that they are too few.
+    const [each] = wordsOf(ar).m.foresight.releases[of].split('{');
+    await finishReady(page);
+    await expect(releases.getByRole('listitem').filter({ hasText: within(each!) }).first()).toBeVisible();
+    await toTop(releases);
   };
   return [
-    { name: 'release-chances-sprints', signedIn: true, path: '/report/health', as: 'layla', project: wadiGhaimAfterSprint5, ready },
-    { name: 'release-chances-flow', signedIn: true, path: '/report/health', as: 'layla', project: () => Promise.resolve(JABAL_SAHR.project), prepare: async (r) => void (await jabalSahrEightStretches(r)), ready },
+    { name: 'release-chances-sprints', signedIn: true, path: SCHEDULE_HEALTH, as: 'layla', project: wadiGhaimAfterSprint5, ready: shows('sprints') },
+    { name: 'release-chances-flow', signedIn: true, path: SCHEDULE_HEALTH, as: 'layla', project: () => Promise.resolve(JABAL_SAHR.project), prepare: async (r) => void (await jabalSahrEightStretches(r)), ready: shows('flow') },
   ];
 }
 
 export function forecastShots(): ForecastShot[] {
   return [
     {
+      // The chances of each date and how past projects went stand together while it is too early for both, each with what it still needs.
       name: 'forecast-too-early',
       signedIn: true,
-      path: '/report/health',
+      path: SCHEDULE_HEALTH,
       as: 'layla',
-      ready: async (page) => {
-        await expect(page.getByTestId('health-forecast-chances')).toBeVisible();
-        await toTop(page, 'health-forecast');
+      ready: async (page, ar) => {
+        const { early } = healthPageWords(localeOf(ar));
+        const tile = page.getByTestId('health-early');
+        await finishReady(page);
+        for (const name of [early.chances, early.past]) await expect(tile.getByText(name, { exact: true })).toBeVisible();
+        await toTop(tile);
       },
     },
     {
       name: 'forecast-stretches',
       signedIn: true,
-      path: '/report/health',
+      path: SCHEDULE_HEALTH,
       as: 'layla',
       ready: async (page, ar) => {
-        await openMethod(page, 'health-forecast', ar);
-        await toTop(page, 'forecast-chances-method');
+        const { locale, m } = wordsOf(ar);
+        await finishReady(page);
+        await page.getByRole('main').getByRole('button', { name: healthPageWords(locale).finish.rests, exact: true }).click();
+        const stretches = page.getByTestId('forecast-chances-method').getByRole('list', { name: m.foresight.list.caption });
+        await expect(stretches.getByRole('listitem').first()).toBeVisible();
+        await toTop(page.getByTestId('forecast-chances-method'));
       },
     },
     {
-      name: 'forecast-outside-view',
-      signedIn: true,
-      path: '/report/health',
-      as: 'layla',
-      ready: async (page) => {
-        await toTop(page, 'health-outside');
-      },
-    },
-    {
-      // Report → Health, where the forecast card lives, when its figures cannot be read: what happened, and a retry.
+      // Project health when its figures cannot be read: what happened, and a retry.
       name: 'forecast-error',
       signedIn: true,
-      path: '/report/health',
+      path: SCHEDULE_HEALTH,
       as: 'layla',
       before: (page) => failAnswer(page, 'status.health'),
-      ready: async (page, ar) => {
-        await expect(page.getByRole('alert').filter({ hasText: ar ? 'تعذّر التحميل' : 'This didn’t load' })).toBeVisible({ timeout: 30_000 });
-      },
+      ready: (page, ar) => notLoaded(page.getByRole('main'), ar),
     },
     {
       name: 'forecast-sponsor',
       signedIn: true,
-      // The Qamar patient portal's home by name: Omar also sponsors Qamar lab results app, which a shot before may have opened.
+      // The Qamar patient portal's Today by name: Omar also sponsors Qamar lab results app, which a shot before may have opened.
       path: `/sponsor?project=${DEMO.project}`,
       as: 'omar',
-      ready: async (page) => {
-        await expect(page.getByTestId('sponsor-chances')).toBeVisible();
+      ready: async (page, ar) => {
+        const { locale, m } = wordsOf(ar);
+        const how = await fromFoot(page, ar, sponsorDayWords(locale, DAY).status.how);
+        await expect(how.getByText(within(m.foresight.chances.tooEarly))).toBeVisible();
       },
     },
     {
+      // Each day of what was done under its own name, apart from the plan's start and finish.
       name: 'task-actual-dates',
       signedIn: true,
       path: '/plan/schedule',
       as: 'yousef',
       ready: async (page, ar) => {
-        // The row's button opens the task: "Open: {name}" on the Schedule's grid, the row itself in a phone's outline.
-        await page.getByRole('button', { name: /^([^:]+: )?Requirements workshops( |$)/ }).first().click();
-        // On a phone the sheet's sections start folded: "When" opens to show the dates, the actual ones among them.
-        const sheet = page.getByRole('dialog', { name: 'Requirements workshops' });
-        const title = new RegExp(`^${ar ? 'الموعد' : 'When'}( |$)`);
-        await expect(sheet.getByRole('heading', { name: title })).toBeVisible();
-        const when = sheet.getByRole('button', { name: title });
-        if (await when.isVisible()) await when.click();
-        await expect(page.getByTestId('task-actual')).toBeVisible();
-        // "When" at the top of the sheet's body, its dates whole under the sheet's own title.
-        await sheet.getByRole('heading', { name: title }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        const { dates } = taskPanelWords(localeOf(ar), DAY);
+        const panel = await openTaskPanel(page, ar, 'Requirements workshops');
+        const head = panel.getByRole('heading', { level: 3 }).getByRole('button', { name: new RegExp(`^${dates.title}`) });
+        if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+        for (const day of [dates.started, dates.ended]) await expect(panel.getByText(day, { exact: true })).toBeVisible();
+        await toTop(head);
       },
     },
     {
       name: 'forecast-chances',
       signedIn: true,
-      path: '/report/health',
+      path: SCHEDULE_HEALTH,
       as: 'layla',
       prepare: playedTo28March,
       ready: async (page) => {
-        await expect(page.getByTestId('health-forecast-chances')).toBeVisible();
-        await toTop(page, 'health-forecast');
+        const chances = page.getByTestId('health-chances');
+        await finishReady(page);
+        await expect(chances.locator('svg').first()).toBeVisible();
+        await toTop(chances);
       },
     },
   ];

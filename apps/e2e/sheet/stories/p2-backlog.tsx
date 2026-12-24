@@ -7,7 +7,7 @@ import more from '../answers/backlog.json';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
-import type { Stories, Story } from '../story';
+import { covering, FOLDED, type Stories, type Story } from '../story';
 
 type Out = AppRouterOutputs;
 type Page = Out['backlog']['page'];
@@ -86,7 +86,7 @@ const delivering = (said: unknown) => release({ 'releases.get': one, 'releases.d
 
 const stories: Stories = {
   list: list(),
-  typing: list({}, { press: [ADD] }),
+  typing: covering(list({}, { press: [ADD] }), FOLDED),
   epics: list({}, { params: { view: 'epics' } }),
   epic: list({}, { params: { view: 'epics' }, press: [[page.epics[0]!.name, page.epics[0]!.name]] }),
   releases: list({}, { params: { view: 'releases' } }),

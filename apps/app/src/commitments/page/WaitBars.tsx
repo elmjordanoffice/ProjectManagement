@@ -4,6 +4,7 @@ import { dayNumber, estimateTextWidth, isoOfDay, layWaiting, type WaitingData } 
 import { formatDate, interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { Drawing, Shapes } from '../../drawings';
 import { Target, useLook, Words, type Day } from '../../kit';
+import { heardAs } from '../../kit/Heard';
 import { web } from '../../ui/web';
 import { Say } from './Say';
 import { standing, type Bit, type Piece } from './view';
@@ -26,14 +27,15 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen 
   const { c, layout, locale, scale } = useLook();
   const tablet = layout === 'tablet';
   const [head, row, pane] = [48 * scale, (tablet ? 48 : 36) * scale, (tablet ? 262 : 340) * Math.min(scale, 1.4)];
-  const says = useMemo(
+  const told = useMemo(
     () =>
       rows.map((r) => {
         const state = r.state === 'open' && !r.delivered ? [{ words: interpolate(w.dueLine, { due: w.due(r.due, r.otherDue) }), tone: 'mute' as const }] : standing(w, r, { brief: true });
         const who = r.owners.length ? w.names(r.owners.map((p) => p.name)) : '';
         const whole: Bit[] = who ? [...state, { words: ` · ${who}`, tone: 'mute' }] : [...state];
         const least = r.state === 'late' ? state.slice(0, 1) : state;
-        return tablet ? [state, least] : [whole, state, least];
+        // How it stands is drawn beside its bar, as far as it has room, and heard whole with its name.
+        return { says: tablet ? [state, least] : [whole, state, least], heard: [r.name, state.map((bit) => bit.words).join(''), who].filter(Boolean).join('. ') };
       }),
     [rows, w, tablet],
   );
@@ -50,7 +52,7 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen 
       done: r.percent,
       late: r.state === 'late',
       due: r.owesNoDay ? [] : [r.due, r.otherDue].filter((d): d is string => !!d).map(dayNumber),
-      says: says[i]!.map(wide),
+      says: told[i]!.says.map(wide),
     })),
     links: links.flatMap((l): WaitingData['links'][number][] => (!inside.has(l.to) ? [] : inside.has(l.from) ? [l] : from.includes(l.from) ? [{ ...l, from: null }] : [])),
     monthWidth: (day: number) => estimateTextWidth(formatDate(locale, isoOfDay(day), 'month'), 13 * scale),
@@ -65,22 +67,30 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen 
           </Words>
         </View>
         <View role="list" aria-label={label}>
-          {rows.map((r) => (
-            <View key={r.id} role="listitem" style={{ height: row, justifyContent: 'center' }}>
-              <Target to={{ onPress: () => onOpen(r.id) }} ring="inside" style={{ height: '100%', justifyContent: 'center' }}>
-                {({ hovered }) => (
-                  <Words as="note" weight="500" record={tablet ? 2 : 1} balance={false} tight style={hovered ? web({ textDecorationLine: 'underline', textUnderlineOffset: '4px' }) : undefined}>
-                    {r.name}
-                  </Words>
-                )}
-              </Target>
-            </View>
-          ))}
+          {rows.map((r, i) => {
+            const heard = heardAs(told[i]!.heard);
+            return (
+              <View key={r.id} role="listitem" style={{ height: row, justifyContent: 'center' }}>
+                <Target to={{ onPress: () => onOpen(r.id) }} aria-label={heard.label} ring="inside" style={{ height: '100%', justifyContent: 'center' }}>
+                  {({ hovered }) => (
+                    <>
+                      {heard.words}
+                      <View aria-hidden={heard.hidden}>
+                        <Words as="note" weight="500" record={tablet ? 2 : 1} balance={false} tight style={hovered ? web({ textDecorationLine: 'underline', textUnderlineOffset: '4px' }) : undefined}>
+                          {r.name}
+                        </Words>
+                      </View>
+                    </>
+                  )}
+                </Target>
+              </View>
+            );
+          })}
         </View>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Drawing
-          said={interpolate(w.barsSaid, { label, names: w.works(rows.map((r) => r.name)) })}
+          said={interpolate(w.barsSaid, { label })}
           draw={({ width }) => {
             const laid = layWaiting({ width, head, row }, data);
             const small = 13 * scale;
@@ -130,9 +140,10 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen 
                           w: words.w + 24,
                           a: words.a,
                           mid: true,
+                          silent: true,
                           words: (
                             <Words as="small" piece>
-                              <Say of={says[i]![words.say]!} />
+                              <Say of={told[i]!.says[words.say]!} />
                             </Words>
                           ),
                         },

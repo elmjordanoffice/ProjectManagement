@@ -4,6 +4,7 @@ import { web } from '../../ui/web';
 import type { Press } from '../hand';
 import { closing, ManyOn, MenuRow, MenuRule } from '../MenuRow';
 import type { TargetNode } from '../Target';
+import { LEVEL } from './Buttons';
 import type { MenuProps } from './contract';
 import { Floating } from './Floating';
 import { firstStop, menuKey } from './keys';
@@ -21,7 +22,8 @@ export function Menu({ button, label, groups, many = false, inWords = false }: M
   const shut = useCallback(() => setOpen(false), []);
   return (
     <ManyOn.Provider value={many}>
-      <View ref={from} style={inWords ? web({ display: 'inline' }) : { alignSelf: 'flex-start' }}>
+      {/* It holds nothing up by itself, so that a menu in a row's words stands over the row that is pressed as a whole. */}
+      <View ref={from} style={inWords ? web({ display: 'inline' }) : [LEVEL, { alignSelf: 'flex-start' }]}>
         {button({ opens: { menu: true, open }, onPress: () => setOpen(!open) })}
       </View>
       {open ? (

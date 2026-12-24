@@ -37,8 +37,7 @@ function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs
   const part = form.changed;
   const before = Object.fromEntries(Object.keys(part).map((key) => [key, form.stands[key as keyof D]])) as Partial<D>;
   const to = Object.keys(part).length ? as(form.draft, part) : null;
-  const save = () =>
-    to && steps.mutate({ to, was: as(form.stands, before), version: form.version, said }, { onSuccess: onClose, onError: form.failed });
+  const save = () => to && steps.mutate({ to, was: as(form.stands, before), version: form.version, said }, { onSuccess: onClose, onError: form.failed });
   return (
     <Panel
       open
@@ -46,16 +45,18 @@ function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs
       onClose={onClose}
       title={title}
       foot={
-        <Acts>
-          <Go waiting={steps.isPending} notYet={needs ?? (to ? null : filePageWords(locale).same)} onPress={save}>
-            {go}
-          </Go>
-        </Acts>
+        <>
+          {steps.error ? <NotSaved error={steps.error} why={form.why} /> : null}
+          <Acts>
+            <Go waiting={steps.isPending} notYet={needs ?? (to ? null : filePageWords(locale).same)} onPress={save}>
+              {go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
         {children}
-        {steps.error ? <NotSaved error={steps.error} why={form.why} /> : null}
       </View>
     </Panel>
   );
@@ -260,11 +261,14 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       onClose={onClose}
       title={w.title}
       foot={
-        <Acts>
-          <Go waiting={send.isPending} notYet={!file ? page.add.first : refused && !refused.needsWords ? refused.words : needsWords && !said ? page.add.linesFirst : null} onPress={() => send.mutate()}>
-            {w.go}
-          </Go>
-        </Acts>
+        <>
+          {send.error ? <NotSaved error={send.error} /> : null}
+          <Acts>
+            <Go waiting={send.isPending} notYet={!file ? page.add.first : refused && !refused.needsWords ? refused.words : needsWords && !said ? page.add.linesFirst : null} onPress={() => send.mutate()}>
+              {w.go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -285,7 +289,6 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         ) : null}
         <StateChoice form={form} />
         <WordsField form={form} needed={needsWords} />
-        {send.error ? <NotSaved error={send.error} /> : null}
       </View>
     </Panel>
   );

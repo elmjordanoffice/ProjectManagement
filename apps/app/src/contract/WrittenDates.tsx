@@ -180,14 +180,17 @@ export function KeepDates({ days, today, onClose }: { days: readonly WrittenDay[
       sub={interpolate(w.at, { n: formatNumber(locale, at + 1), count: formatNumber(locale, waiting.length) })}
       step={day.on}
       foot={
-        <Acts>
-          <Go waiting={keep.isPending && !none} notYet={missing} onPress={save}>
-            {w.keep}
-          </Go>
-          <Act waiting={keep.isPending && none} onPress={() => send('none')}>
-            {w.not}
-          </Act>
-        </Acts>
+        <>
+          {keep.error && errorCode(keep.error) !== 'changedElsewhere' ? <NotSaved error={keep.error} /> : null}
+          <Acts>
+            <Go waiting={keep.isPending && !none} notYet={missing} onPress={save}>
+              {w.keep}
+            </Go>
+            <Act waiting={keep.isPending && none} onPress={() => send('none')}>
+              {w.not}
+            </Act>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 22 }}>
@@ -206,7 +209,6 @@ export function KeepDates({ days, today, onClose }: { days: readonly WrittenDay[
           </View>
         ) : null}
         {as ? <Field label={as === 'owed' ? w.owedName : w.name} value={name} onChange={setName} onSubmit={save} error={asked && !name.trim() ? w.needsName : null} /> : null}
-        {keep.error && errorCode(keep.error) !== 'changedElsewhere' ? <NotSaved error={keep.error} /> : null}
       </View>
     </Panel>
   );

@@ -5,10 +5,10 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import type { Locale } from '@almodeer/i18n';
 import { MessageButton, MessagePanel, type MessageButtonProps, type Person } from '../kit';
-import { local } from '../lib/local';
+import { kept } from '../lib/kept';
+import { useKeptKey } from '../lib/useKept';
 
 export interface Letter {
   to: Person;
@@ -19,17 +19,17 @@ export interface Letter {
 }
 
 export function useLetter(key: string, letter: Letter): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide' | 'small'>) => ReactNode; panel: ReactNode } {
-  const place = `letter:${key}`;
+  const place = useKeptKey(`letter.${key}`);
   const written = JSON.stringify([letter.subject, letter.body]);
   const [mine, setMine] = useState<{ from: string; subject: string; body: string } | null>(null);
-  const [sent, setSent] = useState(() => local.get(place));
+  const [sent, setSent] = useState(() => kept.get(place));
   const [open, setOpen] = useState(false);
   const [mailed, setMailed] = useState(false);
   // What was changed in a letter goes once its records say something else.
   const draft = mine?.from === written ? mine : null;
   const { subject, body } = draft ?? letter;
   const keep = (as: string | null) => {
-    local.set(place, as);
+    kept.set(place, as);
     setSent(as);
   };
   const read = () => {
@@ -68,7 +68,6 @@ export function useLetter(key: string, letter: Letter): { button: (as: Pick<Mess
           keep(written);
           setOpen(false);
         }}
-        onCopy={() => void Clipboard.setStringAsync(`${subject}\n\n${body}`)}
       />
     ),
   };

@@ -1,8 +1,8 @@
-import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, type Locale } from '@almodeer/i18n';
 import { asked } from './decision-pages';
 import { forgetLastLook, lastLookedAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc, tile, heading } from './helpers';
+import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, signedIn, trpc, tile, heading } from './helpers';
 import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
 
 /**
@@ -27,12 +27,6 @@ const NOTE = 'Qamar has the solution design for review. We expect their acceptan
 /** The weekly status's title as composed on the demo's day. */
 const WEEKLY = 'Weekly status, 10 March 2027';
 
-/** Signs a request context in as someone, for the steps that go through the API. */
-async function signedIn(request: APIRequestContext, email: string): Promise<APIRequestContext> {
-  expect((await request.post('/api/auth/dev/sign-in', { data: { email } })).ok()).toBe(true);
-  return request;
-}
-
 const OPTIONS = ['Load it now and check it again later', 'Wait for the specification'];
 
 /** Layla writes the question down on Run → Decisions, asked of Omar, who is to choose between two options. */
@@ -53,7 +47,7 @@ async function askOmar(browser: Browser) {
   await sheet.getByRole('group', { name: 'Who decides?' }).getByRole('button', { name: USERS.omar.name }).click();
   await expect(sheet.getByRole('group', { name: 'What is asked' }).getByRole('button', { name: /^Choose/ })).toHaveAttribute('aria-pressed', 'true');
   // The project manager's own press asks him: nothing of it reaches him before it.
-  await sheet.getByRole('button', { name: `Add it and ask ${USERS.omar.name}`, exact: true }).click();
+  await sheet.getByRole('button', { name: 'Add it and ask Omar', exact: true }).click();
   await expect(asked(page, QUESTION)).toBeVisible();
   await expect(main.getByText(`With ${USERS.omar.name}`, { exact: true })).toBeVisible();
   await expect(main.getByText(/^Your question, since /)).toBeVisible();

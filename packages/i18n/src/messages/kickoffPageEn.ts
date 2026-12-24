@@ -51,5 +51,5 @@ export const kickoffPageEn = {
   again: { menu: 'Have it written again', body: 'Deputy writes it anew from the approved charter. What you changed in this one isn’t kept.', go: 'Write it again' },
   sent: { menu: 'Mark as sent', title: 'Mark the email as sent', body: 'Do this once it has gone from your own email.', after: 'It can’t be changed after that. The open points in it count as raised with the client.' },
   goBack: 'Go back',
-  told: { copied: 'Copied', notCopied: 'It couldn’t be copied. Try again.', sent: 'Marked as sent', writing: 'Deputy is writing it', writingBoth: 'Deputy is writing both' },
+  told: { copied: 'Copied', sent: 'Marked as sent', writing: 'Deputy is writing it', writingBoth: 'Deputy is writing both' },
 };

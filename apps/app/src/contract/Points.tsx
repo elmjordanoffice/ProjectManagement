@@ -250,11 +250,14 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
       onClose={onClose}
       title={w.write}
       foot={
-        <Acts>
-          <Go waiting={saving} notYet={words.trim() && from ? null : w.needs} onPress={() => onRecord(words.trim(), from === 'client')}>
-            {w.record}
-          </Go>
-        </Acts>
+        <>
+          {failed ? <NotSaved error={failed} /> : null}
+          <Acts>
+            <Go waiting={saving} notYet={words.trim() && from ? null : w.needs} onPress={() => onRecord(words.trim(), from === 'client')}>
+              {w.record}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
@@ -276,7 +279,6 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
             onAnswer={setFrom}
           />
         </View>
-        {failed ? <NotSaved error={failed} /> : null}
       </View>
     </Panel>
   );

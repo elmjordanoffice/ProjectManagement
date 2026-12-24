@@ -125,6 +125,20 @@ const sprints: Out['flow']['keptSprints'] = {
   ],
 };
 
+/** As many weeks as are asked for, as the server answers: those after the eight it was asked for that day have no work in them. */
+const asMany = ({ weeks: count }: { weeks: number }): Out['tasks']['workload'] => {
+  const kept = weeks['tasks.workload'];
+  const later = Array.from({ length: Math.max(0, count - kept.weeks.length) }, (_, i) => i + 1);
+  const free = { assignedDays: 0, waitingDays: 0, percent: 0, peakPercent: 0, taskIds: [] };
+  const on = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+  const last = kept.weeks.at(-1)!;
+  return {
+    ...kept,
+    weeks: [...kept.weeks, ...later.map((n) => ({ ...last, start: on(last.start, n * 7), end: on(last.end, n * 7) }))].slice(0, count),
+    people: kept.people.map((who) => ({ ...who, cells: [...who.cells, ...later.map(() => ({ ...who.cells.at(-1)!, ...free }))].slice(0, count) })),
+  };
+};
+
 /* ---- what is pressed ---- */
 
 const [en, ar] = [tasksWords('en', today), tasksWords('ar', today)];
@@ -196,6 +210,7 @@ const stories: Stories = {
   mineWaits: page('mine', { over: { 'commitments.list': undefined } }),
   load: page('workload'),
   week: page('workload', { press: [its((w) => `${w.fill(w.load.week, { date: w.long('2027-03-21'), days: w.count(w.load.days, 10) })}${w.fill(w.load.weekOver, { over: w.count(w.load.over, 5) })}`)] }),
+  weeksFit: page('workload', { over: { 'tasks.workload': asMany } }),
   loadMine: page('workload', { who: member }),
   loadFailed: page('workload', { over: { 'tasks.workload': new Refused('INTERNAL_SERVER_ERROR') } }),
   more: page('board', { press: [MORE] }),

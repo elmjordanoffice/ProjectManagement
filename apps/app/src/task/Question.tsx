@@ -1,13 +1,11 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { CONFIDENCE_LEVELS, type Confidence } from '@almodeer/domain';
-import { Act, Acts, Answers, Done, Go, NotSaved, Second } from '../kit/parts';
-import { useLook } from '../kit/look';
+import { Acts, Answers, Done, Go, NotSaved, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { Icon } from '../ui/Icon';
-import { ClockCounterClockwiseIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
 import { useWhy, WhyField, OfferLine } from './Offer';
+import { Unsent } from './Unsent';
 import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
 import type { Owner } from './view';
@@ -29,14 +27,13 @@ export function useAskingHelp(): boolean {
 
 /** "Will it be done by 18 April?" with four answers, each saved as it is pressed. For an owner who can't sign in, the manager presses what they said. */
 export function Question({ owner }: { owner: Owner }) {
-  const { c: colour } = useLook();
   const page = useTaskPage();
   const { w, task, go } = page;
   const q = w.question;
   const answer = useAnswer(owner);
   const why = useWhy(owner);
   const { given, waiting } = answer;
-  const chosen = waiting?.confidence ?? (answer.pending ? (answer.sent?.confidence ?? null) : (given?.confidence ?? null));
+  const chosen = (waiting?.expectedOn ? 'will_miss' : waiting?.confidence) ?? (answer.pending ? (answer.sent?.confidence ?? null) : (given?.confidence ?? null));
   const before = given ? null : owner.checkedOn && owner.confidence ? { level: q.levels[owner.confidence].words, date: w.long(owner.checkedOn) } : null;
   const ask = w.fill(task.milestone ? q.askMet : q.ask, { date: askedDate(page) });
   const help = given && TROUBLE.includes(given.confidence) && !waiting && !answer.pending;
@@ -73,20 +70,8 @@ export function Question({ owner }: { owner: Owner }) {
             </Acts>
           ) : null}
         </View>
-      ) : waiting ? (
-        <View style={{ marginTop: 6 }}>
-          <Acts>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, flexShrink: 1 }}>
-              <Icon icon={ClockCounterClockwiseIcon} size={18} color={colour.mute} />
-              <Words weight="600" style={{ flexShrink: 1 }}>
-                {q.kept}
-              </Words>
-            </View>
-            <Act small onPress={answer.undo}>
-              {w.schedule.undo}
-            </Act>
-          </Acts>
-        </View>
+      ) : waiting || answer.refused ? (
+        <Unsent answer={answer} marked />
       ) : given && !answer.pending ? (
         <View style={{ marginTop: 6 }}>
           <Done words={given.note && help ? q.sent : owner.me ? q.saved : w.lands.recorded} undo={answer.undo} landing="answer" />

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { growthOf, styleOf, type StyleName } from '@almodeer/tokens';
+import { useLettersCame } from '../../kit/lettersCame';
 import { useLook } from '../../kit/look';
 import type { LabelSize } from '../Drawing';
 
@@ -50,8 +51,9 @@ const FIRST = { width: 90, height: 20 };
  */
 export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (piece: P) => ReactNode, of: string): Laid<P, T> {
   const { locale, layout, scale } = useLook();
+  const came = useLettersCame();
   const [width, setWidth] = useState(0);
-  const from = `${of}|${locale}|${layout}|${scale}`;
+  const from = `${of}|${locale}|${layout}|${scale}|${came}`;
   const [sizes, setSizes] = useState<{ from: string; of: Readonly<Record<string, LabelSize>> }>({ from, of: {} });
   // Sizes belong to the words and the letters they were measured in, and one that comes late, from the letters before, is let go.
   if (sizes.from !== from) setSizes({ from, of: {} });

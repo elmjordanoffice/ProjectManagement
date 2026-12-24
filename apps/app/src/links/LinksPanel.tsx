@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, personName, reportPaperWords, slipDay } from '@almodeer/i18n';
-import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLook, Words } from '../kit';
+import { Act, Acts, Answers, ByHand, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLook, Words } from '../kit';
 import { Asked } from '../reports/paper/panels';
 import { Note, opened } from './giving';
 import type { Made } from './made';
@@ -47,6 +47,7 @@ export function Links({ title, sub, read, today, may, shut, limits, made, link, 
   const w = reportPaperWords(locale).links;
   const [choice, setChoice] = useState<string>(String(limits.standard));
   const [typed, setTyped] = useState('');
+  const [refused, setRefused] = useState(false);
   const date = (day: string) => slipDay({ locale, today }, day);
   const days = Number(choice === OTHER ? typed : choice);
   const right = Number.isInteger(days) && days >= limits.min && days <= limits.max;
@@ -61,7 +62,7 @@ export function Links({ title, sub, read, today, may, shut, limits, made, link, 
         may ? (
           <>
             <Acts>
-              <Go waiting={link.isPending} notYet={right ? null : w.range} onPress={() => void onLink(days)}>
+              <Go waiting={link.isPending} notYet={right ? null : w.range} onPress={() => void onLink(days).then((ok) => setRefused(!ok))}>
                 {link.isPending ? w.making : w.make}
               </Go>
             </Acts>
@@ -91,9 +92,13 @@ export function Links({ title, sub, read, today, may, shut, limits, made, link, 
           {made ? (
             <Asked title={w.shown} note={w.shownNote}>
               <View testID="live-link-url">
-                <Words as="note" record="whole">
-                  {made.url}
-                </Words>
+                {refused ? (
+                  <ByHand words={made.url} link />
+                ) : (
+                  <Words as="note" record="whole">
+                    {made.url}
+                  </Words>
+                )}
               </View>
             </Asked>
           ) : null}

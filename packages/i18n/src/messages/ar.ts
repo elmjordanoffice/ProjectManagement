@@ -52,6 +52,7 @@ import { plansAr } from './plansAr';
 import { readingAr } from './readingAr';
 import { shellAr } from './shellAr';
 import { troubleAr } from './troubleAr';
+import { waitingAr } from './waitingAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -1460,7 +1461,6 @@ export const ar: Messages = {
     methodChoices: { percentage: '{percent} من إجمالي الأتعاب: {amount}', amount: 'المبلغ الذي يذكره شرط الدفع: {amount}' },
     documentLanguage: 'اعرضه بـ',
     nothingSent: 'لا يرسل «المدير» شيئًا. ترسله أنت من بريدك، ثم تعلّمه هنا مُرسَلًا.',
-    copyFailed: 'لم يُنسخ. حاول مرة أخرى.',
     markSentTitle: 'تعليم «{title}» مُرسَلًا',
     markSentBody: 'سجّل اليوم الذي أرسلته فيه من بريدك.',
     sentField: 'أُرسل في',
@@ -2615,4 +2615,5 @@ export const ar: Messages = {
   contractPage: contractPageAr,
   openQuestion: questionAr,
   feel: feelAr,
+  waiting: waitingAr,
 };

@@ -36,7 +36,7 @@ async function planTasks(request: APIRequestContext): Promise<Task[]> {
 }
 
 /** A task's line in the phone's two lists, by date and by phase: its day, its name and how it stands are one button. */
-const item = (page: Page, name: string) => page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^(\\d+ \\w+ (due |planned |starts )?)?${exactly(name)}( |$)`) });
+const item = (page: Page, name: string) => page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^(\\d+ \\w+ (due |planned |starts )?)?${exactly(name)}(\\.| |$)`) });
 
 test.describe('on a phone', () => {
   test.use({ viewport: PHONE });
@@ -348,7 +348,8 @@ test.describe('on a touch tablet held sideways', () => {
     const more = await openMore(page);
     await expect(more.getByRole('menuitem', { name: 'Add a milestone' })).toBeVisible();
     // A finger has no pointer to show a row's ring under, so choosing several is turned on from here.
-    const ring = main.getByRole('checkbox', { name: `Choose ${SDD}`, exact: true });
+    // The row is the ring there, and is heard with its days and how it stands.
+    const ring = main.getByRole('checkbox', { name: new RegExp(`^Choose ${exactly(SDD)}\\. .+ to .+\\. \\d+ days late`) });
     await expect(ring).toHaveCount(0);
     await more.getByRole('menuitem', { name: 'Choose several' }).click();
     const box = (await ring.boundingBox())!;

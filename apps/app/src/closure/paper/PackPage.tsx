@@ -226,15 +226,18 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   const link = async (days = 30): Promise<boolean> => {
     if (made && open?.is !== 'links') return copyIt(made.url);
     try {
-      const { linkId, url, expiresOn } = await steps.link.mutateAsync(days);
+      // Asked for and promised to the clipboard in one press: a browser won't copy once the answer is here.
+      const coming = steps.link.mutateAsync(days);
+      const ok = await copyIt(coming.then((link) => link.url));
+      const { linkId, url, expiresOn } = await coming;
       setMade({ id: linkId, url, until: slipDay({ locale, today: pack.today }, expiresOn) });
-      return await copyIt(url);
+      return ok;
     } catch {
       // The step says itself why it failed.
       return true;
     }
   };
-  async function copyIt(url: string): Promise<boolean> {
+  async function copyIt(url: string | Promise<string>): Promise<boolean> {
     const ok = await copied(url);
     if (ok) tell(words.give.copied);
     return ok;
@@ -279,7 +282,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
             : []),
           ...(empty && pack.actions.approve ? [{ words: words.go.approve, onPress: approve }] : []),
           ...(draft || pack.state === 'cancelled' ? [] : [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }]),
-          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) }) }] : []),
+          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? words.told.reopened : words.told.reopenedAsItWas) }) }] : []),
         ],
         pack.actions.cancel ? [{ words: words.menu.cancel, onPress: () => setOpen({ is: 'cancel' }) }] : [],
       ]}
