@@ -180,6 +180,9 @@ const words = {
       add: { risk: 'Add the risk', issue: 'Add the issue', assumption: 'Add the assumption', dependency: 'Add the dependency' },
       save: 'Save',
       added: { risk: '{label} added', issue: '{label} added', assumption: '{label} added', dependency: '{label} added' },
+      /** Under that, where the entry was added and the tie to its work wasn't kept. */
+      untied: 'It couldn’t be tied to “{task}”.',
+      goOn: 'Go on without that',
       saved: 'Saved',
       lesson: { cost: 'Last time this cost {sum}', saving: 'Last time this saved {sum}', plain: 'An earlier project learned from this', from: 'in {project}' },
     },
@@ -378,6 +381,8 @@ const words = {
       add: { risk: 'إضافة الخطر', issue: 'إضافة المشكلة', assumption: 'إضافة الافتراض', dependency: 'إضافة الاعتمادية' },
       save: 'حفظ',
       added: { risk: 'أُضيف الخطر {label}', issue: 'أُضيفت المشكلة {label}', assumption: 'أُضيف الافتراض {label}', dependency: 'أُضيفت الاعتمادية {label}' },
+      untied: 'لكن تعذّر ربط هذا البند بالمهمة «{task}».',
+      goOn: 'المتابعة دون الربط',
       saved: 'حُفظ',
       lesson: { cost: 'كلّف هذا في المرة السابقة {sum}', saving: 'وفّر هذا في المرة السابقة {sum}', plain: 'لمشروع سابق درس في هذا', from: 'في {project}' },
     },
