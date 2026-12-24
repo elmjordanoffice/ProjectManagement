@@ -5,8 +5,6 @@
  * first; only on a slow line does the browser give up waiting, after about three seconds, and show them in its own.
  */
 import { useEffect, useState } from 'react';
-import { IBMPlexSansArabic_700Bold } from '@expo-google-fonts/ibm-plex-sans-arabic/700Bold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import type { Locale } from '@almodeer/i18n';
 import arabic400 from '../../assets/letters/IBMPlexSansArabic_400Regular.woff2';
 import arabic500 from '../../assets/letters/IBMPlexSansArabic_500Medium.woff2';
@@ -21,14 +19,12 @@ import type { ArabicFace, LatinFace } from './fonts';
 
 const LATIN: Record<LatinFace, string> = { Inter_300Light: inter300, Inter_400Regular: inter400, Inter_500Medium: inter500, Inter_600SemiBold: inter600 };
 const ARABIC: Record<ArabicFace, string> = { IBMPlexSansArabic_400Regular: arabic400, IBMPlexSansArabic_500Medium: arabic500, IBMPlexSansArabic_600SemiBold: arabic600 };
-/** For the last older pages, which ask for them when they open. */
-const BOLD = { Inter_700Bold, IBMPlexSansArabic_700Bold };
 
-const face = (name: string, file: unknown, letters: readonly string[]) => `@font-face { font-family: ${name}; src: url(${JSON.stringify(file)}); font-display: block; unicode-range: ${letters.join(', ')}; }`;
+const face = (name: string, file: string, letters: readonly string[]) => `@font-face { font-family: ${name}; src: url(${JSON.stringify(file)}); font-display: block; unicode-range: ${letters.join(', ')}; }`;
 const style = document.createElement('style');
 style.textContent = [
-  ...Object.entries({ ...LATIN, Inter_700Bold: BOLD.Inter_700Bold }).map(([name, file]) => face(name, file, holds.Inter)),
-  ...Object.entries({ ...ARABIC, IBMPlexSansArabic_700Bold: BOLD.IBMPlexSansArabic_700Bold }).map(([name, file]) => face(name, file, holds.IBMPlexSansArabic)),
+  ...Object.entries(LATIN).map(([name, file]) => face(name, file, holds.Inter)),
+  ...Object.entries(ARABIC).map(([name, file]) => face(name, file, holds.IBMPlexSansArabic)),
 ].join('\n');
 document.head.append(style);
 
