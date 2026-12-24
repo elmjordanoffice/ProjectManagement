@@ -90,6 +90,7 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   await page.route(/^http:\/\/sheet\/pictures\/[\w-]+\.png$/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: fileURLToPath(new URL(`./answers${new URL(route.request().url()).pathname}`, import.meta.url)) }));
   await page.goto(sheet + toHash(shot, true));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 15_000 }).catch(() => wrong.push('its letters never came'));
+  await page.waitForFunction(() => document.documentElement.dataset.pressing !== 'yes', undefined, { timeout: 30_000 }).catch(() => wrong.push('what it presses never came'));
   // The other language's come once the page has words in it.
   const failed = await page.evaluate(async () => {
     document.body.getBoundingClientRect();
