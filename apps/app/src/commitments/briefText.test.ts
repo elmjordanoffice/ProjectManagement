@@ -107,6 +107,8 @@ describe('a meeting brief printed or copied as text', () => {
     expect(html).toContain(ar.brief.topicTitle);
     expect(html).toContain(ar.brief.topicByDeputy);
     expect(html).toContain('<bdi>Dana Yassin</bdi>');
+    // A name in English stands on the right with the lines that are about it.
+    expect(html).toContain('h1, .name { text-align: right; }');
     // What the brief holds is escaped, so a name or note is printed as written and never read as markup.
     expect(html).toContain('Provide test data &lt;anonymised&gt; &amp; signed off');
     expect(html).not.toContain('<anonymised>');
