@@ -267,11 +267,18 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await files(page).getByRole('button', { name: /^Results screen\.png/ }).click();
   const keep = page.getByRole('dialog', { name: 'Keep this file with the project' });
   await keep.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('The results screen as designed.');
+  // Its date is written as people write one, and stays with the file; what is no day keeps the button waiting and says so.
+  const dated = keep.getByRole('textbox', { name: 'Its date, if it carries one' });
+  await dated.fill('last week');
+  await expect(keep.getByRole('button', { name: 'Keep it', exact: true })).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
+  await dated.fill('14 January 2027');
   await expectAccessible(page);
   await keep.getByRole('button', { name: 'Keep it', exact: true }).click();
   await expect(keep).toBeHidden();
   await expect(files(page).filter({ hasText: 'Results screen' })).toHaveCount(1);
   await expect(files(page)).toHaveCount(19);
+  await file(page, /^Results screen/).click();
+  await expect(page.getByText(/dated 14\sJanuary/)).toBeVisible();
 });
 
 test('H7: Yousef finds the user guide by a word inside it, in the project and across all his projects', async ({ browser }) => {

@@ -98,9 +98,9 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         setRefused({ words: errors[r.error], ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
         return null;
       }
-      const { of } = form;
+      const { of, day } = form;
       const about = needsWords || of.description ? { description: of.description } : {};
-      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: of.datedOn || null, tags: of.tags, roles: of.roles, parties: of.parties, ...about });
+      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: of.tags, roles: of.roles, parties: of.parties, ...about });
       if (r.ok) return { id: r.id, name: said, read: false };
       setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed' });
       return null;
@@ -121,7 +121,9 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         ? w.add.named
         : needsWords && !form.of.description.trim()
           ? w.add.linesFirst
-          : null;
+          : !reads && form.day === undefined
+            ? m.dates.rule.errors.anchorDate
+            : null;
   const title = adding.is === 'contract' ? w.go.contract : named ? interpolate(w.go.add, { file: named }) : w.go.file;
   return (
     <Panel
