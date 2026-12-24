@@ -23,7 +23,7 @@ import { REPORTS_PAGE, reportPage } from '../page/hrefs';
 import { useReportRefusal } from '../page/refusals';
 import { reportNamed } from '../page/words';
 import { useDraftNotes, useInOrOut, useToSettle } from './DraftNotes';
-import { ApproveGo } from '../../links/ApproveGo';
+import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { copied, type Made } from '../../links/giving';
 import { InLanguage } from '../../links/InLanguage';
 import { Given, LinksPanel } from './Given';
@@ -283,7 +283,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
         }
         aside={
           draft ? (
-            <Beside page={page} failed={failed} />
+            <Beside page={page} approves={!readOnly && page.actions.approve} failed={failed} />
           ) : (
             <Given
               page={page}
@@ -340,15 +340,16 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   );
 }
 
-/** At the head of a draft's column: whose the notes are, the day its figures are from where that isn't today, and when it is due. */
-function Beside({ page, failed }: { page: ManagedReport; failed: unknown }) {
+/** At the head of a draft's column: what approving does, whose the notes are, the day its figures are from where that isn't today, and when it is due. */
+function Beside({ page, approves, failed }: { page: ManagedReport; approves: boolean; failed: unknown }) {
   const { locale } = useLook();
   const w = reportPaperWords(locale).note;
   const refused = useReportRefusal();
   const date = (day: string) => slipDay({ locale, today: page.today }, day);
   const lines = [w.yours, page.composedOn < page.today ? interpolate(w.from, { date: date(page.composedOn) }) : null, page.occursOn ? interpolate(page.occursOn < page.today ? w.due.was : w.due.on, { date: date(page.occursOn) }) : null].filter(Boolean);
   return (
-    <View>
+    <View style={{ gap: 8 }}>
+      {approves ? <SendsNothing /> : null}
       <Words as="note" tone="mute">
         {lines.join(' ')}
       </Words>

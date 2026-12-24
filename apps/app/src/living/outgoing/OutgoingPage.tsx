@@ -5,11 +5,11 @@
  * which is approved and sent from Not heard yet.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { OnFoot, PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
+import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { ExportPanel } from '../../registers/ExportPanel';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
@@ -142,7 +142,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
             {draft && !phone ? <Approve page={page} steps={steps} manager={manager} readOnly={readOnly} onSettle={settle} /> : null}
           </>
         }
-        aside={draft ? undefined : <Given page={page} steps={steps} language={shown.language} manager={manager} signed={signed} readOnly={readOnly} taken={taken === page.version} onTaken={() => setTaken(page.version)} onDownload={() => setOpen('download')} />}
+        aside={draft ? page.actions.approve && !readOnly ? <SendsNothing /> : undefined : <Given page={page} steps={steps} language={shown.language} manager={manager} signed={signed} readOnly={readOnly} taken={taken === page.version} onTaken={() => setTaken(page.version)} onDownload={() => setOpen('download')} />}
         foot={draft && phone && !readOnly ? <Approve page={page} steps={steps} manager={manager} readOnly={readOnly} onSettle={settle} /> : undefined}
       >
         <RequestSheet page={page} noteOf={noteOf} spot={spots.spot} />
@@ -188,47 +188,29 @@ function More({ page, steps, readOnly, language, onOpen }: { page: ManagerPage; 
 
 /** The one action of a draft: what must be settled first, one after the other, and then approving it. */
 function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }: { page: ManagerPage; steps: Steps; manager: string | null; readOnly: boolean; onSettle: (key: string) => void }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
   const land = useLanding();
   const waits = waitingParts(page);
   if (readOnly) return null;
-  const wide = layout === 'phone';
-  if (!page.actions.approve) {
-    const said = (
-      <Words as="note" tone="mute">
-        {manager ? interpolate(w.go.waits, { name: personName(locale, manager) }) : w.go.waitsAnyone}
-      </Words>
-    );
-    return wide ? <OnFoot>{said}</OnFoot> : said;
-  }
-  if (waits.length)
-    return (
-      <Go wide={wide} landing="approve" onPress={() => onSettle(waits[0]!)}>
-        {pluralise(locale, contractPaperWords(locale).go.settle, waits.length)}
-      </Go>
-    );
-  const failed = approve.error ? <NotSaved error={approve.error} why={why(approve.error)} /> : null;
   return (
-    <View style={wide ? { rowGap: 10 } : { flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
-      {failed && wide ? <OnFoot message>{failed}</OnFoot> : failed}
-      <Go
-        wide={wide}
-        landing="approve"
-        waiting={approve.isPending}
-        onPress={() =>
-          approve.mutate(undefined, {
-            onSuccess: () => {
-              tell(w.told.approved);
-              land('download');
-            },
-          })
-        }
-      >
-        {approve.isPending ? w.go.approving : w.go.approve}
-      </Go>
-    </View>
+    <ApproveGo
+      waits={page.actions.approve ? null : manager ? interpolate(w.go.waits, { name: personName(locale, manager) }) : w.go.waitsAnyone}
+      settle={waits.length ? { words: pluralise(locale, contractPaperWords(locale).go.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
+      writing={null}
+      words={w.go}
+      approve={approve}
+      why={why}
+      onApprove={() =>
+        approve.mutate(undefined, {
+          onSuccess: () => {
+            tell(w.told.approved);
+            land('download');
+          },
+        })
+      }
+    />
   );
 }
 

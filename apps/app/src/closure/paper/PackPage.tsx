@@ -17,7 +17,7 @@ import { useArchiveItems } from '../../archive/data';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { errorCode } from '../../lib/trpc';
-import { ApproveGo } from '../../links/ApproveGo';
+import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { copied, type Made } from '../../links/giving';
 import { InLanguage } from '../../links/InLanguage';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
@@ -378,12 +378,13 @@ function ReturnedFor({ number }: { number: number }) {
   );
 }
 
-/** At the head of a draft's column: whose the notes are. */
+/** At the head of a draft's column: what approving does, and whose the notes are. */
 function Beside({ pack, failed }: { pack: ManagerPack; failed: unknown }) {
   const { locale } = useLook();
   const refused = usePackRefusal(pack.party);
   return (
-    <View>
+    <View style={{ gap: 8 }}>
+      {pack.actions.approve ? <SendsNothing /> : null}
       <Words as="note" tone="mute">
         {interpolate(closurePaperWords(locale).note.yours, { party: isolateName(locale, pack.party) })}
       </Words>
