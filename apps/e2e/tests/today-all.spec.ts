@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { resetDatabase } from '../global-setup';
 import { drawn, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
-import { ensureWadiGhaim } from './wadi-ghaim';
+import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
 /**
  * Journeys T1 and T3, one Today across a person's projects (docs/one-today.md sections 1 and 11.3), on
@@ -324,3 +324,26 @@ for (const locale of ['en', 'ar'] as const)
       await expectAccessible(page);
       await page.context().close();
     });
+
+test('T1: on a project’s own Today what has no tile of its own stands in one pile, and the first answer of the card in front opens its page', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/today/all');
+  await allReady(page);
+  // Four issues that are past their review date are more than Wadi Ghaim's Today has tiles for.
+  const projectId = (await wadiGhaimId(page.request))!;
+  const issue = (title: string, reviewOn: string) => ({ projectId, kind: 'issue', entry: { title, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn, sharing: 'internal' }, fields: { impact: null, action: null } });
+  const LAST = 'The refill form loses its last field on small phones.';
+  await trpc(page.request, 'registers.create', issue('The courier’s test account has expired.', '2027-03-02'), 'mutation');
+  await trpc(page.request, 'registers.create', issue('Two pharmacies share one login.', '2027-03-03'), 'mutation');
+  await trpc(page.request, 'registers.create', issue('The reminder texts arrive at night.', '2027-03-04'), 'mutation');
+  const { id } = await trpc<{ id: string }>(page.request, 'registers.create', issue(LAST, '2027-03-05'), 'mutation');
+  await page.reload();
+  await projectButton(page, 'All my projects').click();
+  await page.getByRole('menu', { name: 'Projects' }).getByRole('menuitemradio', { name: /^Wadi Ghaim refill app/ }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  const pile = tile(page, /^\d+ more things need you$/);
+  // The three that are due longer have the tiles, and the last of the four is the card in front.
+  await expect(pile.getByText(LAST, { exact: true })).toBeVisible();
+  await pile.getByRole('button', { name: 'Open the issue', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`entry=${id}`));
+  await page.context().close();
+});

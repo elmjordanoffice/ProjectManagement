@@ -119,7 +119,7 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
                 </Act>
               ) : null}
               {sees && party.kind !== 'internal' ? (
-                <Act small href={`/plan/team/${party.id}`} onPress={onClose} said={w.actOf(w.theirPage, party.name)}>
+                <Act small href={`/plan/team/${party.id}`} before={onClose} said={w.actOf(w.theirPage, party.name)}>
                   {w.theirPage}
                 </Act>
               ) : null}

@@ -29,7 +29,7 @@ export function KeptList({ page }: { page: WhatIf }) {
     return (
       <Target
         key={option.key}
-        to={{ href: hrefOf(option) as string, onPress: () => see(option) }}
+        to={{ href: hrefOf(option) as string, before: () => see(option) }}
         ring="inside"
         {...domProps({ 'aria-current': open ? 'true' : undefined })}
         style={({ hovered }) => ({ marginStart: -14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.card, borderWidth: 2, borderColor: open ? c.ink : 'transparent', backgroundColor: hovered && !open ? c.hover : 'transparent', gap: 3 })}

@@ -74,7 +74,7 @@ export function DeputyLog({ onOpen }: { onOpen?: () => void }) {
       // A test's own answer is marked, so that it is never read as Deputy's work.
       note: [interpolate(d.askedBy, { name: isolate(a.requestedBy) }), became, a.handWritten ? d.handWritten : null].filter(Boolean).join(' · '),
       end: a.kept + a.dropped > 0 ? keptDroppedText(locale, a.kept, a.dropped) : undefined,
-      open: href ? { href, onPress: onOpen } : null,
+      open: href ? { href, before: onOpen } : null,
     };
   };
   // The project's days, which the server gives as calendar dates, newest first.

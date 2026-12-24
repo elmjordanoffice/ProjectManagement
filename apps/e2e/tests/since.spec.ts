@@ -141,6 +141,15 @@ test.describe('C12, since you last looked', () => {
     panel = await openSince(page);
     await expect(linesOf(panel)).toHaveCount(2);
 
+    // A line about a report opens the report's own page, and has left the list when Omar comes back.
+    await shared(panel).click();
+    await expect(page).toHaveURL(/\/report\/reports\/[^/]+$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Weekly status');
+    await page.goto('/sponsor');
+    panel = await openSince(page);
+    await expect(shared(panel)).toHaveCount(0);
+    await expect(linesOf(panel)).toHaveCount(1);
+
     // "Mark all as seen" clears the rest, and it stays cleared.
     await panel.getByRole('button', { name: m.since.markAll }).click();
     await expect(panel.getByText(m.since.nothingNew, { exact: true })).toBeVisible();
@@ -263,11 +272,20 @@ test.describe('C12, since you last looked', () => {
       // prepared a weekly status of the same day for the team too, so the line is there once for each.
       await lastLookedAgo(USERS.hana.email, '1 hour');
       await signInAs(page, USERS.hana.email, '/today');
-      const panel = await openSince(page, locale);
+      let panel = await openSince(page, locale);
       const list = panel.getByRole('list');
-      await expect(list.getByRole('button', { name: onToday(sinceLineText(locale, { kind: 'report_prepared', title: WEEKLY, scheduled: false })) }).first()).toBeVisible();
+      const prepared = list.getByRole('button', { name: onToday(sinceLineText(locale, { kind: 'report_prepared', title: WEEKLY, scheduled: false })) });
+      await expect(prepared.first()).toBeVisible();
       await expect(list.getByRole('button', { name: new RegExp(`^${m.since.lines.note.split('{body}')[0]!.trim()}`) })).toBeVisible();
       await expectAccessible(page);
+      // From a project's own Today a line leads to the page it is about, and only then leaves the list.
+      const before = await prepared.count();
+      await prepared.first().click();
+      await expect(page).toHaveURL(/\/report\/reports\/[^/]+$/);
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Weekly status');
+      await page.goto('/today');
+      panel = await openSince(page, locale);
+      await expect(prepared).toHaveCount(before - 1);
       await panel.getByRole('button', { name: m.since.markAll }).click();
       await expect(panel.getByText(m.since.nothingNew, { exact: true })).toBeVisible();
       await expectAccessible(page);
