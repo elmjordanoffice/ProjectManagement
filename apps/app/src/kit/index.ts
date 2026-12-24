@@ -10,3 +10,4 @@ export { HEARD, Words, type TextNode, type Tone, type WordsProps } from './Words
 export type { Day, Did, Due, Landing, Person, Press, Source, Span, Way } from './hand';
 export * from './frame';
 export * from './parts';
+export * from './tiles';

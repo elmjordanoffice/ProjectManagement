@@ -134,7 +134,7 @@ describe('the milestone track', () => {
     // The link's outline marks a selected mark, and a file selects none, so the milestone now is a plain diamond.
     expect(v.svg.match(/<polygon /g)!.length).toBe(milestones.length);
     expect(v.svg).not.toContain('stroke-width="2"');
-    expect(v.svg).toContain('fill="#D92D3A"');
+    expect(v.svg).toContain('fill="#DB1F45"');
     for (const m of milestones) expect(v.svg).toContain(`>${m.dateText}<`);
     expect(v.svg).toContain('>Go-live<');
   });

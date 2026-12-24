@@ -335,7 +335,7 @@ function theme(accent: string, fonts: { latin: string; complex: string }): strin
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Almodeer"><a:themeElements>` +
     `<a:clrScheme name="Almodeer"><a:dk1><a:srgbClr val="${INK}"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="${MUTED}"/></a:dk2><a:lt2><a:srgbClr val="${HEAD_FILL}"/></a:lt2>` +
-    `<a:accent1><a:srgbClr val="${accent}"/></a:accent1><a:accent2><a:srgbClr val="636366"/></a:accent2><a:accent3><a:srgbClr val="0066CC"/></a:accent3><a:accent4><a:srgbClr val="D92D3A"/></a:accent4><a:accent5><a:srgbClr val="9A6700"/></a:accent5><a:accent6><a:srgbClr val="E8E8ED"/></a:accent6>` +
+    `<a:accent1><a:srgbClr val="${accent}"/></a:accent1><a:accent2><a:srgbClr val="636366"/></a:accent2><a:accent3><a:srgbClr val="0066CC"/></a:accent3><a:accent4><a:srgbClr val="DB1F45"/></a:accent4><a:accent5><a:srgbClr val="9A6700"/></a:accent5><a:accent6><a:srgbClr val="E8E8ED"/></a:accent6>` +
     `<a:hlink><a:srgbClr val="0066CC"/></a:hlink><a:folHlink><a:srgbClr val="0066CC"/></a:folHlink></a:clrScheme>` +
     `<a:fontScheme name="Almodeer"><a:majorFont>${font(fonts.latin)}</a:majorFont><a:minorFont>${font(fonts.latin)}</a:minorFont></a:fontScheme>` +
     `<a:fmtScheme name="Almodeer"><a:fillStyleLst>${solid('phClr')}${solid('phClr')}${solid('phClr')}</a:fillStyleLst>` +

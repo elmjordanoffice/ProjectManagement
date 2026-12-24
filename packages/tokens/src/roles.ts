@@ -1,4 +1,4 @@
-import type { Appearance } from './color';
+import { crimson, type Appearance } from './color';
 import type { GlassKind } from './glass';
 
 /**
@@ -71,16 +71,16 @@ export type Role = keyof Roles;
 export const roles: Record<Appearance, Roles> = {
   light: {
     paper: '#FFFFFF',
-    quiet: '#F5F5F7',
+    quiet: '#F1F1F4',
     raised: '#FFFFFF',
     fill: '#E8E8ED',
     ink: '#1D1D1F',
-    mute: '#636366',
+    mute: '#5D5D66',
     planned: '#86868B',
     hair: '#D9D9DE',
     control: '#86868B',
-    late: '#D92D3A',
-    lateInk: '#B8232F',
+    late: crimson.light.mark,
+    lateInk: crimson.light.words,
     risk: '#E8A100',
     riskEdge: '#9A6700',
     riskInk: '#7D5300',
@@ -102,35 +102,35 @@ export const roles: Record<Appearance, Roles> = {
     scrim: 'rgba(29,29,31,0.32)',
   },
   dark: {
-    paper: '#0B0B0D',
-    quiet: '#17171A',
+    paper: '#0F0F11',
+    quiet: '#19191C',
     raised: '#232327',
-    fill: '#2E2E32',
-    ink: '#F5F5F7',
-    mute: '#A1A1A6',
+    fill: '#2E2E34',
+    ink: '#F1F1F3',
+    mute: '#A6A6AE',
     planned: '#85858B',
-    hair: '#36363B',
+    hair: '#34343A',
     control: '#8E8E93',
-    late: '#FF5A55',
-    lateInk: '#FF7A74',
-    risk: '#E8A100',
-    riskEdge: '#E8A100',
-    riskInk: '#F0B429',
-    today: '#409CFF',
+    late: crimson.dark.mark,
+    lateInk: crimson.dark.words,
+    risk: '#D9A93A',
+    riskEdge: '#D9A93A',
+    riskInk: '#E3BD62',
+    today: '#5B9BE0',
     focus: '#409CFF',
-    accent: '#FF7A3D',
-    accentHover: '#FF8F5C',
+    accent: '#FF5F1A',
+    accentHover: '#F25415',
     onAccent: '#1D1D1F',
     accentInk: '#FF7A3D',
-    faceUs: '#3C3C41',
-    onFaceUs: '#F5F5F7',
-    faceClient: '#7A5CDC',
-    faceVendor: '#0F7D74',
-    onFace: '#FFFFFF',
+    faceUs: '#34343A',
+    onFaceUs: '#F1F1F3',
+    faceClient: '#9A86DE',
+    faceVendor: '#4FA79C',
+    onFace: '#141218',
     glassPlain: '#1D1D20',
     hover: 'rgba(255,255,255,0.075)',
     here: 'rgba(255,255,255,0.14)',
-    field: '#0B0B0D',
+    field: '#0F0F11',
     scrim: 'rgba(0,0,0,0.55)',
   },
 };
@@ -143,14 +143,14 @@ const firmer: Record<Appearance, Partial<Roles>> = {
 
 /** What changes on glass, because anything may pass beneath it: words and lines a step stronger, and a field that lets the glass through. */
 const onGlass: Record<Appearance, Partial<Roles>> = {
-  light: { mute: '#48484C', late: '#CB2532', lateInk: '#94121D', riskInk: '#6B4700', today: '#0058B0', accentInk: '#8F2F08', planned: '#6E6E73', control: '#6E6E73', field: 'rgba(255,255,255,0.5)' },
-  dark: { mute: '#D4D4D9', late: '#FF6661', lateInk: '#FFA09B', riskInk: '#F5C04A', today: '#7DBCFF', accentInk: '#FF9A68', planned: '#98989D', control: '#98989D', field: 'rgba(255,255,255,0.05)' },
+  light: { mute: '#48484C', late: '#CC1A40', lateInk: '#90102E', riskInk: '#6B4700', today: '#0058B0', accentInk: '#8F2F08', planned: '#6E6E73', control: '#6E6E73', field: 'rgba(255,255,255,0.5)' },
+  dark: { mute: '#D4D4D9', late: '#EC7489', lateInk: '#F8A9B6', riskInk: '#EBC976', today: '#93C1F0', accentInk: '#FF9A68', planned: '#98989D', control: '#98989D', field: 'rgba(255,255,255,0.05)' },
 };
 
 /** A bar is thinner than a panel, so its words and lines go another step: they are read with ink beneath them, and in dark with white. */
 const onBar: Record<Appearance, Partial<Roles>> = {
-  light: { mute: '#424246', late: '#AB242E', lateInk: '#840D18', riskInk: '#573A00', today: '#004080', accentInk: '#772606', planned: '#5A5A5F', control: '#5A5A5F', focus: '#0058B0' },
-  dark: { late: '#FF6F6B', lateInk: '#FFA9A4', today: '#8DC4FF', accentInk: '#FFAC83', planned: '#9D9DA1', control: '#9D9DA1', focus: '#48A0FF' },
+  light: { mute: '#424246', late: '#A81737', lateInk: '#800E29', riskInk: '#573A00', today: '#004080', accentInk: '#772606', planned: '#5A5A5F', control: '#5A5A5F', focus: '#0058B0' },
+  dark: { late: '#EE7F92', lateInk: '#FAB3BF', today: '#A0C9F2', accentInk: '#FFAC83', planned: '#9D9DA1', control: '#9D9DA1', focus: '#48A0FF' },
 };
 
 /** What a kind of glass changes. */

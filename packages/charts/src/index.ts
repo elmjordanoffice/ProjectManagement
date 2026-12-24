@@ -61,3 +61,4 @@ export type { FlowOverTimeWords, ItemAgeWords } from './svgFlow';
 export { layoutFinishBars, layoutFinishRows } from './finishRows';
 export type { FinishBarLayout, FinishRowInput, FinishRowLayout, FinishRowsLayout, FinishState } from './finishRows';
 export * from './draw';
+export * from './draw/tile';

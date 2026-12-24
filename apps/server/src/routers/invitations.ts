@@ -62,6 +62,13 @@ export const invitationsRouter = router({
       const open = await tx.execute(sql`select 1 from invitation where project_id = ${input.projectId} and email = ${input.email}
                                          and accepted_at is null and revoked_at is null and expires_at > now()`);
       if (open.rows.length > 0) throw new TRPCError({ code: 'CONFLICT', message: 'alreadyInvited' });
+      // Only an owner or administrator raises a guest to member (migration 0020). Anyone else's invitation leaves
+      // them a guest, who joins from a named party and never on our side by default (migration 0141).
+      if (!input.partyId && ctx.orgRole !== 'owner' && ctx.orgRole !== 'admin') {
+        const guest = await tx.execute(sql`select 1 from membership m join app_user u on u.id = m.user_id
+                                            where m.org_id = app.org_id() and m.role = 'guest' and u.email = ${input.email}`);
+        if (guest.rows.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'guestNeedsParty' });
+      }
 
       const id = uuidv7();
       await tx.execute(sql`insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)

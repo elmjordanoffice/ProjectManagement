@@ -755,6 +755,8 @@ export const en = {
     alreadyMember: 'This person is already on the project.',
     alreadyInvited: 'This person already has an invitation waiting.',
     chooseParty: 'Choose the organisation they represent.',
+    /** A guest of the organisation invited with a role on our side by someone who can't make them a member. */
+    guestNeedsParty: 'This person is a guest from another organisation. Invite them as an observer or a representative, or ask an administrator to make them a member.',
   },
   deputy: {
     title: 'Deputy',

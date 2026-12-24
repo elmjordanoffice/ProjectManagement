@@ -4,14 +4,14 @@ import type { InFrame } from './contract';
 import { PageInFrameContext, useClearOfHead, type PageInFrame } from './room';
 
 /** A page of the new look says its name, the space above it on a phone, and whether it is read beside someone else. */
-export function useInFrame({ name, back, shared, quiet, alone }: InFrame): void {
+export function useInFrame({ name, back, shared, quiet, lit, alone }: InFrame): void {
   const { tell } = useContext(PageInFrameContext);
   const above = back?.href;
   const words = back?.words;
   useLayoutEffect(() => {
-    tell({ name, back: above !== undefined && words !== undefined ? { href: above, words } : null, shared, quiet, alone });
+    tell({ name, back: above !== undefined && words !== undefined ? { href: above, words } : null, shared, quiet, lit, alone });
     return () => tell(null);
-  }, [tell, name, above, words, shared, quiet, alone]);
+  }, [tell, name, above, words, shared, quiet, lit, alone]);
 }
 
 /** What the page that is open said of itself, for whoever puts pages in the frame. */

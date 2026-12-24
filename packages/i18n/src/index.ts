@@ -44,6 +44,7 @@ export * from './landsWords';
 export * from './budgetPageWords';
 export * from './chainWords';
 export * from './frameWords';
+export * from './tileWords';
 export * from './planWords';
 export * from './clausePlace';
 export * from './healthPageWords';

@@ -19,7 +19,7 @@ interface Recipe {
   panes: Record<
     GlassKind,
     {
-      /** The colour laid over what is behind, once it is blurred and evened out. */
+      /** The colour laid over what is behind, once it is blurred and evened out. A phone's bars stand over the tiles themselves, so theirs is nearly whole. */
       tint: string;
       /** How far what is behind is blurred, in points. */
       blur: number;
@@ -55,7 +55,7 @@ const one = (solid: string, tints: Record<GlassKind, string>): Recipe['panes'] =
 
 export const liquidGlass: Record<Appearance, Recipe> = {
   light: {
-    panes: one('rgba(250,250,252,0.9)', { side: 'rgba(255,255,255,0.48)', tabs: 'rgba(255,255,255,0.46)', top: 'rgba(255,255,255,0.6)', panel: 'rgba(255,255,255,0.7)' }),
+    panes: one('rgba(250,250,252,0.9)', { side: 'rgba(255,255,255,0.7)', tabs: 'rgba(255,255,255,0.86)', top: 'rgba(255,255,255,0.86)', panel: 'rgba(255,255,255,0.7)' }),
     saturate: 2.9,
     contrast: 0.5,
     brightness: 1.32,
@@ -68,17 +68,17 @@ export const liquidGlass: Record<Appearance, Recipe> = {
     veil: 0.72,
   },
   dark: {
-    panes: one('rgba(32,32,36,0.92)', { side: 'rgba(34,34,38,0.52)', tabs: 'rgba(30,30,34,0.5)', top: 'rgba(30,30,34,0.62)', panel: 'rgba(30,30,34,0.66)' }),
+    panes: one('rgba(32,32,36,0.92)', { side: 'rgba(25,25,28,0.94)', tabs: 'rgba(32,32,36,0.9)', top: 'rgba(32,32,36,0.9)', panel: 'rgba(30,30,34,0.66)' }),
     saturate: 2.6,
     contrast: 0.5,
     brightness: 0.5,
-    sheen: 0.07,
-    lit: { head: 'rgba(255,255,255,0.34)', round: 'rgba(255,255,255,0.14)', foot: 'rgba(255,255,255,0.1)' },
+    sheen: 0.025,
+    lit: { head: 'rgba(255,255,255,0.12)', round: 'rgba(255,255,255,0.05)', foot: 'rgba(255,255,255,0.05)' },
     line: 'rgba(0,0,0,0.5)',
-    rim: { bright: 'rgba(255,255,255,0.62)', dim: 'rgba(255,255,255,0.07)' },
+    rim: { bright: 'rgba(255,255,255,0.2)', dim: 'rgba(255,255,255,0.05)' },
     float: '0px 1px 2px 0px rgba(0,0,0,0.4), 0px 14px 30px -8px rgba(0,0,0,0.55), 0px 30px 70px -12px rgba(0,0,0,0.7)',
     headFloat: '0px 1px 2px 0px rgba(0,0,0,0.4), 0px 4px 10px -4px rgba(0,0,0,0.55)',
-    veil: 0.9,
+    veil: 0.92,
   },
 };
 
@@ -145,16 +145,24 @@ export const stoneLight: Record<Appearance, string | undefined> = {
   dark: undefined,
 };
 
-/** The one main action: the brand's orange with a lit edge and no gloss, the same in light and dark. */
-export const litAction = {
-  ground: 'linear-gradient(180deg, #FF6A29 0%, #FF5F1A 60%)',
-  /** Under a pointer, and while it is pressed. */
-  held: 'linear-gradient(180deg, #F85E1C 0%, #F25415 60%)',
-  edges: [
-    'inset 0px 1px 0.5px 0px rgba(255,255,255,0.55)',
-    'inset 0px -1px 0.5px 0px rgba(255,255,255,0.2)',
-    'inset 0px 0px 0px 0.5px rgba(150,50,0,0.12)',
-    '0px 1px 2px 0px rgba(120,40,0,0.14)',
-    '0px 8px 18px -10px rgba(255,95,26,0.42)',
-  ].join(', '),
-} as const;
+/**
+ * The one main action, in the brand's exact orange. In light it has a lit edge and a warm shadow; in dark it is flat, because
+ * it is the only strong colour there and needs nothing more.
+ */
+export const litAction: Record<Appearance, { ground: string; held: string; edges: string | undefined }> = {
+  light: {
+    ground: 'linear-gradient(180deg, #FF7434 0%, #FF5F1A 100%)',
+    /** Under a pointer, and while it is pressed. */
+    held: 'linear-gradient(180deg, #F85E1C 0%, #F25415 100%)',
+    edges: [
+      'inset 0px 1px 0px 0px rgba(255,255,255,0.45)',
+      '0px 1px 2px 0px rgba(120,40,0,0.12)',
+      '0px 14px 30px -12px rgba(255,95,26,0.7)',
+    ].join(', '),
+  },
+  dark: {
+    ground: 'linear-gradient(180deg, #FF5F1A 0%, #FF5F1A 100%)',
+    held: 'linear-gradient(180deg, #F25415 0%, #F25415 100%)',
+    edges: undefined,
+  },
+};
