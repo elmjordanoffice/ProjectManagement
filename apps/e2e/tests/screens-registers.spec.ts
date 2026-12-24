@@ -1,5 +1,5 @@
 import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n';
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
 import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
@@ -586,6 +586,40 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await expect(parts.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await expect(parts.getByText('Only entries safe to share outside')).toHaveCount(0);
   await page.keyboard.press('Escape');
+});
+
+test('Undo after giving a deliverable another milestone puts the one it had back', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/scope');
+  const deliverable = async () => {
+    await page.getByRole('main').getByRole('list', { name: 'The deliverables' }).getByRole('button', { name: 'Production release', exact: true }).click();
+    return page.getByRole('dialog', { name: 'Production release' });
+  };
+  /** Gives it a milestone of the plan by its name. */
+  const give = async (panel: Locator, name: string) => {
+    await panel.getByRole('button', { name: /^(Change|Link to a milestone)$/ }).click();
+    await panel.getByRole('button', { name: /^Its milestone: / }).click();
+    await page.getByRole('menuitemradio', { name }).click();
+    await panel.getByRole('button', { name: 'Link it', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+  };
+  const said = page.getByRole('main').getByText('One milestone linked', { exact: true });
+  const [first, second] = ['Solution design accepted', 'Integration complete'];
+  await give(await deliverable(), first);
+  await expect(said).toBeVisible();
+  let panel = await deliverable();
+  await expect(panel.getByText(first)).toBeVisible();
+  await give(panel, second);
+  panel = await deliverable();
+  await expect(panel.getByText(second)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await said.locator('xpath=ancestor::*[.//button][1]').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(said).toHaveCount(0);
+  panel = await deliverable();
+  await expect(panel.getByText(first)).toBeVisible();
+  // As it was, for the journeys after this one.
+  await panel.getByRole('button', { name: 'Change', exact: true }).click();
+  await panel.getByRole('button', { name: 'Take the link off' }).click();
+  await expect(page.getByRole('main').getByText('The link is off', { exact: true })).toBeVisible();
 });
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {
