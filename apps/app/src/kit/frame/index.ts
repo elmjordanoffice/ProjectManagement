@@ -8,7 +8,7 @@ export type { KeptFold } from './fold';
 export { Frame } from './Frame';
 export { FrameTop, UnderTheBar, useInFrame, usePageInFrame, useScroller } from './FrameTop';
 export { Glass, GlassRow, type GlassProps } from './Glass';
-export { opening, type Standing } from './opened';
+export { ARRIVES, opening, type Standing } from './opened';
 export { ProjectMenu } from './ProjectMenu';
 export { SearchAnswer } from './SearchAnswer';
 export { SearchPanel } from './SearchPanel';

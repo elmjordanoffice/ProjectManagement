@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { E2E_DB, SERVER_ENV } from '../server-env';
-import { USERS, expectAccessible, heading, mainNav, openFromSidebar, presetLook, signInAs, tile, todayLink } from './helpers';
+import { answerTo, DEMO, USERS, expectAccessible, heading, mainNav, openFromSidebar, presetLook, signedIn, signInAs, tile, todayLink, trpc } from './helpers';
 
 /**
  * The team's conversation on the Qamar patient portal (docs/conversation.md section 14.3: CV1 to CV3, CV5 and CV6), on
@@ -226,4 +227,70 @@ test('CV6: Hana adds what Sami said by phone, finds a message by a word, and rea
   await expect(arabic.getByRole('combobox')).toBeVisible();
   await expectAccessible(arabic);
   await arabic.context().close();
+});
+
+test('older messages that can’t be read say so where they were asked for, and the same button then reads them without a word of them read out', async ({ browser }) => {
+  // One person sends at most twenty in a minute, and a page holds fifty.
+  for (const who of ['yousef', 'hana', 'layla'] as const) {
+    const ctx = await browser.newContext();
+    const request = await signedIn(ctx.request, USERS[who].email);
+    for (let n = 1; n <= 16; n += 1) {
+      await trpc(request, 'conversation.post', { projectId: DEMO.project, channelId: null, id: randomUUID(), words: `Test environment check ${n}.` }, 'mutation');
+    }
+    await ctx.close();
+  }
+  const layla = await open(browser, 'layla', '/run/conversation');
+  const log = layla.getByRole('log');
+  await expect(message(layla, 'Test environment check 16.').last()).toBeInViewport();
+  await expect(promised(layla)).toHaveCount(0);
+
+  const pages = await answerTo(layla, 'conversation.page');
+  pages.fail();
+  const more = log.getByRole('button', { name: 'Show older messages' });
+  await more.focus();
+  const why = log.getByRole('alert');
+  await expect(why).toContainText('This didn’t load');
+  await expect(log).not.toHaveAttribute('aria-busy');
+  const again = log.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeFocused();
+
+  pages.hold();
+  await again.press('Enter');
+  // Nobody hears the messages that come in above what they read.
+  await expect(log).toHaveAttribute('aria-busy', 'true');
+  pages.serve();
+  await expect(promised(layla)).toBeAttached();
+  await expect(why).toHaveCount(0);
+  await expect(log).not.toHaveAttribute('aria-busy');
+  await layla.context().close();
+});
+
+test('a file that goes up is told as it starts and once it is there, and one that couldn’t go up says so', async ({ browser }) => {
+  const hana = await open(browser, 'hana', '/run/conversation');
+  const told = (words: RegExp) => hana.getByRole('status').filter({ hasText: words });
+  const attach = async () => {
+    const chooser = hana.waitForEvent('filechooser');
+    await hana.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    await (await chooser).setFiles({ name: 'clinics.txt', mimeType: 'text/plain', buffer: Buffer.from('Zarqa, Irbid, Amman') });
+  };
+  await expect(box(hana)).toBeVisible();
+  await hana.route('**/conversation/files', (route) => route.abort());
+  await attach();
+  await expect(hana.getByRole('alert').filter({ hasText: 'couldn’t be sent' })).toContainText('clinics.txt');
+  await expect(told(/clinics\.txt/)).toHaveCount(0);
+  await hana.unroute('**/conversation/files');
+
+  let go = () => undefined as void;
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await hana.route('**/conversation/files', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await attach();
+  await expect(told(/Uploading .?clinics\.txt/)).toHaveCount(1);
+  go();
+  await expect(told(/clinics\.txt.? is attached\./)).toHaveCount(1);
+  await hana.getByRole('button', { name: /^Take .?clinics\.txt.? out$/ }).click();
+  await expect(hana.getByRole('main').getByText('clinics.txt')).toHaveCount(0);
+  await hana.context().close();
 });
