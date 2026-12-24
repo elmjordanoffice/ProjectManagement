@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -109,25 +109,35 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   // From step 3b the stakeholder register, the matrix, the risk register and the communication plan
   // are drawn from the registers (docs/spaces-and-registers.md section 13), so the registers start
-  // first (journey R1). On Plan's home, code composes what comes straight from the contract and the
+  // first (journey R1). On Plan's own page, code composes what comes straight from the contract and the
   // team list, and Deputy drafts the rest (hand-written fixtures/demo-registers.ts). The assumption
   // whose number none of its sources gives is dropped, and nothing counts until it is confirmed.
   await page.goto('/plan');
-  const things = page.getByTestId('plan-things');
-  await expect(things.getByText('The registers are empty')).toBeVisible();
-  await things.getByRole('button', { name: 'Start the registers' }).click();
+  const empty = tile(page, 'The registers are empty');
+  await expect(empty).toBeVisible();
+  await empty.getByRole('button', { name: 'Start the registers' }).click();
   await expect(page.getByText('The registers are started. Deputy is drafting the rest.')).toBeVisible();
-  await expect(things.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
-  await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
-  await expect(things.getByTestId('kept-dropped-assumption')).toContainText(drawn('Hand-written test answer'));
-  const waiting = things.getByRole('list', { name: /drafts to confirm$/ });
-  await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
-  await expect(waiting.getByRole('link', { name: /^Risks .*5 drafts to confirm$/ })).toBeVisible();
+  await expect(empty).toHaveCount(0);
+  // What waits is counted over the pages the plan rests on, and opens over the page.
+  const waits = page.getByRole('main').getByRole('button', { name: /^(\d+ drafts to confirm|Drafts to confirm)$/ });
+  await waits.click();
+  const drafts = page.getByRole('dialog', { name: 'Drafts to confirm' });
+  await expect(drafts.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
+  await expect(drafts.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
+  await expect(drafts.getByTestId('kept-dropped-assumption')).toContainText(/Hand-\u2060?written test answer/);
+  const waiting = drafts.getByRole('list', { name: /drafts to confirm$/ });
+  /** The row of one kind of draft, with how many of it wait. */
+  const kind = (name: string) => waiting.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+  await expect(kind('Assumptions')).toHaveText(/\D4$/);
+  await expect(kind('Risks')).toHaveText(/\D5$/);
   // Confirming happens in each register; the four plans' rows are confirmed here as the project manager would there.
   await confirmRegisters(page.request, ['risks', 'stakeholders', 'matrix', 'communication']);
   await page.reload();
-  await expect(waiting.getByRole('link', { name: /^Risks / })).toHaveCount(0);
-  await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
+  await waits.click();
+  await expect(kind('Assumptions')).toHaveText(/\D4$/);
+  await expect(kind('Risks')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drafts).toHaveCount(0);
 
   await openFromSidebar(page, 'Plan', 'Charter and plans');
   await expectPage(page, 'Charter and plans');
@@ -138,9 +148,11 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const write = page.getByRole('dialog', { name: 'Write 7 plans' });
   await expect(write.getByRole('radio', { name: 'English' })).toBeChecked();
   await expect(write.getByRole('list', { name: 'The plans' }).getByRole('listitem')).toHaveCount(7);
+  // The page says that they are being written while they are, which is a moment on a quick machine: so it is watched from before the press.
+  const said = page.waitForFunction(() => document.querySelector<HTMLElement>('#main')?.innerText.includes('Deputy is writing it'), undefined, { polling: 'raf', timeout: 10_000 });
   await write.getByRole('button', { name: 'Have Deputy write them' }).click();
   await expect(write).toBeHidden();
-  await expect(page.getByText('Deputy is writing it').first()).toBeVisible();
+  await said;
   await expect(page.getByText('Deputy is writing it')).toHaveCount(0, { timeout: 60_000 });
   // The page says how far the whole set is, and each plan what it needs next (UX-50): every draft waits for a second opinion.
   await expect(heading(page, '7 plans are not approved yet')).toBeVisible();
@@ -497,6 +509,8 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('button', { name: 'Mark it ready' }).click();
   // On its row; whoever can't see the row hears the same words once more.
   await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
+  // Its form folds away, and the words stay on the row.
+  await expect(page.getByLabel('What shows that it is ready?')).toHaveCount(0);
   await expect(page.getByText('Owners check in on their commitments every week.')).toBeVisible();
   // What was pressed has gone, so the keyboard stands on the way back.
   const undo = page.getByRole('button', { name: `Undo: ${CHECK}` });

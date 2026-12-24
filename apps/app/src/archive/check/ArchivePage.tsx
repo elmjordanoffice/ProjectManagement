@@ -141,22 +141,35 @@ function Checked({ of, today }: { of: ArchiveCheck; today: string }) {
       </Acts>
     </View>
   );
-  const inPlace = (
+  // A check that had nothing of its kind to look at is neither in place nor counted.
+  const had = settled.filter((l) => l.state !== 'nothing');
+  const none = settled.filter((l) => l.state === 'nothing');
+  const inPlace = had.length ? (
     <View key="inPlace">
       <Heading>{w.inPlace}</Heading>
       <Rows label={w.inPlace}>
-        {settled.map((l) => (
+        {had.map((l) => (
           <Row
             key={l.check}
             plain
-            mark={<Stone state={l.state === 'nothing' ? 'none' : 'done'} />}
+            mark={<Stone state="done" />}
             name={<>{archiveCheckLine(locale, l)}</>}
             note={l.state === 'answered' && l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
           />
         ))}
       </Rows>
     </View>
-  );
+  ) : null;
+  const nothing = none.length ? (
+    <View key="nothing">
+      <Heading>{w.nothing}</Heading>
+      <Rows label={w.nothing}>
+        {none.map((l) => (
+          <Row key={l.check} plain mark={<Stone state="none" />} name={<>{archiveCheckLine(locale, l)}</>} />
+        ))}
+      </Rows>
+    </View>
+  ) : null;
   // It is a choice and not the next step, so it stands after everything that would close what is open.
   const anyway =
     first && of.canArchive ? (
@@ -168,7 +181,7 @@ function Checked({ of, today }: { of: ArchiveCheck; today: string }) {
     ) : null;
   const past = <Past key="past" date={date} />;
   // What is asked leads. With nothing to ask, what is in place takes the room.
-  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, inPlace, past]] : [[left, inPlace], [all, anyway, past]];
+  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, inPlace, nothing, past]] : [[left, inPlace, nothing], [all, anyway, past]];
 
   return (
     <Brief name={w.name} top={top}>

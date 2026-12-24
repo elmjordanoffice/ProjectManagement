@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en, ar } from '@almodeer/i18n';
-import { heldUp, linkItem, linksBetween, mostUrgent, ownAtRisk, partyDate, waitsForPieces, waitsOnItSentence, type OwedRow, type OwesRow } from './party';
+import { heldUp, linkItem, linksBetween, mostUrgent, partyDate, waitsForPieces, waitsOnItSentence, type OwedRow, type OwesRow } from './party';
 
 const ME = 'salma';
 const TODAY = '2027-03-10';
@@ -28,19 +28,6 @@ const data = row({ taskId: 'data', name: 'Anonymised test data from the client',
 const colleague = row({ taskId: 'sign', name: 'Sign the change request', due: '2027-02-20', overdue: true, owners: [{ personId: 'khalid', name: 'Khalid Mansour', confidence: null }] });
 const m2 = owed({ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', needsYou: true });
 
-describe('a guest’s own commitments at risk', () => {
-  it('counts what they owe that is past its date or that they said is at risk, and nothing else', () => {
-    expect(ownAtRisk(review, ME, TODAY)).toBe(true);
-    expect(ownAtRisk(row({ taskId: 'a', name: 'A', owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'will_miss' }] }), ME, TODAY)).toBe(true);
-    expect(ownAtRisk(data, ME, TODAY)).toBe(false);
-    // A colleague's late item, something owed to them, and anything already done are not theirs to act on.
-    expect(ownAtRisk(colleague, ME, TODAY)).toBe(false);
-    expect(ownAtRisk(m2, ME, TODAY)).toBe(false);
-    expect(ownAtRisk({ ...review, kept: true }, ME, TODAY)).toBe(false);
-    expect(ownAtRisk(review, null, TODAY)).toBe(false);
-  });
-});
-
 /** The demo's review: due 28 February, and the two design pieces before it aren't done. */
 const waitingReview = row({ ...review, overdue: false, waitsToStart: true, needs: 2 });
 
@@ -60,10 +47,6 @@ describe('a guest’s work that waits for ours', () => {
   it('is the most urgent only when nothing of theirs can start', () => {
     expect(mostUrgent(page, ME)?.taskId).toBe('data');
     expect(mostUrgent([waitingReview, m2], ME)?.taskId).toBe('review');
-  });
-
-  it('puts no mark on their page, whatever they last said', () => {
-    expect(ownAtRisk({ ...waitingReview, owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'at_risk' }] }, ME, TODAY)).toBe(false);
   });
 
   it('is asked for again, with its date, once the pieces before it are done', () => {
@@ -125,10 +108,9 @@ describe('the Next step’s sentence', () => {
 
 describe('a milestone delivered and waiting for an answer', () => {
   const delivery = (on: string | null) => ({ on, daysAfter: null, answerBy: null });
-  it('is never the next thing for whoever delivered it, nor theirs at risk', () => {
+  it('is never the next thing for whoever delivered it', () => {
     const theirs = { ...colleague, overdue: false, delivered: delivery('2027-02-19') };
     expect(mostUrgent([theirs, data], ME)?.taskId).toBe('data');
-    expect(ownAtRisk({ ...review, overdue: false, delivered: delivery('2027-02-27'), owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'at_risk' }] }, ME, TODAY)).toBe(false);
   });
 
   it('is linked with the day it was delivered, once they were asked about it', () => {

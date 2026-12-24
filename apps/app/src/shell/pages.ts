@@ -50,14 +50,34 @@ const documents = (t: Trpc, reader: Reader) => {
   const { projectId } = reader;
   return [t.projects.documents.queryOptions({ projectId }), t.archive.items.queryOptions({ projectId }), t.shelf.covers.queryOptions({ projectId }), ...(manages(reader) ? [...read(t, projectId), t.contractPage.missing.queryOptions({ projectId })] : [])];
 };
-/** What stands over the rows of Plan's home, which wait for it. */
+/** Plan's home says one thing of each page under it, so it asks what they open with, and waits for all of it. */
 const planHome = (t: Trpc, reader: Reader) => {
   const of = { projectId: reader.projectId };
   if (reader.role === 'client_rep' || reader.role === 'vendor_rep') return [t.commitments.party.queryOptions(of)];
+  if (!plan(t, reader).length) return [t.projects.people.queryOptions(of), t.projects.get.queryOptions(of)];
   return [
+    t.plan.get.queryOptions(of),
+    t.status.read.queryOptions(of),
     t.projects.people.queryOptions(of),
-    ...(plan(t, reader).length ? [t.plan.get.queryOptions(of), t.status.read.queryOptions(of), t.since.list.queryOptions({ ...of, space: 'plan' })] : [t.projects.get.queryOptions(of)]),
-    ...(manages(reader) ? [t.drafting.state.queryOptions(of), t.gaps.list.queryOptions(of), t.registers.proposals.queryOptions(of), t.dates.comingUp.queryOptions(of)] : []),
+    t.projects.documents.queryOptions(of),
+    t.plans.list.queryOptions(of),
+    t.since.list.queryOptions({ ...of, space: 'plan' }),
+    ...decisions(t, reader),
+    ...log(t, reader),
+    ...room(t, reader),
+    ...(manages(reader)
+      ? [
+          t.whatIf.dates.queryOptions(of),
+          t.dates.view.queryOptions(of),
+          ...read(t, reader.projectId),
+          t.contractPage.missing.queryOptions(of),
+          t.changes.list.queryOptions(of),
+          t.budget.forecast.queryOptions(of),
+          t.drafting.state.queryOptions(of),
+          t.gaps.list.queryOptions(of),
+          t.registers.proposals.queryOptions(of),
+        ]
+      : []),
   ];
 };
 /** Everything the managers' Stakeholders waits for before it is drawn. */

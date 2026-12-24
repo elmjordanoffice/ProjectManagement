@@ -27,6 +27,9 @@ export function onSaveUnanswered(tell: (error: unknown) => void): () => void {
  */
 export const asksForFile = { saysWhy: true } as const;
 
+/** How long a read that failed is left alone by what is drawn from it. "Try again" asks at once. */
+const SETTLES_MS = 5_000;
+
 export const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
@@ -48,6 +51,9 @@ export const queryClient: QueryClient = new QueryClient({
         if (status !== null && status >= 400 && status < 500) return false;
         return count < 2;
       },
+      // A part of a page that stands on a read which has just failed doesn't ask again by being drawn: a page that waits
+      // for the same read would take the part away for it, draw it again once it failed, and never come to rest.
+      retryOnMount: (query) => Date.now() - query.state.errorUpdatedAt >= SETTLES_MS,
     },
   },
 });

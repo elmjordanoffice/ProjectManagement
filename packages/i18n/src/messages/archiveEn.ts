@@ -220,7 +220,7 @@ export const archiveEn = {
       outgoing_unsent: 'Every document was sent or cancelled.',
       closure_report_missing: 'The closure report was sent.',
       lessons_unconfirmed: 'Every lesson is confirmed.',
-      drafts_left: 'No draft is left.',
+      drafts_left: 'No draft waits to be confirmed.',
       items_open: 'Nothing is left open.',
     },
     /** The checks that look at every record of a kind, while there is none: never "every" over nothing. */

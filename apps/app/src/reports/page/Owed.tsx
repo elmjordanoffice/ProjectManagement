@@ -9,10 +9,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { readTiming } from '@almodeer/domain';
 import { clausePlace, interpolate, isolateName, reportsPageWords, slipDay, type Locale } from '@almodeer/i18n';
 import { AnswerWays, useAnswering } from '../../contract/Points';
-import { Act, Acts, Loading, NotLoaded, NotSaved, Rows, Second, Tile, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, NotSaved, Rows, Second, Tile, useLook, useTell, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { askQuestion } from '../../matters/questions';
 import { useSession } from '../../state/session';
+import { untilHere } from '../../ui/untilHere';
 import { useRefreshReports, type ReportRule } from '../data';
 import { ScheduleRowSheet, type SchedulableRow } from '../ScheduleRowSheet';
 import { everyWords, type Every } from './words';
@@ -25,7 +26,7 @@ export function rhythmWords(locale: Locale, every: Every | null, typed: string |
   return typed ? isolateName(locale, typed) : null;
 }
 
-export function Owed({ today, rules, readOnly }: { today: string; rules: readonly ReportRule[]; readOnly: boolean }) {
+export function Owed({ today, rules, readOnly }: { today: string; rules: /** Null where they couldn't be read: then no day is said. */ readonly ReportRule[] | null; readOnly: boolean }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const trpc = useTRPC();
@@ -38,7 +39,7 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
   const asked = (questions.data?.questions ?? []).filter((q) => q.options?.some((o) => o.id === 'two_weekly')).map((q) => askQuestion(locale, today, q, { missing: [], nameOf: () => null }));
   const answering = useAnswering(asked);
   const [setting, setSetting] = useState<SchedulableRow | null>(null);
-  const failed = items.error ?? kept.error;
+  const waits = untilHere([items, kept, questions], 2);
   const point = answering.points[0];
   const promised = (items.data?.items ?? []).filter((i) => i.kind === 'report');
 
@@ -59,15 +60,11 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
   }
   return (
     <Tile tone="client" size="beside" name={w.owed.name} under={w.owed.under}>
-      {failed ? (
-        <NotLoaded error={failed} onRetry={() => void Promise.all([items.refetch(), kept.refetch()])} />
-      ) : !items.data || !kept.data || questions.isPending ? (
-        <Loading blocks={[{ kind: 'rows', count: 2 }]} />
-      ) : promised.length ? (
+      {waits ?? (promised.length ? (
         <Rows label={w.owed.name}>
           {promised.map((item) => {
             const plan = kept.data!.rules.find((r) => r.itemId === item.id) ?? null;
-            return <PromisedRow key={item.id} item={item} every={plan?.every ?? null} rule={rules.find((r) => r.id === plan?.id) ?? null} today={today} readOnly={readOnly} onSet={() => setSetting(item)} />;
+            return <PromisedRow key={item.id} item={item} every={plan?.every ?? null} rule={rules && (rules.find((r) => r.id === plan?.id) ?? null)} dated={rules !== null} today={today} readOnly={readOnly} onSet={() => setSetting(item)} />;
           })}
         </Rows>
       ) : (
@@ -79,13 +76,13 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
             <Second href="/plan/stakeholders?view=communication">{w.owed.plan}</Second>
           </Acts>
         </>
-      )}
+      ))}
       {setting ? <ScheduleRowSheet row={setting} onClose={() => setSetting(null)} /> : null}
     </Tile>
   );
 }
 
-function PromisedRow({ item, every, rule, today, readOnly, onSet }: { item: SchedulableRow; every: Every | null; rule: ReportRule | null; today: string; readOnly: boolean; onSet: () => void }) {
+function PromisedRow({ item, every, rule, dated, today, readOnly, onSet }: { item: SchedulableRow; every: Every | null; rule: ReportRule | null; dated: boolean; today: string; readOnly: boolean; onSet: () => void }) {
   const { locale } = useLook();
   const { owed: w, to } = reportsPageWords(locale);
   const client = useTRPCClient();
@@ -103,7 +100,7 @@ function PromisedRow({ item, every, rule, today, readOnly, onSet }: { item: Sche
       <Words as="note" tone="mute">
         {[rhythmWords(locale, every, item.frequency), whom].filter(Boolean).join(locale === 'ar' ? '، ' : '. ')}
       </Words>
-      {rule?.skipped ? (
+      {!dated ? null : rule?.skipped ? (
         <>
           <Words as="note" style={{ marginTop: 6 }}>
             {w.again}

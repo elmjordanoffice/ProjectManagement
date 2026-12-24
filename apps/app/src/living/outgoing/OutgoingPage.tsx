@@ -26,7 +26,7 @@ export function OutgoingPage({ id }: { id: string }) {
   const back = useBack();
   const { read, language, setLanguage } = usePaperOut(id);
   const page = read.data;
-  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: true });
+  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: !read.error });
   if (!page || !language) {
     if (read.isPending) {
       return (
@@ -74,11 +74,16 @@ function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> 
       language={page.doc.language}
       end={<InLanguage {...shown} />}
       aside={
-        signed || from ? (
-          <Acts>
-            {signed ? <Act href={`${PAGE_HREF.documents}/${signed}`}>{w.has.signed}</Act> : null}
-            {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
-          </Acts>
+        signed.id || signed.lost || from ? (
+          <>
+            {signed.id || from ? (
+              <Acts>
+                {signed.id ? <Act href={`${PAGE_HREF.documents}/${signed.id}`}>{w.has.signed}</Act> : null}
+                {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
+              </Acts>
+            ) : null}
+            {signed.lost}
+          </>
         ) : undefined
       }
     >

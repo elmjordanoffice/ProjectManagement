@@ -27,7 +27,8 @@ export const inOrder = (people: readonly Member[]): Member[] => people.map((p, i
 export const speaksFor = (party: Party): Member | null => party.people.find((p) => p.projectRole === 'client_rep' || p.projectRole === 'vendor_rep') ?? party.people[0] ?? null;
 
 const sameEmail = (a: string | null, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
-export const invitationOf = (person: Pick<Member, 'email'>, open: readonly Invitation[]): Invitation | null => open.find((i) => sameEmail(person.email, i.email)) ?? null;
+/** Somebody's open invitation: `null` where they have none, `undefined` where the invitations aren't there, so nobody knows whether they have one. */
+export const invitationOf = (person: Pick<Member, 'email'>, open: readonly Invitation[] | null): Invitation | null | undefined => (open ? (open.find((i) => sameEmail(person.email, i.email)) ?? null) : undefined);
 /** The invitations of those the project doesn't name yet. */
 export const strangers = (open: readonly Invitation[], parties: readonly Party[]): Invitation[] => open.filter((i) => !parties.some((p) => p.people.some((x) => sameEmail(x.email, i.email))));
 

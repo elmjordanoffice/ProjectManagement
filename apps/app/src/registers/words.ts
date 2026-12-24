@@ -4,7 +4,7 @@
  * Kept apart from the components so they can be tested without a renderer.
  */
 import { impactWord, likelihoodWord, type RegisterKind, type RiskPoint, type RiskRating } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, sourceLabel, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, interpolate, sourceLabel, type Locale, type Messages } from '@almodeer/i18n';
 import type { Entry } from './data';
 
 export interface Words {
@@ -26,14 +26,6 @@ export function ratingWord(w: Words, scale: 'likelihood' | 'impact', r: RiskRati
   if (r === null) return null;
   if (typeof r === 'string') return w.m.plans.levels[r];
   return scale === 'likelihood' ? w.m.registerPages.likelihood[likelihoodWord(r as RiskPoint)] : w.m.registerPages.impact[impactWord(r as RiskPoint)];
-}
-
-/**
- * Words someone wrote, such as an entry's title, as the title of an Arabic sheet: isolated, so an
- * English title keeps its own direction and its full stop stays at its end (UX-49).
- */
-export function writtenTitle(w: Words, text: string): string {
-  return w.locale === 'ar' ? isolate(text) : text;
 }
 
 /** A row's sources as the full table names them: clause numbers, which only the managers read, then its other sources by label; never a quote. */

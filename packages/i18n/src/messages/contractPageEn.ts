@@ -37,7 +37,7 @@ export const contractPageEn = {
     },
     leave: 'You can leave this page. The reading goes on.',
     /** Nobody to read with: a person goes through the dates themselves. */
-    alone: 'Deputy isn’t connected here, so these are the contract’s own dates and nothing more. Keep the ones that matter.',
+    alone: 'Deputy isn’t set up here, so these are the contract’s own dates and nothing more. Keep the ones that matter.',
     through: 'Go through the dates',
     rest: plural({ one: 'Go through the last date', other: 'Go through the other {count} dates' }),
   },
@@ -77,7 +77,6 @@ export const contractPageEn = {
   dates: {
     title: 'Dates, and the fee they release',
     alone: 'Dates in the contract',
-    late: plural({ one: '1 day late', other: '{count} days late' }),
     done: 'done',
     /** Delivered, and waiting for whom it is owed to. */
     delivered: 'delivered',
@@ -130,7 +129,7 @@ export const contractPageEn = {
   /** Why a rule can't be confirmed yet: its clause is still being read. */
   readingClause: 'Reading the clause',
   /** What a field of a rule says until one is chosen. */
-  pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause' },
+  pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause', noTasks: 'The plan has no task yet to count from.' },
   late: {
     goLive: 'If go-live is late',
     other: 'If a date is missed',

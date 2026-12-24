@@ -1,10 +1,9 @@
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
 import { useLongWait } from '../kit/longWait';
 import { readErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
-import { BarActionsContext, useBarActions } from './BarActions';
 import { Description } from './Bits';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
@@ -12,7 +11,7 @@ import { ArrowLeftIcon, WarningIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
-import { domProps, usePageTitle } from './web';
+import { domProps } from './web';
 
 /** Teaches what belongs here and offers the one next step. */
 export function EmptyState({
@@ -183,39 +182,12 @@ export function PageSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-/**
- * A short line above a title: the date, a stage, a kind. A question the page answers ("Is work piling up
- * anywhere?") is a sentence, and reads in sentence case at every size, as it does under a phone's title.
- */
-export function Eyebrow({ children }: { children: string }) {
-  const t = useTheme();
-  const question = /[?؟]\s*$/.test(children);
-  return (
-    <Text
-      variant="caption"
-      weight="600"
-      tone="muted"
-      style={t.locale === 'en' && !question ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
-    >
-      {children}
-    </Text>
-  );
-}
-
 /** A page's one main action, filled with the accent: "Add a document", "Invite". */
 /**
  * Whether the open project is archived, and so read-only (docs/knowledge-and-archive.md section 10.2):
  * the shell says so, and a page's main action, which always writes, is not offered.
  */
 export const ReadOnlyContext = createContext(false);
-
-export interface MainAction {
-  label: string;
-  icon?: IconComponent;
-  onPress: () => void;
-  /** Not yet: nothing to act on, such as a form with nothing changed. A phone's bar leaves it out until it is ready. */
-  disabled?: boolean;
-}
 
 /**
  * The link back to the page a deeper page belongs to ("← Documents"), above its title on a tablet or
@@ -228,97 +200,6 @@ export function PageBack({ label, onPress, style }: { label: string; onPress: ()
   return (
     <View style={[{ alignItems: 'flex-start' }, style]}>
       <Button label={label} variant="quiet" size="small" icon={ArrowLeftIcon} iconDirectional onPress={onPress} />
-    </View>
-  );
-}
-
-/**
- * A page's title row, in one of two styles (UX-62). A reading page has an eyebrow, the title large
- * in the display face and a line under it. A working page (the plan, Tasks, Commitments) is compact:
- * a smaller title, its line, and a count of what it holds ("34 tasks · 5 late"), so the work starts
- * higher. Either way the page's one main action (`main`) sits in the top corner at the end. On a
- * phone the title is the large title under the navigation bar, the main action is a button in that
- * bar, and the eyebrow and the line of purpose are left out, as an iOS screen has neither; a working
- * page's count stays, because it says what the page holds, and so does a `fact`.
- */
-/** The narrowest a page's title is set beside the corner's buttons: about a dozen characters of the large type. */
-const TITLE_AT_LEAST = 360;
-
-export function PageHeader({
-  eyebrow,
-  fact,
-  factUnder,
-  title,
-  subtitle,
-  action,
-  main: offered,
-  compact,
-  count,
-}: {
-  eyebrow?: string;
-  /**
-   * In place of `eyebrow`, a short line that carries a fact about what the page shows: a meeting's
-   * date, when a document was sent, how many plans are approved. Wider screens show it as the
-   * eyebrow; a phone shows it under the large title (docs/redesign.md section 4.4).
-   */
-  fact?: string;
-  /** The fact sits under the title at every size, in sentence case, where the page already has a back link that names its place. */
-  factUnder?: boolean;
-  title: string;
-  subtitle?: string;
-  /** Other buttons in the corner, such as a document's Download. */
-  action?: ReactNode;
-  main?: MainAction;
-  compact?: boolean;
-  /** On a compact header: what the page holds, such as "34 tasks · 5 late". */
-  count?: string;
-}) {
-  const t = useTheme();
-  const readOnly = useContext(ReadOnlyContext);
-  const main = readOnly ? undefined : offered;
-  const phone = t.layout === 'phone';
-  const top = factUnder ? eyebrow : (fact ?? eyebrow);
-  const under = fact && (phone || factUnder);
-  // A page's heading names it in the document title too, so a document, a brief or a plan opened
-  // in two tabs is told apart there as well as on screen.
-  usePageTitle(title);
-  // On a phone the main action is a button in the navigation bar, as iOS places it.
-  const inBar = useBarActions(main && !main.disabled ? [{ key: 'main', label: main.label, icon: main.icon, onPress: main.onPress }] : null);
-  const barred = !!useContext(BarActionsContext);
-  return (
-    <View
-      style={{
-        flexDirection: phone ? 'column' : 'row',
-        // Where the corner's buttons would leave the title too narrow to hold a name kept whole, they go under it.
-        flexWrap: phone ? undefined : 'wrap',
-        alignItems: phone ? 'stretch' : 'flex-start',
-        gap: compact ? space[3] : space[4],
-        marginBottom: phone ? space[4] : compact ? space[4] : space[8],
-      }}
-    >
-      <View style={{ flexGrow: phone ? undefined : 1, flexShrink: 1, flexBasis: phone ? undefined : 0, minWidth: phone ? undefined : TITLE_AT_LEAST, gap: compact ? space[1] : space[2] }}>
-        {top && !phone ? <Eyebrow>{top}</Eyebrow> : null}
-        <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display={!phone} autoDirection>
-          {title}
-        </Text>
-        {under ? (
-          <Text variant="footnote" tone="muted" tabular>
-            {fact}
-          </Text>
-        ) : null}
-        {subtitle && !phone ? (
-          <Text variant={compact ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
-            {subtitle}
-          </Text>
-        ) : null}
-        {compact && count ? (
-          <Text variant="footnote" weight="600" tabular>
-            {count}
-          </Text>
-        ) : null}
-      </View>
-      {action}
-      {main && !inBar && !barred ? <Button label={main.label} icon={main.icon} variant="primary" disabled={main.disabled} onPress={main.onPress} /> : null}
     </View>
   );
 }

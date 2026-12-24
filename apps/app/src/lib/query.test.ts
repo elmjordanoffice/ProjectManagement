@@ -1,3 +1,4 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { asksForFile, onSaveUnanswered, queryClient, shouldPersist } from './query';
 
@@ -25,4 +26,19 @@ it('keeps the list of projects on the device, but never that there are none', ()
   expect(kept()).toBe(false);
   queryClient.setQueryData(key, [{ id: 'p1' }]);
   expect(kept()).toBe(true);
+});
+
+it('leaves a read that has just failed alone when another part of the page is drawn from it, and asks again when the page is opened later', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const ask = vi.fn(lost);
+  const drawn = () => new QueryObserver(queryClient, { queryKey: ['stages'], queryFn: ask, retry: false }).subscribe(() => {});
+  const stops = [drawn()];
+  await vi.waitFor(() => expect(queryClient.getQueryState(['stages'])?.status).toBe('error'));
+  stops.push(drawn());
+  expect(ask).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(Date.now() + 6_000);
+  stops.push(drawn());
+  expect(ask).toHaveBeenCalledTimes(2);
+  stops.forEach((stop) => stop());
+  vi.useRealTimers();
 });

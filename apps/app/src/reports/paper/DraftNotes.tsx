@@ -187,7 +187,7 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const all = none ? [] : [has.summary, ...has.points].flatMap((x) => (x ? [x] : []));
   const hand = all.filter((x) => x.origin && x.origin !== 'deputy');
   const by = hand.find((x) => x.by)?.by ?? null;
-  const wrote = has?.handWritten && !hand.length ? w.byHand : hand.length === all.length && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
+  const wrote = has?.handWritten ? [w.byHand, by ? interpolate(w.changedBy, { name: personName(locale, by) }) : null].filter(Boolean).join(' ') : hand.length === all.length && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
   return (
     <View>
       <Quiet>{none ? w.none : wrote}</Quiet>

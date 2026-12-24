@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { TeamPageWords } from '@almodeer/i18n';
-import { BackTo, Brief, Either, Go, LargeThing, Loading, NotLoaded, Second, useInFrame, useLook, Words } from '../kit';
+import { Brief, Either, Go, LargeThing, Loading, NotLoaded, Second, useInFrame, useLook, Words } from '../kit';
 import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useRegisterReach } from '../registers/data';
@@ -18,7 +18,7 @@ import { Crew } from './Crew';
 import { Duties } from './Duties';
 import { InvitationPanel } from './InvitationPanel';
 import { InvitePanel } from './InvitePanel';
-import { useTeam, useTeamWords, type TeamRead } from './useTeam';
+import { useTeam, useTeamWords, type TeamMissed, type TeamRead } from './useTeam';
 import { teamHeadline, type Member } from './view';
 
 export type TeamView = 'team' | 'duties';
@@ -36,19 +36,19 @@ export function useTeamViews(): { offered: TeamView[]; view: TeamView; waits: bo
 }
 
 export function TeamPage() {
-  const { read, error, retry } = useTeam();
+  const { read, missing, error, retry } = useTeam();
   const views = useTeamViews();
-  if (read && !views.waits) return <Loaded read={read} views={views} />;
+  if (read && !views.waits) return <Loaded read={read} missing={missing} views={views} />;
   return <Framed top={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
 }
 
-export function Framed({ top, end, quiet = false, children }: { top: ReactNode; end?: ReactNode; quiet?: boolean; children?: ReactNode }) {
+export function Framed({ top, end, children }: { top: ReactNode; end?: ReactNode; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   const name = m.team.title;
   useInFrame({ name, back });
   return (
-    <Brief name={name} back={<BackTo {...back} />} end={end} top={top} {...(quiet ? { ends: 'quiet' as const } : null)}>
+    <Brief name={name} end={end} top={top}>
       {children}
     </Brief>
   );
@@ -57,7 +57,7 @@ export function Framed({ top, end, quiet = false, children }: { top: ReactNode; 
 /** What is open beside the page. */
 type Beside = { what: 'invite'; of: Member | null } | { what: 'invitation'; id: string };
 
-function Loaded({ read, views: { offered, view } }: { read: TeamRead; views: Pick<ReturnType<typeof useTeamViews>, 'offered' | 'view'> }) {
+function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; missing: TeamMissed; views: Pick<ReturnType<typeof useTeamViews>, 'offered' | 'view'> }) {
   const { locale } = useLook();
   const router = useRouter();
   const w = useTeamWords(read.today);
@@ -74,7 +74,7 @@ function Loaded({ read, views: { offered, view } }: { read: TeamRead; views: Pic
 
   const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + p.people.filter((x) => !x.hasAccount).length, 0);
   const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + p.people.length, 0) < 2;
-  const invitation = beside?.what === 'invitation' ? (read.invitations.find((i) => i.id === beside.id) ?? null) : null;
+  const invitation = beside?.what === 'invitation' ? (read.invitations?.find((i) => i.id === beside.id) ?? null) : null;
   const tools = (leads: boolean) => (
     <Tools
       w={w}
@@ -95,7 +95,6 @@ function Loaded({ read, views: { offered, view } }: { read: TeamRead; views: Pic
         <Duties read={read} w={w} end={end} tools={tools(false)} />
       ) : (
         <Framed
-          quiet={read.parties.some((p) => p.kind !== 'internal')}
           end={end}
           top={
             <>
@@ -106,6 +105,7 @@ function Loaded({ read, views: { offered, view } }: { read: TeamRead; views: Pic
         >
           <Crew
             read={read}
+            missing={missing}
             w={w}
             acts={{
               person: people.open,

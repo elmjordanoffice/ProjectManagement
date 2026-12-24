@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { PLAN_KINDS, PLAN_REGISTER, isRegisterPlan, type PlanKind } from '@almodeer/domain';
-import { interpolate, messages, personName, planPageWords, planVersion, pluralise } from '@almodeer/i18n';
+import { interpolate, messages, personName, planPageWords, plansPageWords, planVersion, pluralise } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
 import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Outline, OutlineChip, PaperMore, useSpots } from '../kit/sheet';
@@ -21,6 +21,8 @@ import { aboutPlan } from './About';
 import { ApprovePlan, type Approving } from './ApprovePlan';
 import { usePlanList, type PlanPage as Served } from './data';
 import { FillPanel } from './FillPanel';
+import { FirstFactGo, goesOn, useFirstFact } from './FirstFact';
+import { nothingIn } from './nextAction';
 import { NotHere } from './NotHere';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
 import { canAct, PlanAction, SaveState, unsaved, useVersions, VersionChip } from './PlanLine';
@@ -34,7 +36,11 @@ import { usePlan, usePlanChanges, type Desk, type PlanChanges } from './usePlan'
 import { usePoints } from './usePoints';
 import { WritePlans } from './WritePlans';
 
-const useBack = () => ({ words: useLook().m.plans.title, href: PAGE_HREF.plans });
+/** Back to the plans, or to Plan for whoever isn't shown this one: they may not be shown the plans either. */
+const useBack = (shown = true) => {
+  const { m } = useLook();
+  return shown ? { words: m.plans.title, href: PAGE_HREF.plans } : { words: m.nav.spaces.plan, href: '/plan' as const };
+};
 
 /** Its name on the page, and inside a sentence. The Schedule of a project in Sprints is its release plan. */
 function useNames(kind: PlanKind, releasePlan: boolean) {
@@ -55,18 +61,25 @@ export function PlanPage({ kind, ...at }: PlanPageProps) {
 }
 
 function Unknown() {
-  const back = useBack();
-  useInFrame({ name: back.words, back });
-  return <Brief name={back.words} top={<NotShared back={back} />} />;
+  const { m } = useLook();
+  const back = useBack(false);
+  useInFrame({ name: m.plans.title, back });
+  return <Brief name={m.plans.title} top={<NotShared back={back} />} />;
 }
 
+/** A draft made of a register that holds nothing: there is no paper to read, to check or to approve. */
+const nothingOn = ({ page, version }: Desk): boolean =>
+  nothingIn({ fromRegister: page.fromRegister, current: version, approved: page.versions.some((v) => v.status === 'approved') });
+
 function OnePlan({ kind, versionId, focus }: Omit<PlanPageProps, 'kind'> & { kind: PlanKind }) {
-  const back = useBack();
   const { read, page, desk, refresh, why } = usePlan(kind, versionId);
+  const closed = !page && ['notAllowed', 'FORBIDDEN', 'notFound', 'NOT_FOUND'].includes(errorCode(read.error) ?? '');
+  const back = useBack(!closed);
   const { name, named } = useNames(kind, page?.releasePlan === true);
-  const paper = !!desk || read.isPending;
-  useInFrame({ name, back, wide: paper, quiet: paper, alone: true });
-  if (desk) return <Written desk={desk} name={name} named={named} refresh={refresh} why={why} focus={focus} />;
+  const written = desk && !nothingOn(desk) ? desk : null;
+  const paper = !!written || read.isPending;
+  useInFrame({ name, back, wide: paper, quiet: paper, alone: paper });
+  if (written) return <Written desk={written} name={name} named={named} refresh={refresh} why={why} focus={focus} />;
   if (read.isPending) {
     return (
       <Paper name={name} back={back}>
@@ -75,7 +88,6 @@ function OnePlan({ kind, versionId, focus }: Omit<PlanPageProps, 'kind'> & { kin
     );
   }
   if (page) return <Unwritten page={page} name={name} named={named} />;
-  const closed = ['notAllowed', 'FORBIDDEN', 'notFound', 'NOT_FOUND'].includes(errorCode(read.error) ?? '');
   return <Brief name={name} back={<BackTo {...back} />} top={closed ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
 }
 
@@ -88,12 +100,25 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   const manager = useProjectManager();
   const [writing, setWriting] = useState(false);
   const { kind, canManage } = page;
-  const own = usePlanList().data;
-  const list = own?.visible ? own : null;
+  const plans = usePlanList();
+  const list = plans.data?.visible ? plans.data : null;
   const of = list?.plans.find((p) => p.kind === kind);
+  const deputy = list?.ai.available ?? true;
+  const before = !!list?.canManage && !list.factCount;
+  const { is: first, asked } = useFirstFact(before, deputy);
+  const waits = [plans, ...asked];
+  const failed = waits.find((q) => q.isError && !q.data);
   const says = (): ReactNode => {
+    if (canManage && isRegisterPlan(kind)) return <NotHere words={w.empty} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
     if (canManage) {
-      return <NotHere words={interpolate(w.write, { plan: locale === 'en' ? named.charAt(0).toUpperCase() + named.slice(1) : named })} start={of && !project?.archivedOn ? { words: w.go, onPress: () => setWriting(true) } : undefined} />;
+      if (failed) return <NotLoaded error={failed.error} onRetry={() => waits.forEach((q) => void (q.isError && q.refetch()))} />;
+      // What comes before it is known, or that nothing does, before a word of it is said.
+      if (!plans.data || (before && !first)) return <Loading blocks={[{ kind: 'title' }, { kind: 'button' }]} />;
+      const plan = { plan: locale === 'en' ? named.charAt(0).toUpperCase() + named.slice(1) : named };
+      const open = !!of && !project?.archivedOn;
+      const all = plansPageWords(locale);
+      if (first) return <NotHere words={`${interpolate(w.from, plan)} ${all.line.first[first]}`} way={open && goesOn(first) ? <FirstFactGo is={first} /> : null} />;
+      return <NotHere words={interpolate(w.write, plan)} start={open ? { words: deputy ? w.go : pluralise(locale, all.write.alone, 1), onPress: () => setWriting(true) } : undefined} />;
     }
     if (isRegisterPlan(kind)) return <NotHere words={w.register} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
     return <NotHere words={manager ? interpolate(w.wait, { name: personName(locale, manager) }) : w.waitAnyone} />;
@@ -101,7 +126,7 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   return (
     <>
       <Brief name={name} back={<BackTo {...back} />} top={says()} />
-      {writing && of ? <WritePlans plans={[{ of, name, named }]} deputy={list?.ai.available ?? true} onClose={() => setWriting(false)} /> : null}
+      {writing && of ? <WritePlans plans={[{ of, name, named }]} deputy={deputy} onClose={() => setWriting(false)} /> : null}
     </>
   );
 }

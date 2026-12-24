@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
@@ -7,15 +7,6 @@ import { Platform, type TextStyle, type ViewStyle } from 'react-native';
  */
 export function web(style: Record<string, unknown>): ViewStyle & TextStyle {
   return (Platform.OS === 'web' ? style : {}) as ViewStyle & TextStyle;
-}
-
-/** Brings a part of the page, by its id, into view below the bar along the top of the page (web only). */
-export function scrollToPart(id: string, reduceMotion: boolean): void {
-  if (typeof document === 'undefined') return;
-  const part = document.getElementById(id);
-  if (!part) return;
-  part.style.scrollMarginTop = '96px';
-  part.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
 }
 
 /** Web-only DOM props (dir, lang, aria attributes RN does not type). */
@@ -40,17 +31,3 @@ export function useDocumentTitle(...parts: (string | null | undefined)[]): void 
   }, [title]);
 }
 
-/**
- * How a page inside the signed-in frame names itself. The frame builds the document title, and its
- * effect runs after the page's, so a page cannot set the title itself; it hands its name up instead.
- */
-export const PageTitleContext = createContext<(name: string | null) => void>(() => undefined);
-
-/** Gives the frame this page's name (its heading) for the document title, while the page is shown. */
-export function usePageTitle(name: string): void {
-  const setName = useContext(PageTitleContext);
-  useEffect(() => {
-    setName(name);
-    return () => setName(null);
-  }, [name, setName]);
-}

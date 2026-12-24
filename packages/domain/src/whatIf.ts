@@ -473,7 +473,7 @@ function neededAt(remaining: number, doneHundredths: number, plannedDays: number
 }
 
 /** Step 3c's likely date for a date the Schedule gives, at the pace so far; null with no pace. */
-function likelyOf(date: string, today: string, calendar: Calendar, pace: WhatIfPlan['pace']): string | null {
+export function likelyOf(date: string, today: string, calendar: Calendar, pace: WhatIfPlan['pace']): string | null {
   if (!pace || pace.plannedDays === 0 || pace.doneHundredths * 5 < pace.plannedDays * 100) return null;
   const remaining = Math.max(0, calendar.workdaysBetween(today, date));
   return remaining === 0 ? date : calendar.addWorkdays(today, neededAt(remaining, pace.doneHundredths, pace.plannedDays));

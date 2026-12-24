@@ -12,7 +12,6 @@ const plural = (p: Plural): Plural => p;
 export const reportingAr: typeof reportingEn = {
   status: {
     words: { on_track: 'في المسار الصحيح', at_risk: 'معرّض للخطر', off_track: 'خارج المسار', finished: 'انتهى' },
-    since: 'منذ {date}',
     updated: 'آخر تغيير في {date}، {time}',
     why: 'لماذا',
     notCountingYet: 'لم تُحتسب بعد',
@@ -170,30 +169,6 @@ export const reportingAr: typeof reportingEn = {
   },
   rings: {
     domains: { governance: 'الحوكمة', scope: 'النطاق', schedule: 'الجدول الزمني', finance: 'المالية', stakeholders: 'أصحاب المصلحة', resources: 'الموارد', risk: 'المخاطر' },
-    allFine: 'كلها سليمة',
-    nothingNeedsAttention: 'لا شيء بحاجة إلى انتباه',
-    needAttention: plural({
-      one: 'بحاجة إلى انتباه: فحص واحد',
-      two: 'بحاجة إلى انتباه: فحصان',
-      few: 'بحاجة إلى انتباه: {count} فحوص',
-      many: 'بحاجة إلى انتباه: {count} فحصًا',
-      other: 'بحاجة إلى انتباه: {count} فحص',
-    }),
-    withoutData: plural({
-      one: 'بلا بيانات: فحص واحد',
-      two: 'بلا بيانات: فحصان',
-      few: 'بلا بيانات: {count} فحوص',
-      many: 'بلا بيانات: {count} فحصًا',
-      other: 'بلا بيانات: {count} فحص',
-    }),
-    tooLittleData: 'البيانات غير كافية',
-    showMore: plural({
-      one: 'تحتاج إلى انتباه: حلقة واحدة من 7.',
-      two: 'تحتاج إلى انتباه: حلقتان من 7.',
-      few: 'تحتاج إلى انتباه: {count} حلقات من 7.',
-      other: 'تحتاج إلى انتباه: {count} حلقة من 7.',
-    }),
-    noneNeedAttention: 'لا تحتاج أي حلقة إلى انتباه.',
   },
   trend: {
     title: 'الالتزامات التي يقول المسؤولون عنها إنها في خطر أو ستتأخر، أسبوعًا بأسبوع',

@@ -179,6 +179,9 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await expect(issue.getByRole('textbox', { name: 'Title of the issue' })).toHaveValue('Show each branch’s opening hours is held up');
   await issue.getByRole('button', { name: 'Make it an issue' }).click();
   await expect(main.getByText('It is a draft in the issue log until a manager confirms it')).toBeVisible();
+  // It becomes one once: where the button was, the page says that it did. The draft itself is the managers' to read.
+  await expect(main.getByText('It was made an issue')).toBeVisible();
+  await expect(yousef.getByRole('button', { name: 'Make it an issue' })).toHaveCount(0);
   await yousef.context().close();
 
   // The sponsor reads no stand-up answer: the summary is refused, and Omar has no card of his own.
@@ -192,7 +195,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Reem, the client's product owner, answers from Today.
   const reem = await open(browser, 'reem', '/today');
   // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
-  await expect(heading(reem, 'Finished work to accept')).toBeVisible();
+  await expect(leads(reem, 'Finished work to accept')).toBeVisible();
   await expect(reem.getByText('4 items wait for your acceptance.')).toBeVisible();
   // The page opens their list, and never the sprint, which a client's product owner is not shown.
   await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);

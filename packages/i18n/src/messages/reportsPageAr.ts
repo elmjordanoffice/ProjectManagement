@@ -43,7 +43,7 @@ export const reportsPageAr: typeof reportsPageEn = {
   period: 'من {from} إلى {to}',
   waiting: {
     name: 'تقارير أخرى بالانتظار',
-    states: { draft: 'بانتظار الاعتماد', approved: 'بانتظار التسليم', late: { zero: 'في موعده', one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' } },
+    states: { draft: 'بانتظار الاعتماد', approved: 'بانتظار التسليم' },
     all: 'كل ما ينتظر',
   },
   rhythm: { then: 'يُحدَّد موعد التقرير التالي بعد حسم ذلك.', line: '{clause}: {every}.', twoWeekly: 'كل أسبوعين', monthly: 'كل شهر' },
@@ -62,7 +62,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     confirm: 'الإبقاء على المواعيد',
     confirmSaid: 'الإبقاء على مواعيد: {what}',
     kept: 'عادت تقاريرها تُعَدّ في مواعيدها.',
-    none: 'لا تذكر خطة التواصل أي تقرير.',
+    none: 'لا تقرير في خطة التواصل بعد.',
     plan: 'فتح خطة التواصل',
   },
   days: {
@@ -100,9 +100,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     by: 'من حفظ {name}',
   },
   reader: {
-    latest: 'أحدثها',
     earlier: 'ما سبقه',
-    noEarlier: 'لا تقارير سابقة.',
     empty: 'تظهر هنا تقارير المشروع بعد إرسالها إليك.',
   },
   groups: { out: 'ما سُلِّم، وما يأتي', time: 'عند اتساع الوقت' },

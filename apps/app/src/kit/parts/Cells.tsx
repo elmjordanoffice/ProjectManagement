@@ -5,6 +5,7 @@ import { corners } from '@almodeer/tokens';
 import { typedDay } from '../../drawings/chain/typed';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
+import { heardAs } from '../Heard';
 import { useLook } from '../look';
 import { MenuRow } from '../MenuRow';
 import { Target, type TargetNode } from '../Target';
@@ -54,6 +55,7 @@ export function ChangeCell({ row, column, title, name, change, refused, here, st
   const label = w.of(title, name);
   if (open && change.as === 'words') return <Typed change={change} refused={refused} label={label} onLeave={onLeave} />;
   const failed = refused ? w.refused({ typed: change.as === 'words', said: refused.said }) : null;
+  const heard = heardAs(failed ? `${w.cell(title, change.said).replace(/\.$/, '')}. ${failed}` : w.cell(title, change.said));
   return (
     <>
       <Target
@@ -61,7 +63,7 @@ export function ChangeCell({ row, column, title, name, change, refused, here, st
         to={{ onPress: () => onPress(row, column) }}
         ring="none"
         tabIndex={stop ? 0 : -1}
-        aria-label={failed ? `${w.cell(title, change.said).replace(/\.$/, '')}. ${failed}` : w.cell(title, change.said)}
+        aria-label={heard.label}
         aria-haspopup={change.as === 'one' ? 'menu' : change.as === 'day' ? 'dialog' : undefined}
         aria-expanded={change.as === 'words' ? undefined : open}
         {...cellMark(row, column)}
@@ -71,8 +73,11 @@ export function ChangeCell({ row, column, title, name, change, refused, here, st
           web({ cursor: here && change.as === 'words' ? 'text' : 'pointer' }),
         ]}
       >
-        {children}
-        {failed ? <NotKept words={failed} end={end} /> : null}
+        {heard.words}
+        <View aria-hidden={heard.hidden}>
+          {children}
+          {failed ? <NotKept words={failed} end={end} /> : null}
+        </View>
       </Target>
       {open && change.as === 'one' ? <OneOf anchor={cell} label={label} change={change} onLeave={onLeave} /> : null}
       {open && change.as === 'day' ? <OneDay anchor={cell} title={title} label={label} change={change} refused={refused} onLeave={onLeave} /> : null}

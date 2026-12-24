@@ -51,7 +51,7 @@ export const reportsPageEn = {
   /** The other reports that wait. */
   waiting: {
     name: 'Also waiting',
-    states: { draft: 'To approve', approved: 'To give', late: plural({ one: '1 day late', other: '{count} days late' }) },
+    states: { draft: 'To approve', approved: 'To give' },
     all: 'All that wait',
   },
   /** The question of how often a report is owed, while the contract gives two answers. */
@@ -72,7 +72,7 @@ export const reportsPageEn = {
     confirm: 'Keep these days',
     confirmSaid: 'Keep the days of: {what}',
     kept: 'Its reports are prepared again.',
-    none: 'The communication plan names no report.',
+    none: 'No report is in the communication plan yet.',
     plan: 'Open the communication plan',
   },
   /** The days of reports: what went, what is missing, what comes. */
@@ -111,9 +111,7 @@ export const reportsPageEn = {
     by: 'Kept by {name}',
   },
   reader: {
-    latest: 'The latest one',
     earlier: 'Earlier ones',
-    noEarlier: 'There are no earlier ones.',
     empty: 'The project’s reports come here once they have been sent to you.',
   },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },

@@ -14,8 +14,10 @@ export interface PathProps {
   now: Stage;
   /** None for whoever is given the path alone: its stages open nothing then. */
   checks: Checks | null;
-  /** Where a stage's checks are, for those that aren't on the page already. */
+  /** Where a stage's checks are. */
   pageOf: (stage: Shown) => string;
+  /** The checks of the stage the project is in are on this page already, so its name opens nothing. */
+  here?: boolean;
 }
 
 /** Between two stages, where the way on is drawn. */
@@ -29,10 +31,10 @@ const LYING = 720;
 /** The way from start to close in four lengths, each with its checks as stones, and what is kept up under the middle two. Where it is narrow it stands up. */
 export function Path(props: PathProps) {
   const { scale } = useLook();
-  return usePage().width / scale < LYING ? <Standing {...props} /> : <Lying {...props} />;
+  return usePage().width / scale < LYING ? <PathDown {...props} /> : <Lying {...props} />;
 }
 
-function Lying({ now, checks, pageOf }: PathProps) {
+function Lying({ now, checks, pageOf, here = true }: PathProps) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   const [width, setWidth] = useState(0);
@@ -40,7 +42,7 @@ function Lying({ now, checks, pageOf }: PathProps) {
   const stones = stonesIn(stages.map((stage) => stage.checks?.total ?? 0), (width - GAP * (stages.length - 2)) / (stages.length - 1), scale);
   const along = stages.pop()!;
   const bracket = { height: 7, borderColor: c.planned, borderBottomWidth: 1.5 };
-  const words = (stage: PathStage) => <Stage stage={stage} href={hrefOf(stage, checks, pageOf)} />;
+  const words = (stage: PathStage) => <Stage stage={stage} href={hrefOf(stage, checks, pageOf, here)} />;
   return (
     <View role="group" aria-label={path.label} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
@@ -88,20 +90,21 @@ const CARET = 12;
 /** Standing up, the line is before the words, in a column of its own. */
 const RAIL = 20;
 
-function Standing({ now, checks, pageOf }: PathProps) {
+/** The same way from the top down, for a narrow page and for a tile beside another. */
+export function PathDown({ now, checks, pageOf, here = true, tall = false }: PathProps & { /** Its lengths take the height that a taller tile beside it leaves. */ tall?: boolean }) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   // Large letters leave the stones no room at the row's end, so every row has them under its words.
   const under = scale >= 1.25;
   return (
-    <View role="group" aria-label={path.label} style={{ gap: 8 }}>
+    <View role="group" aria-label={path.label} style={{ gap: 8, flexGrow: tall ? 1 : 0 }}>
       {pathOf(now, checks).map((stage) => (
-        <View key={stage.id} style={{ flexDirection: 'row', gap: RAIL - 5, marginTop: stage.is === 'along' ? 8 : 0 }}>
+        <View key={stage.id} style={{ flexDirection: 'row', gap: RAIL - 5, marginTop: stage.is === 'along' ? 8 : 0, flexGrow: tall && stage.is !== 'along' ? 1 : 0 }}>
           <View aria-hidden style={{ width: 5, alignItems: 'center' }}>
             {stage.is === 'along' ? null : <View style={{ flex: 1, width: LINE[stage.is], backgroundColor: stage.is === 'ahead' ? c.planned : c.ink }} />}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Stage stage={stage} href={hrefOf(stage, checks, pageOf)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stageNote(locale, stage)} />
+            <Stage stage={stage} href={hrefOf(stage, checks, pageOf, here)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stageNote(locale, stage)} />
             {stage.checks && under ? (
               <View style={{ marginTop: 4 }}>
                 <Checked of={stage.checks} size={1.05} />
@@ -147,7 +150,7 @@ function Count({ of, ...stones }: { of: Counted; size: number; rowsOf: (total: n
   );
 }
 
-const hrefOf = (stage: PathStage, checks: Checks | null, pageOf: PathProps['pageOf']) => (checks && stage.is !== 'now' ? pageOf(stage.id) : null);
+const hrefOf = (stage: PathStage, checks: Checks | null, pageOf: PathProps['pageOf'], here: boolean) => (checks && !(here && stage.is === 'now') ? pageOf(stage.id) : null);
 
 /** A stage's name, which opens its checks unless they are on the page already. The one the project is in has larger letters. */
 function Stage({ stage, href, note, end }: { stage: PathStage; href: string | null; note?: string | null; end?: ReactNode }) {

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
+import type { Stage } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
-import { useHealth } from '../status/data';
+import { useHealth, type Health } from '../status/data';
 import type { HealthActs, HealthSeen } from './contract';
 
 /** The weeks shown of whoever holds more than theirs. */
@@ -27,7 +28,19 @@ export function useHealthPage(): { seen: HealthSeen | null; acts: HealthActs; fa
         for (const read of [health, project]) if (read.isError) void read.refetch();
       },
     };
-  const { today, money, rings, forecast, outside, budget, releases } = h;
-  const archived = !!at?.archivedOn;
-  return { seen: { today, running: phase !== 'closing' && !archived, archived, money, rings, forecast, outside, budget, releases, load: load.data ?? (over ? 'unread' : null) }, acts, failed: null, retry: () => {} };
+  return { seen: healthSeen(h, { phase, archived: !!at?.archivedOn, load: load.data ?? (over ? 'unread' : null) }), acts, failed: null, retry: () => {} };
 }
+
+/** What was read of the project's checks, as every page that shows them takes it. */
+export const healthSeen = ({ today, money, rings, forecast, outside, budget, releases }: Health, { phase, archived, load }: { phase: Stage; archived: boolean; load: HealthSeen['load'] }): HealthSeen => ({
+  today,
+  running: phase !== 'closing' && !archived,
+  archived,
+  money,
+  rings,
+  forecast,
+  outside,
+  budget,
+  releases,
+  load,
+});

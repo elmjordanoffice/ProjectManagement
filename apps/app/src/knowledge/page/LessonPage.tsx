@@ -13,6 +13,7 @@ import { errorCode } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui/Icon';
 import { DotsThreeIcon, LockSimpleIcon } from '../../ui/icons';
+import { lostOf } from '../../ui/untilHere';
 import { useLibrary, useOffers, useOrgLesson, useOrgLessons, useReadsKnowledge, type Offer, type OrgLesson } from '../data';
 import { KNOWLEDGE_HOME } from '../place';
 import { whyLines } from '../words';
@@ -76,6 +77,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
   const says = sum && cost ? (cost.kind === 'cost' ? h.cost(at, { sum }) : h.saved(at, { sum })) : h.learned(at);
   const things = thingsOf(org.data?.lessons ?? [], library.data?.items ?? []);
   const about = near(things, l);
+  const lost = l.tags.length ? (lostOf(org) ?? lostOf(library)) : null;
   const more: MenuProps['groups'] = [
     [
       // Where the page already offers it, or it worked, or it has its answer, there is no risk to make of it.
@@ -194,6 +196,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
           </Rows>
         </Band>
       ) : null}
+      {lost ? <Band>{lost}</Band> : null}
       {open?.is === 'owner' ? <OwnerPanel of={open.of} today={today} onClose={shut} /> : null}
       {open?.is === 'item' ? <ItemPanel id={open.id} today={today} tags={tagsOf(things, 40)} onTag={shut} onClose={shut} /> : null}
     </Brief>

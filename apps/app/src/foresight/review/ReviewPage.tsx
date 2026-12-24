@@ -105,7 +105,6 @@ function TheReview({ review }: { review: PrivateReview }) {
     <Brief
       name={w.name}
       back={<BackTo {...back} />}
-      ends={quiet ? 'quiet' : 'paper'}
       end={
         phone ? (
           more

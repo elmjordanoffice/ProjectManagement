@@ -1,7 +1,8 @@
 /** Planning the next sprint (docs/ui/pages/workbench.md section 4), in English. Points and items are counted in the app's one way. */
 export const planningPageEn = {
   title: 'Plan the next sprint',
-  back: 'Back to the sprint',
+  /** The page that the arrow leads back to. */
+  back: 'Sprint',
   starts: 'Starts once {sprint} closes, from {date}',
   startsOnce: 'Starts once {sprint} closes',
   start: 'Start {sprint}',

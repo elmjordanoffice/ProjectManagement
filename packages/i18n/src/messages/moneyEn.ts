@@ -18,10 +18,6 @@ export const moneyEn = {
       decisionLog: 'Every decision with its options and reason, and how it turned out.',
       decisions: 'What is yours to decide, and what to look back on.',
     },
-    badges: {
-      decisions: plural({ one: '1 decision waiting', other: '{count} decisions waiting' }),
-      requests: plural({ one: '1 client request to check', other: '{count} client requests to check' }),
-    },
   },
   /** The three options of a client request and the three of a slip, worded by code (docs/living-plans.md sections 8.2 and 10.2). */
   options: {

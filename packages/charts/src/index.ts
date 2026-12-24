@@ -4,11 +4,10 @@
  * exports will draw the same layouts as SVG.
  */
 export * from './sizes';
-export { arcPath, clamp, curve, estimateTextWidth, LABEL_SLACK, labelRoom, mirrorSpan, mirrorX, polar, polyline, round, wrappedLines } from './geometry';
+export { clamp, curve, estimateTextWidth, LABEL_SLACK, labelRoom, mirrorSpan, mirrorX, polyline, round } from './geometry';
 export type { Point } from './geometry';
 export { dayNumber, isoOfDay, minutesOf, monthStarts } from './time';
-export { layoutArcRing, layoutRing, RING_SEGMENT_LIMIT, workloadRing } from './ring';
-export type { RingLayout, RingSegment, WorkloadRing } from './ring';
+export { workloadRing, type WorkloadRing } from './ring';
 export { proportionalWidths, WORK_PARTS } from './workBar';
 export type { WorkPartKind } from './workBar';
 export { LABEL_WRAP, layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, milestoneStates, monthGridlines, monthTicks, packLabels, trackX } from './milestones';
@@ -46,8 +45,6 @@ export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
 export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBarPart } from './partsBar';
 export { dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';
-export { CHECK_MARK, healthRingColumns, layoutHealthRings, RING_LABEL_GAP } from './health';
-export type { CheckMark, HealthRingsLayout, PlacedHealthRing } from './health';
 export { AGILE_HEIGHTS, layoutBurndown, layoutBurnup, layoutVelocity } from './agile';
 export type { BurndownInput, BurndownLabelWidths, BurndownLayout, BurnupInput, BurnupLabelWidths, BurnupLayout, ChartLabel, PlotBox, VelocityInput, VelocityLabelWidths, VelocityLayout } from './agile';
 export { burndownSvg, burnupSvg, velocitySvg } from './svgAgile';

@@ -16,6 +16,7 @@ import { formFromRule, previewFromForm, ruleFromForm, type AnchorKind, type Rule
 import { occurrenceWords } from '../living/words';
 import { usePlan } from '../plan/data';
 import { useSession } from '../state/session';
+import { untilHere } from '../ui/untilHere';
 import { citedAt, clauseSource } from './clauses';
 import { useRefreshContract } from './useContract';
 import { quotedIn } from './quoted';
@@ -179,6 +180,7 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
   const named = (i: NonNullable<typeof items.data>[number]) => ({ id: i.id, words: itemTitle({ kind: i.kind, fields: i.fields } as AnyItem), record: true });
   const anchors = (items.data ?? []).filter((i) => i.kind === 'milestone' || i.kind === 'deliverable');
   const criteria = (items.data ?? []).filter((i) => i.kind === 'acceptance_criterion');
+  const work = underPhases(plan.data?.tasks ?? []);
   const from = anchors.find((a) => a.id === form.anchorFactId);
   const dateOf = (fields: AnyItem['fields']) => ('date' in fields ? fields.date : 'dueDate' in fields ? fields.dueDate : null);
   const fromDate = from ? dateOf(from.fields as AnyItem['fields']) : null;
@@ -201,35 +203,37 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
           <Ask label={r.unit} answers={units(ONCE_UNITS)} chosen={form.unit} onAnswer={(unit) => set({ unit })} error={error('unit')} />
           <Ask label={r.direction} answers={(['before', 'after'] as const).map((id) => ({ id, words: r.directions[id] }))} chosen={form.direction} onAnswer={(direction) => set({ direction })} error={error('direction')} />
           <Ask label={r.anchor} answers={ANCHOR_KINDS.map((id) => ({ id, words: r.anchorKinds[id] }))} chosen={form.anchorKind} onAnswer={(anchorKind) => set({ anchorKind })} error={error('anchor')} />
-          {form.anchorKind === 'fact' ? (
-            items.isPending ? (
-              <Loading blocks={[{ kind: 'rows', count: 1 }]} />
-            ) : anchors.length ? (
-              <PickField
-                label={r.anchorFact}
-                groups={[anchors.map(named)]}
-                chosen={form.anchorFactId}
-                none={pick.fact}
-                onChoose={(anchorFactId) => set({ anchorFactId })}
-                help={
-                  from
-                    ? [fromDate ? interpolate(r.factDate, { date: occurrenceWords(locale, m, { on: fromDate, candidates: null, nonWorking: false }) ?? fromDate }) : r.factNoDate, anchorMatched && form.anchorFactId === initial.anchorFactId ? r.anchorMatched : null].filter(Boolean).join('. ')
-                    : undefined
-                }
-              />
-            ) : (
-              <Words as="note" tone="mute">
-                {r.noAnchorFacts}
-              </Words>
-            )
-          ) : null}
-          {form.anchorKind === 'task_start' || form.anchorKind === 'task_finish' ? (
-            plan.isPending ? (
-              <Loading blocks={[{ kind: 'rows', count: 1 }]} />
-            ) : (
-              <PickField label={r.anchorTask} groups={underPhases(plan.data?.tasks ?? [])} chosen={form.anchorTaskId} none={pick.task} onChoose={(anchorTaskId) => set({ anchorTaskId })} />
-            )
-          ) : null}
+          {form.anchorKind === 'fact'
+            ? (untilHere(items) ??
+              (anchors.length ? (
+                <PickField
+                  label={r.anchorFact}
+                  groups={[anchors.map(named)]}
+                  chosen={form.anchorFactId}
+                  none={pick.fact}
+                  onChoose={(anchorFactId) => set({ anchorFactId })}
+                  help={
+                    from
+                      ? [fromDate ? interpolate(r.factDate, { date: occurrenceWords(locale, m, { on: fromDate, candidates: null, nonWorking: false }) ?? fromDate }) : r.factNoDate, anchorMatched && form.anchorFactId === initial.anchorFactId ? r.anchorMatched : null].filter(Boolean).join('. ')
+                      : undefined
+                  }
+                />
+              ) : (
+                <Words as="note" tone="mute">
+                  {r.noAnchorFacts}
+                </Words>
+              )))
+            : null}
+          {form.anchorKind === 'task_start' || form.anchorKind === 'task_finish'
+            ? (untilHere(plan) ??
+              (work.length ? (
+                <PickField label={r.anchorTask} groups={work} chosen={form.anchorTaskId} none={pick.task} onChoose={(anchorTaskId) => set({ anchorTaskId })} />
+              ) : (
+                <Words as="note" tone="mute">
+                  {pick.noTasks}
+                </Words>
+              )))
+            : null}
           {form.anchorKind === 'date' ? <DayField label={r.anchorOn} value={form.anchorOn} onChange={(anchorOn) => set({ anchorOn })} error={error('anchorDate')} /> : null}
         </>
       ) : null}
@@ -249,15 +253,16 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
           {form.event === 'delivery' ? (
             <Ask label={r.silence} answers={(['nothing', 'deemed_accepted'] as const).map((id) => ({ id, words: r.silenceOptions[id] }))} chosen={form.onSilence} onAnswer={(onSilence) => set({ onSilence })} />
           ) : null}
-          {form.event === 'delivery' && form.onSilence === 'deemed_accepted' ? (
-            criteria.length ? (
-              <PickField label={r.silenceClause} groups={[criteria.map(named)]} chosen={form.silenceFactId} none={pick.clause} onChoose={(silenceFactId) => set({ silenceFactId })} help={r.silenceClauseHint} error={error('silenceClause')} />
-            ) : (
-              <Words as="note" tone="mute">
-                {r.noSilenceClauses}
-              </Words>
-            )
-          ) : null}
+          {form.event === 'delivery' && form.onSilence === 'deemed_accepted'
+            ? (untilHere(items) ??
+              (criteria.length ? (
+                <PickField label={r.silenceClause} groups={[criteria.map(named)]} chosen={form.silenceFactId} none={pick.clause} onChoose={(silenceFactId) => set({ silenceFactId })} help={r.silenceClauseHint} error={error('silenceClause')} />
+              ) : (
+                <Words as="note" tone="mute">
+                  {r.noSilenceClauses}
+                </Words>
+              )))
+            : null}
         </>
       ) : null}
       {form.mode && form.mode !== 'ongoing' ? (
@@ -291,7 +296,7 @@ function NextDates({ form, base, title }: { form: RuleForm; base: EditorProps['b
           ? r.previewHours
           : r.previewEvent
         : next.isError
-          ? (refusal(next.error) ?? r.previewNone)
+          ? (refusal(next.error) ?? null)
           : next.data && next.data.length === 0
             ? r.previewNone
             : null;
@@ -304,13 +309,17 @@ function NextDates({ form, base, title }: { form: RuleForm; base: EditorProps['b
         <Words as="note" tone="mute">
           {none}
         </Words>
-      ) : (
-        (next.data ?? []).map((o, i) => (
+      ) : next.isError ? (
+        <NotLoaded error={next.error} onRetry={() => void next.refetch()} />
+      ) : next.data ? (
+        next.data.map((o, i) => (
           <Words key={`${o.on}-${i}`} as="note">
             {occurrenceWords(locale, m, o) ?? ''}
             {o.state === 'passed' || o.state === 'earlier' ? <Words tone="mute">{` · ${r.previewPassed}`}</Words> : null}
           </Words>
         ))
+      ) : (
+        <Loading blocks={[{ kind: 'rows', count: 1 }]} />
       )}
     </View>
   );

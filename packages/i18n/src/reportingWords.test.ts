@@ -19,11 +19,7 @@ import {
   noBreak,
   reasonLines,
   refusalLines,
-  ringState,
-  ringStateLines,
-  ringsShowMore,
   ruleWording,
-  sinceLine,
   trendTooFewLine,
   updatedLine,
   warningLine,
@@ -86,8 +82,6 @@ describe('the status words', () => {
   });
 
   it('say since when, and when it was updated, in the project’s time zone', () => {
-    expect(sinceLine('en', '2027-03-08')).toBe('Since 8 March 2027');
-    expect(sinceLine('ar', '2027-03-08')).toBe('منذ 8 مارس 2027');
     expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Last changed 10 March 2027, 09:00');
     expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('آخر تغيير في 10 مارس 2027، 09:00');
     expect(atAGlanceLine('en', 'at_risk', '2027-03-08')).toBe('What the sponsor sees: At risk, since 8 March 2027.');
@@ -314,7 +308,7 @@ describe('"How this status is set" (section 9.3)', () => {
   });
 });
 
-describe('the rings’ words (section 5)', () => {
+describe('what stands on a drawing (section 5)', () => {
   it('names where the contract sets a date in the reader’s words: a clause as their language says it, any other source as the contract has it', () => {
     expect(contractSource('en', 'Clause 4.4')).toBe('Clause 4.4');
     expect(contractSource('ar', 'Clause 4.4')).toBe('البند 4.4');
@@ -323,24 +317,6 @@ describe('the rings’ words (section 5)', () => {
     expect(contractSource('ar', 'Annex B, M2')).toBe(`${ISOLATE_START}Annex B, M2${ISOLATE_END}`);
     // On a visual a date or a clause is one unit, never split across lines.
     expect(noBreak('31 Aug 2027')).toBe('31\u00a0Aug\u00a02027');
-  });
-
-  it('read under the ring as the demo’s schedule and finance rings do', () => {
-    expect(ringState('en', { attention: 4, noData: 2, tooLittleData: false })).toBe('4 need attention · 2 without data');
-    expect(ringState('en', { attention: 1, noData: 0, tooLittleData: false })).toBe('1 needs attention');
-    // "All fine" is said only of a ring whose every check has data.
-    expect(ringState('en', { attention: 0, noData: 2, tooLittleData: false })).toBe('Nothing needs attention · 2 without data');
-    expect(ringState('ar', { attention: 0, noData: 2, tooLittleData: false })).toBe('لا شيء بحاجة إلى انتباه · بلا بيانات: فحصان');
-    expect([ringState('en', { attention: 0, noData: 0, tooLittleData: false }), ringState('ar', { attention: 0, noData: 0, tooLittleData: false })]).toEqual(['All fine', 'كلها سليمة']);
-    expect(ringState('en', { attention: 0, noData: 4, tooLittleData: true })).toBe('Too little data');
-    expect(ringState('ar', { attention: 4, noData: 2, tooLittleData: false })).toBe('بحاجة إلى انتباه: 4 فحوص · بلا بيانات: فحصان');
-    // Under the ring, what has no data takes a line of its own, and no count is parted from its word.
-    expect(ringStateLines('en', { attention: 4, noData: 2, tooLittleData: false })).toEqual(['4\u00a0need attention', '2\u00a0without data']);
-    expect(ringStateLines('ar', { attention: 1, noData: 3, tooLittleData: false })).toEqual(['بحاجة إلى انتباه: فحص واحد', 'بلا بيانات: 3\u00a0فحوص']);
-    expect(ringStateLines('en', { attention: 0, noData: 4, tooLittleData: true })).toEqual(['Too little data']);
-    expect(ringsShowMore('en', 2)).toBe('2 of 7 rings need attention.');
-    expect(ringsShowMore('ar', 2)).toBe('تحتاج إلى انتباه: حلقتان من 7.');
-    expect(ringsShowMore('en', 0)).toBe('No ring needs attention.');
   });
 });
 

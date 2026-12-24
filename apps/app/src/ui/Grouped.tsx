@@ -3,20 +3,17 @@ import { StyleSheet, View } from 'react-native';
 import { corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Description } from './Bits';
-import { Icon, type IconComponent } from './Icon';
+import { Icon } from './Icon';
 import { CaretRightIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
 import { domProps } from './web';
 
-/** Where a row's text starts when it has a leading icon: the row's padding, the icon tile and the gap. */
-export const ICON_INSET = space[4] + 30 + space[3];
-
 /**
  * A group of rows as an iOS inset grouped list: a rounded group on the page's grouped background,
  * with hairlines between the rows that start where the rows' text starts. `title` heads the group
- * and names its list; `inset` is where the hairlines start (ICON_INSET for rows with an icon).
+ * and names its list; `inset` is where the hairlines start.
  */
 export function Group({ title, label, inset = space[4], children }: { title?: string; label?: string; inset?: number; children: ReactNode }) {
   const t = useTheme();
@@ -36,16 +33,6 @@ export function Group({ title, label, inset = space[4], children }: { title?: st
           </View>
         ))}
       </View>
-    </View>
-  );
-}
-
-/** A leading icon in a neutral rounded tile, as iOS lists draw theirs. */
-export function RowIcon({ icon }: { icon: IconComponent }) {
-  const t = useTheme();
-  return (
-    <View aria-hidden style={{ width: 30, height: 30, borderRadius: 7, ...corner, backgroundColor: t.c.fill, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon icon={icon} size={18} color={t.c.ink} />
     </View>
   );
 }

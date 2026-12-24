@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ISOLATE_END, ISOLATE_START } from '@almodeer/i18n';
-import { lineWords, movedLine, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
+import { ISOLATE_END, ISOLATE_START, movedText } from '@almodeer/i18n';
+import { lineWords, movedOf, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
 
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
 const line = (id: string, extra: Partial<SinceLineView> = {}): SinceLineView =>
@@ -65,17 +65,22 @@ describe('a line’s words', () => {
   });
 });
 
-describe('the line under a visual’s title', () => {
+describe('what moved since the last look at a space', () => {
   const view = (lines: SinceLineView[], extra: Partial<SinceView> = {}): SinceView => ({ firstVisit: false, lastLookDay: '2027-03-05', lines, earlier: 0, olderCut: false, newest: null, ...extra });
 
+  const said = (space: 'plan' | 'run', seen: SinceView | undefined) => {
+    const moved = movedOf(seen);
+    return moved && movedText('en', space, moved.count, moved.since);
+  };
+
   it('says how much moved since the last look there, and on what day', () => {
-    expect(movedLine('en', 'run', view([line('a'), line('b')]))).toBe('Since you last looked, on 5 March 2027: 2 more late commitments.');
-    expect(movedLine('en', 'plan', view([line('a')], { earlier: 2 }))).toBe('Since you last looked, on 5 March 2027: 3 changes to the milestones.');
+    expect(said('run', view([line('a'), line('b')]))).toBe('Since you last looked, on 5 March 2027: 2 more late commitments.');
+    expect(said('plan', view([line('a')], { earlier: 2 }))).toBe('Since you last looked, on 5 March 2027: 3 changes to the milestones.');
   });
 
   it('is not shown on a first visit, with nothing listed, or while the list loads', () => {
-    expect(movedLine('en', 'run', view([], { firstVisit: true }))).toBeNull();
-    expect(movedLine('en', 'run', view([]))).toBeNull();
-    expect(movedLine('en', 'plan', undefined)).toBeNull();
+    expect(said('run', view([], { firstVisit: true }))).toBeNull();
+    expect(said('run', view([]))).toBeNull();
+    expect(said('plan', undefined)).toBeNull();
   });
 });

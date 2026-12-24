@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
-import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipResult, slipRoom, slipRoomSaid, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
+import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
 const seen = (text: string) => text.replaceAll('\u00A0', ' ').replace(/[\u2066\u2068\u2069]/g, '');
@@ -65,6 +65,11 @@ describe('the words of the dates', () => {
     expect(slipBasis('en', ['plan', 'due'])).toBe('in the contract and if the rest goes to plan');
     expect(slipBasis('ar', ['due', 'plan'], true)).toBe('في العقد وإن سار الباقي حسب الخطة');
   });
+});
+
+it('reads a change that is a question with its own mark, and everything else with a full stop', () => {
+  expect(slipSentences(['What if the build starts early?', 'Go-live doesn’t move'])).toBe('What if the build starts early? Go-live doesn’t move.');
+  expect(slipSentences(['ماذا لو تبيّن خطأ هذا: \u2068It starts\u2069؟', 'لا يتغيّر موعد التشغيل'])).toBe('ماذا لو تبيّن خطأ هذا: \u2068It starts\u2069؟ لا يتغيّر موعد التشغيل.');
 });
 
 describe('go-live in short', () => {

@@ -88,9 +88,10 @@ export async function registerPlanData(tx: Tx, projectId: string, language: 'en'
 /**
  * Brings a plan drawn from a register up to its register, for a manager who opens it: the draft is
  * composed from the confirmed rows, replacing an older draft as "Draft again" did, and created only
- * when the register says something the approved copy does not. Returns the composed content.
+ * when the register says something the approved copy does not. Reading alone makes no first version of a register that
+ * has nothing confirmed: `evenEmpty` is for whoever asked to have it written. Returns the composed content.
  */
-export async function composeDraft(tx: Tx, orgId: string, projectId: string, kind: RegisterPlanKind, preferred: 'en' | 'ar'): Promise<PlanContent> {
+export async function composeDraft(tx: Tx, orgId: string, projectId: string, kind: RegisterPlanKind, preferred: 'en' | 'ar', { evenEmpty }: { evenEmpty: boolean }): Promise<PlanContent> {
   let doc = (
     await tx.execute<{ id: string; approved_version_id: string | null }>(
       sql`select id, approved_version_id from plan_document where project_id = ${projectId} and kind = ${kind} for update`,
@@ -109,7 +110,8 @@ export async function composeDraft(tx: Tx, orgId: string, projectId: string, kin
   const language = ((approved?.content ?? draft?.content) as { language?: 'en' | 'ar' } | undefined)?.language ?? preferred;
   const composed = composeRegisterPlan(kind, await registerPlanData(tx, projectId, language));
   const content = JSON.stringify(composed);
-  const summary = JSON.stringify(summarisePlan(kind, composed));
+  const summarised = summarisePlan(kind, composed);
+  const summary = JSON.stringify(summarised);
   // Deputy still filling an old draft: it is left to finish, and composed the next time.
   if (draft?.run_status === 'queued' || draft?.run_status === 'running') return composed;
   const sameAsApproved = approved ? samePlanContent(parsePlanContent(kind, approved.content), composed) : false;
@@ -119,7 +121,7 @@ export async function composeDraft(tx: Tx, orgId: string, projectId: string, kin
     }
     return composed;
   }
-  if (sameAsApproved) return composed;
+  if (sameAsApproved || (!approved && !evenEmpty && !summarised.filled)) return composed;
   if (!doc) {
     doc = (
       await tx.execute<{ id: string; approved_version_id: string | null }>(

@@ -54,7 +54,8 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
  * phone, tablet and desktop sizes, in English and Arabic, in light and dark appearance.
- * Run with `pnpm --filter @almodeer/e2e screenshots`; set SHOTS_DIR to write elsewhere, and SHOTS to a
+ * Run with `pnpm --filter @almodeer/e2e screenshots`; set SHOTS_DIR to write elsewhere, SHOTS_PART to take one
+ * part of the list in its order (2/8 is the second eighth, on a database of its own), and SHOTS to a
  * comma-separated list of shot names to take only those.
  *
  * The review screens show the HAND-WRITTEN test answers in fixtures/demo-reading.ts, served through
@@ -76,6 +77,7 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-3f-a/after');
 const ONLY = process.env.SHOTS ? new Set(process.env.SHOTS.split(',').map((x) => x.trim())) : null;
+const [PART, PARTS] = (process.env.SHOTS_PART ?? '1/1').split('/').map(Number) as [number, number];
 
 const SIZES = {
   phone: { width: 390, height: 844 },
@@ -119,6 +121,12 @@ const REVIEW = 'Client review of the design';
 async function planReady(page: Page, ar: boolean) {
   await h1(page, 'Schedule', 'الجدول الزمني', ar);
   await expect(page.getByText(SDD).first()).toBeVisible();
+}
+
+/** Plan's opening page has drawn its line and what the plan rests on. */
+async function planHomeReady(page: Page, ar: boolean) {
+  await expect(page.getByRole('heading', { level: 1, name: ar ? /^بالوتيرة الحالية/ : /^At the pace so far/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { level: 2, name: ar ? 'ما تقوم عليه الخطة' : 'What the plan rests on' })).toBeVisible();
 }
 
 async function tasksReady(page: Page, ar: boolean, text: string) {
@@ -471,8 +479,7 @@ function statusShots(): Shot[] {
       path: '/report',
       ready: async (p, ar) => {
         await title(p, ar, (m) => m.nav.spaces.report);
-        await at(p, 'rings-title');
-        await at(p, 'report-forecast');
+        await at(p, 'tile-lead');
       },
     },
     {
@@ -481,7 +488,7 @@ function statusShots(): Shot[] {
       path: '/report/health',
       ready: async (p, ar) => {
         await title(p, ar, (m) => m.sponsor.report.pages.health);
-        await at(p, 'ring-reasons');
+        await at(p, 'tile-lead');
       },
     },
     {
@@ -544,7 +551,7 @@ function statusShots(): Shot[] {
       path: '/report',
       ready: async (p, ar) => {
         await title(p, ar, (m) => m.nav.spaces.report);
-        await at(p, 'report-sentence');
+        await at(p, 'tile');
       },
     },
     // A decision's question for the sponsor (section 11.2): the sheet that prepares or asks it, on an open decision of its own.
@@ -852,8 +859,8 @@ const SHOTS: Shot[] = [
       await expect(p.getByRole('list', { name: ar ? 'ما على جانبكم' : 'What your side owes' })).toBeVisible();
     },
   },
-  // A space's home (the redesign): Plan opens with the milestone track, Run with the work bar.
-  { name: 'space-plan', signedIn: true, path: '/plan', ready: (p, ar) => h1(p, 'Plan', 'الخطة', ar) },
+  // Plan's opening page is titled by where go-live lands; Run's by what is past its date.
+  { name: 'space-plan', signedIn: true, path: '/plan', ready: planHomeReady },
   { name: 'space-run', signedIn: true, path: '/run', ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /تجاوزت مواعيدها$/ : /past their dates$/ })).toBeVisible() },
   { name: 'team', signedIn: true, path: '/plan/team', ready: (p, ar) => h1(p, 'Team and roles', 'الفريق والأدوار', ar) },
   { name: 'documents', signedIn: true, path: '/plan/documents', ready: (p, ar) => h1(p, 'Documents', 'المستندات', ar) },
@@ -1233,7 +1240,10 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
+/** Each part keeps the list's order, since a shot may show what the ones before it left. */
+const inPart = (at: number) => Math.floor((at * PARTS) / SHOTS.length) === PART - 1;
+
+for (const shot of SHOTS.filter((s, at) => inPart(at) && (!ONLY || ONLY.has(s.name)))) {
   for (const [size, viewport] of Object.entries(SIZES)) {
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {

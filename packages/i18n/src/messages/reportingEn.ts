@@ -13,7 +13,6 @@ export const reportingEn = {
   status: {
     /** `finished`: the key date's milestone is done and nothing counts against the project; never "On track". */
     words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
-    since: 'Since {date}',
     updated: 'Last changed {date}, {time}',
     why: 'Why',
     notCountingYet: 'Not counting yet',
@@ -181,15 +180,6 @@ export const reportingEn = {
   /** The seven health rings, for the managers only (section 5). */
   rings: {
     domains: { governance: 'Governance', scope: 'Scope', schedule: 'Schedule', finance: 'Finance', stakeholders: 'Stakeholders', resources: 'Resources', risk: 'Risk' },
-    /** Only when every check has data. */
-    allFine: 'All fine',
-    nothingNeedsAttention: 'Nothing needs attention',
-    needAttention: plural({ one: '1 needs attention', other: '{count} need attention' }),
-    withoutData: plural({ one: '1 without data', other: '{count} without data' }),
-    tooLittleData: 'Too little data',
-    /** Report's "Show more" line for Health (section 4.3). */
-    showMore: plural({ one: '1 of 7 rings needs attention.', other: '{count} of 7 rings need attention.' }),
-    noneNeedAttention: 'No ring needs attention.',
   },
   /** The project's confidence trend on Run → Commitments, for the managers only (section 5.5). */
   trend: {

@@ -66,7 +66,6 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
     <>
       <ScopeFrame
         views={views}
-        ends="quiet"
         says={changesHeadline({ locale, today }, { total: log.length, waiting })}
         top={
           <>
@@ -231,7 +230,7 @@ function WeighBy({ request: { assessBy, receivedOn }, edge, today, onDay }: { re
     return (
       <Acts>
         <Words as="note" tone="mute">
-          {w.noRule}
+          {edge.within ? w.noDay : w.noRule}
         </Words>
         {onDay ? (
           <Act small onPress={onDay}>

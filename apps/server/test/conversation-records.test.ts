@@ -415,6 +415,30 @@ describe('“Turn into…”, with Deputy off', () => {
     expect((await records('yousef').recorded.query({ projectId: P })).counts).toMatchObject({ requests: 0, lessons: 1 });
   });
 
+  it('makes no client request of what Rami Aoun of the hosting company asked: from the message, from a card on it, recorded or proposed', async () => {
+    const words = 'Could we have two more weeks for the second data centre?';
+    const said = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words, personId: PEOPLE.rami, where: 'phone', on: WEDNESDAY, records: [] })).id;
+    const before = await made();
+    const s = await sheet('layla', said, 'task');
+    expect([s.speaker, s.kinds]).toEqual([{ id: PEOPLE.rami, name: 'Rami Aoun', side: 'vendor' }, ['commitment', 'task', 'decision', 'risk', 'issue', 'lesson']]);
+    const request = { kind: 'request', fields: { request: words, receivedOn: WEDNESDAY, fromPersonId: PEOPLE.rami } } as const;
+    const no = ['BAD_REQUEST', 'notFromClient'];
+    expect(await refused(sheet('layla', said, 'request'))).toEqual(no);
+    expect(await refused(records('layla').record.mutate({ projectId: P, messageId: said, proposalId: null, ...press(s), draft: request, language: 'en' }))).toEqual(no);
+    expect(await refused(records('yousef').propose.mutate({ projectId: P, messageId: said, ...press(s), draft: request }))).toEqual(no);
+    expect(await made()).toEqual(before);
+
+    // A card on his words is what it was put forward as, or any other kind that is offered.
+    const { id } = await records('yousef').propose.mutate({ projectId: P, messageId: said, ...press(s), draft: filled(s) });
+    const card = await sheet('layla', said, 'task', id);
+    expect([card.proposal?.kind, card.kinds]).toEqual(['task', s.kinds]);
+    expect(await refused(sheet('layla', said, 'request', id))).toEqual(no);
+    expect(await refused(records('layla').record.mutate({ projectId: P, messageId: null, proposalId: id, ...press(card), draft: request, language: 'en' }))).toEqual(no);
+    expect(await count('change_request', 'from_person_id = $1', [PEOPLE.rami])).toBe(0);
+    await records('layla').dismiss.mutate({ projectId: P, proposalId: id });
+    await api('layla').conversation.remove.mutate({ messageId: said });
+  });
+
   it('asks nothing of Deputy, whoever opens the page', async () => {
     for (const who of READERS) expect(await records(who).prepare.mutate({ projectId: P, language: 'en' })).toEqual({ asked: false });
     expect(await count('job', "kind = 'propose_from_conversation'")).toBe(0);
@@ -946,6 +970,23 @@ describe('what a model could answer, and what becomes of the messages after', ()
     const m = said(documents, start);
     return { commitments: [{ quotes: [{ message: m.message, words: m.words }], owner: m.person, title: 'Send the test plan', dateWords: 'by Thursday', why: 'It says what will be sent.', repeats: 'none', ...over }] };
   };
+
+  it('a card of Deputy’s on a vendor’s words can be recorded as any kind but a client request', async () => {
+    const words = 'I will send the list of servers by Thursday.';
+    const his = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words, personId: PEOPLE.rami, where: 'phone', on: WEDNESDAY, records: [] })).id;
+    try {
+      answer = promised(words, { title: 'Send the list of servers' });
+      await read();
+      const [card] = await cards('layla');
+      expect(card).toMatchObject({ origin: 'deputy', draft: { kind: 'commitment' }, owner: { name: 'Rami Aoun' } });
+      expect((await sheet('layla', his, 'commitment', card!.id)).kinds).toEqual(['commitment', 'task', 'decision', 'risk', 'issue', 'lesson']);
+      const request = { kind: 'request', fields: { request: words, receivedOn: WEDNESDAY, fromPersonId: PEOPLE.rami } } as const;
+      expect(await refused(records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: request, language: 'en' }))).toEqual(['BAD_REQUEST', 'notFromClient']);
+    } finally {
+      await remove('layla', his);
+    }
+    expect(await cards('layla')).toEqual([]);
+  });
 
   describe('a reason taken from a message of its own', () => {
     const REASON = 'Because Dr Farouk failed the audit last week.';

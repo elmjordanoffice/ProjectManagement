@@ -1,6 +1,7 @@
 import { interpolate, personName, reportsPageWords } from '@almodeer/i18n';
 import { useReadsCustomReports, useSaved } from '../../customReports/data';
 import { Row, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
+import { lostOf } from '../../ui/untilHere';
 import { CUSTOM_PAGE } from './hrefs';
 
 /** The kept ones that stand on the page itself. */
@@ -11,8 +12,10 @@ export function OwnReports({ manages }: { manages: boolean }) {
   const { locale } = useLook();
   const { own: w } = reportsPageWords(locale);
   const reads = useReadsCustomReports();
-  const saved = useSaved().data?.reports ?? [];
-  if (!reads || (!manages && !saved.length)) return null;
+  const kept = useSaved();
+  const saved = kept.data?.reports ?? [];
+  const lost = lostOf(kept);
+  if (!reads || (!manages && !saved.length && !lost)) return null;
   return (
     <Tile size="full" name={w.name} open={saved.length > FEW ? { href: CUSTOM_PAGE, words: w.all } : undefined}>
       <Words tone="mute" style={{ marginTop: 2 }}>
@@ -24,7 +27,9 @@ export function OwnReports({ manages }: { manages: boolean }) {
             <Row key={r.id} name={r.name} note={interpolate(w.by, { name: personName(locale, r.owner) })} open={{ href: `${CUSTOM_PAGE}/${r.id}` }} caret />
           ))}
         </Rows>
-      ) : null}
+      ) : (
+        lost
+      )}
       {manages ? (
         <TileActs>
           <Second href={CUSTOM_PAGE}>{w.go}</Second>

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { formatDate, isolateName, recordSprintFacts, recordSprintLine } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { Panel, Row, Rows } from '../kit/parts';
+import { Loading, NotLoaded, Panel, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Section } from '../sprints/ItemPanel';
 import { Lines } from '../sprints/Panels';
@@ -85,13 +85,13 @@ function RecordPanel({ sprint, onClose }: { sprint: KeptSprint; onClose: () => v
   );
 }
 
-/** The sprints that are kept, under their own heading; nothing while the project keeps none. */
-export function KeptSprints({ shown }: { shown: boolean }) {
+/** The sprints a project keeps, under their own heading, which stands while they load and when they didn't. */
+export function KeptSprints() {
   const { locale, m } = useLook();
   const w = m.flow.records;
-  const kept = useKeptSprints(shown);
+  const kept = useKeptSprints();
   const [open, setOpen] = useState<KeptSprint | null>(null);
-  if (!shown || !kept.data?.sprints.length) return null;
+  if (kept.data && !kept.data.sprints.length) return null;
   return (
     <View style={{ gap: 6 }} testID="kept-sprints">
       <Words weight="600" heading={2} balance={false}>
@@ -100,11 +100,17 @@ export function KeptSprints({ shown }: { shown: boolean }) {
       <Words as="note" tone="mute">
         {w.intro}
       </Words>
-      <Rows label={w.heading}>
-        {kept.data.sprints.map((sprint) => (
-          <Row key={sprint.id} plain name={<>{recordSprintLine(locale, sprint)}</>} note={recordSprintFacts(locale, sprint).join(' · ') || undefined} caret open={{ onPress: () => setOpen(sprint) }} />
-        ))}
-      </Rows>
+      {kept.data ? (
+        <Rows label={w.heading}>
+          {kept.data.sprints.map((sprint) => (
+            <Row key={sprint.id} plain name={<>{recordSprintLine(locale, sprint)}</>} note={recordSprintFacts(locale, sprint).join(' · ') || undefined} caret open={{ onPress: () => setOpen(sprint) }} />
+          ))}
+        </Rows>
+      ) : kept.error ? (
+        <NotLoaded error={kept.error} onRetry={() => void kept.refetch()} />
+      ) : (
+        <Loading blocks={[{ kind: 'rows', count: 3 }]} />
+      )}
       {open ? <RecordPanel sprint={open} onClose={() => setOpen(null)} /> : null}
     </View>
   );

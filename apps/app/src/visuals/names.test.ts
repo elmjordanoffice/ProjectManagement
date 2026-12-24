@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { colors } from '@almodeer/tokens';
-import { roleColour } from './colour';
 import {
   chainItemName,
   clock,
   isOver,
-  milestoneExpected,
-  milestoneName,
-  milestoneRow,
-  milestoneSummary,
-  milestoneTrackEmpty,
   overloadText,
   peopleTitle,
   personWords,
@@ -33,56 +26,6 @@ describe('the Today ring’s words', () => {
   it('states how many are handled, in both languages', () => {
     expect(todayRingWords(EN, 3, 7)).toEqual({ value: '3 of 7', name: '3 of 7 handled today' });
     expect(todayRingWords(AR, 3, 7)).toEqual({ value: '3 من 7', name: 'أُنجز اليوم 3 من 7' });
-  });
-});
-
-describe('milestone names', () => {
-  it('say whether a milestone is done, next, upcoming or late', () => {
-    expect(milestoneName(EN, { name: 'Go-live', date: '22 Aug 2027', state: 'upcoming', late: false })).toBe('Go-live: planned for 22 Aug 2027');
-    expect(milestoneName(EN, { name: 'Design', date: '1 Mar 2027', state: 'now', late: true })).toBe('Design: late, planned for 1 Mar 2027');
-    expect(milestoneName(EN, { name: 'Kickoff', date: '10 Jan 2027', state: 'done', late: true })).toBe('Kickoff: done, 10 Jan 2027');
-    expect(plain(milestoneName(AR, { name: 'Go-live', date: '22 أغسطس 2027', state: 'now', late: false }))).toBe('«Go-live»: التالي، مخطط له في 22 أغسطس 2027');
-  });
-
-  it('say what an expected date rests on, on a track’s row and read out', () => {
-    const goLive = { done: false, date: '2027-09-26', due: '2027-08-31', restToPlan: '2027-09-26', atPace: '2027-12-08' };
-    const flat = (s: string) => plain(s).replaceAll('\u00A0', ' ');
-    expect(flat(milestoneRow(EN, goLive))).toBe('Expected 26 Sep if the rest goes to plan, or 8 Dec at the pace so far · due 31 Aug');
-    expect(flat(milestoneRow(AR, goLive))).toBe('متوقَّع 26 سبتمبر إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر بالوتيرة الحالية · الاستحقاق 31 أغسطس');
-    // Both dates of the contract while neither is settled.
-    expect(flat(milestoneRow(EN, { ...goLive, due: '2027-06-15', other: { date: '2027-06-22' }, restToPlan: '2027-07-11', atPace: null }))).toBe(
-      'Expected 11 Jul if the rest goes to plan · due 15 Jun or 22 Jun; the contract gives two dates',
-    );
-    expect(flat(milestoneRow(EN, { ...goLive, restToPlan: null, atPace: null }))).toBe('Due 31 Aug');
-    expect(flat(milestoneRow(EN, { done: true, date: '2027-02-04' }))).toBe('Done 4 Feb');
-    expect(milestoneRow(EN, { done: true, date: null })).toBe('Done');
-    expect(milestoneName(EN, { name: 'Go-live', date: milestoneExpected(EN, goLive, 'medium')!, state: 'upcoming', late: false }, 'expected')).toBe(
-      'Go-live: expected on 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far',
-    );
-    expect(milestoneSummary(EN, 1, 8, { name: 'Design', date: milestoneExpected(EN, { ...goLive, atPace: null }, 'medium')! }, 'expected')).toBe('1 of 8 milestones done. Next: Design, expected on 26 Sep 2027 if the rest goes to plan.');
-  });
-
-  it('say when a milestone waiting for its party was delivered, never when it is expected or that it is late', () => {
-    const flat = (s: string) => plain(s).replaceAll('\u00A0', ' ');
-    const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
-    expect(flat(milestoneRow(EN, { done: false, date: '2027-03-10', due: '2027-03-07', delivered }))).toBe('Delivered on 10 Mar, 3 days after its date, waiting for the client');
-    expect(flat(milestoneName(EN, { name: 'Design', date: '10 Mar 2027', state: 'now', late: false, delivered }, 'expected'))).toBe('Design · Delivered on 10 Mar 2027, 3 days after its date, waiting for the client');
-  });
-
-  it('isolates an English name in an Arabic sentence', () => {
-    expect(milestoneName(AR, { name: 'Go-live', date: 'x', state: 'upcoming', late: false })).toContain(`«${FSI}Go-live${PDI}»`);
-  });
-
-  it('counts the milestones done, with the next one when there is one', () => {
-    expect(milestoneSummary(EN, 1, 4, { name: 'Design', date: '1 Mar 2027' })).toBe('1 of 4 milestones done. Next: Design, planned for 1 Mar 2027.');
-    expect(milestoneSummary(EN, 1, 1)).toBe('1 of 1 milestone done.');
-    expect(milestoneSummary(AR, 2, 11)).toBe('المعالم المنجزة: 2 من 11.');
-  });
-
-  it('asks only those who can add a milestone to add one', () => {
-    expect(milestoneTrackEmpty(EN, true)).toBe('Add a milestone to see the timeline.');
-    expect(milestoneTrackEmpty(EN, false)).toBe('No milestones yet.');
-    expect(milestoneTrackEmpty(AR, false)).toBe('لا معالم بعد.');
   });
 });
 
@@ -184,14 +127,5 @@ describe('the action stack', () => {
     expect(stackWindow([1, 2, 3, 4, 5], 3, true)).toEqual({ shown: [1, 2, 3, 4, 5], hidden: 0 });
     expect(stackWindow([1], 3, false)).toEqual({ shown: [1], hidden: 0 });
     expect(stackWindow([], 3, false)).toEqual({ shown: [], hidden: 0 });
-  });
-});
-
-describe('mark colours', () => {
-  it('maps each role to the theme’s colour, and keeps orange out of data', () => {
-    const light = colors('light');
-    expect(roleColour(light, 'ink')).toBe(light.ink);
-    expect(roleColour(colors('dark'), 'fill')).toBe(colors('dark').fill);
-    for (const role of ['ink', 'inkMuted', 'fill', 'line', 'link', 'red', 'amber'] as const) expect(roleColour(light, role)).not.toBe(light.deputy);
   });
 });

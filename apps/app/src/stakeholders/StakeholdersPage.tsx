@@ -9,7 +9,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { StakeholderPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
 import { Countdown, Face } from '../drawings';
-import { Act, Acts, BackTo, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
 import { own } from '../knowledge/words';
 import { usePlan } from '../plan/data';
 import { useRegisterReach, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
@@ -40,13 +40,13 @@ export function Stakeholders() {
   );
 }
 
-function Framed({ large, locked, ends, children }: { large: ReactNode; locked?: ReactNode; ends?: 'quiet'; children?: ReactNode }) {
+function Framed({ large, locked, children }: { large: ReactNode; locked?: ReactNode; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   const name = m.registerPages.pages.stakeholders;
   useInFrame({ name, back });
   return (
-    <Brief name={name} back={<BackTo {...back} />} end={locked} top={large} {...(ends ? { ends } : null)}>
+    <Brief name={name} end={locked} top={large}>
       {children}
     </Brief>
   );
@@ -88,7 +88,7 @@ function Loaded({ read }: { read: StakesRead }) {
   const messageNow = (of: Item) => live(of, [...messages, ...drafts.messages]);
   return (
     <>
-      <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null} {...(nothing || !dealt ? null : { ends: 'quiet' })}>
+      <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null}>
         {nothing ? (
           <Band>
             <Nothing words={w.empty} {...(edits ? { start: { words: w.add, onPress: () => setBeside({ what: 'add' }) } } : null)} />

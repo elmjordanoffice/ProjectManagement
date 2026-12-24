@@ -1,4 +1,5 @@
 /** What each plan waits for (UX-50), and whose turn it is on Charter and plans. */
+import type { ContractStage } from '../contract/reading';
 import type { PlanItem } from './data';
 import { isRunning } from './status';
 
@@ -8,6 +9,7 @@ export type PlanAction =
   | { key: 'ask' }
   | { key: 'askAgain' }
   | { key: 'approve' }
+  | { key: 'empty' }
   | { key: 'draft' }
   | { key: 'approveOther' }
   | { key: 'reviewing' }
@@ -16,7 +18,11 @@ export type PlanAction =
   | { key: 'none' };
 
 /** What its reader can do now, the most urgent first. */
-const TURNS: readonly PlanAction['key'][] = ['failed', 'answer', 'ask', 'askAgain', 'approve'];
+const TURNS: readonly PlanAction['key'][] = ['failed', 'answer', 'ask', 'askAgain', 'approve', 'empty'];
+
+/** Written from its register while nothing was confirmed there: there is nothing in it to check or to approve. */
+export const nothingIn = (p: { fromRegister: boolean; current: { status: string; summary: { filled: number } } | null; approved: unknown }): boolean =>
+  p.fromRegister && p.current?.status === 'draft' && !p.approved && !p.current.summary.filled;
 
 /**
  * What a plan needs next. A draft with open points needs answers first; a draft never reviewed, or
@@ -28,6 +34,7 @@ export function planAction(p: PlanItem, roles: { canManage: boolean; canApprove:
   if (isRunning(p.draftRun?.status)) return { key: 'drafting' };
   if (!p.current) return { key: 'draft' };
   if (p.current.status !== 'draft') return { key: p.approved ? 'approved' : 'none' };
+  if (nothingIn(p)) return { key: 'empty' };
   if (p.draftRun?.status === 'failed') return { key: 'failed', code: p.draftRun.errorCode };
   const review = p.review;
   if (isRunning(review?.status)) return { key: 'reviewing' };
@@ -46,12 +53,20 @@ export function nextOf<T extends { action: PlanAction }>(plans: readonly T[]): T
   return plans.find((p) => p.action.key === turn) ?? null;
 }
 
-/** What a project with no confirmed fact waits for before a plan can be written: the contract, a look at what was read, or, without Deputy, a date confirmed by hand. */
-export type FirstFact = 'contract' | 'check' | 'dates' | 'nothing';
+/**
+ * What a project with no confirmed fact waits for before a plan can be written, since the server writes none until then: the
+ * contract, its reading, a look at what was read, or, without Deputy, a date confirmed by hand.
+ */
+export type FirstFact = 'contract' | 'read' | 'reading' | 'failed' | 'empty' | 'check' | 'dates' | 'nothing';
 
-/** `dates` counts the contract's own that nobody has gone through; null while they aren't known. */
-export function firstFact(of: { contract: boolean; deputy: boolean; toCheck: number; dates: number | null }): FirstFact {
-  if (!of.contract) return 'contract';
-  if (of.deputy || of.toCheck > 0) return 'check';
-  return of.dates === 0 ? 'nothing' : 'dates';
+/** `toCheck` and `leftOut` count what was read; `dates` the contract's own that nobody has gone through, null while they aren't known. */
+export function firstFact(of: { stage: ContractStage; deputy: boolean; toCheck: number; leftOut: number; dates: number | null }): FirstFact {
+  if (of.stage === 'none') return 'contract';
+  if (of.toCheck > 0) return 'check';
+  if (!of.deputy) return of.dates === 0 ? 'nothing' : 'dates';
+  if (of.stage === 'reading') return 'reading';
+  if (of.stage === 'unread') return 'read';
+  // What was left out can still be taken back, so there is something to look at.
+  if (of.leftOut > 0) return 'check';
+  return of.stage === 'failed' ? 'failed' : 'empty';
 }

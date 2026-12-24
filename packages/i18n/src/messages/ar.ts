@@ -39,6 +39,7 @@ import { conversationRecordsAr } from './conversationRecordsAr';
 import { contractPageAr } from './contractPageAr';
 import { questionAr } from './questionAr';
 import { healthPageAr } from './healthPageAr';
+import { reportHomeAr } from './reportHomeAr';
 import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
 import { newProjectPageAr } from './newProjectPageAr';
@@ -85,24 +86,6 @@ export const ar: Messages = {
     search: 'بحث',
     skipToContent: 'الانتقال إلى المحتوى',
     mainNavigation: 'التنقل الرئيسي',
-    badges: {
-      atRisk: {
-        zero: 'لا شيء من التزاماتك فات موعده أو في خطر',
-        one: 'التزام واحد من التزاماتك فات موعده أو في خطر',
-        two: 'التزامان من التزاماتك فات موعدهما أو في خطر',
-        few: '{count} من التزاماتك فات موعدها أو في خطر',
-        many: '{count} من التزاماتك فات موعدها أو في خطر',
-        other: '{count} من التزاماتك فات موعدها أو في خطر',
-      },
-      invitations: {
-        zero: 'لا دعوات بانتظار القبول',
-        one: 'دعوة واحدة بانتظار القبول',
-        two: 'دعوتان بانتظار القبول',
-        few: '{count} دعوات بانتظار القبول',
-        many: '{count} دعوة بانتظار القبول',
-        other: '{count} دعوة بانتظار القبول',
-      },
-    },
   },
   orgRoles: {
     owner: 'المالك',
@@ -168,9 +151,6 @@ export const ar: Messages = {
     },
   },
   todayScreen: {
-    trackNext: 'المَعلَم التالي «{name}»: {expected}.',
-    trackEmpty: 'أضف مَعلَمًا لترى المخطط الزمني.',
-    trackNone: 'لا معالم بعد.',
     peopleWaiting: {
       zero: 'لا أحد ينتظرك',
       one: 'ينتظرك شخص واحد',
@@ -263,7 +243,6 @@ export const ar: Messages = {
     },
     planOwedDone: 'أُنجزت كل الالتزامات تجاه {client}.',
     planNothingOwed: 'لا التزام تجاه {client} حتى الآن.',
-    planKeyDue: 'موعد {key} في العقد {due}.',
     planTeam: {
       zero: 'موعد العقد للمشروع {finish}، ولا يضم فريقه أحدًا بعد.',
       one: 'موعد العقد للمشروع {finish}، ويضم فريقه شخصًا واحدًا من {parties}.',
@@ -1005,8 +984,6 @@ export const ar: Messages = {
     pastDate: 'فات موعد: يُعالَج في البند نفسه.',
     dismiss: 'استبعاد',
     dismissAll: 'استبعاد الكل',
-    dismissTitle: 'استبعاد هذا الفحص',
-    dismissAllTitle: 'استبعاد هذه الفحوص',
     dismissBody: 'بيّن لماذا لا يحتاج إلى معالجة. يُحفظ السبب، ويظهر من جديد إذا تغيّرت الوقائع وعاد الفحص.',
     dismissAllBody: 'سبب واحد لكل فحص يبقى محددًا. يُحفظ كل استبعاد وحده، فما تتغيّر وقائعه يعود وحده.',
     reason: 'لماذا لا يحتاج إلى معالجة',
@@ -1020,6 +997,8 @@ export const ar: Messages = {
     fixFor: 'معالجة: {line}',
     dismissFor: 'استبعاد: {line}',
     dismissAllFor: 'استبعاد الكل: {line}',
+    /** Under the action while none of the checks is ticked. */
+    chooseOne: 'اختيار بند واحد على الأقل مطلوب.',
     showItems: {
       deliverables: { zero: 'لا مُخرَجات.', one: 'عرض المُخرَج', two: 'عرض المُخرَجين', few: 'عرض {count} مُخرَجات', many: 'عرض {count} مُخرَجًا', other: 'عرض {count} مُخرَج' },
       risks: { zero: 'لا مخاطر.', one: 'عرض الخطر', two: 'عرض الخطرين', few: 'عرض {count} مخاطر', many: 'عرض {count} خطرًا', other: 'عرض {count} خطر' },
@@ -1698,7 +1677,6 @@ export const ar: Messages = {
       why: 'سبب النائب',
       correct: 'تصحيح',
       setAside: 'استبعاد',
-      setAsideTitle: 'استبعاد هذا البند',
       setAsideBody: 'يخرج البند من كل طرق العرض والجمل والأرقام والتصديرات، ويبقى في سجل التدقيق مع سببك. أما الخطر الذي لم يعد مهمًا فيُغلَق بدلًا من ذلك، ليبقى تاريخه في السجل.',
       reason: 'السبب',
       draft: 'مسودة',
@@ -2566,28 +2544,6 @@ export const ar: Messages = {
       more: { zero: 'لا مزيد', one: 'عرض بطاقة أخرى', two: 'عرض بطاقتين أخريين', few: 'عرض {count} بطاقات أخرى', many: 'عرض {count} بطاقة أخرى', other: 'عرض {count} بطاقة أخرى' },
       fewer: 'عرض عدد أقل',
     },
-    milestones: {
-      contract: 'موعد العقد · {date}',
-      contractClause: 'موعد العقد · {date} · {clause}',
-      done: '«{name}»: أُنجز، {date}',
-      now: '«{name}»: التالي، مخطط له في {date}',
-      upcoming: '«{name}»: مخطط له في {date}',
-      lateMark: '«{name}»: فات موعده، مخطط له في {date}',
-      planned: 'المخطط {date}',
-      plannedDue: 'المخطط {planned} · الاستحقاق {due}',
-      doneDue: 'أُنجز {done} · الاستحقاق {due}',
-      doneOn: 'أُنجز {date}',
-      expected: 'متوقَّع {expected}',
-      expectedDue: 'متوقَّع {expected} · {due}',
-      expectedAfter: 'متوقَّع بعد الاستحقاق',
-      nowExpected: '«{name}»: التالي، ويُتوقَّع إنجازه في {date}',
-      upcomingExpected: '«{name}»: يُتوقَّع إنجازه في {date}',
-      lateExpected: '«{name}»: فات موعده، ويُتوقَّع إنجازه في {date}',
-      summary: { zero: 'المعالم المنجزة: {done} من {count}.', one: 'المعالم المنجزة: {done} من 1.', two: 'المعالم المنجزة: {done} من {count}.', few: 'المعالم المنجزة: {done} من {count}.', many: 'المعالم المنجزة: {done} من {count}.', other: 'المعالم المنجزة: {done} من {count}.' },
-      next: 'التالي: «{name}»، مخطط له في {date}.',
-      nextExpected: 'التالي: «{name}»، ويُتوقَّع إنجازه في {date}.',
-      empty: 'لا معالم في الجدول الزمني بعد.',
-    },
     people: {
       name: '{name}: {load}',
       noLoad: 'لا عمل هذا الأسبوع',
@@ -2640,6 +2596,7 @@ export const ar: Messages = {
   exportPanel: exportPanelAr,
   budgetPage: budgetPageAr,
   healthPage: healthPageAr,
+  reportHome: reportHomeAr,
   organisationPage: organisationPageAr,
   portfolioPage: portfolioPageAr,
   newProjectPage: newProjectPageAr,

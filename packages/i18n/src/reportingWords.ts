@@ -75,11 +75,6 @@ export function projectStatusWord(locale: Locale, status: ProjectStatusWord): st
   return words(locale).status.words[status];
 }
 
-/** "Since 8 March 2027". */
-export function sinceLine(locale: Locale, date: string): string {
-  return interpolate(words(locale).status.since, { date: longDate(locale, date) });
-}
-
 /**
  * "Last changed 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
  * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
@@ -247,7 +242,7 @@ export function ruleWording(locale: Locale, input: { key: { name: string; due: s
 // ---------------------------------------------------------------------------------------------
 
 /** What would have to happen for each reason of a change for the worse not to happen, in the warning's words. */
-function conditions(locale: Locale, reason: ReasonForWords, context: ReasonContext): string[] {
+function conditions(locale: Locale, reason: ReasonForWords, context: ReasonContext, day: (date: string) => string): string[] {
   const c = words(locale).warning.conditions;
   const condition = (i: MissedDateForWords, text: string) => {
     const said = interpolate(text, { key: own(locale, i.name), task: own(locale, i.name) });
@@ -263,7 +258,7 @@ function conditions(locale: Locale, reason: ReasonForWords, context: ReasonConte
     case 'payment_overdue':
       return reason.items.map((i) => interpolate(c.payment_overdue, { payment: own(locale, i.label) }));
     case 'likely_after_contract':
-      return [interpolate(c.likely_after_contract, { contract: longDate(locale, reason.contract) })];
+      return [interpolate(c.likely_after_contract, { contract: day(reason.contract) })];
     case 'cost_forecast_over':
       return [c.cost_forecast_over];
     case 'owed_work_at_risk': {
@@ -276,8 +271,10 @@ function conditions(locale: Locale, reason: ReasonForWords, context: ReasonConte
   }
 }
 
-function joined(locale: Locale, parts: readonly string[]): string {
+/** Everything that would have to happen, in one phrase: "Clinic list loaded is done and Payment request 1 is marked paid". `day` writes a date as the sentence around it does. */
+export function conditionsSaid(locale: Locale, reasons: readonly ReasonForWords[], context: ReasonContext, day: (date: string) => string = (date) => longDate(locale, date)): string {
   const w = words(locale).warning;
+  const parts = reasons.flatMap((reason) => conditions(locale, reason, context, day));
   if (parts.length <= 1) return parts.join('');
   return `${parts.slice(0, -1).join(w.join)}${w.joinLast}${parts.at(-1)}`;
 }
@@ -288,7 +285,7 @@ function joined(locale: Locale, parts: readonly string[]): string {
  */
 export function warningLine(locale: Locale, change: { on: string; status: ProjectStatusWord; reasons: readonly ReasonForWords[] }, sponsor: string | null, context: ReasonContext): string {
   const w = words(locale).warning;
-  const params = { date: weekdayDate(locale, change.on), status: projectStatusWord(locale, change.status), sponsor: sponsor ? own(locale, sponsor) : '', conditions: joined(locale, change.reasons.flatMap((r) => conditions(locale, r, context))) };
+  const params = { date: weekdayDate(locale, change.on), status: projectStatusWord(locale, change.status), sponsor: sponsor ? own(locale, sponsor) : '', conditions: conditionsSaid(locale, change.reasons, context) };
   return interpolate(sponsor ? w.worse : w.worseNoSponsor, params);
 }
 
@@ -500,33 +497,6 @@ export type RingDomainWord = 'governance' | 'scope' | 'schedule' | 'finance' | '
 
 export function ringTitle(locale: Locale, domain: RingDomainWord): string {
   return words(locale).rings.domains[domain];
-}
-
-/** The words under a ring: "All fine" when every check has data and none needs attention, "Nothing needs attention · 2 without data", "4 need attention · 2 without data", or "Too little data". */
-export function ringState(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string {
-  return ringStateParts(locale, ring).join(' · ');
-}
-
-function ringStateParts(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
-  const w = words(locale).rings;
-  if (ring.tooLittleData) return [w.tooLittleData];
-  const first = ring.attention > 0 ? pluralise(locale, w.needAttention, ring.attention) : ring.noData === 0 ? w.allFine : w.nothingNeedsAttention;
-  return ring.noData === 0 ? [first] : [first, pluralise(locale, w.withoutData, ring.noData)];
-}
-
-/**
- * The same words as lines for under the ring: what needs attention, then what has no data on a line
- * of its own, each count kept on one line with the word after it, so "2 without data" never breaks
- * between the two: ["4 need attention", "2 without data"].
- */
-export function ringStateLines(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
-  return ringStateParts(locale, ring).map((part) => part.replace(/(\d)\s+/g, '$1\u00a0'));
-}
-
-/** Report's "Show more" line for Health: "2 of 7 rings need attention." */
-export function ringsShowMore(locale: Locale, needingAttention: number): string {
-  const w = words(locale).rings;
-  return needingAttention === 0 ? w.noneNeedAttention : pluralise(locale, w.showMore, needingAttention);
 }
 
 // ---------------------------------------------------------------------------------------------

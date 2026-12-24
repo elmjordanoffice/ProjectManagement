@@ -68,6 +68,9 @@ async function fixtureProjects(browser: Browser) {
 
 const DAY = sponsorDayWords('en', '2027-03-10');
 
+/** The seven areas on Report's home, which only the managers have. */
+const areasTile = (page: Page): Locator => tile(page, 'Project health');
+
 /** What is behind the status and the figures, from the sponsor's own page or the managers' preview of it. */
 async function howWeKnow(page: Page, words: { how: string } = DAY.status): Promise<Locator> {
   await page.getByRole('main').getByRole('button', { name: words.how, exact: true }).click();
@@ -105,15 +108,15 @@ test.describe('accessibility of the new screens', () => {
   const dates = (page: Page, words: typeof DAY) => tile(page, words.dates.title).getByRole('listitem').first();
   /** Each new screen, and what shows once its figures have arrived. */
   const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string | RegExp; ready?: string | ((page: Page, words: typeof DAY) => Locator); phone?: boolean; trend?: boolean }[] = [
-    { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'rings-title' },
+    { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile-lead' },
     // Its head counts the areas that need attention, and an area's own page is headed by its name.
     { who: 'layla', path: '/report/health', title: () => /areas|مجالات|مجالان|مجال / },
     { who: 'layla', path: '/report/health?ring=schedule', title: () => /^(Schedule|الجدول الزمني)$/, ready: 'health-finish' },
     { who: 'layla', path: '/report/sponsor', title: (m) => m.sponsor.report.pages.sponsorView, ready: dates },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates, phone: true },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates },
-    { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
-    { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
+    { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile-lead' },
+    { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile' },
     { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend', trend: true },
     { who: 'layla', path: '/plan/budget?view=forecast', title: () => /^(Final cost|التكلفة النهائية)$/, ready: 'budget-forecast' },
   ];
@@ -284,13 +287,13 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   expect((await tasksOf(layla)).get('Write the solution design document')!.version).toBe(sdd.version);
   expect((await trpc<typeof budget>(layla.request, 'budget.page', { projectId: DEMO.project }, 'query')).lines[0]!.version).toBe(line.version);
 
-  // Omar's Report holds Stages alone and opens there, with no Reports and no Health, and none of Omar's screens draws a ring.
-  await expect(omar.getByTestId('rings-title')).toHaveCount(0);
+  // Omar's Report holds Stages alone and opens there, with no Reports and no Health, and none of Omar's screens lists the areas.
+  await expect(areasTile(omar)).toHaveCount(0);
   await omar.goto('/report');
   await expect(omar).toHaveURL(/\/report\/stages$/);
   await expectPage(omar, 'Stages');
   await expect(omar.getByRole('link', { name: /^(Project health|Reports|What the sponsor sees)$/ })).toHaveCount(0);
-  await expect(omar.getByTestId('rings-title')).toHaveCount(0);
+  await expect(areasTile(omar)).toHaveCount(0);
   await omar.goto('/report/health');
   await expect(omar).toHaveURL(/\/report\/stages$/);
   await omar.goto('/report/sponsor');
@@ -300,7 +303,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   // Layla's screens offer no control to change, hide or delay the status.
   for (const at of ['/report/sponsor', '/report', '/today']) {
     await layla.goto(at);
-    await expect(at === '/report' ? layla.getByTestId('report-sentence') : layla.getByRole('main').getByTestId(/^tile/).first()).toBeVisible();
+    await expect(layla.getByRole('main').getByTestId(/^tile/).first()).toBeVisible();
     const controls = (await layla.locator('[role="button"], button').allInnerTexts()).map((b) => b.trim());
     expect(controls.filter((b) => /status/i.test(b) && b !== 'How this status is set')).toEqual([]);
     expect(controls.filter((b) => /^(Hide|Delay|Hold|Publish|Override|Set the status)/i.test(b))).toEqual([]);
@@ -351,13 +354,18 @@ test('C10: a sponsor of several projects opens on all of them, worst first, Qama
   await omar.context().close();
 });
 
-test('C11: Report and Project health: the status Omar sees, the eyebrow to Stages, the areas with their reasons, the forecast and the budget; the empty project says what is missing; the trend for the managers only', async ({ browser }) => {
+test('C11: Report and Project health: the status Omar sees, the stage and the way to Stages, the areas with their reasons, the forecast and the budget; the empty project says what is missing; the trend for the managers only', async ({ browser }) => {
   test.setTimeout(180_000);
   const layla = await open(browser, 'layla', '/report', { project: DEMO.project });
-  await expect(layla.getByTestId('report-sentence')).toContainText('Omar Saleh sees At risk, since 8 March 2027.');
-  await expect(layla.getByTestId('report-eyebrow')).toHaveText(/^Report · Management stage 1 of 4 · Starting up$/i);
-  await expect(layla.getByTestId('rings-title')).toBeVisible();
-  await layla.getByTestId('report-eyebrow').click();
+  await expect(heading(layla, /^The sponsor sees\s+At risk$/)).toBeVisible();
+  await expect(layla.getByRole('main')).toContainText(/Omar Saleh has seen this since\s+8\s+March\./);
+  // All seven areas are on it, a line each.
+  await expect(areasTile(layla).getByRole('listitem')).toHaveCount(7);
+  // The stage is said, first of the four, and the page behind it is one press away.
+  const stages = tile(layla, 'Stages');
+  await expect(stages).toContainText('Management stage: Starting up');
+  await expect(stages.getByRole('group', { name: 'The project’s stages' }).getByRole('link').first()).toHaveText(/^Starting up/);
+  await stages.getByRole('link', { name: 'Open Stages' }).click();
   await expect(layla).toHaveURL(/\/report\/stages$/);
   await expect(layla.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
 
@@ -449,15 +457,15 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(layla.getByTestId('project-trend-title')).toHaveText('Owners say 1 commitment is at risk or will miss, as many as last week.');
   await expect(layla.getByTestId('project-trend-few')).toHaveCount(0);
 
-  // Yousef and Omar get no project trend, no Health, and no ring on Report's home.
+  // Yousef and Omar get no project trend, no Health, and none of the areas on Report's home.
   const yousef = await open(browser, 'yousef', '/run/commitments', { project: DEMO.project });
   await expect(heading(yousef, 'Commitments')).toBeVisible();
   await yousef.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
   await expect(yousef.getByRole('menuitem')).toHaveText(['Export to Excel']);
   refused(await trpcStatus(yousef.request, 'status.trend', { projectId: DEMO.project }, 'query'));
   await yousef.goto('/report');
-  await expect(yousef.getByTestId('report-sentence')).toHaveText('The project is At risk, since 8 March 2027.');
-  await expect(yousef.getByTestId('rings-title')).toHaveCount(0);
+  await expect(heading(yousef, /^At risk since\s+8\s+March$/)).toBeVisible();
+  await expect(areasTile(yousef)).toHaveCount(0);
   await expect(yousef.getByRole('link', { name: /^Project health$/ })).toHaveCount(0);
   const omar = await open(browser, 'omar', '/run/commitments', { project: DEMO.project });
   await expect(heading(omar, 'Commitments')).toBeVisible();
@@ -465,16 +473,14 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(omar.getByRole('menuitem')).toHaveText(['Export to Excel']);
   refused(await trpcStatus(omar.request, 'status.trend', { projectId: DEMO.project }, 'query'));
 
-  // Qamar's and Bayan's people read on Report's home what their party has been sent, never the live status, and no ring.
+  // Qamar's and Bayan's people read on Report's home what their party has been sent, never the live status, and none of the areas.
   const guests: Page[] = [];
-  for (const [who, party] of [
-    ['salma', 'Qamar Health Cluster'],
-    ['rami', 'Bayan Hosting'],
-  ] as const) {
+  for (const who of ['salma', 'rami'] as const) {
     const guest = await open(browser, who, '/report', { project: DEMO.project });
     guests.push(guest);
-    await expect(guest.getByTestId('report-sentence')).toHaveText(`No report has been sent to ${party} yet.`);
-    await expect(guest.getByTestId('rings-title')).toHaveCount(0);
+    await expect(heading(guest, 'No report for you yet')).toBeVisible();
+    await expect(guest.getByRole('main')).not.toContainText(/At risk|On track|Off track/);
+    await expect(areasTile(guest)).toHaveCount(0);
     await expect(guest.getByRole('link', { name: /^Project health$/ })).toHaveCount(0);
     refused(await trpcStatus(guest.request, 'status.health', { projectId: DEMO.project }, 'query'));
   }

@@ -5,6 +5,7 @@ import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
+import { afterPress } from '../afterPress';
 import { edge } from '../edge';
 import { useLook } from '../look';
 import { Words, type TextNode } from '../Words';
@@ -23,9 +24,12 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, help, error, end, unlabelled = false, focused = false, onLeave, grows = false }: FieldProps) {
+export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, end, unlabelled = false, focused = false, onLeave, grows = false, ...now }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
+  // Left by a press on something below it, it keeps what stands under it until the press has landed there.
+  const [stays, setStays] = useState<Pick<FieldProps, 'help' | 'error'> | null>(null);
+  const { help, error } = stays ?? now;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const under = useId();
   const unit = typeof end === 'string' ? `${under}-unit` : null;
@@ -46,7 +50,7 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
       {unlabelled ? null : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, marginBottom: 6 }}>
           {/* A press on the label goes to the field. A screen reader hears it as the field's own name. */}
-          <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()}>
+          <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()} style={{ maxWidth: '100%' }}>
             <Words as="note" weight="600">
               {label}
             </Words>
@@ -75,6 +79,8 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
           onFocus={() => setOn(true)}
           onBlur={() => {
             setOn(false);
+            setStays({ help, error });
+            afterPress(() => setStays(null));
             onLeave?.();
           }}
           placeholder={placeholder}

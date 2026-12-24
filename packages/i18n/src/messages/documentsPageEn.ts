@@ -123,6 +123,14 @@ export const documentsPageEn = {
     yes: 'Read it',
     no: 'Only keep it',
     contract: 'Deputy reads its dates, money and promises. You confirm each one.',
+    /** Where Deputy isn't set up: what the app does with a file's words by itself. */
+    alone: {
+      read: 'Should its dates be taken out?',
+      any: 'Those of a contract or an annex then stand on Contract, each with its clause, for you to confirm.',
+      only: 'Dates are taken out of PDF and Word files. This one is only kept.',
+      contract: 'Its dates are copied as they stand. You confirm each one.',
+      yes: 'Take them out',
+    },
     what: 'What it is',
     more: 'Its date, state, tags and readers',
     lines: 'In a few words, what is it?',

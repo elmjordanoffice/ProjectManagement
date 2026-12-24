@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
 import { Act, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
@@ -9,6 +10,7 @@ import { useSaving } from '../../lib/useSaving';
 import { usePlan } from '../../plan/data';
 import { useProject } from '../../screens/hooks';
 import { DeputyStone } from '../../ui';
+import { untilHere } from '../../ui/untilHere';
 import { Held, Section, Sections } from '../Section';
 import type { Project } from './data';
 import { Dates } from './Dates';
@@ -21,13 +23,14 @@ export function ProjectView() {
   const project = useProject();
   const plan = usePlan();
   const one = useOne();
+  const { locale } = useLook();
   if (!project.data) return project.error ? <NotLoaded error={project.error} onRetry={() => void project.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />;
   const p = project.data;
   return (
     <Sections>
       <Details project={p} />
       <Dates project={p} snapshot={plan.data ?? undefined} one={one} />
-      {plan.data ? <Week snapshot={plan.data} one={one} /> : null}
+      {plan.data ? <Week snapshot={plan.data} one={one} /> : plan.isLoading || plan.isError ? <Section name={settingsPageWords(locale).week.title}>{untilHere(plan, 3)}</Section> : null}
       <WayOfWorking />
       <DeputyMay project={p} />
       {p.can.manage ? <Template project={p} /> : null}
@@ -50,7 +53,8 @@ function DeputyMay({ project: { deputyAuthority } }: { project: Project }) {
 function Template({ project }: { project: Project }) {
   const { locale } = useLook();
   const { template: w } = settingsPageWords(locale);
-  const [open, setOpen] = useState(false);
+  // The organisation's page of templates sends whoever makes the first one straight here.
+  const [open, setOpen] = useState(useLocalSearchParams<{ save?: string }>().save === 'template');
   const [kept, setKept] = useState<string | null>(null);
   return (
     <Section name={w.title} note={w.note}>

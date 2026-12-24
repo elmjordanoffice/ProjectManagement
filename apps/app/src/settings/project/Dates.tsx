@@ -38,7 +38,8 @@ export function Dates({ project, snapshot, one }: { project: Project; snapshot: 
       />
       {one.said('start')}
       <Unfolds open={one.at === 'start'}>
-        <Start project={project} planned={!!snapshot?.tasks.length} one={one} />
+        {/* While it isn't known whether there is a plan, there is taken to be one: nobody moves it unseen. */}
+        <Start project={project} planned={!snapshot || snapshot.tasks.length > 0} one={one} />
       </Unfolds>
       <View style={line}>
         <Contract project={project} snapshot={snapshot} one={one} />

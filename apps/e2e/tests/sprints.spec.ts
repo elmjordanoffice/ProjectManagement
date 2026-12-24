@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -118,12 +118,12 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   test.setTimeout(300_000);
   for (const row of F13) {
     const page = await open(browser, row.who, '/plan');
-    await expect(heading(page, 'Plan'), row.who).toBeVisible();
-    // Plan's home lists Backlog beside the Schedule, and the sidebar lists the same under Plan, once the project's details have come.
-    const planList = page.getByRole('main').getByRole('list', { name: 'Pages in Plan' });
+    await expectPage(page, 'Plan', row.who);
+    // Plan's own page lists Backlog beside the Schedule, and the sidebar lists the same under Plan, once the project's details have come.
+    const planList = plansPages(page);
     await expect(planList.getByRole('link', { name: 'Team and roles', exact: true }), row.who).toBeVisible();
     await expect(planList.getByRole('link', { name: 'Backlog', exact: true }), row.who).toHaveCount(row.plan.length);
-    const planHome = await namesIn(planList, 'link');
+    const planHome = await plansPageNames(page);
     expect(agileIn(planHome), `${row.who}: Plan's home`).toEqual(row.plan);
     if (row.plan.length && planHome.includes('Schedule')) expect(planHome.indexOf('Backlog'), row.who).toBe(planHome.indexOf('Schedule') + 1);
     expect(agileIn(await namesIn(mainNav(page), 'link')), `${row.who}: sidebar under Plan`).toEqual(row.plan);
@@ -167,15 +167,15 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   const tablet = await open(browser, 'reem', '/plan/backlog', { tablet: true });
   await expect(heading(tablet, 'Backlog')).toBeVisible();
   await mainNav(tablet).getByRole('link', { name: 'Plan', exact: true }).click();
-  await expect(tablet.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
-  expect(agileIn(await namesIn(tablet.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
+  await expect(plansPages(tablet).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
+  expect(agileIn(await plansPageNames(tablet))).toEqual(['Backlog']);
   await expect(mainNav(tablet).getByRole('link', { name: 'Sprint', exact: true })).toHaveCount(0);
   await tablet.context().close();
   const phone = await open(browser, 'omar', '/sponsor', { phone: true });
   await mainNav(phone).getByRole('link', { name: 'Plan', exact: true }).click();
   // Read once the project's details have come, as above.
-  await expect(phone.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
-  expect(agileIn(await namesIn(phone.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
+  await expect(plansPages(phone).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
+  expect(agileIn(await plansPageNames(phone))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
   await phone.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }).click();
   await expect(phone.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
@@ -389,10 +389,44 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await expect(how.getByText(spaced('Done per sprint: 16 points.'))).toBeVisible();
   await how.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Refill ordering', exact: true })).toBeVisible();
+  // Nothing is delivered before the contract's review rules are there: while they are on their way it says so, and a failure too, with a way to ask again.
+  const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
+  const mark = deliver.getByRole('button', { name: 'Mark Release 1 delivered', exact: true });
+  const waits = async (why: string) => {
+    await expect(mark).toHaveAccessibleDescription(spaced(why));
+    await expect(mark).toHaveAttribute('aria-disabled', 'true');
+    await expect(deliver.getByText('Nobody is owed this milestone', { exact: false })).toHaveCount(0);
+  };
+  let fail = () => {};
+  const held = new Promise<void>((done) => (fail = done));
+  const RULES = /\/trpc\/[^?]*releases\.deliverSheet/;
+  await page.route(RULES, async (route) => {
+    await held;
+    await route.fulfill({ status: 503, json: { error: 'unavailable' } });
+  });
   // With work left in it, delivering is an outlined button, and its panel says how many items are not finished and how many wait for the product owner, never their sum.
   await page.getByRole('main').getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
-  const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
   await expect(deliver.getByText(/^\d+\sitems are not finished and \d+\swait for the product owner\.$/)).toBeVisible();
+  await waits('The contract’s review rules are on their way.');
+  fail();
+  const again = deliver.getByRole('alert').getByRole('button', { name: 'Try again', exact: true });
+  await expect(again).toBeVisible({ timeout: 20_000 });
+  await waits('It waits for the contract’s review rules, which didn’t load.');
+  // Where the contract gives a rule, none is chosen beforehand: the person picks one, or no review.
+  await page.unroute(RULES);
+  await page.route(RULES, async (route) => {
+    const response = await route.fetch();
+    const [sheet] = (await response.json()) as [{ result: { data: { json: { rules: { id: string; label: string }[] } } } }];
+    sheet.result.data.json.rules = [{ id: '00000000-0000-7000-8000-000000000005', label: '5 working days' }];
+    await route.fulfill({ response, json: [sheet] });
+  });
+  await again.click();
+  const review = deliver.getByRole('radiogroup', { name: 'How long may they review it?' });
+  await expect(review.getByRole('radio')).toHaveCount(2);
+  await expect(review.getByRole('radio', { checked: true })).toHaveCount(0);
+  await waits('Choose how long they may review it, or no review period.');
+  await review.getByRole('radio', { name: 'No review period', exact: true }).click();
+  await expect(mark).not.toHaveAttribute('aria-disabled', 'true');
   await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
   // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.

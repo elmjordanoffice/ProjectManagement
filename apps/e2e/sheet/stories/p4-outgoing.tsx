@@ -71,6 +71,8 @@ export default {
   /** Released by a milestone, with a term that the client never got an invoice for. */
   golive: page(inBoth(golive)),
   signed: page(inBoth(signed)),
+  /** Whether a signed copy was added couldn't be asked. */
+  signedLost: page({ ...inBoth(sent), 'archive.items': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   cancelled: page(inBoth(draft, { status: 'cancelled', actions: nothing })),
   archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }), ...inBoth(sent) }),
   longName: page(inBoth(draft, { title: 'Payment request for the acceptance of the integration with the hospital information systems of every site of the cluster' })),

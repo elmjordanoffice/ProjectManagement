@@ -79,7 +79,7 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
     const page = await open(browser, who, '/plan/documents');
     await expect(page.getByRole('heading', { level: 1, name: /^\d+ files you can open$/ })).toBeVisible();
     await page.getByRole('listitem').getByRole('link', { name: /^User guide/ }).first().click();
-    await expect(page.getByRole('img', { name: 'User guide, page 1 of 6' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^\u2068?User guide\u2069?, page 1 of 6$/ })).toBeVisible();
     await page.context().close();
   }
   // Gate item 9: Yousef's search for "released", with "All my projects", finds the user guide under QLR, marked Archived.

@@ -382,11 +382,6 @@ export function standupSummaryText(locale: Locale, s: StandupForWords): string {
   return parts.join(' ');
 }
 
-/** "as told to Yousef Karim", beside an answer recorded for someone. */
-export function asToldText(locale: Locale, lead: string): string {
-  return interpolate(words(locale).standup.asTold, { lead: own(locale, lead) });
-}
-
 /** The parts of the review's sentence its words read (packages/domain `ReviewFigures`). */
 export interface ReviewForWords {
   number: number;

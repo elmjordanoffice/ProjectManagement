@@ -105,6 +105,13 @@ export interface ChangesProps extends Pick<SlipProps, 'today' | 'milestones' | '
   /** The change being tried; null is the plan as it is. */
   chosen: string | null;
   onChoose: (id: string | null) => void;
+  /** What they are, where nobody has tried them yet. */
+  label?: string;
   /** What stands under the chosen change on a phone: what it does beside go-live, and the way into it. */
   under?: ReactNode;
+}
+
+/** `Offers`: changes nobody has tried yet, each a question with what it would do beside it. Pressing one opens it. */
+export interface OffersProps extends Pick<ChangesProps, 'today' | 'milestones' | 'lands' | 'changes'> {
+  onOpen: (id: string) => void;
 }

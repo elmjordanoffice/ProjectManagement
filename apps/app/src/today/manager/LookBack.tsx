@@ -2,14 +2,14 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
 import { DECISION_OUTCOMES, type DecisionOutcome, type Matter } from '@almodeer/domain';
-import { AnswerPills, Answers, ChosenChip, Done, Loading, NotLoaded, NotSaved, Row, Tile, TileActs, useLook, Words } from '../../kit';
+import { AnswerPills, Answers, ChosenChip, Done, Loading, NotLoaded, NotSaved, Row, Sides, Tile, TileActs, useLook, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { optionLabel } from '../../money/decisionWords';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { useDayPage } from '../day';
 
-/** From the best to the worst, as the tile has them on one line. */
+/** From the best to the worst, two to a row. */
 const IN_ORDER: readonly DecisionOutcome[] = ['better', 'as_expected', 'mixed', 'worse'];
 
 export type LookBackMatter = Extract<Matter, { kind: 'look_back' }>;
@@ -48,24 +48,29 @@ export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: 
   const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
   return (
     <Tile name={say.tiles.look} size={size} open={{ words: say.matter.openDecision, ...go({ href: `/run/decisions/${decisionId}` }) }}>
-      <Words record="longer" style={{ marginTop: 4 }}>
-        {question}
-      </Words>
-      {read.isPending ? <Loading blocks={[{ kind: 'button' }]} /> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
-      {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
-      {decidedOn ? (
-        <Words as="note" tone="mute" style={{ marginTop: 10 }}>
-          {say.decidedOn(decidedOn, false)}
+      <Sides
+        acts={
+          did ? (
+            <TileActs>
+              <Done {...did} landing={matter.key} />
+            </TileActs>
+          ) : (
+            <AnswerPills landing={matter.key} answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
+          )
+        }
+      >
+        <Words record="longer" style={{ marginTop: 4 }}>
+          {question}
         </Words>
-      ) : null}
-      {error ? <NotSaved error={error} /> : null}
-      {did ? (
-        <TileActs>
-          <Done {...did} landing={matter.key} />
-        </TileActs>
-      ) : (
-        <AnswerPills inLine landing={matter.key} answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
-      )}
+        {read.isPending ? <Loading blocks={[{ kind: 'button' }]} /> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
+        {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
+        {decidedOn ? (
+          <Words as="note" tone="mute" style={{ marginTop: 10 }}>
+            {say.decidedOn(decidedOn, false)}
+          </Words>
+        ) : null}
+        {error ? <NotSaved error={error} /> : null}
+      </Sides>
     </Tile>
   );
 }

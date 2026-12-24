@@ -79,6 +79,9 @@ async function freshStart(...who: Who[]): Promise<void> {
   for (const w of who) expect((await look(w)).firstVisit, w).toBe(true);
 }
 
+/** Waits until the last of `count` comments written a millisecond apart is in the past: a quick machine reads them sooner, and nobody has seen what is yet to come. */
+const written = (count: number) => owner.query('select pg_sleep($1)', [(count + 50) / 1000]);
+
 /** Moves a person's last clearing back, as if they last looked that long ago, with nothing opened since. */
 async function lookedAgo(who: Who, space: SinceSpace, interval: string): Promise<void> {
   await owner.query(
@@ -415,6 +418,7 @@ describe('the bounds (E29)', () => {
         [DEMO.org, P, planId('sdd'), USER.hana],
       ),
     );
+    await written(210);
     const list = await look('yousef');
     expect([list.lines.length, list.earlier, list.olderCut]).toEqual([200, 10, false]);
     await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest: list.newest! });
@@ -440,6 +444,7 @@ describe('beyond 200 lines (E29)', () => {
         [DEMO.org, P, snapshot, USER.layla],
       );
     });
+    await written(300);
     // Three hundred rows at once, as no team writes them: the planner learns of them now, as autovacuum would in a minute, rather
     // than read the comments row by row against each other until it does (seconds a look, and the test's time with them).
     await owner.query('analyze task_comment, comment');

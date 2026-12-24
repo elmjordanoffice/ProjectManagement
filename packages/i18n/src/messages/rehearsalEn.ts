@@ -10,13 +10,12 @@ const plural = (p: Plural): Plural => p;
  */
 export const rehearsalEn = {
   title: 'Rehearsal room',
-  /** Plan's home row. */
-  row: 'How the project could fail, and what we would change',
   start: 'Rehearse the project',
   /** What a rehearsal needs, said when the project does not have it yet (docs/design-system.md section 9, the empty state). */
   needs: {
     both: 'This project has no contract and no Schedule yet, so a rehearsal now would find few signs. Rehearse again once they are in.',
     contract: 'This project has no contract yet, so a rehearsal now would find fewer signs. Rehearse again once it is read.',
+    confirmed: 'Nothing from the contract is confirmed yet, so a rehearsal now would find fewer signs. Rehearse again once it is.',
     schedule: 'This project has no Schedule yet, so a rehearsal now would find fewer signs. Rehearse again once it has one.',
   },
   waiting: 'Deputy is joining the signs into ways…',

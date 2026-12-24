@@ -187,6 +187,8 @@ export const sprintPageAr: typeof sprintPageEn = {
     issueName: '{name} متعثّر',
     issueMade: 'أُضيفت إلى سجل المشكلات',
     issueDraft: 'أُضيفت مسودة إلى سجل المشكلات حتى يؤكدها أحد المديرين',
+    issueIs: 'المشكلة: {name}',
+    issueThere: 'حُوِّل إلى مشكلة',
     record: 'تسجيل إجابة {name}',
     recordSave: 'حفظ إجابة {name}',
     recorded: 'سُجّلت إجابة: {name}',

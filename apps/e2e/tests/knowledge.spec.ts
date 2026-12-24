@@ -112,7 +112,7 @@ test('H13: Lina reads the organisation’s lessons, where they come from and L1 
   await page.context().close();
 
   const salma = await open(browser, 'salma', '/knowledge');
-  await expect(salma.getByText('Knowledge is for members of the organisation.')).toBeVisible();
+  await expect(heading(salma, 'Knowledge is for members of the organisation.')).toBeVisible();
   await expect(salma.getByRole('link', { name: 'Knowledge' })).toHaveCount(0);
   expect(await trpcStatus(salma.request, 'lessons.organisation', {}, 'query')).toBe(403);
   expect(await trpcStatus(salma.request, 'knowledge.library', undefined, 'query')).toBe(403);
@@ -149,9 +149,9 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
 
   // The risk names the lesson it came from, and L1's own page stays closed to Layla, who is not on QLR.
   await page.getByRole('main').getByRole('listitem').filter({ hasText: L1 }).getByRole('link', { name: 'Open the risk' }).click();
-  const risk = page.getByRole('dialog');
-  await expect(risk.getByTestId('risk-origin')).toContainText(L1);
-  await risk.getByTestId('risk-origin').getByRole('link').click();
+  await expect(heading(page, L1)).toBeVisible();
+  await expect(page.getByText('What Qamar lab results app learned', { exact: true })).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: L1, exact: true }).click();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText(/^You aren’t on that project/);
   await page.context().close();
 

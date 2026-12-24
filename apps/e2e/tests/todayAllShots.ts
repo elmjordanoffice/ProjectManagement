@@ -162,8 +162,7 @@ export function todayAllShots(): TodayAllShot[] {
       path: '/plan',
       prepare: demo,
       ready: async (p, ar) => {
-        await expect(p.getByRole('heading', { level: 1, name: ar ? 'الخطة' : 'Plan' })).toBeVisible({ timeout: 30_000 });
-        await expect(p.getByTestId('space-sentence').or(p.getByRole('heading', { level: 2 })).first()).toBeVisible();
+        await expect(p.getByRole('heading', { level: 2, name: ar ? 'ما تقوم عليه الخطة' : 'What the plan rests on' })).toBeVisible({ timeout: 30_000 });
       },
     },
     {
