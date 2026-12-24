@@ -2,8 +2,7 @@ import { interpolate, joinList, type CommitmentPageWords } from '@almodeer/i18n'
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Act, Acts, Field, Go, Panel, Pill, Pills, useLook } from '../../kit';
-import { DUE_WINDOWS, NO_FILTERS, sameFilters, SWITCHES, type Filters, type Switch } from '../../tasks/filters';
-import type { FilterChoices } from '../../tasks/FilterBar';
+import { DUE_WINDOWS, NO_FILTERS, sameFilters, SWITCHES, type FilterChoices, type Filters, type Switch } from '../../tasks/filters';
 import type { SavedView } from '../../tasks/useFilters';
 
 export interface FilterPanelProps {
