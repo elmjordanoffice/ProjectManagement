@@ -26,20 +26,6 @@ export type PeoplePrompt = AppRouterOutputs['people']['prompts']['prompts'][numb
 /** While Deputy works on something, the screen asks again this often. */
 export const WORKING_POLL_MS = 2000;
 
-/** Fetches again everything a check-in changes: commitments, the plan's progress, prompts and briefs. */
-export function useRefreshCommitments() {
-  const trpc = useTRPC();
-  const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries(trpc.commitments.pathFilter()),
-      qc.invalidateQueries(trpc.plan.pathFilter()),
-      qc.invalidateQueries(trpc.tasks.pathFilter()),
-      qc.invalidateQueries(trpc.people.pathFilter()),
-      qc.invalidateQueries(trpc.briefs.pathFilter()),
-    ]);
-}
-
 /** Every commitment, for everyone who sees the Project plan. */
 export function useCommitments(enabled = true) {
   const trpc = useTRPC();
