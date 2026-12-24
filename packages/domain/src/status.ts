@@ -17,7 +17,7 @@
  *   the contract sets, and only as a count: never a person, a task or a check-in.
  * - A reason that had to hold stops counting once it has not held for 5 working days in a row.
  */
-import { moveUnfinishedWork, type Calendar } from '@almodeer/schedule';
+import { moveUnfinishedWork, type Calendar, type ScheduleResult } from '@almodeer/schedule';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { isMet } from './acceptance';
 import { currencyDigits } from './budget';
@@ -516,8 +516,12 @@ function budgetOf(evidence: StatusEvidence): { forecast: BudgetForecast; currenc
 
 /** The project's status on a day, from the evidence and the latest snapshot. */
 export function projectStatus(input: StatusInput): StatusResult {
+  return statusOn(input, calendarFor(input.evidence.schedule)).result;
+}
+
+/** The rule on a day, with the Schedule as it stands, which the days after it can be worked out from without scheduling it again. */
+function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult): { result: StatusResult; scheduled?: ScheduleResult } {
   const { day, evidence, previous } = input;
-  const cal = calendarFor(evidence.schedule);
   const rule = statusRuleFor(evidence);
   let forecast: FinishForecast;
   let expected: Parameters<typeof contractDates>[2];
@@ -526,9 +530,11 @@ export function projectStatus(input: StatusInput): StatusResult {
     forecast = finishedOf(evidence.schedule, likely.forecast, cal);
     expected = likely.expected;
   } else {
-    const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, day, cal));
+    const moved = moveUnfinishedWork({ ...moveInputOf(evidence.schedule, day, cal), before: scheduled });
     forecast = finishForecast(evidence.schedule, day, { moved, calendar: cal });
     expected = moved;
+    // A project with no start is scheduled from the day itself, so its dates are that day's alone.
+    scheduled = evidence.schedule.startsOn ? moved.before : undefined;
   }
   const budget = budgetOf(evidence);
   const dates = contractDates(evidence, forecast, expected);
@@ -609,7 +615,7 @@ export function projectStatus(input: StatusInput): StatusResult {
     finish: { earliest: forecast.earliest, likely: forecast.likely, latest: forecast.latest },
     reasons: all.map(storedOf),
   };
-  return { ruleVersion: rule.version, day, status, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored };
+  return { result: { ruleVersion: rule.version, day, status, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored }, scheduled };
 }
 
 /** A reason as the snapshot records it: the confidence reason with its count and day only. */
@@ -646,18 +652,21 @@ export interface StatusChangeAhead {
 /**
  * Runs the rule for each of the next five working days, with the records as they are now and only
  * the day moving, as though the status were read on each. Nothing is recorded. `worse` is the
- * warning; `better` is the plain line under the status.
+ * warning; `better` is the plain line under the status. `today` is the rule's result for the day itself, when
+ * the caller has already run it on the same evidence.
  */
-export function foreseeStatus(input: StatusInput, days: number = STATUS_HOLDS.lookAhead): { today: StatusResult; worse: StatusChangeAhead | null; better: StatusChangeAhead | null } {
-  const today = projectStatus(input);
+export function foreseeStatus(input: StatusInput, days: number = STATUS_HOLDS.lookAhead, today: StatusResult = projectStatus(input)): { today: StatusResult; worse: StatusChangeAhead | null; better: StatusChangeAhead | null } {
   const cal = calendarFor(input.evidence.schedule);
   let worse: StatusChangeAhead | null = null;
   let better: StatusChangeAhead | null = null;
   let previous = today.stored;
   let day = input.day;
+  let scheduled: ScheduleResult | undefined;
   for (let k = 0; k < days; k++) {
     day = cal.nextWorkday(day);
-    const next = projectStatus({ day, evidence: input.evidence, previous });
+    const run = statusOn({ day, evidence: input.evidence, previous }, cal, scheduled);
+    const next = run.result;
+    scheduled = run.scheduled;
     previous = next.stored;
     if (!worse && worseStatus(next.status, today.status)) worse = { on: day, status: next.status, reasons: next.reasons.filter((r) => r.status === next.status) };
     if (!better && worseStatus(today.status, next.status)) better = { on: day, status: next.status, reasons: [] };
