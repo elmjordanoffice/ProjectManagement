@@ -25,3 +25,4 @@ export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, 
 export { useTell } from './tell';
 export { Drop, Either, FootBar, Tool } from './Tools';
 export { useWhole, WholeWay } from './Whole';
+export { Writing, type Offer, type WritingProps } from './Writing';
