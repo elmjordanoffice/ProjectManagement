@@ -80,13 +80,15 @@ function useColumnChoice(): [readonly ColumnId[], (id: ColumnId) => void] {
 }
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
-  const { c, m, layout } = useLook();
+  const { c, m, layout, scale } = useLook();
   const router = useRouter();
   const tell = useTell();
   const params = useLocalSearchParams<{ show?: string; as?: string; by?: string }>();
   const show = tableShowFrom(params.show);
   const map = params.as === 'map';
   const phone = layout === 'phone';
+  /** The kinds and the tools stand on one line. In large letters each has a line of its own, as on a tablet. */
+  const inLine = layout === 'desktop' && scale < 1.25;
   const { log } = page;
   const says = useEntrySays(page, w);
   const changes = useEntryChanges();
@@ -146,7 +148,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const toConfirm = { id: 'confirm' as TableShow, words: w.log.confirm, count: counts.confirm };
   // Beside each other a line parts what isn't in the log yet from what is; under each other its place at the end says so.
   const byKind =
-    layout === 'desktop' ? (
+    inLine ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 1 }}>
         <Filter label={w.log.kinds} kinds={kinds} chosen={show} onChoose={choose} />
         {waiting ? (
@@ -216,7 +218,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             </Words>
           ) : phone ? (
             looking
-          ) : layout === 'desktop' ? (
+          ) : inLine ? (
             <>
               {byKind}
               <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
