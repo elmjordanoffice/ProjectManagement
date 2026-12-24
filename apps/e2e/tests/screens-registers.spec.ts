@@ -306,13 +306,13 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   const correct = page.getByRole('dialog', { name: 'Correct' });
   await correct.getByRole('textbox', { name: 'Title' }).fill('Testers are not trained before user acceptance testing.');
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.').first()).toBeVisible();
+  await expect(page.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
   const corrected = page.getByRole('dialog', { name: 'R7 · Testers are not trained before user acceptance testing.' });
   await corrected.getByRole('button', { name: 'Set aside', exact: true }).click();
   const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
   await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the integration risk.');
   await reason.getByRole('button', { name: 'Set aside', exact: true }).click();
-  await expect(page.getByText('Set aside.').first()).toBeVisible();
+  await expect(page.getByText('Set aside.').filter({ visible: true })).toHaveCount(1);
   // It leaves the register, the sentence and the visual.
   await expect(row(page, 'Testers are not trained before user acceptance testing.')).toHaveCount(0);
   await expect(answer(page, '4 risks need attention.')).toBeVisible();
@@ -323,7 +323,7 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   const share = page.getByRole('dialog', { name: 'Correct' });
   await share.getByRole('radio', { name: 'Safe to share outside' }).click();
   await share.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.').first()).toBeVisible();
+  await expect(page.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
   await page.keyboard.press('Escape');
 });
 

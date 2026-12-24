@@ -185,7 +185,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   const sheet = page.getByRole('dialog', { name: APPROVAL });
   await expect(sheet.getByText('Draft', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed.').first()).toBeVisible();
+  await expect(page.getByText('Confirmed.').filter({ visible: true })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(drafts.getByRole('button', { name: new RegExp(`^${APPROVAL}`) })).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(APPROVAL) })).toBeVisible();
@@ -260,7 +260,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await expect(change.getByText('No owner', { exact: true })).toBeVisible();
   await expect(change.getByText('Layla Haddad', { exact: true })).toBeVisible();
   await change.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByText('Applied.').first()).toBeVisible();
+  await expect(page.getByText('Applied.').filter({ visible: true })).toHaveCount(1);
 
   // The other was read before that change, so it is out of date in place of its reason, and applying it changes nothing.
   await expect(proposed).toHaveCount(1);
@@ -273,7 +273,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await expect(stale.getByText('The client’s written approval of Bayan Hosting as the hosting company.')).toBeVisible();
   await stale.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(stale).toBeHidden();
-  await expect(page.getByText('Out of date: the entry changed after this was proposed.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Out of date: the entry changed after this was proposed.', { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole('list', { name: 'Changes proposed' })).toHaveCount(0);
 
   type Dependency = { title: string; owner: { name: string } | null; fields: { needed: string | null } };
@@ -296,7 +296,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(BOOKING)}`) }).click();
   const draft = page.getByRole('dialog', { name: BOOKING });
   await draft.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed.').first()).toBeVisible();
+  await expect(page.getByText('Confirmed.').filter({ visible: true })).toHaveCount(1);
   await page.keyboard.press('Escape');
   const issueRow = page.getByRole('list', { name: 'Issue log' }).getByRole('button', { name: new RegExp(escape(BOOKING)) });
   await issueRow.click();
@@ -326,7 +326,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await page.goto('/plan/risks?view=raid&filter=dependencies');
   await page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(INTERFACE)}`) }).click();
   await page.getByRole('dialog', { name: INTERFACE }).getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed.').first()).toBeVisible();
+  await expect(page.getByText('Confirmed.').filter({ visible: true })).toHaveCount(1);
   await page.keyboard.press('Escape');
   const late = page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) });
   await expect(late).toContainText('Needed by 25 Jan 2027');
@@ -380,7 +380,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
   await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the hosting approval.');
   await reason.getByRole('button', { name: 'Set aside', exact: true }).click();
-  await expect(page.getByText('Set aside.').first()).toBeVisible();
+  await expect(page.getByText('Set aside.').filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) })).toHaveCount(0);
   await expect(answer(sentence)).toBeVisible();
   await expect(page.locator(`[aria-label^="${sentence}"]`).first()).toBeVisible();

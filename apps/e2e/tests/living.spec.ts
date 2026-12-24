@@ -615,7 +615,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText('20%', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog', { name: `Approve “${M2}”` }).getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('Approved.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Approved.', { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
   await expect(page.getByText('Almodeer sends nothing. You send it from your own email, then mark it as sent here.').first()).toBeVisible();
 
@@ -778,7 +778,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   const edit = page.getByRole('dialog', { name: 'Edit the draft' });
   await edit.getByRole('textbox', { name: 'Note', exact: true }).fill(PAYMENT_NOTE);
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Saved.', { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(edit).toBeHidden();
   await expect(page.getByText(PAYMENT_NOTE).first()).toBeVisible();
   await expect(status).toContainText('Draft, not approved');
@@ -790,7 +790,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   await switchTo(page, 'layla', `/plan/documents/outgoing/${eventRequestId}`);
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog', { name: 'Approve “The agreement was signed.”' }).getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('Approved.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Approved.', { exact: true }).filter({ visible: true })).toHaveCount(1);
   await switchTo(page, 'hana', `/plan/documents/outgoing/${eventRequestId}`);
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark as sent', exact: true })).toHaveCount(0);
