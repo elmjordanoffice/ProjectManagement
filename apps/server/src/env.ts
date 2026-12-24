@@ -159,8 +159,9 @@ export function loadEnv(source: Source = process.env): Env {
   if (parsed.AI_FIXTURES && production) {
     throw new SettingError('AI_FIXTURES is set in production. Remove it: hand-written test answers must never stand in for Deputy in production.');
   }
-  if (given.AI_PROVIDER?.trim() === 'fixture' && production) {
-    throw new SettingError('AI_PROVIDER=fixture is set in production. Use anthropic, or off: hand-written test answers must never stand in for Deputy in production.');
+  const answers = given.AI_PROVIDER?.trim();
+  if ((answers === 'fixture' || answers === 'replay') && production) {
+    throw new SettingError(`AI_PROVIDER=${answers} is set in production. Use anthropic, or off: ${answers === 'fixture' ? 'hand-written' : 'recorded'} test answers must never stand in for Deputy in production.`);
   }
   if (given.AI_RECORD === '1' && production) {
     throw new SettingError('AI_RECORD is set in production. Remove it: it writes what Deputy reads and answers, people’s documents among it, to files that are not encrypted.');
@@ -174,9 +175,16 @@ export function loadEnv(source: Source = process.env): Env {
       throw new SettingError(`${names.find((name) => parsed[name])} is set, but ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not. Sign-in with that provider needs ${names.length > 2 ? 'all of them' : 'both'}.`);
     }
   }
-  const { protocol, hostname } = new URL(parsed.BETTER_AUTH_URL);
-  if (production && protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+  // This machine talking to itself is the one place where nobody in between can read along.
+  const inTheOpen = (address: string) => {
+    const { protocol, hostname } = new URL(address);
+    return protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  };
+  if (production && inTheOpen(parsed.BETTER_AUTH_URL)) {
     throw new SettingError('BETTER_AUTH_URL must start with https:// in production. A browser gives the sign-in back only over an encrypted connection, so over http nobody could sign in.');
+  }
+  if (production && parsed.OIDC_ISSUER && inTheOpen(parsed.OIDC_ISSUER)) {
+    throw new SettingError('OIDC_ISSUER must start with https:// in production. Over http, anyone on the way could say who is signing in.');
   }
   return {
     ...parsed,

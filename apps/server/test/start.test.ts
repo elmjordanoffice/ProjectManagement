@@ -156,6 +156,7 @@ describe('a server before its first request', () => {
     expect(words({ FILE_ENCRYPTION_KEY: 'short' })).toBe('FILE_ENCRYPTION_KEY must be 32 random bytes in base64 (openssl rand -base64 32).');
     expect(words({ BETTER_AUTH_URL: 'https://example.com/almodeer' })).toMatch(/^BETTER_AUTH_URL must be a web address with nothing after the host/);
     expect(words({ BETTER_AUTH_URL: 'http://almodeer.example.com' })).toMatch(/^BETTER_AUTH_URL must start with https:\/\/ in production/);
+    expect(words({ OIDC_ISSUER: 'http://login.example.com', OIDC_CLIENT_ID: 'a', OIDC_CLIENT_SECRET: 'b' })).toMatch(/^OIDC_ISSUER must start with https:\/\/ in production/);
     expect(words({ PORT: 'http' })).toMatch(/^PORT /);
     expect(words({ FILE_STORAGE: 'ftp' })).toBe('FILE_STORAGE must be disk or s3.');
     expect(words({ FILE_STORAGE: 's3' })).toMatch(/^FILE_STORAGE=s3 needs S3_BUCKET/);
@@ -163,6 +164,7 @@ describe('a server before its first request', () => {
     expect(words({ OIDC_ISSUER: 'https://login.example.com' })).toMatch(/^OIDC_ISSUER is set, but OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are not\./);
     expect(words({ TRUSTED_PROXIES: 'anyone' })).toMatch(/^TRUSTED_PROXIES must be addresses, ranges/);
     expect(words({ AI_PROVIDER: 'fixture' })).toMatch(/^AI_PROVIDER=fixture is set in production/);
+    expect(words({ AI_PROVIDER: 'replay' })).toMatch(/^AI_PROVIDER=replay is set in production/);
     expect(words({ AI_RECORD: '1' })).toMatch(/^AI_RECORD is set in production/);
     const env = loadEnv({ ...theirs, BETTER_AUTH_URL: 'https://PM.example.com/', APP_ORIGIN: undefined });
     expect([env.BETTER_AUTH_URL, env.APP_ORIGIN]).toEqual(['https://pm.example.com', 'https://pm.example.com']);
