@@ -143,6 +143,19 @@ async function openTask(page: Page, name: string) {
 /** The way of a milestone to its acceptance, a line for each step. */
 const way = (panel: Locator, step: 'Delivered' | 'In review' | 'Accepted' | 'Invoiced') => panel.getByRole('list', { name: 'The way to its acceptance' }).getByRole('listitem').filter({ hasText: new RegExp(`^${step}`) });
 
+/**
+ * A press on a button whose form lacks something. It says beside it what that is, before it is pressed too, and stays in reach
+ * of the keyboard; the press saves nothing and puts the keyboard where the missing thing is given. Playwright holds back from
+ * what says it is not ready, and a person does not, so the press is made as it stands.
+ */
+async function pressTooSoon(button: Locator, why: string, missing: Locator) {
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleDescription(why);
+  await button.click({ force: true });
+  await expect(missing).toBeFocused();
+  await expect(button).toBeVisible();
+}
+
 /** Opens a milestone, with its delivery and acceptance. */
 async function openMilestone(page: Page, name: string) {
   const panel = await openTask(page, name);
@@ -796,9 +809,11 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   await expect(form.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
   // No payment is chosen for the manager, not even none: the button says what is still to be chosen, and saves nothing.
   const save = form.getByRole('button', { name: 'Save 17 January', exact: true });
-  await save.click();
+  const payment = form.getByRole('radiogroup', { name: 'The payment it releases' });
   await expect(form.getByText('Choose the payment first.')).toBeVisible();
-  await form.getByRole('radiogroup', { name: 'The payment it releases' }).getByRole('radio', { name: 'None', exact: true }).click();
+  await pressTooSoon(save, 'Choose the payment first.', payment.getByRole('radio').first());
+  await payment.getByRole('radio', { name: 'None', exact: true }).click();
+  await expect(form.getByText('Choose the payment first.')).toHaveCount(0);
   await save.click();
   await expect(panel.getByText('The delivery is recorded.')).toBeVisible();
 
@@ -835,10 +850,11 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   await expect(counting.getByText(/^.*This is your decision as the project manager\. The day is after 31\sJanuary, and not after today\.$/)).toBeVisible();
   await day.fill('2027-01-31');
   await expect(counting.getByText(en.contractErrors.reviewNotEnded)).toBeVisible();
-  await counting.getByRole('button', { name: 'Count it as accepted' }).click();
+  const count = counting.getByRole('button', { name: 'Count it as accepted' });
   await expect(counting.getByText('Choose a day first.')).toBeVisible();
+  await pressTooSoon(count, 'Choose a day first.', day);
   await day.fill('2027-02-01');
-  await counting.getByRole('button', { name: 'Count it as accepted' }).click();
+  await count.click();
   await expect(way(panel, 'Accepted')).toContainText(/Counted as accepted on 1\sFebruary/);
 });
 

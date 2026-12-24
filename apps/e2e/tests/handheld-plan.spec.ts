@@ -160,7 +160,7 @@ test.describe('on a phone', () => {
     await expect(panel.getByText(/^It ends on 15\sFebruary in the Schedule\. \d+\stasks after it move\./)).toBeVisible();
     await length.click();
     await expect(panel.getByRole('textbox', { name: 'Length' })).toHaveCount(0);
-    await expect(length).toHaveAccessibleName(/^Length: 15 working days/);
+    await expect(length).toHaveAccessibleName(/^Length: 15\sworking\sdays\. Press to change it$/);
     expect(await planTasks(page.request)).toEqual(before);
     await closePanel(page, panel);
   });

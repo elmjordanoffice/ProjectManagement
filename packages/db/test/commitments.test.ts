@@ -227,6 +227,24 @@ describe('taking an answer back', () => {
     });
   });
 
+  it('is not what happens to the answers of a task, or of a whole project, that goes', async () => {
+    const owner = await Conn.open('owner');
+    const taken = (q: Query) => count(q, "select count(*) as n from audit_event where action = 'commitment.take_back'");
+    try {
+      for (const gone of ["delete from plan_task where project_id = '" + DEMO.project + "'", "delete from project where id = '" + DEMO.project + "'"]) {
+        await owner.as(U.layla.id, DEMO.org, async (q) => {
+          expect(await count(q, 'select count(*) as n from commitment_checkin where project_id = $1', [DEMO.project])).toBeGreaterThan(0);
+          const before = await taken(q);
+          await q(gone);
+          expect(await count(q, 'select count(*) as n from commitment_checkin where project_id = $1', [DEMO.project])).toBe(0);
+          expect(await taken(q)).toBe(before);
+        });
+      }
+    } finally {
+      await owner.close();
+    }
+  });
+
   it('is audited by ids alone', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       const [row] = await checkIn(q, 'sdd', P.yousef, 'will_miss', null, 'Said in confidence.');
