@@ -37,8 +37,12 @@ export const feelEn = {
   /** A part of the app, which a browser fetches as it is needed, can't be had: a new version has taken its place. */
   newVersion: 'Almodeer has a new version',
   newVersionBody: 'It has to load again to open this.',
-  /** Beside that, where something stands in a field that is kept nowhere. */
-  notKept: 'What you typed and didn’t save is lost when it does.',
+  /** Beside that stands one of three. While a file or a change is on its way: the app waits for it by itself, and a press doesn't. */
+  stillSending: 'Something is still being sent, and loading before it is through would cut it off.',
+  /** Where something was filled in, on this page or another, that is kept nowhere. */
+  notKept: 'What you filled in and didn’t save is lost when it does.',
+  /** Where there is both. */
+  bothLost: 'Loading now would cut off what is still being sent, and what you filled in and didn’t save would be lost.',
   loadAgain: 'Load it again',
   /** Such a part has been on its way for long. */
   slowPart: 'This is taking longer than usual',

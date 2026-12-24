@@ -1,6 +1,7 @@
 /**
  * Property tests of the finish forecast on generated plans (E180, docs/reports-and-sponsor.md section 6.1): progress, a start or a
- * finish recorded today, with nothing else changed, never lowers the pace so far, and work left alone does as the days pass. The plans hold every kind of link with lags and leads, manual tasks, tasks that start no earlier than a day, milestones,
+ * finish recorded today, with nothing else changed, never makes a date later and never lowers the pace so far, and work left alone
+ * lowers it as the days pass. The plans hold every kind of link with lags and leads, manual tasks, tasks that start no earlier than a day, milestones,
  * work begun out of its order, and work whose days nobody recorded.
  */
 import { createCalendar, moveUnfinishedWork, SAUDI_WEEK, type LinkType } from '@almodeer/schedule';
@@ -70,6 +71,9 @@ function planAt(d: Dice): { evidence: ScheduleEvidence; today: string } {
       links.push({ id: `l${links.length}`, predecessorId: before, successorId: id, type: d.of<LinkType>(['FS', 'FS', 'FS', 'SS', 'FF', 'SF']), lag: d.of([0, 0, 0, 3, 5, -2]), lagUnit: 'd' });
     }
   });
+  // A milestone that starts with other work sits at the start of its day, and one moved to today at the end of today: a day apart on
+  // the engine's clock, whatever is recorded. Milestones here come after work, as they do in plans.
+  for (const l of links) if (planned.find((t) => t.id === l.successorId)!.duration === 0 && (l.type === 'SS' || l.type === 'SF')) l.type = 'FS';
   ids.forEach((id, i) => links.push({ id: `k${i}`, predecessorId: id, successorId: 'key', type: 'FS', lag: 0, lagUnit: 'd' }));
   const plan: ScheduleEvidence = {
     startsOn: START,
@@ -117,7 +121,7 @@ const PLANS = 1200;
 const measured = (f: FinishForecast) => f.case === 'range' || f.case === 'too_slow';
 
 describe('what is recorded today and the finish forecast, on generated plans', () => {
-  it('progress, a start or a finish recorded today never lowers the pace so far', () => {
+  it('progress, a start or a finish recorded today never makes the earliest or the likely date later, and never lowers the pace so far', () => {
     const lowered: string[] = [];
     let tried = 0;
     for (let seed = 1; seed <= PLANS; seed++) {
@@ -129,6 +133,9 @@ describe('what is recorded today and the finish forecast, on generated plans', (
         for (const { what, change } of recordings(t, today, d)) {
           const now = finishForecast({ ...evidence, tasks: evidence.tasks.map((x) => (x.id === t.id ? { ...x, ...change } : x)) }, today);
           tried++;
+          // A pace too slow to give a date stands for one after every other.
+          const said = (f: FinishForecast) => ({ earliest: f.earliest!, likely: f.case === 'too_slow' ? '9999' : f.likely! });
+          for (const which of ['earliest', 'likely'] as const) if (said(now)[which] > said(was)[which]) lowered.push(`plan ${seed}, ${t.id} ${what}: the ${which} date, ${said(was)[which]}, became ${said(now)[which]}`);
           // Once the key milestone itself is done nothing is forecast.
           if (now.pace && now.pace.value < was.pace!.value) lowered.push(`plan ${seed}, ${t.id} ${what}: a pace of ${was.pace!.value} became ${now.pace.value}`);
         }

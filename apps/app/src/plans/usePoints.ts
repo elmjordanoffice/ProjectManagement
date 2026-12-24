@@ -12,13 +12,13 @@ export interface Points {
   /** The points of one card are being answered. */
   busy: string | null;
   failed: { card: string; error: unknown } | null;
-  /** Puts a line in the section, or a further sentence in its words, and settles the point. */
-  add: (card: PointCard, words: string) => Promise<void>;
+  /** Puts a line in the section, or a further sentence in its words, and settles the point. Each of them says whether it was kept. */
+  add: (card: PointCard, words: string) => Promise<boolean>;
   /** Writes the line, or the section's words, anew, and settles the point. */
-  change: (card: PointCard, words: string) => Promise<void>;
-  accept: (card: PointCard) => Promise<void>;
-  refuse: (card: PointCard, reason: string) => Promise<void>;
-  undo: (card: PointCard) => Promise<void>;
+  change: (card: PointCard, words: string) => Promise<boolean>;
+  accept: (card: PointCard) => Promise<boolean>;
+  refuse: (card: PointCard, reason: string) => Promise<boolean>;
+  undo: (card: PointCard) => Promise<boolean>;
 }
 
 export function usePoints(desk: Desk): Points {
@@ -32,14 +32,16 @@ export function usePoints(desk: Desk): Points {
   const { sections } = desk.content;
 
   const doing = async (card: PointCard, work: () => Promise<void>) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(card.id);
     setFailed(null);
     try {
       await work();
       land(`note:${card.id}`);
+      return true;
     } catch (error) {
       setFailed({ card: card.id, error });
+      return false;
     } finally {
       setBusy(null);
     }

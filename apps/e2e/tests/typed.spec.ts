@@ -8,7 +8,8 @@ import { closePanel } from './plan-pages';
  * another record, never over a colleague's newer words unseen, and gone once it is sent or they sign out. On the demo as seeded,
  * with a second project beside it.
  */
-test.describe.configure({ mode: 'serial' });
+// Each opens several pages anew, as a person who comes back does.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const BACK = 'You wrote this earlier. It isn’t saved yet.';
 const UNSENT = 'You wrote this earlier. It hasn’t been sent yet.';
@@ -130,7 +131,7 @@ test('a new risk that was begun is back with every field of it, isn’t offered 
 test('a correction that was begun stands beside what a colleague saved since, and takes its place only when it is saved', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   await choose(page, QPP);
-  const made = await trpc<{ id: string; version: number }>(page.request, 'registers.create', { projectId: DEMO.project, kind: 'risk', entry: { title: 'The clinics change their opening hours', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' }, fields: { response: 'Ask each clinic.' }, tags: [] }, 'mutation');
+  const made = await trpc<{ id: string; version: number }>(page.request, 'registers.create', { projectId: DEMO.project, kind: 'risk', entry: { title: 'The clinics change their opening hours', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' }, fields: { likelihood: null, impact: null, cause: null, effect: null, response: 'Ask each clinic.', earlySign: null }, tags: [] }, 'mutation');
   const stands = async () =>
     (await trpc<{ entries: { id: string; version: number; fields: { response: string | null } }[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query')).entries.find((e) => e.id === made.id)!;
   const main = page.getByRole('main');

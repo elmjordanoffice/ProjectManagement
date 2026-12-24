@@ -189,8 +189,9 @@ test('a session that ran out says so at sign-in, and gives the page and the word
   await expectAccessible(page);
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   // The task that stood open over the page is open again, with the words in it.
-  await expect(comment).toHaveValue(words);
+  await expect(comment).toBeVisible();
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(at);
+  await expect(comment).toHaveValue(words);
 
   await runsOut();
   await page.getByRole('button', { name: /^Yousef Karim/ }).click();
@@ -1554,6 +1555,38 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     // Left as it was.
     await circle(page, HANDBOOK).click();
     await expect.poll(() => save.answered).toBe(2);
+  });
+
+  test('because a new version has replaced it: a file that is still going up is waited for however long it takes, which the page says, and the app loads again once it is there', async ({ page }) => {
+    let replaced = true;
+    await page.route(COMMITMENTS, (route) => (replaced ? gone(route) : route.continue()));
+    let arrive = () => {};
+    let stored = 0;
+    await page.route('**/api/projects/*/conversation/files', async (route) => {
+      await new Promise<void>((resolve) => (arrive = resolve));
+      const answer = await route.fetch();
+      stored = answer.status();
+      await route.fulfill({ response: answer });
+    });
+    await signInAs(page, USERS.layla.email, '/run/conversation');
+    await expect(page.getByRole('combobox', { name: 'Write to the team' })).toBeVisible();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    const sent = page.waitForRequest('**/api/projects/*/conversation/files');
+    await (await chooser).setFiles({ name: 'Site plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await sent;
+    const again = loads(page);
+    page.on('framenavigated', () => (replaced = again.length === 0));
+    await openFromSidebar(page, 'Run', 'Commitments');
+    const words = page.getByRole('main').getByRole('status').filter({ hasText: 'Almodeer has a new version' });
+    await expect(words).toContainText('Something is still being sent, and loading before it is through would cut it off.');
+    await expectAccessible(page);
+    expect([again.length, stored]).toEqual([0, 0]);
+    arrive();
+    await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
+    expect(stored).toBe(201);
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    expect(again).toHaveLength(1);
   });
 
   test('and still doesn’t after that: it says there is a new version, and leaves loading it again to the person', async ({ page }) => {

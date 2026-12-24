@@ -4,10 +4,10 @@
  */
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { API_URL } from '../../lib/config';
 import type { PickedFile } from '../../lib/files';
 import { saveErrorText } from '../../lib/readErrorText';
-import { errorCode, orgHeaders, useTRPC } from '../../lib/trpc';
+import { sendForm } from '../../lib/send';
+import { errorCode, useTRPC } from '../../lib/trpc';
 import type { useTheme } from '../../theme/ThemeProvider';
 
 type Theme = ReturnType<typeof useTheme>;
@@ -59,9 +59,8 @@ export async function uploadOrganisationFile(kind: 'templates' | 'logo', picked:
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   try {
-    const response = await fetch(`${API_URL}/api/organisation/${kind}`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { name?: string; error?: string; reasons?: { en: string[]; ar: string[] } };
-    if (response.ok) return { ok: true, name: body.name ?? null };
+    const { ok, body } = await sendForm<{ name: string; reasons: { en: string[]; ar: string[] } }>(`/api/organisation/${kind}`, form);
+    if (ok) return { ok: true, name: body.name ?? null };
     if (body.error === 'refused' && body.reasons) return { ok: false, reasons: body.reasons };
     if (body.error === 'too_large' || body.error === 'not_allowed') return { ok: false, reasons: null, error: body.error };
     return { ok: false, reasons: null, error: 'failed' };

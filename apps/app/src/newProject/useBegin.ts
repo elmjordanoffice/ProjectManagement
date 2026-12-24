@@ -7,14 +7,15 @@ import { useRouter } from 'expo-router';
 import { interpolate, isolateName, joinList, personName, pluralise } from '@almodeer/i18n';
 import { useLook } from '../kit';
 import { saveErrorText } from '../lib/readErrorText';
-import { errorCode } from '../lib/trpc';
+import { errorCode, openOrg } from '../lib/trpc';
 import { NEW_PROJECT } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { useToast } from '../ui';
-import { useStartProject, type Made } from './data';
+import { useStartProject } from './data';
 import { draftKey, draftOf, keepDraft } from './draft';
 import { createInput } from './form';
 import { goingOf, isWatched, keepGoing, leftOf } from './going';
+import type { Made } from './project';
 import type { SoFarFacts } from './SoFar';
 import { useStart } from './start';
 
@@ -23,7 +24,7 @@ const NAMED = 3;
 
 export function useBegin(manager: SoFarFacts['manager']): { busy: boolean; refusal: string | null; error: unknown; begin: () => void } {
   const { locale, m } = useLook();
-  const { org, me, setProject } = useSession();
+  const { org, me, setOrg, setProject } = useSession();
   const { w, setup, draft, form, way, sprints, going } = useStart();
   const { start } = useStartProject();
   const router = useRouter();
@@ -34,16 +35,23 @@ export function useBegin(manager: SoFarFacts['manager']): { busy: boolean; refus
   const refusalOf = (error: unknown): string | null =>
     ({ notAllowed: w.refused.notAllowed, clientNeeded: w.refused.clientNeeded, duplicate: w.refused.duplicate, codeTaken: interpolate(w.details.codeTaken, { code: form.code }) })[errorCode(error) ?? ''] ?? null;
 
+  /** Back to it from the page the person is on by then, which may be in another organisation. */
+  const back = () => (openOrg() === org.id ? router.push(NEW_PROJECT) : setOrg(org.id, NEW_PROJECT));
+  const open = (made: Made) => {
+    setOrg(org.id);
+    setProject(made.id);
+  };
+
   const sayStarted = (made: Made) => {
     const { files, people } = leftOf(made);
     const count = files.length + people.length;
     if (!count) {
-      toast.success(interpolate(w.away.started, { project }), made.joined ? { label: w.ready.open, run: () => setProject(made.id) } : undefined);
+      toast.success(interpolate(w.away.started, { project }), made.joined ? { label: w.ready.open, run: () => open(made) } : undefined);
       return;
     }
     const left = [...files.map((name) => isolateName(locale, name)), ...people.map((name) => interpolate(w.away.invitation, { name: personName(locale, name) }))];
     const words = count > NAMED ? pluralise(locale, w.away.withoutMany, count, { project }) : interpolate(w.away.without, { project, list: joinList(locale, left) });
-    toast.error(words, { label: w.away.see, run: () => router.push(NEW_PROJECT) });
+    toast.error(words, { label: w.away.see, run: back });
   };
 
   const run = async () => {
@@ -61,7 +69,7 @@ export function useBegin(manager: SoFarFacts['manager']): { busy: boolean; refus
       if (taken && now) keepDraft(key, { ...now, taken: [...now.taken, form.code], step: 'details' });
       // Said at the code itself, where its page is open.
       keepGoing(key, taken ? null : { state: 'refused', error });
-      if (!isWatched(key)) toast.error(interpolate(w.away.refused, { project, why: refusalOf(error) ?? saveErrorText({ m }, error) }), { label: w.away.back, run: () => router.push(NEW_PROJECT) });
+      if (!isWatched(key)) toast.error(interpolate(w.away.refused, { project, why: refusalOf(error) ?? saveErrorText({ m }, error) }), { label: w.away.back, run: back });
     }
   };
   const error = going?.state === 'refused' ? going.error : null;

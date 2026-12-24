@@ -1,5 +1,11 @@
 import type { Matter } from '@almodeer/domain';
 
+/** As many kinds of undated work as the tile shows; the rest are behind its button. */
+const KINDS = 4;
+
+/** What the tile of undated work shows of it. One kind more takes the place of the button to it, so nothing is ever alone behind that. */
+export const kindsShown = <T>(rows: readonly T[]): readonly T[] => (rows.length > KINDS + 1 ? rows.slice(0, KINDS) : rows);
+
 /** A page has nine tiles at the most: how the project stands takes three, and what can wait two. */
 const MOST = 9;
 /** The first group, whatever else the page has. */

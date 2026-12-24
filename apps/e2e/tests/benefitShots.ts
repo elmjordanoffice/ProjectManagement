@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type FileChooser, type Locator, type Page } from '@playwright/test';
 import { benefitPageWords, headlines, interpolate, pluralise } from '@almodeer/i18n';
-import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, startRegisters, tile, trpc, trpcStatus, whole } from './helpers';
-import { ensureBenefits, VALUES_FILE } from './benefits-fixture';
+import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, startRegisters, tile, trpc, whole } from './helpers';
+import { ensureBenefits, restored, VALUES_FILE } from './benefits-fixture';
 import { ensureKnowledge } from './knowledge-fixture';
-import { like, loads, localeOf, notLoaded, toTop, wordsOf } from './shot-page';
+import { like, loads, localeOf, notLoaded, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
@@ -229,7 +229,8 @@ export function benefitShots(): BenefitShot[] {
         const panel = await opened(p, page.correct, record.titleCorrect);
         await panel.getByRole('button', { name: new RegExp(`^${record.month}: `) }).click();
         await p.getByRole('menuitemradio', { name: ar ? /نوفمبر/ : /November/ }).click();
-        await expect(panel.getByText(like(record.now))).toBeVisible();
+        // What it says now, and how the figure is written, are one line under the field.
+        await expect(panel.getByText(within(record.now))).toBeVisible();
       },
     },
     {
@@ -467,7 +468,7 @@ export function benefitEndShots(): BenefitShot[] {
       path: qppBenefit,
       project: qppBenefits,
       ready: async (p, ar) => {
-        await whole(p, ar ? 'المنفعة' : 'Benefit');
+        await benefitPage('B1')(p, ar);
         await expect(main(p).getByText(words(ar).history.none)).toBeVisible();
       },
     },
@@ -482,15 +483,7 @@ export function benefitEndShots(): BenefitShot[] {
  */
 const reported = async (request: APIRequestContext) => {
   const project = await qlr(request);
-  const p = await trpc<{ archived: unknown }>(request, 'projects.get', { projectId: project }, 'query');
-  if (p.archived) {
-    // An earlier shot may have asked for its deletion, which only an owner cancels; refused when none was asked for.
-    await request.post('/api/auth/dev/sign-in', { data: { email: USERS.faris.email } });
-    await trpcStatus(request, 'retention.cancelDeletion', { projectId: project }, 'mutation');
-    await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
-    const sheet = await trpc<{ guests: { userId: string }[] }>(request, 'archive.restoreSheet', { projectId: project }, 'query');
-    await trpc(request, 'archive.restore', { projectId: project, note: 'Reopened to report on its benefits.', guests: sheet.guests.map((g) => g.userId), managerId: null }, 'mutation');
-  }
+  await restored(request, project, 'Reopened to report on its benefits.');
   for (const label of ['B1', 'B3'] as const) {
     const b = (await trpc<Listed>(request, 'benefits.list', { projectId: project }, 'query')).benefits.find((x) => x.label === label)!;
     if (b.verdict && b.verdict.verdict !== 'measuring') await verdictOn(request, project, label, 'measuring', 'Measured again for the closure report.');

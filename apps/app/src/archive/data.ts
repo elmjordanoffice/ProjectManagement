@@ -9,7 +9,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { orgHeaders, useTRPC } from '../lib/trpc';
+import { sendForm } from '../lib/send';
+import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 
 export type ArchiveItems = AppRouterOutputs['archive']['items'];
@@ -116,9 +117,8 @@ export async function uploadArchiveFile(projectId: string, picked: PickedFile, f
   form.append('roles', JSON.stringify(f.roles));
   form.append('parties', JSON.stringify(f.parties));
   try {
-    const response = await fetch(`${API_URL}/api/projects/${projectId}/archive`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
-    if (response.ok && body.id) return { ok: true, id: body.id };
+    const { ok, body } = await sendForm<{ id: string }>(`/api/projects/${projectId}/archive`, form);
+    if (ok && body.id) return { ok: true, id: body.id };
     const known = ['description_needed', 'duplicate', 'unsupported', 'too_large', 'unreadable', 'password', 'project_archived', 'already_replaced'] as const;
     return { ok: false, error: known.find((k) => k === body.error) ?? 'failed' };
   } catch {

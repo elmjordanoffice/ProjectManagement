@@ -803,7 +803,11 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const moved = move.after;
   const movedDates = new Map(moved.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
   // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
-  const caughtUp = new Map(move.edits.map((e) => [e.taskId, { start: e.how === 'resumes' ? move.from : movedDates.get(e.taskId)!.start, finish: movedDates.get(e.taskId)!.finish }]));
+  const caughtUp = new Map(
+    move.moved
+      .filter((m) => m.how === 'starts' || (m.how === 'resumes' && m.finishBefore < move.from))
+      .map((m) => [m.taskId, { start: m.startAfter > move.from ? m.startAfter : move.from, finish: m.finishAfter }]),
+  );
   const paceOf = releaseDates(data, calendar, today);
   const ahead = (on: string | null | undefined) => (on && on >= today ? on : null);
 

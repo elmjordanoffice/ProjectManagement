@@ -24,9 +24,6 @@ const ASKERS = [
   { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital', side: 'internal' as const },
 ];
 
-/** Who else could read the signed copy. */
-const PARTIES = [{ id: 'qamar', name: 'Qamar Health Cluster' }];
-
 type Show = Partial<Omit<ChangeSeen, 'page'>> & { opens?: ChangeOpen };
 
 function Shown({ page, opens = null, ...more }: Show & { page: ChangePage }) {
@@ -40,7 +37,7 @@ function Shown({ page, opens = null, ...more }: Show & { page: ChangePage }) {
     text: async () => '',
     read: setLanguage,
   };
-  return <ChangeView seen={{ page: shown, readOnly: false, edge, askers: ASKERS, language, backlog: null, signed: { fileId: null, canAttach: false }, ...more }} acts={acts} opens={opens} attach={(onClose) => <SignedPanel id="paper" name="CR-1" parties={PARTIES} onDone={onClose} onClose={onClose} />} />;
+  return <ChangeView seen={{ page: shown, readOnly: false, edge, askers: ASKERS, language, backlog: null, signed: { fileId: null, canAttach: false }, ...more }} acts={acts} opens={opens} attach={(onClose) => <SignedPanel id="paper" name="CR-1" onDone={onClose} onClose={onClose} />} />;
 }
 
 const show = (page: ChangePage, more: Show = {}) => whole({ facts, behind: <Shown page={page} {...more} /> });

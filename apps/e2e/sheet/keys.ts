@@ -269,6 +269,20 @@ const meantime: Check[] = [
     ends: async (page, lang) => ((await goalOf(page, lang).inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await goalOf(page, lang).inputValue()}"`),
   }),
   {
+    name: 'meanwhile: once what a colleague wrote is taken, the keyboard is on the field that holds it',
+    story: 'p2-planning/goalElsewhere',
+    width: 1440,
+    run: async (page, lang) => {
+      await goalOf(page, lang).fill('Every branch can hand over a refill.');
+      await goalOf(page, lang).press('Enter');
+      await page.getByRole('button', { name: pick(lang, 'Use what stands now', 'اعتماد المحفوظ الآن') }).press('Enter');
+      const field = goalOf(page, lang);
+      for (let tries = 0; tries < 20 && (await field.inputValue()) !== 'Pick up a refill without waiting at the counter.'; tries += 1) await page.waitForTimeout(50);
+      if ((await field.inputValue()) !== 'Pick up a refill without waiting at the counter.') return `the field holds "${await field.inputValue()}"`;
+      return (await field.evaluate((el) => el === document.activeElement)) ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
     name: 'meanwhile: a goal written on while its first words are being saved is kept to the last letter',
     story: 'p2-planning/goal',
     width: 1440,
@@ -1193,8 +1207,9 @@ const checks: Check[] = [
       await use.click();
       const now = await on();
       if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
-      const has = await focused(page);
-      return has.tag === 'BODY' ? 'once what stands is taken, the keyboard is nowhere' : null;
+      // Its own button has gone, and nothing takes its place: the keyboard comes to the panel's name, and not at once.
+      const lands = await page.waitForFunction(() => !!document.activeElement?.closest('[role=dialog]'), null, { timeout: 2000 }).then(() => true, () => false);
+      return lands ? null : 'once what stands is taken, the keyboard isn’t in the panel';
     },
   },
   {

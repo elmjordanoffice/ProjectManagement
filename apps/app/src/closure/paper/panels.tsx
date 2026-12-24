@@ -233,10 +233,16 @@ export function ByPanel({ pack, steps, onClose }: PanelOf) {
   const w = all.by;
   const refused = usePackRefusal(pack.party);
   const tell = useTell();
-  const [typed, setTyped] = useState(pack.answerBy);
+  const form = useWrittenOver('answerBy', pack.id, pack.version, { on: pack.answerBy }, { on: { label: w.field, said: formatDate(locale, pack.answerBy) } });
+  const typed = form.draft.on;
   const day = parseDay(typed);
   const past = !!day && day < pack.today;
   const { answerBy } = steps;
+  const keep = () =>
+    day &&
+    void answerBy
+      .mutateAsync({ on: day, version: form.version, over: form.clashes.length ? null : form.stands.on }, { onError: form.failed, onSuccess: () => { tell(all.told.saved); onClose(); } })
+      .then(form.done, () => undefined);
   return (
     <Panel
       open
@@ -245,15 +251,17 @@ export function ByPanel({ pack, steps, onClose }: PanelOf) {
       foot={
         <>
           <Acts>
-            <Go waiting={answerBy.isPending} notYet={day && !past ? null : w.field} onPress={() => day && answerBy.mutate(day, { onSuccess: () => { tell(all.told.saved); onClose(); } })}>
+            <Go waiting={answerBy.isPending} notYet={day && !past ? null : w.field} onPress={keep}>
               {w.keep}
             </Go>
           </Acts>
-          {answerBy.error ? <NotSaved error={answerBy.error} why={refused(answerBy.error)} /> : null}
+          {answerBy.error ? <NotSaved error={answerBy.error} why={form.why ?? refused(answerBy.error)} /> : null}
         </>
       }
     >
-      <DayField label={w.field} value={typed} onChange={setTyped} error={past ? w.past : null} />
+      <Brought of={form} changed={form.clashes.length > 0} />
+      <DayField label={w.field} value={typed} onChange={(on) => form.set({ on })} error={past ? w.past : null} />
+      {form.under('on')}
     </Panel>
   );
 }
@@ -276,7 +284,8 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
   const made = usePackPackages(pack.id, what === 'all');
   const packages = made.data ?? [];
   const wanted = packages.find((x) => x.id === waits);
-  const take = useMutation({ meta: asksForFile, mutationFn: openFileLink, onSuccess: onTaken });
+  // One that was kept may have stopped standing for the pack since the list was read. Read again, the list says so, and the next press asks for a new one.
+  const take = useMutation({ meta: asksForFile, mutationFn: openFileLink, onSuccess: onTaken, onError: () => void refresh() });
   const go = useMutation({
     meta: asksForFile,
     mutationFn: async () => {
