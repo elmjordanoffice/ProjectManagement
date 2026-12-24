@@ -80,6 +80,52 @@ test.describe('signing out', () => {
   });
 });
 
+test('a tab stays on the project it was opened on when another tab chooses another one, and a tab opened after that begins there', async ({ page, context }) => {
+  // The demo has one project. The list the app reads gets a second one, with nothing in it.
+  const other = { id: '01a2309e-0000-7000-8000-000000000001', name: 'Harbour gates' };
+  await context.route(
+    (url) => url.pathname.startsWith('/trpc/') && url.pathname.includes('projects.list'),
+    async (route) => {
+      const response = await route.fetch();
+      const answers = (await response.json()) as { result?: { data: { json: { id: string; name: string }[] } } }[];
+      const list = answers[new URL(route.request().url()).pathname.slice('/trpc/'.length).split(',').indexOf('projects.list')]!.result!.data.json;
+      list.push({ ...list[0]!, ...other });
+      await route.fulfill({ response, json: answers });
+    },
+  );
+  await page.clock.install();
+  await signInAs(page, USERS.layla.email, '/plan');
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+  const second = await context.newPage();
+  await second.goto('/plan');
+  await projectButton(second, 'Qamar patient portal').click();
+  await second.getByRole('menuitemradio', { name: new RegExp(`^${other.name}`) }).click();
+  await expect(projectButton(second, other.name)).toBeVisible();
+
+  // Coming back to the first tab after a while has the account read again, and everything drawn anew.
+  const read = page.waitForResponse((r) => r.url().includes('me.get'));
+  await page.clock.fastForward(60_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await read;
+  await openFromSidebar(page, 'Plan', 'Schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+  await expect(projectButton(page, other.name)).toHaveCount(0);
+
+  // Nor does it change projects when the app loads itself again for a new version, whose parts have other names.
+  let replaced = true;
+  await page.route(/\/commitments-[0-9a-f]+\.js/, (route) => (replaced ? route.fulfill({ status: 404, contentType: 'text/plain; charset=UTF-8', headers: { 'cache-control': 'no-store' }, body: 'Not found' }) : route.continue()));
+  page.on('request', (request) => void (request.isNavigationRequest() && request.frame() === page.mainFrame() && (replaced = false)));
+  await openFromSidebar(page, 'Run', 'Commitments');
+  await expect.poll(() => replaced).toBe(false);
+  await expect(heading(page, 'Commitments')).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+
+  const third = await context.newPage();
+  await third.goto('/plan');
+  await expect(projectButton(third, other.name)).toBeVisible();
+});
+
 /** Holds the server's answers to one kind of change until they are let go, and counts how many have come. */
 async function held(page: Page, path: string, answer?: (route: Route) => Promise<void>) {
   const gate = { sent: 0, answered: 0, open: () => {} };
