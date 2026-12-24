@@ -6,7 +6,6 @@ import type { Piece, Pieces } from '../commitments/page/view';
 import { Face, Months } from '../drawings';
 import {
   Act,
-  CountStones,
   DatedRow,
   DayCards,
   Done,
@@ -28,6 +27,7 @@ import {
   Tile,
   TileActs,
   TilePage,
+  TrackBars,
   useLook,
   Words,
   type Day,
@@ -151,7 +151,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
     return (
       <Tile size="beside" name={name} open={open}>
         {count > 0 ? <FigureLine value={formatNumber(locale, count)} words={words} /> : null}
-        <CountStones parts={parts} said={w.startedBy(holds.counts)} none={w.startedBy(holds.counts)} />
+        <TrackBars rows={parts} none={w.startedBy(holds.counts)} />
       </Tile>
     );
   }

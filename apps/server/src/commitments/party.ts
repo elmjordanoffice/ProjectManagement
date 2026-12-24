@@ -32,7 +32,7 @@ async function standsForAParty(tx: Tx, projectId: string): Promise<boolean> {
   return (await tx.execute<{ stands: boolean }>(sql`select coalesce(app.project_role(${projectId}) in ('client_rep', 'vendor_rep'), false) as stands`)).rows[0]!.stands;
 }
 
-/** What their side owes and then what is owed to them, each in the order of its dates; and the links between those rows alone. */
+/** What their side owes, in the order it needs them, and then what is owed to them, in the order of its dates; and the links between those rows alone. */
 export async function partyCommitments(tx: Tx, projectId: string, today: string): Promise<{ rows: PartyRow[]; links: { predecessorId: string; successorId: string }[] }> {
   if (!(await standsForAParty(tx, projectId))) return { rows: [], links: [] };
   const all = (

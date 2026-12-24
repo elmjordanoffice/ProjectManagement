@@ -12,11 +12,14 @@ function clientFrame(facts: FrameFacts): FrameFacts {
   return { ...facts, others: [], around: around?.kind === 'project' && around.goLive ? { ...around, goLive: { ...around.goLive, lands: null } } : around };
 }
 
+/** What needs the project manager in the demo, as its own Today counts it. */
+const NEEDS = 7;
+
 /** A page in the whole frame, as the person who reads it has it: the pages they are offered and who they are. */
 export function inFrame({ here, reader = 'manager' }: { here: FrameFacts['here']; reader?: 'manager' | 'team' | 'sponsor' | 'client' }, page: ReactNode) {
   const facts =
     reader === 'manager'
-      ? manager(() => ({ here }))
+      ? manager(() => ({ here, needs: NEEDS }))
       : (say: Parameters<typeof factsOf>[0]) => {
           const own = factsOf(say, reader === 'team' ? TEAM : reader === 'sponsor' ? SPONSOR : GUEST, { here, me: reader === 'team' ? YOUSEF : reader === 'sponsor' ? OMAR : SALMA, needs: reader === 'client' ? 1 : 2, deputy: null });
           return reader === 'client' ? clientFrame(own) : own;

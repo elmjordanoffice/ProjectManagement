@@ -70,13 +70,13 @@ export type PartyCommitmentRow = OwedToThem | (Omit<OwedByThem, 'owners'> & { ow
 const RELATIONS = ['owes', 'owed'] as const;
 
 /**
- * A representative's own side only, in the two groups of their page. Their own work that cannot start yet waits, and is
+ * A representative's own side only, in the two groups of their page and in its order. Their own work that cannot start yet waits, and is
  * never told as late; nor is what was delivered, nor anything owed to them. Each date says what it rests on.
  */
 export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale, today: string): WriteSheet {
   const m = messages(language);
   const c = m.transfer.commitmentColumns;
-  const ordered = RELATIONS.flatMap((relation) => rows.filter((r) => r.relation === relation).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.name.localeCompare(b.name)));
+  const ordered = RELATIONS.flatMap((relation) => rows.filter((r) => r.relation === relation));
   const body = ordered.map((r) => {
     const theirs = r.relation === 'owes' ? r : null;
     // The least sure owner speaks for a shared commitment, as on the page.

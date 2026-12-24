@@ -106,7 +106,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
 const here = { space: 'run', page: 'commitments' } as const;
 const at = (as: At = {}, reader: 'manager' | 'team' | 'sponsor' = 'manager') => inFrame({ here, reader }, <Commitments {...as} />);
 
-/** What Salma reads of the same plan: her side's own, and the project team by no name. */
+/** What Salma reads of the same plan: her side's own in the order the server sends it, what she can act on first, and the project team by no name. */
 const PARTY: PartyData = {
   today: TODAY,
   myPersonId: 'salma',
@@ -133,9 +133,9 @@ const owes = (taskId: string, name: string, due: string, more: Partial<OwnCommit
 });
 const owed = (taskId: string, name: string, due: string, more: Partial<Extract<PartyRow, { relation: 'owed' }>> = {}): PartyRow => ({ ...promised(taskId, name, due), relation: 'owed', needsYou: false, ...more });
 const SALMA: PartyRow[] = [
+  owes('35', 'Name the test environment’s approver', '2027-03-01', { overdue: true }),
   owes('9', 'Client review of the design', '2027-02-28', { agreed: true, waitsToStart: true, needs: 2 }),
   owes('21', 'Anonymised test data from the client', '2027-05-23', { agreed: true }),
-  owes('35', 'Name the test environment’s approver', '2027-03-01', { overdue: true }),
   owed('10', 'Solution design accepted', '2027-03-07', { needsYou: true }),
   owed('17', 'Integration complete', '2027-04-30'),
 ];

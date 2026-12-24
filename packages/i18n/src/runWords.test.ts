@@ -66,9 +66,19 @@ describe('what Run says', () => {
   });
 
   it('says of the work planned to have started how many there are and how each part stands', () => {
-    const part = (w: typeof en) => w.startedParts({ done: 4, onTrack: 1, late: 5, risk: 1, held: 3 });
-    expect(part(en)).toEqual({ count: 14, words: 'were planned to start by now', parts: [{ is: 'done', count: 4, words: '4 done' }, { is: 'late', count: 5, words: '5 past their dates' }, { is: 'risk', count: 4, words: '3 held up, 1 at risk' }, { is: 'due', count: 1, words: '1 on track' }] });
-    expect(part(ar)).toMatchObject({ count: 14, words: 'التزامًا خُطط لبدئها حتى الآن', parts: [{ words: '4 منجزة' }, { words: '5 تجاوزت مواعيدها' }, { words: '3 معطّلة، و1 معرّضة للخطر' }, { words: '1 تسير حسب الخطة' }] });
+    const part = (w: typeof en) => w.startedParts({ done: 5, onTrack: 0, late: 5, risk: 4, held: 6 });
+    expect(part(en)).toEqual({
+      count: 20,
+      words: 'were planned to start by now',
+      parts: [
+        { id: 'done', is: 'done', name: 'Done', amount: '5', share: 0.25 },
+        { id: 'late', is: 'late', name: 'Past their dates', amount: '5', share: 0.25 },
+        { id: 'held', is: 'risk', name: 'Held up', amount: '6', share: 0.3 },
+        { id: 'risk', is: 'risk', name: 'At risk', amount: '4', share: 0.2 },
+      ],
+    });
+    expect(part(ar)).toMatchObject({ count: 20, words: 'التزامًا خُطط لبدئها حتى الآن', parts: [{ name: 'المنجزة' }, { name: 'تجاوزت مواعيدها' }, { name: 'المعطّلة' }, { name: 'المعرّضة للخطر' }] });
+    expect(en.startedParts({ done: 0, onTrack: 2, late: 0, risk: 0, held: 0 }).parts).toEqual([{ id: 'onTrack', name: 'On track', amount: '2', share: 1 }]);
   });
 
   it('says on a decision’s day whose it is', () => {

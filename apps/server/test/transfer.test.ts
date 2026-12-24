@@ -483,7 +483,8 @@ describe('exporting commitments', () => {
       const party = await api(who).commitments.party.query({ projectId: P });
       const rows = await rowsOf(who);
       expect(rows[0]![1]).toBe(messages('en').transfer.commitmentColumns.group);
-      expect(rows.slice(1).map((r) => r[0]).sort()).toEqual(party.commitments.map((x) => x.name).sort());
+      // In the order of their page: what they can act on first.
+      expect(rows.slice(1).map((r) => r[0])).toEqual(party.commitments.map((x) => x.name));
       // Their own work that cannot start yet waits, and is never told as late.
       for (const x of party.commitments) {
         const row = rows.find((r) => r[0] === x.name)!;

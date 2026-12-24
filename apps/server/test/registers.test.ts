@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { emptyFields, type EntryInput } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
-import { FIXTURE, OBSERVER, SEEDED, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
+import { FIXTURE, OBSERVER, SEEDED, TITLES, WHY, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { planId } from '../../../packages/db/seed/plan';
 import { createApp } from '../src/app';
@@ -70,7 +70,7 @@ describe('reading the registers', () => {
       expect(risks.entries.map((e) => e.label)).toEqual(['R1', 'R2', 'R3', 'R4', 'R5']);
       expect(risks.entries.filter((e) => e.needsAttention).map((e) => e.title)).toEqual([TITLES.testingDate, TITLES.annexA, TITLES.hosting]);
       expect(risks.entries.every((e) => e.canSetStatus)).toBe(true);
-      expect(risks.entries[0]!.why).toBe('Drafted from the fixture.');
+      expect(risks.entries[0]!.why).toBe(WHY[TITLES.testingDate]);
       const assumptions = await api(who).registers.entries.query({ projectId: P, view: 'assumptions' });
       expect(assumptions.drafts.map((d) => [d.title, d.label])).toEqual([[TITLES.testers, null]]);
       const raid = await api(who).registers.entries.query({ projectId: P, view: 'raid' });

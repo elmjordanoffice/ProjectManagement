@@ -64,6 +64,18 @@ export interface YouAreOwed extends Promised {
   needsYou: boolean;
 }
 
+/** How near its date a piece of theirs counts as due soon. */
+const SOON_DAYS = 14;
+
+/** What they owe, in the order it needs them: late and theirs to move, then due soon, then waiting for our side, then the rest. What is done or delivered needs nothing more, and comes last. */
+function needsThem(p: YouOwe, today: string): number {
+  if (p.kept || p.delivered) return 4;
+  if (p.overdue) return 0;
+  if (!p.waitsToStart && p.due !== null && calendarDaysBetween(today, p.due) <= SOON_DAYS) return 1;
+  return p.waitsToStart && p.needs > 0 ? 2 : 3;
+}
+
+/** The rows come in the order of their dates, and keep it among those that stand alike. */
 export function betweenSides(rows: readonly SidesRow[], links: readonly SidesLink[], today: string): { youOwe: YouOwe[]; youAreOwed: YouAreOwed[] } {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   // What was delivered needs nothing before it any more: it waits for their answer, or for nothing.
@@ -92,7 +104,8 @@ export function betweenSides(rows: readonly SidesRow[], links: readonly SidesLin
   return {
     youOwe: rows
       .filter((r) => r.relation === 'owes')
-      .map((r) => ({ ...promised(r), overdue: overdue(r), waitsToStart: waits(r), needs: before(r).filter((b) => b.relation !== 'owes').length, heldUpBy: holdingUp(r) })),
+      .map((r) => ({ ...promised(r), overdue: overdue(r), waitsToStart: waits(r), needs: before(r).filter((b) => b.relation !== 'owes').length, heldUpBy: holdingUp(r) }))
+      .sort((a, b) => needsThem(a, today) - needsThem(b, today)),
     youAreOwed: rows
       .filter((r) => r.relation === 'owed')
       .map((r) => ({ ...promised(r), ...(r.delivered ? { delivered: { ...r.delivered, daysAfter: null } } : {}), needsYou: before(r).some((b) => b.relation === 'owes') })),

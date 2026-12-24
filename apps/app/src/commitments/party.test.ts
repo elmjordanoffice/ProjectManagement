@@ -100,6 +100,11 @@ describe('the Next step’s sentence', () => {
     expect(waitsOnItSentence('en', { ...c, waiting: [{ name: 'Khalid Mansour' }] })).toBe('Khalid Mansour and the project team wait on it.');
     expect(waitsOnItSentence('ar', c)).toBe('ينتظره فريق المشروع.');
     expect(waitsOnItSentence('en', { ...c, teamWaits: false })).toBeNull();
+    // While it waits for us first, saying that we wait on it too would pull against that; their own people are still named.
+    const held = { ...c, waitsToStart: true, needs: 2 };
+    expect(waitsOnItSentence('en', held)).toBeNull();
+    expect(waitsOnItSentence('en', { ...held, waiting: [{ name: 'Khalid Mansour' }] })).toBe('Khalid Mansour waits on it.');
+    expect(waitsOnItSentence('en', { ...held, needs: 0 })).toBe('The project team waits on it.');
   });
 
   it('gives a date with what it rests on: the contract, or what was first agreed', () => {

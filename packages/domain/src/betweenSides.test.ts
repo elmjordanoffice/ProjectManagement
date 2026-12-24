@@ -59,6 +59,27 @@ describe('what two sides owe each other, as the other side reads it', () => {
   });
 });
 
+describe('the order of what they owe', () => {
+  it('puts what is late and can move first, then what is due soon, then what waits for our side, then the rest, and what needs nothing more last', () => {
+    const rows = [
+      row('done', 'owes', { due: '2027-01-20', kept: true }),
+      row('review', 'owes', { due: '2027-02-28' }),
+      row('late', 'owes', { due: '2027-03-01' }),
+      row('delivered', 'owes', { due: '2027-03-02', delivered: { on: null, daysAfter: null, answerBy: null } }),
+      row('in two weeks', 'owes', { due: '2027-03-24' }),
+      row('after that', 'owes', { due: '2027-03-25' }),
+      row('no date', 'owes', { due: null }),
+      row('design', 'waits_on'),
+    ];
+    expect(betweenSides(rows, [link('design', 'review')], TODAY).youOwe.map((r) => r.taskId)).toEqual(['late', 'in two weeks', 'review', 'after that', 'no date', 'done', 'delivered']);
+  });
+
+  it('keeps the order of the dates among those that stand alike', () => {
+    const rows = [row('first', 'owes', { due: '2027-02-02' }), row('second', 'owes', { due: '2027-02-03' }), row('names', 'owes', { due: '2027-03-12' }), row('approval', 'owes', { due: '2027-03-12' })];
+    expect(betweenSides(rows, [], TODAY).youOwe.map((r) => r.taskId)).toEqual(['first', 'second', 'names', 'approval']);
+  });
+});
+
 describe('their own work', () => {
   it('is late once its date has passed and it can start, and only then', () => {
     const late = row('review', 'owes', { due: '2027-02-28' });
