@@ -1,6 +1,7 @@
 /**
- * A decision, from its question to what came of it (docs/ui/pages/sheets-states.md section 3): how long is left, who holds
- * it and what it rests on while it waits; what there is to choose between for whoever decides; and once it is made, what
+ * A decision, from its question to what came of it (docs/ui/pages/sheets-states.md section 3). The question is the page's
+ * title in every state, so whoever comes from a link reads what is asked before anything about it: then how long is left,
+ * who holds it and what can be done, what each answer leads to and what it rests on while it waits; what there is to choose between for whoever decides; and once it is made, what
  * was chosen and why, what has passed since, and how it turned out. Whose it is decides which of these a reader meets. A
  * client request's decision lives on its request's page.
  */
@@ -8,7 +9,7 @@ import { useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatDate, interpolate, pluralise, type DecisionPageWords } from '@almodeer/i18n';
-import { BackTo, Band, Brief, Col, Cols, Heading, LargeThing, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLook, usePage, usePlace, useTell, Words } from '../kit';
+import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLook, usePage, usePlace, useTell, Words } from '../kit';
 import { httpStatus } from '../lib/trpc';
 import { useRefreshMoney, type DecisionPage as Page } from '../money/data';
 import { optionConsequence } from '../money/decisionWords';
@@ -19,7 +20,7 @@ import { DotsThreeIcon } from '../ui/icons';
 import { HowItTurned, WhatWasChosen } from './After';
 import { Own } from './Own';
 import { AskPanel, DropPanel, LookBackPanel, RemovePanel, RiskPanel, SettlePanel } from './Panels';
-import { Asked, Background, OptionRows, Part, Refused, RestsOn, useDecisionWords } from './parts';
+import { Background, HowItStands, OptionRows, Part, Question, Refused, RestsOn, useDecisionWords } from './parts';
 import { ChangePanel } from './QuestionPanel';
 import { useDecision, useDecisionActs, type DecisionRead } from './useDecision';
 import { headlineOf, stageOf, type Stage } from './view';
@@ -111,7 +112,14 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
         end={menu.length ? <Menu label={w.more} groups={menu} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} /> : undefined}
         top={
           <>
-            <LargeThing says={headlineOf({ locale, today }, stage, decision)} />
+            <Question of={decision} />
+            {/* On the day it is looked back on, the page asks how it turned out. */}
+            {stage === 'back' ? null : <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />}
+            {stage === 'answer' && ask ? (
+              <Words as="note" tone="mute" style={{ marginTop: 2 }}>
+                {w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}
+              </Words>
+            ) : null}
             <Refused error={acts.withdraw.error} />
             <Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />
           </>
@@ -137,34 +145,26 @@ interface BodyProps {
   offered: boolean;
 }
 
-/** Two columns where the page is wide: the question and what it rests on, and beside it what is done about it. */
+/** Two columns where the page is wide: the days, what was written with the question and what it rests on, and beside them what is done about it. */
 function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const { layout } = useLook();
   const { wide } = usePage();
   const { of } = read;
-  const { decision, rests, ask, today, canManage, options } = of;
+  const { decision, rests, today, canManage, options } = of;
   const at = { read, acts, w };
   const phone = layout === 'phone';
   const after = stage === 'back' || stage === 'decided' || stage === 'turned';
   const left = decision.decideBy && decision.decideBy > today && (stage === 'waits' || stage === 'reads') ? <Countdown today={today} until={decision.decideBy} calendar={read.calendar} notes={[{ on: decision.decideBy, words: w.isDue }]} /> : null;
-  const question = (
-    <View>
-      {stage === 'answer' && ask ? (
-        <Words as="note" tone="mute" style={{ marginBottom: 6 }}>
-          {w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}
-        </Words>
-      ) : null}
-      <Asked of={decision} />
-      <Background of={of} w={w} />
-    </View>
-  );
-  const behind = (
-    <>
-      {of.slip ? <Slip of={of} w={w} /> : null}
-      {of.issue ? <Issue of={of.issue} w={w} /> : null}
-      {rests && !after ? <RestsOn of={rests} today={today} w={w} /> : null}
-    </>
-  );
+  const written = decision.context || decision.involved.length ? <Background of={of} w={w} /> : null;
+  const behind =
+    of.slip || of.issue || (rests && !after) ? (
+      // Each of its parts brings the space over it.
+      <View style={{ marginTop: phone ? -28 : -36 }}>
+        {of.slip ? <Slip of={of} w={w} /> : null}
+        {of.issue ? <Issue of={of.issue} w={w} /> : null}
+        {rests && !after ? <RestsOn of={rests} today={today} w={w} /> : null}
+      </View>
+    ) : null;
   const does: ReactNode =
     stage === 'waits' ? (
       <WithSponsor {...at} />
@@ -180,31 +180,38 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
       <HowItTurned {...at} asks={stage === 'back'} onDay={() => onPanel('look')} onSettle={() => onPanel('settle')} />
     ) : null;
   const ifs = stage === 'waits' && options.length ? <OptionRows read={read} options={options} w={w} /> : null;
-  const chosen = after ? <WhatWasChosen {...at} /> : null;
+  const chosen = after ? <WhatWasChosen {...at} dated={stage === 'decided'} /> : null;
   if (phone || !wide)
     return (
-      <View style={{ marginTop: 20, gap: 32 }}>
+      <View style={{ marginTop: 24, gap: 32 }}>
         {left}
-        {stage === 'waits' ? does : null}
-        {question}
-        {stage === 'waits' ? null : does}
-        {chosen}
-        {of.slip || of.issue || (rests && !after) ? <View style={{ marginTop: -28 }}>{behind}</View> : null}
+        {stage === 'waits' ? null : written}
+        {/* What was decided comes before the day to look back on it; how it turned out, before what was chosen. */}
+        {stage === 'decided' ? chosen : null}
+        {does}
+        {stage === 'decided' ? null : chosen}
+        {stage === 'waits' ? written : null}
         {ifs}
+        {behind}
       </View>
     );
   const even = stage === 'own' || stage === 'answer' || stage === 'ready';
+  const beside = left || written || chosen || behind;
   return (
-    <View style={{ marginTop: 36 }}>
+    <View style={{ marginTop: 40 }}>
       <Cols>
-        <Col of={even ? 6 : 7}>
-          {left}
-          <View style={{ marginTop: left ? 48 : 0 }}>{question}</View>
-          {chosen}
-          {behind}
-        </Col>
+        {beside ? (
+          <Col of={even ? 6 : 7}>
+            <View style={{ gap: 40 }}>
+              {left}
+              {written}
+              {chosen}
+              {behind}
+            </View>
+          </Col>
+        ) : null}
         {does ? (
-          <Col of={even ? 6 : 5}>
+          <Col of={beside && !even ? 5 : beside ? 6 : 8}>
             {does}
             {ifs ? <View style={{ marginTop: 28 }}>{ifs}</View> : null}
           </Col>

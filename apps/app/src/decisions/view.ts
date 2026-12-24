@@ -26,7 +26,11 @@ export function stageOf({ decision, ask, canManage, canDecide }: Staged): Stage 
   return canDecide ? 'own' : 'reads';
 }
 
-/** The page's one large true thing: how long is left, whose answer it is, or what became of it. */
+/** A question of more characters than this takes more than about three lines of the largest letters, and has the next size. */
+const LARGEST = { phone: 54, other: 100 };
+export const titleSize = (question: string, phone: boolean): 'lead' | 'title' => (question.length > LARGEST[phone ? 'phone' : 'other'] ? 'title' : 'lead');
+
+/** What stands under the question: how long is left, whose answer it is, or what became of it. */
 export function headlineOf(at: HeadlineAt, stage: Stage, d: Pick<DecisionPage['decision'], 'decideBy' | 'decidedOn' | 'chosen' | 'outcome'>): HeadlineSaid {
   const say = headlines.decision;
   if (stage === 'back') return say.back(at);

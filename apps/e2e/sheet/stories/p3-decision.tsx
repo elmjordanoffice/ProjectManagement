@@ -1,5 +1,6 @@
 import DecisionPage from '@/decisions/DecisionPage';
 import { changes, decisionOf, readBy, type Reader } from '../answers/p3Decisions';
+import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
@@ -48,6 +49,9 @@ export default {
   decided: page('decided'),
   decidedForYousef: page('decided', { who: 'yousef' }),
   turned: page('turned'),
+  /** The project is archived: a question still open, and one whose day to be looked back on has come. */
+  finished: page('mine', { over: finished }),
+  finishedBack: page('review', { over: finished }),
   /** The panels it opens. */
   menu: page('mine', { press: [more] }),
   asksSponsor: page('mine', { press: [more, /^Ask the sponsor|^عرضه على/] }),

@@ -3,6 +3,7 @@ import { PlanDecisions, RunDecisions } from '@/decisions/LogPage';
 import TablePage from '@/decisions/TablePage';
 import { listOf, readBy, type Reader } from '../answers/p3Decisions';
 import { draft, lessons, NO_LESSONS, offers, type Offers } from '../answers/p3Lessons';
+import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
@@ -63,6 +64,7 @@ export default {
   empty: plan({ list: { ...demo, decisions: [] } }),
   adding: plan({ press: [/^A question to decide$|^سؤال للبتّ فيه$/] }),
   exporting: plan({ press: [/^Export$|^تصدير$/] }),
+  finished: plan({ list: more, over: finished }),
   loading: plan({ over: { 'registerPages.reach': undefined } }),
   failed: plan({ over: { 'decisions.list': new Refused('INTERNAL_SERVER_ERROR') } }),
   run: run({ list: more }),
@@ -78,6 +80,7 @@ export default {
   lessonCosts: plan({ params: { ...LESSONS, entry: first!.id }, over: kept, press: [/^Correct it$|^تصحيحه$/] }),
   offered: plan({ params: OTHERS, over: { 'lessons.offers': offers } }),
   offeredAnswered: plan({ params: OTHERS, over: { 'lessons.offers': answered } }),
+  offeredFinished: plan({ params: OTHERS, over: { 'lessons.offers': offers, ...finished } }),
   offeredNone: plan({ params: OTHERS }),
   table: plan({ table: true, list: last }),
   tableLessons: plan({ table: true, params: LESSONS, over: kept }),

@@ -47,7 +47,7 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
         <View style={{ marginTop: 8, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ByDeputy size={12} />
-            <Words as="note" weight="600" heading={3}>
+            <Words as="note" weight="600" heading={2}>
               {w.deputy.first}
             </Words>
           </View>

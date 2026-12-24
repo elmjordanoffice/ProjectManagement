@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionItem } from '../money/data';
-import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, stageOf } from './view';
+import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, stageOf, titleSize } from './view';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -9,6 +9,16 @@ const said = (h: { lines: readonly string[] }) => h.lines.join(' ').replaceAll('
 const open = { status: 'open', outcome: null, toLookBack: false } as const;
 const decided = { status: 'decided', outcome: null, toLookBack: false } as const;
 const asked = { askedAt: '2027-03-09T08:00:00Z', mine: false };
+
+describe('the question as the page’s title', () => {
+  it('has the largest letters while it is about three lines of them, and the next size past that', () => {
+    const short = 'Which company hosts the production environment?';
+    const long = 'Add a second developer to the integration with the hospital information system for eight weeks.';
+    expect([titleSize(short, true), titleSize(long, true)]).toEqual(['lead', 'title']);
+    // The same words take fewer lines of a wider page.
+    expect([titleSize(short, false), titleSize(long, false), titleSize(`${long} ${long}`, false)]).toEqual(['lead', 'lead', 'title']);
+  });
+});
 
 describe('which face of a decision a reader meets', () => {
   it('a question the sponsor was asked is theirs to answer, and everyone else reads that it waits', () => {

@@ -43,7 +43,11 @@ export const as = (who: Person): Answers => ({ ...said, ...read(others[who] as n
 
 export const project = said['projects.list'][0]!;
 export const entries = said['registers.entries'];
-export const finished = { 'projects.list': [{ ...project, archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }] };
+/** Archived: nobody changes anything any more, comments included. */
+export const finished: Answers = {
+  'projects.list': [{ ...project, archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }],
+  'comments.list': (asked: { subjectId: string }) => ({ ...(threads(captured['comments.list'])(asked) as object), canWrite: false }),
+};
 export const idOf = (label: string) => entries.entries.find((e) => e.label === label)!.id;
 export const draft = entries.drafts![0]!;
 /** The entries with some of them changed. */

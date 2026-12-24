@@ -1,15 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { decisionPageWords, interpolate, type DecisionPageWords, type Locale, type Messages } from '@almodeer/i18n';
+import { decisionPageWords, interpolate, type DecisionPageWords, type HeadlineSaid, type Locale, type Messages } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { DayRuler, TaskTime, TwoWaits } from '../drawings';
 import { lastDay, later } from '../commitments/page/useSayWhen';
-import { Answers, Choices, NotSaved, useBringUp, useLook, Words } from '../kit';
+import { Answers, Choices, LargeThing, NotSaved, useBringUp, useLook, Words } from '../kit';
 import { errorCode } from '../lib/trpc';
 import type { DecisionOptionView, DecisionPage } from '../money/data';
 import { citeList, optionConsequence, optionLabel, questionOf } from '../money/decisionWords';
 import type { DecisionRead } from './useDecision';
+import { titleSize } from './view';
 
 export function useDecisionWords(today: string): DecisionPageWords {
   const { locale } = useLook();
@@ -21,7 +22,7 @@ export function Part({ title, children, close = false }: { title: string; childr
   const { layout } = useLook();
   return (
     <View style={{ marginTop: close ? 0 : layout === 'phone' ? 28 : 36, gap: 6 }}>
-      <Words as="note" weight="600" heading={3}>
+      <Words as="note" weight="600" heading={2}>
         {title}
       </Words>
       {children}
@@ -38,12 +39,26 @@ export function Refused({ error }: { error: unknown }) {
   return <NotSaved error={error} why={code ? known[code] : undefined} />;
 }
 
-/** The question as it was asked, in its own language; a slip's is the app's own words. */
-export function Asked({ of }: { of: DecisionPage['decision'] }) {
-  const { locale } = useLook();
+/** The page's title: the question as it was asked, in its own language; a slip's is the app's own words. */
+export function Question({ of }: { of: DecisionPage['decision'] }) {
+  const { locale, layout } = useLook();
+  const words = questionOf(locale, of);
+  const own = of.kind !== 'slip';
+  if (titleSize(words, layout === 'phone') === 'lead') return <LargeThing says={{ lines: [words] }} record={own} />;
   return (
-    <Words as="title" heading={2} balance {...(of.kind === 'slip' ? null : { record: 'whole' as const })}>
-      {questionOf(locale, of)}
+    <View style={{ maxWidth: 760 }}>
+      <Words as="title" heading={1} landing balance {...(own ? { record: 'whole' as const } : null)}>
+        {words}
+      </Words>
+    </View>
+  );
+}
+
+/** Under the question: how long is left for it, whose answer it is, or what became of it. Red once its day has passed. */
+export function HowItStands({ says, late }: { says: HeadlineSaid; late: boolean }) {
+  return (
+    <Words as="name" tone={late ? 'lateInk' : 'ink'} style={{ marginTop: 12 }}>
+      {says.lines.join(' ')}
     </Words>
   );
 }
@@ -53,7 +68,7 @@ export function Background({ of, w }: { of: DecisionPage; w: DecisionPageWords }
   const { context, involved } = of.decision;
   if (!context && !involved.length) return null;
   return (
-    <View style={{ marginTop: 12, gap: 6 }}>
+    <View style={{ gap: 6 }}>
       {context ? <Words record="whole">{context}</Words> : null}
       {involved.length ? (
         <Words as="note" tone="mute">
@@ -211,13 +226,15 @@ export function OptionRows({ read, options, w }: { read: DecisionRead; options: 
 }
 
 /** What was chosen, framed, with its reason in the words of whoever decided. */
-export function Chosen({ words, own, note, reason }: { words: string; /** Its words are the app's own. */ own: boolean; note: string; reason: string | null }) {
+export function Chosen({ words, own, note, reason }: { words: string; /** Its words are the app's own. */ own: boolean; note: string | null; reason: string | null }) {
   const { c } = useLook();
   return (
-    <View style={{ marginTop: 20, borderWidth: 2, borderColor: c.ink, borderRadius: corners.choice, padding: 18, gap: 6 }}>
-      <Words as="note" tone="mute">
-        {note}
-      </Words>
+    <View style={{ borderWidth: 2, borderColor: c.ink, borderRadius: corners.choice, padding: 18, gap: 6 }}>
+      {note ? (
+        <Words as="note" tone="mute">
+          {note}
+        </Words>
+      ) : null}
       <Words weight="600" {...(own ? null : { record: 'whole' as const })}>
         {words}
       </Words>

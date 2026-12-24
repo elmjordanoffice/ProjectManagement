@@ -114,7 +114,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, missing
   );
   if (!notYet) return button;
   return (
-    <View style={across ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, maxWidth: '100%' }}>
+    <View style={across ? { gap: 8, maxWidth: '100%' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, maxWidth: '100%' }}>
       {button}
       <Words as="note" tone="mute" id={why} align={across ? 'center' : 'start'} style={{ flexShrink: 1 }}>
         {notYet}

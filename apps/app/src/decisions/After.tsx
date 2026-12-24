@@ -17,14 +17,14 @@ interface Props {
 }
 
 /** What was chosen, what wasn't, what has passed since, and who decided. */
-export function WhatWasChosen({ read, acts, w }: Props) {
+export function WhatWasChosen({ read, acts, w, dated }: Props & { /** The page has said already when it was decided. */ dated: boolean }) {
   const { locale, m } = useLook();
   const { decision, options, ask, risks, canManage } = read.of;
   const chosen = decision.chosen;
   const others = options.filter((o) => o.id !== chosen?.id);
   return (
     <View>
-      {chosen ? <Chosen words={optionLabel(locale, chosen)} own={chosen.coded} note={w.chosenOnOf(decision.decidedOn!)} reason={decision.reason} /> : null}
+      {chosen ? <Chosen words={optionLabel(locale, chosen)} own={chosen.coded} note={dated ? null : w.chosenOnOf(decision.decidedOn!)} reason={decision.reason} /> : null}
       {others.length ? (
         <View style={{ marginTop: 14, gap: 2 }}>
           <Words as="note" tone="mute">
@@ -156,8 +156,7 @@ export function HowItTurned({ read, acts, w, asks, onDay, onSettle }: Props & { 
   return (
     <View>
       {canManage && (asks || now) ? (
-        // On its day the page's own large words ask it.
-        <Asking acts={acts} w={w} day={asks ? day : null} asked={asks} />
+        <Asking acts={acts} w={w} day={asks ? day : null} />
       ) : (
         <>
           <Words tone={decision.lookBackOn ? 'ink' : 'mute'}>{decision.lookBackOn ? w.lookOnOf(decision.lookBackOn) : w.noDay}</Words>
@@ -178,7 +177,7 @@ export function HowItTurned({ read, acts, w, asks, onDay, onSettle }: Props & { 
   );
 }
 
-function Asking({ acts, w, day, asked }: Pick<Props, 'acts' | 'w'> & { day: ReactNode; asked: boolean }) {
+function Asking({ acts, w, day }: Pick<Props, 'acts' | 'w'> & { day: ReactNode }) {
   const { layout } = useLook();
   const tell = useTell();
   const [how, setHow] = useState<DecisionOutcome | null>(null);
@@ -188,11 +187,9 @@ function Asking({ acts, w, day, asked }: Pick<Props, 'acts' | 'w'> & { day: Reac
   const record = () => how && !outcome.isPending && outcome.mutate({ outcome: how, note: what.trim() || null }, { onSuccess: () => tell(w.recorded) });
   return (
     <View>
-      {asked ? null : (
-        <Words as="title" heading={2} style={{ marginBottom: 14 }}>
-          {w.how}
-        </Words>
-      )}
+      <Words as="title" heading={2} style={{ marginBottom: 14 }}>
+        {w.how}
+      </Words>
       <Answers label={w.how} answers={DECISION_OUTCOMES.map((id) => ({ id, words: w.outcomes[id] }))} chosen={how} onAnswer={setHow} />
       {how ? (
         <View ref={opened} style={{ marginTop: 20, gap: 16 }}>
@@ -229,14 +226,7 @@ function Turned({ read, acts, w, onSettle }: Props & { onSettle: () => void }) {
   const by = [decision.outcomeBy ? w.person(decision.outcomeBy) : null, decision.outcomeOn ? w.day(decision.outcomeOn) : null].filter(Boolean).join(' · ');
   return (
     <View>
-      <Words as="title" heading={2}>
-        {w.outcomes[decision.outcome!]}
-      </Words>
-      {decision.outcomeNote ? (
-        <Words record="whole" style={{ marginTop: 8 }}>
-          {decision.outcomeNote}
-        </Words>
-      ) : null}
+      {decision.outcomeNote ? <Words record="whole">{decision.outcomeNote}</Words> : null}
       {by ? (
         <Words as="note" tone="mute" style={{ marginTop: 6 }}>
           {by}

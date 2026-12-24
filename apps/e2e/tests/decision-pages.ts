@@ -5,8 +5,8 @@ const TODAY = '2027-03-10';
 
 /** A decision's page, found by what the page says to the person who reads it. */
 
-/** The question that is open, under the page's own first line. */
-export const asked = (page: Page, question: string | RegExp): Locator => page.getByRole('main').getByRole('heading', { level: 2, name: question });
+/** The question, which is the title of its page. */
+export const asked = (page: Page, question: string | RegExp): Locator => page.getByRole('main').getByRole('heading', { level: 1, name: question });
 
 /** One of the options to choose from: side by side while they are short, a card each where there is more to say of them. */
 export function option(page: Page, name: RegExp, label = 'What was decided?'): Locator {

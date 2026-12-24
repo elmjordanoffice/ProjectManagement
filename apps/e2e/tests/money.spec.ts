@@ -295,7 +295,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await main.getByRole('group', { name: 'How did it turn out?' }).getByRole('button', { name: 'Worse', exact: true }).click();
   await main.getByRole('textbox', { name: 'What happened?' }).fill('Comments kept arriving after the workshop, by email.');
   await main.getByRole('button', { name: 'Record it', exact: true }).click();
-  await expect(asked(page, 'Worse')).toBeVisible();
+  await expect(main.getByText('It turned out worse than expected', { exact: true })).toBeVisible();
   // A lesson is drafted from the outcome, and counts only once a manager confirms it.
   await expect(main.getByText(/^Drafted from how it turned out\./)).toBeVisible();
   type Lessons = { entries: { id: string }[]; drafts: { id: string }[] };

@@ -30,6 +30,9 @@ export interface DecisionRead {
 
 const EVERY_DAY = { isWorkday: () => true };
 
+/** On an archived project a decision is read as it stands, and nobody answers, changes or adds to it. */
+const asRead = (page: DecisionPage): DecisionPage => ({ ...page, canManage: false, canDecide: false, canRaiseRisk: false, ask: page.ask && { ...page.ask, mine: false } });
+
 export function useDecision(id: string) {
   const trpc = useTRPC();
   const { project, projectRole } = useSession();
@@ -42,14 +45,14 @@ export function useDecision(id: string) {
     const parties = people.data?.parties ?? [];
     const calendar = plan.data?.calendar;
     return {
-      of: page.data,
+      of: project?.archivedOn ? asRead(page.data) : page.data,
       parties,
       manager: parties.flatMap((p) => p.people).find((p) => p.projectRole === 'manager') ?? null,
       plan: plan.data ?? null,
       calendar: calendar ? calendarOf(calendar.workingWeekdays, calendar.holidays) : EVERY_DAY,
       leads: projectRole === 'manager',
     };
-  }, [page.data, people.isPending, people.data, plan.data, projectRole]);
+  }, [page.data, people.isPending, people.data, plan.data, projectRole, project?.archivedOn]);
   return { read, error: page.data ? null : page.error, retry: () => void page.refetch() };
 }
 
