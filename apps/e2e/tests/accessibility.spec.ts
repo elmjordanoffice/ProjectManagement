@@ -272,7 +272,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(shortcuts).toHaveCount(0);
 
-        await page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^\\W*${USERS.yousef.name}\\W*$`) }).click();
+        await page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^[\\u2068\\u2069]*${USERS.yousef.name}[\\u2068\\u2069]*$`) }).click();
         const person = page.getByRole('dialog', { name: new RegExp(USERS.yousef.name) });
         await expect(person).toBeVisible();
         await settled(person);
@@ -695,9 +695,15 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
+      /** A payment request is called by its number, and its sheet names the milestone it asks for. */
+      const isRequestFor = async (page: Page, milestone: string) => {
+        await expect(heading(page, new RegExp(`^${interpolate(m.outgoingDoc.paymentRequest, { number: '\\d+' }).replace(/ /g, '\\s+')}$`))).toBeVisible();
+        await expect(page.getByRole('article').getByText(drawn(milestone)).first()).toBeVisible();
+      };
+
       test('a payment request, sent', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${work.sent}`);
-        await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
+        await isRequestFor(page, DESIGN_ACCEPTED);
         await check(page);
       });
 
@@ -721,7 +727,7 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${paper.what.payment_request}`) }).first()).toBeVisible();
         await check(page);
         await page.goto(`/plan/documents/outgoing/${work.sent}`);
-        await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
+        await isRequestFor(page, DESIGN_ACCEPTED);
         await check(page);
       });
 
@@ -1096,10 +1102,13 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.goto('/report');
         await expectPage(page, m.nav.spaces.report);
+        // The page under its name, rather than what stands in its place while it loads.
+        const { how } = sponsorDayWords(locale, '2027-03-10').status;
+        const know = page.getByRole('main').getByRole('button', { name: how, exact: true });
+        await expect(know).toBeVisible();
         await check(page);
         // The chances are told with the rest of how the page knows what it says.
-        const { how } = sponsorDayWords(locale, '2027-03-10').status;
-        await page.getByRole('main').getByRole('button', { name: how, exact: true }).click();
+        await know.click();
         await expect(page.getByRole('dialog', { name: how })).toBeVisible();
         await check(page);
       });
@@ -1145,12 +1154,18 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, null);
         await trpc(page.request, 'privateReview.prepare', { projectId: DEMO.project }, 'mutation');
         const w = reviewPageWords(locale, '');
-        // The way to the reviews opens one, with the other at its foot.
+        // The way to the reviews opens the newest that is still to be read, which in this project is not always one of these two.
         await page.goto('/today/review');
         await expect(page).toHaveURL(/\/today\/review\/.+/);
+        const reviews = await trpc<{ id: string; milestone: string; occasion: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
+        const passed = reviews.find((r) => r.occasion === 'passed' && r.milestone === DESIGN_ACCEPTED)!;
+        await page.goto(`/today/review/${passed.id}`);
+        await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: w.signs.title })).toBeVisible();
         await check(page);
-        await page.getByRole('main').getByRole('listitem').filter({ hasText: 'Project kick-off' }).getByRole('link').click();
+        // The one that came late is at its foot.
+        await page.getByRole('main').getByRole('listitem').filter({ hasText: drawn('Project kick-off') }).getByRole('link').click();
+        await expect(heading(page, 'Project kick-off')).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: w.next.title })).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: w.signs.title })).toHaveCount(0);
         await check(page);

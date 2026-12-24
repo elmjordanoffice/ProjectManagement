@@ -125,7 +125,7 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
   await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
   await expect(card.getByRole('radiogroup')).toHaveCount(0);
-  await card.getByRole('textbox', { name: 'What I will work on today' }).fill('Checking the expired prescriptions fix on older phones.');
+  await card.getByRole('textbox', { name: 'What will you work on today?' }).fill('Checking the expired prescriptions fix on older phones.');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(lina.getByText(drawn('Your stand-up is saved. You can change it until the day ends.'))).toBeVisible();
   // It needs nothing more, and can be changed until the day ends.
@@ -195,22 +195,23 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Reem, the client's product owner, answers from Today.
   const reem = await open(browser, 'reem', '/today');
   // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
-  await expect(heading(reem, 'Finished work to accept')).toBeVisible();
+  await expect(leads(reem, 'Finished work to accept')).toBeVisible();
   await expect(reem.getByText('4 items wait for your acceptance.')).toBeVisible();
   // The page opens their list, and never the sprint, which a client's product owner is not shown.
   await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);
   await reem.getByRole('button', { name: 'Look at them', exact: true }).click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
   const returned = drawn('Pay on pick-up or online');
+  // Every button says whose item it is, for whoever hears them one after another.
   for (const [n, accepted] of ['See when a refill is ready', 'The refill list shows expired prescriptions'].entries()) {
-    await sheet.getByRole('listitem').filter({ hasText: accepted }).getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect(reem.getByText('Accepted.', { exact: true }).first()).toBeVisible();
+    await sheet.getByRole('listitem').filter({ hasText: accepted }).getByRole('button', { name: `Accept: ${accepted}`, exact: true }).click();
+    await expect(reem.getByText(`Accepted: ${accepted}`, { exact: true }).first()).toBeVisible();
     await expect(sheet.getByRole('listitem')).toHaveCount(3 - n);
   }
-  await sheet.getByRole('listitem').filter({ hasText: returned }).getByRole('button', { name: 'Return', exact: true }).click();
-  await sheet.getByRole('textbox', { name: 'Why it is returned' }).fill('The card payment step is missing.');
-  await sheet.getByRole('button', { name: 'Return', exact: true }).click();
-  await expect(reem.getByText('Returned to the team.')).toBeVisible();
+  await sheet.getByRole('listitem').filter({ hasText: returned }).getByRole('button', { name: 'Return: Pay on pick-up or online', exact: true }).click();
+  await sheet.getByRole('textbox', { name: 'Why is it returned?' }).fill('The card payment step is missing.');
+  await sheet.getByRole('button', { name: 'Return it', exact: true }).click();
+  await expect(reem.getByText(drawn('Returned: Pay on pick-up or online'))).toBeVisible();
   await expect(sheet.getByRole('listitem')).toHaveCount(1);
   await expect(sheet.getByRole('listitem')).toContainText('Reorder a refill from the prescription history');
   // Reem reads no retrospective and no stand-up.
@@ -285,8 +286,8 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
 test('the stand-up fits a phone, its line and Save within it', async ({ browser }) => {
   const lina = await open(browser, 'lina', '/today', { phone: true });
   await lina.getByRole('button', { name: drawn('Change your stand-up answer'), exact: true }).click();
-  const card = lina.getByTestId('standup-card');
-  await expect(card.getByRole('textbox', { name: 'What I will work on today' })).toHaveValue('Checking the expired prescriptions fix on older phones.');
+  const card = lina.getByRole('dialog', { name: 'Your stand-up for today' });
+  await expect(card.getByRole('textbox', { name: 'What will you work on today?' })).toHaveValue('Checking the expired prescriptions fix on older phones.');
   await expect(card.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 0 });
   const box = await card.boundingBox();
   expect(box!.width).toBeLessThanOrEqual(PHONE.width);
@@ -303,7 +304,7 @@ for (const locale of ['en', 'ar'] as const) {
           at: '/today',
           ready: async (p) => {
             await p.getByRole('button', { name: drawn(m.day.foot.standup), exact: true }).click();
-            await expect(p.getByTestId('standup-card')).toBeVisible();
+            await expect(p.getByRole('dialog', { name: m.agile.standup.card }).getByRole('textbox')).toBeVisible();
           },
         },
         { who: 'yousef', at: '/run/sprint?view=sprint', ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },

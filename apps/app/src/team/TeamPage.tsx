@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { TeamPageWords } from '@almodeer/i18n';
-import { BackTo, Brief, Either, Go, LargeThing, Loading, NotLoaded, Second, useInFrame, useLook, Words } from '../kit';
+import { Brief, Either, Go, LargeThing, Loading, NotLoaded, Second, useInFrame, useLook, Words } from '../kit';
 import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useRegisterReach } from '../registers/data';
@@ -48,7 +48,7 @@ export function Framed({ top, end, children }: { top: ReactNode; end?: ReactNode
   const name = m.team.title;
   useInFrame({ name, back });
   return (
-    <Brief name={name} back={<BackTo {...back} />} end={end} top={top}>
+    <Brief name={name} end={end} top={top}>
       {children}
     </Brief>
   );

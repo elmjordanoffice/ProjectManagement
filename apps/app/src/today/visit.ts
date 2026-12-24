@@ -58,6 +58,17 @@ export function standing<T>(seen: ReadonlyMap<string, T>, live: readonly T[], ke
   return order.map(({ one }) => one);
 }
 
+/**
+ * What stands once a press is taken back, where `was` stood before it. What was done with a part of a matter before that
+ * press is said again, until the list is read that has the rest of it open. Where the list on the page `isOpen` already, as it
+ * was when the press was made, it is open at once: read again, that list is the same one, and nothing would say so later.
+ */
+export function putBack(was: Handled | undefined, isOpen: boolean): Handled {
+  const part = was?.did ?? was?.earlier ?? null;
+  if (!part) return UNTOUCHED;
+  return isOpen ? { ...UNTOUCHED, earlier: part } : { ...was!, did: part, earlier: null, error: null };
+}
+
 const questionsIn = (matters: readonly Matter[]) => matters.flatMap((m) => (m.kind === 'questions' ? m.questions : []));
 const matterKey = (m: Matter) => m.key;
 const questionKey = (q: OpenQuestion) => q.key;
@@ -94,7 +105,7 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
     // Part of a matter may be done before the rest of it, so the way back is to what stood here before this press.
     const was = handled[key];
     const part = was?.did ?? was?.earlier ?? null;
-    const before: Handled = part ? { ...was!, did: part, earlier: null, error: null } : UNTOUCHED;
+    const read = returned(key) ? now.current : null;
     set(key, { busy: true, error: null, chosen });
     try {
       const done = await doing();
@@ -109,7 +120,7 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
         set(key, { busy: true });
         try {
           await undo!();
-          set(key, { ...before });
+          set(key, putBack(was, now.current === read));
         } catch (refused) {
           // The history says why. It stands as it was done, with no way back any more.
           set(key, { ...said, did: { words } });

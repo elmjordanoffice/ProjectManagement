@@ -7,13 +7,15 @@
  *   node sheet/keys.ts first           the first action of every page of tiles
  *   node sheet/keys.ts pressed         Enter and Space on what each story has to press
  *   node sheet/keys.ts pressed p2-     the same, in the stories whose name holds the word
+ *   node sheet/keys.ts --part=1/4      one part of it all, for machines that share it
  *
  * What a press takes away must leave the keyboard on what took its place, Space must do what Enter does wherever a
  * button, a choice or a menu's row is pressed, and what changes must be told. The run fails where any of it is not so.
  */
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
+import { shareOf } from './part.ts';
 import { openStory, steady, storyNames } from './picture.ts';
 
 type Lang = View['lang'];
@@ -108,6 +110,22 @@ async function firstAction(page: Page): Promise<string | null> {
   if (!found) return 'the page has no orange action, or the window no tab bar';
   if (found.bottom > found.tabs) return `the action ends at ${Math.round(found.bottom)}, and the tab bar starts at ${Math.round(found.tabs)}`;
   return found.whole ? null : 'something lies over the action';
+}
+
+/** Presses something that opens a panel as a hand does, which holds the button down for a moment. */
+async function pressedUnder(page: Page, what: Locator): Promise<string | null> {
+  await what.scrollIntoViewIfNeeded();
+  const at = (await what.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(120);
+  const now = (await what.boundingBox())!;
+  await page.mouse.up();
+  if (Math.abs(now.y - at.y) > 1) return `it moved by ${Math.round(now.y - at.y)} under the press`;
+  return page.getByRole('dialog').waitFor({ timeout: 3000 }).then(
+    () => null,
+    () => 'the press opened nothing',
+  );
 }
 
 const FOLD = '[aria-keyshortcuts*="Backslash"]';
@@ -511,6 +529,38 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'plan: a press on what stands under a line that was emptied lands there, and the line goes after it',
+    story: 'p4-plan/ready',
+    width: 1440,
+    run: async (page) => {
+      const lines = page.getByRole('main').getByRole('textbox');
+      const count = await lines.count();
+      await lines.nth(2).fill('');
+      const wrong = await pressedUnder(page, page.getByRole('main').getByRole('button', { name: /2\.3/ }).first());
+      if (wrong) return wrong;
+      await page.waitForTimeout(100);
+      const left = await lines.count();
+      return left === count - 1 ? null : `of ${count} lines ${left} are left`;
+    },
+  },
+  {
+    name: 'slides: a press on what stands under a full one that is written on lands there, and the slide shuts after it',
+    story: 'p4-kickoff/long',
+    width: 1440,
+    run: async (page) => {
+      const slide = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('textbox') }).filter({ has: page.getByRole('list') }).nth(1);
+      const tall = () => slide.evaluate((el) => el.getBoundingClientRect().height);
+      const shut = await tall();
+      await slide.getByRole('textbox').nth(1).focus();
+      const open = await tall();
+      if (open <= shut) return `it is ${open} tall while it is written on, and ${shut} before`;
+      const wrong = await pressedUnder(page, slide.getByRole('button', { name: /2\.1/ }).first());
+      if (wrong) return wrong;
+      await page.waitForTimeout(100);
+      return (await tall()) === shut ? null : `it stays ${await tall()} tall`;
+    },
+  },
+  {
     name: 'search: what an answer says is told, and none of its buttons',
     story: 'frame/search-answer',
     width: 1440,
@@ -606,7 +656,7 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
 const AT_ONCE = 4;
 
 async function main() {
-  const asked = process.argv.slice(2);
+  const { named: asked, mine } = shareOf(process.argv.slice(2));
   const sheet = await buildSheet();
   const browser: Browser = await chromium.launch(steady);
   let count = 0;
@@ -618,7 +668,7 @@ async function main() {
     for (const fault of wrong) console.log(fault);
   };
   try {
-    for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
+    for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
         const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false });
         page.setDefaultTimeout(5000);
@@ -632,12 +682,15 @@ async function main() {
       const does = new Set<string>();
       const holds = new Set<string>();
       const slow: string[] = [];
-      const all = names.flatMap((story) => [1440, 390].map((width) => ({ story, width })));
+      const wide = names.flatMap((story) => [1440, 390].map((width) => ({ story, width })));
+      const all = wide.filter((_, at) => mine(at));
+      const others = wide.filter((_, at) => !mine(at));
+      const walked = all.length;
+      const opens = ({ story, width }: (typeof wide)[number]) => openStory(browser, sheet, { story, lang: 'en', look: 'light', text: 100, width, height: HEIGHT, still: true, sharp: false });
       const next = async () => {
         for (let one = all.shift(); one; one = all.shift()) {
           const { story, width } = one;
-          const open = () => openStory(browser, sheet, { story, lang: 'en', look: 'light', text: 100, width, height: HEIGHT, still: true, sharp: false });
-          const press = (wait?: number) => pressedIn(open, does, holds, wait).catch((error: Error) => [error.message.split('\n')[0]!]);
+          const press = (wait?: number) => pressedIn(() => opens(one), does, holds, wait).catch((error: Error) => [error.message.split('\n')[0]!]);
           // On a busy machine one of the two can be slow to show, so what is wrong is tried once more with more time.
           const first = await press();
           const wrong = first.length ? await press(2500) : [];
@@ -647,9 +700,13 @@ async function main() {
       };
       await Promise.all(Array.from({ length: AT_ONCE }, next));
       // Said on its own, so that a page that is slow to answer a key is seen.
-      if (slow.length) console.log(`${slow.length} of ${names.length * 2} needed a second try with more time:\n${slow.map((one) => `  ${one}`).join('\n')}`);
+      if (slow.length) console.log(`${slow.length} of ${walked} needed a second try with more time:\n${slow.map((one) => `  ${one}`).join('\n')}`);
       // In many stories a press leads nowhere, so for each kind there has to be one where it is seen to do something.
-      if (asked.length < 2) for (const kind of holds) for (const key of ['Enter', 'Space']) done(does.has(`${key} on a ${kind}`) ? [] : [`pressed: ${key} on a ${kind} does nothing in any story`]);
+      // What this part's own stories don't show is looked for in the others' until it is found.
+      const kinds = [...holds];
+      const unseen = () => kinds.some((kind) => !does.has(`Enter on a ${kind}`) || !does.has(`Space on a ${kind}`));
+      if (asked.length < 2) for (let one = others.shift(); one && unseen(); one = others.shift()) await pressedIn(() => opens(one!), does, holds).catch(() => []);
+      if (asked.length < 2) for (const kind of kinds) for (const key of ['Enter', 'Space']) done(does.has(`${key} on a ${kind}`) ? [] : [`pressed: ${key} on a ${kind} does nothing in any story`]);
     }
   } finally {
     await browser.close();

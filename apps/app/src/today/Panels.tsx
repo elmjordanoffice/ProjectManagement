@@ -11,9 +11,9 @@ import { Face } from '../drawings';
 import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useGrows, useLook, Words, type Did } from '../kit';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { AcceptSheet } from '../rituals/SprintToday';
-import { OwnStandup } from '../rituals/Standup';
 import { lineWords, shownLines } from '../since/lines';
+import { AcceptPanel } from '../sprints/Panels';
+import { StandupPanel } from '../sprints/StandupView';
 import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
@@ -27,13 +27,10 @@ import { standing } from './visit';
 
 /** A form of its own over the page: the stand-up, finished work to accept, a benefit's value. */
 export function Forms({ over, onClose }: { over: Over | null; onClose: () => void }) {
-  const { m } = useLook();
   return (
     <>
-      <Panel open={over === 'standup'} onClose={onClose} title={m.agile.standup.card} fills>
-        <OwnStandup onSaved={onClose} />
-      </Panel>
-      <AcceptSheet open={over === 'accept'} onClose={onClose} />
+      {over === 'standup' ? <StandupPanel onClose={onClose} /> : null}
+      {over === 'accept' ? <AcceptPanel onClose={onClose} /> : null}
       {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet benefitId={over.value} onClose={onClose} /> : null}
     </>
   );

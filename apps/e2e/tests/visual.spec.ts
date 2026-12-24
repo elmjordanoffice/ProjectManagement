@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, ensureReading, preparePlanSet, presetLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, darkTile, ensureReading, expectPage, preparePlanSet, presetLook, signInAs, trpc } from './helpers';
 
 /**
  * Visual regression for the core screens: each is compared with the picture committed beside this
@@ -59,7 +59,11 @@ type Screen = {
   mask?: (page: Page) => Locator[];
 };
 
-const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
+/** The page of that name is here, and nothing on it is on its way any more. */
+async function whole(page: Page, name: string) {
+  await expectPage(page, name);
+  await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
+}
 
 const SDD = 'Write the solution design document';
 
@@ -70,7 +74,8 @@ const SCREENS: Screen[] = [
     signedIn: false,
     looks: [EN, AR, DARK],
     ready: async (p, ar) => {
-      await h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى «المدير»', ar);
+      await expect(p).toHaveTitle(ar ? 'تسجيل الدخول إلى «المدير»' : 'Sign in to Almodeer');
+      await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(p.getByRole('img').first()).toBeVisible();
     },
   },
@@ -80,7 +85,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN, AR, DARK],
     ready: async (p, ar) => {
-      await h1(p, 'Schedule', 'الجدول الزمني', ar);
+      await whole(p, ar ? 'الجدول الزمني' : 'Schedule');
       await expect(p.getByText(SDD).first()).toBeVisible();
     },
   },
@@ -90,9 +95,10 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN, AR, DARK, PHONE],
     ready: async (p, ar) => {
-      await h1(p, 'Tasks', 'المهام', ar);
+      await whole(p, ar ? 'المهام' : 'Tasks');
+      // What is in hand now, and the last of what comes later.
+      await expect(p.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
       await expect(p.getByText('Hand over and close the project').first()).toBeVisible();
-      await expect(p.getByRole('region', { name: ar ? 'ما يهم الآن' : 'What matters now' })).toBeVisible();
     },
   },
   {
@@ -101,7 +107,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Tasks', 'المهام', ar);
+      await whole(p, ar ? 'المهام' : 'Tasks');
       await expect(p.getByText(SDD).first()).toBeVisible();
     },
   },
@@ -111,24 +117,20 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN, AR, DARK, PHONE],
     ready: async (p, ar) => {
-      // Today as it first opens (the redesign): its title, the next step and the decisions.
-      await expect(p.getByRole('heading', { level: 1, name: ar ? /^اليوم/ : /^Today/ })).toBeVisible();
-      await expect(p.getByTestId('next-step')).toBeVisible();
-      await expect(p.getByRole('heading', { name: ar ? 'بانتظار قرارك' : 'Waiting for your decision' })).toBeVisible();
+      // Today as it first opens: what needs the reader first, on its dark tile, with what to do about it.
+      await whole(p, ar ? 'اليوم' : 'Today');
+      await expect(darkTile(p).getByRole('heading', { level: 2 }).first()).toBeVisible();
     },
   },
   {
     name: 'documents',
-    // The contract reading, as Documents showed it before the archive's Files became its first view (step 3h-a).
-    path: '/plan/documents?view=reading',
+    path: '/plan/documents',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Documents', 'المستندات', ar);
-      await expect(p.getByText('Contract · 4 pages · 38 passages')).toBeVisible();
+      await whole(p, ar ? 'المستندات' : 'Documents');
+      await expect(p.getByRole('main').getByText(/Services agreement/).first()).toBeVisible();
     },
-    // The day the reading ran: the day of the test run.
-    mask: (p) => [p.getByText(/^Read on /)],
   },
   {
     name: 'plans',
@@ -136,7 +138,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Charter and plans', 'الميثاق والخطط', ar);
+      await whole(p, ar ? 'الميثاق والخطط' : 'Charter and plans');
       await expect(p.locator('a[href="/plan/plans/communication"]')).toBeVisible();
     },
     // The day the charter was approved: the day of the test run.
@@ -148,7 +150,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Charter', 'ميثاق المشروع', ar);
+      await whole(p, ar ? 'ميثاق المشروع' : 'Charter');
       await expect(p.getByRole('heading', { level: 2 }).first()).toBeVisible();
     },
     mask: (p) => [p.getByText(/^Approved on /)],
@@ -159,7 +161,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await whole(p, ar ? 'الالتزامات' : 'Commitments');
       // It opens on who waits on whom, at the reader.
       await expect(p.getByRole('button', { name: ar ? 'من ينتظر من' : 'Who waits on whom', pressed: true })).toBeVisible();
     },
@@ -170,7 +172,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Team and roles', 'الفريق والأدوار', ar);
+      await whole(p, ar ? 'الفريق والأدوار' : 'Team and roles');
       await expect(p.getByText('Dana Yassin').first()).toBeVisible();
     },
   },
@@ -180,41 +182,42 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Stages', 'المراحل', ar);
+      await whole(p, ar ? 'المراحل' : 'Stages');
       await expect(p.getByText(ar ? /من \S+ جاهزة/ : /of \d+ ready/).first()).toBeVisible();
     },
   },
 ];
 
-/** The faces the app loads itself (apps/app/app/_layout.tsx); every other face comes from fonts/fonts.conf. */
-const APP_FONTS = [
-  'IBMPlexSansArabic_400Regular',
-  'IBMPlexSansArabic_500Medium',
-  'IBMPlexSansArabic_600SemiBold',
-  'IBMPlexSansArabic_700Bold',
-  'Inter_600SemiBold',
-  'Inter_700Bold',
-];
-
 /**
- * Every one of the app's web fonts that the page's text asks for has loaded. A face loads when text
- * first uses it, so an English page never loads the Arabic ones; one that failed would leave the text
- * in a fallback face, and the page would still pass its other checks.
+ * Every one of the app's own faces (apps/app/src/theme/faces.web.ts) that draws a letter on the page has loaded; every
+ * other face comes from fonts/fonts.conf. A face loads when a letter it is for is first written, so a page without Arabic
+ * never loads the Arabic ones; one that failed would leave the text in a fallback face, and the page would still pass its
+ * other checks.
  */
 async function appFontsLoaded(page: Page) {
-  const notLoaded = () =>
-    page.evaluate(async (appFonts) => {
+  const faces = () =>
+    page.evaluate(async () => {
       await document.fonts.ready;
+      const plain = (family: string) => family.trim().replace(/["']/g, '');
+      const app = new Map(
+        [...document.fonts].map((face) => {
+          const ranges = face.unicodeRange.split(',').map((range) => range.trim().slice(2).split('-').map((x) => parseInt(x, 16)));
+          return [plain(face.family), { loaded: face.status === 'loaded', has: (letter: number) => ranges.some(([first, last]) => letter >= first! && letter <= (last ?? first!)) }] as const;
+        }),
+      );
       const asked = new Set<string>();
       for (const el of document.querySelectorAll('body *')) {
-        if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) continue;
-        for (const family of getComputedStyle(el).fontFamily.split(',')) asked.add(family.trim().replace(/["']/g, ''));
+        const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? '').join('').trim();
+        if (!text || !el.checkVisibility()) continue;
+        const families = getComputedStyle(el).fontFamily.split(',').map(plain);
+        // The first that has the letter draws it. A face that isn't the app's may have any.
+        for (const letter of new Set(text)) asked.add(families.find((family) => app.get(family)?.has(letter.codePointAt(0)!) ?? true) ?? '');
       }
-      const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')));
-      return { asked: appFonts.filter((f) => asked.has(f)), missing: appFonts.filter((f) => asked.has(f) && !loaded.has(f)) };
-    }, APP_FONTS);
-  await expect.poll(async () => (await notLoaded()).missing).toEqual([]);
-  return (await notLoaded()).asked;
+      const ours = [...asked].filter((family) => app.has(family)).sort();
+      return { asked: ours, missing: ours.filter((family) => !app.get(family)!.loaded) };
+    });
+  await expect.poll(async () => (await faces()).missing).toEqual([]);
+  return (await faces()).asked;
 }
 
 /**
@@ -251,7 +254,8 @@ test.beforeAll(async ({ browser }) => {
   // journeys check that opening Today records them).
   await trpc(page.request, 'people.refresh', { projectId: DEMO.project }, 'mutation');
   await page.goto('/today');
-  await expect(page.getByTestId('next-step')).toBeVisible();
+  await expectPage(page, 'Today');
+  await expect(darkTile(page)).toBeVisible();
   await ctx.close();
 });
 

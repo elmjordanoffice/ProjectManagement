@@ -9,7 +9,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { StakeholderPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
 import { Countdown, Face } from '../drawings';
-import { Act, Acts, BackTo, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
 import { own } from '../knowledge/words';
 import { usePlan } from '../plan/data';
 import { useRegisterReach, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
@@ -46,7 +46,7 @@ function Framed({ large, locked, children }: { large: ReactNode; locked?: ReactN
   const name = m.registerPages.pages.stakeholders;
   useInFrame({ name, back });
   return (
-    <Brief name={name} back={<BackTo {...back} />} end={locked} top={large}>
+    <Brief name={name} end={locked} top={large}>
       {children}
     </Brief>
   );

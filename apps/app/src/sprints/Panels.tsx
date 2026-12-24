@@ -1,15 +1,17 @@
 /** What opens beside the board: a full column's question, the answers finished work waits for, what done means, the past sprints, cancelling, and an item to add. */
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import type { ItemKind } from '@almodeer/domain';
 import { useLook } from '../kit/look';
-import { Act, Acts, Answers, Field, Go, NotSaved, Panel, PickField, Row, Rows, Second } from '../kit/parts';
+import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
+import { useProjectId } from '../rituals/data';
 import type { BacklogPage, SprintPage } from './data';
 import { SizeRow } from './pieces';
-import { useSave, type BoardItem, type Column, type Item, type Work } from './useWork';
+import { useSave, useSprintWords, type BoardItem, type Column, type Item, type Work } from './useWork';
 import { criteriaLines } from './words';
 
 /** A column that holds its limit already: it asks once, and nothing is refused. */
@@ -51,6 +53,7 @@ export function FullPanel({ page, item, to }: { page: Work; item: BoardItem; to:
 /** Accept with one press, or return with a reason. The product owner answers; for a client's own, a manager writes down what was said. */
 export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>; item: Pick<Item, 'id' | 'name'> & { can: 'answer' | 'record' } }) {
   const { w, projectId } = page;
+  const { m } = useLook();
   const client = useTRPCClient();
   const save = useSave();
   const [reason, setReason] = useState<string | null>(null);
@@ -74,7 +77,7 @@ export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>
         <View style={{ gap: 10 }}>
           <Field label={w.waiting.why} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, 500))} focused />
           <Acts>
-            <Go waiting={save.busy} notYet={reason.trim() ? null : w.waiting.why} onPress={() => send('returned')}>
+            <Go waiting={save.busy} notYet={reason.trim() ? null : m.rituals.errors.reasonRequired} onPress={() => send('returned')}>
               {w.waiting.returnIt}
             </Go>
             <Act small onPress={() => setReason(null)}>
@@ -117,6 +120,38 @@ export function AnswersPanel({ page }: { page: Work }) {
         </View>
       ) : (
         <Words tone="mute">{w.waiting.none}</Words>
+      )}
+    </Panel>
+  );
+}
+
+/** Finished work that waits for the reader's own answer, over Today: a client's product owner is shown no sprint. */
+export function AcceptPanel({ onClose }: { onClose: () => void }) {
+  const { c, m } = useLook();
+  const trpc = useTRPC();
+  const projectId = useProjectId();
+  // No date is said here, so there is no day to say it from.
+  const w = useSprintWords('');
+  const waiting = useQuery(trpc.sprintReview.waiting.queryOptions({ projectId }, { enabled: !!projectId }));
+  return (
+    <Panel open onClose={onClose} title={m.rituals.today.waitingTitle}>
+      {waiting.data?.length ? (
+        <View role="list" aria-label={m.rituals.today.waitingTitle}>
+          {waiting.data.map((item, i) => (
+            <View key={item.id} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair, paddingVertical: 14, gap: 10 }}>
+              <Words weight="600" record="whole" heading={3}>
+                {item.name}
+              </Words>
+              <AnswerActs page={{ w, projectId }} item={{ ...item, can: 'answer' }} />
+            </View>
+          ))}
+        </View>
+      ) : waiting.data ? (
+        <Words tone="mute">{w.waiting.none}</Words>
+      ) : waiting.isError ? (
+        <NotLoaded error={waiting.error} onRetry={() => void waiting.refetch()} />
+      ) : (
+        <Loading blocks={[{ kind: 'rows', count: 3 }]} />
       )}
     </Panel>
   );

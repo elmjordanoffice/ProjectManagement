@@ -209,10 +209,6 @@ export const agileEn = {
     name: 'Stand-up',
     card: 'Your stand-up for today',
     itemsDone: 'Your items in this sprint are done.',
-    stuck: 'Stuck',
-    today: 'What I will work on today',
-    save: 'Save',
-    thanks: 'Thank you for saying so early. It reaches {lead}, the team lead.',
     summary: {
       /** Before any answer is in, with no word on what is stuck, which only answers can say. */
       noneIn: plural({ one: 'No answer is in yet. 1 answer is still to come.', other: 'No answer is in yet. {count} answers are still to come.' }),

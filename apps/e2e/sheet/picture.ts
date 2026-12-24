@@ -90,6 +90,13 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   await page.route(/^http:\/\/sheet\/pictures\/[\w-]+\.png$/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: fileURLToPath(new URL(`./answers${new URL(route.request().url()).pathname}`, import.meta.url)) }));
   await page.goto(sheet + toHash(shot, true));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 15_000 }).catch(() => wrong.push('its letters never came'));
+  // The other language's come once the page has words in it.
+  const failed = await page.evaluate(async () => {
+    document.body.getBoundingClientRect();
+    await document.fonts.ready;
+    return [...document.fonts].filter((face) => face.status === 'error').map((face) => face.family);
+  });
+  if (failed.length > 0) wrong.push(`no letters of ${failed.join(', ')}`);
   await page.waitForTimeout(shot.still ? 100 : 400);
   await atRest(page);
   if (shot.height === undefined) {

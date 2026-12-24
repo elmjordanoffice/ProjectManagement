@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { LIMITS } from '@almodeer/domain';
 import { interpolate, kickoffPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Ground, useLanding, useLook, Words, type TargetNode } from '../../kit';
+import { afterPress } from '../../kit/afterPress';
 import { Speaks } from '../../kit/look';
 import { useSheet } from '../../kit/Paper';
 import { useTurns } from '../../kit/parts/Unfolds';
@@ -117,6 +118,7 @@ function OneSlide({ slide, number, width, from, project, inPlace, onOpen, marked
   const land = useLanding();
   const [near, setNear] = useState(false);
   const [writing, setWriting] = useState(false);
+  const inside = useRef(false);
   const [whole, setWhole] = useState(false);
   const box = useRef<TargetNode>(null);
   const turn = useTurns(box, whole, setWhole);
@@ -137,8 +139,15 @@ function OneSlide({ slide, number, width, from, project, inPlace, onOpen, marked
         of="raised"
         onPointerEnter={() => setNear(true)}
         onPointerLeave={() => setNear(false)}
-        onFocus={() => setWriting(inPlace)}
-        onBlur={() => setWriting(false)}
+        onFocus={() => {
+          inside.current = true;
+          setWriting(inPlace);
+        }}
+        // It shuts once the press that left it has landed: what stands under it would go up with its foot.
+        onBlur={() => {
+          inside.current = false;
+          afterPress(() => inside.current || setWriting(false));
+        }}
         style={[
           { borderRadius: 4, boxShadow: lift, paddingTop: set.margin.top, paddingBottom: set.margin.bottom, paddingHorizontal: set.margin.side },
           shaped ? { height: set.height } : { minHeight: set.height },

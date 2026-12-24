@@ -238,10 +238,6 @@ export const agileAr: typeof agileEn = {
     name: 'الوقفة اليومية',
     card: 'وقفتك اليومية لهذا اليوم',
     itemsDone: 'أُنجزت بنودك في هذه الدورة.',
-    stuck: 'متعثّر',
-    today: 'ما سأعمل عليه اليوم',
-    save: 'حفظ',
-    thanks: 'شكرًا لقولك ذلك مبكرًا. يصل ذلك إلى {lead}، قائد الفريق.',
     summary: {
       noneIn: plural({
         one: 'لم تصل الإجابة بعد.',

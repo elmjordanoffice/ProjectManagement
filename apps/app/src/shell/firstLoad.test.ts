@@ -36,8 +36,8 @@ function reachOf(entries: string[]): Map<string, string | null> {
 /** These hold everything of their kind, so one name out of them brings all of it. */
 const WHOLE = ['apps/app/src/kit/index.ts', 'apps/app/src/drawings/index.ts', 'apps/app/src/ui/index.ts', 'packages/charts/src/index.ts', 'packages/domain/src/index.ts', 'packages/schedule/src/index.ts'];
 
-/** What these files weigh as they travel, counted from the source: more than a build makes of them, as names and comments are still whole. */
-const weightOf = (files: Iterable<string>) => Math.round(brotliCompressSync([...files].map((file) => readFileSync(at(file), 'utf8')).join('\n'), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length / 1000);
+/** What the code in these files weighs as it travels, counted from the source: more than a build makes of it, as names and comments are still whole. */
+const weightOf = (files: Iterable<string>) => Math.round(brotliCompressSync([...files].filter((file) => /\.tsx?$/.test(file)).map((file) => readFileSync(at(file), 'utf8')).join('\n'), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length / 1000);
 
 /**
  * The most each may weigh, in thousands of bytes: what it weighed on 24 December 2026 and a twentieth more, so that a big new

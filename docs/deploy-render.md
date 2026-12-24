@@ -33,7 +33,7 @@ The demo copy is the fictional company Sarab Systems delivering a patient portal
 | Salma Rahman | salma@qamar-health.example | Client representative |
 | Rami Aoun | rami@bayan-hosting.example | Vendor representative |
 
-Any other email address typed under **Another email address** gets a new, empty account of its own.
+Any other email address, typed under **Another address**, gets a new, empty account of its own.
 
 ## After that
 
@@ -52,7 +52,7 @@ For whoever looks after it:
 - The public address (`BETTER_AUTH_URL` and `APP_ORIGIN`) comes from `RENDER_EXTERNAL_URL`, which Render sets for a web service. For a domain of your own, set both in the service's **Environment** to that address.
 - The file key comes from `FILE_ENCRYPTION_SECRET`, so files stay readable as long as that setting is unchanged.
 
-**What was checked, and what was not.** The image was built and run locally with Docker against PostgreSQL 16, with a database user that may create roles but is not a superuser, as Render's is expected to be: the roles were created, the migrations applied, the demo seeded once and not again on restart, signing in as Layla and opening Today worked, a plan exported to PDF, and an uploaded PDF was read. `render.yaml` was written from Render's Blueprint specification as known, **not checked against Render's current specification**. Whether Render's database user may create roles, the prices, and how long Render's build takes were not checked either.
+**What was checked, and what was not.** The image was built and run locally with Docker against PostgreSQL 16, with a database user that may create roles but is not a superuser, as Render's is expected to be: the roles were created, the migrations applied, the demo seeded once and not again on restart, signing in as Layla and opening Today worked, a plan exported to PDF, and an uploaded PDF was read. On 24 December 2026 the image was built again as `render.yaml` has it built and run with that file's settings, without a browser: it started, seeded once and not again, signed Layla in, read an uploaded PDF and exported a report to PDF. `render.yaml` was written from Render's Blueprint specification as known, **not checked against Render's current specification**. Whether Render's database user may create roles, the prices, and how long Render's build takes were not checked either.
 
 ## A real copy
 

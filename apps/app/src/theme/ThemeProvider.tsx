@@ -47,17 +47,14 @@ const ARABIC_FAMILY: Record<TextStyle['fontWeight'], string> = {
   '400': 'IBMPlexSansArabic_400Regular',
   '500': 'IBMPlexSansArabic_500Medium',
   '600': 'IBMPlexSansArabic_600SemiBold',
-  '700': 'IBMPlexSansArabic_700Bold',
 };
 
 /**
- * The family for a script and weight: the system face for Latin, bundled IBM Plex Sans Arabic for
- * Arabic off Apple platforms, and Inter, the brand face, for Latin display moments (sign-in, About,
- * empty-state headlines).
+ * The family for a script and weight in the older parts: the system face for Latin, and bundled IBM Plex Sans Arabic for
+ * Arabic off Apple platforms.
  */
-export function familyFor(script: Locale, weight: TextStyle['fontWeight'], display = false): string | undefined {
+export function familyFor(script: Locale, weight: TextStyle['fontWeight']): string | undefined {
   if (script === 'ar') return Platform.OS === 'ios' ? undefined : ARABIC_FAMILY[weight];
-  if (display) return weight === '700' ? 'Inter_700Bold' : 'Inter_600SemiBold';
   return Platform.OS === 'web' ? fontFamily.systemWeb : undefined;
 }
 

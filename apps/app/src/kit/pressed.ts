@@ -7,6 +7,16 @@ interface Pressed {
   at: { x: number; y: number } | null;
   node: unknown;
   time: number;
+  /** Whether it was open before the press, where the control says so. */
+  was: boolean | null;
+  /** What it opened has been shut again. */
+  over: boolean;
+}
+
+/** What a control says of what it opens: that it does, and whether that is open now. */
+interface Opens {
+  'aria-haspopup'?: unknown;
+  'aria-expanded'?: boolean | null | undefined;
 }
 
 /** What opens later than this wasn't opened by that press. */
@@ -25,14 +35,19 @@ const light = (id: string, by: 1 | -1) => {
 };
 
 export const pressed = {
-  note(id: string, node: unknown, at: Pressed['at']): void {
-    last = { id, node, at, time: performance.now() };
+  note(id: string, node: unknown, at: Pressed['at'], control: object = {}): void {
+    last = { id, node, at, time: performance.now(), was: (control as Opens)['aria-expanded'] ?? null, over: false };
   },
   /**
-   * Whether this is only the second half of a double press on what opened something: it doesn't close it again. What
-   * `opens` for sure needs no waiting for what it opened to be there.
+   * Whether this is only the second half of a double press, on what the first half opened or shut: that is done once. What
+   * it opened may not be there yet, so the control's own word is taken for it. Where the first press opened nothing, as on a
+   * table's cell, which it only came to, or where that has been shut since, by Escape say, this one counts, however soon it comes.
    */
-  twice: (id: string, time: number, opens: boolean): boolean => (opens || lit.has(id)) && last?.id === id && time - last.time < TAKES,
+  twice(id: string, time: number, control: object): boolean {
+    if (last?.id !== id || last.over || time - last.time >= TAKES) return false;
+    const { 'aria-haspopup': opens, 'aria-expanded': open } = control as Opens;
+    return lit.has(id) || (!!opens && (typeof open !== 'boolean' || open !== last.was));
+  },
   /** Where what is opening now was opened from. */
   at(): Pressed['at'] {
     return last && performance.now() - last.time < RECENT ? last.at : null;
@@ -48,9 +63,13 @@ export const pressed = {
   /** Keeps what was pressed lit until the returned is called. */
   hold(): () => void {
     if (!last || performance.now() - last.time >= RECENT) return () => undefined;
-    const { id } = last;
-    light(id, 1);
-    return () => light(id, -1);
+    const by = last;
+    by.over = false;
+    light(by.id, 1);
+    return () => {
+      by.over = true;
+      light(by.id, -1);
+    };
   },
   lit: (id: string) => lit.has(id),
   listen(tell: () => void): () => void {

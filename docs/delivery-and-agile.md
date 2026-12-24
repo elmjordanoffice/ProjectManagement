@@ -558,15 +558,15 @@ The Scrum Guide 2020 gives the developers a short daily event to inspect progres
 
 **Who is asked.** On each working day of an active sprint, everyone who owns an item in it, done or not, because the whole team plans the day. On the demo on 10 March: Tariq Habib, Dana Yassin, Sami Odeh and Lina Farouk.
 
-**The card, on the person's own Today:** "Your stand-up for today" «وقفتك اليومية لهذا اليوم», counted as one item in their Today ring until answered. It holds:
-- each of their unfinished items in the sprint, with the one-tap confidence of `docs/commitments.md` section 2, unchanged: a tap saves a check-in, as everywhere. With every item of theirs done, the card says "Your items in this sprint are done." «أُنجزت بنودك في هذه الدورة.» and asks only for the line below;
-- "Stuck" «متعثّر» on each item, a switch that asks "What holds it up?" «ما الذي يعيقه؟» (1 to 500 characters);
-- "What I will work on today" «ما سأعمل عليه اليوم», optional, one line of up to 280 characters;
+**The card, on the person's own Today:** "Your stand-up for today" «وقفتك اليومية لهذا اليوم», counted as one item in their Today ring until answered. It opens over the page, and is the same whether it is answered there or on the sprint's page. It holds:
+- each of their unfinished items in the sprint with four words, "Sure", "Likely", "At risk" and "Stuck" «مؤكد، مرجّح، معرّض للخطر، متعثّر». The first three are the one-tap confidence of `docs/commitments.md` section 2: a tap saves a check-in, as everywhere, and "It will miss its day" «سيفوت موعده» follows an item at risk. With every item of theirs done, the card says "Your items in this sprint are done." «أُنجزت بنودك في هذه الدورة.» and asks only for the line below;
+- "What would help?" «ما الذي يساعد؟» under an item that is at risk, where it can be left empty, and under one that is stuck, where it is asked for (1 to 500 characters);
+- "What will you work on today?" «علامَ ستعمل اليوم؟», optional, one line of up to 280 characters;
 - "Save" «حفظ».
 
-Saving with an item stuck says "Thank you for saying so early. It reaches Yousef Karim, the team lead." «شكرًا لقولك ذلك مبكرًا. يصل ذلك إلى Yousef Karim، قائد الفريق.», as lowering confidence is thanked (principle 5). The answer can be changed until the project's day ends.
+Saving with an item stuck says "Saved, and thank you for saying so early. It reaches Yousef Karim, the team lead." «حُفظت إجابتك، وشكرًا لقول ذلك مبكرًا. يصل ذلك إلى Yousef Karim، قائد الفريق.», as lowering confidence is thanked (principle 5). The answer can be changed until the project's day ends.
 
-**Recorded for someone else.** The team lead and the managers can record an answer for a person without an account, or as said in a stand-up held in the room: "Record an answer for {name}" «تسجيل إجابة {name}». It reads "as told to {lead}" «كما نُقل إلى {lead}», as a check-in recorded for someone does (`docs/commitments.md` section 2).
+**Recorded for someone else.** The team lead and the managers can record an answer for a person without an account, or as said in a stand-up held in the room: "Record {name}'s answer" «تسجيل إجابة {name}». It reads "as told to {lead}" «كما نُقل إلى {lead}», as a check-in recorded for someone does (`docs/commitments.md` section 2).
 
 **Two people who write one answer.** An answer is saved whole, so it is saved over the one it was written from. When somebody changed that one meanwhile, the second person is told so in the usual words ("Someone changed this meanwhile. It now shows as it is." «غيّر أحدٌ هذا في الأثناء، وهو يظهر الآن كما صار.»), nothing of the first is lost, and what the second typed stays in its field, with the newer words beside it, to be saved over them or left. A field they didn't type in shows the newer answer.
 
@@ -589,7 +589,7 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 
 **Who reads stand-up answers:** the managers, the team lead and the team members on our side. A vendor's person on the team answers their own and reads their own party's. The sponsor, client representatives, observers and the organisation's leaders read none (decision E55; section 20). The answers hold people's own words about their work, as check-ins do, and the sponsor reads no one else's check-in (E32).
 
-**Phone.** The card is one screen: each item a row with the four confidence buttons and the Stuck switch, the line under them, Save at the foot.
+**Phone.** The card is one screen: each item with its four words, what would help under them, the line for the day, Save at the foot.
 
 ### 10.2 The sprint review «مراجعة الدورة»
 

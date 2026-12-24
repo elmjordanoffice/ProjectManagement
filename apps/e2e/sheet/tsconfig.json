@@ -9,7 +9,6 @@
       "react-native": ["../../app/node_modules/react-native/types_generated/index.d.ts"],
       "react-native-reanimated": ["../../app/node_modules/react-native-reanimated"],
       "react-native-svg": ["../../app/node_modules/react-native-svg"],
-      "expo-font": ["../../app/node_modules/expo-font"],
       "react-native-safe-area-context": ["../../app/node_modules/react-native-safe-area-context"],
       "expo-router": ["../../app/node_modules/expo-router"],
       "@tanstack/react-query": ["../../app/node_modules/@tanstack/react-query"],
@@ -19,5 +18,5 @@
       "@almodeer/*": ["../../app/node_modules/@almodeer/*"]
     }
   },
-  "include": ["*.ts", "*.tsx", "stories/*.tsx", "../../app/src/types", "../../app/expo-env.d.ts"]
+  "include": ["*.ts", "*.tsx", "stories/*.tsx", "../../app/src/types", "../../app/src/theme/woff2.d.ts", "../../app/expo-env.d.ts"]
 }

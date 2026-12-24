@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { scopePageWords } from '@almodeer/i18n';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
-import { waiting } from '../../lib/waiting';
+import { unanswered, waiting } from '../../lib/waiting';
 import { useDatesView, useDeliveries } from '../../living/data';
 import { useChangeLog, useRefreshMoney } from '../../money/data';
 import { usePlan } from '../../plan/data';
@@ -133,12 +133,10 @@ function useWeighed(enabled: boolean) {
   return { edge, askers: people.data ? askers : null, waits: [items, dates, documents, people, contract] as const };
 }
 
-const NO_EDGE: ScopeEdge = { outside: [], missing: null, read: false, within: null, weighAt: null, signAt: null };
-
-/** The same for a request's own page, which stands without it: the request says its day, and the contract's words come with it. */
-export function useWeighing(enabled: boolean): { edge: ScopeEdge; askers: readonly Asker[]; waits: boolean } {
+/** The same for a request's own page, which stands without it: the request says its day, and the contract's words come with it. `edge` is null where it couldn't be read. */
+export function useWeighing(enabled: boolean): { edge: ScopeEdge | null; askers: readonly Asker[]; waits: boolean } {
   const { edge, askers, waits } = useWeighed(enabled);
-  return { edge: edge ?? NO_EDGE, askers: askers ?? [], waits: enabled && (!edge || !askers) && !waits.some((one) => one.isError) };
+  return { edge, askers: askers ?? [], waits: enabled && (!edge || !askers) && unanswered(waits) };
 }
 
 export function useChangesSeen(enabled: boolean): { seen: ChangesSeen | null; failed: unknown; retry: () => void } {

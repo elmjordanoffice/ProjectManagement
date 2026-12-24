@@ -40,7 +40,7 @@ export function Fold({ id, title, note, first = false, children }: { id: FoldId;
   const page = useTaskPage();
   const open = page.open.has(id);
   const large = scale >= LARGE;
-  const heard = heardAs(open ? null : `${title}. ${note}`);
+  const heard = heardAs(open || !note ? null : `${title}. ${note}`);
   return (
     <View style={{ marginTop: first ? 26 : 0, borderTopWidth: 1, borderColor: c.hair }}>
       <View role="heading" aria-level={3}>

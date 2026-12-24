@@ -165,11 +165,30 @@ export function whyFits(at: { locale: 'en' | 'ar'; today: string }, offer: Pick<
   return why ? whyLines(at.locale, [why])[0]! : null;
 }
 
-export function OfferRow({ offer, lesson, all, today, first, ...answers }: Omit<AnswersOf, 'cost' | 'offer'> & { offer: Offer; lesson: OrgLesson | null; all: readonly (CostOrSaving | null)[]; today: string; first: boolean }) {
+export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<AnswersOf, 'cost' | 'offer'> & { offer: Offer; lesson: OrgLesson | null; all: readonly (CostOrSaving | null)[]; today: string; first: boolean }) {
   const { c, layout, locale } = useLook();
   const cost = lesson?.costOrSaving ?? null;
   const why = whyFits({ locale, today }, offer);
   const learned = lesson?.learned ?? offer.whatHappened;
+  const phone = layout === 'phone';
+  // On a phone the page's first lesson has its answer in sight: why it fits stands before it, and its story after it.
+  const early = phone && first;
+  const story = learned ? (
+    <Words tone="mute" record="whole">
+      {learned}
+    </Words>
+  ) : null;
+  const reason = why ? (
+    <Words as="note" tone="mute">
+      {why}
+    </Words>
+  ) : null;
+  const next = offer.nextTime ? <ThisTime>{offer.nextTime}</ThisTime> : null;
+  const answers = (
+    <View style={{ marginTop: phone ? 8 : 4 }}>
+      <Answers offer={offer} cost={cost} {...of} />
+    </View>
+  );
   return (
     <View role="listitem" style={[{ paddingVertical: 26 }, first ? { paddingTop: 0 } : { borderTopWidth: 1, borderTopColor: c.hair }]}>
       <Cols apart={12}>
@@ -182,23 +201,15 @@ export function OfferRow({ offer, lesson, all, today, first, ...answers }: Omit<
               <Opens to={{ href: lessonHref(offer.lessonId) }} level={2}>
                 {offer.title}
               </Opens>
-              {learned ? (
-                <Words tone="mute" record="whole">
-                  {learned}
-                </Words>
-              ) : null}
+              {early ? reason : story}
             </View>
-            <View style={{ gap: 2 }}>
-              {offer.nextTime ? <ThisTime>{offer.nextTime}</ThisTime> : null}
-              {why ? (
-                <Words as="note" tone="mute">
-                  {why}
-                </Words>
-              ) : null}
+            {early ? answers : null}
+            <View style={{ gap: early ? 8 : 2 }}>
+              {early ? story : null}
+              {next}
+              {early ? null : reason}
             </View>
-            <View style={{ marginTop: layout === 'phone' ? 8 : 4 }}>
-              <Answers offer={offer} cost={cost} {...answers} />
-            </View>
+            {early ? null : answers}
           </View>
         </Col>
       </Cols>
