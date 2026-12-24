@@ -49,6 +49,22 @@ describe('what was pressed', () => {
     close();
   });
 
+  it('opens again what has been shut since, however soon the next press comes, and a double press that shuts it shuts it once', () => {
+    vi.useFakeTimers();
+    pressed.note('row', null, null);
+    const escape = pressed.hold();
+    vi.advanceTimersByTime(40);
+    escape();
+    expect(pressed.twice('row', performance.now(), true)).toBe(false);
+    pressed.note('row', null, null);
+    const shut = pressed.hold();
+    vi.advanceTimersByTime(600);
+    pressed.note('row', null, null);
+    shut();
+    vi.advanceTimersByTime(40);
+    expect(pressed.twice('row', performance.now(), true)).toBe(true);
+  });
+
   it('has nothing to do with what opens by itself, long after', () => {
     vi.useFakeTimers();
     pressed.note('row', 'its node', { x: 10, y: 20 });

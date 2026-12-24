@@ -7,6 +7,8 @@ interface Pressed {
   at: { x: number; y: number } | null;
   node: unknown;
   time: number;
+  /** What it opened has been shut again. */
+  over: boolean;
 }
 
 /** What opens later than this wasn't opened by that press. */
@@ -26,13 +28,14 @@ const light = (id: string, by: 1 | -1) => {
 
 export const pressed = {
   note(id: string, node: unknown, at: Pressed['at']): void {
-    last = { id, node, at, time: performance.now() };
+    last = { id, node, at, time: performance.now(), over: false };
   },
   /**
    * Whether this is only the second half of a double press on what opened something: it doesn't close it again. What
-   * `opens` for sure needs no waiting for what it opened to be there.
+   * `opens` for sure needs no waiting for what it opened to be there. Once that has been shut, by Escape say, a press
+   * opens it again, however soon it comes.
    */
-  twice: (id: string, time: number, opens: boolean): boolean => (opens || lit.has(id)) && last?.id === id && time - last.time < TAKES,
+  twice: (id: string, time: number, opens: boolean): boolean => (opens || lit.has(id)) && last?.id === id && !last.over && time - last.time < TAKES,
   /** Where what is opening now was opened from. */
   at(): Pressed['at'] {
     return last && performance.now() - last.time < RECENT ? last.at : null;
@@ -48,9 +51,13 @@ export const pressed = {
   /** Keeps what was pressed lit until the returned is called. */
   hold(): () => void {
     if (!last || performance.now() - last.time >= RECENT) return () => undefined;
-    const { id } = last;
-    light(id, 1);
-    return () => light(id, -1);
+    const by = last;
+    by.over = false;
+    light(by.id, 1);
+    return () => {
+      by.over = true;
+      light(by.id, -1);
+    };
   },
   lit: (id: string) => lit.has(id),
   listen(tell: () => void): () => void {
