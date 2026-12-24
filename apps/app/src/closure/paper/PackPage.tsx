@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { useForm } from '../../drafts/useDraft';
 import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
@@ -27,7 +28,7 @@ import { DotsThreeIcon } from '../../ui/icons';
 import { lostOf } from '../../ui/untilHere';
 import { useClosureList, usePack, usePackLinks, usePackOffers, type ManagerPack, type SharedPack } from '../data';
 import { ItemChanged, usePackRefusal } from '../refusals';
-import { Answering, type Choice } from './Answering';
+import { Answering, type Typed } from './Answering';
 import { lineName, spotOf, useDraftNotes, useInOrOut, useToSettle, type ToSettle } from './DraftNotes';
 import { packName, partOf, shortName, type SheetItem } from './facts';
 import { Given, LinksPanel, packHref, STAGES } from './Given';
@@ -85,15 +86,16 @@ interface Shown {
 const letterOf = (pack: ManagerPack | SharedPack, language: Locale): string[] => (pack.documents.find((d) => d.language === language) ?? pack.documents[0])?.letter.sentences.map((s) => s.text) ?? [];
 const approvalOf = (pack: ManagerPack | SharedPack) => (pack.approvedBy && pack.approvedOn ? { by: pack.approvedBy, on: pack.approvedOn } : null);
 
+const NOTHING_SAID: Typed = { choice: null, exceptions: '', reason: '' };
+
 /** Whoever it was given to: the sheet as it was approved, its files to take, and the one question to whoever answers it. */
 function ToRead({ pack, name, back, language, languages, onLanguage }: { pack: SharedPack } & Shown) {
   const { locale, layout, m } = useLook();
   const words = closurePaperWords(locale);
   const spots = useSpots();
   const land = useLanding();
-  const [choice, setChoice] = useState<Choice | null>(null);
-  const [exceptions, setExceptions] = useState('');
-  const [reason, setReason] = useState('');
+  const form = useForm('packAnswer', pack.id, NOTHING_SAID);
+  const { choice, exceptions } = form.written;
   const [failed, setFailed] = useState<Record<string, string>>({});
   const take = useMutation({
     meta: asksForFile,
@@ -114,7 +116,7 @@ function ToRead({ pack, name, back, language, languages, onLanguage }: { pack: S
       follows
       aside={
         <View ref={spots.spot('question')}>
-          <Answering pack={pack} language={language} choice={choice} onChoice={setChoice} exceptions={exceptions} onExceptions={setExceptions} reason={reason} onReason={setReason} />
+          <Answering pack={pack} language={language} form={form} />
         </View>
       }
       foot={

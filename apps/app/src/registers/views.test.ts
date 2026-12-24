@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageOffered, viewFrom, viewHref, viewsOffered } from './views';
+import { pageOffered, viewFrom, viewHref, viewsHeard, viewsOffered } from './views';
 
 describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)', () => {
   it('offer the managers every view of a page in order, empty or not', () => {
@@ -25,6 +25,20 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
     expect(pageOffered('risks', 'client_rep', { risks: true })).toBe(false);
     expect(pageOffered('risks', 'observer', { risks: true })).toBe(false);
     expect(pageOffered('risks', null, { risks: true })).toBe(false);
+  });
+
+  it('are said to be nobody’s only once the server has said so: a read that failed is a read that failed', () => {
+    const failed = new Error('The server is away');
+    for (const role of ['team', 'sponsor'] as const) {
+      expect(viewsHeard('risks', role, { data: undefined, error: null })).toEqual({ offered: [], waits: true, error: null });
+      expect(viewsHeard('risks', role, { data: undefined, error: failed })).toEqual({ offered: [], waits: false, error: failed });
+      expect(viewsHeard('risks', role, { data: { views: {} }, error: null })).toEqual({ offered: [], waits: false, error: null });
+      // What was read before stands while reading it again fails.
+      expect(viewsHeard('risks', role, { data: { views: { raid: true } }, error: failed })).toEqual({ offered: ['raid'], waits: false, error: null });
+    }
+    // The managers are offered every view, and a client none, without asking.
+    expect(viewsHeard('risks', 'manager', { data: undefined, error: failed })).toEqual({ offered: ['risks', 'raid'], waits: false, error: null });
+    expect(viewsHeard('risks', 'client_rep', { data: undefined, error: null })).toEqual({ offered: [], waits: false, error: null });
   });
 
   it('open the view the address names when it is offered, and the first offered view otherwise', () => {

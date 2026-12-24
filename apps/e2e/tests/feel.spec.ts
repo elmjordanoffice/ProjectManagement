@@ -181,7 +181,8 @@ test('a session that ran out says so at sign-in, and gives the page and the word
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     await expect(page.getByText('Your session ended. Sign in to carry on from the same page.')).toBeVisible();
     await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
-    expect(await leftOver(page)).toEqual([]);
+    // The comment she hasn't sent, named for her, and nothing else.
+    expect((await leftOver(page)).map((key) => key.replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'id'))).toEqual(['almodeer.kept.id.id.id.draft.comment.id']);
   };
   await page.goto(address);
   await runsOut();

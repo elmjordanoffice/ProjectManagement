@@ -182,6 +182,8 @@ export interface ReasonProps {
   help?: string;
   /** What was saved; the field is there until something is. */
   kept: string | null;
+  /** What is being written, where whoever shows it keeps that. */
+  typed?: { written: string; write: (words: string) => void };
   onSave: (words: string) => void;
   saving?: boolean;
 }

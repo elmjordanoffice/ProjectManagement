@@ -1,5 +1,7 @@
 import { memo, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import { Brought } from '../drafts/Brought';
+import { useDraft } from '../drafts/useDraft';
 import { Stone, Stones } from '../drawings/marks';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
@@ -13,6 +15,8 @@ import { RowStyle } from '../schedule/RowStyle';
 import { Ring } from '../schedule/TimelineRow';
 import { Name, Parts, useFaces, type Faces } from '../schedule/type';
 import { ownDue, standingOf } from '../schedule/work';
+import { RefusedLines } from '../sprints/RefusedLines';
+import { useTypedLines } from '../sprints/useTypedLines';
 import { Icon } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, PlusIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
@@ -229,7 +233,7 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
           />
         ))}
       </Unfolds>
-      {adding === id && !folded ? <AddRow page={page} id={id} name={name} from={shape?.tick ?? 0} /> : null}
+      {canEdit && !folded ? <Adding page={page} id={id} name={name} from={shape?.tick ?? 0} open={adding === id} /> : null}
     </View>
   );
 }
@@ -384,20 +388,35 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
   );
 }, same);
 
+/** Names that weren't added to a phase, each with the ways on, and under them the field for the next while it is open. */
+function Adding({ page, id, name, from, open }: { page: TasksPage; id: string; name: string; from: number; open: boolean }) {
+  const { w, add } = page;
+  const lines = useTypedLines(
+    `tasks ${id}`,
+    async (each) => {
+      // Why it was refused is said as with every other change of the plan.
+      if (!(await add(id, each))) throw new Error('refused');
+    },
+    () => w.list.notAdded,
+  );
+  if (!open && !lines.refused.length) return null;
+  return (
+    <View style={{ paddingStart: from, paddingVertical: 10, maxWidth: 560, gap: 14 }}>
+      <RefusedLines lines={lines} />
+      {open ? <NextName page={page} id={id} name={name} phone={from === 0} onPut={lines.put} /> : null}
+    </View>
+  );
+}
+
 /** One name after another: Enter adds a piece and leaves the field open for the next. */
-function AddRow({ page: { w, add, setAdding, land }, id, name, from }: { page: TasksPage; id: string; name: string; from: number }) {
+function NextName({ page: { w, setAdding, land }, id, name, phone, onPut }: { page: TasksPage; id: string; name: string; phone: boolean; onPut: (name: string) => void }) {
   const { m } = useLook();
-  const phone = from === 0;
-  const [words, setWords] = useState('');
-  // The next name can be typed while the last one is on its way; one that is refused comes back to the field.
-  const turn = useRef(Promise.resolve());
+  const next = useDraft('typedLine', `tasks ${id} next`, '', { holds: (it) => it.trim() !== '' });
+  const words = next.written;
   const put = () => {
-    const next = words.trim();
-    if (!next) return;
-    setWords('');
-    turn.current = turn.current.then(async () => {
-      if (!(await add(id, next))) setWords((now) => now || next);
-    });
+    if (!words.trim()) return;
+    next.write('');
+    onPut(words.trim());
   };
   const close = () => {
     setAdding(null);
@@ -412,8 +431,9 @@ function AddRow({ page: { w, add, setAdding, land }, id, name, from }: { page: T
     e.stopPropagation();
   };
   return (
-    <View style={{ paddingStart: phone ? 0 : from, paddingVertical: 10, maxWidth: 560, gap: 4 }} {...(isWeb ? ({ onKeyDownCapture: keys } as object) : null)}>
-      <Field label={w.named(w.list.adding, name)} value={words} onChange={setWords} onSubmit={put} help={w.list.next} focused />
+    <View style={{ gap: 4 }} {...(isWeb ? ({ onKeyDownCapture: keys } as object) : null)}>
+      <Brought of={next} />
+      <Field label={w.named(w.list.adding, name)} value={words} onChange={next.write} onSubmit={put} help={w.list.next} focused />
       <Acts>
         <Act small={!phone} onPress={put}>
           {w.schedule.add}

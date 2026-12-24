@@ -61,14 +61,16 @@ export function useAnswer(owner: Owner | null) {
     /** An answer that waited and couldn't be recorded when it went. */
     refused,
     letGo: drop,
-    say: (confidence: Confidence, more: With = {}) => {
+    /** `then` is called once it is kept, here or by the server, also where its page is closed by then. */
+    say: (confidence: Confidence, more: With = {}, then?: () => void) => {
       const answer = { confidence, ...plain(more) };
-      if (!waits({ ...answer, expectedOn: null })) sure.mutate({ ...base, ...answer });
+      if (waits({ ...answer, expectedOn: null })) then?.();
+      else void sure.mutateAsync({ ...base, ...answer }).then(then, () => undefined);
     },
     land: (expectedOn: string, more: With = {}, then?: () => void) => {
       const answer = { expectedOn, ...plain(more) };
       if (waits({ ...answer, confidence: null })) then?.();
-      else land.mutate({ ...base, ...answer }, { onSuccess: then });
+      else void land.mutateAsync({ ...base, ...answer }).then(then, () => undefined);
     },
     /** Takes back the last answer given today, as if it had not been given. */
     undo: () => {

@@ -1,6 +1,9 @@
-import { useState } from 'react';
-import { useKeptDraft } from '../task/drafts';
-import { beganAt, clashes, letGo, saved, set, tell, toSend, versionFor, type Held, type News } from './correction';
+import { useEffect, useState } from 'react';
+import type { DraftKind } from '../drafts/names';
+import { useDraft } from '../drafts/useDraft';
+import { again, beganAt, clashes, letGo, set, settled, tell, toSend, versionFor, type Held, type News } from './correction';
+
+const holds = <D extends object>(held: Held<D>) => Object.keys(toSend(held, held.told.now)).length > 0;
 
 /** A record as it stands, and what a person does with it. */
 function correctionOf<D extends object>(held: Held<D>, version: number, now: D, news: News<keyof D> | null, change: (to: (held: Held<D>) => Held<D>) => void, refused: () => void) {
@@ -8,36 +11,53 @@ function correctionOf<D extends object>(held: Held<D>, version: number, now: D, 
     draft: { ...now, ...held.mine } as D,
     /** The record as it stands. */
     stands: now,
-    set: (part: Partial<D>) => change((x) => set(x, part, now)),
+    /** A function is given what stands in the panel by then: a file that comes late doesn't put older words back. */
+    set: (part: Partial<D> | ((draft: D) => Partial<D>)) => change((x) => set(x, typeof part === 'function' ? part({ ...now, ...x.mine }) : part, now)),
     letGo: (key: keyof D) => change((x) => letGo(x, key)),
     /** What of the person's own is to be sent, and the version to send it at. */
     changed: toSend(held, now),
     version: versionFor(held, version, now),
-    /** What says something else now than when the person set theirs. */
-    clashes: clashes(held, now),
+    /** What says something else now than when the person set theirs. A new record has nobody else's words in it. */
+    clashes: version ? clashes(held, now) : [],
     news,
+    /** For a change that the server refused as an older one. */
     refused,
   };
 }
 export type Correction<D extends object> = ReturnType<typeof correctionOf<D>>;
 
 /**
- * A panel that corrects a record while others may change it too: `now` is the record as it stands, as the panel holds it,
- * and `start` what the person had set before it opened. After the server has refused a change as an older one, and the
- * record has been read again, `news` is what they are told.
+ * A panel that corrects a record while others may change it too, or writes a new one (`record` null, at version 0): `now` is
+ * the record as it stands, as the panel holds it. What the person set is a draft: it is there again when the panel is, with
+ * the version it began from. After the server has refused a change as an older one, and the record has been read again,
+ * `news` is what they are told.
  */
-export function useCorrection<D extends object>(version: number, now: D, start?: Partial<D>) {
-  return useHeld(useState(() => (start ? set(beganAt(version, now), start, now) : beganAt(version, now))), version, now);
+export function useCorrection<D extends object>(kind: DraftKind, record: string | null, version: number, now: D) {
+  const held = useDraft<Held<D>>(kind, record, beganAt(version, now), { holds, brings: (was) => again(was, version, now) });
+  const [news, setNews] = useState<News<keyof D> | 'to come' | null>(null);
+  const { written, write, change, letGo: done, back } = held;
+  useEffect(() => {
+    if (news !== 'to come' || version <= written.told.version) return;
+    const told = tell(written, version, now);
+    write(told.held);
+    setNews(told.news);
+  }, [news, version, written, write, now]);
+  useEffect(() => {
+    const next = settled(written, version, now);
+    if (next === written) return;
+    write(next);
+    setNews(null);
+  }, [version, written, write, now]);
+  return {
+    ...correctionOf(written, version, now, news === 'to come' ? null : news, change, () => setNews('to come')),
+    /** `part` is saved over this version: for a panel or a line that stays open after it. It lets go once the record has been read again. */
+    saved: (part: Partial<D>) => change((x) => ({ ...x, sent: { part, over: version } })),
+    /** It was saved: nothing is kept of it here. */
+    done,
+    back,
+  };
 }
-
-const holds = <D extends object>(held: Held<D>) => Object.keys(held.mine).length > 0;
-
-/** The same, with what the person sets kept as a draft of its `place`: it is there again, with what it was written over, when the panel is. */
-export function useKeptCorrection<D extends object>(place: string, version: number, now: D) {
-  const began = beganAt(version, now);
-  const [held, change] = useKeptDraft<Held<D>>(place, began, holds);
-  return { ...useHeld<D>([held, change], version, now), done: () => change(() => began) };
-}
+export type Correcting<D extends object> = ReturnType<typeof useCorrection<D>>;
 
 /** What a person judges by, in a panel that takes one decision: the record as it was when the panel opened, until they are told that it has changed. */
 export function useTold<T extends { version: number }>(now: T) {
@@ -50,44 +70,39 @@ export function useTold<T extends { version: number }>(now: T) {
   return { of, refused: () => setWaits(true) };
 }
 
-function useHeld<D extends object>([held, change]: readonly [Held<D>, (to: (was: Held<D>) => Held<D>) => void], version: number, now: D) {
-  const [news, setNews] = useState<News<keyof D> | 'to come' | null>(null);
-  if (news === 'to come' && version > held.told.version) {
-    const told = tell(held, version, now);
-    change(() => told.held);
-    setNews(told.news);
-  }
-  const [sent, setSent] = useState<{ part: Partial<D>; over: number } | null>(null);
-  if (sent && version > sent.over) {
-    setSent(null);
-    change(() => saved(held, sent.part, version, now));
-    setNews(null);
-  }
-  return {
-    ...correctionOf(held, version, now, news === 'to come' ? null : news, change, () => setNews('to come')),
-    /** `part` is saved over this version: for a panel or a line that stays open after it. It lets go once the record has been read again. */
-    saved: (part: Partial<D>) => setSent({ part, over: version }),
-  };
-}
-
-/** The same for several records in one panel, each by its id. What was changed in one is counted from when the person first set something in it. */
-export function useCorrections<D extends object>(records: readonly { id: string; version: number; now: D }[]): (id: string) => Correction<D> {
-  const [helds, setHelds] = useState<Readonly<Record<string, Held<D>>>>({});
+/** `useCorrection` for several records in one panel, each by its id; `record` is what they belong to. What was changed in one is counted from when the person first set something in it. */
+export function useCorrections<D extends object>(kind: DraftKind, record: string, records: readonly { id: string; version: number; now: D }[]) {
+  type Helds = Readonly<Record<string, Held<D>>>;
+  const own = (id: string) => records.find((one) => one.id === id)!;
+  const drafts = useDraft<Helds>(
+    kind,
+    record,
+    {},
+    {
+      holds: (helds) => Object.values(helds).some(holds),
+      // One that is taken away by now is nothing to correct.
+      brings: (was) => Object.fromEntries(records.flatMap(({ id, version, now }) => (was[id] ? [[id, again(was[id], version, now)]] : []))),
+    },
+  );
+  const { written, change, letGo: done, back } = drafts;
   const [refused, setRefused] = useState<string | null>(null);
   const [news, setNews] = useState<{ id: string; of: News<keyof D> } | null>(null);
-  const one = (id: string) => {
-    const { version, now } = records.find((record) => record.id === id)!;
-    return { version, now, held: helds[id] ?? beganAt(version, now) };
-  };
-  const late = refused !== null && records.some(({ id }) => id === refused) ? one(refused) : null;
-  if (late && late.version > late.held.told.version) {
-    const told = tell(late.held, late.version, late.now);
-    setHelds({ ...helds, [refused!]: told.held });
-    setNews({ id: refused!, of: told.news });
+  const changeOne = (id: string, to: (held: Held<D>) => Held<D>) => change((all) => ({ ...all, [id]: to(all[id] ?? beganAt(own(id).version, own(id).now)) }));
+  useEffect(() => {
+    const late = records.find(({ id }) => id === refused);
+    const held = late && written[late.id];
+    if (!held || late.version <= held.told.version) return;
+    const told = tell(held, late.version, late.now);
+    changeOne(late.id, () => told.held);
+    setNews({ id: late.id, of: told.news });
     setRefused(null);
-  }
-  return (id) => {
-    const { version, now, held } = one(id);
-    return correctionOf(held, version, now, news?.id === id ? news.of : null, (to) => setHelds((all) => ({ ...all, [id]: to(all[id] ?? beganAt(version, now)) })), () => setRefused(id));
+  });
+  return {
+    of: (id: string): Correction<D> => {
+      const { version, now } = own(id);
+      return correctionOf(written[id] ?? beganAt(version, now), version, now, news?.id === id ? news.of : null, (to) => changeOne(id, to), () => setRefused(id));
+    },
+    done,
+    back,
   };
 }

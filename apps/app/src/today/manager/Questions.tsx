@@ -3,7 +3,10 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { Matter, OpenQuestion } from '@almodeer/domain';
 import { isolate, slipDue } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { TwoWaits } from '../../drawings';
+import { NO_WORDS } from '../../matters/questions';
 import { Act, Acts, Answers, CardStack, Choices, Field, MessageButton, NotSaved, Panel, Question, Quote, Second, SourceLink, Tile, useLook, Words, type Source, type StackCard } from '../../kit';
 import { faceOf } from '../faces';
 import type { Answered } from '../dayData';
@@ -58,13 +61,14 @@ function useAnswers(): (q: OpenQuestion, id: string) => void {
   };
 }
 
-function useGive(): (q: OpenQuestion, id: string, answer: Answered) => void {
+function useGive(): (q: OpenQuestion, id: string, answer: Answered, sent?: () => void) => void {
   const { acts, say, visit } = useDayPage();
-  return (q, id, answer) =>
+  return (q, id, answer, sent) =>
     void visit.act(
       q.key,
       async () => {
         await acts.answer(q, answer);
+        sent?.();
         return { words: say.questions.recorded, kept: answer.words };
       },
       id,
@@ -151,7 +155,8 @@ function InWords({ q, file, begun }: { q: OpenQuestion; file: boolean; begun: bo
   const { go, shut, visit, say } = useDayPage();
   const give = useGive();
   const [writing, setWriting] = useState(begun);
-  const [words, setWords] = useState('');
+  const form = useForm('clientAnswer', q.key, NO_WORDS);
+  const { words } = form.written;
   const { did, busy, kept } = visit.of(q.key);
   if (did) return <Words weight="500">{kept ?? words}</Words>;
   if (!writing) {
@@ -164,10 +169,11 @@ function InWords({ q, file, begun }: { q: OpenQuestion; file: boolean; begun: bo
   }
   return (
     <View style={{ gap: 10 }}>
-      <Field label={say.questions.choose} kind="lines" value={words} onChange={setWords} focused />
+      <Brought of={form} />
+      <Field label={say.questions.choose} kind="lines" value={words} onChange={(next) => form.set({ words: next })} focused />
       <Acts>
         {words.trim() ? (
-          <Second onPress={() => give(q, 'words', { words: words.trim() })} waiting={busy}>
+          <Second onPress={() => give(q, 'words', { words: words.trim() }, form.letGo)} waiting={busy}>
             {say.questions.keep}
           </Second>
         ) : null}

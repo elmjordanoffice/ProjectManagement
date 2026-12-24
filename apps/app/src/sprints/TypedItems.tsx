@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { ItemKind } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, NotSaved, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -21,28 +23,42 @@ const MOST = 50;
 /** How many of them are shown before they are. */
 const SHOWN = 6;
 
-export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /** What was typed and is on its way or was refused: it outlives the field. */ typed: TypedLines; page: Pick<BacklogPage, 'can' | 'approach' | 'phases'>; w: SprintPageWords; projectId: string; onClose: () => void; onWhole: (name: string) => void }) {
-  const { m, layout } = useLook();
+type Taking = Pick<BacklogPage, 'can' | 'approach' | 'phases'>;
+
+const useAdd = (page: Taking, projectId: string) => {
   const client = useTRPCClient();
+  return (name: string, kind: Kind) => client.backlog.add.mutate({ projectId, kind, name, parentId: homeOf(page), criteria: [] });
+};
+
+/** Adds one that was typed, says so, and reads the backlog again. */
+export function useAddItem(page: Taking, w: SprintPageWords, projectId: string) {
+  const add = useAdd(page, projectId);
   const refresh = useRefreshSprints();
   const say = useSaid();
-  const { typing, added, addedAll } = w.backlog;
+  return async (name: string, kind: string | null) => {
+    await add(name, kind as Kind);
+    say.success(w.named(w.backlog.added, name));
+    await refresh();
+  };
+}
+
+export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /** What was typed and is on its way or was refused: it outlives the field. */ typed: TypedLines; page: Taking; w: SprintPageWords; projectId: string; onClose: () => void; onWhole: (name: string) => void }) {
+  const { m, layout } = useLook();
+  const add = useAdd(page, projectId);
+  const refresh = useRefreshSprints();
+  const say = useSaid();
+  const { typing, addedAll } = w.backlog;
   const kinds = page.can.add;
-  const [kind, setKind] = useState<Kind>(kinds[0]!);
-  const [name, setName] = useState('');
-  const [lines, setLines] = useState<string[] | null>(null);
+  /** What is typed for the next one, and lines that were pasted and wait to be confirmed. */
+  const form = useForm('typedLine', 'backlog next', { kind: kinds[0]!, name: '', lines: null as string[] | null }, { holds: ({ name, lines }) => name.trim() !== '' || lines !== null, brings: (was) => (kinds.includes(was.kind) ? was : { ...was, kind: kinds[0]! }) });
+  const { kind, name, lines } = form.written;
   const [why, setWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const add = (each: string, as: Kind) => client.backlog.add.mutate({ projectId, kind: as, name: each, parentId: homeOf(page), criteria: [] });
   const put = () => {
     const next = name.trim();
     if (!next) return;
-    setName('');
-    typed.put(next, async () => {
-      await add(next, kind);
-      say.success(w.named(added, next));
-      await refresh();
-    });
+    form.set({ name: '' });
+    typed.put(next, kind);
   };
   const putAll = async (of: readonly string[]) => {
     setBusy(true);
@@ -54,11 +70,11 @@ export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /*
         await add(left[0]!, kind);
         left.shift();
       }
-      setLines(null);
+      form.set({ lines: null });
       say.success(w.count(addedAll, of.length));
     } catch (error) {
       setWhy(sprintsErrorText({ m }, error));
-      setLines(page.can.order ? left.reverse() : left);
+      form.set({ lines: page.can.order ? left.reverse() : left });
     }
     setBusy(false);
     await refresh();
@@ -76,13 +92,14 @@ export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /*
     if (several.length < 2) return;
     e.preventDefault();
     e.stopPropagation();
-    setLines(several);
+    form.set({ lines: several });
   };
   const small = layout !== 'phone';
   const taken = lines?.slice(0, MOST) ?? [];
   return (
     <View {...(isWeb ? ({ onKeyDownCapture: keys, onPasteCapture: paste } as object) : null)} style={{ gap: 10, paddingVertical: 14, maxWidth: 640 }}>
-      {kinds.length > 1 ? <Answers snug label={w.add.kind} answers={kinds.map((id) => ({ id, words: w.kinds[id] }))} chosen={kind} onAnswer={setKind} /> : null}
+      <Brought of={form} />
+      {kinds.length > 1 ? <Answers snug label={w.add.kind} answers={kinds.map((id) => ({ id, words: w.kinds[id] }))} chosen={kind} onAnswer={(next) => form.set({ kind: next })} /> : null}
       {lines ? (
         <View style={{ gap: 6 }}>
           <View role="status">
@@ -109,7 +126,7 @@ export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /*
           ) : null}
         </View>
       ) : (
-        <Field label={kind === 'bug' ? typing.bug : typing.name} value={name} onChange={(v) => setName(v.slice(0, 300))} onSubmit={put} help={typing.help} focused />
+        <Field label={kind === 'bug' ? typing.bug : typing.name} value={name} onChange={(v) => form.set({ name: v.slice(0, 300) })} onSubmit={put} help={typing.help} focused />
       )}
       {why ? <NotSaved why={why} /> : null}
       {lines ? (
@@ -117,7 +134,7 @@ export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /*
           <Second waiting={busy} onPress={() => void putAll(taken)}>
             {w.count(typing.several, taken.length)}
           </Second>
-          <Act small={small} onPress={() => setLines(null)}>
+          <Act small={small} onPress={() => form.set({ lines: null })}>
             {typing.leave}
           </Act>
         </Acts>
