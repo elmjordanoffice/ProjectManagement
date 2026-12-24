@@ -211,7 +211,13 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
     await expectAccessible(p);
     await p.getByLabel('Title').fill('Booking a clinic for training at Qamar Health Cluster');
     await p.getByLabel('How we do it').fill('Ask the clinic manager two weeks ahead.\n\n# What to send\n- The dates\n- The number of staff');
+    // Its next check is typed as people write a date; what is no day keeps the button waiting and is said beside it.
+    const check = p.getByRole('textbox', { name: 'Check it again on' });
+    await check.fill('next spring');
+    await expect(p.getByRole('button', { name: 'Add it' })).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
+    await check.fill('24 March 2028');
   });
+  await expect(page.getByText(/The next check is on 24\sMarch 2028/)).toBeVisible();
   await add('term', async (p) => {
     // What is still needed is said beside the action, and the action waits for it.
     await expect(p.getByText('Needs the word in English, the word in Arabic and what it means')).toBeVisible();

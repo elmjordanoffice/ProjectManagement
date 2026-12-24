@@ -84,13 +84,16 @@ export interface PointsScale {
 
 interface Upright {
   base: number;
+  /** Where the words under the foot begin: clear of the nought beside it. */
+  foot: number;
   at: (points: number) => number;
 }
 
 const upright = ({ small }: Pick<WorkRoom, 'small'>, { most, height }: PointsScale): Upright => {
-  const base = height - small - 14;
+  const gap = Math.max(10, small / 2 + 1);
+  const base = height - small - gap - 4;
   const unit = (base - small - 22) / Math.max(1, most);
-  return { base, at: (points) => base - points * unit };
+  return { base, foot: base + gap, at: (points) => base - points * unit };
 };
 
 /** The lines a scale is read by: fives, or tens, or further apart, six at most. */
@@ -134,7 +137,7 @@ const clear = (a: Held, b: Held) => a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x
 /** Points left, day by day, over the line of a steady pace, and how far today is from it. */
 export function layBurn(room: WorkRoom, data: BurnData, scale: PointsScale): PointsLayout {
   const { width, small } = room;
-  const { base, at } = upright(room, scale);
+  const { base, foot, at } = upright(room, scale);
   const size = (key: string, or: number, lines = 1) => room.sizeOf(key) ?? { width: or, height: small * lines };
   const marks = marksOf(scale.most);
   const from = Math.max(...marks.map((n) => size(`mark:${n}`, 14).width)) + 10;
@@ -173,13 +176,14 @@ export function layBurn(room: WorkRoom, data: BurnData, scale: PointsScale): Poi
   if (past) line.push({ d: drawn(steps.filter(({ i }) => i >= data.days), data.days, within.at(-1)?.to ?? data.start, end), line: 'late', width: 3, round: true });
 
   const places: WorkPlace[] = marks.map((n) => ({ key: `mark:${n}`, s: 0, y: at(n), w: from, mid: true, silent: true }));
-  const taken: Held[] = [];
+  const taken: Held[] = marks.map((n) => ({ x: 0, y: at(n) - small / 2, w: from - 10, h: small }));
   const unsaid: string[] = [];
+  // A place has the whole width to be measured in, never only what its words last took: they would grow into it by a hair each time.
   const put = (key: string, x: number, y: number, box: { width: number; height: number }, extra: Partial<WorkPlace> = {}, keep = false): boolean => {
     const area = { x, y, w: box.width, h: box.height };
     if (!keep && (x < 0 || x + box.width > width || taken.some((other) => !clear(area, other)))) return false;
     taken.push(area);
-    places.push({ key, s: x, y, w: Math.max(box.width, 1) + 1, ...extra });
+    places.push({ key, s: x, y, w: width, ...extra });
     return true;
   };
   const over: Shape[] = [...line];
@@ -193,15 +197,16 @@ export function layBurn(room: WorkRoom, data: BurnData, scale: PointsScale): Poi
     const said = size('left', 48);
     if (!put('left', t + 14, y - said.height / 2, said)) put('left', Math.max(0, t - 14 - said.width), y - said.height - 6, said, {}, true);
     if (data.steady !== null && Math.abs(data.now - data.steady) >= 1) {
-      const foot = at(data.steady);
-      const [a, b] = data.now > data.steady ? [y + 8, foot] : [foot, y - 8];
+      const even = at(data.steady);
+      const [a, b] = data.now > data.steady ? [y + 8, even] : [even, y - 8];
       over.push({ d: down(t, Math.min(a, b), Math.max(a, b)), line: 'paper', width: 6 });
-      over.push({ d: down(t, Math.min(a, b), Math.max(a, b)), line: 'ink', width: 2.5, dash: '5 4' }, { d: across(t - 6, t + 6, foot), line: 'ink', width: 2.5, round: true });
+      over.push({ d: down(t, Math.min(a, b), Math.max(a, b)), line: 'ink', width: 2.5, dash: '5 4' }, { d: across(t - 6, t + 6, even), line: 'ink', width: 2.5, round: true });
       const gap = size('gap', 200);
-      const middle = (y + foot) / 2 + 4;
+      const inRoom = { w: aside > 20 ? width - t - 16 : width };
+      const middle = (y + even) / 2 + 4;
       const beside = Math.max(middle - gap.height / 2, y + said.height / 2 + 2);
       const low = base - gap.height - 4;
-      if (!(aside > 20 && beside + gap.height <= base && put('gap', t + 16, beside, { width: Math.min(gap.width, width - t - 16), height: gap.height })) && !(data.now > data.steady && low > foot + 2 && put('gap', t - 12 - gap.width, low, gap))) unsaid.push('gap');
+      if (!(aside > 20 && beside + gap.height <= base && put('gap', t + 16, beside, { width: Math.min(gap.width, width - t - 16), height: gap.height }, inRoom)) && !(data.now > data.steady && low > even + 2 && put('gap', t - 12 - gap.width, low, gap, inRoom))) unsaid.push('gap');
     }
     over.push({ d: box(t - 5, y - 5, 10, 10, 5), fill: 'ink' });
   }
@@ -222,7 +227,7 @@ export function layBurn(room: WorkRoom, data: BurnData, scale: PointsScale): Poi
   const some = full ? days : [...new Set([0, Math.floor((data.days - 1) / 2), data.days - 1])].filter((i, n, all) => n !== 1 || all.length < 3 || pitch * (all[1]! - all[0]!) > size(`day:${all[0]!}`, 44).width + 10);
   for (const i of some) {
     const wide = size(`day:${i}`, 20).width;
-    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, X(i) + pitch / 2), width - wide / 2), y: base + 10, w: Math.max(wide, 1) + 1, a: 'mid', silent: true });
+    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, X(i) + pitch / 2), width - wide / 2), y: foot, w: width, a: 'mid', silent: true });
   }
   return { height: scale.height, shapes: [...under, ...over], places, unsaid };
 }
@@ -241,10 +246,12 @@ export interface PastLayout extends PointsLayout {
 /** What each sprint finished, solid in the outline of what was planned, against the average. */
 export function layPast(room: WorkRoom, sprints: readonly PastSprint[], average: number | null, scale: PointsScale): PastLayout {
   const { width, small } = room;
-  const { base, at } = upright(room, scale);
+  const { base, foot, at } = upright(room, scale);
   const size = (key: string, or: number) => room.sizeOf(key) ?? { width: or, height: small };
   const said = average === null ? 0 : size('average', 86).width;
-  const beside = average !== null && width - said - 14 >= sprints.length * 38;
+  const nameW = sprints.map((_, i) => size(`name:${i}`, 28).width);
+  // The bars' names have the room before the average has it: that can stand under the drawing.
+  const beside = average !== null && width - said - 14 >= sprints.length * Math.max(38, ...nameW.slice(1).map((name) => name + APART));
   const pitch = (width - (beside ? said + 14 : 0)) / Math.max(1, sprints.length);
   const wide = Math.min(46, pitch - 10);
   const end = (sprints.length - 1) * pitch + wide + 10;
@@ -256,6 +263,14 @@ export function layPast(room: WorkRoom, sprints: readonly PastSprint[], average:
   const places: WorkPlace[] = [];
   const over: Shape[] = [];
   const bars: PastLayout['bars'] = [];
+  // Where not all names have room, every second is there, or every third, and the last always.
+  const name = (i: number) => Math.min(width - nameW[i]! / 2, Math.max(i * pitch + wide / 2, nameW[i]! / 2));
+  const named = (each: number) => sprints.map((_, i) => i).filter((i) => (sprints.length - 1 - i) % each === 0);
+  const each = sprints.map((_, i) => i + 1).find((n) => named(n).every((i, at, all) => !at || name(all[at - 1]!) + nameW[all[at - 1]!]! / 2 + 2 <= name(i) - nameW[i]! / 2)) ?? 1;
+  const shown = new Set(named(each));
+  // The last bar's outline is explained in words, which reach over a bar before it where there is little room: its figure gives way to them.
+  const final = sprints.length - 1;
+  const lastWords = { s: Math.min(final * pitch, width - size(`planned:${final}`, 70).width), y: sprints[final]?.planned ? at(Math.max(sprints[final].planned, sprints[final].done)) - small - 3 : -Infinity };
   sprints.forEach(({ planned, done }, i) => {
     const x = i * pitch;
     const top = Math.max(planned ?? 0, done);
@@ -264,8 +279,9 @@ export function layPast(room: WorkRoom, sprints: readonly PastSprint[], average:
     const inside = base - at(done) >= small + 6;
     places.push({ key: `done:${i}`, s: x + wide / 2, y: inside ? base - small / 2 - 6 : at(top) - small / 2 - 4 - (planned && planned !== done ? small : 0), w: pitch, a: 'mid', mid: true, silent: true });
     // The last says what the outline is, in words: it has the room after it.
-    if (planned && (planned !== done || inside)) places.push(i === sprints.length - 1 && i ? { key: `planned:${i}`, s: Math.min(x, width - size(`planned:${i}`, 70).width), y: at(top) - small - 3, w: pitch + 60, silent: true } : { key: `planned:${i}`, s: Math.max(x + wide / 2, size(`planned:${i}`, 20).width / 2), y: at(top) - small - 3, w: pitch + 60, a: 'mid', silent: true });
-    places.push({ key: `name:${i}`, s: x + wide / 2, y: base + 10, w: pitch + 8, a: 'mid', silent: true });
+    const words = at(top) - small - 3;
+    if (planned && (planned !== done || inside) && !(i < sprints.length - 1 && x + wide / 2 + size(`planned:${i}`, 20).width / 2 + 4 > lastWords.s && Math.abs(words - lastWords.y) < small)) places.push(i === sprints.length - 1 && i ? { key: `planned:${i}`, s: lastWords.s, y: words, w: width, silent: true } : { key: `planned:${i}`, s: Math.max(x + wide / 2, size(`planned:${i}`, 20).width / 2), y: words, w: width, a: 'mid', silent: true });
+    if (shown.has(i)) places.push({ key: `name:${i}`, s: name(i), y: foot, w: width, a: 'mid', silent: true });
     bars.push({ x, y: at(top), w: wide, h: base - at(top) });
     if (average !== null && done > average) over.push({ d: across(x + 1, x + wide - 1, at(average)), line: 'paper', width: 1.5 });
   });
@@ -276,7 +292,7 @@ export function layPast(room: WorkRoom, sprints: readonly PastSprint[], average:
     const last = sprints.at(-1);
     const top = last ? at(Math.max(last.planned ?? 0, last.done)) - small / 2 - 3 : 0;
     const apart = at(average) - top;
-    if (beside) places.push({ key: 'average', s: end + 6, y: last?.planned && Math.abs(apart) < small ? top + (apart < 0 ? -small : small) : at(average), w: width - end - 6, mid: true });
+    if (beside) places.push({ key: 'average', s: end + 6, y: last?.planned && Math.abs(apart) < small ? top + (apart < 0 ? -small : small) : at(average), w: width, mid: true });
     else unsaid.push('average');
   }
   return { height: scale.height, shapes: [...shapes, ...over], places, unsaid, bars };

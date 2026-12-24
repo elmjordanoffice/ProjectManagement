@@ -8,6 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { doneLineText } from '@almodeer/i18n';
 import { wadiGhaimApproachDropped } from '../../e2e/fixtures/wadi-ghaim-reading';
 import { DEPUTY_OFF, deputyOn, refusal, startHarness, WADI_CONTRACT, WADI_GHAIM, type Harness } from './new-project-setup';
 
@@ -104,6 +105,13 @@ describe('with Deputy on', () => {
     );
     expect(events.rows).toEqual([{ event: 'rejected' }]);
     expect((await h.api('layla').approach.get.query({ projectId: q })).setup).toBeNull();
+  });
+
+  it('a way chosen for a project that began without one brings the first line of what done means, in the language of the person choosing', async () => {
+    const { projectId } = await h.api('layla').newProject.create.mutate({ ...WADI_GHAIM, template: 'blank', code: 'WGN', name: 'Wadi Ghaim WGN', people: [] });
+    const { projectVersion } = await h.api('layla').approach.get.query({ projectId });
+    await h.api('layla').approach.choose.mutate({ projectId, choice: 'mixed', version: projectVersion, language: 'ar' });
+    expect((await h.api('layla').approach.get.query({ projectId })).setup).toMatchObject({ cadence: 'sprints', definitionOfDone: [doneLineText('ar', 'meets_criteria')] });
   });
 
   it('drops a sentence whose quote is not in the contract: "Kept 1, dropped 1"', async () => {

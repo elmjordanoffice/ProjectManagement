@@ -253,6 +253,9 @@ export const taskPanelEn = {
     which: 'Which way',
     find: 'Find a task',
     unfound: 'No task matches “{query}”.',
+    /** Beside the task that the key would take. */
+    enter: 'Enter adds it',
+    enterSaid: 'Enter adds {name}, row {row}',
     ways: 'The link with {name}',
     change: 'Change the link',
     removeLink: 'Remove the link',

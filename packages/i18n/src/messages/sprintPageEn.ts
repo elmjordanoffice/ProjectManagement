@@ -32,6 +32,9 @@ export const sprintPageEn = {
     put: 'Add',
     added: 'Added',
     save: 'Save',
+    /** A typed line that was refused. */
+    again: 'Try again',
+    drop: 'Leave it out',
   },
 
   /** A review and a retrospective as records. */

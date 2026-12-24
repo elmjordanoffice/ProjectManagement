@@ -12,6 +12,8 @@ import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, Pic
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { useStands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
 import { useSession } from '../state/session';
 import { useBacklog, useItem, type BacklogPage, type ItemPage } from './data';
 import { EstimatePick } from './EstimatePick';
@@ -59,28 +61,36 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
   const { open: openTask } = useTaskSheet();
   const parent = data.parentId && backlog.epics.some((e) => e.id === data.parentId) ? data.parentId : 'none';
   const kept: Typed = { name: item.name, kind: item.kind, epic: parent, criteria: item.criteria.join('\n') };
-  const [typed, setTyped] = useState<Partial<Typed>>({});
+  // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
+  const correction = useCorrection<Typed>(item.version, kept);
+  const { draft: now, set } = correction;
   const [writing, setWriting] = useState(false);
-  const now = { ...kept, ...typed };
   const criteria = criteriaLines(now.criteria);
   const changed = can.edit && (now.name.trim() !== kept.name || now.kind !== kept.kind || now.epic !== kept.epic || criteria.join('\n') !== kept.criteria);
   const base = { projectId, taskId: item.id, version: item.version };
   const done = w.item.saved;
+  const stands = useStands<Typed>(correction, {
+    name: { label: w.item.name, said: kept.name },
+    kind: { label: w.item.kind, said: w.kinds[kept.kind] },
+    epic: { label: w.item.epic, said: backlog.epics.find((e) => e.id === kept.epic)?.name ?? w.item.noEpic },
+    criteria: { label: w.item.criteria, said: kept.criteria },
+  });
   const saveTyped = () =>
     typing.run(
-      () => client.backlog.edit.mutate({ ...base, kind: now.kind, name: now.name.trim(), parentId: now.epic === 'none' ? homeOf(backlog) : now.epic, criteria }),
+      () => client.backlog.edit.mutate({ ...base, version: correction.version, kind: now.kind, name: now.name.trim(), parentId: now.epic === 'none' ? homeOf(backlog) : now.epic, criteria }),
       done,
       () => {
-        setTyped({});
+        correction.saved(now);
         setWriting(false);
       },
+      correction.refused,
     );
   const canPlan = can.plan && (item.sprint === null || backlog.sprints.some((s) => s.id === item.sprint!.id));
   const shares = backlog.shares.filter((s) => s.subject === 'item' && s.subjectId === item.id);
   const waits = item.status === 'done' && item.answer?.outcome !== 'accepted';
   const answers = can.accept ? 'answer' : can.recordAcceptance ? 'record' : null;
   // What is chosen further up is saved at once, and fails here too: in sight wherever the panel was scrolled to.
-  const why = typing.why ?? quick.why;
+  const why = (typing.why && stands.why) ?? typing.why ?? quick.why;
   const under = [w.kinds[item.kind], item.epic ? w.own(item.epic.name) : null, data.column ? w.column(data.column) : null].filter(Boolean).join(' · ');
   return (
     <Panel
@@ -157,10 +167,22 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         </Section>
         {writing ? (
           <View style={{ gap: 16 }}>
-            <Field label={w.item.name} value={now.name} onChange={(v) => setTyped({ ...typed, name: v.slice(0, 300) })} focused />
-            <Field label={w.item.criteria} help={w.item.criteriaNote} kind="lines" value={now.criteria} onChange={(v) => setTyped({ ...typed, criteria: v.slice(0, 4000) })} />
-            <Answers snug label={w.item.kind} answers={(['story', 'bug', 'task'] as const).map((id) => ({ id, words: w.kinds[id] }))} chosen={now.kind} onAnswer={(kind) => setTyped({ ...typed, kind })} />
-            <PickField label={w.item.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={now.epic} onChoose={(epic) => setTyped({ ...typed, epic })} />
+            <View>
+              <Field label={w.item.name} help={stands.help('name')} value={now.name} onChange={(v) => set({ name: v.slice(0, 300) })} focused />
+              {stands.under('name', true)}
+            </View>
+            <View>
+              <Field label={w.item.criteria} help={stands.help('criteria') ?? w.item.criteriaNote} kind="lines" value={now.criteria} onChange={(v) => set({ criteria: v.slice(0, 4000) })} />
+              {stands.under('criteria', true)}
+            </View>
+            <View>
+              <Answers snug label={w.item.kind} answers={(['story', 'bug', 'task'] as const).map((id) => ({ id, words: w.kinds[id] }))} chosen={now.kind} onAnswer={(kind) => set({ kind })} />
+              {stands.under('kind')}
+            </View>
+            <View>
+              <PickField label={w.item.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={now.epic} onChoose={(epic) => set({ epic })} />
+              {stands.under('epic')}
+            </View>
           </View>
         ) : (
           <Section

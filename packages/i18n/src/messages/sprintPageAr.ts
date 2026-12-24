@@ -32,6 +32,8 @@ export const sprintPageAr: typeof sprintPageEn = {
     put: 'إضافة',
     added: 'تمت الإضافة',
     save: 'حفظ',
+    again: 'إعادة المحاولة',
+    drop: 'تركه',
   },
 
   ritual: {

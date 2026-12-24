@@ -13,6 +13,7 @@ import { newId } from './data';
 import { sectionWordsIn, type PlanPart } from './parts';
 import { CitesList, useCites } from './sheet/Cites';
 import { newItem } from './sheet/Lines';
+import { useTakeOut } from './useTakeOut';
 import { useOnSheet } from './sheet/onSheet';
 import type { Desk } from './usePlan';
 
@@ -135,6 +136,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
   const land = useLanding();
   const tell = useTell();
   const w = planPageWords(locale).edit;
+  const takeOut = useTakeOut(desk);
   const [added, setAdded] = useState<string | null>(null);
   if (value.block === 'text') {
     return (
@@ -181,7 +183,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
                   said={`${w.out}: ${name}`}
                   landing={`out:${entry.id}`}
                   onPress={() => {
-                    write(entries.filter((e) => e.id !== entry.id));
+                    takeOut(section, entry.id, interpolate(w.took, { section: title, number: String(i + 1) }));
                     land(entries.length > 1 ? `out:${(entries[i + 1] ?? entries[i - 1]!).id}` : `add:${section}`);
                   }}
                 >
