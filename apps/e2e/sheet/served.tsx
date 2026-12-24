@@ -39,9 +39,10 @@ const answered = (answers: Answers) =>
       const answer = answers[name];
       if (answer === undefined && asked?.method !== 'POST') return new Promise<never>(() => undefined);
       const say = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
-      if (answer instanceof Refused) return say(answer.status, { error: superjson.serialize({ message: answer.code, code: -32600, data: { code: answer.code, httpStatus: answer.status, path: name } }) });
       const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
-      return say(200, { result: { data: superjson.serialize(typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : (answer ?? {})) } });
+      const given = typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer;
+      if (given instanceof Refused) return say(given.status, { error: superjson.serialize({ message: given.code, code: -32600, data: { code: given.code, httpStatus: given.status, path: name } }) });
+      return say(200, { result: { data: superjson.serialize(given ?? {}) } });
     },
   });
 

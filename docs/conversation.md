@@ -15,7 +15,7 @@ It reuses, without building again:
 - project memory and search everywhere (`app.search_memory`, `app.search_everywhere`), the archive's index (`app.archive_items`), thumbnails and "Keep in the archive", the read-only guard and deleting a project's files (`docs/knowledge-and-archive.md` sections 4, 5, 10 and 11);
 - Deputy's job queue, What Deputy did, preparing when a manager opens a page (`drafting.prepare`), and the evaluation guard of `packages/eval/habit`.
 
-**Two things earlier notes expected are not there, and this step does not build them.** Owner decision 8's in-app inbox was never built as a page: what waits for a person shows on their Today (an "Ask for word", for example, is a card there), so mentions and announcements show on Today too. And a mention in a task comment notifies nobody; that stays as it is.
+**Two things earlier notes expected are not there, and this step does not build them.** Owner decision 8's in-app inbox was never built as a page: what waits for a person shows on their Today (a date that is asked for, for example, is a matter there), so mentions and announcements show on Today too. And a mention in a task comment notifies nobody; that stays as it is.
 
 ### Beside Teams: why this exists, and what it leaves to Teams
 
@@ -65,7 +65,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 10. **Off means off.** Layla switches off "Deputy reads this channel" «قراءة النائب لهذه القناة»: the line at the top of the channel changes for everyone who reads it, and a server test finds no request made for new messages. With Deputy off for the project, everything else in 3g-a works, and the sheet is filled by code from the message's own words (section 12.3).
 11. **Said elsewhere.** Hana adds what Sami Odeh, who has no account, said in Teams on 8 March 2027. It reads "Sami Odeh, in Teams on 8 March 2027 · added by Hana Aziz" and is never drawn as Sami's own post. A server test then gives Sami an account on the team and finds that Sami can remove it. Layla adds what Khalid Mansour asked by phone, "Could the portal show whether the pharmacy has a medicine in stock?", and turns it into a client request, which opens in the change log with Khalid as who asked (sections 5.6 and 6.2).
 12. **Announcements stay until each person says "Got it".** Layla's announcement sits on top of the channel and at the top of Yousef's and Hana's Today, each until that person presses "Got it" «تم الاطلاع»; then it stays among the messages. A database test finds that `announcement_read` holds a message and a person and no time, that each person reads and writes their own row alone, Layla included, and that no function or response counts or names who has pressed it. Hana is offered no "Announce", and a direct call is refused. A server test moves the date to 15 March 2027, the day after its last day, and it is on top for no one (section 5.4).
-13. **Mentions.** Layla's Today reads "1 message mentions you." «رسالة واحدة فيها إشارة إليك.», which opens the message and clears. "@" offers Layla, Hana and Yousef only; Dana Yassin, who has no account, is not offered. Nothing is sent anywhere (section 5.3).
+13. **Mentions.** Layla's Today reads "1 message mentions you" «1 رسالة فيها إشارة إليك» first under "When you have time" «حين يتسع الوقت», which opens the message and clears. "@" offers Layla, Hana and Yousef only; Dana Yassin, who has no account, is not offered. Nothing is sent anywhere (section 5.3).
 14. **Previews under the reader's own access.** The message naming Set up development and test environments shows its card: who owns it, its date and its state, as the reader reads them now. A mention of a decision that does not involve Yousef reads "A record you can't open." «سجل لا يمكنك فتحه.» for him, and the response carries neither its title nor its kind. The task's page lists the message under "In the conversation" (section 5.3).
 15. **Photos and files.** The whiteboard photo shows in the channel from a thumbnail made by a job. Its download is a link signed for five minutes, refused after that, as Omar, and once the message is removed. Plan → Documents lists it under "In the conversation" «في المحادثة» for Layla, Hana and Yousef and not for Omar; "Keep in the archive" makes it an archive file of its own (section 7.2).
 16. **Pins.** Anyone who may write pins a message; an eleventh pin is refused with "10 messages are pinned. Unpin one first." (section 5.5).
@@ -145,19 +145,17 @@ The conversation is a page of Run «التنفيذ», which answers "How is the 
 
 | Where | Route | Part | For |
 |---|---|---|---|
-| **Run → Conversation**: the team channel, or the list of channels once there is more than one | `/run/conversation` | 3g-a | Those who read at least one channel |
-| **A channel** | `/run/conversation/[channel]`; `?view=messages` (the default), `waiting`, `recorded`; `?message=` opens at one message | 3g-a | Its readers |
-| **Turn into…**, as a sheet | `/run/conversation/[channel]/record?message=` | 3g-a | Managers; "Propose it" for team members |
-| **Add what was said elsewhere**, as a sheet | `/run/conversation/[channel]/add` | 3g-a | Those who write there |
-| **Channel details**, as a sheet: who reads it, Deputy's switch, "Open in Teams", pins and files | `/run/conversation/[channel]/details` | 3g-a | Its readers; the project manager changes them |
+| **Run → Conversation**: the team channel. Once a project has more than one channel, the list of them | `/run/conversation`; `?message=` opens at one message, `?view=recorded` shows what was recorded | 3g-a | Those who read the channel |
+| **Turn into a record**, in a panel over the page | No address of its own: Back closes it | 3g-a | Managers; "Propose it" for team members |
+| **Add what was said elsewhere**, **Announce to the team**, **Files and pinned messages** (who reads the channel, Deputy's switch and the Teams link with them) and **Find in the conversation**, each in a panel | The same | 3g-a | Those who write there; the project manager; its readers; its readers |
 | **Open a channel with a client or vendor**, as a sheet | `/run/conversation/open` | 3g-b1 | Project manager |
 | **Direct messages** | `/run/conversation/direct/[thread]` | 3g-b2 | The two people |
-| **Today**: an announcement as a notice; "1 message mentions you."; the managers' "2 things said are not recorded yet." among Waiting for your decision | `/today` | 3g-a | Each person's own |
+| **Today**: an announcement as the first tile; "1 message mentions you" and "2 things said and not recorded yet" for the managers under "When you have time", and for the team, with their own words alone, in a tile "In the conversation" | `/today` | 3g-a | Each person's own |
 | **A task's, decision's, entry's or document's page**: "From the team channel" and "In the conversation" | As they are | 3g-a | Readers of both |
 | **Plan → Documents**: a file's kind "In the conversation" | `/plan/documents` | 3g-a | The channel's readers |
 | **Search**: a group "Conversation" «المحادثة» | The search sheet | 3g-a | The channel's readers |
 
-The page is offered by one fact, whether the person reads a channel (`NavFacts.readsConversation`), in the one ordered list of `apps/app/src/shell/navOrder.ts`, after Commitments. A client's or vendor's representative, whose Run holds Commitments alone and opens there, gains Run's home with two rows once a channel with their party exists.
+The page is offered by one fact, whether the person reads a channel (`NavFacts.readsChannel`, from `readsTeamChannel` in the domain package, which the page and the server ask too), in the one ordered list of `apps/app/src/shell/navOrder.ts`, after Commitments. A client's or vendor's representative, whose Run holds Commitments alone and opens there, gains Run's home with two rows once a channel with their party exists.
 
 **Rejected:**
 - **A fifth space, or a button on every screen.** It would make talk the centre of the product. What talk becomes is the centre, and that already has its places.
@@ -168,10 +166,10 @@ The page is offered by one fact, whether the person reads a channel (`NavFacts.r
 
 | Screen | Question | Answer first, English | Arabic |
 |---|---|---|---|
-| The team channel, managers | What was said that we need to keep? | {n} things said here are not recorded yet. None: "Nothing waits to be recorded. {r} records came from this channel." | بصيغ القسم 2: «3 أمور قيلت هنا ولم تُسجَّل بعد.» وبلا شيء: «لا شيء ينتظر التسجيل. نتج عن هذه القناة {r سجل}.» |
-| The team channel, a team member | Did I promise something here? | {n} things you said may be commitments. None: "{r} records came from this channel." | «أمر واحد مما قلته قد يكون التزامًا.»، «أمران مما قلته قد يكونان التزامين.»، «3 أمور مما قلته قد تكون التزامات.» وبلا شيء: «نتج عن هذه القناة {r سجل}.» |
-| Not recorded yet «لم يُسجَّل بعد» | What still has to be kept? | The same sentence, over one card each | – |
-| Recorded «ما سُجّل» | What did our conversation become? | {c} commitments and tasks, {d} decisions, {e} risks and issues and {l} lessons came from this channel. (A part with none is left out.) | نتج عن هذه القناة: {c التزام}، و{d قرار}، و{e خطر أو مشكلة}، و{l درس}. |
+| The team channel, managers | What was said that we need to keep? | {n} things said here are not recorded yet. None: "Nothing here waits to be recorded" | بصيغ القسم 2: «3 أمور قيلت هنا ولم تُسجَّل بعد» وبلا شيء: «لا شيء هنا بانتظار التسجيل» |
+| The team channel, a team member | Did I promise something here? | {n} things you said may be commitments. None: the same as a manager's | «أمر واحد مما قلته قد يكون التزامًا»، «أمران مما قلته قد يكونان التزامين»، «3 أمور مما قلته قد تكون التزامات» |
+| What waits to be recorded | What still has to be kept? | The same sentence, which is a button: each press goes to the next of the messages with a card | – |
+| Recorded «ما سُجّل» | What did our conversation become? | One row each, the newest first: its kind, its title, who owes it and how it stands, and the way back to the words it came from | – |
 | Turn into… | What is this, and who owes it? | A commitment by {name}, due {date}. With no date yet: "A commitment by {name}. When is it due?" | التزام، المسؤول: {name}، والاستحقاق {date}. وبلا موعد: التزام، المسؤول: {name}. ما موعد استحقاقه؟ |
 | A shared channel, our side | Who reads what I write here? | Everything written here can be read by {party}: {names}. | كل ما يُكتب هنا متاح لـ {party}: {names}. |
 | A shared channel, their side | Who reads what I write here? | Everything written here can be read by {org}: {names}. | كل ما يُكتب هنا متاح لـ {org}: {names}. |
@@ -194,19 +192,21 @@ A shared channel puts who reads it before what waits, because that is the questi
 
 ### 3.4 By device
 
-- **Desktop** is the reference. The channels at the start side when there is more than one; the messages in the middle, lines at most 720 wide; "Not recorded yet" at the end side as cards from 1,200 wide, a view below that. The writing box is pinned at the foot of the messages: Enter sends, Shift and Enter makes a new line. A message's actions (Turn into…, Reply, "⋯") show on hover and on keyboard focus.
-- **Tablet.** One column; the three views as a segmented control; the channels in a menu in the page's title.
-- **Phone.** Run's list opens the channel, or the list of channels, as a pushed page. The sentence, then a segmented control, then the messages, newest at the foot; the writing box sits above the keyboard as a pinned strip, as the task sheet's comment box does. A long press, or the "⋯" beside each message, opens an action sheet whose first line is "Turn into…". The sheet rises from the foot with one field per row and its button within thumb reach. Photos come from the camera or the library through the browser's own picker.
+- **Desktop** is the reference. The page's line holds its name, what waits, the two views (Messages and Recorded), "Announce" for the project manager and "⋯". Under it the messages, lines at most 560 wide. A card that waits stands under the message it came from, and from 1,200 wide beside it at the end side. The writing box keeps its place at the foot, with who reads it: Enter sends, Shift and Enter makes a new line. A message's actions (Turn into…, Reply, "⋯") show on hover and on keyboard focus.
+- **Tablet.** One column, with the cards under their messages and the short form of what waits.
+- **Phone.** The channel opens from Run. What waits is a line of its own under the name, and the two views, Files, Find and what was said elsewhere are in the page's "⋯". The writing box stands above the tab bar, and above the keyboard while one writes. The "⋯" beside a message holds everything that can be done with it. Photos come from the camera or the library through the browser's own picker.
+- **Large letters or a low window.** The page's line goes with the messages and the writing box keeps its place, so that some of the conversation is always in sight.
 - **A message** is a row, not a bubble: the avatar, the name, the time, the words, then what it became, its files and its replies ("2 replies" «ردّان»), opened in place. In a shared channel the other side's people carry their party's identity colour and its name beside theirs, so who is speaking for whom is never a matter of colour alone.
 
 ### 3.5 States
 
 | Screen | Empty | Loading | Offline | Error |
 |---|---|---|---|---|
-| The team channel | "Nothing said yet." with "What people say here can become a commitment, a decision, a risk or a lesson, linked to the words it came from." and "Add what was said elsewhere" as its second button | Five message-shaped skeleton rows and the writing box | What was last read, with the app's offline line; the writing box keeps the words and says "Not sent. It will wait here." until Send works again; nothing is sent by itself later | "The conversation couldn't load." with "Try again" |
-| A message that failed to send | – | "Sending…" in muted ink, in place | – | "Not sent." with "Try again" and "Remove" |
-| Not recorded yet | "Nothing waits to be recorded." with, when Deputy is on, "Deputy read this channel up to {day}." | Two card skeletons | As the channel | As the channel |
+| The team channel | "Nothing said yet" with "A promise made here can go into the plan with one press, linked to the words it came from.", over the writing box | The page's name and the shape of its rows, after 0.3 s | What was last read, with the app's offline line; a message that didn't go keeps its place, and nothing is sent by itself later | The app's own words for a page that didn't load, with "Try again" |
+| A message that failed to send | – | "Sending…" in muted ink, in place | – | "Not sent" with the reason, "Try again" and "Remove" |
+| What waits to be recorded | "Nothing here waits to be recorded" | Nothing is said until it is known | As the channel | The messages stand without it |
 | Recorded | "Nothing recorded from this channel yet." | Rows' skeleton | Kept copy | As the channel |
+| A message whose address leads nowhere | – | – | – | The channel opens at its newest message, and says nothing of the one that isn't there |
 | A shared channel | "Nothing said yet between Sarab Systems and Qamar Health Cluster." | As the channel | As the channel | As the channel |
 | Direct messages | "No direct message yet." with "Write to someone" | Rows' skeleton | "Direct messages aren't kept on this device. Connect to read them." | As the channel |
 | Archived project | The messages, no writing box, and the archive's banner | – | – | – |
@@ -237,7 +237,7 @@ A shared channel puts who reads it before what waits, because that is the questi
 ### 5.3 Mentions and previews
 
 (Decision E154.)
-- **People.** "@" offers those who read the channel and have an account; the name shows in the link colour, as in task comments. A person who is mentioned, or whose message is replied to, has one line on Today: "1 message mentions you." It opens the first such message and clears once they are read. It counts as one thing in Today's ring however many messages it holds, and nothing else is sent. There is no "@everyone": an announcement is for that.
+- **People.** "@" offers those who read the channel and have an account; the name is set apart in the words, as in task comments. A person who is mentioned, or whose message is replied to, has one line on Today: "1 message mentions you". It opens the first such message and clears once they are read. It is something to read, not something that waits for an answer, so it isn't among the things that need the person and adds nothing to their number (`docs/one-today.md`). Nothing else is sent. There is no "@everyone": an announcement is for that.
 - **Records.** "#" offers tasks, commitments, decisions, register entries, documents and sent documents that the writer reads, searched as the palette searches, 20 in one message at most. The message keeps the record's type and id at that place in its words, never its title: one mark (Unicode's object replacement character) stands in the words for each record, in order.
 - **A preview** is drawn for each reader when they read: a task's name, owner, date and state; a decision's question and state; an entry's title, owner and status; a document's title, kind and thumbnail. Each is read under the reader's own access, so a card never shows what its page would refuse. A record the reader cannot read is "A record you can't open.", and the response says nothing more, not even its kind.
 - **The record points back.** A task's, decision's, entry's and document's page lists, for those who read the channel, the five latest messages that mention it, under "In the conversation".
@@ -247,8 +247,8 @@ A shared channel puts who reads it before what waits, because that is the questi
 
 (Decision E151.)
 - **The project manager announces,** "Announce to the team" «إعلان للفريق», with a last day: 7 days ahead by default, 14 at most. Up to three stand at once. "End it" ends one early for everyone.
-- **On top until read.** For each reader it sits above the channel and as the first notice on their Today until they press "Got it" «تم الاطلاع», or its last day passes, or it is ended. It then stays among the messages, marked with a megaphone and the word "Announcement". Opening the channel or scrolling past does not count as reading: the person says so.
-- **What is recorded, and who can see it.** One row, `announcement_read`, that joins the announcement to the person. It holds no time. The database lets each person read and write their own row alone; the project manager who wrote the announcement reads none of them, no function counts them, and no screen says how many have pressed it. The rows go when the announcement ends, and once its last day has passed. While it stands, it counts as one thing in that person's own Today ring.
+- **On top until read.** For each reader it sits above the channel and as the first tile of their Today, over what leads it, until they press "Got it" «تم الاطلاع», or its last day passes, or it is ended. It then stays among the messages, marked with a megaphone and the word "Announcement". Opening the channel or scrolling past does not count as reading: the person says so.
+- **What is recorded, and who can see it.** One row, `announcement_read`, that joins the announcement to the person. It holds no time. The database lets each person read and write their own row alone; the project manager who wrote the announcement reads none of them, no function counts them, and no screen says how many have pressed it. The rows go when the announcement ends, and once its last day has passed. It adds nothing to the number of things that need that person: it asks nothing of them but to read it.
 - **Why it is not tracking.** The row exists so the announcement leaves the person's own screen, on every device they use. It tells nobody anything: there is nobody who could learn from it who read, who did not, or when. A project manager who needs an answer from each person asks for one: a commitment, a decision, or "Ask for word" (`docs/foresight.md` section 8.3), each of which is a question the person knows they were asked.
 
 ### 5.5 Pins
@@ -337,7 +337,7 @@ Acceptance, approval and sign-off are not on the list. A client's "we accept" in
 - **The person who said it has the first say** on a commitment Deputy read in their words. Until a manager settles it they see it under their own message, "Deputy read this as your commitment: Send the interface list, due Thursday, 11 March 2027.", with "That's right" and "Not a commitment". The first marks the card "Yousef Karim: that's right" and leaves the rest to the managers. The second closes it for everyone, with no reason asked, no message to anyone, and nothing kept of it but a digest of each sentence, which stops the same words being proposed again. A manager can still settle it first, as they can assign any task. A person of a client's or vendor's side is never shown one (section 11.4).
 - **"Dismiss"** «استبعاد» on a card needs no reason either, and keeps the same digests and nothing else.
 
-The managers' waiting cards count as one row of Today's "Waiting for your decision", "2 things said are not recorded yet." «أمران قيلا ولم يُسجَّلا بعد.», which opens the view.
+The managers' waiting cards are one row of Today's "When you have time", "2 things said and not recorded yet" «2 أمران قيلا ولم يُسجَّلا بعد», and a team member's own are "1 thing you said may be a commitment" «1 أمر مما قلته قد يكون التزامًا». Both open the channel. Neither is a matter that needs the person today, so neither adds to that number.
 
 ### 6.4 The link, and the words it keeps
 
@@ -742,8 +742,8 @@ With nobody writing, the second run opened the channel within 149 ms and searche
 | Built in | What changes |
 |---|---|
 | `apps/server/src/live.ts` | The one listening connection also hears `almodeer_talk`; a second set of subscribers, with no presence |
-| Today, `apps/app/src/overview/`, `commitments/decisions.ts` | The announcement notice, the mention line, the managers' row "things said" |
-| One Today across projects (`docs/one-today.md` section 5.1) | Those three roll up, each project's as its own Today shows them; `today.prepare` runs `conversationRecords.prepare` for the managers; `todayCounts` gains the count. A direct message's line belongs to no project and shows once |
+| Today, `apps/app/src/today/Talk.tsx` | The announcement's tile, the mention's line, "things said and not recorded yet" for the managers and "things you said" for the team, all from `conversation.marks` |
+| One Today across projects (`docs/one-today.md` section 5.1) | None of the three is there: they ask nothing of the person by a day, and each project's own Today, one press away, shows them. `today.prepare` runs `conversationRecords.prepare` for the managers, so what waits is ready when that page opens |
 | `apps/app/src/shell/navOrder.ts`, `badges.ts` | The page, offered by whether the person reads a channel; its badge counts mentions, announcements and waiting cards, never messages; new messages show a dot with no number |
 | The task's, decision's, entry's and document's pages | "From the team channel" and "In the conversation" |
 | Plan → Documents, the archive check, the archive export | Sections 7.2 and 7.3 |
@@ -801,12 +801,12 @@ QLR's third is the promise nobody has recorded: Yousef Karim proposes it with "P
 
 | Id | Journey | File | Playwright project |
 |---|---|---|---|
-| CV1 | Run → Conversation as Layla, Hana, Yousef; not offered to Omar and Salma; write, reply, edit, a photo and a file; the message in a second browser; a failed send | `apps/e2e/tests/conversation.spec.ts` | `conversation` |
-| CV2 | The announcement on Today and the channel until "Got it"; the mention on Layla's Today; pins; the preview, and the one Yousef cannot open | `conversation.spec.ts` | `conversation` |
-| CV3 | Yousef's message to a commitment on a 390-wide phone and on a desktop: the sheet, the date's words, the task, the links both ways, undo | `apps/e2e/tests/conversation-records.spec.ts` | `conversation` |
-| CV4 | A decision, a risk and a client request from what was said elsewhere, "Link to this instead", Yousef's proposed lesson confirmed by Hana; Omar reads the risk with no link | `conversation-records.spec.ts` | `conversation` |
-| CV5 | Deputy's cards, kept 2 and dropped 1; "That's right" and "Not a commitment"; the switch off; Deputy off | `conversation-records.spec.ts` | `conversation` |
-| CV6 | Search; the file in Documents; removing a message with its question; in Arabic, the whole of CV3 | `conversation.spec.ts` | `conversation` |
+| CV1 | Run → Conversation as Layla and Hana; not offered to Omar and Salma; write, reply, edit; the message in a second browser; a failed send, and words kept until the page is come back to | `apps/e2e/tests/conversation.spec.ts` | `conversation` |
+| CV2 | The announcement on Yousef's Today and in the channel until "Got it"; the mention on Layla's Today, which opens the message and goes once it is read | `conversation.spec.ts` | `conversation` |
+| CV3 | Yousef's message to a commitment on a 390-wide phone: the panel, the date's words, the person, the record under the message and among the commitments | `conversation.spec.ts` | `conversation` |
+| CV5 | Deputy's cards; "That's right"; one press into the plan, and "Undo" | `conversation.spec.ts` | `conversation` |
+| CV6 | What was said elsewhere; finding a message; what was recorded, and the way back to its words; in Arabic, the page and its accessibility on a desktop and a phone | `conversation.spec.ts` | `conversation` |
+| – | A decision, a risk, a lesson proposed by a team member, "Link to this instead", pins, photos and the panels in every state are drawn and checked on fixed answers | `apps/e2e/sheet/stories/p1-conversation.tsx` | (the sheet) |
 | SC1 | Opening Qamar's channel; Salma's side; who writes; the client request; a file on Salma's Documents (3g-b1) | `apps/e2e/tests/shared-channel.spec.ts` | `shared-channel` |
 | DM1 | A direct message, its own search, removing everything, nothing in the palette (3g-b2) | `apps/e2e/tests/direct.spec.ts` | `direct` |
 | VN1 | A voice note with its notice and line; reactions (3g-b3) | `apps/e2e/tests/voice-notes.spec.ts` | `voice-notes` |

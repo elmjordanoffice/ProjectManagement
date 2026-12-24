@@ -27,6 +27,7 @@ export type Section =
   | 'flow'
   | 'tasks'
   | 'commitments'
+  | 'conversation'
   | 'runDecisions'
   | 'notHeard'
   | 'stages'
@@ -65,6 +66,7 @@ export const PAGE_HREF: Record<Section, string> = {
   flow: '/run/flow',
   tasks: '/run/tasks',
   commitments: '/run/commitments',
+  conversation: '/run/conversation',
   runDecisions: '/run/decisions',
   notHeard: '/run/not-heard',
   stages: '/report/stages',
@@ -91,7 +93,7 @@ const GROUPS: Record<Space, readonly (readonly (Section | Rowless)[])[]> = {
     ['schedule', 'backlog', 'budget', 'stakeholders', 'team'],
     ['risks', 'rehearsal', 'decisions', 'whatIf'],
   ],
-  run: [['sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard']],
+  run: [['sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard']],
   report: [['stages', 'reports', 'health', 'sponsorView']],
 };
 
@@ -119,14 +121,15 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
   // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
   // The time machine, What if…, is the managers' alone (decision E95; docs/foresight.md section 3.3).
+  // Run → Conversation is the managers' and the team's (docs/conversation.md section 9), and a guest's never (below).
   // Run → Not heard yet is the managers' alone (decision E102; docs/foresight.md section 8.4).
   // Backlog, Sprint and Flow are offered only as the project's approach gives them to the person (below).
-  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
   // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
-  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
+  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
   sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'runDecisions', 'stages', 'reports'],
@@ -176,12 +179,15 @@ export interface NavFacts {
    * project never shows a sprint page or word.
    */
   agile?: Pick<AgileNav, 'backlog' | 'sprint' | 'flow'> | null;
+  /** False for a guest of the organisation, who doesn't read the team channel whatever their role on the project is (docs/conversation.md section 9). */
+  readsChannel?: boolean;
 }
 
 const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
 
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
+  if (section === 'conversation') return facts.readsChannel !== false;
   if (section === 'backlog') return !!facts.agile?.backlog;
   if (section === 'sprint') return !!facts.agile?.sprint;
   if (section === 'flow') return !!facts.agile?.flow;

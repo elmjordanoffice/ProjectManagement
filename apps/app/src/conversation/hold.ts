@@ -83,7 +83,7 @@ export type Row =
   | { kind: 'day'; key: string; day: string; /** What is new begins with it. */ fresh: boolean }
   | { kind: 'fresh'; key: string }
   | { kind: 'message'; key: string; said: Said; /** What it answers. */ answers: Said | null; /** Somebody else's reply, written since the reader was here last. */ fresh: boolean }
-  | { kind: 'earlier'; key: string; to: Said; count: number };
+  | { kind: 'earlier'; key: string; to: Thread; count: number };
 
 /** How many replies stand under a message before the reader asks for the rest; one that is new always does. */
 const REPLIES = 3;

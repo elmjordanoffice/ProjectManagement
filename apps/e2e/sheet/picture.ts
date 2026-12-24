@@ -66,6 +66,8 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     const features = { 'prefers-reduced-transparency': 'reduce', 'prefers-reduced-motion': shot.still ? 'reduce' : 'no-preference', 'prefers-contrast': shot.contrast ? 'more' : 'no-preference' };
     await (await page.context().newCDPSession(page)).send('Emulation.setEmulatedMedia', { features: Object.entries(features).map(([name, value]) => ({ name, value })) });
   }
+  // A picture a story's server sends is one of the sheet's own files.
+  await page.route('http://sheet/*.png', (route) => route.fulfill({ path: path.join(out, path.basename(new URL(route.request().url()).pathname)) }));
   const wrong: string[] = [];
   page.on('pageerror', (error) => wrong.push(error.message));
   page.on('console', (message) => {

@@ -24,6 +24,8 @@ export const talkEn = {
     find: 'Find in the conversation',
     copy: 'Copy the link',
     change: 'Change',
+    /** On a record: goes to the message. */
+    words: 'What was said on {date}',
   },
   /** The label of a message's menu on a phone, where it holds everything. */
   ways: 'Turn into a record, reply or pin: {name}, {time}',
@@ -31,6 +33,13 @@ export const talkEn = {
   today: 'Today',
   yesterday: 'Yesterday',
   newMessages: 'New messages',
+  /** On the reader's own Today, each after its number. */
+  onToday: {
+    name: 'In the conversation',
+    mentions: plural({ one: 'message mentions you', other: 'messages mention you' }),
+    waits: plural({ one: 'thing said and not recorded yet', other: 'things said and not recorded yet' }),
+    yours: plural({ one: 'thing you said may be a commitment', other: 'things you said may be commitments' }),
+  },
   waiting: 'Not recorded yet',
   announced: {
     /** Whole, over the messages: who announced it and its last day. */
@@ -77,6 +86,8 @@ export const talkEn = {
     lesson: 'A lesson',
     request: 'A client request',
   },
+  /** How a record a message names stands. */
+  stands: { done: 'Done', due: 'by {name}', decided: 'Decided', open: 'Still open', sent: 'Sent on {name}' },
   saidRight: 'You said that’s right',
   dismissed: 'Dismissed',
   undone: 'Taken back',
@@ -90,6 +101,8 @@ export const talkEn = {
     teamAndDeputy: 'Read by the team and Deputy',
     stop: 'Stop Deputy reading',
     start: 'Let Deputy read this',
+    stopped: 'Deputy no longer reads this',
+    started: 'Deputy reads this now',
   },
   empty: {
     title: 'Nothing said yet',
@@ -97,8 +110,13 @@ export const talkEn = {
   },
   notSent: 'Not sent',
   sending: 'Sending…',
+  again: 'Try again',
   noReply: 'Stop replying',
+  /** Over the writing box, while a message's own words are in it. */
+  changing: 'Changing your message',
+  leaveIt: 'Leave it as it was',
   copied: 'Link copied',
+  unpinned: 'Unpinned',
   turn: {
     title: 'Turn into a record',
     label: 'Turn into',
@@ -114,25 +132,23 @@ export const talkEn = {
     },
     when: 'By when',
     decideBy: 'To be decided by',
-    noDay: 'No day yet',
+    /** Over the two answers of a decision. */
+    made: 'Is it decided?',
     inAWeek: 'In a week',
     another: 'Another day',
     onTheDays: 'On the days',
     whom: { commitment: 'By whom', task: 'By whom', risk: 'Who watches it', issue: 'Who settles it' },
     someone: 'Someone else',
-    nobody: 'No one yet',
     /** Under the button: where it goes. */
     under: 'Under {phase}, linked to these words',
     linked: 'Linked to these words',
     missing: { what: 'Say what it is first', whom: 'Choose who first', when: 'Choose the day first', why: 'Say what was chosen, and why' },
     inProject: 'Already in the project',
-    more: 'Say more',
-    details: 'The details',
-    waits: 'Waiting on it',
   },
-  said: { choose: 'Choose who said it', other: 'Someone else' },
-  announcing: { title: 'Announce to the team', words: 'What the team has to know', last: 'On top until', do: 'Announce it', day: 'The last day' },
-  files: { title: 'Files and pinned messages', openIt: 'Open it in full', save: 'Download' },
+  /** The panel for what was said elsewhere. */
+  said: { words: 'Write what was said first', who: 'Choose who said it first', day: 'Choose the day first', added: 'Added to the messages' },
+  announcing: { title: 'Announce to the team', words: 'What the team has to know', last: 'On top until', do: 'Announce it', first: 'Write what they have to know first', done: 'Announced' },
+  files: { title: 'Files and pinned messages', openIt: 'Open it in full', save: 'Download', goTo: 'Go to the message', link: 'Its address in Teams', saveLink: 'Save the link', dropLink: 'Take the link off' },
   find: { title: 'Find in the conversation', start: 'Type a word from a message or a file’s name.', inFile: 'In the file {name}' },
   remove: { do: 'Remove it', keep: 'Leave it' },
 };

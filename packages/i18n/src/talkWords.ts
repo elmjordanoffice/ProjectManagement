@@ -14,6 +14,20 @@ import { isolateName, names, personName } from './names';
 
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
+/** What the conversation has for the reader, on their own Today. */
+export function todayTalkWords(locale: Locale, today: string) {
+  const { onToday, announced } = locale === 'ar' ? talkAr : talkEn;
+  const { conversation } = locale === 'ar' ? ar : en;
+  return {
+    name: onToday.name,
+    /** What waits there, after its own number. */
+    waitsOf: (kind: 'mentions' | 'waits' | 'yours', n: number) => pluralise(locale, onToday[kind], n),
+    announcement: conversation.announcement.name,
+    announcedBy: (name: string | null, until: string) => interpolate(announced.by, { name: personName(locale, name ?? conversation.message.formerPerson), date: dayWords(locale, today).date(until) }),
+    gotIt: conversation.announcement.gotIt,
+  };
+}
+
 export function talkWords(locale: Locale, today: string, timeZone: string) {
   const w: typeof talkEn = locale === 'ar' ? talkAr : talkEn;
   const { conversation, conversationRecords } = locale === 'ar' ? ar : en;
@@ -28,6 +42,8 @@ export function talkWords(locale: Locale, today: string, timeZone: string) {
     comma,
     date,
     day,
+    /** "Thursday", «الخميس». */
+    weekday: (on: string) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(on)),
     /** A day's own line: today and yesterday by their names, any other with its weekday. */
     dayLine: (on: string) => (on === today ? w.today : on === dayBefore(today) ? w.yesterday : day(on)),
     nameOf,
@@ -40,7 +56,7 @@ export function talkWords(locale: Locale, today: string, timeZone: string) {
     waitLine: (n: number, does: 'record' | 'propose' | null, short: boolean) => (n === 0 ? w.noneWaits : pluralise(locale, does === 'propose' ? w.yours : short ? w.waitsShort : w.waits, n)),
     kindOf: (kind: RecordKindWord, proposedBy: string | null) => (proposedBy ? interpolate(w.proposed[kind], { name: nameOf(proposedBy) }) : w.kinds[kind]),
     byDay: (on: string) => interpolate(w.by, { date: day(on) }),
-    announcedBy: (name: string | null, until: string) => interpolate(w.announced.by, { name: nameOf(name), date: date(until) }),
+    announcedBy: todayTalkWords(locale, today).announcedBy,
     announcedUntil: (until: string) => interpolate(w.announced.line, { date: date(until) }),
     announcedMark: (until: string | null) => (until === null ? w.announced.past : interpolate(w.announced.mark, { date: date(until) })),
     /** What a message became: a commitment with the day it is due, and a decision that nobody has made yet as open. */
@@ -56,6 +72,8 @@ export function talkWords(locale: Locale, today: string, timeZone: string) {
     under: (phase: string | null) => (phase === null ? w.turn.linked : interpolate(w.turn.under, { phase: isolateName(locale, phase) })),
     inFile: (name: string) => interpolate(w.find.inFile, { name: isolateName(locale, name) }),
     named: (text: string, name: string) => interpolate(text, { name: isolateName(locale, name) }),
+    /** The way from a record back to what was said. */
+    theWords: (on: string) => interpolate(w.menu.words, { date: date(on) }),
     /** Why the server refused, in the conversation's own words. Null for what the app's common words say. */
     refused: (code: string | null) => conversationRefusal(locale, code) ?? conversationRecordRefusal(locale, code),
   };
