@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
+import { shareOf } from './part.ts';
 import { atRest, openStory, steady, storyNames } from './picture.ts';
 
 const TRACKS = ['slip/', 'chain/', 'look-parts/'];
@@ -170,9 +171,7 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
 
 async function main() {
   const large = process.argv.includes('--large');
-  const [part, parts] = (process.argv.find((one) => one.startsWith('--part='))?.slice('--part='.length).split('/') ?? ['1', '1']).map(Number) as [number, number];
-  if (!(part >= 1 && part <= parts)) throw new Error('A part is named as in --part=1/4.');
-  const named = process.argv.slice(2).filter((one) => !one.startsWith('--'));
+  const { named, mine } = shareOf(process.argv.slice(2));
   const asked = named.length ? named : large ? [''] : TRACKS;
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
@@ -182,7 +181,7 @@ async function main() {
     const known = await storyNames(browser, sheet);
     const stories = known.filter((name) => asked.some((one) => (one === '' || one.endsWith('/') ? name.startsWith(one) : name === one)));
     if (stories.length === 0) throw new Error(`No story called ${asked.join(', ')}. There are: ${known.join(', ')}`);
-    const jobs = stories.filter((_, i) => i % parts === part - 1).flatMap((story) => jobsFor(browser, sheet, story, large));
+    const jobs = stories.filter((_, at) => mine(at)).flatMap((story) => jobsFor(browser, sheet, story, large));
     count = jobs.length;
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
