@@ -27,6 +27,8 @@ export interface Waiting extends Answer {
   personId: string;
   /** What the task is called, for the words that say its answer wasn't recorded. */
   task: string;
+  /** The last answers on it that the person had before them: the server puts it over no other. */
+  seen: string[];
   /** The share of the work that was done when it was given, and when that was. */
   done: number;
   at: number;
@@ -35,7 +37,7 @@ export interface Waiting extends Answer {
 }
 
 /** Sends one, with who gave it and how long ago. */
-export type Send = (answer: Waiting, waited: { by: string; ms: number; percent: number }) => Promise<unknown>;
+export type Send = (answer: Waiting, waited: { by: string; ms: number; percent: number; seen: string[] }) => Promise<unknown>;
 
 export const waitingKey = (userId: string, orgId: string, taskId: string, personId: string): KeptKey => keptKey(userId, orgId, `${WAITS}.${taskId}.${personId}`);
 
@@ -107,7 +109,7 @@ export async function sendWaiting(userId: string, send: Send, told: { recorded: 
     if (answer.refused || going.has(key)) continue;
     going.add(key);
     try {
-      await send(answer, { by: userId, ms: Math.max(0, Date.now() - answer.at), percent: answer.done });
+      await send(answer, { by: userId, ms: Math.max(0, Date.now() - answer.at), percent: answer.done, seen: answer.seen });
       if (kept.get(key) === written) keepWaiting(key, null);
       told.recorded(answer);
     } catch (error) {

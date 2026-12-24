@@ -216,6 +216,7 @@ function Answer({ item }: { item: Extract<ActivityItem, { kind: 'checkin' }> }) 
   const line = item.expectedOn ? w.fill(told ? s.dayTold : s.day, { day: '{level}', date, name: told ? w.record(told) : '' }) : w.fill(told ? s.levelTold : s.level, { level: '{level}', date, name: told ? w.record(told) : '' });
   const [before, after] = line.split('{level}');
   const drafted = item.noteSource === 'draft' ? m.commitments.fromDraft : null;
+  const came = item.recordedOn && w.fill(s.came, { date: w.day(item.recordedOn) });
   const share = item.percent === null ? null : interpolate(m.commitments.percentDone, { percent: w.percent(item.percent) });
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -229,7 +230,7 @@ function Answer({ item }: { item: Extract<ActivityItem, { kind: 'checkin' }> }) 
           {after}
         </Words>
         <Words as="note" tone="mute">
-          {[personName(locale, item.personName), share, drafted].filter(Boolean).join(w.comma)}
+          {[personName(locale, item.personName), share, drafted, came].filter(Boolean).join(w.comma)}
         </Words>
         {item.note ? (
           <Words as="note" record="whole" weight="400" balance={false} style={{ marginTop: 2 }}>

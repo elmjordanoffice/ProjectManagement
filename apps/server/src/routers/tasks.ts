@@ -49,6 +49,8 @@ type ActivityEntry =
       note: string | null;
       noteSource: 'owner' | 'draft' | null;
       checkedOn: string;
+      /** The project's day it was recorded on, where it was given without a connection on a day before. */
+      recordedOn: string | null;
       recordedBy: string | null;
       expectedOn: string | null;
     }
@@ -175,9 +177,9 @@ export const tasksRouter = router({
       const checkins = (
         await tx.execute<{
           id: string; person_name: string; confidence: string; percent_complete: number | null; note: string | null; note_source: string | null;
-          checked_on: string; created_at: Date; expected_on: string | null; recorded_by: string | null;
+          checked_on: string; given_at: Date | null; created_at: Date; expected_on: string | null; recorded_by: string | null;
         }>(
-          sql`select c.id, pe.name as person_name, c.confidence, c.percent_complete, c.note, c.note_source, c.checked_on::text, c.created_at, c.expected_on::text,
+          sql`select c.id, pe.name as person_name, c.confidence, c.percent_complete, c.note, c.note_source, c.checked_on::text, c.given_at, c.created_at, c.expected_on::text,
                      case when c.created_by is distinct from pe.user_id then u.name end as recorded_by
               from commitment_checkin c join person pe on pe.id = c.person_id left join app_user u on u.id = c.created_by
               where c.task_id = ${input.taskId}`,
@@ -189,6 +191,8 @@ export const tasksRouter = router({
         )
       ).rows;
 
+      const clock = await projectClock(tx, task.project_id, ctx.config.ALMODEER_TODAY);
+      const recordedLater = (c: (typeof checkins)[number]) => (c.given_at && projectDayOf(clock, c.created_at) > c.checked_on ? projectDayOf(clock, c.created_at) : null);
       const file = (f: (typeof files)[number]) => ({ id: f.id, fileName: f.file_name, fileSize: f.file_size, mine: f.uploaded_by === ctx.userId });
       const entries: ActivityEntry[] = [
         ...comments.map((c) => ({
@@ -212,6 +216,7 @@ export const tasksRouter = router({
           note: c.note,
           noteSource: c.note_source as 'owner' | 'draft' | null,
           checkedOn: c.checked_on,
+          recordedOn: recordedLater(c),
           recordedBy: c.recorded_by,
           expectedOn: c.expected_on,
         })),
@@ -220,7 +225,6 @@ export const tasksRouter = router({
       ];
       const order = { comment: 0, checkin: 1, change: 2 };
       entries.sort((a, b) => a.at.getTime() - b.at.getTime() || order[a.kind] - order[b.kind]);
-      const clock = await projectClock(tx, task.project_id, ctx.config.ALMODEER_TODAY);
       const items = entries.map((e): ActivityItem => ({ ...e, on: e.kind === 'checkin' ? e.checkedOn : projectDayOf(clock, e.at) }));
       return { items, files: files.map(file) };
     }),

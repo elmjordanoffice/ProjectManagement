@@ -10,6 +10,9 @@ import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
 import { toRecord, type Owner } from './view';
 
+/** What stood against it, by the server's word for it. Anything else is worded as elsewhere. */
+const WHY: Partial<Record<string, 'since' | 'passed' | 'old'>> = { answeredSince: 'since', expectedInPast: 'passed', answerTooOld: 'old' };
+
 /**
  * An answer that was given without a connection: that it goes by itself, with the way to take it back, or why it couldn't be
  * recorded when it went, with what was said and written, to send as it is or to let go. `marked` where the answer itself stands
@@ -45,7 +48,7 @@ export function Unsent({ answer, marked = false }: { answer: ReturnType<typeof u
   const again = () => (refused.expectedOn ? answer.land(refused.expectedOn, refused) : answer.say(refused.confidence!, refused));
   return (
     <View style={{ marginTop: 12, gap: 8 }}>
-      <NotSaved error={why} why={code === 'answeredSince' ? m.waiting.since : code === 'expectedInPast' ? m.waiting.passed : undefined} />
+      <NotSaved error={why} why={(code && WHY[code] && m.waiting[WHY[code]]) || undefined} />
       <View>
         <Words weight="600">{said}</Words>
         {refused.note ? (

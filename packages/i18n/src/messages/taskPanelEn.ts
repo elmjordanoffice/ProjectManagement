@@ -181,6 +181,8 @@ export const taskPanelEn = {
     levelTold: '{level}, told to {name} on {date}',
     day: 'Lands on {day}, said on {date}',
     dayTold: 'Lands on {day}, told to {name} on {date}',
+    /** Beside who said it: it was dated the day it was given. */
+    came: 'given offline, recorded on {date}',
   },
   dates: {
     title: 'Dates',
