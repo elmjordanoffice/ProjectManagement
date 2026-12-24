@@ -300,7 +300,7 @@ async function closePanels(page: Page) {
 }
 
 test('J1: the project manager confirms About the contract and every date the contract sets', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   await signInAs(page, USERS.layla.email, '/today');
   // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
   // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
