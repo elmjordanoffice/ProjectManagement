@@ -140,7 +140,6 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
   return (
     <Brief
       name={name}
-      ends={rest ? 'quiet' : 'paper'}
       end={phone ? undefined : more}
       top={<Said data={data} manages={manages} sees={sees} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} />}
     >
