@@ -20,6 +20,7 @@ import type { Letter } from './letter';
 import { promptWords } from './manager/prompts';
 import { MovesPanel } from './manager/Replan';
 import { useSince } from './useSince';
+import { standing } from './visit';
 
 /** A form of its own over the page: the stand-up, finished work to accept, a benefit's value. */
 export function Forms({ over, onClose }: { over: Over | null; onClose: () => void }) {
@@ -81,7 +82,7 @@ function PeoplePanel() {
   const qc = useQueryClient();
   const prompts = usePeoplePrompts();
   const [answered, setAnswered] = useState<Record<string, Did>>({});
-  // One that was answered stays where it was until the panel is left.
+  // One that was answered here stays where it was until the panel is left. One the list no longer holds for another reason goes.
   const [seen] = useState(() => new Map<string, (typeof prompts.list)[number]>());
   for (const prompt of prompts.list) seen.set(prompt.id, prompt);
   const answer = useMutation({
@@ -95,7 +96,7 @@ function PeoplePanel() {
   const work = day.work.data;
   const person = new Map(work?.people.map((p) => [p.id, p]));
   const task = new Map(work?.commitments.map((c) => [c.taskId, c.name]));
-  const list = [...seen.values()];
+  const list = standing(seen, prompts.list, (one) => one.id, (id) => answered[id] !== undefined);
   return (
     <Panel open onClose={shut} title={m.peoplePrompts.title}>
       <Words as="note" tone="mute">
