@@ -427,6 +427,8 @@ export interface UnfoldsProps extends Pick<ViewProps, 'style' | 'role' | 'aria-l
   id?: string;
   /** In a browser, what opens is brought into sight with the name over it. */
   bring?: boolean;
+  /** What stands under it may be pressed the moment it shuts, so it shuts without a movement and that stands still. */
+  shutsAtOnce?: boolean;
   children: ReactNode;
 }
 

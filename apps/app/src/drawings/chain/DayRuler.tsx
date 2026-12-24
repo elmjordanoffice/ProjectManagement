@@ -216,7 +216,9 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
         </View>
       </View>
       {centred ? (
-        <Unfolds open={typing}>{typed}</Unfolds>
+        <Unfolds open={typing} shutsAtOnce>
+          {typed}
+        </Unfolds>
       ) : typing ? (
         typed
       ) : (
