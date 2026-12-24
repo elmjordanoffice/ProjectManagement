@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { HABIT_KEYS, habitRecords, numberedFacts, OWN_HABIT_MAX, type HabitKey } from '@almodeer/domain';
 import { isolateName, type ReviewPageWords } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Choices, Col, Cols, Field, Heading, NotSaved, Second, useLook, usePage, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import type { PrivateReview } from '../data';
@@ -18,8 +20,12 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
   const { wide } = usePage();
   const { facts, suggestion } = review;
   const kept = chosenOf(review);
-  const [writing, setWriting] = useState(false);
-  const [own, setOwn] = useState(kept === 'own' ? review.habitOwn! : '');
+  // In this tab's memory only, as the reader's own words are.
+  const form = useForm<{ own: string | null; writing: boolean }>('habit', review.id, { own: null, writing: false }, { holds: (it) => !!it.own?.trim() && it.own !== review.habitOwn });
+  const { writing, own } = form.written;
+  const words = own ?? (kept === 'own' ? review.habitOwn! : '');
+  /** Whether the field was asked for just now: one that comes back with the page doesn't take the keyboard. */
+  const [asked, setAsked] = useState(false);
   const chosen = writing ? 'own' : kept;
   const last = facts.lastHabit;
   const lastWords = last && (last.key ? w.habit(last.key) : last.own);
@@ -31,18 +37,18 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
   const names = (suggestion?.facts ?? []).flatMap((f) => (cited.has(f.ref) ? [numberedName(locale, cited.get(f.ref)!)] : []));
 
   const choose = (id: string) => {
-    if (id === 'own') return setWriting(true);
-    setWriting(false);
+    if (id === 'own') return (setAsked(true), form.set({ writing: true }));
+    form.set({ writing: false });
     if (id === kept) return;
     void keep('habit', id === 'suggested' ? { habitKey: null, habitOwn: ready } : { habitKey: id as HabitKey, habitOwn: null }, w.next.chose, { suggested: id === 'suggested' });
   };
-  const typed = own.trim();
+  const typed = words.trim();
   const keepOwn = async () => {
     if (!typed || typed.length > OWN_HABIT_MAX) return;
-    if (await keep('habit', { habitKey: null, habitOwn: typed }, w.next.chose)) setWriting(false);
+    if (await keep('habit', { habitKey: null, habitOwn: typed }, w.next.chose)) form.letGo();
   };
   const none = () => {
-    setWriting(false);
+    form.set({ writing: false });
     void keep('habit', { habitKey: null, habitOwn: null }, w.next.noneChosen);
   };
 
@@ -87,7 +93,8 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
           />
           {chosen === 'own' ? (
             <View style={{ gap: 12 }}>
-              <Field label={w.next.label} help={w.next.hint} value={own} onChange={setOwn} onSubmit={() => void keepOwn()} focused={writing} error={typed.length > OWN_HABIT_MAX ? w.tooLong(typed.length, OWN_HABIT_MAX) : null} />
+              <Brought of={form} />
+              <Field label={w.next.label} help={w.next.hint} value={words} onChange={(next) => form.set({ own: next, writing: true })} onSubmit={() => void keepOwn()} focused={asked} error={typed.length > OWN_HABIT_MAX ? w.tooLong(typed.length, OWN_HABIT_MAX) : null} />
               {typed && typed !== (kept === 'own' ? review.habitOwn : null) ? (
                 <Second onPress={() => void keepOwn()} waiting={going === 'habit'}>
                   {w.next.keep}

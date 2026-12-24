@@ -8,12 +8,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DOCUMENT_KINDS, type DocumentKind } from '@almodeer/domain';
 import { clauseLabel, documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh } from '../archive/data';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Choices, Field, Go, Lands, NotSaved, Panel, PickField, useLanding, useLook, useRest, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
+import { tagsOf, tagWaits } from './tags';
 
 /** What is being added: the contract, a file it names, or something else, which may be known to be a meeting's minutes. */
 export type Adding = { is: 'contract' } | { is: 'named'; file: string } | { is: 'other'; kind?: 'minutes' };
@@ -31,6 +34,14 @@ const nameFrom = (file: string) => (file.split(/[\\/]/).pop() ?? file).replace(/
 
 /** A file that a browser let go on the page, as the chooser gives it. */
 export const dropped = (file: File): PickedFile => ({ name: file.name, size: file.size, file, uri: '', mimeType: file.type || null });
+
+/** Why a file wasn't added. `again`: it can be tried as it is. */
+interface Refusal {
+  words: string;
+  open?: string;
+  needsWords?: boolean;
+  again?: boolean;
+}
 
 export interface AddPanelProps {
   adding: Adding;
@@ -59,14 +70,15 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const { project } = useSession();
   const named = adding.is === 'named' ? clauseLabel(locale, adding.file) : null;
   const [file, setFile] = useState<PickedFile | null>(first);
-  const [name, setName] = useState(first && adding.is === 'other' ? nameFrom(first.name) : '');
-  const [given, setGiven] = useState(name);
-  const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' && !adding.kind ? null : 'yes');
-  const [kind, setKind] = useState<(typeof READ_KINDS)[number]>((adding.is === 'other' && adding.kind) || 'annex');
-  const [more, setMore] = useState(false);
   const rest = useRest();
-  const form = useKeptFields('correspondence');
-  const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean; again?: boolean } | null>(null);
+  const starts = first && adding.is === 'other' ? nameFrom(first.name) : '';
+  const asked = adding.is === 'other' ? (adding.kind ?? null) : null;
+  const form = useKeptFields(`new ${adding.is === 'named' ? adding.file : (asked ?? adding.is)}`, 'correspondence', { title: starts, named: starts }, { read: (adding.is === 'other' && !asked ? null : 'yes') as 'yes' | 'no' | null, as: (asked ?? 'annex') as (typeof READ_KINDS)[number] });
+  const { title: name, read, as: kind, datedOn, tags: chosen, tag, roles, parties: readers } = form.of;
+  // What was typed under "More" is seen when it is back.
+  const [more, setMore] = useState(() => [datedOn, tag].some((typed) => typed.trim() !== '') || [chosen, roles, readers].some((all) => all.length > 0));
+  const [refused, setRefused] = useState<Refusal | null>(null);
+  const atPress = useGoOn();
   const readable = !file || WORDED.test(file.name);
   // Only words can be read, so a picture is kept whatever was chosen.
   const reads = adding.is === 'contract' || (readable && read === 'yes');
@@ -79,9 +91,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
     setRefused(picked.size !== null && picked.size > MOST ? { words: m.upload.tooLarge } : null);
     const next = nameFrom(picked.name);
     // A name somebody typed is never replaced by a file's.
-    if (!name.trim() || name === given) setName(next);
-    setGiven(next);
-    if (PICTURE.test(picked.name)) form.put({ kind: 'photo', lifecycle: 'received' });
+    form.put({ named: next, ...(!name.trim() || name === form.of.named ? { title: next } : {}), ...(PICTURE.test(picked.name) ? { kind: 'photo', lifecycle: 'received' } : {}) });
     land('chosen');
   };
   const choose = () => void pickDocument(adding.is === 'contract' ? undefined : ARCHIVE_TYPES).then(take);
@@ -89,32 +99,38 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const send = useMutation({
     mutationFn: async (): Promise<Added | null> => {
       if (!file || !project) return null;
+      const goOn = atPress();
+      const refuse = (why: Refusal) => (goOn(() => setRefused(why), why.words, 'error'), null);
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused((was) => (was?.again ? null : was));
       const title = adding.is === 'named' ? adding.file : adding.is === 'contract' ? '' : name.trim();
       const said = named ?? (title || nameFrom(file.name));
+      const added = (id: string): Added => (form.letGo(), { id, name: said, read: reads });
       if (reads) {
         const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true });
-        if (r.ok) return { id: r.id, name: said, read: true };
+        if (r.ok) return added(r.id);
         const errors = { no_file: m.upload.noFile, too_large: m.upload.tooLarge, unsupported: m.upload.unsupported, duplicate: m.upload.duplicate, not_allowed: m.common.notAllowed, failed: m.upload.failed };
-        setRefused({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
-        return null;
+        return refuse({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
       }
       const { of, day } = form;
       const about = needsWords || of.description ? { description: of.description } : {};
-      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: of.tags, roles: of.roles, parties: of.parties, ...about });
-      if (r.ok) return { id: r.id, name: said, read: false };
-      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
-      return null;
+      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
+      if (r.ok) return added(r.id);
+      return refuse({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
     },
-    onSuccess: async (added) => {
+    onMutate: atPress,
+    onSuccess: async (added, _given, goOn) => {
       if (!added) return;
       await Promise.all([refresh(), qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.contractPage.pathFilter()), qc.invalidateQueries(trpc.shelf.pathFilter())]);
-      tell(interpolate(w.go.added, { file: isolate(added.name) }));
-      onAdded(added);
+      const words = interpolate(w.go.added, { file: isolate(added.name) });
+      goOn(() => {
+        tell(words);
+        onAdded(added);
+      }, words);
     },
   });
 
+  const waits = tagWaits(form.of);
   const wait = !file
     ? w.add.first
     : refused && !refused.needsWords && !refused.again
@@ -123,9 +139,11 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         ? w.add.named
         : needsWords && !form.of.description.trim()
           ? w.add.linesFirst
-          : !reads && form.day === undefined
-            ? m.dates.rule.errors.anchorDate
-            : null;
+          : !reads && waits
+            ? m.archive.add.errors[waits]
+            : !reads && form.day === undefined
+              ? m.dates.rule.errors.anchorDate
+              : null;
   const title = adding.is === 'contract' ? w.go.contract : named ? interpolate(w.go.add, { file: named }) : w.go.file;
   return (
     <Panel
@@ -145,6 +163,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       }
     >
       <View style={{ gap: 24 }}>
+        <Brought of={form} />
         {file ? (
           <Chosen name={file.name} change={w.add.change} landing="chosen" onChange={choose} />
         ) : (
@@ -169,11 +188,11 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
             {asks.contract}
           </Words>
         ) : null}
-        {adding.is === 'other' ? <Field label={w.add.name} value={name} onChange={(v) => setName(v.slice(0, 200))} /> : null}
+        {adding.is === 'other' ? <Field label={w.add.name} value={name} onChange={(v) => form.put({ title: v.slice(0, 200) })} /> : null}
         {adding.is !== 'contract' ? (
           readable ? (
             <Named title={asks.read} note={asks.note}>
-              <Choices label={asks.read} choices={(['yes', 'no'] as const).map((id) => ({ id, words: asks[id] }))} chosen={read} onChoose={setRead} />
+              <Choices label={asks.read} choices={(['yes', 'no'] as const).map((id) => ({ id, words: asks[id] }))} chosen={read} onChoose={(to) => form.put({ read: to })} />
             </Named>
           ) : (
             <Words as="note" tone="mute">
@@ -186,7 +205,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
             label={w.add.what}
             groups={[(hasContract ? READ_KINDS : (['contract', ...READ_KINDS] as const)).map((id) => ({ id, words: w.what[id] }))] as { id: (typeof READ_KINDS)[number]; words: string }[][]}
             chosen={kind}
-            onChoose={setKind}
+            onChoose={(to) => form.put({ as: to })}
           />
         ) : null}
         {adding.is === 'other' && !reads && (read === 'no' || !readable) ? (

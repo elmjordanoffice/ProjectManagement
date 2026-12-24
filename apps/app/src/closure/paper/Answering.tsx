@@ -5,6 +5,8 @@
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, interpolate, isolateName, personName, slipDay, type Locale } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
+import type { Form } from '../../drafts/useDraft';
 import { Act, Acts, Answers, Field, Go, NotSaved, useLanding, useLook, useTell, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
@@ -14,7 +16,11 @@ import { useSession } from '../../state/session';
 import { useClosureRefresh, type SharedPack } from '../data';
 import { usePackRefusal } from '../refusals';
 
-export type Choice = 'accept' | 'return';
+export interface Typed {
+  choice: 'accept' | 'return' | null;
+  exceptions: string;
+  reason: string;
+}
 
 /** The most that is kept of an exception, or of what should change. */
 const MOST = 1000;
@@ -22,12 +28,8 @@ const MOST = 1000;
 interface AnsweringProps {
   pack: SharedPack;
   language: Locale;
-  choice: Choice | null;
-  onChoice: (choice: Choice) => void;
-  exceptions: string;
-  onExceptions: (said: string) => void;
-  reason: string;
-  onReason: (said: string) => void;
+  /** What is typed under each answer, and which of them was chosen. */
+  form: Form<Typed>;
 }
 
 export function Answering(props: AnsweringProps) {
@@ -75,7 +77,7 @@ export function Answering(props: AnsweringProps) {
 }
 
 /** One question, two answers of the same weight, and what each of them needs. */
-function Ask({ pack, language, choice, onChoice, exceptions, onExceptions, reason, onReason }: AnsweringProps) {
+function Ask({ pack, language, form }: AnsweringProps) {
   const { locale } = useLook();
   const words = closurePaperWords(locale);
   const w = words.answer;
@@ -85,6 +87,7 @@ function Ask({ pack, language, choice, onChoice, exceptions, onExceptions, reaso
   const { project } = useSession();
   const tell = useTell();
   const land = useLanding();
+  const { choice, exceptions, reason } = form.written;
   const accepts = choice === 'accept';
   const said = (accepts ? exceptions : reason).trim();
   const answer = useMutation({
@@ -96,6 +99,7 @@ function Ask({ pack, language, choice, onChoice, exceptions, onExceptions, reaso
       land('answered');
     },
   });
+  const send = () => void answer.mutateAsync().then(form.letGo, () => undefined);
   const date = slipDay({ locale, today: pack.today }, pack.answerBy);
   const sender = pack.sheet.manager?.name;
   const failed = answer.error ? <NotSaved error={answer.error} why={refused(answer.error)} /> : null;
@@ -113,15 +117,16 @@ function Ask({ pack, language, choice, onChoice, exceptions, onExceptions, reaso
             { id: 'return', words: w.return },
           ]}
           chosen={choice}
-          onAnswer={onChoice}
+          onAnswer={(next) => form.set({ choice: next })}
         />
       </View>
+      <Brought of={form} sends />
       {accepts ? (
         <View style={{ marginTop: 18, gap: 16 }}>
           <Note>{w.signs}</Note>
-          <Field kind="lines" label={w.exceptions} value={exceptions} onChange={(x) => onExceptions(x.slice(0, MOST))} />
+          <Field kind="lines" label={w.exceptions} value={exceptions} onChange={(x) => form.set({ exceptions: x.slice(0, MOST) })} />
           <Acts>
-            <Go waiting={answer.isPending} landing="answer" onPress={() => answer.mutate()}>
+            <Go waiting={answer.isPending} landing="answer" onPress={send}>
               {w.acceptGo}
             </Go>
           </Acts>
@@ -130,9 +135,9 @@ function Ask({ pack, language, choice, onChoice, exceptions, onExceptions, reaso
         </View>
       ) : choice === 'return' ? (
         <View style={{ marginTop: 18, gap: 16 }}>
-          <Field kind="lines" focused label={w.reason} help={sender ? interpolate(w.reasonHelp, { name: personName(locale, sender) }) : w.reasonHelpAnyone} value={reason} onChange={(x) => onReason(x.slice(0, MOST))} />
+          <Field kind="lines" focused label={w.reason} help={sender ? interpolate(w.reasonHelp, { name: personName(locale, sender) }) : w.reasonHelpAnyone} value={reason} onChange={(x) => form.set({ reason: x.slice(0, MOST) })} />
           <Acts>
-            <Go waiting={answer.isPending} landing="answer" notYet={said ? null : w.reasonFirst} onPress={() => answer.mutate()}>
+            <Go waiting={answer.isPending} landing="answer" notYet={said ? null : w.reasonFirst} onPress={send}>
               {w.returnGo}
             </Go>
           </Acts>

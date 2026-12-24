@@ -11,9 +11,10 @@ import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
-import { puttingBack } from '../lib/putBack';
+import { puttingBack, standsAgain } from '../lib/putBack';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { joinList } from '../plan/format';
+import type { PlanSaid } from '../plan/said';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
 import { File } from './Comment';
 import { MentionInput } from './MentionInput';
@@ -108,7 +109,7 @@ function List({ items }: { items: readonly ActivityItem[] }) {
 
 function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'comment' }>; onFail: (why: string) => void }) {
   const { m, locale } = useLook();
-  const { w, say } = useTaskPage();
+  const { w, say, goneOn } = useTaskPage();
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
@@ -125,17 +126,27 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
       tell(w.said.kept);
     },
   });
+  /** The keyboard goes to what came of it, unless the person has gone on to something else since they asked. */
+  const answer = (askedAt: number, said: Omit<PlanSaid, 'of'>) => {
+    say('said', { ...said, of: item.id }, askedAt);
+    if (!goneOn(askedAt)) land('said');
+  };
   const remove = useMutation({
-    mutationFn: () => client.tasks.deleteComment.mutate({ commentId: item.id }),
+    mutationFn: (_askedAt: number) => client.tasks.deleteComment.mutate({ commentId: item.id }),
     meta: { saysWhy: true },
-    onSuccess: async () => {
+    onSuccess: async (_gone, askedAt) => {
       await refetch();
-      const undo = puttingBack(m, () => client.tasks.putBackComment.mutate({ commentId: item.id }).then(refetch), (tone, words, again) => {
-        say('said', { tone, words, ...(again ? { undo: again } : null) });
-        land('said');
-      });
-      say('said', { tone: 'success', words: w.said.removed, undo });
-      land('said');
+      let undoneAt = 0;
+      const undo = puttingBack(
+        m,
+        () => {
+          undoneAt = performance.now();
+          return client.tasks.putBackComment.mutate({ commentId: item.id }).then(refetch);
+        },
+        () => standsAgain(qc, trpc.tasks.activity.pathFilter(), item.id),
+        (tone, words, again) => answer(undoneAt, { tone, words, ...(again ? { undo: again } : null) }),
+      );
+      answer(askedAt, { tone: 'success', words: w.said.removed, undo });
     },
   });
   const who = item.authorName ?? m.task.someone;
@@ -160,7 +171,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
                 button={(way) => <Round icon={DotsThreeIcon} label={w.said.ways} onPress={way.onPress} size={18} />}
                 groups={[
                   [{ words: w.said.edit, icon: PencilSimpleIcon, onPress: () => setWords(item.body) }],
-                  [{ words: w.said.remove, icon: TrashIcon, onPress: () => remove.mutate() }],
+                  [{ words: w.said.remove, icon: TrashIcon, onPress: () => remove.mutate(performance.now()) }],
                 ]}
               />
             </View>

@@ -3,13 +3,25 @@ import type { DismissedGap, Letter, OpenGap } from '../registers/data';
 import { ahead, task } from '../tasks/fixture';
 import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, withLetter, withPart, type Duty, type Invitation, type Member, type Party } from './view';
 
-const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, projectRole }) as Member;
+const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, onProject: true, projectRole }) as Member;
+/** Somebody who was removed, whose work still carries their name. */
+const gone = (id: string) => ({ ...person(id), onProject: false }) as Member;
 const party = (kind: Party['kind'], people: Member[], id: string = kind) => ({ id, name: id, kind, people }) as Party;
 const invited = (email: string) => ({ id: email, email }) as Invitation;
 
 describe('who stands where', () => {
   it('names whoever runs the project first, then whoever has a part in it, and leaves the rest in the order the server gives', () => {
     expect(inOrder([person('dana'), person('hana', 'co_manager'), person('lina'), person('layla', 'manager'), person('omar', 'sponsor'), person('yousef', 'team')]).map((p) => p.id)).toEqual(['layla', 'hana', 'omar', 'yousef', 'dana', 'lina']);
+  });
+
+  it('names whoever was removed last, counts them no more, and has nobody of them speak for a party', () => {
+    expect(inOrder([gone('hana'), person('dana'), person('omar', 'sponsor')]).map((p) => p.id)).toEqual(['omar', 'dana', 'hana']);
+    expect(speaksFor(party('client', [gone('salma'), person('khalid')]))?.id).toBe('khalid');
+    expect(speaksFor(party('client', [gone('salma')]))).toBeNull();
+    const at = { locale: 'en', today: '2027-03-10' } as const;
+    const said = (parties: Party[]) => teamHeadline(at, parties).lines.join(' ').replaceAll('\u00a0', ' ');
+    expect(said([party('internal', [person('a'), person('b'), gone('c')]), party('client', [gone('d')])])).toBe('2 people in one party');
+    expect(said([party('internal', [person('a'), gone('c')])])).toBe('Only you so far');
   });
 
   it('takes whoever signs in for a party as the one who speaks for it, else the first it names', () => {

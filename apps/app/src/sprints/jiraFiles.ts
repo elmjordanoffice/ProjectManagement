@@ -5,9 +5,8 @@
  */
 import { Platform } from 'react-native';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
-import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { orgHeaders } from '../lib/trpc';
+import { sendForm } from '../lib/send';
 
 export type JiraStoredFile = AppRouterInputs['jira']['preview']['file'];
 /** What the manager chose in the preview, each part always given. */
@@ -34,9 +33,8 @@ export async function sendJiraFile(projectId: string, picked: PickedFile): Promi
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const response = await fetch(`${API_URL}/api/projects/${projectId}/backlog/jira`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { error?: string; file?: JiraStoredFile };
-    if (response.ok && body.file) return { ok: true, file: body.file };
+    const { ok, body } = await sendForm<{ file: JiraStoredFile }>(`/api/projects/${projectId}/backlog/jira`, form);
+    if (ok && body.file) return { ok: true, file: body.file };
     if (body.error === 'too_large') return { ok: false, error: 'tooLarge' };
     return { ok: false, error: KNOWN.find((k) => k === body.error) ?? 'failed' };
   } catch {

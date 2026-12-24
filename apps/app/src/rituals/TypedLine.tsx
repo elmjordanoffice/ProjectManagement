@@ -4,6 +4,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { Brought } from '../drafts/Brought';
+import { useDraft } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Act, Field, useGrows, useLanding, usePlace, useTell } from '../kit/parts';
 import { Target, type TargetNode } from '../kit/Target';
@@ -19,7 +21,7 @@ import { ritualsErrorText } from './data';
 
 type Pressed = { key: string; shiftKey: boolean; target: EventTarget; nativeEvent: { isComposing: boolean }; preventDefault: () => void; stopPropagation: () => void };
 
-export function TypedLine({ label, says, most, add, end }: { /** What a screen reader hears: which list it goes to. */ label: string; /** What the closed line says. */ says: string; /** The longest a line may be. */ most: number; add: (line: string) => Promise<unknown>; /** What goes with each line. */ end?: ReactNode }) {
+export function TypedLine({ list, label, says, most, add, as = null, end }: { /** What they are added to, by its record. */ list: string; /** What a screen reader hears: which list it goes to. */ label: string; /** What the closed line says. */ says: string; /** The longest a line may be. */ most: number; add: (line: string, as: string | null) => Promise<unknown>; /** What goes with each line, as it is typed. */ as?: string | null; /** Where that is chosen. */ end?: ReactNode }) {
   const { m, touch, layout } = useLook();
   const w = useSprintWords('');
   const { records } = w;
@@ -29,15 +31,16 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
   const tell = useTell();
   const place = `typed:${label}`;
   const [open, setOpen] = useState(false);
-  const [line, setLine] = useState('');
+  const next = useDraft('typedLine', `${list} next`, '', { holds: (it) => it.trim() !== '' });
+  const line = next.written;
   /** A new field after each line that a button added, so the next is typed at once. */
   const [turnOf, setTurnOf] = useState(0);
-  const lines = useTypedLines((error) => ritualsErrorText(m, error));
+  const lines = useTypedLines(list, (each, with_) => add(each, with_).then(() => (tell(records.added), refresh())), (error) => ritualsErrorText(m, error));
+  const typed = line.trim() !== '';
   const put = () => {
-    const next = line.trim();
-    if (!next) return;
-    setLine('');
-    lines.put(next, () => add(next).then(() => (tell(records.added), refresh())));
+    if (!typed) return;
+    next.write('');
+    lines.put(line.trim(), as);
   };
   const close = () =>
     grows(() => {
@@ -54,7 +57,6 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
     if (adds) put();
     else close();
   };
-  const typed = line.trim() !== '';
   return (
     <View {...(isWeb ? ({ onKeyDownCapture: keys } as object) : null)} style={{ gap: 8 }}>
       {lines.sending.map((one) => (
@@ -62,10 +64,11 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
           {one.line}
         </Words>
       ))}
-      <RefusedLines lines={lines} w={w} />
+      <RefusedLines lines={lines} />
       {open ? (
         <>
-          <Field key={turnOf} label={label} unlabelled kind="lines" low focused value={line} onChange={(v) => setLine(v.slice(0, most))} help={typed && !touch ? records.enter : undefined} />
+          <Brought of={next} />
+          <Field key={turnOf} label={label} unlabelled kind="lines" low focused value={line} onChange={(v) => next.write(v.slice(0, most))} help={typed && !touch ? records.enter : undefined} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
             <Act
               small={layout !== 'phone'}

@@ -5,9 +5,11 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { interpolate, ofHundred, outgoingPageWords, personName, sumWords } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Answers, Field, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote, type TextNode } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { usePlace } from '../../kit/parts/landing';
+import { useWrittenOver } from '../../registers/Stands';
 import { PAGE_HREF } from '../../shell/nav';
 import type { ManagerPage } from '../data';
 import type { Steps } from './useOutgoingPage';
@@ -174,24 +176,31 @@ function NoteForm({ page, steps: { edit, why }, onDone }: { page: ManagerPage; s
   const w = outgoingPageWords(locale);
   const tell = useTell();
   const land = useLanding();
-  const [words, setWords] = useState(page.note);
+  const form = useWrittenOver('paper', `${page.id} note`, page.version, { note: page.note }, { note: { label: w.note.field, said: page.note || null } });
+  const words = form.draft.note;
   const done = () => {
     onDone();
     land('note:own');
   };
   const save = () =>
     edit.mutate(
-      { note: words.trim() },
+      { note: words.trim(), version: form.version },
       {
         onSuccess: () => {
+          form.done();
           tell(words.trim() ? w.told.saved : w.told.out);
           done();
         },
+        onError: form.failed,
       },
     );
   return (
     <View style={{ gap: 12 }}>
-      <Field label={w.note.field} kind="lines" focused value={words} onChange={(said) => setWords(said.slice(0, MOST))} />
+      <Brought of={form} changed={form.clashes.length > 0} />
+      <View>
+        <Field label={w.note.field} kind="lines" focused help={form.help('note')} value={words} onChange={(said) => form.set({ note: said.slice(0, MOST) })} />
+        {form.under('note', true)}
+      </View>
       <Acts>
         <Second small waiting={edit.isPending} onPress={() => (words.trim() || page.note ? save() : done())}>
           {w.note.keep}
@@ -200,7 +209,7 @@ function NoteForm({ page, steps: { edit, why }, onDone }: { page: ManagerPage; s
           {m.common.cancel}
         </Act>
       </Acts>
-      {edit.error ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
+      {edit.error ? <NotSaved error={edit.error} why={form.why ?? why(edit.error)} /> : null}
     </View>
   );
 }

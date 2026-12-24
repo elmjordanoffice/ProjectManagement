@@ -39,7 +39,7 @@ export const sponsorDayEn = {
   /** The panel of the working. The last line is true of every reader: the rule may count a person's own word, and nobody is shown it here. */
   know: { why: 'Why it’s {status}', from: 'From the project’s dates, costs and records. What someone said about their own work isn’t shown here.' },
   dates: { title: 'The contract’s other dates', all: 'Every date', plan: 'If the rest goes to plan', pace: 'At the pace so far' },
-  worse: { title: 'What could make it worse', nothing: 'Nothing is planned for it yet', owner: '{name} looks after it', noOwner: 'Nobody looks after it yet', review: 'Looked at again {date}', all: 'All {count} risks' },
+  worse: { title: 'What could make it worse', nothing: 'Nothing is planned for it yet', noOwner: 'Nobody looks after it yet', review: 'Looked at again {date}', all: 'All {count} risks' },
   since: { title: 'Since you last looked', all: 'All that changed' },
   others: { title: plural({ one: 'Your other project', other: 'Your other {count} projects' }), waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }) },
   /** The managers' view of it, from Report. */

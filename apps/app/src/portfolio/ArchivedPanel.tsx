@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { archivedOnLine, formatDate, interpolate, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
 import { useArchiveRefresh } from '../archive/data';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Choices, Facts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -87,7 +89,7 @@ interface StepProps extends ArchivedPanelProps {
   onBack: () => void;
 }
 
-/** Restoring one: why, and who manages it from now on. */
+/** Restoring one: why, and who manages it from now on, unless whoever restores it does already. */
 function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const { locale, m, layout } = useLook();
   const client = useTRPCClient();
@@ -95,15 +97,23 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const say = useSaid();
   const { data, error: unread, refetch } = useQuery(useTRPC().archive.restoreSheet.queryOptions({ projectId: row.id }));
   const { busy, error, save } = useSaving();
-  const [why, setWhy] = useState('');
-  const [manager, setManager] = useState<string | null>(null);
+  const form = useForm('restoreReason', row.id, { why: '', manager: null as string | null });
+  const { why, manager } = form.written;
   const w = m.archive.restoring;
   const { why: first } = portfolioPageWords(locale).archived;
-  const chosen = manager ?? data?.managers[0]?.userId ?? null;
+  /** Whoever restores it manages it already, and goes on doing so. */
+  const keeps = data?.namesManager === false;
+  // Whoever manages it is there already chosen. Where nobody of our side is left on it, no one is put on it who wasn't chosen.
+  const chosen = data?.managers.find((one) => one.userId === manager)?.userId ?? (data?.managerJoins ? null : data?.managers[0]?.userId) ?? null;
   const note = why.trim();
   const restore = () =>
     save(async () => {
-      await client.archive.restore.mutate({ projectId: row.id, note, guests: [], managerId: chosen });
+      await client.archive.restore.mutate({ projectId: row.id, note, guests: [], managerId: chosen }).catch(async (refused: unknown) => {
+        // Whoever was chosen may have left since: the people are read again before it says that it wasn't saved.
+        await refetch();
+        throw refused;
+      });
+      form.letGo();
       say.success(w.restored);
       onClose();
       await Promise.all([refresh(), onAgain()]);
@@ -120,23 +130,27 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
       foot={
         <>
           {error ? <NotSaved error={error} /> : null}
-          <Go wide waiting={busy} notYet={!note ? first.reason : !chosen ? first.manager : null} onPress={restore}>
+          <Go wide waiting={busy} notYet={!note ? first.reason : !chosen && !keeps ? first.manager : null} onPress={restore}>
             {w.confirm}
           </Go>
         </>
       }
     >
       <View style={{ gap: 22 }}>
-        <Field label={w.reason} kind="lines" value={why} onChange={(typed) => setWhy(typed.slice(0, MOST))} />
-        {data ? (
+        <Brought of={form} />
+        <Field label={w.reason} kind="lines" value={why} onChange={(typed) => form.set({ why: typed.slice(0, MOST) })} />
+        {keeps ? null : data ? (
           <View style={{ gap: 8 }}>
             <Words as="note" weight="600" heading={3}>
               {w.manager}
             </Words>
-            <Choices label={w.manager} choices={data.managers.map(({ userId, name }) => ({ id: userId, words: name }))} chosen={chosen} onChoose={setManager} />
-            <Words as="note" tone="mute">
-              {w.managerHint}
-            </Words>
+            {data.managerJoins ? <Words as="note">{w.managerJoins}</Words> : null}
+            <Choices label={w.manager} choices={data.managers.map(({ userId, name }) => ({ id: userId, words: name }))} chosen={chosen} onChoose={(next) => form.set({ manager: next })} />
+            {data.managerJoins ? null : (
+              <Words as="note" tone="mute">
+                {w.managerHint}
+              </Words>
+            )}
           </View>
         ) : unread ? (
           <NotLoaded error={unread} onRetry={() => void refetch()} />

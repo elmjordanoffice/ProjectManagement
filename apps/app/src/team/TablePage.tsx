@@ -12,7 +12,7 @@ import { useTeamViews } from './TeamPage';
 import { useGiving } from './useGiving';
 import { useLetters } from './useLetters';
 import { useTeam, useTeamWords, type TeamRead } from './useTeam';
-import { inOrder, type Duty } from './view';
+import { inOrder, stillOn, type Duty } from './view';
 
 const PAGE = '/plan/team?view=responsibilities';
 /** A letter's column holds a name of two words, one under the other. */
@@ -23,8 +23,8 @@ const AS_READ: readonly RaciLetter[] = ['A', 'R', 'C', 'I'];
 /** Who does what, a piece of work a row and a person a column: for reading across, and for taking it out as a file. */
 export default function TablePage() {
   const { read, error, retry } = useTeam();
-  const { offered, waits } = useTeamViews();
-  if (!read || waits) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
+  const { offered, waits, failed } = useTeamViews();
+  if (!read || waits || failed) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
   if (offered.length < 2) return <NotTheirs />;
   return <Lettered read={read} />;
 }
@@ -112,7 +112,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
 /** What the work is and when it is due, then everyone on the project in the page's own order, then whoever has left and still holds a part. */
 function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf, give }: ReturnType<typeof useLetters>): Column<Duty>[] {
   return useMemo(() => {
-    const here = read.parties.flatMap((party) => inOrder(party.people));
+    const here = read.parties.flatMap((party) => inOrder(stillOn(party)));
     const held = new Map(of.duties.flatMap((d) => RACI.flatMap((l) => d.parts[l].map((p) => [p.id, p.name] as const))));
     const people = [...here.map(({ id, name }) => ({ id, name })), ...[...held].filter(([id]) => !here.some((p) => p.id === id)).map(([id, name]) => ({ id, name }))];
     const letterOf = (d: Duty, id: string): RaciLetter | null => RACI.find((l) => partsOf(d)[l].includes(id)) ?? null;

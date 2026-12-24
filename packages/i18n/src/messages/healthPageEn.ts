@@ -205,8 +205,8 @@ export const healthPageEn = {
       ask: plural({ one: 'Open the payment request', other: 'Open the first one' }),
     },
     reports_late: {
-      bad: plural({ one: 'One report is due and not sent', other: '{word} reports are due and not sent' }),
-      why: plural({ one: '1 report due and not sent', other: '{count} reports due and not sent' }),
+      bad: plural({ one: 'One report is due and not given', other: '{word} reports are due and not given' }),
+      why: plural({ one: '1 report due and not given', other: '{count} reports due and not given' }),
       fine: 'No report is late',
       none: 'No report is on a schedule{yet}',
       ask: plural({ one: 'Open Reports', other: 'Open Reports' }),

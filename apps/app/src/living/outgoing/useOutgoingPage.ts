@@ -65,7 +65,8 @@ export function useSteps(page: ManagerPage) {
     reopen: useMutation({ mutationFn: () => client.outgoing.reopen.mutate(at), onSuccess: refresh, meta: { saysWhy: true } }),
     cancel: useMutation({ mutationFn: () => client.outgoing.cancel.mutate(at), onSuccess: refresh, meta: { saysWhy: true } }),
     again: useMutation({ mutationFn: async () => composed(await client.outgoing.composeAgain.mutate(at)), meta: { saysWhy: true } }),
-    edit: useMutation({ mutationFn: async (patch: Edit) => composed(await client.outgoing.edit.mutate({ ...at, patch })), meta: { saysWhy: true } }),
+    /** `version` is the one its words were written over; without it, the one on the page. */
+    edit: useMutation({ mutationFn: async ({ version = page.version, ...patch }: Edit & { version?: number }) => composed(await client.outgoing.edit.mutate({ id: page.id, version, patch })), meta: { saysWhy: true } }),
     markSent: useMutation({ mutationFn: (of: { sentOn: string; share: Shared[] }) => client.outgoing.markSent.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }),
     invoice: useMutation({ mutationFn: (on: string) => client.outgoing.invoiceReceived.mutate({ ...at, on }), onSuccess: refresh, meta: { saysWhy: true } }),
     paid: useMutation({ mutationFn: (on: string) => client.outgoing.outcome.mutate({ ...at, outcome: 'paid', on }), onSuccess: refresh, meta: { saysWhy: true } }),

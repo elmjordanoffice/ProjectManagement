@@ -1,21 +1,24 @@
 /**
  * What an item of each kind is made of, as it is typed: only its own kind's fields, its tags, the day it is checked again and
- * the files it goes with. What is typed is kept until it is saved, also when the panel is closed.
+ * the files it goes with. What is typed is a draft (`drafts/`), and what somebody else changed in the item meanwhile stands under
+ * the field it is in.
  */
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { KNOWLEDGE_FIELDS, KNOWLEDGE_LIMITS, REVIEWED_KINDS, type KnowledgeInput, type KnowledgeKind, type KnowledgeLink } from '@almodeer/domain';
-import { allOf, documentsPageWords, joinList, knowledgePageWords, shownOfLine, slipDay } from '@almodeer/i18n';
+import { allOf, documentsPageWords, formatDate, joinList, knowledgePageWords, shownOfLine } from '@almodeer/i18n';
 import { dropped } from '../../documents/AddPanel';
+import { Brought } from '../../drafts/Brought';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
+import { tagsOf, tagWaits } from '../../documents/tags';
 import { Act, Acts, DayField, Field, Loading, useLanding, useLook, useRest, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useTRPC } from '../../lib/trpc';
 import { useStands, type Named as NamedFields, type Stands } from '../../registers/Stands';
-import { useKeptCorrection } from '../../registers/useCorrection';
+import { useCorrection } from '../../registers/useCorrection';
 import type { ItemDetail } from '../data';
 import { fieldOf } from './Things';
 import { uploadTemplate, type FileFacts } from './upload';
@@ -24,12 +27,13 @@ import { EMPTY, fieldsOf, lacks, type Typed } from './ways';
 /** How many files are offered before the rest are asked for. */
 const FILES = 4;
 
-/** What is typed, with the template's file and the files it goes with. */
+/** What is typed, with the template's file and the files it goes with, and a tag that isn't added yet. */
 interface Written extends Typed {
+  tag: string;
   file: FileFacts | null;
   links: readonly KnowledgeLink[];
 }
-const NONE: Written = { ...EMPTY, file: null, links: [] };
+const NONE: Written = { ...EMPTY, tag: '', file: null, links: [] };
 
 /** What the item holds now, for whoever changes it. */
 function writtenOf({ item, links }: ItemDetail): Written {
@@ -46,6 +50,7 @@ function writtenOf({ item, links }: ItemDetail): Written {
     askAbout: text('askAbout'),
     client: text('client'),
     tags: item.tags,
+    tag: '',
     reviewOn: item.reviewOn ?? '',
     file: item.kind === 'template_file' ? (item.fields as unknown as FileFacts) : null,
     links: links.flatMap((l) => (l.reads && l.targetId ? [{ type: l.type, id: l.targetId }] : [])),
@@ -53,7 +58,7 @@ function writtenOf({ item, links }: ItemDetail): Written {
 }
 
 export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
-  const correction = useKeptCorrection<Written>(`library:form:${detail?.item.id ?? `new:${kind}`}`, detail?.item.version ?? 0, detail ? writtenOf(detail) : NONE);
+  const correction = useCorrection<Written>('libraryItem', detail?.item.id ?? `new ${kind}`, detail?.item.version ?? 0, detail ? writtenOf(detail) : NONE);
   const { draft: typed, stands } = correction;
   const reviewed = REVIEWED_KINDS.includes(kind);
   const linked = kind === 'guide' || kind === 'client_question';
@@ -62,7 +67,7 @@ export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
     title: kind === 'term' ? of.english.trim() || of.arabic.trim() : of.title.trim(),
     body: kind === 'contact' ? '' : of.body.trim(),
     fields: fieldsOf(kind, of, of.file),
-    tags: [...of.tags],
+    tags: tagsOf(of),
     reviewOn: (reviewed && dayOrNone(of.reviewOn)) || null,
     links: linked ? [...of.links] : [],
   });
@@ -73,9 +78,9 @@ export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
     typed,
     reviewed,
     linked,
-    type: correction.set as (some: Partial<Written>) => void,
+    type: correction.set,
     lacks: lacks(kind, typed, typed.file !== null),
-    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success, reviewOn: reviewed && dayOrNone(typed.reviewOn) === undefined },
+    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success, reviewOn: reviewed && dayOrNone(typed.reviewOn) === undefined, tag: tagWaits(typed) },
     input: inputOf(typed),
     /** What it says without what was typed. Nothing where its file was replaced: the page can't put the one before back. */
     was: 'file' in changed ? null : inputOf(stands),
@@ -104,6 +109,7 @@ function useLabels(kind: KnowledgeKind): Record<keyof Written, string> {
     askAbout: w.ask,
     client: w.client,
     tags: documentsPageWords(locale).tags.label,
+    tag: documentsPageWords(locale).tags.label,
     reviewOn: w.review,
     file: m.knowledge.library.fields.file,
     links: w.links,
@@ -114,14 +120,14 @@ function useLabels(kind: KnowledgeKind): Record<keyof Written, string> {
 const bare = (label: string) => label.replace(/\s*\([^)]*\)$/, '');
 
 /** What somebody else changed in the item while the person was writing, under the field it is in. */
-export function useItemStands(form: ItemForm, { links }: ItemDetail, today: string): Stands<Written> {
+export function useItemStands(form: ItemForm, { links }: ItemDetail): Stands<Written> {
   const { locale } = useLook();
   const labels = useLabels(form.kind);
   const now = form.correction.stands;
   const said: Record<keyof Written, string> = {
     ...now,
     tags: joinList(locale, [...now.tags]),
-    reviewOn: now.reviewOn && slipDay({ locale, today }, now.reviewOn),
+    reviewOn: now.reviewOn && formatDate(locale, now.reviewOn, 'long'),
     file: now.file?.fileName ?? '',
     links: joinList(locale, links.flatMap((l) => (l.reads && l.label ? [l.label] : []))),
   };
@@ -148,6 +154,7 @@ export function ItemFields({ form, tags, stands }: { form: ItemForm; /** The tag
   const { title, body, short, askAbout } = KNOWLEDGE_LIMITS;
   return (
     <View style={{ gap: 24 }}>
+      <Brought of={form.correction} changed={form.correction.clashes.length > 0} />
       {kind === 'guide' ? [field('title', title), field('body', body.guide, { kind: 'lines', help: w.bodyHelp })] : null}
       {kind === 'term' ? [field('english', 120), field('arabic', 120), field('body', body.term, { kind: 'lines' })] : null}
       {kind === 'contact'
@@ -162,7 +169,7 @@ export function ItemFields({ form, tags, stands }: { form: ItemForm; /** The tag
         : null}
       {kind === 'client_question' ? [field('title', title, { kind: 'lines' }), field('client', short), field('body', body.client_question, { kind: 'lines' })] : null}
       {kind === 'template_file' ? [part('file', <TemplateFile form={form} />), field('title', title), field('body', body.template_file, { kind: 'lines' })] : null}
-      {part('tags', <TagsField form={{ of: { tags: [...typed.tags] }, put: type }} tags={{ project: [], organisation: tags }} />)}
+      {part('tags', <TagsField form={{ of: typed, put: type }} tags={{ project: [], organisation: tags }} />)}
       {form.reviewed ? part('reviewOn', <DayField label={labels.reviewOn} help={w.reviewHelp} value={typed.reviewOn} onChange={(reviewOn) => type({ reviewOn })} />) : null}
       {form.linked ? part('links', <Files form={form} />) : null}
     </View>
@@ -184,7 +191,8 @@ function TemplateFile({ form }: { form: ItemForm }) {
     const kept = await uploadTemplate(picked);
     setSending(null);
     if (typeof kept === 'string') return setError(kept);
-    form.type({ file: kept, ...(form.typed.title.trim() ? null : { title: kept.fileName.replace(/\.[a-z0-9]+$/i, '') }) });
+    // It may take a while: a name given meanwhile stays.
+    form.type((now) => ({ file: kept, ...(now.title.trim() ? null : { title: kept.fileName.replace(/\.[a-z0-9]+$/i, '') }) }));
     tell(kept.fileName);
     land('template');
   };

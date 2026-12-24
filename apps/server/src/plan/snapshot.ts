@@ -139,6 +139,7 @@ type PersonRow = {
   party_name: string;
   party_kind: PartyKind;
   user_id: string | null;
+  has_account: boolean;
 };
 
 type PartyRow = { id: string; name: string; kind: PartyKind };
@@ -213,7 +214,7 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
     tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
                           where project_id = ${projectId} order by created_at, id`),
     tx.execute<AssignmentRow>(sql`select task_id, person_id, allocation from task_assignment where project_id = ${projectId} order by created_at, id`),
-    tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id
+    tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id, app.has_account(pe.id) as has_account
                             from person pe join party pa on pa.id = pe.party_id
                             where pe.project_id = ${projectId}
                             order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], pa.kind), pe.name`),
@@ -432,7 +433,10 @@ export interface PlanPerson {
   partyId: string;
   partyName: string;
   partyKind: PartyKind;
+  /** Whether they can answer for themselves: they have an account, and it is on the project. */
   hasAccount: boolean;
+  /** False once they were removed: what is theirs stays theirs by name, and nothing more is given to them. */
+  onProject: boolean;
 }
 
 export interface PlanParty {
@@ -803,7 +807,11 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const moved = move.after;
   const movedDates = new Map(moved.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
   // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
-  const caughtUp = new Map(move.edits.map((e) => [e.taskId, { start: e.how === 'resumes' ? move.from : movedDates.get(e.taskId)!.start, finish: movedDates.get(e.taskId)!.finish }]));
+  const caughtUp = new Map(
+    move.moved
+      .filter((m) => m.how === 'starts' || (m.how === 'resumes' && m.finishBefore < move.from))
+      .map((m) => [m.taskId, { start: m.startAfter > move.from ? m.startAfter : move.from, finish: m.finishAfter }]),
+  );
   const paceOf = releaseDates(data, calendar, today);
   const ahead = (on: string | null | undefined) => (on && on >= today ? on : null);
 
@@ -966,7 +974,8 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
       partyId: p.party_id,
       partyName: p.party_name,
       partyKind: p.party_kind,
-      hasAccount: p.user_id !== null,
+      hasAccount: p.has_account,
+      onProject: p.user_id === null || p.has_account,
     })),
     parties: data.parties,
     managerPersonId: data.managerPersonId,

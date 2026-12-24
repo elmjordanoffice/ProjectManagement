@@ -5,6 +5,7 @@ import { dueDayText, interpolate, type TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, Acts, AtEnd, Band, Done, Facts, Field, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, NotSaved, Panel, Row, Rows, Second, Target, Unfolds, useLanding, useLook, usePage, useTell, Words } from '../kit';
 import { useCommitments } from '../commitments/data';
+import { toChoose } from '../lib/toChoose';
 import { useDeliverables, useGaps, useLetters, useManagesRegisters, type Letter } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useDid } from '../state/history';
@@ -43,7 +44,7 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
   const of = useMemo((): DutiesRead | null => {
     if (!letters.data || (manages && !(deliverables.data && gaps.data)) || owed.isLoading) return null;
     const named = new Map(parties.flatMap((party) => party.people.map((person) => [person.id, { person, party }] as const)));
-    const onProject = new Set([...named.keys(), ...letters.data.letters.filter((l) => l.person.onProject).map((l) => l.person.id)]);
+    const onProject = new Set([...parties.flatMap((party) => toChoose(party.people)).map((p) => p.id), ...letters.data.letters.filter((l) => l.person.onProject).map((l) => l.person.id)]);
     const due = new Map((owed.data?.commitments ?? []).map((c) => [c.taskId, c]));
     const near = new Map((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested?.due ?? null]));
     return {

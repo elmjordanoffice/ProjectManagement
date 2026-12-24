@@ -9,8 +9,9 @@ import { useSession } from '../state/session';
 import { Icon, type IconComponent } from '../ui/Icon';
 import { CalendarBlankIcon, FileTextIcon, LinkSimpleIcon, ListChecksIcon, PathIcon } from '../ui/icons';
 import { Spinner } from '../ui/Spinner';
-import { useReadingOf, useStartProject, type Made, type ReadingStands } from './data';
+import { useReadingOf, useStartProject, type ReadingStands } from './data';
 import type { Started } from './going';
+import type { Made } from './project';
 import type { SoFarFacts } from './SoFar';
 
 /** Where what the reading found is settled. */

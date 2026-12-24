@@ -49,6 +49,8 @@ export interface Speaker extends NamedPerson {
 export interface Source {
   message: MessageView;
   speaker: Speaker | null;
+  /** Whether whoever said it is still on the project: one who was removed is given nothing to do. */
+  speakerHere: boolean;
   on: string;
   /** The day its words were last edited, null when they never were, and for words said elsewhere, whose day is the one they were said on. */
   editedOn: string | null;
@@ -90,7 +92,8 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
   const speaker = id
     ? ((await tx.execute<{ id: string; name: string; side: PartyKind }>(sql`select pe.id, pe.name, pa.kind as side from person pe join party pa on pa.id = pe.party_id where pe.id = ${id}`)).rows[0] ?? null)
     : null;
-  return { message, speaker, on: message.said?.on ?? message.onDay, editedOn: mine.edited_on, mark: mine.mark, proposal };
+  const speakerHere = speaker !== null && (await tx.execute<{ here: boolean }>(sql`select user_id is null or app.has_account(id) as here from person where id = ${speaker.id}`)).rows[0]!.here;
+  return { message, speaker, speakerHere, on: message.said?.on ?? message.onDay, editedOn: mine.edited_on, mark: mine.mark, proposal };
 }
 
 /** A message's words as they may stand in a record: each task it names by its name, any other record left out. */
@@ -112,15 +115,15 @@ export type SheetDraft = { [K in RecordKind]: { kind: K; fields: K extends 'comm
 
 /**
  * The people on our side who answered a message, or whom it answers: offered as involved in a decision with the
- * person who said it. Someone involved reads the decision, so one who does not read the channel, such as a
- * sponsor quoted in it, is offered only for their own words (section 9).
+ * person who said it, of those still on the project. Someone involved reads the decision, so one who does not read
+ * the channel, such as a sponsor quoted in it, is offered only for their own words (section 9).
  */
 async function talkedWith(tx: Tx, who: Reader, m: MessageView): Promise<string[]> {
   const top = m.replyTo ?? m.id;
   const speaker = m.said?.personId ?? m.authorPersonId;
   const rows = await tx.execute<{ id: string }>(
     sql`select pe.id from message x join person pe on pe.id = coalesce(x.said_by_person_id, x.author_person_id) join party pa on pa.id = pe.party_id
-        where (x.id = ${top} or x.reply_to = ${top}) and x.removed_at is null and pa.kind in ('internal', 'sponsor')
+        where (x.id = ${top} or x.reply_to = ${top}) and x.removed_at is null and pa.kind in ('internal', 'sponsor') and (pe.user_id is null or app.has_account(pe.id))
           and (pe.id = ${speaker}::uuid or pe.id in (select r.person_id from app.channel_readers(${who.projectId}, x.channel_id) r)) group by pe.id order by min(x.number)`,
   );
   return rows.rows.map((r) => r.id);
@@ -139,7 +142,7 @@ export interface Filled {
 /** Fills a kind from the message's own words. */
 async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled> {
   const words = plainWords(s.message);
-  const owner = s.speaker?.id ?? null;
+  const owner = s.speaker && s.speakerHere ? s.speaker.id : null;
   const calendar = await projectCalendar(tx, who.projectId);
   const said = dateSaid(s.message.words ?? '', s.on, calendar, s.editedOn);
   // One before the day it was said on, as in "the minutes of 3 March 2027", is none to do anything by; nor is one the same person took back right after.
@@ -180,7 +183,7 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
     case 'lesson':
       return { draft: { kind, fields: { ...entry, fields: emptyFields('lesson') } }, date, saidLater, place: null };
     case 'request':
-      return { draft: { kind, fields: { request: words, receivedOn: s.on, fromPersonId: owner! } }, date, saidLater, place: null };
+      return { draft: { kind, fields: { request: words, receivedOn: s.on, fromPersonId: s.speaker!.id } }, date, saidLater, place: null };
   }
 }
 

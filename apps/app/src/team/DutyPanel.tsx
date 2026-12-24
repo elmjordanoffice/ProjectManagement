@@ -14,10 +14,10 @@ const SIDES: readonly Party['kind'][] = ['internal', 'sponsor', 'client', 'vendo
 export function DutyPanel({ of: duty, due, parties, me, w, saving, error, onSave, onClose }: { of: Duty; due: string | null; parties: readonly Party[]; me: string; w: TeamPageWords; saving: boolean; error: unknown; onSave: (parts: Record<RaciLetter, readonly string[]>) => void; onClose: () => void }) {
   const [parts, setParts] = useState<Record<RaciLetter, string[]>>(() => Object.fromEntries(RACI.map((l) => [l, duty.parts[l].map((p) => p.id)])) as Record<RaciLetter, string[]>);
   const people = useMemo((): Pickable[] => {
-    const all = [...parties].sort((a, b) => SIDES.indexOf(a.kind) - SIDES.indexOf(b.kind)).flatMap((party) => inOrder(party.people).map((p) => ({ id: p.id, ...faceOf(p, party.kind, me) })));
+    const all = [...parties].sort((a, b) => SIDES.indexOf(a.kind) - SIDES.indexOf(b.kind)).flatMap((party) => inOrder(party.people).map((p) => ({ id: p.id, onProject: p.onProject, ...faceOf(p, party.kind, me) })));
     // Whoever has left the project and still holds a part of it can be let go here.
     const gone = RACI.flatMap((l) => duty.parts[l]).filter((p) => !all.some((x) => x.id === p.id));
-    return [...all, ...gone.map((p) => ({ id: p.id, ...faceOf({ name: p.name, email: null }, 'internal', me) }))];
+    return [...all, ...gone.map((p) => ({ id: p.id, onProject: false, ...faceOf({ name: p.name, email: null }, 'internal', me) }))];
   }, [parties, duty, me]);
   const give = (letter: RaciLetter, ids: readonly string[]) => setParts(withPart(parts, letter, ids));
   const changed = changesOf(duty.parts, parts).length > 0;

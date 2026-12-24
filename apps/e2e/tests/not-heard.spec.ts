@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';
@@ -65,18 +65,24 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
   await openNotHeard(page);
   // Two of them were needed by today: the contract's duties under clauses 5.1 and 5.2.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Two\sanswers\s*are due to you$/);
-  await expect(page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.1' })).toContainText('It was due by 17 January, and nothing says it was done.');
+  // The days under a record say when it was needed and that nothing says it was done, in the drawing and to whoever listens to the page.
+  const days = (of: Locator, words: string) => expect(of.getByRole('img', { name: words, exact: true })).toBeVisible();
+  const first = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.1' });
+  await days(first, 'Needed 17 January. No word yet, 52 days after it was needed');
+  await expect(first).toContainText('Needed 17 January');
+  await expect(first).toContainText('No word yet, 52 days after it was needed');
   // The client's review cannot start before two late designs of ours are done, so nobody is asked about it, and Qamar has no silence of its own.
   await expect(page.getByText(REVIEW)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: QAMAR })).toHaveCount(0);
-  // A record is named once, then what kind of thing it is, what was expected, and the day of its last word, never today.
+  // A record is named once, then what kind of thing it is, the day it is needed, and the day of its last word, never today.
   const dependency = silence(page, DEPENDENCY);
   await expect(dependency.getByRole('heading', { level: 2, name: DEPENDENCY })).toBeVisible();
-  await expect(dependency).toContainText('It is needed by 15 March.');
+  await days(dependency, 'Needed 15 March. Last word 24 February, 14 days ago');
+  await expect(dependency).toContainText('Needed 15 March');
   await expect(dependency).toContainText('Last word 24 February, 14 days ago');
   // The duty under clause 5.2 stands alone, so it says who owes it. Its silence is counted, and never called late.
   await expect(duty(page)).toContainText(QAMAR);
-  await expect(duty(page)).toContainText('It was due by 7 February, and nothing says it was done.');
+  await days(duty(page), 'Needed 7 February. No word yet, 31 days after it was needed');
   await expect(page.getByRole('main')).not.toContainText(/overdue/i);
   // The first ask is the page's one lead, and each way to settle a silence is named with it.
   await expect(dependency.getByRole('button', { name: `We heard, about ${DEPENDENCY}` })).toBeVisible();

@@ -622,7 +622,9 @@ function statusShots(): Shot[] {
         await sponsorReady(p, ar, today);
         await p.getByRole('main').getByRole('button', { name: how, exact: true }).click();
         const panel = p.getByRole('dialog', { name: how });
-        await panel.getByRole('button', { name: m.reporting.status.howSet }).click();
+        const rule = panel.getByRole('button', { name: m.reporting.status.howSet });
+        await rule.click();
+        await expect(rule).toHaveAttribute('aria-expanded', 'true');
         await expect(panel.getByRole('listitem').first()).toBeVisible();
         await expect(panel.getByTestId('loading')).toHaveCount(0);
       },

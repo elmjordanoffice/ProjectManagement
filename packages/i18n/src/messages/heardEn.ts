@@ -19,7 +19,7 @@ export const heardEn = {
     question: 'Question to the sponsor',
   },
   of: '{kind}, {party}',
-  /** What was expected, and by when. */
+  /** What was expected, and by when, of one of several things under their company's name. */
   asks: {
     checkInWas: 'It was due {date}, and nobody has checked in on it for a while.',
     checkIn: 'It is due {date}, and nobody has checked in on it for a while.',
@@ -34,9 +34,6 @@ export const heardEn = {
     need: 'It is needed by {date}.',
     duty: 'It was due by {date}, and nothing says it was done.',
     risk: 'Its review was due {date}.',
-    /** A company that owes one thing: its name stands in the sentence. */
-    one: '{name} was needed by {date}.',
-    oneAhead: '{name} is needed by {date}.',
     many: plural({ one: '{count} thing waits for their word.', other: '{count} things wait for their word.' }),
   },
   /** The drawing: the days without a word. */

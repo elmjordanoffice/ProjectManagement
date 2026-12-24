@@ -324,6 +324,12 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
   const [open, setOpen] = useState<Open | null>(null);
   const shut = () => setOpen(null);
   const { dates, view, setup, proposal, proposing, state, contractId } = data;
+  /** A rule as it stands by now, for whoever changes it: somebody else may have, or have taken it off the calendar or put it back. */
+  const ruleNow = (id: string): { existing?: DueRule; version?: number } => {
+    const existing = Object.values(dates.groups).flat().find((r) => r.rule?.id === id)?.rule;
+    const off = dates.offCalendar.find((o) => o.id === id);
+    return existing ? { existing, version: dates.versions[id] } : off ? { version: off.version } : {};
+  };
   const { today } = dates;
   const at = { locale, today };
   const rows = rowsOf(dates);
@@ -543,8 +549,8 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
           onClose={fromList('undated', open.back)}
         />
       ) : null}
-      {open?.is === 'rule' ? <FactRulePanel factId={open.factId} label={open.label} {...(open.ruleId ? { ruleId: open.ruleId, version: open.version! } : {})} onClose={shut} /> : null}
-      {open?.is === 'edit' ? <EditRulePanel rule={open.rule} version={open.version} onClose={shut} /> : null}
+      {open?.is === 'rule' ? <FactRulePanel factId={open.factId} label={open.label} ruleId={open.ruleId} version={open.version} {...(open.ruleId ? ruleNow(open.ruleId) : {})} onClose={shut} /> : null}
+      {open?.is === 'edit' ? <EditRulePanel rule={ruleNow(open.rule.id).existing ?? open.rule} version={ruleNow(open.rule.id).version ?? open.version} onClose={shut} /> : null}
       {open?.is === 'setup' ? <SetupPanel setup={setup} onClose={shut} /> : null}
       {open?.is === 'clause' ? <FromClausePanel onClose={shut} /> : null}
     </Brief>

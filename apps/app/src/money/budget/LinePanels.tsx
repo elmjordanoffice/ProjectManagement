@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { budgetDay, budgetExtra, budgetPageWords, interpolate, isolate, slipShare } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Field, Go, Heading, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words } from '../../kit';
 import type { BudgetActs, BudgetLine, BudgetSeen, OnDone } from './contract';
 import { Amount, Said, useSums } from './sums';
@@ -119,7 +120,7 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
   const b = m.money.budget;
   const w = budgetPageWords(locale);
   const sums = useSums(page);
-  const correction = useCorrection<LineDraft>(line?.version ?? 0, draftOf(line, page.digits));
+  const correction = useCorrection<LineDraft>('budgetLine', line?.id ?? null, line?.version ?? 0, draftOf(line, page.digits));
   const { draft, set } = correction;
   const { name, planned, category, role, task } = draft;
   const stands = useStands<LineDraft>(correction, {
@@ -145,11 +146,13 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
     save(async () => {
       const input = { name: own, category: category.trim() || null, role: role.trim() || null, plannedMinor: minor!.toString(), taskId: task === REST ? null : task };
       await (line ? acts.saveLine({ id: line.id, version: correction.version }, input).catch(refused) : acts.addLine(input));
+      correction.done();
       onDone(interpolate(line ? w.done.lineSaved : w.done.lineAdded, { line: isolate(own) }));
     });
   const remove = () =>
     save(async () => {
       await acts.removeLine(line!);
+      correction.done();
       onDone(interpolate(w.done.lineRemoved, { line: isolate(line!.name) }));
     });
   return (
@@ -192,6 +195,7 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
       }
     >
       <View style={{ gap: 20 }}>
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         <View>
           <Field label={b.lineName} help={stands.help('name') ?? b.lineNameHelp} value={name} onChange={(text) => set({ name: text })} />
           {stands.under('name', true)}
