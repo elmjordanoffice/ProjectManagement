@@ -212,7 +212,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
   refusals: {
     dueNeeded: 'يلزم للالتزام في الخطة يوم استحقاق.',
     reasonNeeded: 'يلزم للقرار المحسوم ما اختير وسببه.',
-    notFromClient: 'طلب العميل يأتي من كلام شخص من طرف العميل أو من طرف مورّد.',
+    notFromClient: 'طلب العميل يأتي من كلام شخص من طرف العميل.',
     alreadyProposed: 'لهذه الرسالة اقتراح سابق ينتظر أحد مديري المشروع.',
     alreadyRecorded: 'نتج عن هذه الرسالة سجل من هذا النوع من قبل، والسجل الثاني يحسب الأمر الواحد مرتين.',
     cardWaits: 'لهذه الرسالة اقتراح ينتظر التسجيل، ويمكن فتحها من جديد لرؤيته.',

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { formatDate, interpolate, isolateName, pluralise, settingsPageWords } from '@almodeer/i18n';
-import { Act, Acts, Choices, DayField, Field, Go, NotSaved, useLook, Words } from '../../kit';
+import { Act, Acts, Choices, DayField, Field, Go, Loading, NotSaved, useLook, Words } from '../../kit';
 import { Label } from '../../approach/Label';
 import { parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
@@ -27,7 +27,8 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
   const trpc = useTRPC();
   const changes = useProjectChanges();
   const { busy, error, save } = useSaving();
-  const people = useQuery(trpc.projects.people.queryOptions({ projectId: id })).data?.parties.filter((p) => p.kind === 'client').flatMap((p) => p.people) ?? [];
+  const read = useQuery(trpc.projects.people.queryOptions({ projectId: id }));
+  const people = read.data?.parties.filter((p) => p.kind === 'client').flatMap((p) => p.people) ?? [];
   const [typed, setTyped] = useState('');
   const [who, setWho] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -51,6 +52,7 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
       <DayField label={w.date} value={typed} onChange={setTyped} error={wrong} />
       {day && !wrong ? <Lands on={day} /> : null}
       <View>
+        {read.isLoading ? <Loading blocks={[{ kind: 'rows', count: 2 }]} /> : null}
         {people.length ? (
           <>
             <Label>{asked}</Label>
@@ -62,7 +64,7 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
             />
           </>
         ) : null}
-        {named ? (
+        {named && !read.isLoading ? (
           <View style={{ marginTop: people.length ? 14 : 0 }}>
             <Field label={people.length ? w.name : asked} value={name} onChange={(words) => setName(words.slice(0, 200))} />
           </View>

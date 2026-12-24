@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
 import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
+import { lostOf } from '../ui/untilHere';
 import { useRefreshStatus, useStatusNotes } from './data';
 
 const MAX = 500;
@@ -19,7 +20,8 @@ export function useNoteTile(projectId: string, { shown, canWrite }: { shown: boo
   const [open, setOpen] = useState(false);
   const w = m.sponsor.note;
   const earlier = (notes.data ?? []).slice(1);
-  if (!shown || (!canWrite && !earlier.length)) return null;
+  const lost = lostOf(notes);
+  if (!shown || (!canWrite && !earlier.length && !lost)) return null;
   return (
     <Tile size="full" name={canWrite ? w.label : w.earlier}>
       <View style={{ marginTop: 10, gap: 14, maxWidth: 720 }}>
@@ -31,6 +33,7 @@ export function useNoteTile(projectId: string, { shown, canWrite }: { shown: boo
             </Act>
           </Acts>
         ) : null}
+        {lost}
         <Unfolds open={open || !canWrite} id="earlier-notes">
           <Earlier notes={earlier} />
         </Unfolds>

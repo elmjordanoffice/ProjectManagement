@@ -1,0 +1,414 @@
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import type { Finish } from '@almodeer/domain';
+import { deliveredText, noDateText, slipDue, slipWords, type PlanHomeWords } from '@almodeer/i18n';
+import { RoomLine, ShortSlip, SlipLine, Stones, Changes, useSlipList } from '../drawings';
+import {
+  Act,
+  Acts,
+  DatedRow,
+  Facts,
+  FootLinks,
+  Go,
+  GroupHeading,
+  LeadLine,
+  Lines,
+  ListPanel,
+  NotLoaded,
+  NotSaved,
+  PageHead,
+  Row,
+  Rows,
+  Second,
+  Tile,
+  TileActs,
+  TilePage,
+  useLook,
+  useTell,
+  Words,
+  type Way,
+} from '../kit';
+import type { CalendarRowView, DatesView } from '../living/data';
+import { rowTitle, sourceWords } from '../living/words';
+import type { PlanSnapshot } from '../plan/data';
+import { useStartRegisters } from '../registers/data';
+import type { PageItem } from '../shell/nav';
+import { groupsOf, REHEARSAL, type Rowless, type Section } from '../shell/navOrder';
+import { useSession } from '../state/session';
+import { useManages } from '../status/data';
+import { beginTry } from '../whatIf/store';
+import { factOf, type PlanReads } from './facts';
+import type { ContractLine, PlanLine } from './line';
+import type { Tried, Tries } from './tries';
+import type { FirstAct, Stands } from './view';
+
+export interface PlanViewProps {
+  w: PlanHomeWords;
+  plan: Pick<PlanSnapshot, 'today' | 'counts'>;
+  contract: ContractLine;
+  stands: Stands;
+  finish: Finish | null;
+  /** How many of the commitments owed to the client are still open. */
+  owed: string | null;
+  act: FirstAct | null;
+  /** The managers' alone, and nothing while there is no plan to change. */
+  tries: Tries | null;
+  /** The changes tried couldn't come. */
+  failed: { error: unknown; retry: () => void } | null;
+  dates: { view: DatesView | undefined; error: unknown; retry: () => void } | null;
+  /** No register is started yet, and whether Deputy would draft them. */
+  start: { deputy: boolean } | null;
+  /** What waits in the whole of what the plan rests on: the gaps, the drafts and the changes proposed. */
+  waits: readonly Way[];
+  /** What of that couldn't come. */
+  lost: readonly { name: string; error: unknown; retry: () => void }[];
+  pages: readonly PageItem[];
+  reads: PlanReads;
+  onMethod: (() => void) | null;
+  moved: Way | null;
+  children?: ReactNode;
+}
+
+const ACT_HREF: Record<FirstAct, string> = { contract: '/plan/documents', facts: '/plan/documents/review', schedule: '/plan/schedule', try: '/plan/what-if' };
+const DATES_HREF = '/plan/contract?view=dates';
+/** The most dates a tile holds before the rest are behind its arrow. */
+const MOST = 5;
+/** Up to this many pages stand in one tile, under no groups. */
+const FEW = 5;
+
+export function PlanView(props: PlanViewProps) {
+  const { w, contract, stands, finish, tries, failed, dates, start, waits, lost, pages, reads, moved, children } = props;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const tried = tries?.changes.find(({ id }) => id === chosen) ?? null;
+  const head = stands.head.is === 'pace' && tried ? { ...stands.head, tried: true } : stands.head;
+  const due = contract.line?.milestones.at(-1)?.due ?? (finish?.key && finish.contract ? { on: finish.contract.date } : null);
+  const table = !failed && tries && contract.line && tries.changes.length ? { line: contract.line, tries } : null;
+  return (
+    <>
+      <TilePage head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} />}>
+        <Lead {...props} tried={tried} />
+        {failed ? (
+          <Tile size="full" name={w.changes.title}>
+            <NotLoaded error={failed.error} onRetry={failed.retry} />
+          </Tile>
+        ) : table ? (
+          <Trying w={w} {...table} tried={tried} onChoose={setChosen} />
+        ) : null}
+        {dates ? <Dates today={reads.today} {...dates} /> : null}
+        {pages.length > FEW ? <GroupHeading end={waits.length ? <Waits ways={waits} /> : undefined}>{w.rests.title}</GroupHeading> : null}
+        {lost.map(({ name, error, retry }) => (
+          <Tile key={name} size={lost.length > 1 ? 'half' : 'full'} name={name}>
+            <NotLoaded error={error} onRetry={retry} />
+          </Tile>
+        ))}
+        {start ? <Start {...start} /> : null}
+        <Rests w={w} pages={pages} reads={reads} />
+        {moved ? <FootLinks ways={[moved]} /> : null}
+      </TilePage>
+      {children}
+    </>
+  );
+}
+
+const Waits = ({ ways }: { ways: readonly Way[] }) => (
+  <Acts>
+    {ways.map(({ words, said, ...to }) => (
+      <Act key={words} said={said} {...to}>
+        {words}
+      </Act>
+    ))}
+  </Acts>
+);
+
+/** When go-live lands against the contract, the page's one action, and the line the contract draws. */
+function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
+  const { locale, layout } = useLook();
+  const manages = useManages();
+  const [listed, setListed] = useState(false);
+  const phone = layout === 'phone';
+  // A plan without work, or without a go-live, says what it waits for in the place of a number.
+  const begins = act && act !== 'try' ? { contract: w.lead.firstNone, facts: w.lead.firstFacts, schedule: w.lead.firstTasks }[act] : null;
+  const says = days
+    ? w.against(days.n, days.basis)
+    : head.is === 'done'
+      ? w.wentLive(met)
+      : head.is === 'delivered' && finish?.delivered
+        ? { words: `${deliveredText(locale, finish.delivered)}.` }
+        : begins
+          ? { words: begins }
+          : !finish?.key && (head.is === 'end' || head.is === 'none')
+            ? { words: manages ? w.line.noKey : w.line.noKeyReader }
+            : null;
+  const more = [why && (days || !says) ? noDateText(locale, why) : null, owed].filter((said) => said !== null);
+  const list = line || others.length > 0;
+  const go = act ? (
+    <Go arrow href={ACT_HREF[act]}>
+      {w.act[act]}
+    </Go>
+  ) : null;
+  const ways =
+    list || onMethod ? (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 6 }}>
+        {list ? <Act onPress={() => setListed(true)}>{w.asList}</Act> : null}
+        {onMethod ? <Act onPress={onMethod}>{w.sums}</Act> : null}
+      </View>
+    ) : null;
+  return (
+    <Tile tone="lead" size="full">
+      {phone ? (
+        <View style={{ alignItems: 'flex-start', gap: 12 }}>
+          {says ? <LeadLine {...says} /> : null}
+          {go}
+          {ways}
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 32, rowGap: 14 }}>
+          {says ? (
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 380 }}>
+              <LeadLine {...says} />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 10 }}>
+            {ways}
+            {go}
+          </View>
+        </View>
+      )}
+      {line ? (
+        <View style={{ marginTop: phone ? 20 : 26 }}>
+          <SlipLine {...line} tried={tried} onList={() => setListed(true)} />
+          {phone && line.milestones.some(({ apart }) => apart) ? (
+            <View style={{ marginTop: 18 }}>
+              <RoomLine {...line} tried={tried} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {more.length ? (
+        <View style={{ marginTop: 18, gap: 4 }}>
+          {more.map((said) => (
+            <Words key={said} tone="mute">
+              {said}
+            </Words>
+          ))}
+        </View>
+      ) : null}
+      {list ? <AsList w={w} today={plan.today} line={line} others={others} tried={tried} open={listed} onClose={() => setListed(false)} /> : null}
+    </Tile>
+  );
+}
+
+interface ListProps {
+  w: PlanHomeWords;
+  today: string;
+  others: ContractLine['others'];
+  open: boolean;
+  onClose: () => void;
+}
+
+/** Every date the line holds as a list, then those the contract gives after go-live. */
+function AsList({ line, tried, ...rest }: ListProps & { line: PlanLine | null; tried: Tried | null }) {
+  return line ? <LineList {...rest} line={line} tried={tried} /> : <DueList {...rest} />;
+}
+
+function LineList({ w, others, line, tried, open, onClose }: ListProps & { line: PlanLine; tried: Tried | null }) {
+  const { groups, ...said } = useSlipList({ ...line, tried });
+  const after = useAfter(w, line.today, others);
+  return <ListPanel {...said} open={open} onClose={onClose} groups={after ? [...groups, { ...after, title: w.after }] : groups} />;
+}
+
+function DueList({ w, today, others, open, onClose }: ListProps) {
+  const { locale } = useLook();
+  const after = useAfter(w, today, others);
+  return <ListPanel open={open} onClose={onClose} title={slipWords(locale).list.title} groups={after ? [after] : []} />;
+}
+
+function useAfter(w: PlanHomeWords, today: string, others: ContractLine['others']) {
+  if (!others.length) return null;
+  const at = { ...w.at, today };
+  return { id: 'after', items: others.map(({ id, name, due, metOn, done }) => ({ id, name, note: null, end: slipDue(at, metOn ? { on: metOn } : due, true), ...(done ? { state: 'done' as const } : {}) })) };
+}
+
+/** The changes tried, or what a first one would do. Choosing one bends the line over them, and nothing in the plan changes. */
+function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: PlanLine; tries: Tries; tried: Tried | null; onChoose: (id: string | null) => void }) {
+  const { layout } = useLook();
+  const { project } = useSession();
+  const router = useRouter();
+  const phone = layout === 'phone';
+  const kept = tries.is === 'kept';
+  // On a phone it stands under the change's own row; under the columns it says which of them it is about.
+  const under = tried ? (
+    <View style={{ gap: 4, alignItems: 'flex-start', paddingTop: phone ? 6 : 14 }}>
+      {phone ? null : <Words weight="600">{tried.words}</Words>}
+      {tried.does ? (
+        <Words as={phone ? 'note' : 'body'} tone="mute">
+          {tried.does}
+        </Words>
+      ) : null}
+      {'href' in tried.to ? (
+        <Act href={tried.to.href} said={w.openThis(tried.words)}>
+          {w.changes.open}
+        </Act>
+      ) : (
+        <Act onPress={() => 'begin' in tried.to && router.push(beginTry(project!.id, tried.to.begin) as Href)}>{w.changes.tryThis}</Act>
+      )}
+    </View>
+  ) : null;
+  return (
+    <Tile size="full" name={kept ? w.changes.title : w.changes.ideas} under={kept ? w.changes.hint : w.changes.ideasHint} open={{ href: '/plan/what-if', words: w.changes.openAll }}>
+      {phone ? (
+        <View style={{ marginTop: 10 }}>
+          <ShortSlip {...line} tried={tried} changes={tries.changes} />
+        </View>
+      ) : null}
+      <View style={{ marginTop: 10 }}>
+        <Changes {...line} changes={tries.changes} chosen={tried?.id ?? null} onChoose={onChoose} label={kept ? undefined : w.changes.ideas} under={phone ? under : undefined} />
+      </View>
+      {phone ? null : under}
+    </Tile>
+  );
+}
+
+/** The contract's dates that have passed with nothing said of them, then those that come up. */
+function Dates({ today, view, error, retry }: NonNullable<PlanViewProps['dates']> & { today: string }) {
+  const { m } = useLook();
+  const open = { href: DATES_HREF, words: m.today.comingUpSeeAll };
+  if (!view)
+    return error ? (
+      <Tile size="full" name={m.today.comingUpTitle} open={open}>
+        <NotLoaded error={error} onRetry={retry} />
+      </Tile>
+    ) : null;
+  const passed = view.groups.passed.slice(0, MOST);
+  const next = view.groups.coming_up.slice(0, MOST);
+  return (
+    <>
+      {passed.length ? (
+        <Tile size="half" name={m.dates.passed} open={{ ...open, said: `${m.dates.passed}. ${open.words}` }}>
+          <DateRows label={m.dates.passed} today={today} rows={passed} />
+        </Tile>
+      ) : null}
+      <Tile size={passed.length ? 'half' : 'full'} name={m.today.comingUpTitle} open={open}>
+        {next.length ? <DateRows label={m.today.comingUpTitle} today={today} rows={next} /> : <Words tone="mute">{m.today.comingUpNone}</Words>}
+      </Tile>
+    </>
+  );
+}
+
+function DateRows({ label, today, rows }: { label: string; today: string; rows: readonly CalendarRowView[] }) {
+  const { locale, m } = useLook();
+  const days = rows.map(({ occurrence }) => (occurrence?.candidates && occurrence.candidates.length > 1 ? [...occurrence.candidates].map(({ date }) => date).sort() : occurrence?.on ? [occurrence.on] : []));
+  return (
+    <Rows label={label}>
+      {rows.map((row, i) => (
+        <DatedRow
+          key={`${row.label}-${days[i]!.join()}-${i}`}
+          when={days[i]!.length ? { on: days[i]![0]!, or: days[i]![1] ?? null } : null}
+          two={days.some((of) => of.length > 1)}
+          today={today}
+          name={rowTitle(m, row)}
+          note={<Facts of={[sourceWords(locale, m, row.sourceLabel), row.linkState === 'changed' ? <Words key="changed" as="note" weight="600">{m.dates.checkAgain}</Words> : null, row.issueIds.length ? <Words key="issue" as="note" weight="600">{m.dates.openIssue}</Words> : null]} />}
+          open={{ href: DATES_HREF }}
+        />
+      ))}
+    </Rows>
+  );
+}
+
+/** No register is started yet: what starting them does, and the press that does it. */
+function Start({ deputy }: { deputy: boolean }) {
+  const { locale, m } = useLook();
+  const { project } = useSession();
+  const tell = useTell();
+  const [failed, setFailed] = useState(false);
+  const d = m.drafting;
+  const start = useStartRegisters(
+    (result) => tell(result.deputy ? d.startedDeputy : d.started),
+    () => setFailed(true),
+  );
+  return (
+    <Tile size="full" name={d.startTitle}>
+      <Words style={{ maxWidth: 640 }}>{deputy ? d.startBody : d.startBodyNoDeputy}</Words>
+      <TileActs>
+        <Second waiting={start.isPending} onPress={() => project && (setFailed(false), start.mutate({ projectId: project.id, language: locale }))}>
+          {d.start}
+        </Second>
+      </TileActs>
+      {failed ? <NotSaved why={d.startFailed} /> : null}
+    </Tile>
+  );
+}
+
+/** The pages of Plan in their three groups, each with the one thing to know about it. */
+function Rests({ w, pages, reads }: { w: PlanHomeWords; pages: readonly PageItem[]; reads: PlanReads }) {
+  const { m } = useLook();
+  const manages = useManages();
+  const list = (label: string, keys: readonly string[]) => (
+    <Rows label={label}>
+      {keys.map((key) => {
+        const page = pages.find((one) => one.key === key);
+        const said = factOf(key, reads);
+        return (
+          <Row
+            key={key}
+            name={<Words weight="600">{page ? page.label(m) : m.rehearsal.title}</Words>}
+            note={
+              said ? (
+                <Lines
+                  of={[
+                    <Words key="fact" as="note" tone={said.needs ? 'ink' : 'mute'}>
+                      {w.fact(said.fact)}
+                    </Words>,
+                    said.stones ? (
+                      <View key="stones" style={{ paddingTop: 6 }}>
+                        <Stones of={said.stones} />
+                      </View>
+                    ) : null,
+                  ]}
+                />
+              ) : undefined
+            }
+            open={{ href: page ? page.href : REHEARSAL }}
+          />
+        );
+      })}
+    </Rows>
+  );
+  const offered = pages.map(({ key }) => key as Section);
+  const groups = groupsOf('plan', offered, manages);
+  if (pages.length <= FEW)
+    return (
+      <Tile size="full" name={w.rests.title}>
+        {list(w.rests.title, groups.flat())}
+      </Tile>
+    );
+  return groups.map((group) => {
+    const name = w.rests.groups[groupOf(group)];
+    return (
+      <Tile key={name} size="third" name={name}>
+        {list(name, group)}
+      </Tile>
+    );
+  });
+}
+
+/** Which of the three it is, by a page that only it can hold. */
+const groupOf = (keys: readonly (Section | Rowless)[]): 'contract' | 'schedule' | 'risks' =>
+  keys.some((key) => ['contract', 'scope', 'plans', 'documents'].includes(key)) ? 'contract' : keys.some((key) => ['risks', 'rehearsal', 'decisions', 'whatIf'].includes(key)) ? 'risks' : 'schedule';
+
+/** For whoever reads no Schedule: the one sentence that is theirs, then their pages. */
+export function Reader({ w, said, pages, reads }: { w: PlanHomeWords; said: string | null; pages: readonly PageItem[]; reads: PlanReads }) {
+  return (
+    <TilePage head={<PageHead title={w.title({ is: 'plain' })} />}>
+      {said ? (
+        <Tile tone="lead" size="full">
+          <View testID="space-sentence">
+            <LeadLine words={said} />
+          </View>
+        </Tile>
+      ) : null}
+      <Rests w={w} pages={pages} reads={reads} />
+    </TilePage>
+  );
+}

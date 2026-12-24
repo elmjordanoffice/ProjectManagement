@@ -5,7 +5,7 @@ import {
   lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, noMarks, SLIP_LAYERS, slipBetween, standing, standingMarks, standingStill, standingWords,
   type SlipPiece,
 } from '@almodeer/charts';
-import { goLiveSaid, slipResult, slipTold, slipWords } from '@almodeer/i18n';
+import { goLiveSaid, slipResult, slipSentences, slipTold, slipWords } from '@almodeer/i18n';
 import { formOf } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
@@ -112,7 +112,7 @@ function changeSaid({ at, plans, shown, goLive, open, apart }: SlipHand): string
   const { change, lands } = plans[shown]!;
   const [was, gives] = [landingOf(plans[0]!.lands, goLive), landingOf(lands, goLive)];
   const says = leavesGoLive([...open, ...apart], plans[0]!.lands, change!) ? [slipWords(at.locale).fixed] : slipTold(at, goLive.due, was, gives);
-  return `${[change!.words, ...says].join('. ')}.`;
+  return slipSentences([change!.words, ...says]);
 }
 
 /** The change by its name, then what it gives, so nobody reads the page's large date as its result. */

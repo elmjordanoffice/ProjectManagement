@@ -22,6 +22,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { usePeople, useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { stateOf } from '../team/Crew';
+import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
 import { EIGHT, faceOf, mailTo, useInvitations, useTeamWords } from '../team/useTeam';
@@ -97,14 +98,7 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
               shut,
             ]}
           />
-          {asks && invitations.error ? (
-            <View style={{ marginTop: 8 }}>
-              <Words as="note" tone="mute">
-                {w.link.open}
-              </Words>
-              <NotLoaded error={invitations.error} onRetry={() => void invitations.refetch()} />
-            </View>
-          ) : null}
+          {asks && invitations.error ? <InvitationGone error={invitations.error} onRetry={() => void invitations.refetch()} /> : null}
           {asks && !invitations.error ? (
             <Loading blocks={[{ kind: 'title' }, { kind: 'button' }]} />
           ) : (

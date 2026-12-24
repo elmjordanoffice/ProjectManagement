@@ -54,6 +54,12 @@ describe('what to try first', () => {
     }
   });
 
+  it('makes the work longer that go-live waits for, so that the change says something', () => {
+    const { ideas } = ideasOf('en', whatIfPageWords('en', scenarios.today), scenarios);
+    const { key } = ideas.find(({ kind }) => kind === 'duration')!.dates;
+    expect(key.dates.earliest > key.asIs.earliest).toBe(true);
+  });
+
   it('asks only what the plan has a record for', () => {
     const { ideas } = ideasOf('ar', whatIfPageWords('ar', scenarios.today), { ...scenarios, dependencies: [], assumptions: [] });
     expect(ideas.map(({ kind }) => kind)).toEqual(['overlap', 'duration', 'defer', 'daysOff']);

@@ -13,8 +13,8 @@ export interface ChangeSeen {
   page: ChangePage;
   /** The project is archived: everything is read and nothing changed. */
   readOnly: boolean;
-  /** What a request is weighed against: the paper that is missing, and the clauses a request follows. */
-  edge: ScopeEdge;
+  /** What a request is weighed against: the paper that is missing, and the clauses a request follows. Null where they couldn't be read: then nothing is said of them. */
+  edge: ScopeEdge | null;
   askers: readonly Asker[];
   /** The language its change request is shown in. */
   language: Locale;

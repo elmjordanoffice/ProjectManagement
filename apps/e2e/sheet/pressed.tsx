@@ -11,8 +11,11 @@ const called = (el: HTMLElement) => {
   for (const unheard of own.querySelectorAll('[aria-hidden="true"]')) unheard.remove();
   return bare(el.getAttribute('aria-label') ?? own.textContent ?? '');
 };
-/** What a button is called, in both languages. */
-export type Name = readonly [en: string, ar: string];
+/** What a button is called, in both languages, or how it begins where what follows is worked out. */
+export type Name = readonly [en: string, ar: string] | RegExp;
+
+const named = (el: HTMLElement, name: Name) =>
+  name instanceof RegExp ? name.test(called(el)) : name.some((words) => called(el) === words || (el.role?.startsWith('menuitem') && called(el).startsWith(words)));
 
 /** Presses what a person would press, one after the other, so that the picture shows what comes of it. */
 export function Pressed({ each, children }: { each: readonly Name[]; children: ReactNode }) {
@@ -22,7 +25,7 @@ export function Pressed({ each, children }: { each: readonly Name[]; children: R
     const wait = setInterval(() => {
       const next = left[0];
       const at =
-        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
+        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => named(el, next));
       if (at) {
         at.click();
         left = left.slice(1);

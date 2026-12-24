@@ -1,0 +1,83 @@
+name: Pictures
+
+# Every screen of the app on the demo's data, for the screen review (docs/design-system.md section 12). It runs when a commit's
+# message asks: [pictures] takes each screen on a desktop in English and light, and on a phone in Arabic and dark;
+# [all pictures] takes the whole matrix. The pictures are kept with the run.
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    if: contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[all pictures]')
+    name: The web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build the web app
+        run: pnpm build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: apps/app/dist/
+          include-hidden-files: true
+          retention-days: 3
+
+  take:
+    name: Pictures, part ${{ matrix.part }}
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PG_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
+      PG_HOST: localhost:5432
+      SHOTS_DIR: ${{ github.workspace }}/pictures
+      SHOTS_PART: ${{ matrix.part }}/12
+      WHICH: ${{ contains(github.event.head_commit.message, '[all pictures]') && '.' || '(desktop en light|phone ar dark)$' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: apps/app/dist/
+      - name: Take them
+        run: pnpm --filter @almodeer/e2e exec playwright test --project=screenshots --grep "$WHICH" --trace off
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: pictures/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: not-taken-${{ matrix.part }}
+          path: apps/e2e/test-results/
+          retention-days: 14

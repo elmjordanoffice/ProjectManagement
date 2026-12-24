@@ -14,7 +14,7 @@ import { Said } from './Said';
 const SHOWN = 3;
 
 /** What the contract says of its scope, word for word, to hold a request against: what is outside first, then what is in it, and the paper that is named and missing. */
-export function ContractSays({ page: { scope, scopePlanChanges }, edge: { missing }, asks }: { page: ChangePage; edge: ScopeEdge; asks: boolean }) {
+export function ContractSays({ page: { scope, scopePlanChanges }, missing, asks }: { page: ChangePage; missing: ScopeEdge['missing']; asks: boolean }) {
   const { locale } = useLook();
   const words = scopePageWords(locale);
   const w = words.change;

@@ -38,7 +38,9 @@ export function RequestPanel({ request, words: typed = '', today, askers, onSave
   const day = parseDay(on);
   const ok = !!day && day <= today;
   const text = words.trim();
-  const parties = [...new Set(askers.map(({ party }) => party))];
+  // Whoever asked stays among them, though the project's people no longer have the name.
+  const people = request?.from && !askers.some(({ id }) => id === request.from!.id) ? [{ ...request.from, party: null }, ...askers] : askers;
+  const parties = [...new Set(people.map(({ party }) => party))];
   return (
     <Panel
       open
@@ -77,7 +79,7 @@ export function RequestPanel({ request, words: typed = '', today, askers, onSave
           label={w.person}
           chosen={from}
           onChoose={setFrom}
-          groups={[[{ id: NOBODY, words: w.nobody }], ...parties.map((party) => askers.filter((one) => one.party === party).map(({ id, name }) => ({ id, words: name, record: true })))]}
+          groups={[[{ id: NOBODY, words: w.nobody }], ...parties.map((party) => people.filter((one) => one.party === party).map(({ id, name }) => ({ id, words: name, record: true })))]}
         />
       </View>
     </Panel>

@@ -181,7 +181,6 @@ export const taskPanelAr: typeof taskPanelEn = {
     levelTold: '{level}، أُبلغ {name} بها في {date}',
     day: 'الإنجاز في {day}، إجابة {date}',
     dayTold: 'الإنجاز في {day}، أُبلغ {name} به في {date}',
-    failed: 'تعذّر تحميل ما قيل',
   },
   dates: {
     title: 'المواعيد',
@@ -272,7 +271,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     },
     share: 'بـ{percent} من مدتها',
   },
-  notes: { title: 'الملاحظات والملفات', one: 'ملاحظة واحدة', files: p('لا ملفات', 'ملف واحد', 'ملفان', '{count} ملفات', '{count} ملفًا', '{count} ملف'), none: 'لا يوجد', hint: 'ملاحظة لمن يفتح هذه المهمة', label: 'الملاحظة', filesTitle: 'الملفات', theirs: 'كُتب هنا في هذه الأثناء:', emptied: 'حُذف ما كان هنا في هذه الأثناء.', mine: 'وضع ملاحظتي مكانها', keepTheirs: 'إبقاء ما كُتب' },
+  notes: { title: 'الملاحظات والملفات', one: 'ملاحظة واحدة', files: p('لا ملفات', 'ملف واحد', 'ملفان', '{count} ملفات', '{count} ملفًا', '{count} ملف'), none: 'لا يوجد', unread: 'تعذّر تحميل الملفات', oneUnread: 'ملاحظة واحدة. تعذّر تحميل الملفات', hint: 'ملاحظة لمن يفتح هذه المهمة', label: 'الملاحظة', filesTitle: 'الملفات', theirs: 'كُتب هنا في هذه الأثناء:', emptied: 'حُذف ما كان هنا في هذه الأثناء.', mine: 'وضع ملاحظتي مكانها', keepTheirs: 'إبقاء ما كُتب' },
   path: {
     label: 'الطريق إلى قبوله',
     delivered: 'التسليم',
@@ -353,4 +352,5 @@ export const taskPanelAr: typeof taskPanelEn = {
   gone: 'حُذفت هذه المهمة',
   loading: 'فتح المهمة',
   failed: 'تعذّر تحميل المهمة',
+  unread: 'تعذّر التحميل',
 };

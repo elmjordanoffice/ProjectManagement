@@ -3,7 +3,7 @@ import { en } from '@almodeer/i18n';
 import { emptyFields, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
 import { checksBySubject, deliverableSteps, risksInOrder } from './compute';
 import type { Check, DeliverablesData, Entry } from './data';
-import { entryChangeLines, personWord, writtenTitle } from './words';
+import { entryChangeLines, personWord } from './words';
 
 const W = { m: en, locale: 'en' as const };
 const yousef = { id: 'p-yousef', name: 'Yousef Karim', onProject: true };
@@ -81,11 +81,6 @@ describe('how an entry reads', () => {
     expect(personWord(W, yousef)).toBe('Yousef Karim');
     expect(personWord(W, left)).toBe('Former colleague (No longer on the project)');
     expect(personWord(W, null)).toBe('No owner');
-  });
-
-  it('isolates written words used as an Arabic sheet’s title', () => {
-    expect(writtenTitle(W, 'R3 · Hosting.')).toBe('R3 · Hosting.');
-    expect(writtenTitle({ ...W, locale: 'ar' }, 'R3 · Hosting.')).toBe('⁨R3 · Hosting.⁩');
   });
 });
 

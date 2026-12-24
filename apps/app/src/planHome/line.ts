@@ -27,7 +27,7 @@ export interface ContractLine {
 
 type Snapshot = Pick<PlanSnapshot, 'today' | 'projectStart' | 'calendar' | 'keyDate'> & { tasks: readonly PlanTask[]; links: readonly Pick<PlanSnapshot['links'][number], 'predecessorId' | 'successorId'>[] };
 /** `agile` as status.read gives it: a project worked in sprints has no pace of its days, but a forecast for each release. */
-type Forecast = Pick<FinishForecast, 'pace'> & { agile: unknown };
+type Forecast = Pick<FinishForecast, 'pace'> & { agile?: unknown };
 
 /** This many working days more to spare than go-live has, and a date go-live waits for has a lane of its own. */
 const ROOM = 10;

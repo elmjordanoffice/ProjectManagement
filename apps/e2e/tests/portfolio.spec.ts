@@ -180,8 +180,8 @@ test('PF3: Noura exports the portfolio as Excel in English and as PDF in Arabic'
   await sheet.getByRole('button', { name: 'Download' }).click();
   expect((await excel).suggestedFilename()).toBe('Projects 2027-03-10 EN.xlsx');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await sheet.getByRole('radio', { name: 'PDF' }).click();
-  await sheet.getByRole('radio', { name: 'العربية' }).click();
+  await sheet.getByRole('group', { name: 'Format' }).getByRole('button', { name: 'PDF', exact: true }).click();
+  await sheet.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Arabic', exact: true }).click();
   const pdf = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Download' }).click();
   expect((await pdf).suggestedFilename()).toBe('المشاريع 2027-03-10 AR.pdf');

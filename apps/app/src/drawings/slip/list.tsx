@@ -60,6 +60,8 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
       </View>
     );
   };
+  /** Where the plan has it, beside a day at the pace so far. */
+  const inPlan = (plan: string | null, pace: string | null) => (plan && pace ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null);
   const row = (one: Milestone): Item => {
     const { id, name } = one;
     const { plan, pace } = landingOf(lands, one);
@@ -70,12 +72,12 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
       return { id, name, note: <Lines of={[due(one), said.waits]} />, end: <DeliveredEnd on={said.on} after={said.after} /> };
     }
     if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
-    return { id, name, note: <Lines of={[due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]} />, end: end(one, on, pace ? 'pace' : 'plan') };
+    return { id, name, note: <Lines of={[due(one), inPlan(plan, pace)]} />, end: end(one, on, pace ? 'pace' : 'plan') };
   };
   const roomy = (one: Milestone): Item => {
-    const { plan } = landingOf(lands, one);
+    const { plan, pace } = landingOf(lands, one);
     const room = plan && goes ? interpolate(w.list.ifPlan, { room: slipRoom(locale, dayNumber(goes) - dayNumber(plan)) }) : null;
-    return { ...row({ ...one }), note: <Lines of={[due(one), room && room.charAt(0).toUpperCase() + room.slice(1), paced ? w.list.noPace : null]} /> };
+    return { ...row(one), note: <Lines of={[due(one), room && room.charAt(0).toUpperCase() + room.slice(1), !pace && paced ? w.list.noPace : inPlan(plan, pace)]} /> };
   };
   /** Go-live waits for all of them; those with room before it stand first and say so. */
   const hasRoom = (one: Milestone) => {

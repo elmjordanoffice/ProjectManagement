@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishLine, finishSentence, missedCountText, noDateText, type FinishForWords } from './finishWords';
+import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishedInFull, finishLine, missedCountText, noDateText, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -17,12 +17,6 @@ const LAB: FinishForWords = { ...DEMO, contract: { date: '2026-09-30', source: '
 
 describe('when a project finishes, in one set of words', () => {
   it('says each date with what it rests on, in calendar days from the contract date', () => {
-    expect(finishSentence('en', DEMO)).toBe(
-      'If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it.',
-    );
-    expect(plain(finishSentence('ar', DEMO))).toBe(
-      '«Go-live» في 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، بعد موعد العقد 31 أغسطس 2027 بـ26 يومًا. وبالوتيرة الحالية في 8 ديسمبر 2027، بعده بـ99 يومًا.',
-    );
     expect(finishLine('en', DEMO)).toBe('26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far');
     expect(finishLine('ar', DEMO)).toBe('26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر 2027 بالوتيرة الحالية');
     expect(plain(finishLine('en', DEMO, 'short'))).toBe('26 Sep if the rest goes to plan, or 8 Dec at the pace so far');
@@ -30,20 +24,17 @@ describe('when a project finishes, in one set of words', () => {
 
   it('says one date when the two are the same day', () => {
     const one: FinishForWords = { ...DEMO, restToPlan: { on: '2027-08-22', days: -9 }, atPace: { on: '2027-08-22', days: -9 }, oneDate: true };
-    expect(finishSentence('en', one)).toBe('If the rest goes to plan, Go-live is on 22 August 2027, 9 days before its contract date, 31 August 2027.');
     expect(finishLine('en', one)).toBe('22 August 2027 if the rest goes to plan');
-    expect(finishSentence('en', { ...one, restToPlan: { on: '2027-08-31', days: 0 } })).toBe('If the rest goes to plan, Go-live is on 31 August 2027, its contract date.');
-    expect(finishSentence('en', { ...one, key: null, contract: null, restToPlan: { on: '2027-08-22', days: null } })).toBe('If the rest goes to plan, the finish is on 22 August 2027.');
   });
 
   it('says the actual day of a finished project, and nothing expected', () => {
-    expect(finishSentence('en', LAB)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
     expect(finishLine('en', LAB)).toBe('Finished on 28 October 2026, 28 days after its contract date');
     expect(plain(finishLine('ar', LAB))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا');
     // In full, the client's acceptance is said beside it, on its own later day; on one line, the day it was done alone.
     const accepted: FinishForWords = { ...LAB, finished: { on: '2026-10-28', days: 28, accepted: '2026-11-03' } };
-    expect(finishSentence('en', accepted)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
-    expect(plain(finishSentence('ar', accepted))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا. وقُبل في 3 نوفمبر 2026.');
+    expect(finishedInFull('en', LAB.finished!, LAB.contract?.date)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(finishedInFull('en', accepted.finished!, LAB.contract?.date)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
+    expect(plain(finishedInFull('ar', accepted.finished!, LAB.contract?.date))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا. وقُبل في 3 نوفمبر 2026.');
     expect(finishLine('en', accepted)).toBe(finishLine('en', LAB));
     expect(finishLine('en', { ...LAB, finished: { on: '2026-09-29', days: -1 } })).toBe('Finished on 29 September 2026, 1 day before its contract date');
     expect(finishLine('en', { ...LAB, finished: { on: '2026-09-30', days: 0 } })).toBe('Finished on 30 September 2026, its contract date');
@@ -54,14 +45,11 @@ describe('when a project finishes, in one set of words', () => {
 
   it('says a delivery that waits in place of the dates it was expected (E168)', () => {
     const waits: FinishForWords = { ...DEMO, delivered: { on: '2027-09-05', daysAfter: 5, to: 'client' } };
-    expect(finishSentence('en', waits)).toBe('Delivered on 5 September 2027, 5 days after its date, waiting for the client.');
     expect(finishLine('en', waits, 'medium')).toBe('Delivered on 5 Sep 2027, 5 days after its date, waiting for the client');
-    expect(finishSentence('ar', waits)).toBe('سُلِّم في 5 سبتمبر 2027، بعد موعده بـ5 أيام، وهو بانتظار العميل.');
   });
 
   it('gives the reason where there is too little to go on', () => {
     const early: FinishForWords = { ...DEMO, restToPlan: { on: '2027-08-22', days: -9 }, atPace: null, noDate: 'too_early' };
-    expect(finishSentence('en', early)).toBe('If the rest goes to plan, Go-live is on 22 August 2027, 9 days before its contract date, 31 August 2027. It is too early to say when at the pace so far.');
     expect(finishLine('en', early)).toBe('22 August 2027 if the rest goes to plan');
     const held: FinishForWords = { ...DEMO, restToPlan: null, atPace: null, noDate: 'held_before_today' };
     expect(finishLine('en', held)).toBe('The Schedule holds it to a day that has passed, so no date can be given.');

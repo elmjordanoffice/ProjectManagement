@@ -74,10 +74,12 @@ test('F1: the sponsor and a team member read the same line, and no outside view'
   await how.getByRole('button', { name: 'How the chances are worked out' }).click();
   await expect(how.getByText(drawn('5 four-week stretches'), { exact: true })).toBeVisible();
   await omar.context().close();
-  // A team member reads it in the same place, from Report.
+  // A team member reads it in the same place, opened from Report.
   const yousef = await open(browser, 'yousef', '/report');
   await yousef.getByRole('main').getByRole('button', { name: 'How we know', exact: true }).click();
-  await expect(yousef.getByRole('dialog', { name: 'How we know' }).getByText(TOO_EARLY, { exact: true })).toBeVisible();
+  const theirs = yousef.getByRole('dialog', { name: 'How we know' });
+  await expect(theirs.getByText(TOO_EARLY, { exact: true })).toBeVisible();
+  await expect(theirs).not.toContainText(/outside view|Too few finished projects/);
   await expect(yousef.getByText('How past projects went')).toHaveCount(0);
   await expect(yousef.getByTestId('health-early')).toHaveCount(0);
   await yousef.context().close();

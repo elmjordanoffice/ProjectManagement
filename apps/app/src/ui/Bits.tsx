@@ -78,29 +78,6 @@ export function AvatarStack({ people, max = 5, size = 32 }: { people: { name: st
   );
 }
 
-/** A small count beside a navigation item. Its number is part of the item's accessible name. */
-export function Badge({ count }: { count: number }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        minWidth: 22,
-        height: 20,
-        paddingHorizontal: 6,
-        borderRadius: radius.pill,
-        ...corner,
-        backgroundColor: t.c.fill,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text variant="caption" weight="600" tone="mutedOnFill" tabular lang="en" maxFontSizeMultiplier={1.3}>
-        {String(count)}
-      </Text>
-    </View>
-  );
-}
-
 /**
  * Words a screen reader reads after a control's name, kept out of sight: what a badge's count means
  * ("4 waiting for your decision"). Point the control's aria-describedby at `id`. The control keeps
@@ -225,7 +202,3 @@ export function Kbd({ children }: { children: string }) {
   );
 }
 
-export function Divider({ inset = 0 }: { inset?: number }) {
-  const t = useTheme();
-  return <View role="separator" style={{ height: 1, backgroundColor: t.c.line, marginStart: inset }} />;
-}

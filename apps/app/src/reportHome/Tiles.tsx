@@ -8,7 +8,7 @@ import type { HealthSeen } from '../health/contract';
 import { Bits } from '../health/Bits';
 import { areaPage, HOME as HEALTH } from '../health/targets';
 import { titleOf } from '../health/words';
-import { DatedRow, DayCards, NotLoaded, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
+import { DatedRow, DayCards, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
 import { WaitingRow } from '../reports/page/ReportsView';
 import { SentRow } from '../reports/page/ListOfReports';
 import { daysOf, leadOf, othersWaiting, type Reports } from '../reports/page/compose';
@@ -21,6 +21,7 @@ import { Path, PathDown } from '../stages/Path';
 import { HOME as STAGES } from '../stages/StagesView';
 import type { SponsorAsk } from '../status/data';
 import { initialsOf } from '../ui/initials';
+import { untilHere } from '../ui/untilHere';
 
 /** What stands on a tile that opens a page: a few of them, and the rest there. */
 const FEW = 3;
@@ -130,9 +131,7 @@ export function StagesTile({ stage, size }: { stage: Stage; size: 'beside' | 'fu
   const way = { now: stage, checks, pageOf, here: false };
   return (
     <Tile size={size} name={m.stagesPage.title} under={managementStage(locale, stage)} open={{ href: STAGES, words: reportHomeWords(locale).open.stages }}>
-      {readiness.isError && !readiness.data ? (
-        <NotLoaded error={readiness.error} onRetry={() => void readiness.refetch()} />
-      ) : (
+      {untilHere(readiness, 4) ?? (
         <View style={{ marginTop: 14, flexGrow: 1 }}>{size === 'full' ? <Path {...way} /> : <PathDown {...way} tall />}</View>
       )}
     </Tile>
