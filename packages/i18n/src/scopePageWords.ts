@@ -145,4 +145,10 @@ export function weighBy(at: SlipReader, of: { by: string; receivedOn: string; wi
   return { words: w.by, day, late: null, counted: of.within ? interpolate(of.receivedOn === today ? w.fromToday : w.from, { days: scopeWithin(locale, of.within) }) : null };
 }
 
+/** What is told once that day was chosen. */
+export function weighTold(at: SlipReader, by: string): string {
+  const { words, day, late } = weighBy(at, { by, receivedOn: by, within: null });
+  return interpolate(words, { day, late: late ?? '' });
+}
+
 export const daysPast = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

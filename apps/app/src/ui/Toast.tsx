@@ -13,6 +13,7 @@ import { Icon } from './Icon';
 import { CheckIcon, WarningIcon } from './icons';
 import { Press } from './Press';
 import { Text } from './Text';
+import { domProps } from './web';
 
 interface ToastItem {
   id: number;
@@ -38,7 +39,7 @@ const NONE: ToastItem[] = [];
 /** A page's own words for a save, said this soon after the notice that no answer came, are about the same save. */
 const SAME_SAVE_MS = 1000;
 
-/** Short confirmations in a polite live region. Each stays at least five seconds and pauses while hovered. */
+/** Short confirmations in a polite live region. Each stays at least five seconds, and as long as the pointer or the keyboard is on it. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -115,7 +116,10 @@ function Toasts({ here, top = false }: { here: boolean; top?: boolean }) {
 
 function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
   const t = useTheme();
-  const [paused, setPaused] = useState(false);
+  const words = useId();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   useEffect(() => {
     if (paused) return;
     const timer = setTimeout(onDone, VISIBLE_MS);
@@ -126,8 +130,8 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
       how="message"
       solid
       place={`message-${item.id}`}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -144,13 +148,17 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
       }}
     >
       {item.tone === 'asked' ? null : <Icon icon={item.tone === 'success' ? CheckIcon : WarningIcon} size={18} color={t.c.onButton} />}
-      <Text variant="body" tone="onButton" style={{ flexShrink: 1 }}>
+      <Text id={words} variant="body" tone="onButton" style={{ flexShrink: 1 }}>
         {holdHyphens(item.message)}
       </Text>
       {item.action ? (
         <Press
           role="button"
           aria-label={item.action.label}
+          // Several can stand at once, each with an "Undo": this one is heard with what it undoes.
+          {...domProps({ 'aria-describedby': words })}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onPress={() => {
             item.action?.run();
             onDone();

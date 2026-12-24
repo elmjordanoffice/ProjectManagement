@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_KINDS } from '@almodeer/domain';
 import { documentsPageWords, fileOn, fileOnLines, formatNumber, interpolate, namesItsDay, plansLine, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Heading, useLook, usePage, Words, type Press } from '../kit';
+import { Act, Acts, Heading, Lands, useLook, usePage, useRest, Words, type Press } from '../kit';
 import { Cover, Filed, FiledRow, fit } from '../kit/sheet';
 import { inOrder, shelvesOf, type Held, type Shelf } from './held';
 import type { Shelved } from './useShelf';
@@ -33,7 +33,7 @@ function useNotes(of: Shelved, brief = false) {
   const at = { locale, today: of.today };
   const w = documentsPageWords(locale);
   /** Its state with no day: it has none yet, or its name says it. */
-  const plain = (f: Held): string | null => (f.toSend ? w.state.toSend : namesItsDay(f.name, f.on) ? w.state[f.state] : null);
+  const plain = (f: Held): string | null => (f.toGo ? w.state[f.toGo] : namesItsDay(f.name, f.on) ? w.state[f.state] : null);
   const lines = (f: Held): readonly string[] => {
     const state = plain(f);
     return state ? [state] : fileOnLines(at, f.state, f.on, brief);
@@ -52,9 +52,9 @@ export function Files({ of, open, files }: OnShelf & { files: readonly Held[] })
     return (
       <View role="list">
         {files.map((f, i) => (
-          <View key={f.id} role="listitem" style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
+          <Lands key={f.id} at={`file:${f.id}`} role="listitem" style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
             <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={56} />} name={f.name} record={f.record} notes={notes.line(f)} to={open(f)} />
-          </View>
+          </Lands>
         ))}
       </View>
     );
@@ -62,9 +62,9 @@ export function Files({ of, open, files }: OnShelf & { files: readonly Held[] })
   return (
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: LINE, rowGap: 24 }}>
       {files.map((f) => (
-        <View key={f.id} role="listitem">
+        <Lands key={f.id} at={`file:${f.id}`} role="listitem">
           <Filed width={Math.floor(width)} cover={() => <Cover {...of.cover(f)} photo={f.photo} width={Math.floor(width)} peek />} name={f.name} record={f.record} notes={notes.lines(f)} heard={f.shared ? f.about : null} to={open(f)} />
-        </View>
+        </Lands>
       ))}
     </View>
   );
@@ -155,7 +155,7 @@ export function SmallShelf({ of, open, files, manages }: OnShelf & { files: read
   const w = documentsPageWords(locale);
   const plans = files.filter((f) => f.shelf === 'plans').sort((a, b) => planAt(a) - planAt(b) || (b.item.version ?? 0) - (a.item.version ?? 0));
   const ours = files.filter((f) => f.item.type === 'outgoing');
-  const waiting = inOrder(ours.filter((f) => f.state === 'draft' || f.toSend));
+  const waiting = inOrder(ours.filter((f) => f.state === 'draft' || f.toGo));
   const gone = inOrder(ours.filter((f) => !waiting.includes(f)));
   const rest = inOrder(files.filter((f) => f.shelf !== 'plans' && f.item.type !== 'outgoing'));
   const { rows, n, width } = useLine();
@@ -186,12 +186,13 @@ export function Newest({ of, open, files, all, onAll }: OnShelf & { files: reado
   const most = rows ? 12 : n * 3;
   const sorted = inOrder(files);
   const shown = all || sorted.length <= most + 1 ? sorted : sorted.slice(0, most);
+  const rest = useRest();
   return (
     <View style={{ gap: 24 }}>
       <Files of={of} open={open} files={shown} />
       {shown.length < sorted.length ? (
         <Acts>
-          <Act onPress={onAll}>{pluralise(locale, w.rest, sorted.length - shown.length)}</Act>
+          <Act onPress={() => rest(`file:${sorted[shown.length]!.id}`, onAll)}>{pluralise(locale, w.rest, sorted.length - shown.length)}</Act>
         </Acts>
       ) : null}
     </View>

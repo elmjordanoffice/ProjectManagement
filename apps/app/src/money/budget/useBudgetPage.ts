@@ -32,9 +32,13 @@ export function useBudgetActs(): BudgetActs {
   const did = useDid();
   const projectId = project?.id ?? '';
   const { budget } = client;
+  /** Read again after a refusal too: what was refused may have been changed by somebody else. */
   const after = async (step: Promise<unknown>) => {
-    await step;
-    await refresh();
+    try {
+      await step;
+    } finally {
+      await refresh();
+    }
   };
   const added = async (cost: Parameters<BudgetActs['addCost']>[0]) => {
     const { id, version } = await budget.addCost.mutate({ projectId, cost });

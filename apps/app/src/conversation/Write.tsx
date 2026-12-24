@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { cleanWords, CONVERSATION_LIMITS, mentionMatches, mentionQuery, wordsLength } from '@almodeer/domain';
 import { interpolate, isolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { Act, Acts, NotSaved, Target, useLook, Words, Writing } from '../kit';
+import { Act, Acts, NotSaved, Target, useLook, useTell, Words, Writing } from '../kit';
 import { Round } from '../kit/parts/Choosing';
 import { pickDocument } from '../lib/files';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -109,6 +109,7 @@ export function Attaching({ files, onOut }: { files: readonly Attached[]; onOut:
 /** Attaching: picks a file, sends it up, and says why where that didn't work. */
 export function useAttaching(written: Written, write: (next: Partial<Written>) => void) {
   const { w, projectId, held } = useTalk();
+  const tell = useTell();
   const client = useTRPCClient();
   const [sending, setSending] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
@@ -122,19 +123,26 @@ export function useAttaching(written: Written, write: (next: Partial<Written>) =
     if (now.current.length >= CONVERSATION_LIMITS.files) return setWhy(w.conversation.refusals.tooManyFiles);
     const picked = await pickDocument(['*/*']);
     if (!picked) return;
-    setSending(picked.name);
+    const name = isolate(picked.name);
+    setSending(name);
+    tell(interpolate(f.uploading, { name }));
     // The files of one message lie in one channel: the first says which, where the team hasn't written in it yet.
     const sent = await upload(projectId, held.channel.id ?? now.current[0]?.channelId ?? null, picked);
     setSending(null);
-    if (sent.ok) write({ files: [...now.current, sent.file] });
-    else setWhy(interpolate({ tooLarge: f.tooLarge, empty: f.empty, failed: f.failed }[sent.why], { name: isolate(picked.name) }));
+    if (sent.ok) {
+      write({ files: [...now.current, sent.file] });
+      tell(interpolate(f.attached, { name }));
+    } else {
+      tell('');
+      setWhy(interpolate({ tooLarge: f.tooLarge, empty: f.empty, failed: f.failed }[sent.why], { name }));
+    }
   };
   const out = (file: Attached) => {
     write({ files: now.current.filter((one) => one.id !== file.id) });
     // Nobody else ever saw it. If the server can't be told now, it sweeps what was never sent.
     client.conversation.dropFile.mutate({ fileId: file.id }).catch(() => undefined);
   };
-  return { attach, out, sending: sending && interpolate(f.uploading, { name: isolate(sending) }), why, clear: () => setWhy(null) };
+  return { attach, out, sending: sending && interpolate(f.uploading, { name: sending }), why, clear: () => setWhy(null) };
 }
 
 /** Where a message is written: its words, its files, and whom it answers. */

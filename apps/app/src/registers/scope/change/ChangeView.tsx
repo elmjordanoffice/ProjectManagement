@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { changeStands, interpolate, isolateName, scopePageWords, slipDay } from '@almodeer/i18n';
+import { changeStands, interpolate, isolateName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import { Clause, ClauseSources } from '../../clauses';
@@ -144,6 +144,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
           onSave={async (day) => {
             await acts.setAssessBy(day);
             close();
+            tell(weighTold({ locale, today }, day));
           }}
           onClose={close}
         />

@@ -86,7 +86,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     byLink: 'فُتح برابطه، ولم يُسجَّل مُرسَلًا',
   },
   others: {
-    name: 'مستندات أخرى سُلِّمت',
+    name: 'مستندات أخرى أُرسلت',
     count: { zero: 'مستند آخر', one: 'مستند آخر', two: 'مستندان آخران', few: 'مستندات أخرى', many: 'مستندًا آخر', other: 'مستند آخر' },
     none: 'لم يخرج أي مستند آخر بعد.',
     all: 'عرضها كلها',

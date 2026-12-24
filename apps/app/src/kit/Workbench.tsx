@@ -59,22 +59,30 @@ export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProp
   );
   return (
     <View style={{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }}>
-      {back}
       {phone ? (
-        // What is said beside the name goes under it where the two have no room beside each other.
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
-          {title}
-          {beside}
+        // With larger text the name keeps the width its longest word needs, and the tools go under it.
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {back}
+          {/* What is said beside the name goes under it where the two have no room beside each other. */}
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+            {title}
+            {beside}
+          </View>
         </View>
       ) : (
         <>
+          {back}
           {title}
           {beside}
         </>
       )}
       {/* Its words begin inside their own targets. */}
       {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
+<<<<<<< HEAD
       {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', flexShrink: loose ? 1 : 0, alignItems: 'center', gap: 6 }}>{end}</View> : null}
+=======
+      {end ? <View style={{ marginStart: phone ? 0 : 'auto', maxWidth: '100%', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+>>>>>>> newlook-join
     </View>
   );
 }

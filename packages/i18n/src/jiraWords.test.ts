@@ -26,13 +26,13 @@ describe('the words of section 16.3', () => {
   it('says what is left out as the design writes it', () => {
     expect(both((l) => jiraLeftOutText(l, { ...NONE, comments: 12, attachments: 3, labels: 40 }))).toEqual([
       '12 comments, 3 attachments and 40 labels are not brought in.',
-      'لا تُستورد: 12 تعليقًا، 3 مرفقات و 40 وسمًا.',
+      'لا تُستورد: 12 تعليقًا، 3 مرفقات و40 وسمًا.',
     ]);
     expect(both((l) => jiraLeftOutText(l, { ...NONE, comments: 1 }))).toEqual(['1 comment is not brought in.', 'لا تُستورد: تعليق واحد.']);
     expect(both((l) => jiraLeftOutText(l, { ...NONE, labels: 2 }))).toEqual(['2 labels are not brought in.', 'لا تُستورد: وسمان.']);
     expect(both((l) => jiraLeftOutText(l, { ...NONE, timeTracking: 3, watchers: 12 }))).toEqual([
       'the time tracking of 3 issues and 12 watchers are not brought in.',
-      'لا تُستورد: تتبّع الوقت لـ3 بنود و 12 متابِعًا.',
+      'لا تُستورد: تتبّع الوقت لـ3 بنود و12 متابِعًا.',
     ]);
     expect(both((l) => jiraLeftOutText(l, NONE))).toEqual(['Nothing in the file is left out.', 'يُستورد كل ما في الملف.']);
   });
@@ -75,7 +75,7 @@ describe('the words of section 16.3', () => {
     expect(jiraList('en', ['a', 'b'])).toBe('a and b');
     expect(jiraList('ar', ['أ', 'ب', 'ج'])).toBe('أ، ب وج');
     // «و» takes a space before a number or a name in Latin letters, isolated or not.
-    expect(jiraList('ar', ['3 محاور', '4 أعطال'])).toBe('3 محاور و 4 أعطال');
+    expect(jiraList('ar', ['3 محاور', '4 أعطال'])).toBe('3 محاور و4 أعطال');
     expect(jiraList('ar', ['\u2068WGA Sprint 7\u2069', '\u2068WGA Sprint 8\u2069'])).toBe('\u2068WGA Sprint 7\u2069 و \u2068WGA Sprint 8\u2069');
   });
 });

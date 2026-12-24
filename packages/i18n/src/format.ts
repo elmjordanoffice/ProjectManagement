@@ -21,13 +21,29 @@ export type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: str
 export const FSI = '\u2068';
 export const PDI = '\u2069';
 
+/** A noun whose first «ال» is its own and no article: «لالتزام واحد», not «للتزام». */
+const OWN_AL = /^ال(?:تزام|تماس|تقاء|تحاق|تفاف|تباس|تفات|ياس)/;
+
+/**
+ * «ب» or «ل» before what follows it. Before a figure, a quotation mark or a name in Latin letters it keeps its stroke,
+ * «بـ3 أيام»; an Arabic word takes it joined, «بيوم واحد», «لثلاثة منها», and «ل» takes the place of the article's «ا», «للوزارة».
+ */
+function joinTo(letter: string, value: string): string {
+  const inner = value.startsWith(FSI) && value.endsWith(PDI) && !STRONG_LTR.test(value) ? value.slice(1, -1) : value;
+  if (!/^[\u0621-\u064A]/.test(inner)) return `${letter}\u0640${value}`;
+  if (!letter.endsWith('ل') || !inner.startsWith('ال') || OWN_AL.test(inner)) return `${letter}${inner}`;
+  // «اللجنة» is «للجنة»: three of them are never written.
+  return `${letter}${inner.slice(inner.startsWith('الل') ? 2 : 1)}`;
+}
+
 /**
  * Fills a message's placeholders. A name quoted «…» in an Arabic sentence is also isolated, so an
  * English task name keeps its own direction and never pulls the sentence's punctuation to the wrong
- * end of the line (UX-49).
+ * end of the line (UX-49). «بـ{…}» and «لـ{…}» are joined to an Arabic word that comes in (`joinTo`).
  */
 export function interpolate(template: string, params: Record<string, string | number> = {}): string {
-  return template.replace(/(«)?\{(\w+)\}(»)?/g, (match, open: string | undefined, key: string, close: string | undefined) => {
+  return template.replace(/(^|[^\p{L}\p{M}])(و?[بل])\u0640\{(\w+)\}|(«)?\{(\w+)\}(»)?/gu, (match, before: string | undefined, letter: string | undefined, joined: string, open: string | undefined, key: string, close: string | undefined) => {
+    if (letter) return joined in params ? `${before}${joinTo(letter, String(params[joined]))}` : match;
     if (!(key in params)) return match;
     const value = String(params[key]);
     if (!(open && close)) return `${open ?? ''}${value}${close ?? ''}`;

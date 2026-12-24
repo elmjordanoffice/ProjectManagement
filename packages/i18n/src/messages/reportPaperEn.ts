@@ -4,7 +4,7 @@ const plural = (p: Plural): Plural => p;
 
 /** A report as a paper (`reportPaperWords`): what stands round its sheet. The words on the sheet are the report's own. */
 export const reportPaperEn = {
-  steps: { label: 'How far it has come', prepared: 'Prepared', approve: 'Approve', approved: 'Approved', give: { client: 'Give to the client', sponsor: 'Give to the sponsor', team: 'Give to the team' }, sent: 'Sent' },
+  steps: { label: 'How far it has come', prepared: 'Prepared', approve: 'Approve', approved: 'Approved', give: { client: 'Give to the client', sponsor: 'Give to the sponsor', team: 'Give to the team' }, given: 'Given' },
   /** On the sheet, in the report's own language. */
   sheet: {
     for: { party: 'For {name}', sponsor: 'For the sponsor', team: 'For the project team' },
@@ -75,6 +75,7 @@ export const reportPaperEn = {
     out: 'Leave it out',
     included: 'It goes with the report, as you said.',
     typed: 'You see {value} because {name} changed it. The records say {counted}.',
+    typedAlone: 'You see {value} because it was changed by hand. The records say {counted}.',
     share: 'Add one of them',
     left: 'Left out by {name}: {parts}.',
   },
@@ -85,6 +86,8 @@ export const reportPaperEn = {
     says: 'The report says',
     counted: 'The records say {value}.',
     by: 'Changed by hand by {name}.',
+    /** The organisation no longer knows who did. */
+    byHand: 'Changed by hand.',
     fixed: 'This one always follows the records.',
     source: 'Open where it comes from',
     other: 'Say something else',

@@ -3,30 +3,30 @@
  * it gives, the people, and what waits once the project is there. A page of its own with none of the bars, kept as it is
  * filled in until the app is closed.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { formatNumber, interpolate, newProjectPageWords, pluralise } from '@almodeer/i18n';
 import { Alone, AloneHead, Go, Loading, Nothing, NotLoaded, NotSaved, Tool, useInFrame, useLanding, useLook, usePage, Words } from '../kit';
 import { useWayBack } from '../kit/parts/wayBack';
 import { faultOf } from '../lib/readErrorText';
-import { errorCode } from '../lib/trpc';
-import { useSaving } from '../lib/useSaving';
 import { landingFor } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { useSpots } from '../task/spots';
 import { CaretLeftIcon, XIcon } from '../ui/icons';
 import { ContractClauses } from './clause';
 import { ContractStep } from './ContractStep';
-import { useNewProjectSetup, useStartProject, type NewProjectSetup } from './data';
+import { useNewProjectSetup, type NewProjectSetup } from './data';
 import { DetailsStep, detailsLack } from './DetailsStep';
-import { keepDraft } from './draft';
-import { createInput, peopleProblems } from './form';
+import { draftKey } from './draft';
+import { peopleProblems } from './form';
+import { keepGoing, type Started } from './going';
 import { PeopleStep, useManager } from './PeopleStep';
-import { Ready, type Started } from './Ready';
+import { Ready } from './Ready';
 import { SoFar, SoFarLine } from './SoFar';
-import { StartProvider, useOwnDraft, useStart } from './start';
+import { StartProvider, useStart } from './start';
 import { Steps, STEPS, useStepName } from './Steps';
+import { useBegin } from './useBegin';
 import { useDropped } from './useDropped';
 
 export function NewProjectPage() {
@@ -65,28 +65,36 @@ function Head({ title, close }: { title?: string; close: string }) {
 }
 
 function Offered({ setup }: { setup: NewProjectSetup }) {
-  const { locale } = useLook();
-  const { me } = useSession();
-  const w = newProjectPageWords(locale);
-  // A code of a project this person can't see is only known once the server refuses it.
-  const [taken, setTaken] = useState<readonly string[]>([]);
-  const codes = useMemo(() => new Set([...setup.codes, ...taken]), [setup.codes, taken]);
-  const [started, setStarted] = useState<Started | null>(null);
-  if (!started)
-    return (
-      <StartProvider setup={setup} codes={codes}>
-        <ContractClauses>
-          <Filling onTaken={(code) => setTaken((all) => [...all, code])} onStarted={setStarted} />
-        </ContractClauses>
-      </StartProvider>
-    );
+  return (
+    <StartProvider setup={setup}>
+      <ContractClauses>
+        <Stands />
+      </ContractClauses>
+    </StartProvider>
+  );
+}
+
+function Stands() {
+  const { going } = useStart();
+  return going?.state === 'started' ? <Begun started={going.started} /> : <Filling />;
+}
+
+/** It has started. Whoever left meanwhile and comes back finds here what didn't follow it. */
+function Begun({ started }: { started: Started }) {
+  const { w, setup } = useStart();
+  const { me, org, setProject } = useSession();
+  const { made } = started;
+  // This page and all it leads to are about the new one, so it is the project open from here on, and not before.
+  useEffect(() => {
+    if (made.joined) setProject(made.id, { stay: true });
+  }, [made.id]);
   const facts = { w, form: started.form, way: started.way, manager: started.manager, me: me.user.name };
   return (
     <Alone head={<Head close={w.shut} />} step="ready" beside={<SoFar {...facts} />}>
       <Narrow>
         <SoFarLine {...facts} />
       </Narrow>
-      <Ready w={w} today={setup.today} started={started} onChanged={(made) => setStarted({ ...started, made })} />
+      <Ready w={w} today={setup.today} started={started} onChanged={(now) => keepGoing(draftKey(org.id, me.user.id), { state: 'started', started: { ...started, made: now } })} />
     </Alone>
   );
 }
@@ -96,17 +104,15 @@ function Narrow({ children }: { children: ReactNode }) {
   return usePage().wide ? null : children;
 }
 
-function Filling({ onTaken, onStarted }: { onTaken: (code: string) => void; onStarted: (started: Started) => void }) {
+function Filling() {
   const { layout, locale } = useLook();
   const session = useSession();
   const start = useStart();
-  const { w, setup, draft, form, way, sprints, go, add } = start;
-  const { key } = useOwnDraft(setup);
+  const { w, draft, form, way, go, add } = start;
   const manager = useManager();
   const nameOf = useStepName();
   const { spot, goTo } = useSpots();
-  const { start: create } = useStartProject();
-  const { busy, error, save } = useSaving();
+  const { busy, refusal, error, begin } = useBegin(manager);
   const held = useDropped(draft.step === 'contract', add);
   const phone = layout === 'phone';
   const at = STEPS.indexOf(draft.step);
@@ -125,20 +131,6 @@ function Filling({ onTaken, onStarted }: { onTaken: (code: string) => void; onSt
 
   const lack = detailsLack(start, locale);
   const wrong = Object.keys(form.managerId === null ? peopleProblems(form, session.me.user) : {}).length;
-  const begin = () =>
-    save(async () => {
-      try {
-        const made = await create(createInput(form, setup.templates, locale), form.managerId === null ? form.files : []);
-        if (made.joined) session.setProject(made.id, { stay: true });
-        onStarted({ made, form, way, sprints, manager });
-        keepDraft(key, null);
-      } catch (refused) {
-        if (errorCode(refused) !== 'codeTaken') throw refused;
-        onTaken(form.code);
-        go('details');
-      }
-    });
-  const refusal = { notAllowed: w.refused.notAllowed, clientNeeded: w.refused.clientNeeded, duplicate: w.refused.duplicate }[errorCode(error) ?? ''];
 
   const foot = {
     contract: start.unread ? (
@@ -157,7 +149,7 @@ function Filling({ onTaken, onStarted }: { onTaken: (code: string) => void; onSt
     ),
     people: (
       <View style={{ gap: 10 }}>
-        {error ? <NotSaved error={refusal ? undefined : error} why={refusal} /> : null}
+        {error ? <NotSaved error={refusal ? undefined : error} why={refusal ?? undefined} /> : null}
         <Go wide={phone} waiting={busy} notYet={lack?.why ?? (wrong ? pluralise(locale, w.people.needs, wrong) : null)} missing={() => lack && go('details')} onPress={begin}>
           {w.people.next}
         </Go>

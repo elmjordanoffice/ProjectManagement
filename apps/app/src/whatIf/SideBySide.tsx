@@ -156,7 +156,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
           {lanes.map((of, i) => (
             <View key={of.option?.key ?? 'plan'} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair, paddingTop: i ? 14 : 0, paddingBottom: 6 }}>
               {of.option ? (
-                <Target to={{ href: page.hrefOf(of.option) as string, onPress: () => page.see(of.option!) }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                <Target to={{ href: page.hrefOf(of.option) as string, before: () => page.see(of.option!) }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
                   <View style={{ flex: 1 }}>
                     <Words weight="500" record="longer">
                       {of.name}
@@ -299,7 +299,7 @@ function Shown({ page }: { page: WhatIf }) {
   const ways = (of: readonly Option[]) =>
     of.map((option) => {
       const on = shown.some((o) => o.key === option.key);
-      return { words: option.name, on, off: on ? shown.length === 1 : shown.length >= WHAT_IF_LIMITS.compared, onPress: toggle(option) };
+      return { words: option.name, record: true, on, off: on ? shown.length === 1 : shown.length >= WHAT_IF_LIMITS.compared, onPress: toggle(option) };
     });
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, marginTop: 8 }}>

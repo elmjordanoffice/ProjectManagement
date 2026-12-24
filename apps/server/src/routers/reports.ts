@@ -39,7 +39,7 @@ import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
-import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
+import { draftFailed, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { draftNotes } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
 import { deputyLines, layoutReport, outsideCopy, withoutLeftOut, type LaidReport } from '../reports/layout';
@@ -484,6 +484,8 @@ export const reportsRouter = router({
         notes,
         words: wordsView(c, laid, linesKeys),
         drafting,
+        // Deputy's last try at its words failed, so they are as they were.
+        draftFailed: draft && (await draftFailed(tx, report.id)),
         deputy: ctx.ai().available,
         flagged: { blocks: flagged.blocks, entries: flagged.entries, reason: flagOf(c.audience) },
         includedOnPurpose: c.includedOnPurpose,

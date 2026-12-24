@@ -6,7 +6,7 @@ import { mentionRuns, type Confidence } from '@almodeer/domain';
 import { interpolate, isolate, personName } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Filter, Go, Menu, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Filter, Go, Lands, Loading, Menu, NotLoaded, NotSaved, useRest, useTell } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
@@ -49,11 +49,15 @@ export function Voices({ first = false }: { first?: boolean }) {
   );
 }
 
+/** A change has no key of its own: its day and its place among those shown. */
+const voiceKey = (item: ActivityItem, i: number) => (item.kind === 'change' ? `${item.on}${i}` : item.id);
+
 function List({ items }: { items: readonly ActivityItem[] }) {
   const { w, activity } = useTaskPage();
   const [kind, setKind] = useState<Kind>('all');
   const [all, setAll] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
+  const rest = useRest();
   if (activity.error) return <NotLoaded error={activity.error} onRetry={activity.retry} />;
   if (!activity.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
   if (!items.length)
@@ -80,7 +84,7 @@ function List({ items }: { items: readonly ActivityItem[] }) {
       {why ? <NotSaved why={why} /> : null}
       {shown.length < found.length ? (
         <Acts>
-          <Act small onPress={() => setAll(true)}>
+          <Act small onPress={() => rest(voiceKey(found[0]!, 0), () => setAll(true))}>
             {w.count(w.said.earlier, found.length - shown.length)}
           </Act>
         </Acts>
@@ -88,9 +92,9 @@ function List({ items }: { items: readonly ActivityItem[] }) {
       {shown.length ? (
         <View role="list" aria-label={w.said.title} style={{ gap: 18, marginTop: 10 }}>
           {shown.map((item, i) => (
-            <View key={item.kind === 'change' ? `${item.on}${i}` : item.id} role="listitem">
+            <Lands key={voiceKey(item, i)} at={voiceKey(item, i)} role="listitem">
               {item.kind === 'comment' ? <Comment item={item} onFail={setWhy} /> : item.kind === 'checkin' ? <Answer item={item} /> : <Change item={item} />}
-            </View>
+            </Lands>
           ))}
         </View>
       ) : (
@@ -109,6 +113,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
   const client = useTRPCClient();
   const qc = useQueryClient();
   const side = useSide();
+  const tell = useTell();
   const [words, setWords] = useState<string | null>(null);
   const refetch = () => qc.invalidateQueries(trpc.tasks.activity.pathFilter());
   const edit = useMutation({
@@ -117,6 +122,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
     onSuccess: async () => {
       await refetch();
       setWords(null);
+      tell(w.said.kept);
     },
   });
   const remove = useMutation({

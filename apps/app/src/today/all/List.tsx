@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { Matter, OpenQuestion, ProjectRole } from '@almodeer/domain';
 import { interpolate, mineDayWords, slipLateness } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, Words, type LeadLineProps, type Press, type SecondProps } from '../../kit';
+import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, useRest, Words, type LeadLineProps, type Press, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
@@ -136,6 +136,7 @@ const SHOWN = 3;
 /** Everything else that needs the reader, in one list by day, whichever project it stands on. What was dealt with keeps its place. */
 export function OthersTile({ of, size, whole, onWhole }: { of: readonly MatterOf[]; size: TileSize; whole: boolean; onWhole: () => void }) {
   const [first] = of;
+  const rest = useRest();
   if (!first) return null;
   const { all, say } = first.at;
   // The way to one more would take as much room as the one does.
@@ -149,7 +150,7 @@ export function OthersTile({ of, size, whole, onWhole }: { of: readonly MatterOf
       </Rows>
       {left > 0 ? (
         <Acts>
-          <Act small onPress={onWhole}>
+          <Act small onPress={() => rest(rowKey(of[shown.length]!), onWhole)}>
             {all.moreThings(left)}
           </Act>
         </Acts>
@@ -160,6 +161,8 @@ export function OthersTile({ of, size, whole, onWhole }: { of: readonly MatterOf
 
 /** From this width a row has what can be done at its end; in a narrower tile it stands under it. */
 const ROOMY = 720;
+
+const rowKey = ({ matter, project }: Pick<MatterOf, 'matter' | 'project'>) => `matter:${project.id}/${matter.key}`;
 
 /** The thing, why, whose project it is on and its day; then what to do about it. */
 function Laid({ of: { matter, project, at }, name, notes, acts, under }: { of: MatterOf; name: ReactNode; /** Its facts, or a line of its own. */ notes: readonly RowNote[] | ReactElement; acts: ReactNode; /** What a press failed with. */ under?: ReactNode }) {
@@ -175,6 +178,7 @@ function Laid({ of: { matter, project, at }, name, notes, acts, under }: { of: M
   return (
     <View style={{ paddingBottom: roomy ? 0 : 6 }}>
       <Row
+        landing={rowKey({ matter, project })}
         name={name}
         note={isValidElement(notes) ? <Lines of={[notes, notesOf([whose], rtl)]} /> : notesOf([...(notes as readonly RowNote[]), whose], rtl)}
         end={

@@ -58,9 +58,3 @@ export function LabelledText({ label, text, tone = 'muted' }: { label: string; t
     </Text>
   );
 }
-
-/** Says the Deputy text on a screen is hand-written test text, never Deputy's work. */
-export function HandWrittenNote() {
-  const t = useTheme();
-  return <Notice tone="warning">{t.m.plans.handWritten}</Notice>;
-}

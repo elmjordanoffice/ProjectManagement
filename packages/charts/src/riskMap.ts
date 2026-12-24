@@ -77,19 +77,6 @@ export function spreadMarkers(n: number, cell: number, marker: number, gap = 4):
   return out;
 }
 
-/** The narrowest a risk's name can be read in beside the map: a few words a line. */
-const LIST_LEAST = 160;
-
-/** 5 by 5 while each cell keeps the least size a person can press, in the width the map is drawn in; 3 by 3 in less. */
-export function riskGridFor(width: number, axis: number, gap = MARK.gap): RiskScale {
-  return width - axis - 4 * gap >= 5 * MARK.minTarget ? 5 : 3;
-}
-
-/** Whether the numbered risks are named beside the map, or under it when too little would be left for their names. */
-export function listBeside(width: number, mapWidth: number, gap: number): boolean {
-  return width - mapWidth - gap >= LIST_LEAST;
-}
-
 export function layoutRiskMap({
   risks,
   scale,

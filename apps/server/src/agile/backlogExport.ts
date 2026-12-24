@@ -122,7 +122,7 @@ export function backlogXlsx(items: readonly ExportItem[], reach: ExportReach, pr
     named(m.agile.sprint.name, i.sprint),
     named(m.agile.release.name, i.release),
     ...(ours ? [i.column ? (i.column.name ?? (i.column.preset ? m.agile.board.columns[i.column.preset] : '')) : ''] : []),
-    i.owners.join(', '),
+    i.owners.join(language === 'ar' ? '، ' : ', '),
     i.criteria.join('\n'),
     [w.states[i.category], i.answer === 'accepted' ? w.accepted : i.answer === 'returned' ? w.returned : null].filter(Boolean).join(' · '),
   ]);

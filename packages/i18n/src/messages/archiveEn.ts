@@ -116,33 +116,11 @@ export const archiveEn = {
   },
 
   add: {
-    action: 'Add a file',
-    title: 'Add a file to the archive',
-    versionTitle: 'Add a version',
-    signedTitle: 'Attach the signed copy',
-    file: 'The file',
-    fileHint: 'PDF, Word, Excel, PowerPoint, PNG, JPEG or HEIC, up to 50 MB.',
-    choose: 'Choose a file',
     kind: 'What it is',
-    titleField: 'Title',
     date: 'Its date, if it carries one',
-    lifecycle: 'Its lifecycle',
     description: 'Description',
     descriptionHint: 'A few words saying what it is. Needed for a scan or a picture, which are found by it.',
-    tags: 'Tags',
-    tagsHint: 'Up to 10, each up to 40 characters.',
-    addTag: 'Add a tag',
-    removeTag: 'Remove the tag {tag}',
-    suggested: 'Suggested',
-    sharing: 'Who reads it',
-    sharingHint: 'The managers read every file. Nobody else does until you share it.',
     roles: { team: 'Team members', sponsor: 'The sponsor', observer: 'Observers' },
-    save: 'Add it',
-    saveVersion: 'Add the version',
-    saveSigned: 'Attach it',
-    versionNote: 'The new version keeps the kind, title, tags and sharing of {title}, which becomes Replaced.',
-    signedNote: 'The signed copy sits beside the document’s frozen copy. The approved document does not change.',
-    added: 'Added to the archive.',
     errors: {
       description_needed: 'This is a scan or a picture, so it is found by its description alone. Add a description.',
       duplicate: 'This file is already in the project.',
@@ -174,7 +152,7 @@ export const archiveEn = {
   },
 
   signedCopy: {
-    action: 'Attach the signed copy',
+    action: 'Add the signed copy',
     open: 'Open the signed copy',
   },
 
@@ -337,6 +315,8 @@ export const archiveEn = {
     keptUntilDeleted: 'Kept until deleted',
     past: 'Past the keeping period',
     archivedOn: 'Archived on {date} by {name}',
+    /** Whoever did it isn't known any more. */
+    archivedAlone: 'Archived on {date}',
     today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',
@@ -352,6 +332,8 @@ export const archiveEn = {
     restore: 'Restore',
     tombstones: 'Deleted projects',
     tombstone: '{name} ({code}): deleted on {date}, asked for by {by}; {files} and {records} went.',
+    /** Whoever asked has left the organisation, so it no longer knows them. */
+    tombstoneAlone: '{name} ({code}): deleted on {date}; {files} and {records} went.',
     recordsCount: plural({ one: '1 record', other: '{count} records' }),
   },
 

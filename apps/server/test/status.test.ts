@@ -146,8 +146,14 @@ describe('the seeded first snapshot and the evidence', () => {
       (await owner.query('select id, actual_finish_on::text as on from plan_task where project_id = $1 and status = $2', [P, 'done'])).rows.map((r) => [r.id as string, r.on as string]),
     );
     expect(finished.size).toBeGreaterThan(0);
+    // And the day its work began, from its actual start, which says for how long it has been under way (E180).
+    const begun = new Map(
+      (await owner.query('select id, actual_start_on::text as on from plan_task where project_id = $1 and actual_start_on is not null', [P])).rows.map((r) => [r.id as string, r.on as string]),
+    );
+    expect(begun.size).toBeGreaterThan(finished.size);
     for (const t of e.schedule.tasks) {
-      const { finishedOn, ...rest } = t;
+      const { finishedOn, startedOn, ...rest } = t;
+      expect([t.name, startedOn]).toEqual([t.name, begun.get(t.id)]);
       expect('acceptedOn' in t, t.name).toBe(false);
       expect([t.name, finishedOn]).toEqual([t.name, finished.has(t.id) ? finished.get(t.id) : undefined]);
       expect(rest, t.name).toEqual(theirs.get(t.id));

@@ -144,7 +144,7 @@ function WithWhom({ call }: { call: Call }) {
       {rtl || layout === 'phone' ? (
         <>
           <Words weight={rtl ? '500' : undefined} tone="mute" record="longer">
-            {rtl ? names.join(', ') : `${names.join(', ')}.`}
+            {rtl ? names.join('، ') : `${names.join(', ')}.`}
           </Words>
           <Words tone="mute">{heard}</Words>
         </>
@@ -279,7 +279,7 @@ function usePaper(call: Call, owed: ReturnType<typeof useOwed>, before: readonly
   return {
     title: say.questions.call,
     day: say.day(today),
-    who: [call.for?.person?.name, call.for?.partyName].filter(Boolean).join(', '),
+    who: [call.for?.person?.name, call.for?.partyName].filter(Boolean).join(locale === 'ar' ? '، ' : ', '),
     questions: [
       ...visit.questions.map((q) => ({ title: questionTitle(locale, say, q), from: sourcesOf(locale, q).map((s) => s.label), answer: visit.settled(q.key) ? visit.of(q.key).kept : null })),
       ...before.map((a) => ({ title: isolate(a.text), from: clausesOf(locale, a.clauses), answer: a.answer })),

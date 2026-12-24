@@ -3,12 +3,12 @@
  * clause a press away. Where there is no Deputy to read it, a person goes through them one by one and keeps those that
  * matter, and each is then a fact that they have checked.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Side } from '@almodeer/domain';
 import { contractPageWords, formatNumber, interpolate, joinList, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Choices, Field, Go, Heading, NotSaved, Panel, Quote, useGrows, useLook, usePage, useTell, Words, type Source } from '../kit';
+import { Act, Acts, Choices, Field, Go, Heading, Lands, NotSaved, Panel, Quote, SourceLink, useLook, usePage, useRest, useTell, Words, type Source } from '../kit';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { clauseSource } from './clauses';
@@ -30,6 +30,17 @@ function InItsWords({ place }: { place: WrittenPlace }) {
   const source = sourceOf(locale, place);
   const { sentence, day, language, cut } = place;
   return <Quote of={{ before: `${cut[0] ? '…\u00a0' : ''}${sentence.slice(0, day[0])}`, key: sentence.slice(...day).replace(/\s/g, '\u00a0'), after: `${sentence.slice(day[1])}${cut[1] ? '\u00a0…' : ''}`, language }} {...(source ? { source } : {})} />;
+}
+
+/** A line with each of its sources pressed where it is named. */
+function pressed(line: string, sources: readonly Source[]): ReactNode[] {
+  let rest = line;
+  const parts = sources.flatMap((source) => {
+    const [before = '', ...after] = rest.split(source.label);
+    rest = after.join(source.label);
+    return [before, <SourceLink key={source.id} source={source} />];
+  });
+  return [...parts, rest];
 }
 
 /** Under "The contract names 10 dates": which of them is next, and that nobody has added a word. */
@@ -60,7 +71,7 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
   const { locale, layout } = useLook();
   const w = contractPageWords(locale).written;
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const { coming, passed } = byDay(written.days, today);
   const most = layout === 'phone' ? 4 : 8;
   const first = all ? coming : coming.slice(0, most);
@@ -77,7 +88,7 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
       ) : null}
       {first.length + last.length < written.days.length ? (
         <View style={{ marginTop: 14 }}>
-          <Act small onPress={() => grows(() => setAll(true))}>
+          <Act small onPress={() => rest(`written:${(coming[first.length] ?? passed[last.length])!.on}`, () => setAll(true))}>
             {interpolate(w.showAll, { count: formatNumber(locale, written.days.length) })}
           </Act>
         </View>
@@ -96,9 +107,10 @@ function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
     <View role="list" style={{ marginTop: 6 }}>
       {days.map((d, i) => {
         const [place, ...others] = d.places;
-        const also = [...new Set(others.flatMap((p) => sourceOf(locale, p)?.label ?? []))];
+        // Each clause once: the same day may stand in it twice.
+        const also = [...new Map(others.flatMap((p) => sourceOf(locale, p) ?? []).map((s) => [s.label, s])).values()];
         return (
-          <View key={d.on} role="listitem" style={[{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: c.hair }, beside ? { flexDirection: 'row', columnGap: 28 } : { gap: 4 }]}>
+          <Lands key={d.on} at={`written:${d.on}`} role="listitem" style={[{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: c.hair }, beside ? { flexDirection: 'row', columnGap: 28 } : { gap: 4 }]}>
             <Words weight="600" figures piece style={beside ? { width: 150 } : null}>
               {slipDay({ locale, today }, d.on)}
             </Words>
@@ -106,11 +118,11 @@ function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
               <InItsWords place={place!} />
               {also.length ? (
                 <Words as="note" tone="mute">
-                  {interpolate(w.also, { clause: joinList(locale, also) })}
+                  {pressed(interpolate(w.also, { clause: joinList(locale, also.map((s) => s.label)) }), also)}
                 </Words>
               ) : null}
             </View>
-          </View>
+          </Lands>
         );
       })}
     </View>

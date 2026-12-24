@@ -97,7 +97,7 @@ const TALLEST = 760;
 
 export function HoldBox({ tablet, onOut, ...box }: BoxProps & { tablet: boolean; onOut?: ((item: BacklogItem) => void) | undefined }) {
   const { held, w } = box;
-  const { scale, letters, c } = useLook();
+  const { scale, letters, c, locale } = useLook();
   const roomOf = useWorkRoom();
   const data = useMemo(() => dataOf(box), [box]);
   const words = useMarks(box, held);
@@ -122,7 +122,7 @@ export function HoldBox({ tablet, onOut, ...box }: BoxProps & { tablet: boolean;
                 const out = !dashed && onOut;
                 return (
                   <View key={key} role="listitem" {...mark(out ? { card: key, flat: '' } : {})} style={{ position: 'absolute', start: x, top: y, width: wide, height: h, paddingStart: 11, paddingEnd: out ? 4 : 11, flexDirection: 'row', alignItems: 'center', gap: 10, overflow: 'hidden' }}>
-                    <Heard>{`${item.name}, ${item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}`}</Heard>
+                    <Heard>{`${item.name}${locale === 'ar' ? '، ' : ', '}${item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}`}</Heard>
                     {lines > 0 ? (
                       <View aria-hidden style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                         <Words as={line === note ? 'note' : 'small'} weight="600" figures>

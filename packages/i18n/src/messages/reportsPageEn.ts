@@ -97,8 +97,8 @@ export const reportsPageEn = {
     byLink: 'Opened by its link, not marked as sent',
   },
   others: {
-    name: 'Other papers given',
-    count: plural({ one: 'other paper given', other: 'other papers given' }),
+    name: 'Other papers sent',
+    count: plural({ one: 'other paper sent', other: 'other papers sent' }),
     none: 'No other paper has gone out yet.',
     all: 'See all of them',
   },

@@ -115,7 +115,13 @@ export function Given(props: GivenProps) {
         ) : null}
       </Block>
     );
-  return page.status === 'approved' ? <ToGive {...props} manager={manager} /> : <Has {...props} />;
+  return (
+    <>
+      {/* "Reopen" is in the page's menu. */}
+      {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={steps.why(steps.reopen.error)} /> : null}
+      {page.status === 'approved' ? <ToGive {...props} manager={manager} /> : <Has {...props} />}
+    </>
+  );
 }
 
 function ToGive({ page, steps, manager, readOnly, taken, ...take }: GivenProps) {

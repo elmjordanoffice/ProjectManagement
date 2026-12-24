@@ -175,7 +175,7 @@ describe('what a release and the next sprint are still waiting for', () => {
     expect(releaseLeftText('en', { notDone: 2, waiting: 0 })).toBe('2 items are not finished.');
     expect(releaseLeftText('en', { notDone: 0, waiting: 1 })).toBe('1 item waits for the product owner.');
     expect(releaseLeftText('en', { notDone: 0, waiting: 0 })).toBeNull();
-    expect(releaseLeftText('ar', { notDone: 9, waiting: 4 })).toBe('9 بنود لم تكتمل، و 4 بنود تنتظر مالك المنتج.');
+    expect(releaseLeftText('ar', { notDone: 9, waiting: 4 })).toBe('9 بنود لم تكتمل، و4 بنود تنتظر مالك المنتج.');
     expect(releaseLeftText('ar', { notDone: 2, waiting: 1 })).toBe('بندان لم يكتملا، وبند واحد ينتظر مالك المنتج.');
     expect(releaseLeftText('ar', { notDone: 0, waiting: 2 })).toBe('بندان ينتظران مالك المنتج.');
   });

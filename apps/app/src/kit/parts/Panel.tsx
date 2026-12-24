@@ -20,11 +20,11 @@ import { Round } from './Choosing';
 import type { ListPanelProps, PanelProps } from './contract';
 import { Field } from './Fields';
 import { useFold } from './Fold';
+import { useFound } from './found';
 import { putOn } from './landing';
 import { Layer } from './Layer';
 import { Menu } from './Menu';
 import { Row, Rows } from './Rows';
-import { useTell } from './tell';
 import { usePull, type Pull } from './usePull';
 import { useWayBack } from './wayBack';
 
@@ -261,17 +261,11 @@ const plain = (words: string) => words.toLocaleLowerCase().normalize('NFKD').rep
 export function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>) {
   const { locale } = useLook();
   const w = partsWords(locale);
-  const tell = useTell();
   const [query, setQuery] = useState('');
   const asked = plain(query.trim());
   const found = groups.map((group) => ({ ...group, items: asked ? group.items.filter((item) => plain(item.name).includes(asked)) : group.items })).filter((group) => group.items.length);
   const count = found.reduce((sum, group) => sum + group.items.length, 0);
-  // How many are left is seen under the field; someone who can't see it hears it once they stop typing.
-  useEffect(() => {
-    if (!asked) return;
-    const settled = setTimeout(() => tell(w.found(count)), 500);
-    return () => clearTimeout(settled);
-  }, [asked, count, tell, w]);
+  useFound(asked, w.found(count));
   return (
     <>
       {note ? (

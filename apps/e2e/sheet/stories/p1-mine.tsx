@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import type { Matter } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { queryClient } from '@/lib/query';
 import Today from '../../../app/app/(app)/today/index';
 import conversation from '../answers/p1-conversation.json';
 import captured from '../answers/p1-mine.json';
@@ -81,6 +83,25 @@ const talk: Answers = (() => {
   };
 })();
 
+/** Two pieces of theirs are late. When there is news (`news` on the window), more has come to wait for the second, and it goes first. */
+function turning() {
+  const list = as(lateToo(HANDBOOK, '2027-03-05', 30));
+  const { taskId } = named(HANDBOOK);
+  let waiting = 0;
+  const answers = { ...said, 'matters.list': listed([own, ownOf(HANDBOOK, '2027-03-05')]), 'commitments.list': () => ({ ...list, commitments: list.commitments.map((c) => (c.taskId === taskId ? { ...c, downstream: waiting } : c)) }) };
+  return served({ at: '/today', answers }, () => {
+    useEffect(() => {
+      const turn = () => {
+        waiting = 99;
+        void queryClient.invalidateQueries();
+      };
+      window.addEventListener('news', turn);
+      return () => window.removeEventListener('news', turn);
+    }, []);
+    return <Today />;
+  });
+}
+
 export default {
   late: page(living()),
   /** Something was announced to the team, a message names them, and one of their own may be a commitment. */
@@ -90,6 +111,7 @@ export default {
   asked: page(living({ ...matters, matters: [{ ...own, askedBy: 'Layla Haddad', askedOn: matters.today }] })),
   /** Late, and asked about something else that isn't. */
   two: day([own, ownOf(HANDBOOK, '2027-03-05'), asked('Integration complete', '2027-03-08')], as(lateToo(HANDBOOK, '2027-03-05', 30))),
+  turning: turning(),
   /** Nothing late, and asked about a piece whose day is near. */
   word: day([asked(HANDBOOK)], as((c) => (c.name === HANDBOOK ? { due: '2027-03-18', percentComplete: 40, start: '2027-03-01' } : c.name === DOC ? { kept: true, overdue: false, doneOn: '2027-02-14' } : {}))),
   standup: day([{ kind: 'sprint', key: 'standup', state: 'open', on: '2027-04-01', parts: ['standup'], card: { kind: 'standup' }, sprint: 3 } as Matter], cleared),

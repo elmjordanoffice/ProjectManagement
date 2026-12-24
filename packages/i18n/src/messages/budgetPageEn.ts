@@ -42,6 +42,7 @@ export const budgetPageEn = {
     costsAll: 'Every cost, month by month',
     soFar: 'spent so far',
     costsEach: 'Every cost',
+    costsByLine: 'Spent on each line',
     final: 'Final cost',
     ifSo: 'If costs carry on as they have so far',
     openForecast: 'Open the forecast',
