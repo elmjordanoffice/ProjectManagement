@@ -174,9 +174,13 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     const mine = (await api('layla').standup.mine.query({ projectId: J }))!;
     expect(mine.sprint).toBeNull();
     expect(mine.items.map((i) => i.name)).toEqual(['Load the clinic list']);
-    await api('layla').standup.answer.mutate({ projectId: J, sprintId: null, personId: null, todayLine: 'Loading the last clinics.', stuck: [] });
+    await api('layla').standup.answer.mutate({ projectId: J, sprintId: null, personId: null, todayLine: 'Loading the last clinics.', stuck: [], version: mine.answer?.version ?? null });
     const summary = await api('layla').standup.summary.query({ projectId: J });
     expect([summary.flow, summary.summary]).toEqual([true, { case: 'all_in', asked: 1, answered: 1, toCome: 0, stuck: 0 }]);
+    // Saved over the answer that was read, as in a sprint: from a page that still shows none, it is refused.
+    const again = (version: number | null) => api('layla').standup.answer.mutate({ projectId: J, sprintId: null, personId: null, todayLine: 'Checking the last clinics.', stuck: [], version });
+    await expect(again(null)).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    expect((await again(summary.answers[0]!.version)).version).toBe(summary.answers[0]!.version + 1);
     await expect(api('omar').standup.summary.query({ projectId: J })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
 

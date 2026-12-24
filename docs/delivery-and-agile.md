@@ -568,6 +568,8 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 
 **Recorded for someone else.** The team lead and the managers can record an answer for a person without an account, or as said in a stand-up held in the room: "Record an answer for {name}" «تسجيل إجابة {name}». It reads "as told to {lead}" «كما نُقل إلى {lead}», as a check-in recorded for someone does (`docs/commitments.md` section 2).
 
+**Two people who write one answer.** An answer is saved whole, so it is saved over the one it was written from. When somebody changed that one meanwhile, the second person is told so in the usual words ("Someone changed this meanwhile. It now shows as it is." «غيّر أحدٌ هذا في الأثناء، وهو يظهر الآن كما صار.»), nothing of the first is lost, and what the second typed stays in its field, with the newer words beside it, to be saved over them or left. A field they didn't type in shows the newer answer.
+
 **The summary,** Run → Sprint → Stand-up, for the team lead, the managers and the team members:
 
 | Case | English | Arabic |

@@ -1091,8 +1091,8 @@ describe('the client in agile work (section 13, decision D11)', () => {
 });
 
 describe('the stand-up (section 10.1, decision D6)', () => {
-  const answer = (q: Query, person: string, line: string | null, stuck: unknown[] = [], on = TODAY) =>
-    q('select answer_id, version from app.answer_standup($1, $2, $3, $4, $5)', [S.s4, person, line, JSON.stringify(stuck), on]);
+  const answer = (q: Query, person: string, line: string | null, stuck: unknown[] = [], on = TODAY, over: number | null = null) =>
+    q('select answer_id, version from app.answer_standup($1, $2, $3, $4, $5, $6)', [S.s4, person, line, JSON.stringify(stuck), on, over]);
 
   it('the summary counts the answers still to come and never names who has not answered, for anyone who reads it', async () => {
     const summary = await app.as(U.yousef.id, DEMO.org, async (q) => (await q('select * from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]!);
@@ -1111,13 +1111,16 @@ describe('the stand-up (section 10.1, decision D6)', () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       await answer(q, P.dana, null);
       expect((await q('select answered, expected, still_to_come from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
+      expect(((await q('select answers from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]!.answers as { version: number }[]).map((a) => a.version)).toEqual([1, 1, 1, 1]);
     });
   });
 
   it('a person answers their own, until the day ends; the team lead records one "as told" for someone, never over their own', async () => {
     await app.as(U.lina.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      expect((await answer(q, P.lina, 'The fix is on the old phones too.'))[0]).toEqual({ answer_id: WG.answers.lina, version: 2 });
+      expect((await answer(q, P.lina, 'The fix is on the old phones too.', [], TODAY, 1))[0]).toEqual({ answer_id: WG.answers.lina, version: 2 });
+      // Over the answer as it was before, or as though there were none: somebody else's change would be lost unseen.
+      for (const over of [1, null]) await expect(answer(q, P.lina, 'Old words.', [], TODAY, over)).rejects.toThrow(/version_conflict/);
       await expect(answer(q, P.dana, 'Dana’s day.')).rejects.toThrow(/answers their own stand-up/);
       await expect(answer(q, P.lina, null, [{ taskId: I.hours, line: 'Not mine.' }])).rejects.toThrow(/stuckNotTheirs/);
       await expect(answer(q, P.lina, null, [], '2027-03-12')).rejects.toThrow(/notASprintDay/);

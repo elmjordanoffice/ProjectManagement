@@ -42,7 +42,7 @@ async function scopeOf(tx: Tx, projectId: string, today: string, calendar: Calen
 const asked = (scope: Scope) => (scope.kind === 'sprint' ? sql`t.sprint_id = ${scope.sprint.id}` : sql`t.project_id = ${scope.projectId} and t.status = 'in_progress'`);
 
 /** An answer as `app.standup_summary` returns it: the names of those who answered, never of those who did not. */
-type SummaryAnswer = { id: string; personId: string; name: string; at: string; todayLine: string | null; stuck: { taskId: string; line: string }[]; asTold: boolean; recordedBy: string };
+type SummaryAnswer = { id: string; version: number; personId: string; name: string; at: string; todayLine: string | null; stuck: { taskId: string; line: string }[]; asTold: boolean; recordedBy: string };
 
 export const standupRouter = router({
   /**
@@ -89,7 +89,8 @@ export const standupRouter = router({
    * Saves a stand-up answer for today: the line for the day and the items said to be stuck, each with
    * what holds it up. The caller's own, or, from the managers and the team lead, one recorded for a
    * person "as told", which never replaces the person's own answer (`answeredByThem`). It changes
-   * until the day ends.
+   * until the day ends. It is saved whole, so over the answer it was written from: when somebody
+   * changed that one meanwhile it is refused as changed elsewhere, and nobody's words are lost unseen.
    */
   answer: orgProcedure
     .input(
@@ -99,6 +100,8 @@ export const standupRouter = router({
         personId: z.uuid().nullable(),
         todayLine: z.string().trim().max(STANDUP_LIMITS.today).nullable(),
         stuck: z.array(z.object({ taskId: z.uuid(), line: z.string().trim().min(1).max(STANDUP_LIMITS.stuck) })).max(50),
+        /** The version of the answer this was written over, as `mine` and `summary` give it; null when there was none yet. */
+        version: z.number().int().positive().nullable(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -110,8 +113,8 @@ export const standupRouter = router({
         const row = (
           await tx.execute<{ answer_id: string; version: number }>(
             input.sprintId
-              ? sql`select answer_id, version from app.answer_standup(${input.sprintId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date)`
-              : sql`select answer_id, version from app.answer_flow_standup(${input.projectId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date)`,
+              ? sql`select answer_id, version from app.answer_standup(${input.sprintId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date, ${input.version})`
+              : sql`select answer_id, version from app.answer_flow_standup(${input.projectId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date, ${input.version})`,
           )
         ).rows[0]!;
         return { answerId: row.answer_id, version: row.version, stuck: input.stuck.length, teamLead: await teamLeadName(tx, input.projectId) };
@@ -162,6 +165,8 @@ export const standupRouter = router({
         summary: standupFromCounts({ asked: row.expected, answered: row.answered, stuck: row.stuck_items }, true),
         answers: answers.map((a) => ({
           id: a.id,
+          /** To save a changed answer over, so that it replaces only what was read. */
+          version: given.get(a.id)!.version,
           personId: a.personId,
           name: given.get(a.id)!.name,
           at: a.at,

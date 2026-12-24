@@ -44,15 +44,15 @@ describe('the stand-up of 10 March 2027', () => {
 
   it('reads 3 of 4 once Lina answers and Yousef records Tariq’s and Sami’s, Sami’s stuck, naming nobody who has not answered', async () => {
     const mine = (await api('lina').standup.mine.query(P()))!;
-    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint!.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [] });
+    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint!.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [], version: null });
     const team = await api('yousef').standup.team.query(P());
     const person = (name: string) => team.people.find((p) => p.name === name)!;
     const tariq = person('Tariq Habib');
     const sami = person('Sami Odeh');
     const hours = sami.items.find((i) => i.name === 'Show each branch’s opening hours')!;
     await api('yousef').commitments.checkIn.mutate({ ...P(), taskId: hours.id, personId: sami.id, confidence: 'at_risk' });
-    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: tariq.id, todayLine: 'Finishing the branch choice on the map.', stuck: [] });
-    const told = await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }] });
+    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: tariq.id, todayLine: 'Finishing the branch choice on the map.', stuck: [], version: null });
+    const told = await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }], version: null });
     expect(told).toMatchObject({ stuck: 1, teamLead: 'Yousef Karim' });
     for (const who of ['yousef', 'layla', 'hana', 'lina'] as const) {
       const summary = await api(who).standup.summary.query(P());
@@ -88,13 +88,39 @@ describe('the stand-up of 10 March 2027', () => {
   it('never replaces a person’s own answer with one recorded for them', async () => {
     const team = await api('yousef').standup.team.query(P());
     const lina = team.people.find((p) => p.name === 'Lina Farouk')!;
-    await expect(api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: lina.id, todayLine: 'Other words', stuck: [] })).rejects.toSatisfy((e) => message(e) === 'answeredByThem');
+    await expect(api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: lina.id, todayLine: 'Other words', stuck: [], version: null })).rejects.toSatisfy((e) => message(e) === 'answeredByThem');
+  });
+
+  it('keeps what Layla recorded for Sami when Yousef, who had read the answer before it, records one too: he is told, and saves over what it says now', async () => {
+    const told = async (who: 'yousef' | 'layla') => (await api(who).standup.summary.query(P())).answers.find((a) => a.name === 'Sami Odeh')!;
+    const read = await told('yousef');
+    const sprintId = (await api('yousef').standup.team.query(P())).sprint!.id;
+    const record = (who: 'yousef' | 'layla', over: { version: number | null }, stuck: { taskId: string; line: string }[], todayLine: string | null) =>
+      api(who).standup.answer.mutate({ ...P(), sprintId, personId: read.personId, todayLine, stuck, version: over.version });
+    const waiting = { taskId: read.stuck[0]!.taskId, line: 'Wadi Ghaim sends the hours on Thursday.' };
+
+    const kept = await record('layla', read, [waiting], null);
+    // His page still held the answer he had read, or none at all.
+    for (const over of [read, { version: null }]) await expect(record('yousef', over, [], 'Drawing the opening hours.')).rejects.toSatisfy((e) => code(e) === 'CONFLICT' && message(e) === 'changedElsewhere');
+    expect(await told('yousef')).toMatchObject({ version: kept.version, asTold: 'Layla Haddad', todayLine: null, stuck: [{ line: waiting.line }] });
+    expect(kept.version).toBe(read.version + 1);
+
+    // Once he has read it, what he saves goes over it.
+    await record('yousef', await told('yousef'), [{ taskId: waiting.taskId, line: 'Waiting for the branch hours from Wadi Ghaim.' }], null);
+    expect(await told('layla')).toMatchObject({ version: kept.version + 1, asTold: 'Yousef Karim', stuck: [{ line: 'Waiting for the branch hours from Wadi Ghaim.' }] });
+
+    // Two who save over the same answer at the same moment: one is kept, and the other is told.
+    const same = await told('yousef');
+    const both = await Promise.allSettled([record('yousef', same, [waiting], null), record('layla', same, [], 'Drawing the opening hours.')]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(both.flatMap((r) => (r.status === 'rejected' ? [message(r.reason)] : []))).toEqual(['changedElsewhere']);
+    await record('yousef', await told('yousef'), [{ taskId: waiting.taskId, line: 'Waiting for the branch hours from Wadi Ghaim.' }], null);
   });
 
   it('reads All 4 answers once Dana’s is recorded', async () => {
     const team = await api('yousef').standup.team.query(P());
     const dana = team.people.find((p) => p.name === 'Dana Yassin')!;
-    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: dana.id, todayLine: null, stuck: [] });
+    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: dana.id, todayLine: null, stuck: [], version: null });
     expect(standupSummaryText('en', (await api('yousef').standup.summary.query(P())).summary)).toBe('All 4 answers are in. 1 item is stuck.');
   });
 
