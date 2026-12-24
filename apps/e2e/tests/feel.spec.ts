@@ -554,6 +554,87 @@ test.describe('a bar on the Schedule', () => {
     });
 });
 
+/** Whether a key by itself does something anywhere in the app, as the person keeps it with their account. */
+async function oneKeyShortcuts(page: Page, on: boolean) {
+  await signInAs(page, USERS.layla.email, null);
+  await trpc(page.request, 'me.updatePreferences', { oneKeyShortcuts: on }, 'mutation');
+}
+
+test.describe('a key by itself', () => {
+  test.afterEach(({ page }) => oneKeyShortcuts(page, true));
+  const list = (page: Page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  const help = (page: Page) => list(page).getByRole('listitem', { name: /^Show these shortcuts/ });
+
+  test('lists the shortcuts, until its switch in Settings is off, and the list opens from there as before', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/settings');
+    const own = page.getByRole('switch', { name: 'Single-key shortcuts' });
+    await expect(own).toBeChecked();
+    await page.keyboard.press('?');
+    await expect(help(page)).toHaveAccessibleName('Show these shortcuts: ?. Works with no other key. You can turn it off in Settings.');
+    // It is a panel as every other is: read by the keyboard, and closed by Escape.
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(list(page)).toHaveCount(0);
+
+    const kept = page.waitForResponse((r) => r.url().includes('me.updatePreferences') && r.ok());
+    await own.click();
+    await expect(own).not.toBeChecked();
+    await kept;
+    await page.keyboard.press('?');
+    await page.waitForTimeout(600);
+    await expect(list(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Every shortcut' }).click();
+    await expect(help(page)).toHaveAccessibleName('Show these shortcuts. Turned off in Settings');
+    await page.keyboard.press('Escape');
+
+    // It is the person's, on every page and after the app was loaded again.
+    await page.goto('/run/tasks?view=list');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+    await page.keyboard.press('?');
+    await page.waitForTimeout(600);
+    await expect(list(page)).toHaveCount(0);
+  });
+
+  test('moves a bar of the Schedule from anywhere on the page, and only from its own row while its switch is off', async ({ page }) => {
+    const later = async (was: { x: number }) => (await barAt(page, HYPERCARE)).x - was.x;
+    const back = async (was: { x: number }) => {
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    };
+    /** The row is still the page's own, but the keyboard has left it. */
+    const leave = async (grip: Locator) => {
+      const at = page.locator(`[data-row="${(await grip.getAttribute('data-grip'))!.split(':')[1]!}"]`);
+      await at.focus();
+      await at.evaluate((el: HTMLElement) => el.blur());
+      return at;
+    };
+    await leave(await openWeeks(page));
+    const was = await barAt(page, HYPERCARE);
+    await page.keyboard.press(']');
+    await expect.poll(() => later(was)).toBeGreaterThan(DAY / 2);
+    await back(was);
+    await landed(page);
+
+    await oneKeyShortcuts(page, false);
+    const row = await leave(await openWeeks(page));
+    const stood = await barAt(page, HYPERCARE);
+    await page.keyboard.press(']');
+    await page.waitForTimeout(600);
+    expect(near(await barAt(page, HYPERCARE), stood)).toBe(true);
+    // With the keyboard on it, it is the row's own key.
+    await row.focus();
+    await page.keyboard.press(']');
+    await expect.poll(() => later(stood)).toBeGreaterThan(DAY / 2);
+    await back(stood);
+  });
+
+  test('is still there to be turned off on a computer whose page is made four times as large', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 225 });
+    await signInAs(page, USERS.layla.email, '/settings');
+    await expect(page.getByRole('switch', { name: 'Single-key shortcuts' })).toBeVisible();
+  });
+});
+
 /** How far down the page is scrolled: whatever scrolls it is the tallest thing in it that can. */
 const placeOf = (page: Page) =>
   page.evaluate(() => {

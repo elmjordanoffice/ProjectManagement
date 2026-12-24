@@ -20,11 +20,11 @@ async function load(tx: Tx) {
   // emailVerified: whether the sign-in confirmed the address. Without it no invitation is shown, and
   // the invitation page says why.
   const row = (
-    await tx.execute<{ id: string; email: string; name: string; locale: 'en' | 'ar'; appearance: 'system' | 'light' | 'dark'; vibration: boolean; email_verified: boolean }>(
-      sql`select id, email, name, locale, appearance, vibration, email_verified from app_user where id = app.user_id()`,
+    await tx.execute<{ id: string; email: string; name: string; locale: 'en' | 'ar'; appearance: 'system' | 'light' | 'dark'; vibration: boolean; one_key_shortcuts: boolean; email_verified: boolean }>(
+      sql`select id, email, name, locale, appearance, vibration, one_key_shortcuts, email_verified from app_user where id = app.user_id()`,
     )
   ).rows[0];
-  const user = row && { id: row.id, email: row.email, name: row.name, locale: row.locale, appearance: row.appearance, vibration: row.vibration, emailVerified: row.email_verified };
+  const user = row && { id: row.id, email: row.email, name: row.name, locale: row.locale, appearance: row.appearance, vibration: row.vibration, oneKeyShortcuts: row.one_key_shortcuts, emailVerified: row.email_verified };
   const organisations = (
     await tx.execute<{ id: string; name: string; kind: 'company' | 'personal'; role: OrgRole }>(
       sql`select o.id, o.name, o.kind, m.role from membership m join organisation o on o.id = m.org_id
@@ -71,13 +71,14 @@ export const meRouter = router({
   ),
 
   updatePreferences: authedProcedure
-    .input(z.object({ locale: z.enum(['en', 'ar']).optional(), appearance: z.enum(['system', 'light', 'dark']).optional(), vibration: z.boolean().optional() }))
+    .input(z.object({ locale: z.enum(['en', 'ar']).optional(), appearance: z.enum(['system', 'light', 'dark']).optional(), vibration: z.boolean().optional(), oneKeyShortcuts: z.boolean().optional() }))
     .mutation(({ ctx, input }) =>
       ctx.asUser(async (tx) => {
         await tx.execute(sql`update app_user set
             locale = coalesce(${input.locale ?? null}::locale, locale),
             appearance = coalesce(${input.appearance ?? null}::appearance, appearance),
             vibration = coalesce(${input.vibration ?? null}::boolean, vibration),
+            one_key_shortcuts = coalesce(${input.oneKeyShortcuts ?? null}::boolean, one_key_shortcuts),
             updated_at = now()
           where id = app.user_id()`);
         return { ok: true };

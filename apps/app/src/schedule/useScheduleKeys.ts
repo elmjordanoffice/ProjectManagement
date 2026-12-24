@@ -2,6 +2,7 @@ import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
 import { useLook } from '../kit/look';
 import { topMost } from '../plan/selection';
+import { useSession } from '../state/session';
 import { letterOf } from '../ui/keys';
 import { isWeb } from '../ui/web';
 import { outlineKeys, turnBack, typing } from './keys';
@@ -15,8 +16,10 @@ import type { SchedulePage } from './useSchedule';
  */
 export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef<typeof View> | null>, show: (id: string) => void): void {
   const { rtl } = useLook();
+  const { oneKeyShortcuts } = useSession().me.user;
   const free = () => !page.taskOpen && !page.open && !page.paste && !page.starting && !page.editing && !document.querySelector('[aria-modal="true"], [role="menu"], [data-held]');
-  const onRows = (target: HTMLElement | null) => !target || target === document.body || target === document.documentElement || !!(area.current as unknown as HTMLElement | null)?.contains(target);
+  const onRow = (target: HTMLElement | null) => !!(area.current as unknown as HTMLElement | null)?.contains(target);
+  const onRows = (target: HTMLElement | null) => !target || target === document.body || target === document.documentElement || onRow(target);
 
   /** Goes to a row, with the keyboard's own focus on it. */
   const goTo = (id: string) => {
@@ -95,7 +98,8 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
     if (!current || index < 0) return;
     const { task } = rows[index]!;
     // The two keys are known by their place, so they are there on an Arabic keyboard too, and each moves the bar to its own side.
-    if (canEdit && (e.code === 'BracketLeft' || e.code === 'BracketRight') && page.view === 'timeline' && page.reading === 'plan' && !page.phone) {
+    // Pressed with the keyboard nowhere in particular they are shortcuts of one key, which a person can turn off.
+    if (canEdit && (oneKeyShortcuts || onRow(target)) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && page.view === 'timeline' && page.reading === 'plan' && !page.phone) {
       take();
       page.step(task, e.shiftKey ? 'length' : 'start', (e.code === 'BracketRight') !== rtl ? 1 : -1);
       return;

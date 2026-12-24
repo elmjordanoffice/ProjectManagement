@@ -172,6 +172,8 @@ export const appUser = pgTable('app_user', {
   appearance: appearance('appearance').notNull().default('system'),
   /** Whether their phone vibrates at the few moments the app has for it. */
   vibration: boolean('vibration').notNull().default(true),
+  /** Whether a key pressed by itself does something anywhere in the app (0183). */
+  oneKeyShortcuts: boolean('one_key_shortcuts').notNull().default(true),
   /** Whether the sign-in provider confirmed the email address; invitations need it (migration 0007). */
   emailVerified: boolean('email_verified').notNull().default(false),
   ...timestamps,
