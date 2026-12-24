@@ -158,7 +158,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
               inner={{ gap: 14, paddingTop: phone ? PAD + 6 : PAD }}
             >
               <InPanel.Provider value>
-                {phone ? <Handle pull={pull} /> : null}
+                {phone ? <Handle pull={pull} under={!!onTitle} /> : null}
                 <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
                   {back ? (
                     <View style={{ height: line, justifyContent: 'center', marginStart: -12, marginEnd: -6 }}>
@@ -228,12 +228,12 @@ const longWords = (part: HTMLElement | null | undefined) => !!part && part.scrol
 /** The keyboard is somewhere in this part of the page. */
 const holds = (part: unknown) => isWeb && (part as HTMLElement | null)?.contains(document.activeElement) === true;
 
-/** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. */
-function Handle({ pull }: { pull: Pull }) {
+/** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. Its reach runs over the title, or `under` one that is pressed itself. */
+function Handle({ pull, under }: { pull: Pull; under: boolean }) {
   const { c, locale } = useLook();
   const w = partsWords(locale);
   return (
-    <View {...pull.handlers} style={[{ position: 'absolute', top: 0, start: 0, end: 0, alignItems: 'center', zIndex: 1 }, PULLED]} pointerEvents="box-none">
+    <View {...pull.handlers} style={[{ position: 'absolute', top: 0, start: 0, end: 0, alignItems: 'center', zIndex: under ? 0 : 1 }, PULLED]} pointerEvents="box-none">
       <Target to={{ onPress: pull.turn }} aria-label={pull.whole ? w.shorter : w.taller} ring="inside" style={{ width: 88, height: 44, alignItems: 'center', paddingTop: 8, borderRadius: corners.field }}>
         <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.control }} />
       </Target>
