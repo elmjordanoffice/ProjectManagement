@@ -5,7 +5,7 @@ import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } 
 import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
 import { useLettersCame } from './lettersCame';
-import { useLook } from './look';
+import { useLook, type Look } from './look';
 import { ByArrows } from './Target';
 
 const onWeb = Platform.OS === 'web';
@@ -90,6 +90,11 @@ const textOf = (children: ReactNode): string =>
     .map((child) => (isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
     .join('');
 
+/** From this size of letters on, a date with its year is wider than a phone's narrow columns. */
+const VERY_LARGE = 1.6;
+
+const held = ({ layout, scale }: Pick<Look, 'layout' | 'scale'>, text: string) => keepTogether(text, layout === 'phone' && scale >= VERY_LARGE);
+
 /** The words themselves, each run in its own letters. */
 function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
   const look = useLook();
@@ -97,7 +102,7 @@ function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
     Children.map(children, (child) => {
       if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) return set(child.props.children);
       if (typeof child !== 'string' && typeof child !== 'number') return child;
-      const kept = keepTogether(String(child));
+      const kept = held(look, String(child));
       return scriptRuns(look.locale, piece ? inOnePiece(kept) : kept).map((run, i) =>
         run.apart ? (
           <Text key={i} {...domProps({ dir: run.script === 'ar' ? 'rtl' : 'ltr', lang: run.script })} style={{ fontFamily: look.letters(as, { weight, script: run.script }).fontFamily }}>
@@ -140,7 +145,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
   const letters = look.letters(as, { weight: own.weight, script, grows });
   const line = tight ? (TIGHT[tight === 'panel' ? 'panel' : 'row'][script] * letters.fontSize) / 16 : letters.lineHeight;
   const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
-  const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
+  const cut = useCut(name === null ? null : held(look, name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
 
   const isCut = cut.is !== null;
   // Said once it is known: words that were just drawn, or that are shown whole, say nothing.
@@ -178,7 +183,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
           style,
         ]}
       >
-        {name === null || parts ? runs(children) : cut.is === null ? keepTogether(name) : <CutName shown={cut.is.shown} whole={name} />}
+        {name === null || parts ? runs(children) : cut.is === null ? held(look, name) : <CutName shown={cut.is.shown} whole={name} />}
       </Text>
     </InWords.Provider>
   );
