@@ -286,7 +286,7 @@ function Shown({ page }: { page: WhatIf }) {
   const ways = (of: readonly Option[]) =>
     of.map((option) => {
       const on = shown.some((o) => o.key === option.key);
-      return { words: option.name, on, off: on ? shown.length === 1 : shown.length >= WHAT_IF_LIMITS.compared, onPress: toggle(option) };
+      return { words: option.name, record: true, on, off: on ? shown.length === 1 : shown.length >= WHAT_IF_LIMITS.compared, onPress: toggle(option) };
     });
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, marginTop: 8 }}>
