@@ -6,25 +6,29 @@ import { heardAs } from '../Heard';
 import { useLook } from '../look';
 import { Words } from '../Words';
 import type { FigureLineProps, FigureProps } from './contract';
-import { figureParts } from './figureParts';
+import { figureParts, figureWidth } from './figureParts';
 import { useTiled } from './look';
+import { useTileRoom } from './Tile';
 
 /** How far a large digit's own side bearing is taken back, so that it starts where the words over it do. */
 const BEARING = 0.045;
 
-/** A figure's letters in the reader's appearance, size and window. */
-export function useFigure(size: FigureSize) {
+/** A figure's letters in the reader's appearance, size and window, and never wider than the tile they are in. */
+function useFigure(size: FigureSize, value: string) {
   const { appearance, layout, window, scale } = useLook();
+  const room = useTileRoom();
   const { size: own, tracking, weight } = figureOf(size, appearance, layout, window.height);
   const k = Platform.OS === 'web' ? Math.min(scale, FIGURE_GROWS) : 1;
-  return { fontFamily: figureFamily(weight), fontSize: own * k, lineHeight: own * k, letterSpacing: own * k * tracking };
+  const fontSize = Math.min(own * k, room.width / figureWidth(value));
+  // A long one in a narrow tile may come out too small to be light.
+  return { fontFamily: figureFamily(fontSize < LIGHT_FROM && weight === '300' ? '400' : weight), fontSize, lineHeight: fontSize, letterSpacing: fontSize * tracking };
 }
 
 /** The digits themselves. They stand in a box of their own that reads left to right, or an Arabic page would open their spacing up. */
 export function Digits({ children, size, colour }: { children: string; size: FigureSize; colour?: string }) {
   const { c } = useLook();
   const { fade } = useTiled();
-  const letters = useFigure(size);
+  const letters = useFigure(size, children);
   const { strong, faint } = size === 'sum' ? figureParts(children) : { strong: children, faint: '' };
   return (
     <View style={{ direction: 'ltr', flexShrink: 0, marginStart: letters.fontSize < LIGHT_FROM ? 0 : -letters.fontSize * BEARING }}>
@@ -46,13 +50,13 @@ export function Figure(props: FigureProps) {
 }
 
 function Said({ value, unit, size = 'tile' }: FigureProps) {
-  const { fontSize } = useFigure(size);
+  const { fontSize } = useFigure(size, value);
   // A sum is drawn in pieces and heard as one: "SAR 3,908,654".
   const heard = heardAs(size === 'sum' ? [unit, value].filter(Boolean).join(' ') : null);
   return (
     <View accessible={heard.label ? true : undefined} aria-label={heard.label}>
       {heard.words}
-      <View aria-hidden={heard.hidden} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+      <View aria-hidden={heard.hidden} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 8 }}>
         {unit ? (
           <Words as="note" weight="500" tone="mute" style={{ marginTop: fontSize * 0.06 }}>
             {unit}
