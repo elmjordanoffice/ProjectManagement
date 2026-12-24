@@ -37,7 +37,7 @@ export const contractPageEn = {
     },
     leave: 'You can leave this page. The reading goes on.',
     /** Nobody to read with: a person goes through the dates themselves. */
-    alone: 'Deputy isn’t connected here, so these are the contract’s own dates and nothing more. Keep the ones that matter.',
+    alone: 'Deputy isn’t set up here, so these are the contract’s own dates and nothing more. Keep the ones that matter.',
     through: 'Go through the dates',
     rest: plural({ one: 'Go through the last date', other: 'Go through the other {count} dates' }),
   },

@@ -24,7 +24,7 @@ export const customReportsAr: typeof customReportsEn = {
     working: 'يقرأ النائب سؤالك…',
     failed: 'تعذّر على النائب تحويل هذا السؤال إلى تقرير. ويمكن بدلًا من ذلك اختيار ما يعدّه.',
     choose: 'اختيار ما يعدّه',
-    deputyOff: 'النائب متوقف في هذا المشروع.',
+    deputyOff: 'النائب غير مُعدّ هنا.',
   },
   form: {
     title: 'ما يعدّه التقرير',

@@ -22,6 +22,7 @@ import { ApprovePlan, type Approving } from './ApprovePlan';
 import { usePlanList, type PlanPage as Served } from './data';
 import { FillPanel } from './FillPanel';
 import { FirstFactGo, goesOn, useFirstFact } from './FirstFact';
+import { nothingIn } from './nextAction';
 import { NotHere } from './NotHere';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
 import { canAct, PlanAction, SaveState, unsaved, useVersions, VersionChip } from './PlanLine';
@@ -61,13 +62,18 @@ function Unknown() {
   return <Brief name={back.words} top={<NotShared back={back} />} />;
 }
 
+/** A draft made of a register that holds nothing: there is no paper to read, to check or to approve. */
+const nothingOn = ({ page, version }: Desk): boolean =>
+  nothingIn({ fromRegister: page.fromRegister, current: version, approved: page.versions.some((v) => v.status === 'approved') });
+
 function OnePlan({ kind, versionId, focus }: Omit<PlanPageProps, 'kind'> & { kind: PlanKind }) {
   const back = useBack();
   const { read, page, desk, refresh, why } = usePlan(kind, versionId);
   const { name, named } = useNames(kind, page?.releasePlan === true);
-  const paper = !!desk || read.isPending;
+  const written = desk && !nothingOn(desk) ? desk : null;
+  const paper = !!written || read.isPending;
   useInFrame({ name, back, wide: paper, quiet: paper, alone: paper });
-  if (desk) return <Written desk={desk} name={name} named={named} refresh={refresh} why={why} focus={focus} />;
+  if (written) return <Written desk={written} name={name} named={named} refresh={refresh} why={why} focus={focus} />;
   if (read.isPending) {
     return (
       <Paper name={name} back={back}>
@@ -98,6 +104,7 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   const waits = [plans, ...asked];
   const failed = waits.find((q) => q.isError && !q.data);
   const says = (): ReactNode => {
+    if (canManage && isRegisterPlan(kind)) return <NotHere words={w.empty} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
     if (canManage) {
       if (failed) return <NotLoaded error={failed.error} onRetry={() => waits.forEach((q) => void (q.isError && q.refetch()))} />;
       // What comes before it is known, or that nothing does, before a word of it is said.

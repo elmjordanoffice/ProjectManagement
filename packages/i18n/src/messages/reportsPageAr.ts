@@ -100,10 +100,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     by: 'من حفظ {name}',
   },
   reader: {
-    latest: 'أحدثها',
     earlier: 'ما سبقه',
-    noEarlier: 'لا تقارير سابقة.',
-    empty: 'تظهر هنا تقارير المشروع بعد إرسالها إليك.',
   },
   groups: { out: 'ما سُلِّم، وما يأتي', time: 'عند اتساع الوقت' },
   foot: { communication: 'خطة التواصل', documents: 'المستندات', health: 'صحة المشروع' },

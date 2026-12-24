@@ -37,11 +37,7 @@ export function ToYou({ of, others }: { of: Reports; others: ReportsList['others
             </Go>
           </LeadFoot>
         </Tile>
-      ) : (
-        <Tile size="full">
-          <Words tone="mute">{w.reader.empty}</Words>
-        </Tile>
-      )}
+      ) : null}
       {earlier.length ? (
         <Tile size="beside" name={w.reader.earlier} open={earlier.length > FEW ? { href: `${REPORTS_PAGE}?view=sent`, words: w.sent.all } : undefined}>
           <Rows label={w.reader.earlier}>
