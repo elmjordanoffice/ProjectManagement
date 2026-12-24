@@ -576,6 +576,8 @@ export interface FullTableProps<R> {
   /** What a phone shows of a row with its name, which is the first column's: its stone or its face, what is said under it, and what stands at its end. */
   entry: (row: R) => Pick<RowProps, 'mark' | 'face' | 'note' | 'end'>;
   onOpen?: (row: R) => void;
+  /** Whether this row opens anything, where only some do. One that doesn't is no button, and the arrows still go through it. */
+  opens?: (row: R) => boolean;
   chosen?: string | null;
   /** The rows under heads of their own. They then take the place of `rows`, and a sort orders each group within itself. */
   groups?: readonly TableGroup<R>[];

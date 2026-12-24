@@ -450,6 +450,25 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'table: a row that opens nothing is gone past with the arrows and is no button',
+    story: 'p3-team/tableGone',
+    width: 1440,
+    run: async (page) => {
+      const table = page.getByRole('table');
+      const row = table.locator('[data-row]', { hasText: 'Printed user guides' });
+      if (await table.getByRole('button', { name: 'Printed user guides' }).count()) return 'it is offered as a button';
+      const at = await row.getAttribute('data-row');
+      await table.locator('[data-row]').first().focus();
+      const names = await table.locator('[data-row]').evaluateAll((all) => all.map((one) => one.getAttribute('data-row')));
+      for (const [i, id] of names.entries()) {
+        const on = await page.evaluate(() => document.activeElement?.getAttribute('data-row'));
+        if (on !== id) return `the arrow came to "${on}" and not to "${id}"`;
+        if (i < names.length - 1) await page.keyboard.press('ArrowDown');
+      }
+      return names.indexOf(at) >= 0 ? null : 'the row isn’t there';
+    },
+  },
+  {
     name: 'comments: Reply takes the keyboard to where it is written, and a press with nothing written does too',
     story: 'p3-decision/discussed',
     width: 390,
