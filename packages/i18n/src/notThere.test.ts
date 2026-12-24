@@ -185,7 +185,8 @@ describe('a check that words are not on the page', () => {
       expect(one(fine), fine).toEqual([]);
   });
 
-  it('is nowhere in the browser tests: write drawn(…), or -\\u2060? in a pattern', () => {
+  // Every browser test is parsed here: about three seconds, and longer on a busy machine.
+  it('is nowhere in the browser tests: write drawn(…), or -\\u2060? in a pattern', { timeout: 30_000 }, () => {
     const e2e = path.resolve(import.meta.dirname, '../../../apps/e2e');
     const texts = Object.fromEntries(
       ['tests', 'production'].flatMap((folder) =>

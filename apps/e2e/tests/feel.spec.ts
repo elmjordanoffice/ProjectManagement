@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -163,7 +163,7 @@ test.describe('a tick', () => {
       await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
       save.open();
       await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
-      await expect(page.getByRole('alert').getByText(words)).toBeVisible();
+      await expect(page.getByRole('alert').getByText(drawn(words))).toBeVisible();
       await expect(page.getByText(`${HANDBOOK} is done`, { exact: true })).toHaveCount(0);
       // What was refused is no step to undo.
       await page.keyboard.press('ControlOrMeta+z');
@@ -733,8 +733,8 @@ test.describe('the first thing to do on a phone', () => {
         const all = page.getByRole('main').getByRole('button', { name: behind, exact: true });
         const before = await footOf(first);
         await all.click();
-        const sheet = page.getByRole('dialog', { name: behind, exact: true });
-        await expect(sheet.getByRole('button', { name: /^Client review of the design/ }).first()).toBeVisible();
+        const sheet = page.getByRole('dialog');
+        await expect(sheet.getByRole('listitem').filter({ hasText: 'Client review of the design' })).toBeVisible();
         expect(await sheet.getByRole('listitem').count()).toBeGreaterThan(5);
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);

@@ -72,7 +72,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const area = useRef<ComponentRef<typeof View>>(null);
   useLineKeys(area);
   const itemOpen = params.item ?? null;
-  const [said, hush] = useHeard(!itemOpen && !open);
+  const [said, hush] = useHeard(!itemOpen);
   const phone = layout === 'phone';
   const beside = layout === 'desktop' && scale < 1.5;
   const tall = useTall() - 70;

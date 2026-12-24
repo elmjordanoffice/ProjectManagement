@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reviewSentenceText, standupSummaryText } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { code, message } from './helpers';
+import { requestOptions } from '../src/decisions/changes';
 import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
 import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
@@ -164,11 +165,56 @@ describe('Sprint 4’s review, on 11 March 2027', () => {
     const b = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: saved.id, line: 'Let patients pay at the counter with a code.', fromPersonId: null });
     const story = await api('yousef').sprintReview.feedbackToBacklog.mutate({ ...P(), feedbackId: a.id });
     expect((await t.owner.query('select kind, name, sprint_id from plan_task where id = $1', [story.taskId])).rows[0]).toEqual({ kind: 'story', name: 'Show the pharmacist’s name beside each answer.', sprint_id: null });
-    await expect(api('yousef').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
-    const request = await api('layla').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient });
+    await expect(api('yousef').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient, language: 'en' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    const request = await api('layla').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient, language: 'en' });
     expect((await t.owner.query('select origin, request, received_on::text from change_request where id = $1', [request.changeId])).rows[0]).toEqual({ origin: 'client', request: 'Let patients pay at the counter with a code.', received_on: '2027-03-11' });
     const feedback = (await api('omar').sprintReview.get.query({ ...P(), number: 4 })).feedback.map((f) => f.became);
     expect(feedback).toEqual(['item', 'request']);
+  });
+
+  it('makes of what the client said a request like any other: dated by the contract’s own time to answer, from the one who said it, and answered by the project manager', async () => {
+    // The contract gives five working days to answer a request.
+    await api('layla').dates.save.mutate({
+      ...P(),
+      rule: {
+        mode: 'on_event', label: 'Answer a request', owedBy: 'supplier', source: 'manager', factId: null, anchor: null, offset: { n: 5, unit: 'working_days', direction: 'after' },
+        every: null, firstOn: null, untilOn: null, event: 'request', onSilence: 'nothing', silenceFactId: null, remindDays: 2,
+      },
+    });
+    t.day('2027-03-14');
+    const page = await api('layla').sprintReview.get.query({ ...P(), number: 4 });
+    const reem = page.people.find((p) => p.name === 'Reem Khatib')!.id;
+    const line = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: page.review!.id, line: 'Tell the patient when a branch closes early.', fromPersonId: reem });
+    const { changeId } = await api('hana').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: line.id, partyId: wg.partyClient, language: 'ar' });
+    const request = await api('layla').changes.get.query({ ...P(), id: changeId });
+    // Received the day the review was held, though it was made a request three days later.
+    expect(request.request).toMatchObject({ request: 'Tell the patient when a branch closes early.', origin: 'client', status: 'assessing', receivedOn: '2027-03-11', assessBy: '2027-03-18', from: { name: 'Reem Khatib' } });
+    expect(request.canDecide).toBe(true);
+    const decision = request.decisions.find((d) => d.id === request.currentDecisionId)!;
+    expect(decision).toMatchObject({ decideBy: '2027-03-18', raisedOn: '2027-03-14' });
+    expect(decision.options.map((o) => o.id)).toEqual(['in_scope', 'change', 'ask_client']);
+    expect(decision.options.map((o) => o.label)).toEqual(requestOptions('ar').map((o) => o.label));
+    await api('layla').decisions.decide.mutate({ id: decision.id, version: decision.version, optionId: 'in_scope', reason: 'Clause 2.1 covers what the patient is told.', agreedWith: [], lookBackOn: null, language: 'en' });
+    expect((await api('layla').changes.get.query({ ...P(), id: changeId })).request.status).toBe('in_scope');
+  });
+
+  it('makes one request of a line, however often it is pressed, and none of what a vendor said, who asks through no change log', async () => {
+    const vendor = (await t.owner.query("insert into party (id, org_id, project_id, name, kind) values (gen_random_uuid(), $1, $2, 'Falaj Labels', 'vendor') returning id", [DEMO.org, wg.project])).rows[0].id as string;
+    const page = await api('layla').sprintReview.get.query({ ...P(), number: 4 });
+    expect(page.parties.map((p) => p.id)).toEqual([wg.partyClient]);
+    const line = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: page.review!.id, line: 'The test service is slow on Sundays.', fromPersonId: null });
+    const press = (partyId: string) => api('layla').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: line.id, partyId, language: 'en' });
+    const requests = async () => (await t.owner.query("select count(*)::int as n from change_request where project_id = $1 and request like 'The test service%'", [wg.project])).rows[0].n;
+    await expect(press(vendor)).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    expect(await requests()).toBe(0);
+    const both = await Promise.allSettled([press(wg.partyClient), press(wg.partyClient)]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    await expect(press(wg.partyClient)).rejects.toSatisfy((e) => message(e) === 'alreadyBecame');
+    expect(await requests()).toBe(1);
+    // What the vendor said is still work for the team to take on.
+    const theirs = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: page.review!.id, line: 'The labels need a second printer.', fromPersonId: null });
+    expect((await api('yousef').sprintReview.feedbackToBacklog.mutate({ ...P(), feedbackId: theirs.id })).taskId).toBeTruthy();
+    t.day('2027-03-11');
   });
 
   it('is read by the sponsor, and refused to the client’s representatives, who read what reaches them in an approved report', async () => {

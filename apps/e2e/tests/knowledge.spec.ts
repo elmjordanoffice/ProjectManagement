@@ -24,7 +24,8 @@ import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixtur
  * Library, its add form, From other projects, and Today with a lesson offered. They run in order, on one
  * database.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 let qlr = '';
 

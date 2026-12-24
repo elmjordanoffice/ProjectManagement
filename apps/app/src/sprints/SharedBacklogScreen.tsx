@@ -71,7 +71,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   const [turned, setTurned] = useState<Partial<Record<Id, boolean>>>({});
   const list = useRef<ComponentRef<typeof View>>(null);
   const itemOpen = items.find((i) => i.id === params.item) ?? null;
-  const [said, hush] = useHeard(!itemOpen && !asking);
+  const [said, hush] = useHeard(!itemOpen);
   const phone = layout === 'phone';
   const openItem = (id: string | null) => router.setParams({ item: id ?? undefined });
 

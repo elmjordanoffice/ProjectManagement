@@ -1,29 +1,24 @@
 import type { ComponentRef, Ref } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { keepTogether } from '@almodeer/i18n';
-import { web } from '../../ui/web';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
 import { Words } from '../Words';
+import { HitWords } from './HitWords';
 import { stretches, type Hit } from './runs';
 
 type Node = ComponentRef<typeof View>;
 
 /** Words of the document with every place marked that was looked for. */
-function WithHits({ of, hits }: { of: string; hits: readonly Hit[] }) {
-  const { c } = useLook();
-  return stretches(of, [], hits).flatMap((s) =>
-    s.runs.map((r, i) =>
-      r.hit ? (
-        <Text key={`${s.start}:${i}`} style={[{ backgroundColor: r.hit.on ? undefined : c.fill }, web({ borderRadius: 4, boxShadow: `0 0 0 ${r.hit.on ? `1.5px ${c.ink}` : `1px ${c.fill}`}` })]}>
-          {keepTogether(r.text)}
-        </Text>
-      ) : (
-        keepTogether(r.text)
-      ),
-    ),
-  );
-}
+const WithHits = ({ of, hits }: { of: string; hits: readonly Hit[] }) =>
+  stretches(of, [], hits).flatMap((s) => {
+    let at = s.start;
+    return s.runs.map((r) => {
+      const from = at;
+      at += r.text.length;
+      return r.hit ? <HitWords key={from} of={r.text} hit={r.hit} at={from} /> : keepTogether(r.text);
+    });
+  });
 
 /** The document's own title. */
 export function SheetTitle({ children, hits = [], quiet = false }: { children: string; hits?: readonly Hit[] | undefined; /** The line that the document opens with is its largest thing, not its name. */ quiet?: boolean }) {

@@ -1,7 +1,8 @@
 /**
  * Recording a client request as received: the one place it is made, whoever asks for it. The scope guard calls
- * it (routers/changes.ts), and so does something a client's or vendor's person said, turned into a request from
- * the project conversation (conversationRecords/record.ts; docs/conversation.md section 6.2). Code sets the date
+ * it (routers/changes.ts), and so do something a client's or vendor's person said, turned into a request from the
+ * project conversation (conversationRecords/record.ts; docs/conversation.md section 6.2), and what the client said
+ * at a sprint's review (routers/sprintReview.ts; docs/delivery-and-agile.md section 10.2). Code sets the date
  * to assess it by from the contract's rule for requests and opens its decision with the three options it words;
  * Deputy, when set up, is asked to read it against the contract.
  */
