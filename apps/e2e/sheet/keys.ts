@@ -667,6 +667,37 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a date typed in a task’s panel: what can be saved comes whole in sight and stays where it came, so a press on it isn’t lost',
+    story: 'p2-task/start',
+    width: 1440,
+    run: async (page, lang) => {
+      const group = page.getByRole('dialog').getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true });
+      await group.getByRole('button', { name: pick(lang, 'Type a date', 'كتابة موعد'), exact: true }).click();
+      await group.getByRole('textbox').fill('2027-03-30');
+      await page.evaluate((save) => {
+        const seen: { at: number; whole: boolean }[] = [];
+        const look = () => {
+          const button = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((one) => one.innerText.startsWith(save));
+          if (button) {
+            const { x, y, width, height } = button.getBoundingClientRect();
+            seen.push({ at: Math.round(y), whole: [y + 2, y + height - 2].every((edge) => button.contains(document.elementFromPoint(x + width / 2, edge))) });
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+        (window as unknown as { seen: typeof seen }).seen = seen;
+      }, pick(lang, 'Save', 'حفظ'));
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(900);
+      const seen = await page.evaluate(() => (window as unknown as { seen: { at: number; whole: boolean }[] }).seen);
+      if (!seen.length) return 'nothing can be saved';
+      const [came] = seen as [{ at: number; whole: boolean }];
+      if (!came.whole) return `Save comes under something, at ${came.at}`;
+      const moved = seen.find(({ at }) => Math.abs(at - came.at) > 1);
+      return moved ? `Save came at ${came.at} and went to ${moved.at}` : null;
+    },
+  },
+  {
     name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
     story: 'p2-task/commented',
     width: 1440,
