@@ -7,6 +7,7 @@ import type { CellChange } from '../../kit/parts/contract';
 import { entryChange, type EntryInput, type EntrySet } from '../../lib/instant/kinds/entry';
 import { useSaid } from '../../plan/said';
 import { useInstant } from '../../state/history';
+import { initialsOf } from '../../ui/initials';
 import type { Entry } from '../data';
 import type { ColumnId } from './columns';
 import { ownersOf, peopleOf } from './pick';
@@ -27,7 +28,7 @@ const DATE = { risk: 'reviewOn', issue: 'reviewOn', assumption: 'confirmBy', dep
 export type CellOf = (e: Entry) => CellChange | null;
 
 export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log: Pick<LogPage['log'], 'today'> }, w: RiskPageWords): Partial<Record<'entry' | ColumnId, CellOf>> {
-  const { m } = useLook();
+  const { m, locale, layout } = useLook();
   const instant = useInstant();
   const say = useSaid();
   const { parties, edits } = page;
@@ -58,7 +59,8 @@ export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log:
         const none = w.lacks[checks ? 'verifier' : 'owner'];
         return {
           as: 'one',
-          said: now?.name ?? none,
+          // A tablet's column shows the initials alone, so they are part of what it is called there.
+          said: now ? [...(layout === 'tablet' ? [initialsOf(now.name)] : []), now.name].join(locale === 'ar' ? '، ' : ', ') : none,
           ways: [...people.map((p) => ({ id: p.id, words: p.name, on: p.id === now?.id })), { id: null, words: none, on: !now }],
           onGive: (id) => {
             const person = people.find((p) => p.id === id);
@@ -75,5 +77,5 @@ export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log:
       effect: text('effect'),
       sign: text('sign'),
     };
-  }, [parties, edits, today, w, m, instant, say]);
+  }, [parties, edits, today, w, m, locale, layout, instant, say]);
 }

@@ -77,8 +77,8 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
   };
   const press = useNow((e: GestureResponderEvent) => {
-    if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
-    pressed.note(own, node.current, whereOf(e));
+    if (pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
+    pressed.note(own, node.current, whereOf(e), rest);
     if (to.href === undefined) {
       if (off) lacks?.();
       else to.onPress();

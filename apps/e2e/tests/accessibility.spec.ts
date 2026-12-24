@@ -272,7 +272,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(shortcuts).toHaveCount(0);
 
-        await page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^\\W*${USERS.yousef.name}\\W*$`) }).click();
+        await page.getByRole('main').getByRole('listitem').getByRole('button', { name: new RegExp(`^[\\u2068\\u2069]*${USERS.yousef.name}[\\u2068\\u2069]*$`) }).click();
         const person = page.getByRole('dialog', { name: new RegExp(USERS.yousef.name) });
         await expect(person).toBeVisible();
         await settled(person);
