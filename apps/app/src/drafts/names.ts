@@ -34,8 +34,18 @@ export const DRAFTS = {
   excuse: inProject,
   agreedChange: inProject,
   benefitReason: inProject,
+  /** The dates and words of a milestone's delivery and the client's answer, by which of the two is written. */
+  delivery: inProject,
+  /** What an item of a sprint is returned with, and what was answered for the client. */
+  itemAnswer: inProject,
+  /** Why a check of a stage is ready or left out. */
+  stageCheck: inProject,
+  /** Why a check of the archive stays open, and the words a project is archived or restored with. */
+  archiveReason: inProject,
   question: inProject,
   decisionReason: inProject,
+  decisionOption: inProject,
+  decisionOutcome: inProject,
   /** The sponsor's answer to what they were asked, on their Today and on the decision's page. */
   sponsorAnswer: inProject,
   clientAnswer: inProject,
@@ -47,6 +57,7 @@ export const DRAFTS = {
   reportWords: inProject,
   reportFigure: inProject,
   savedReport: inProject,
+  reportQuery: inProject,
   /** What is said of a file: by the file and what of it. */
   file: inProject,
   budgetLine: inProject,
@@ -61,7 +72,10 @@ export const DRAFTS = {
   statusNote: inProject,
   retroLine: inProject,
   libraryItem: inOrganisation,
+  /** Why an archived project of the organisation's is brought back, from the page of all of them. */
+  restoreReason: inOrganisation,
   review: inMemory,
+  habit: inMemory,
   checkIn: inMemory,
   landing: inMemory,
 } as const;

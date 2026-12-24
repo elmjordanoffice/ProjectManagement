@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { formatDate, interpolate, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
 import { useArchiveRefresh } from '../archive/data';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Choices, Facts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -95,8 +97,8 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const say = useSaid();
   const { data, error: unread, refetch } = useQuery(useTRPC().archive.restoreSheet.queryOptions({ projectId: row.id }));
   const { busy, error, save } = useSaving();
-  const [why, setWhy] = useState('');
-  const [manager, setManager] = useState<string | null>(null);
+  const form = useForm('restoreReason', row.id, { why: '', manager: null as string | null });
+  const { why, manager } = form.written;
   const w = m.archive.restoring;
   const { why: first } = portfolioPageWords(locale).archived;
   const chosen = manager ?? data?.managers[0]?.userId ?? null;
@@ -104,6 +106,7 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const restore = () =>
     save(async () => {
       await client.archive.restore.mutate({ projectId: row.id, note, guests: [], managerId: chosen });
+      form.letGo();
       say.success(w.restored);
       onClose();
       await Promise.all([refresh(), onAgain()]);
@@ -127,13 +130,14 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
       }
     >
       <View style={{ gap: 22 }}>
-        <Field label={w.reason} kind="lines" value={why} onChange={(typed) => setWhy(typed.slice(0, MOST))} />
+        <Brought of={form} />
+        <Field label={w.reason} kind="lines" value={why} onChange={(typed) => form.set({ why: typed.slice(0, MOST) })} />
         {data ? (
           <View style={{ gap: 8 }}>
             <Words as="note" weight="600" heading={3}>
               {w.manager}
             </Words>
-            <Choices label={w.manager} choices={data.managers.map(({ userId, name }) => ({ id: userId, words: name }))} chosen={chosen} onChoose={setManager} />
+            <Choices label={w.manager} choices={data.managers.map(({ userId, name }) => ({ id: userId, words: name }))} chosen={chosen} onChoose={(next) => form.set({ manager: next })} />
             <Words as="note" tone="mute">
               {w.managerHint}
             </Words>

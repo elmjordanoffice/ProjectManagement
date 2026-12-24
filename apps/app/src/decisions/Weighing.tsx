@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { keptDroppedText, type DecisionPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Field, Go, Panel, useLook, useTell, Words } from '../kit';
 import { ByDeputy } from '../registers/log/Part';
 import { Refused } from './parts';
@@ -65,16 +67,16 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
           {[keptDroppedText(locale, deputy.kept, deputy.dropped ?? 0), m.money.decisions.deputyNever, ...(deputy.handWritten ? [m.drafting.handWritten] : [])].map((x) => x.replace(/[.]$/, '')).join('. ')}.
         </Words>
       ) : null}
-      {writing ? <OptionPanel acts={acts} w={w} onClose={() => setWriting(false)} /> : null}
+      {writing ? <OptionPanel id={read.of.decision.id} acts={acts} w={w} onClose={() => setWriting(false)} /> : null}
     </View>
   );
 }
 
-function OptionPanel({ acts, w, onClose }: { acts: DecisionActs; w: DecisionPageWords; onClose: () => void }) {
+function OptionPanel({ id, acts, w, onClose }: { id: string; acts: DecisionActs; w: DecisionPageWords; onClose: () => void }) {
   const tell = useTell();
-  const [label, setLabel] = useState('');
-  const [then, setThen] = useState('');
-  const add = () => label.trim() && acts.addOption.mutate({ label: label.trim(), consequence: then.trim() || null }, { onSuccess: () => (tell(label.trim()), onClose()) });
+  const form = useForm('decisionOption', id, { label: '', then: '' });
+  const { label, then } = form.written;
+  const add = () => label.trim() && void acts.addOption.mutateAsync({ label: label.trim(), consequence: then.trim() || null }, { onSuccess: () => (tell(label.trim()), onClose()) }).then(form.letGo, () => undefined);
   return (
     <Panel
       open
@@ -90,8 +92,9 @@ function OptionPanel({ acts, w, onClose }: { acts: DecisionActs; w: DecisionPage
       }
     >
       <View style={{ gap: 20, paddingBottom: 12 }}>
-        <Field kind="lines" label={w.option.words} value={label} onChange={(v) => setLabel(v.slice(0, 500))} focused />
-        <Field kind="lines" label={w.option.then} value={then} onChange={(v) => setThen(v.slice(0, 1000))} help={w.optional} />
+        <Brought of={form} />
+        <Field kind="lines" label={w.option.words} value={label} onChange={(v) => form.set({ label: v.slice(0, 500) })} focused />
+        <Field kind="lines" label={w.option.then} value={then} onChange={(v) => form.set({ then: v.slice(0, 1000) })} help={w.optional} />
       </View>
     </Panel>
   );

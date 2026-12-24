@@ -1,6 +1,8 @@
 /** What a review asks for in a panel: why an item is returned, what a client's product owner answered, and the record's own details. */
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Choices, DayField, Field, Go, NotSaved, Panel, Pill, Pills, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -21,6 +23,7 @@ export type DoneItem = ReviewView['done'][number];
 /** What may be written in the record. */
 const MOST = { next: 280, reason: 500, note: 500 };
 const EVIDENCE = ['said_in_review', 'email', 'letter'] as const;
+const TOLD: { outcome: 'accepted' | 'returned'; evidence: (typeof EVIDENCE)[number]; reason: string; note: string } = { outcome: 'accepted', evidence: 'said_in_review', reason: '', note: '' };
 
 /** Returned with a reason, by the product owner. */
 export function ReturnPanel({ w, item, onClose }: ReviewPage & { item: DoneItem; onClose: () => void }) {
@@ -29,7 +32,8 @@ export function ReturnPanel({ w, item, onClose }: ReviewPage & { item: DoneItem;
   const projectId = useProjectId();
   const save = useSave(ritualsWhy);
   const { returnReason } = m.rituals.review;
-  const [reason, setReason] = useState('');
+  const form = useForm('itemAnswer', `${item.id} returned`, { reason: '' });
+  const { reason } = form.written;
   return (
     <Panel
       open
@@ -43,14 +47,15 @@ export function ReturnPanel({ w, item, onClose }: ReviewPage & { item: DoneItem;
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={reason.trim() ? null : returnReason} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() }), m.rituals.today.returned, onClose)}>
+          <Go wide waiting={save.busy} notYet={reason.trim() ? null : returnReason} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() }).then(form.letGo), m.rituals.today.returned, onClose)}>
             {w.waiting.returnIt}
           </Go>
         </>
       }
     >
       <View style={{ gap: 18 }}>
-        <Field label={returnReason} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, MOST.reason))} focused />
+        <Brought of={form} />
+        <Field label={returnReason} kind="lines" value={reason} onChange={(v) => form.set({ reason: v.slice(0, MOST.reason) })} focused />
       </View>
     </Panel>
   );
@@ -68,10 +73,8 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
   const { ritual } = w;
   // One that was returned already has its answer, so it is taken in only when it is asked for.
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set(items.length > 1 ? items.filter((i) => i.answer).map((i) => i.id) : []));
-  const [outcome, setOutcome] = useState<'accepted' | 'returned'>('accepted');
-  const [evidence, setEvidence] = useState<(typeof EVIDENCE)[number]>('said_in_review');
-  const [reason, setReason] = useState('');
-  const [note, setNote] = useState('');
+  const form = useForm('itemAnswer', `${view.sprint.id} told`, TOLD);
+  const { outcome, evidence, reason, note } = form.written;
   const returned = outcome === 'returned';
   const taken = items.filter((i) => !left.has(i.id));
   const send = async () => {
@@ -82,6 +85,7 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
       await refresh();
       throw error;
     }
+    form.letGo();
   };
   return (
     <Panel
@@ -99,6 +103,7 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
       }
     >
       <View style={{ gap: 22 }}>
+        <Brought of={form} />
         <WhichItems items={items.map(({ id, name, estimateTenths: e }) => ({ id, name, estimate: e === null ? null : e / 10 }))} without={left} onWithout={setLeft} label={ritual.which} add={ritual.take} leave={ritual.leave} w={w} />
         <Choices
           label={r.outcome}
@@ -107,11 +112,11 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
             { id: 'returned', words: words.return },
           ]}
           chosen={outcome}
-          onChoose={setOutcome}
+          onChoose={(next) => form.set({ outcome: next })}
         />
-        {returned ? <Field label={r.returnReason} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, MOST.reason))} /> : null}
-        <Choices label={r.evidence} choices={EVIDENCE.map((id) => ({ id, words: words.evidence[id] }))} chosen={evidence} onChoose={setEvidence} />
-        <Field label={r.note} value={note} onChange={(v) => setNote(v.slice(0, MOST.note))} />
+        {returned ? <Field label={r.returnReason} kind="lines" value={reason} onChange={(v) => form.set({ reason: v.slice(0, MOST.reason) })} /> : null}
+        <Choices label={r.evidence} choices={EVIDENCE.map((id) => ({ id, words: words.evidence[id] }))} chosen={evidence} onChoose={(next) => form.set({ evidence: next })} />
+        <Field label={r.note} value={note} onChange={(v) => form.set({ note: v.slice(0, MOST.note) })} />
       </View>
     </Panel>
   );
