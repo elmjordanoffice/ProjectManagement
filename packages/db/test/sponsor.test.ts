@@ -408,6 +408,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     rehearsal_held: one('select app.rehearsal_held($1) as r', [project]),
     work_started: one('select app.work_started($1) as r', [project]),
     archived_guests: one('select * from app.archived_guests($1)', [project]),
+    // Whom an owner or admin may name to manage a project they restore: nobody else is told.
+    restore_managers: one('select * from app.restore_managers($1)', [project]),
     archived_projects: one('select * from app.archived_projects()'),
     projects_to_delete: one('select * from app.projects_to_delete(null)'),
     // Whether an action is someone else's question: a yes or no, never the row.

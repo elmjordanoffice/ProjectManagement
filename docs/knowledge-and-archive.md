@@ -329,7 +329,7 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 
 ### 10.5 Restoring
 
-"Restore the project" «استعادة المشروع», on an archived project, for its project manager; and for an owner or admin, from Organisation → Projects, who names a project manager as when creating a project, and is not added to it. A reason is required. The sheet lists the guests whose access ended at archiving, none ticked; only those ticked are brought back, and an invitation withdrawn at archiving is sent anew. `app.restore_project` records a `restored` event. The project returns to Closing, writes are allowed, the status rule runs again on next read, and the history keeps every archiving and restoring.
+"Restore the project" «استعادة المشروع», on an archived project, for its project manager; and for an owner or admin, from Organisation → Projects, who names a project manager as when creating a project, and is not added to it. Where nobody of our side is left on the project, they choose any member of the organisation who is no guest, themselves included, and whoever is chosen joins it as its manager in the same act, with a line of their own in the audit trail (migration 0190). A reason is required. The sheet lists the guests whose access ended at archiving, none ticked; only those ticked are brought back, and an invitation withdrawn at archiving is sent anew. `app.restore_project` records a `restored` event. The project returns to Closing, writes are allowed, the status rule runs again on next read, and the history keeps every archiving and restoring.
 
 ### 10.6 Keeping and deleting archived projects
 
@@ -616,7 +616,7 @@ The tables, columns and functions in full are `docs/architecture.md` section 3.1
 | `archive_export` | Who asked, language, state, file, SHA-256, size, items, made at, expires at (seven days) |
 | `project_tombstone` | What a deleted project was, and who asked |
 
-Functions: `app.archive_items`, `app.add_archive_file`, `app.add_file_version`, `app.set_lifecycle`, `app.set_file_tags`, `app.set_file_sharing`, `app.keep_task_file`, `app.attach_signed_copy`, `app.archive_checks`, `app.archive_project`, `app.restore_project`, `app.refuse_when_archived` (the trigger), `app.search_everywhere`, `app.set_keep_archived`, `app.request_project_deletion`, `app.cancel_project_deletion`, `app.projects_to_delete` and `app.delete_project` (the worker's connection only); `app.project_role` ignores memberships whose access ended. Jobs: `read_archive_text`, `make_thumbnail`, `export_archive`.
+Functions: `app.archive_items`, `app.add_archive_file`, `app.add_file_version`, `app.set_lifecycle`, `app.set_file_tags`, `app.set_file_sharing`, `app.keep_task_file`, `app.attach_signed_copy`, `app.archive_checks`, `app.archive_project`, `app.restore_project`, `app.restore_managers` (whom an owner or admin may name), `app.refuse_when_archived` (the trigger), `app.search_everywhere`, `app.set_keep_archived`, `app.request_project_deletion`, `app.cancel_project_deletion`, `app.projects_to_delete` and `app.delete_project` (the worker's connection only); `app.project_role` ignores memberships whose access ended. Jobs: `read_archive_text`, `make_thumbnail`, `export_archive`.
 
 **3h-b**, one migration (`…_3h_knowledge.sql`):
 

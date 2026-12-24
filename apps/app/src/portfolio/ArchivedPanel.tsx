@@ -99,11 +99,16 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const [manager, setManager] = useState<string | null>(null);
   const w = m.archive.restoring;
   const { why: first } = portfolioPageWords(locale).archived;
-  const chosen = manager ?? data?.managers[0]?.userId ?? null;
+  // Whoever manages it is there already chosen. Where nobody of our side is left on it, no one is put on it who wasn't chosen.
+  const chosen = data?.managers.find((one) => one.userId === manager)?.userId ?? (data?.managerJoins ? null : data?.managers[0]?.userId) ?? null;
   const note = why.trim();
   const restore = () =>
     save(async () => {
-      await client.archive.restore.mutate({ projectId: row.id, note, guests: [], managerId: chosen });
+      await client.archive.restore.mutate({ projectId: row.id, note, guests: [], managerId: chosen }).catch(async (refused: unknown) => {
+        // Whoever was chosen may have left since: the people are read again before it says that it wasn't saved.
+        await refetch();
+        throw refused;
+      });
       say.success(w.restored);
       onClose();
       await Promise.all([refresh(), onAgain()]);
@@ -133,10 +138,13 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
             <Words as="note" weight="600" heading={3}>
               {w.manager}
             </Words>
+            {data.managerJoins ? <Words as="note">{w.managerJoins}</Words> : null}
             <Choices label={w.manager} choices={data.managers.map(({ userId, name }) => ({ id: userId, words: name }))} chosen={chosen} onChoose={setManager} />
-            <Words as="note" tone="mute">
-              {w.managerHint}
-            </Words>
+            {data.managerJoins ? null : (
+              <Words as="note" tone="mute">
+                {w.managerHint}
+              </Words>
+            )}
           </View>
         ) : unread ? (
           <NotLoaded error={unread} onRetry={() => void refetch()} />

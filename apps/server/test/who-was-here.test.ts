@@ -191,4 +191,18 @@ describe('an archived project', () => {
     expect((await l.api('faris').archive.restoreSheet.query({ projectId: P })).managers.map((m) => m.name)).toEqual(['Yousef Karim']);
     await expect(l.api('layla').archive.items.query({ projectId: P })).rejects.toSatisfy((e) => ['FORBIDDEN', 'NOT_FOUND'].includes(code(e) ?? ''));
   });
+
+  it('is restored once nobody of our side is left on it, and whoever is named joins it as its manager', async () => {
+    const sheet = (who: Who) => l.api(who).archive.restoreSheet.query({ projectId: P });
+    expect((await sheet('faris')).managerJoins).toBe(false);
+    await remove('yousef');
+    const members = (await l.api('faris').organisation.members.query()).members.filter((m) => m.role !== 'guest').map((m) => m.name);
+    expect((await sheet('faris')).managers.map((m) => m.name).sort()).toEqual([...members].sort());
+    expect(await sheet('faris')).toMatchObject({ namesManager: true, managerJoins: true });
+
+    const restore = (managerId: string | null) => l.api('faris').archive.restore.mutate({ projectId: P, note: 'Warranty fix for the results screen.', guests: [], managerId });
+    await expect(restore(DEMO.users.yousef.id)).rejects.toMatchObject({ message: 'managerNotOnProject' });
+    await restore(DEMO.users.faris.id);
+    expect((await l.api('faris').projects.get.query({ projectId: P })).myRole).toBe('manager');
+  });
 });
