@@ -163,6 +163,26 @@ const inTable = (page: Page) =>
     return { at: on.dataset.row ? 'name' : (on.dataset.cell ?? on.tagName.toLowerCase()), row: name.match(/^[A-Z]\d+/)?.[0] ?? name.slice(0, 24), words: (on as HTMLTextAreaElement).value ?? '' };
   });
 
+/** The rows of the Schedule on a phone as they are heard, and one that shows a line it isn't heard with: whoever speaks to their phone says what they read. */
+async function phoneRows(page: Page): Promise<{ heard: string[]; wrong: string | null }> {
+  const rows = await page.locator('main [role=listitem] [data-row]').evaluateAll((all) =>
+    all.map((row) => {
+      const plain = (words: string | null) => (words ?? '').replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '').trim();
+      const lines = (within: Element) => {
+        const texts = document.createTreeWalker(within, NodeFilter.SHOW_TEXT, (node) => (node.parentElement!.closest('[aria-hidden=true]') === within ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
+        const words: string[] = [];
+        while (texts.nextNode()) words.push(plain(texts.currentNode.textContent).replace(/^[,،.·]\s*/, ''));
+        return words.filter((one) => /[\p{L}\d]/u.test(one));
+      };
+      const drawn = row.querySelector(':scope > [aria-hidden=true]');
+      const heard = [...row.children].filter((part) => part !== drawn).map((part) => part.textContent);
+      return { heard: plain(row.getAttribute('aria-label') ?? heard.join(' ')), shown: drawn ? lines(drawn) : [] };
+    }),
+  );
+  const unsaid = rows.flatMap(({ heard, shown }) => shown.filter((one) => !heard.includes(one)).map((one) => `a row shows "${one}" and is heard as "${heard}"`));
+  return { heard: rows.map(({ heard }) => heard), wrong: rows.length ? (unsaid[0] ?? null) : 'no row was found' };
+}
+
 const RISKS = 'p3-register/log';
 /** Presses keys one after another in a table, and says where the first one that leads somewhere else than expected led. */
 async function walks(page: Page, lang: Lang, steps: readonly (readonly [key: string, at: string, row: string])[]): Promise<string | null> {
@@ -997,11 +1017,31 @@ const checks: Check[] = [
     story: 'p2-schedule/phase',
     width: 390,
     run: async (page, lang) => {
-      const rows = await page.locator('main [role=listitem] [data-row]').evaluateAll((all) => all.map((row) => row.getAttribute('aria-label') ?? ''));
+      const { heard: rows, wrong } = await phoneRows(page);
+      if (wrong) return wrong;
       const mute = rows.find((said) => said.split('. ').length < 3 || !/\d/.test(said.split('. ').slice(1).join()));
       if (!rows.length || mute !== undefined) return `of ${rows.length} rows one is heard as "${mute}"`;
       const never = pick(lang, 'Done/Waiting/late', 'مكتملة/بانتظار غيرها/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
       return never ? `no row is heard as "${never}"` : null;
+    },
+  },
+  {
+    name: 'schedule: on a phone, each row is heard with every line it shows while several are chosen, by date and by phase',
+    story: 'p2-schedule/plan',
+    width: 390,
+    run: async (page, lang) => {
+      const press = (role: 'button' | 'menuitem', name: string) => page.getByRole(role, { name, exact: true }).first().click();
+      await press('button', pick(lang, 'More', 'المزيد'));
+      await press('menuitem', pick(lang, 'Choose several', 'اختيار عدة مهام'));
+      await page.getByRole('checkbox').first().waitFor();
+      const byDate = await phoneRows(page);
+      if (byDate.wrong) return `by date, ${byDate.wrong}`;
+      await press('button', pick(lang, 'What is shown: By date, All 28', 'ما يظهر: حسب التاريخ، الكل 28'));
+      await page.getByRole('dialog').getByText(pick(lang, 'By phase', 'حسب المرحلة'), { exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Done', 'تم'), exact: true }).click();
+      await page.getByRole('group', { name: 'Design', exact: true }).getByRole('checkbox').first().waitFor();
+      const byPhase = await phoneRows(page);
+      return byPhase.wrong && `by phase, ${byPhase.wrong}`;
     },
   },
   {
