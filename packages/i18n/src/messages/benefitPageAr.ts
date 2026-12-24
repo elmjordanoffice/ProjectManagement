@@ -77,8 +77,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     several: plural({ one: 'منفعة واحدة', two: 'منفعتان', few: '{count} منافع', many: '{count} منفعةً', other: '{count} منفعة' }),
     record: 'تسجيلها',
     recordSaid: 'تسجيلها: {benefit}، {period}',
-    owner: 'المسؤول عنها {name}',
-    nobody: 'بلا مسؤول بعد',
     none: 'لا قيمة ولا مستهدف يحلّ موعده قريبًا.',
     more: plural({ one: 'موعد آخر في الجدول الكامل', two: 'موعدان آخران في الجدول الكامل', few: '{count} مواعيد أخرى في الجدول الكامل', many: '{count} موعدًا آخر في الجدول الكامل', other: '{count} موعد آخر في الجدول الكامل' }),
   },
@@ -114,6 +112,18 @@ export const benefitPageAr: typeof benefitPageEn = {
     kept: 'لا يلزمها شيء، بحسب {name}: {reason}',
     ask: 'السؤال عنها من جديد',
   },
+  tiles: {
+    begin: 'ما الذي سيتحسن؟',
+    stands: 'وضع كل منفعة',
+    next: 'ما يأتي بعد ذلك',
+    dates: 'المواعيد',
+    open: 'فتح هذه المنفعة',
+    openSaid: 'فتح {benefit}',
+    itStands: 'وضعها الآن',
+    details: 'التفاصيل',
+    unset: 'تُسجَّل قيمها بعد تحديد ذلك',
+    ready: 'يمكن اعتمادها محققة',
+  },
   table: { back: 'المنافع', latest: 'آخر قيمة' },
 
   page: {
@@ -125,7 +135,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     setDay: 'تحديد يوم بدء القياس',
     setMeasure: 'تحديد طريقة القياس',
     correct: 'تصحيح قيمة',
-    more: 'المزيد',
     change: 'تغيير نصها',
     setAside: 'استبعاد',
     early: plural({

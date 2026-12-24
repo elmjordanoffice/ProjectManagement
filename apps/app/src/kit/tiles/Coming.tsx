@@ -5,10 +5,15 @@ import { Tile } from './Tile';
 import { PageHead, TilePage } from './TilePage';
 
 /** A page of tiles before what it shows has come, in the places its tiles will have, and when it couldn't come. */
-export function Coming({ title, back, failed, onRetry }: ComingProps) {
+export function Coming({ title, back, views, failed, onRetry }: ComingProps) {
   const waits = (height: number): ReactNode => <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height }]} />;
   return (
-    <TilePage head={<PageHead back={back} title={title} />}>
+    <TilePage head={
+        <>
+          <PageHead back={back} title={title} />
+          {views}
+        </>
+      }>
       {failed ? (
         <Tile size="full">
           <NotLoaded error={failed} onRetry={onRetry} />

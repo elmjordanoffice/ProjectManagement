@@ -67,9 +67,14 @@ test.beforeAll(async ({ browser }) => {
 test('M1: Benefits answers first at three widths and as a list; B1’s page says where each value came from and who set how it is measured; Hana changes where its values come from', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/scope?view=benefits');
   await expect(page.getByRole('heading', { level: 1, name: 'One benefit is short of its target' })).toBeVisible();
-  for (const [benefit, stands] of [[B1, 'Short of its target'], [B2, 'Realised'], [B3, 'Too early to say, 1 value of 3']] as const) await expect(page.getByRole('link', { name: `${benefit} ${stands}` })).toBeVisible();
+  // A tile for each: its name, how it stands, and how much of the way to its target it has come.
+  for (const [benefit, stands] of [[B1, 'Short of its target'], [B2, 'Realised'], [B3, 'Too early to say, 1 value of 3']] as const) {
+    await expect(page.getByRole('heading', { level: 2, name: benefit })).toBeVisible();
+    await expect(page.getByText(stands, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Open ${benefit}` })).toBeVisible();
+  }
   const drawing = page.getByRole('img', { name: new RegExp(`^${B1}: Short of its target`) });
-  await expect(drawing).toHaveAccessibleName(words('2,350 calls in February, 4,200 before, Target 1,500 by 30 April;'));
+  await expect(drawing).toHaveAccessibleName(words('2,350 calls in February, 4,200 before, Target 1,500 by 30 April', '$'));
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Show as a list' }).click();
   const list = page.getByRole('dialog', { name: '3 benefits' });
@@ -89,7 +94,7 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   }
 
   await page.goto('/plan/scope?view=benefits');
-  await page.getByRole('link', { name: `${B1} Short of its target` }).click();
+  await page.getByRole('link', { name: `Open ${B1}` }).click();
   await expect(page.getByRole('heading', { level: 1, name: '850 to go by 30 April' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: B1 })).toBeVisible();
   await expect(page.getByRole('img', { name: 'September 2026, before: 4,200 calls; November 2026: 3,900 calls; December 2026: 3,100 calls; January: 2,600 calls; February: 2,350 calls; Target 1,500 calls by 30 April' })).toBeVisible();
@@ -125,7 +130,7 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
 
 test('M2: every month of B1 holds a value, so Omar is told when March’s can be recorded; March refused; November’s second value is a correction with its reason, both kept', async ({ browser }) => {
   const page = await open(browser, 'omar', '/plan/scope?view=benefits');
-  await expect(page.getByRole('list', { name: 'Next' }).getByRole('listitem').first()).toContainText(words('March’s values can be recorded'));
+  await expect(page.getByRole('listitem').filter({ hasText: 'values can be recorded' }).first()).toContainText(words('March’s values can be recorded'));
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
   await expect(page.getByRole('heading', { level: 1, name: '850 to go by 30 April' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Record / })).toHaveCount(0);

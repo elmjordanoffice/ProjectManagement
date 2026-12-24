@@ -56,7 +56,7 @@ export function trackOf(at: SlipReader, b: BenefitRow): TrackRow {
 export const tracksSaid = (at: SlipReader, benefits: readonly BenefitRow[]): string => benefits.map((b) => lineOf(at, b)).join(at.locale === 'ar' ? '؛ ' : '; ');
 
 /** One benefit in a line: its name, how it stands, its latest value, the one from before and its target. */
-function lineOf(at: SlipReader, b: BenefitRow): string {
+export function lineOf(at: SlipReader, b: BenefitRow): string {
   return `${isolateName(at.locale, benefitName(b.title))}: ${[standsOf(at, b), ...factsOf(at, b)].join(at.locale === 'ar' ? '، ' : ', ')}`;
 }
 

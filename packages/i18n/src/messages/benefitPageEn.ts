@@ -61,8 +61,6 @@ export const benefitPageEn = {
     several: plural({ one: '1 benefit', other: '{count} benefits' }),
     record: 'Record it',
     recordSaid: 'Record it: {benefit}, {period}',
-    owner: '{name} answers for it',
-    nobody: 'Nobody answers for it yet',
     none: 'No value and no target is coming up.',
     more: plural({ one: '1 more in the full table', other: '{count} more in the full table' }),
   },
@@ -92,6 +90,19 @@ export const benefitPageEn = {
     kept: 'Fine as it is, said {name}: {reason}',
     ask: 'Ask again',
   },
+  /** The page's tiles, and the ones of a benefit's own page. */
+  tiles: {
+    begin: 'Say what gets better',
+    stands: 'How each stands',
+    next: 'What comes next',
+    dates: 'Dates',
+    open: 'Open this benefit',
+    openSaid: 'Open {benefit}',
+    itStands: 'How it stands',
+    details: 'The details',
+    unset: 'Its values can be recorded once this is set',
+    ready: 'It can be marked as realised',
+  },
   table: { back: 'Benefits', latest: 'Latest value' },
 
   /** One benefit. */
@@ -104,7 +115,6 @@ export const benefitPageEn = {
     setDay: 'Set the day measuring starts',
     setMeasure: 'Set how it is measured',
     correct: 'Correct a value',
-    more: 'More',
     change: 'Change its words',
     setAside: 'Set aside',
     /** Under the large thing, where the drawing doesn't say it. */

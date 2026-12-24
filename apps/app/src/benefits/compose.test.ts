@@ -1,7 +1,7 @@
 import { importColumns, importPeriod, type MeasureField } from '@almodeer/domain';
 import { benefitPageWords } from '@almodeer/i18n';
 import { describe, expect, it } from 'vitest';
-import { composeImport, composeNext, composeStory, settingsOf, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
+import { composeImport, composeNext, composeStory, leadOf, settingsOf, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
 import type { BenefitHistory, ImportRow } from './data';
 import { freePeriods, heldFor, kindsOffered, nextUp, periodFirst, periodInFile, periodsFor, periodsOffered, typedNumber } from './recording';
 import { benefit, CALLS, historyOf, PRINTS, SOONER, THREE, TODAY } from './test/qamar';
@@ -67,6 +67,28 @@ describe('what comes next', () => {
   it('says the day that measuring starts', () => {
     const later = benefit({ ...PRINTS, startedOn: null, start: { kind: 'date', date: '2027-05-01' }, values: [] });
     expect(composeNext([later], TODAY).map(({ is, on }) => [is, on])).toEqual([['starts', '2027-05-01'], ['target', '2027-06-30']]);
+  });
+});
+
+describe('what needs the reader first', () => {
+  const page = { benefits: THREE, drafts: 0, gaps: [], changes: true, today: TODAY };
+  const waits = calls_({ values: CALLS.values!.slice(0, 2) });
+
+  it('is the benefits nobody has confirmed, then a value that waits, then what a benefit lacks', () => {
+    const gaps = [{ key: 'benefit:B3:owner' }];
+    expect(leadOf({ ...page, benefits: [waits], drafts: 2, gaps })).toEqual({ is: 'drafts' });
+    expect(leadOf({ ...page, benefits: [waits], gaps })).toMatchObject({ is: 'due', next: { for: '2027-01-31', count: 2, benefit: { id: 'B1' } } });
+    expect(leadOf({ ...page, gaps })).toEqual({ is: 'gap', key: 'benefit:B3:owner' });
+  });
+
+  it('asks nobody for a value they can’t record', () => {
+    expect(leadOf({ ...page, benefits: [{ ...waits, canRecord: false }] })).toBeNull();
+  });
+
+  it('is nothing when nothing waits, and the first benefit where there is none', () => {
+    expect(leadOf(page)).toBeNull();
+    expect(leadOf({ ...page, benefits: [] })).toEqual({ is: 'begin' });
+    expect(leadOf({ ...page, benefits: [], changes: false })).toBeNull();
   });
 });
 

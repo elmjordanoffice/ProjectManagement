@@ -98,6 +98,17 @@ export function composeNext(benefits: readonly BenefitItem[], today: string): Ne
   return [...due.sort(byDay), ...[...soon.values(), ...days].sort(byDay)];
 }
 
+/** What needs the reader first: benefits nobody has confirmed, then a value that waits for them, then what a benefit still lacks. */
+export type LeadIs = { is: 'drafts' } | { is: 'due'; next: Extract<NextUp, { is: 'due' }> } | { is: 'gap'; key: string } | { is: 'begin' } | null;
+
+export function leadOf(of: { benefits: readonly BenefitItem[]; drafts: number; gaps: readonly { key: string }[]; changes: boolean; today: string }): LeadIs {
+  if (of.drafts) return { is: 'drafts' };
+  const next = composeNext(of.benefits, of.today).find((one) => one.is === 'due' && one.benefit.canRecord);
+  if (next?.is === 'due') return { is: 'due', next };
+  if (of.gaps[0]) return { is: 'gap', key: of.gaps[0].key };
+  return of.changes && !of.benefits.length ? { is: 'begin' } : null;
+}
+
 /** One benefit's drawing: its places, with the day of its target's figure left out where it has none. */
 export const timelineOf = (b: BenefitItem, today: string): BenefitTimeline =>
   benefitTimeline({ every: b.measure.every, baseline: b.baseline, measured: b.measured, startedOn: b.startedOn, targetDate: b.measure.targetValue === undefined ? null : b.targetDate, closed: closed(b) }, today);

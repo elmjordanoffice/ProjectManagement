@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { BenefitsTable } from '../../benefits/BenefitsTable';
 import { BenefitsView } from '../../benefits/BenefitsView';
+import { BenefitsWaiting } from '../../benefits/BenefitsWaiting';
 import { benefitHref, BENEFITS_HREF } from '../../benefits/say';
 import { useBenefitsActs, useBenefitsSeen } from '../../benefits/usePages';
 import { Loading, NotLoaded } from '../../kit';
@@ -60,7 +61,7 @@ function Benefits({ views, table, manages, entry }: GivenProps & { manages: bool
   const router = useRouter();
   const { seen, failed, retry } = useBenefitsSeen(manages);
   const acts = useBenefitsActs();
-  if (!seen) return <Waiting views={views} failed={failed} onRetry={retry} />;
+  if (!seen) return <BenefitsWaiting views={views} failed={failed} onRetry={retry} />;
   if (entry && seen.benefits.some(({ id }) => id === entry)) return <Redirect href={benefitHref(entry) as Href} />;
   if (table && seen.benefits.length) return <BenefitsTable seen={seen} acts={acts} back={BENEFITS_HREF} onOpen={(id) => router.push(benefitHref(id) as Href)} />;
   return <BenefitsView seen={seen} acts={acts} views={views} tableHref={`${BENEFITS_HREF}&table=1`} opens={entry && seen.drafts.some(({ id }) => id === entry) ? { is: 'drafts', only: entry } : null} />;

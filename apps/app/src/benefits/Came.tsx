@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { benefitAmount, benefitCame, benefitPageWords, benefitWhen, interpolate, isolate, isolateName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
-import { Act, Acts, Heading, Lines, Row, Rows, Words } from '../kit';
+import { Act, Acts, Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
 import { composeStory, timelineOf, type Happened } from './compose';
 import type { BenefitSeen } from './contract';
 
@@ -9,9 +9,9 @@ import type { BenefitSeen } from './contract';
 const SHOWN = 8;
 
 /** Where each value came from: the latest period first, each with who recorded it, from what, and what was corrected or withdrawn. */
-export function Came({ seen: { today, benefit, history }, at }: { seen: BenefitSeen; at: SlipReader }) {
+export function Came({ seen: { today, benefit, history }, at, onCorrect }: { seen: BenefitSeen; at: SlipReader; /** For whoever records its values, once there is one to correct. */ onCorrect: (() => void) | undefined }) {
   const { locale } = at;
-  const w = benefitPageWords(locale).history;
+  const { history: w, page } = benefitPageWords(locale);
   const [all, setAll] = useState(false);
   const story = composeStory(history);
   const shown = all || story.length <= SHOWN + 1 ? story : story.slice(0, SHOWN);
@@ -26,9 +26,8 @@ export function Came({ seen: { today, benefit, history }, at }: { seen: BenefitS
     return interpolate(one.reason ? w.was : w.wasNoReason, { value: one.was === null ? '–' : value(one.was), date: day, reason: isolate(one.reason ?? '') });
   };
   return (
-    <View>
-      <Heading>{w.title}</Heading>
-      <View style={{ marginTop: 10, gap: 14 }}>
+    <Tile name={w.title}>
+      <View style={{ marginTop: 4, gap: 14 }}>
         {story.length ? (
           <Rows label={w.title}>
             {shown.map(({ id, kind, for: on, value, happened }) => {
@@ -55,6 +54,11 @@ export function Came({ seen: { today, benefit, history }, at }: { seen: BenefitS
           </Acts>
         ) : null}
       </View>
-    </View>
+      {onCorrect ? (
+        <TileActs>
+          <Second onPress={onCorrect}>{page.correct}</Second>
+        </TileActs>
+      ) : null}
+    </Tile>
   );
 }

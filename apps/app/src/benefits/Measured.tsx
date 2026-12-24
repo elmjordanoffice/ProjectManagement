@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { SHARINGS, type MeasureField } from '@almodeer/domain';
 import { benefitName, benefitOften, benefitPlain, benefitPageWords, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
-import { Act, Heading, Lines, Row, Rows, Words } from '../kit';
+import type { ReactNode } from 'react';
+import { Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
 import { useStacked } from '../kit/parts/Rows';
 import { Clause } from '../registers/clauses';
 import { settingsOf } from './compose';
@@ -27,19 +28,8 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
   ];
   const told = facts.filter(({ says }) => says);
   return (
-    <View>
-      <Heading
-        end={
-          onChange ? (
-            <Act small onPress={onChange}>
-              {told.length ? w.change : w.set}
-            </Act>
-          ) : undefined
-        }
-      >
-        {w.title}
-      </Heading>
-      <View style={{ marginTop: 10, gap: 14 }}>
+    <Tile name={w.title}>
+      <View style={{ marginTop: 4, gap: 14 }}>
         {told.length ? (
           <Rows label={w.title}>
             {told.map(({ name, field, says }) => {
@@ -60,12 +50,17 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
           </Words>
         ) : null}
       </View>
-    </View>
+      {onChange ? (
+        <TileActs>
+          <Second onPress={onChange}>{told.length ? w.change : w.set}</Second>
+        </TileActs>
+      ) : null}
+    </Tile>
   );
 }
 
 /** The benefit in the words somebody wrote or the contract holds, with the clause that says so. */
-export function Written({ seen: { benefit, entry, written, manages }, at }: { seen: BenefitSeen; at: SlipReader }) {
+export function Written({ seen: { benefit, entry, written, manages }, at, children }: { seen: BenefitSeen; at: SlipReader; /** What its words still lack. */ children: ReactNode }) {
   const { locale } = at;
   const { written: w, form } = benefitPageWords(locale);
   const { words, targetDate, sharing, refs } = benefit;
@@ -76,9 +71,8 @@ export function Written({ seen: { benefit, entry, written, manages }, at }: { se
   ].filter((one) => one.words);
   if (!said.length && !entry?.description && !manages) return null;
   return (
-    <View>
-      <Heading>{w.title}</Heading>
-      <View style={{ marginTop: 14, gap: 14 }}>
+    <Tile name={w.title}>
+      <View style={{ marginTop: 6, gap: 14 }}>
         {entry?.description ? <Words record="whole">{entry.description}</Words> : null}
         {said.map((one) => (
           <View key={one.name}>
@@ -101,7 +95,8 @@ export function Written({ seen: { benefit, entry, written, manages }, at }: { se
             {`${form.sharing}: ${sharing === SHARINGS[0] ? form.inside : form.outside}`}
           </Words>
         ) : null}
+        {children}
       </View>
-    </View>
+    </Tile>
   );
 }

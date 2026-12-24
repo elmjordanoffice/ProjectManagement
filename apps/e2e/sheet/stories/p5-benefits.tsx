@@ -3,8 +3,8 @@ import { BenefitsTable } from '@/benefits/BenefitsTable';
 import { BenefitsView, type BenefitsOpen } from '@/benefits/BenefitsView';
 import type { BenefitsActs, BenefitsSeen } from '@/benefits/contract';
 import { benefit, CALLS, entryOf, IMPORTS, PEOPLE, PRINTS, SOONER, THREE, TODAY } from '@/benefits/test/qamar';
-import { Loading, NotLoaded } from '@/kit';
-import { ScopeFrame, type ScopeViews } from '@/registers/scope/ScopeFrame';
+import { BenefitsWaiting } from '@/benefits/BenefitsWaiting';
+import type { ScopeViews } from '@/registers/scope/ScopeFrame';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -52,7 +52,7 @@ const stories: Stories = {
   reader: show({ manages: false, benefits: THREE.map((one) => ({ ...one, canRecord: false })), lastImport: null }, null, ['benefits']),
   archived: show({ archivedOn: '2027-03-05', benefits: [waits, ...THREE.slice(1)] }),
   table: page(<BenefitsTable seen={SEEN} acts={ACTS} back="/plan/scope?view=benefits" onOpen={() => {}} />),
-  loading: page(<ScopeFrame views={views()} top={<Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />),
-  failed: page(<ScopeFrame views={views()} top={<NotLoaded error={new Error('offline')} onRetry={() => {}} />} />),
+  loading: page(<BenefitsWaiting views={views()} failed={null} onRetry={() => {}} />),
+  failed: page(<BenefitsWaiting views={views()} failed={new Error('offline')} onRetry={() => {}} />),
 };
 export default stories;

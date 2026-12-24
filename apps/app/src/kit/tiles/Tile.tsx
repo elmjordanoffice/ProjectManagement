@@ -72,7 +72,7 @@ export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
   );
 }
 
-function Inside({ name, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size'> & { width: number; columns: TileColumns }) {
+function Inside({ name, record, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size'> & { width: number; columns: TileColumns }) {
   const { appearance, plain, rtl, scale } = useLook();
   const { space, line } = useTiled();
   const lead = tone === 'lead';
@@ -91,11 +91,11 @@ function Inside({ name, under, who, open, tone = 'plain', width, columns, childr
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginBottom: 4 }}>
             {who ? <Face {...who} size="tile" /> : null}
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Words as="name" heading={2}>
+              <Words as="name" heading={2} record={record ? 'longer' : undefined}>
                 {name}
               </Words>
               {under ? (
-                <Words as="small" weight="400" tone="mute">
+                <Words as="small" weight="400" tone="mute" record={record ? 'longer' : undefined}>
                   {under}
                 </Words>
               ) : null}

@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import type { BenefitVerdictKey } from '@almodeer/domain';
 import { benefitAmount, benefitPageWords, benefitWhen, interpolate, isolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
-import { Act, Acts, Done, Heading, Lines, Row, Rows, Words } from '../kit';
+import type { ReactNode } from 'react';
+import { Act, Acts, Done, Lines, Row, Rows, Tile, Words } from '../kit';
 import { verdictsOf, type VerdictRow } from './compose';
 import type { BenefitSeen } from './contract';
 
@@ -13,10 +14,12 @@ interface VerdictProps {
   onJudge: (verdict: BenefitVerdictKey) => void;
   /** A verdict given today is taken back in one press. */
   onUndo: () => void;
+  /** Why it couldn't be. */
+  children: ReactNode;
 }
 
 /** What somebody said of the benefit in the end, or can say: that it was realised, that it wasn't, or that nobody measures it any more. */
-export function Verdict({ seen: { today, benefit, offered, history }, at, main, onJudge, onUndo }: VerdictProps) {
+export function Verdict({ seen: { today, benefit, offered, history }, at, main, onJudge, onUndo, children }: VerdictProps) {
   const { locale } = at;
   const w = benefitPageWords(locale).verdict;
   const [last, ...earlier] = verdictsOf(history);
@@ -25,9 +28,8 @@ export function Verdict({ seen: { today, benefit, offered, history }, at, main, 
   const ways = offered.filter((verdict) => verdict !== main && !(undone && verdict === 'measuring'));
   const before = now ? earlier : [last, ...earlier].filter((one) => one !== undefined);
   return (
-    <View>
-      <Heading size="name">{w.title}</Heading>
-      <View style={{ marginTop: 8, gap: 12 }}>
+    <Tile name={w.title}>
+      <View style={{ marginTop: 6, gap: 12 }}>
         {now ? (
           <View style={{ gap: 4 }}>
             {undone ? <Done words={w.marked[now.verdict]} undo={onUndo} landing={VERDICT} /> : <Words weight="600">{w.marked[now.verdict]}</Words>}
@@ -54,8 +56,9 @@ export function Verdict({ seen: { today, benefit, offered, history }, at, main, 
             ))}
           </Rows>
         ) : null}
+        {children}
       </View>
-    </View>
+    </Tile>
   );
 }
 

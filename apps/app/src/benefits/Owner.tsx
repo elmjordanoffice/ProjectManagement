@@ -2,18 +2,18 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { benefitName, benefitPageWords, benefitSentence, benefitWhen, interpolate, isolateName, joinList, type SlipReader } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Heading, useLook, Words } from '../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { Tile, useLook, Words } from '../kit';
 import { initialsOf } from '../ui/Bits';
 import type { Answerer, BenefitSeen } from './contract';
 import { useLetter } from './useLetter';
 
 /** Who answers for a benefit, with a way to write to them, and the deliverables it rests on. */
-export function Owner({ seen: { benefit, owner }, at, ways, children }: { seen: BenefitSeen; at: SlipReader; /** What can be done while nobody does. */ ways: ReactNode; children: ReactNode }) {
+export function Owner({ seen: { benefit, owner }, at, size, ways, children }: { seen: BenefitSeen; at: SlipReader; size: TileSize; /** What can be done while nobody does. */ ways: ReactNode; children: ReactNode }) {
   const w = benefitPageWords(at.locale).owner;
   return (
-    <View>
-      <Heading>{w.title}</Heading>
-      <View style={{ marginTop: 14, gap: 12 }}>
+    <Tile size={size} name={w.title}>
+      <View style={{ marginTop: 10, gap: 12 }}>
         {owner ? (
           <Someone key={owner.id} owner={owner} benefit={benefit} at={at} />
         ) : (
@@ -29,7 +29,7 @@ export function Owner({ seen: { benefit, owner }, at, ways, children }: { seen: 
         ) : null}
         {children}
       </View>
-    </View>
+    </Tile>
   );
 }
 

@@ -232,7 +232,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
   // The benefits the contract gives can be measured from go-live on.
   await page.goto('/plan/scope?view=benefits');
   await expect(heading(page, drawn('Benefits are measured after go-live'))).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: T.bookings.replace(/\.$/, '') })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: `Open ${T.bookings.replace(/\.$/, '')}` })).toBeVisible();
   // The communication plan says what it holds and whom it misses under the next message.
   await page.goto('/plan/stakeholders?view=communication');
   await expect(page.getByText('3 regular messages and 1 notice; nothing reaches Bayan Hosting.')).toBeVisible();

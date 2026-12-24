@@ -34,6 +34,8 @@ export interface PageHeadProps {
 export interface ComingProps {
   title: string;
   back?: ReactNode;
+  /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
+  views?: ReactNode;
   /** What went wrong. */
   failed: unknown;
   onRetry: () => void;
@@ -43,6 +45,8 @@ export interface ComingProps {
 export interface TileProps {
   /** What it is about. The lead tile has none: its line is its heading. */
   name?: string;
+  /** The name, and the line under it, are what a person typed, in either language. */
+  record?: boolean;
   /** One quieter line under the name. */
   under?: string;
   /** Whose tile it is. */
