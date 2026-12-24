@@ -10,7 +10,7 @@ import { firstGroup, kindsShown, quietRoom } from './layout';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
-import { cardOf, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
+import { cardOf, comingBeside, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
 import { costOf, countsOf, goLiveOf } from '../standing';
 
 const TODAY = '2027-03-10';
@@ -277,6 +277,15 @@ describe('dated and undated rows', () => {
     const five = ['issues', 'questions', 'drafts', 'gaps', 'lessons'];
     expect(kindsShown(five)).toEqual(five);
     expect(kindsShown([...five, 'rehearse'])).toEqual(five.slice(0, 4));
+  });
+
+  it('leave out the date that has a tile of its own, and need no tile where nothing else comes', () => {
+    const rows = [{ id: 'task:a' }, { id: 'entry:b' }];
+    expect(comingBeside(rows, 'task:a')).toEqual([{ id: 'entry:b' }]);
+    expect(comingBeside(rows, null)).toEqual(rows);
+    expect(comingBeside([{ id: 'task:a' }], 'task:a')).toBeNull();
+    // A day with nothing ahead still says so.
+    expect(comingBeside([], 'task:a')).toEqual([]);
   });
 
   it('lead somewhere, each kind', () => {

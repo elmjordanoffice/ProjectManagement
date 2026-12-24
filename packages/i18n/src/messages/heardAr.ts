@@ -32,8 +32,6 @@ export const heardAr: typeof heardEn = {
     need: 'مطلوب بحلول {date}.',
     duty: 'كان موعده {date}، ولا شيء يفيد بإتمامه.',
     risk: 'كان موعد مراجعته {date}.',
-    one: 'كان {name} مطلوبًا بحلول {date}.',
-    oneAhead: '{name} مطلوب بحلول {date}.',
     many: plural({
       one: 'أمر واحد بانتظار خبر منهم.',
       two: 'أمران بانتظار خبر منهم.',

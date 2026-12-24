@@ -1,15 +1,16 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { deliveryWords, waitsForText } from '@almodeer/i18n';
 import type { Commitment } from '../../commitments/data';
 import { Face } from '../../drawings';
-import { DayCards, Done, Facts, Lines, Row, Rows, Second, Tile, TileActs, useLook, Words, type DayCardsProps } from '../../kit';
+import { DayCards, Done, Facts, Row, Rows, Second, Tile, TileActs, useLook, Words, type DayCardsProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
 import { faceOf, sideOf } from '../faces';
 import { AskPanel, askerOf, useMineWords } from './Ask';
-import { lastWord, ownOpen, shownNext, waitedFor } from './mine';
+import { lastWord, ownOpen, shownNext, waitedFor, waitsOfEach } from './mine';
 
 /** The reader's next dates: whom each is owed to, whom it is done with, and what it waits for where that has put its day in doubt. */
 export function NextForYou({ but, size }: { /** What the page already asks about. */ but: readonly Commitment[]; size: TileSize }) {
@@ -32,8 +33,9 @@ export function NextForYou({ but, size }: { /** What the page already asks about
     const others = c.owners.flatMap((o) => (o.personId !== work.myPersonId ? (people.get(o.personId) ?? []) : []));
     const waits = c.heldUp || c.overdue ? waitsForText(locale, c.waitsOn.flatMap((id) => names.get(id) ?? [])) : null;
     const notes = [
-      isLate(c) ? say.late(calendarDaysBetween(c.due, today), c.milestone) : slips(c) ? say.ends(c.finish) : delivered,
+      // The second day the contract holds reads on from the first, which stands above.
       c.otherDue ? words.orOn(c.otherDue) : null,
+      isLate(c) ? say.late(calendarDaysBetween(c.due, today), c.milestone) : slips(c) ? say.ends(c.finish) : delivered,
       owed && !delivered ? say.owedTo(owed.name, owed.kind === 'client') : null,
       others.length ? say.with(others) : null,
       waits,
@@ -78,24 +80,26 @@ export function WaitsFor({ size }: { size: TileSize }) {
   const all = waitedFor(work);
   return (
     <Tile size={size} name={say.parts.waits} open={all.length > WAITS_SHOWN ? { words: say.allWaits, ...go({ href: `${PAGE_HREF.commitments}?view=list` }) } : undefined}>
-      <Rows>
-        {all.slice(0, WAITS_SHOWN).map(({ piece, owners, mine, daysLate }) => {
-          const first = piece.owners.map((o) => people.get(o.personId)).find((p) => p !== undefined);
-          return (
-            <Row
-              key={piece.taskId}
-              face={<Face {...faceOf(first && { name: first.name, side: sideOf(first.partyKind) }, me)} size="small" />}
-              name={piece.name}
-              plain
-              note={
-                <Lines
-                  of={[
+      {waitsOfEach(all.slice(0, WAITS_SHOWN)).map(({ mine, waits }, i) => (
+        <View key={mine.taskId} style={{ marginTop: i ? 14 : 8 }}>
+          <Words as="note" tone="mute" heading={3}>
+            {say.yoursWaits(mine.name)}
+          </Words>
+          <Rows>
+            {waits.map(({ piece, owners, daysLate }) => {
+              const first = piece.owners.map((o) => people.get(o.personId)).find((p) => p !== undefined);
+              return (
+                <Row
+                  key={piece.taskId}
+                  face={<Face {...faceOf(first && { name: first.name, side: sideOf(first.partyKind) }, me)} size="small" />}
+                  name={piece.name}
+                  plain
+                  note={
                     // Delivered, it waits for whoever accepts it and not for the one who made it.
                     piece.delivered ? (
                       deliveryWords(locale, today, piece.delivered, piece.owedToPartyId ? parties.get(piece.owedToPartyId) : null).line
                     ) : (
                       <Facts
-                        key="who"
                         of={[
                           daysLate > 0 ? (
                             <Words key="late" as="note" weight="600" tone="lateInk">
@@ -111,16 +115,15 @@ export function WaitsFor({ size }: { size: TileSize }) {
                           )),
                         ]}
                       />
-                    ),
-                    say.forYours(mine.name),
-                  ]}
+                    )
+                  }
+                  open={openTask(piece.taskId)}
                 />
-              }
-              open={openTask(piece.taskId)}
-            />
-          );
-        })}
-      </Rows>
+              );
+            })}
+          </Rows>
+        </View>
+      ))}
     </Tile>
   );
 }

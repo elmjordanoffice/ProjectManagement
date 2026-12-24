@@ -22,6 +22,8 @@ export interface PinsRoom {
   sizeOf: (id: string) => { width: number; height: number } | undefined;
   /** Kept clear of the drawing's own edges by the words. */
   edge?: number;
+  /** How far the round corners at its foot reach in. No day's line stands there, where its own foot would be cut off. */
+  corner?: number;
 }
 
 export interface PlacedPin {
@@ -53,12 +55,22 @@ const APART = 4;
 const BESIDE = 7;
 
 /** The later a day, the higher its pin, so that no line passes through another's words. */
-export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf, edge = 8 }: PinsRoom): PinsLayout {
+export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf, edge = 8, corner = 0 }: PinsRoom): PinsLayout {
   const days = [today, ...pins.map((pin) => pin.on)].map(dayNumber);
+  const [soonest, latest] = [Math.min(...days), Math.max(...days)];
   const monthOf = (day: number) => dayNumber(`${isoOfDay(day).slice(0, 7)}-01`);
   // To the end of the last day's month, and at least half a year, so that a near date isn't drawn as if it were far.
-  const [, end = 0] = monthStarts(monthOf(Math.max(...days)) - 1, monthOf(Math.max(...days)) + 40);
-  const axis = (first: number, last = Math.max(end, first + 184)) => ({ first, last, at: (day: number) => round(((day - first) / (last - first)) * width) });
+  const [, end = 0] = monthStarts(monthOf(latest) - 1, monthOf(latest) + 40);
+  const axis = (from: number, to = Math.max(end, from + 184)) => {
+    let [first, last] = [from, to];
+    // Both ends move out until the soonest day and the latest stand clear of the corners. A drawing no wider than its corners has no such place.
+    const reach = () => Math.ceil((corner * (last - first)) / width);
+    while (width > corner * 4 && (soonest - first < reach() || last - latest < reach())) {
+      const room = reach();
+      [first, last] = [Math.min(first, soonest - room), Math.max(last, latest + room)];
+    }
+    return { first, last, at: (day: number) => round(((day - first) / (last - first)) * width) };
+  };
   const size = (id: string) => sizeOf(id) ?? { width: 0, height: 0 };
   const word = size('today');
   // Today's word stands after its line, or before it where a day that is near would run its own line through it.
@@ -68,7 +80,7 @@ export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf
     return to + edge <= width && !pins.some((pin) => at(dayNumber(pin.on)) > now && at(dayNumber(pin.on)) < to + APART);
   };
   const room = BESIDE + word.width + APART;
-  const near = axis(monthOf(Math.min(...days)));
+  const near = axis(monthOf(soonest));
   // With no room on either side the drawing begins as many days sooner as the word is long.
   const sooner = () => dayNumber(today) - Math.ceil((room * (near.last - dayNumber(today))) / (width - room));
   const { first, last, at } = afterFits(near) || near.at(dayNumber(today)) >= room || width <= room * 2 ? near : axis(sooner(), near.last);

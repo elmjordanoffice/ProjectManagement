@@ -84,8 +84,6 @@ function TheDay() {
   const said = useTalkRows(marks);
   const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0));
   const first = taken + own.length + Number(stacked.length > 0);
-  // What the page asks about has its day said already.
-  const next = !dark && 'next' in lead ? lead.next : null;
   const comes = shownNext(work, asks).length > 0;
   const waits = waitedFor(work).length > 0;
   const second = (i: number): TileSize | undefined => (taken + i === 1 ? (dark ? 'beside' : 'half') : undefined);
@@ -100,7 +98,7 @@ function TheDay() {
       {asking ? <AskTile of={asks} by={askerOf(work)} size={dark ? 'beside' : 'full'} named={!dark} /> : null}
       {own.map((matter, i) => (isAside(matter) ? <AsideTile key={matter.key} matter={matter} size={second(i)} /> : null))}
       {stacked.length ? <OthersTile matters={stacked} size={own.length ? undefined : second(0)} /> : null}
-      <Stands of={stands} name={say.parts.stands} beside={next ? { of: next, on: dateOf(work, next), name: say.parts.nextDate } : null} first={first === 0} />
+      <Stands of={stands} name={say.parts.stands} beside={null} first={first === 0} />
       {comes ? <NextForYou but={asks} size={waits ? 'lead' : 'full'} /> : null}
       {waits ? <WaitsFor size={comes ? 'beside' : 'full'} /> : null}
       {said.length ? <TalkTile of={said} /> : null}
