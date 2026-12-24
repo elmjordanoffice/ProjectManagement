@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { scopePageWords, type HeadlineSaid } from '@almodeer/i18n';
 import { View } from 'react-native';
-import { Brief, Filter, LargeThing, useInFrame, useLook, type BriefProps } from '../../kit';
+import { Brief, Filter, LargeThing, useInFrame, useLook } from '../../kit';
 import { ClauseSources } from '../clauses';
 import type { RegisterView } from '../views';
 
@@ -13,7 +13,7 @@ export interface ScopeViews {
 }
 
 /** What the page's three views share: its name, its large thing, and the way from one view to the next. */
-export function ScopeFrame({ views: { offered, view, onView }, says, end, top, ends, children }: { views: ScopeViews; says?: HeadlineSaid; /** At the end of the views' line, or under it on a phone. */ end?: ReactNode; top: ReactNode; /** The ground of its last band, which the page ends in. */ ends?: BriefProps['ends']; children?: ReactNode }) {
+export function ScopeFrame({ views: { offered, view, onView }, says, end, top, children }: { views: ScopeViews; says?: HeadlineSaid; /** At the end of the views' line, or under it on a phone. */ end?: ReactNode; top: ReactNode; children?: ReactNode }) {
   const { locale, m, layout } = useLook();
   const phone = layout === 'phone';
   const name = m.registerPages.pages.scope;
@@ -22,7 +22,6 @@ export function ScopeFrame({ views: { offered, view, onView }, says, end, top, e
     <ClauseSources>
       <Brief
         name={name}
-        ends={ends}
         top={
           <>
             {says ? <LargeThing says={says} /> : null}

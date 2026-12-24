@@ -119,7 +119,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByText('The registers are started. Deputy is drafting the rest.')).toBeVisible();
   await expect(things.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
   await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
-  await expect(things.getByTestId('kept-dropped-assumption')).toContainText(drawn('Hand-written test answer'));
+  await expect(things.getByTestId('kept-dropped-assumption')).toContainText(/Hand-\u2060?written test answer/);
   const waiting = things.getByRole('list', { name: /drafts to confirm$/ });
   await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
   await expect(waiting.getByRole('link', { name: /^Risks .*5 drafts to confirm$/ })).toBeVisible();
@@ -497,6 +497,8 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('button', { name: 'Mark it ready' }).click();
   // On its row; whoever can't see the row hears the same words once more.
   await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
+  // Its form folds away, and the words stay on the row.
+  await expect(page.getByLabel('What shows that it is ready?')).toHaveCount(0);
   await expect(page.getByText('Owners check in on their commitments every week.')).toBeVisible();
   // What was pressed has gone, so the keyboard stands on the way back.
   const undo = page.getByRole('button', { name: `Undo: ${CHECK}` });

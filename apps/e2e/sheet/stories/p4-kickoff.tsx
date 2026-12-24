@@ -110,6 +110,7 @@ export default {
   heldOneMissing: page(kept(after(without(both, 'client_email'))), true),
   heldNone: page(kept(after(kickoff['5']))),
   heldBeforeCharter: page(got(after(kickoff['1']))),
+  noDeputy: page(got({ ...ahead(kickoff['1']), ai: { available: false } })),
   heldFailed: page(kept(after(failed(kickoff['5'], 'kickoff_outline')))),
   heldArabic: page(kept(after(arabic))),
   heldFinished: page({ ...got(after(both)), ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }, true),

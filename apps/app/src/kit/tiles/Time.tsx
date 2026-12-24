@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Line, Rect } from 'react-native-svg';
-import { layMoveBars, layPins, MOVE_BAR } from '@almodeer/charts';
+import { layMoveBars, layPins, moveBarsHeight } from '@almodeer/charts';
 import { formatDate, tileWords } from '@almodeer/i18n';
 import { corner, toneGround } from '@almodeer/tokens';
 import { Drawing, type Label } from '../../drawings/Drawing';
+import { Measured } from '../../ui/Measured';
 import { edge } from '../edge';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
@@ -81,37 +83,43 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
   );
 }
 
-/** Tasks where they stood and where they go, on one line of days. The sentence beside it says what moves; this shows how far. */
+/** Tasks where they stood and where they go, on one line of days. The sentence with it says what moves; this shows how far. It takes all the height its tile has left. */
 export function MoveBars({ today, rows, said }: MoveBarsProps) {
   const { c } = useLook();
   const { track, fade } = useTiled();
+  const [room, setRoom] = useState(0);
   return (
-    <Drawing
-      said={said}
-      draw={({ width }) => {
-        const laid = layMoveBars(rows, today, width);
-        return {
-          height: laid.height,
-          labels: [],
-          under: (
-            <>
-              {laid.rows.map(({ id, y, was, now }, i) => (
-                <Bars key={id} y={y} was={was} now={now} from={track} to={rows[i]?.holds ? c.ink : fade} />
-              ))}
-              <Line x1={laid.today} x2={laid.today} y1={0} y2={laid.height} stroke={c.today} strokeWidth={2} />
-            </>
-          ),
-        };
-      }}
-    />
+    // What is drawn lies over the room it was measured for, so it can never make that room larger.
+    <Measured onSize={({ height }) => setRoom(Math.floor(height))} style={{ flexGrow: 1, alignSelf: 'stretch', minHeight: moveBarsHeight(rows.length) }}>
+      <View style={{ position: 'absolute', top: 0, start: 0, end: 0 }}>
+        <Drawing
+          said={said}
+          draw={({ width }) => {
+            const laid = layMoveBars(rows, today, width, room);
+            return {
+              height: laid.height,
+              labels: [],
+              under: (
+                <>
+                  {laid.rows.map(({ id, y, was, now }, i) => (
+                    <Bars key={id} y={y} thick={laid.bar} was={was} now={now} from={track} to={rows[i]?.holds ? c.ink : fade} />
+                  ))}
+                  <Line x1={laid.today} x2={laid.today} y1={0} y2={laid.height} stroke={c.today} strokeWidth={2} />
+                </>
+              ),
+            };
+          }}
+        />
+      </View>
+    </Measured>
   );
 }
 
-function Bars({ y, was, now, from, to }: { y: number; was: { x: number; w: number }; now: { x: number; w: number }; from: string; to: string }) {
+function Bars({ y, thick, was, now, from, to }: { y: number; thick: number; was: { x: number; w: number }; now: { x: number; w: number }; from: string; to: string }) {
   return (
     <>
-      <Rect x={was.x} y={y} width={was.w} height={MOVE_BAR} rx={Math.min(MOVE_BAR, was.w) / 2} fill={from} />
-      <Rect x={now.x} y={y} width={now.w} height={MOVE_BAR} rx={Math.min(MOVE_BAR, now.w) / 2} fill={to} />
+      <Rect x={was.x} y={y} width={was.w} height={thick} rx={Math.min(thick, was.w) / 2} fill={from} />
+      <Rect x={now.x} y={y} width={now.w} height={thick} rx={Math.min(thick, now.w) / 2} fill={to} />
     </>
   );
 }

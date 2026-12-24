@@ -1,8 +1,9 @@
+import { View } from 'react-native';
 import { interpolate } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
-import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, WithDrawing, Words } from '../../kit';
+import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { useMoveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
@@ -12,7 +13,7 @@ import type { MovePreview, Moves } from './moves';
 
 export type ReplanMatter = Extract<Matter, { kind: 'replan' }>;
 
-/** As many tasks as the drawing has lines for. The sentence beside it says what all of them do. */
+/** As many tasks as the drawing has lines for. The sentence over it says what all of them do. */
 const DRAWN = 8;
 
 /** Unfinished work planned before today: where it stood, where it would go, and what that does to go-live. */
@@ -28,18 +29,19 @@ export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: Tile
   const [before, after] = drawn.goLive ? say.movingTakes(matter.replan.plannedBeforeToday, drawn.goLive.from) : [say.tiles.movingStays, ''];
   return (
     <Tile name={name} size={size} open={{ words: say.seeAll(count), onPress: () => open('moves') }}>
-      <WithDrawing drawing={<MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves, holds: r.drives }))} said={say.movingSaid(rows.length)} />}>
-        <Words tone="mute">
-          {before}
-          {drawn.goLive ? (
-            <Words tone="ink" weight="600" piece>
-              {say.date(drawn.goLive.to)}
-            </Words>
-          ) : null}
-          {after}
-        </Words>
-        <First closing={moves.of.closeFirst} />
-      </WithDrawing>
+      <Words tone="mute">
+        {before}
+        {drawn.goLive ? (
+          <Words tone="ink" weight="600" piece>
+            {say.date(drawn.goLive.to)}
+          </Words>
+        ) : null}
+        {after}
+      </Words>
+      <First closing={moves.of.closeFirst} />
+      <View style={{ flexGrow: 1, marginTop: 18 }}>
+        <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves, holds: r.drives }))} said={say.movingSaid(rows.length)} />
+      </View>
       <ReplanActs matter={matter} moves={moves} />
     </Tile>
   );

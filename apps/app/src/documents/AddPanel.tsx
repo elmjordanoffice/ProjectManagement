@@ -15,8 +15,8 @@ import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
 
-/** What is being added: the contract, a file it names, or something else. */
-export type Adding = { is: 'contract' } | { is: 'named'; file: string } | { is: 'other' };
+/** What is being added: the contract, a file it names, or something else, which may be known to be a meeting's minutes. */
+export type Adding = { is: 'contract' } | { is: 'named'; file: string } | { is: 'other'; kind?: 'minutes' };
 export interface Added {
   id: string;
   name: string;
@@ -57,8 +57,8 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
   const [file, setFile] = useState<PickedFile | null>(first);
   const [name, setName] = useState(first && adding.is === 'other' ? nameFrom(first.name) : '');
   const [given, setGiven] = useState(name);
-  const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' ? null : 'yes');
-  const [kind, setKind] = useState<(typeof READ_KINDS)[number]>('annex');
+  const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' && !adding.kind ? null : 'yes');
+  const [kind, setKind] = useState<(typeof READ_KINDS)[number]>((adding.is === 'other' && adding.kind) || 'annex');
   const [more, setMore] = useState(false);
   const grows = useGrows();
   const form = useKeptFields('correspondence');
