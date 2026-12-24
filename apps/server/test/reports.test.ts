@@ -12,7 +12,7 @@ import { FrozenReportContent, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/d
 import { planId } from '../../../packages/db/seed/plan';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { audienceMayCarry } from '../src/exports/reportFields';
-import { client as clientFor, code, message, signIn, whileReading } from './helpers';
+import { client as clientFor, code, message, signIn, toldAtWork, whileReading } from './helpers';
 import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living } from './living-setup';
 
 let l: Living;
@@ -403,6 +403,31 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     await l.built.worker.drain();
     expect(await both(id)).toEqual([false, false]);
     expect((await get(id)).words.en).toMatchObject({ kept: 2, dropped: 1 });
+  });
+
+  it('says to both managers that the words are being drafted, whoever asked, and drafts them once; the team is told nothing', async () => {
+    const drafting = async (id: string) => [await get(id), await get(id, 'en', 'hana')].map((page) => page.drafting);
+    const told = async (id: string) => {
+      const out: Record<string, boolean> = {};
+      for (const who of ['layla', 'hana', 'yousef', 'omar', 'salma'] as const) out[who] = await toldAtWork(l.owner, DEMO.users[who].id, 'draft_report', id);
+      return out;
+    };
+    const runs = async (id: string) => (await l.owner.query("select status from job where kind = 'draft_report' and subject_id = $1 order by created_at", [id])).rows.map((r) => r.status);
+    const { id } = await create({ kind: 'client_progress' });
+    expect(await drafting(id)).toEqual([true, true]);
+    expect(await told(id)).toEqual({ layla: true, hana: true, yousef: false, omar: false, salma: false });
+    await expect(l.api('yousef').reports.get.query({ projectId: P, id, locale: 'en' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    // Hana's press waits for Layla's run instead of starting one beside it.
+    expect(await l.api('hana').reports.draftWords.mutate({ id })).toEqual({ queued: false });
+    expect(await runs(id)).toEqual(['queued']);
+    await l.built.worker.drain();
+    expect(await drafting(id)).toEqual([false, false]);
+    expect(await told(id)).toMatchObject({ layla: false, hana: false });
+    // Both press at the same moment, and one run starts.
+    const pressed = await Promise.all((['layla', 'hana'] as const).map((who) => l.api(who).reports.draftWords.mutate({ id })));
+    expect(pressed.map((p) => p.queued).sort()).toEqual([false, true]);
+    expect(await runs(id)).toEqual(['done', 'queued']);
+    await l.built.worker.drain();
   });
 
   it('asks Deputy for no words on the sponsor’s one-page summary, which holds the sponsor home’s blocks only', async () => {
