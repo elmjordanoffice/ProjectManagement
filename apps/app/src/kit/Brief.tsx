@@ -139,7 +139,8 @@ export function Brief({ name, beside, home = false, waiting = false, back, end, 
           </Across>
         </Ground>
         <LastContext.Provider value={last}>{children}</LastContext.Provider>
-        <Ground of={ends} style={{ minHeight: foot, flexGrow: 1 }} />
+        {/* Behind the first part: with no band between them, it would cut off the glow under a button that part ends in. */}
+        <Ground of={ends} style={{ minHeight: foot, flexGrow: 1, zIndex: -1 }} />
       </ScrollView>
     </PageArea>
   );

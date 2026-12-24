@@ -21,6 +21,8 @@ export const reportPaperEn = {
     settle: plural({ one: 'Settle 1 part', other: 'Settle {count} parts' }),
     approve: 'Approve the report',
     approving: 'Approving',
+    /** Of every paper that goes out, before it is approved. */
+    before: 'Approving sends nothing. You give it to them next, and can reopen it until then.',
     waits: '{name} approves it',
     waitsAnyone: 'The project manager approves it',
   },
@@ -108,7 +110,7 @@ export const reportPaperEn = {
   /** Once it is approved. */
   give: {
     title: { party: 'Give it to {name}', client: 'Give it to the client', sponsor: 'Give it to the sponsor', team: 'Give it to the team' },
-    fixed: 'It can’t change now. Almodeer sends nothing itself.',
+    fixed: 'It can’t change now, unless it is reopened.',
     link: 'Copy a link',
     linkAgain: 'Copy the link again',
     copied: 'Link copied',

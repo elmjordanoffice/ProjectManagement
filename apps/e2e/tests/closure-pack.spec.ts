@@ -135,9 +135,11 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await page.getByRole('button', { name: 'Send without it' }).click();
   await expect(page.getByRole('button', { name: 'Settle 1 file' })).toBeVisible();
   await page.getByRole('button', { name: 'Send it anyway' }).click();
+  // That nothing goes out yet is said before it is approved, not after.
+  await expect(page.getByText('Approving sends nothing. You give it to them next, and can reopen it until then.')).toBeVisible();
   await approve.click();
   await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
-  await expect(page.getByText('It can’t change now. Almodeer sends nothing itself.')).toBeVisible();
+  await expect(page.getByText('It can’t change now, unless it is reopened.')).toBeVisible();
   await expect(sheet.getByText('Approved by Hana Aziz, 10 March 2027')).toBeVisible();
 });
 

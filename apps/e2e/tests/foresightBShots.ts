@@ -1,6 +1,9 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, finishDesigns, startRegisters, trpc } from './helpers';
-import { failAnswer, rewriteAnswer } from './shot-states';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { heardWords, mineDayWords, partsWords, reviewPageWords } from '@almodeer/i18n';
+import { DEMO, DESIGN_ACCEPTED, USERS, confirmDates, confirmFacts, confirmRegisters, darkTile, drawn, ensureReading, finishDesigns, startRegisters, trpc, whole } from './helpers';
+import { exactly } from './plan-pages';
+import { DAY, like, localeOf, notLoaded, SDD, todayReady, toTop, within, wordsOf } from './shot-page';
+import { answerAsDone, failAnswer, rewriteAnswer } from './shot-states';
 import { dependencyRaisedOn } from './database-clock';
 import { moveDay } from './wadi-ghaim';
 
@@ -8,19 +11,17 @@ import { moveDay } from './wadi-ghaim';
  * The screenshot matrix's shots of Phase 4b's Not heard yet and private review (docs/foresight.md
  * sections 8 and 9), on QPP on Wednesday 10 March 2027 with the contract read, its dates confirmed and
  * the dependencies confirmed, as journey F7 sets them up, the dependency raised on 24 February 2027:
- * Run → Not heard yet, its "We heard" and "Not needed" sheets; Today with the review's locked cards and
- * the three soonest lines; the review of Solution design accepted and of Project kick-off (whose
- * sections are empty); "Your private reviews"; with both designs done, so the client's review can start,
- * Report → Health's "Parties gone quiet" and the message to Qamar Health Cluster that "Prepare a message"
- * drafts; on 24 March, Yousef Karim's Today with Layla's
- * ask for word; and Not heard yet's error state. Each shot leaves what the next ones expect, in this order.
+ * Not heard yet, how a word was heard asked on the page, and one that isn't needed with its way back;
+ * the review of Solution design accepted and of Project kick-off, which the reviews open on by
+ * themselves; with both designs done, so the client's review can start, Qamar Health Cluster under
+ * Stakeholders on Project health and the message to them; on 24 March, Yousef Karim's Today with
+ * Layla's ask for word; and each page when it can't be read. Each shot leaves what the next ones
+ * expect, in this order.
  *
- * The review opens with its habit; on a phone it is one section per screen, and a shot pages to what was
- * caught late. "Suggest a habit" is shot as it is offered, with Deputy's HAND-WRITTEN suggestion
+ * "Suggest one more" is shot as it is offered, with Deputy's HAND-WRITTEN suggestion
  * (apps/e2e/fixtures/demo-habit.ts) labelled as such, while Deputy works, when it stopped, when code
- * dropped what it suggested, and when asking failed; the review and the list of reviews are shot when
- * they could not load. The states a run with hand-written answers does not reach by itself are reached
- * on the page's way to the server (shot-states.ts).
+ * dropped what it suggested, and when asking failed. The states a run with hand-written answers does
+ * not reach by itself are reached on the page's way to the server (shot-states.ts).
  */
 export interface ForesightShot {
   name: string;
@@ -59,12 +60,15 @@ async function reviewCanStart(request: APIRequestContext): Promise<void> {
 
 type Line = { key: string; kind: string; name: string; asked: unknown };
 
-/** Layla's ask for word on Write the solution design document, on 24 March 2027, once. */
+/** The day Layla asks Yousef Karim for word. */
+const ASKED = '2027-03-24';
+
+/** Layla's ask for word on Write the solution design document, once. */
 async function askedYousef(request: APIRequestContext): Promise<void> {
   await radar(request);
-  await moveDay(request, '2027-03-24');
+  await moveDay(request, ASKED);
   const { lines } = await trpc<{ lines: Line[] }>(request, 'notHeard.list', { projectId: DEMO.project }, 'query');
-  const sdd = lines.find((l) => l.kind === 'commitment' && l.name === 'Write the solution design document')!;
+  const sdd = lines.find((l) => l.kind === 'commitment' && l.name === SDD)!;
   if (!sdd.asked) await trpc(request, 'notHeard.askForWord', { projectId: DEMO.project, key: sdd.key }, 'mutation');
 }
 
@@ -76,12 +80,32 @@ async function reviews(request: APIRequestContext): Promise<Map<string, string>>
   return new Map(list.map((r) => [r.milestone, r.id]));
 }
 
-const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
-const phone = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
-const designReview = async (request: APIRequestContext) => `/today/review/${(await reviews(request)).get('Solution design accepted')}`;
-/** The review's habit section, which opens the review. */
-const habit = (page: Page, ar: boolean) => expect(page.getByRole('heading', { name: ar ? 'عادة واحدة للعمل عليها' : 'One habit to work on' })).toBeVisible();
-const toSuggestion = (page: Page) => page.getByTestId('habit-suggestion').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+const KICKOFF = 'Project kick-off';
+const reviewPath = (milestone: string) => async (request: APIRequestContext) => `/today/review/${(await reviews(request)).get(milestone)}`;
+const designReview = reviewPath(DESIGN_ACCEPTED);
+
+/** A review stands whole: its milestone, what became of it, and the habit for next time. */
+async function review(page: Page, ar: boolean, milestone?: string) {
+  const w = reviewPageWords(localeOf(ar), DAY);
+  await whole(page, w.name);
+  await expect(page.getByRole('heading', { level: 1, ...(milestone ? { name: drawn(milestone), exact: true } : {}) })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 2, name: w.next.title, exact: true })).toBeVisible();
+}
+
+/** Deputy's part of the habits, in the middle of the picture, with the choices over it. */
+async function toSuggestion(page: Page): Promise<Locator> {
+  const part = page.getByTestId('habit-suggestion');
+  await part.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  return part;
+}
+
+/** Deputy could not be asked, or gave nothing to keep: it says so, with the way to ask again. */
+async function saysWhy(page: Page, ar: boolean, says: string) {
+  const part = await toSuggestion(page);
+  await expect(part.getByRole('alert').getByText(says, { exact: true })).toBeVisible();
+  await expect(part.getByRole('button', { name: wordsOf(ar).m.common.retry, exact: true })).toBeVisible();
+}
+
 /** The suggestion as the review's answer carries it, in the state a shot needs. */
 const suggestionIs = (page: Page, state: 'waiting' | 'failed' | 'dropped' | null) =>
   rewriteAnswer(page, 'privateReview.get', (data) => ({
@@ -108,93 +132,75 @@ async function suggested(request: APIRequestContext, ar: boolean): Promise<strin
   }
   return path;
 }
-const notHeard = (page: Page, ar: boolean) => h1(page, 'Not heard yet', 'لم يصلنا بعد', ar);
-const review = (page: Page, ar: boolean) => h1(page, 'Your private review', 'مراجعتك الخاصة', ar);
-/** Brings an element to the top of the page, below the bar along the top. */
-const toTop = (locator: ReturnType<Page['locator']>) =>
-  locator.first().evaluate((el) => {
-    (el as HTMLElement).style.scrollMarginTop = '96px';
-    el.scrollIntoView({ block: 'start' });
-  });
+const LAYLA = 'Layla Haddad';
+const QAMAR = 'Qamar Health Cluster';
+
+/** Not heard yet has said how long, and each silence is there with what can be done about it. */
+async function notHeard(page: Page, ar: boolean) {
+  await whole(page, wordsOf(ar).m.notHeard.title);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(silences(page).first()).toBeVisible();
+}
+const silences = (page: Page) => page.getByRole('main').getByRole('group').filter({ has: page.getByRole('heading', { level: 2 }) });
+/** The contract's duty under a clause, whose own name is the contract's words. */
+const duty = (page: Page, ar: boolean) => silences(page).filter({ hasText: within(heardWords(localeOf(ar), DAY).kinds.dutyClause) }).first();
+/** A way that is named with the thing it is about. */
+const about = (silence: Locator, way: string, ar: boolean) => silence.getByRole('button', { name: like(heardWords(localeOf(ar), DAY).ways.about.replace('{way}', way)) });
 
 export function foresightBShots(): ForesightShot[] {
   return [
+    { name: 'not-heard', signedIn: true, path: '/run/not-heard', prepare: radar, ready: notHeard },
     {
-      name: 'not-heard',
+      // "We heard" asks on the page itself how the word came, in the silence's own place.
+      name: 'not-heard-how',
       signedIn: true,
       path: '/run/not-heard',
       prepare: radar,
       ready: async (page, ar) => {
+        const w = heardWords(localeOf(ar), DAY);
         await notHeard(page, ar);
-        await expect(page.getByText('Qamar Health Cluster').first()).toBeVisible();
+        await about(silences(page).first(), w.heard, ar).click();
+        const how = page.getByRole('main').getByRole('group', { name: w.how, exact: true });
+        await expect(how.getByRole('button')).toHaveCount(Object.keys(w.hows).length);
       },
     },
     {
-      name: 'not-heard-heard-sheet',
-      signedIn: true,
-      path: '/run/not-heard',
-      prepare: radar,
-      ready: async (page, ar) => {
-        await notHeard(page, ar);
-        await page.getByRole('button', { name: ar ? /^وصلنا الخبر، ولا شيء يُسجَّل: / : /^We heard; nothing to record: / }).first().click();
-        await expect(page.getByRole('dialog')).toBeVisible();
-      },
-    },
-    {
+      // One press settles it: the silence keeps its place, with its words and the way back.
       name: 'not-heard-not-needed',
       signedIn: true,
       path: '/run/not-heard',
       prepare: radar,
+      before: (page) => answerAsDone(page, 'notHeard.answer', { answerIds: ['00000000-0000-4000-8000-000000000000'] }),
       ready: async (page, ar) => {
+        const locale = localeOf(ar);
         await notHeard(page, ar);
-        // The duty under clause 5.1, whose plan task is done and which is now the first line: the manager says it is not needed.
-        await page.getByRole('button', { name: ar ? /^لا حاجة: .*Name a project sponsor/ : /^Not needed: Name a project sponsor/ }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        const line = duty(page, ar);
+        await about(line, heardWords(locale, DAY).notNeeded, ar).click();
+        await expect(line.getByRole('button', { name: new RegExp(`^${exactly(partsWords(locale).undo)}`) })).toBeVisible();
+        await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
     },
     {
-      // The project manager's Today, at its foresight cards: the private review's locked cards, then Not heard yet's three soonest lines.
-      name: 'today-foresight',
-      signedIn: true,
-      path: '/today',
-      prepare: async (request) => void (await reviews(request)),
-      ready: async (page, ar) => {
-        await expect(page.getByRole('heading', { level: 2, name: ar ? 'لم يصلنا بعد' : 'Not heard yet' })).toBeVisible();
-        const card = page.getByRole('button', { name: ar ? /^فتح مراجعتك: / : /^Open your review: / });
-        await expect(card.first()).toBeVisible();
-        await page.waitForLoadState('networkidle');
-        // Wider screens show the review's cards and the three lines together; a phone shows the lines, its review cards just above.
-        const phone = (page.viewportSize()?.width ?? 0) < 600;
-        await toTop(phone ? page.getByRole('heading', { level: 2, name: ar ? 'لم يصلنا بعد' : 'Not heard yet' }) : page.getByText(ar ? /^مراجعتك الخاصة لـ/ : /^Your private review of /));
-      },
-    },
-    {
-      // As it opens, before anything was suggested: the habit first, with Suggest a habit offered.
+      // As it opens, before anything was suggested.
       name: 'private-review',
       signedIn: true,
       path: designReview,
       before: (page) => suggestionIs(page, null),
       ready: async (page, ar) => {
-        await review(page, ar);
-        await habit(page, ar);
-        await expect(page.getByRole('button', { name: ar ? 'اقتراح عادة' : 'Suggest a habit', exact: true })).toBeVisible();
+        await review(page, ar, DESIGN_ACCEPTED);
+        await expect(page.getByRole('button', { name: reviewPageWords(localeOf(ar), DAY).next.suggest, exact: true })).toBeVisible();
       },
     },
     {
-      // What was caught late: on a phone, two screens on with Next; wider, the section scrolled to.
-      name: 'private-review-caught-late',
+      // What came late: when the first sign of each thing came, drawn against its date.
+      name: 'private-review-signs',
       signedIn: true,
       path: designReview,
       ready: async (page, ar) => {
-        await review(page, ar);
-        const late = page.getByRole('heading', { name: ar ? 'رُصد متأخرًا' : 'Caught late' });
-        if (phone(page)) {
-          await page.getByRole('button', { name: ar ? /^التالي: رُصد مبكرًا/ : /^Next: Caught early/ }).click();
-          await page.getByRole('button', { name: ar ? /^التالي: رُصد متأخرًا/ : /^Next: Caught late/ }).click();
-          await expect(page.getByTestId('review-position')).toHaveText(ar ? 'القسم 3 من 5' : 'Section 3 of 5');
-        }
-        await expect(late).toBeVisible();
-        await late.evaluate((el, block) => el.scrollIntoView({ block }), phone(page) ? ('end' as const) : ('start' as const));
+        const { signs } = reviewPageWords(localeOf(ar), DAY);
+        await review(page, ar, DESIGN_ACCEPTED);
+        await expect(page.getByRole('main').getByRole('img', { name: new RegExp(`^${exactly(signs.title)}`) })).toBeVisible();
+        await toTop(page.getByRole('main').getByRole('heading', { level: 2, name: signs.title, exact: true }));
       },
     },
     {
@@ -202,10 +208,11 @@ export function foresightBShots(): ForesightShot[] {
       signedIn: true,
       path: suggested,
       ready: async (page, ar) => {
-        await review(page, ar);
-        await expect(page.getByTestId('habit-hand-written')).toBeVisible();
-        await expect(page.getByText(ar ? 'يقترح النائب' : 'Deputy suggests', { exact: true })).toBeVisible();
-        await toSuggestion(page);
+        const { locale, m } = wordsOf(ar);
+        await review(page, ar, DESIGN_ACCEPTED);
+        await expect(page.getByRole('radio', { name: within(reviewPageWords(locale, DAY).next.by) })).toBeVisible();
+        const part = await toSuggestion(page);
+        await expect(part.getByText(m.privateReview.suggest.handWritten, { exact: true })).toBeVisible();
       },
     },
     {
@@ -214,9 +221,9 @@ export function foresightBShots(): ForesightShot[] {
       path: designReview,
       before: (page) => suggestionIs(page, 'waiting'),
       ready: async (page, ar) => {
-        await review(page, ar);
-        await expect(page.getByTestId('habit-suggestion').getByText(ar ? 'يقرأ النائب وقائع هذه المراجعة…' : 'Deputy is reading this review’s facts…')).toBeVisible();
-        await toSuggestion(page);
+        await review(page, ar, DESIGN_ACCEPTED);
+        const part = await toSuggestion(page);
+        await expect(part.getByRole('status').getByText(reviewPageWords(localeOf(ar), DAY).next.working, { exact: true })).toBeVisible();
       },
     },
     {
@@ -225,9 +232,8 @@ export function foresightBShots(): ForesightShot[] {
       path: designReview,
       before: (page) => suggestionIs(page, 'failed'),
       ready: async (page, ar) => {
-        await review(page, ar);
-        await expect(page.getByTestId('habit-suggestion').getByRole('alert')).toBeVisible();
-        await toSuggestion(page);
+        await review(page, ar, DESIGN_ACCEPTED);
+        await saysWhy(page, ar, wordsOf(ar).m.privateReview.suggest.failed);
       },
     },
     {
@@ -236,9 +242,8 @@ export function foresightBShots(): ForesightShot[] {
       path: designReview,
       before: (page) => suggestionIs(page, 'dropped'),
       ready: async (page, ar) => {
-        await review(page, ar);
-        await expect(page.getByTestId('habit-suggestion').getByRole('button', { name: ar ? 'طلب اقتراح آخر' : 'Ask for another' })).toBeVisible();
-        await toSuggestion(page);
+        await review(page, ar, DESIGN_ACCEPTED);
+        await saysWhy(page, ar, wordsOf(ar).m.privateReview.suggest.dropped);
       },
     },
     {
@@ -251,10 +256,9 @@ export function foresightBShots(): ForesightShot[] {
         await failAnswer(page, 'privateReview.suggestHabit');
       },
       ready: async (page, ar) => {
-        await review(page, ar);
-        await page.getByRole('button', { name: ar ? 'اقتراح عادة' : 'Suggest a habit', exact: true }).click();
-        await expect(page.getByTestId('habit-suggestion').getByRole('alert')).toBeVisible();
-        await toSuggestion(page);
+        await review(page, ar, DESIGN_ACCEPTED);
+        await page.getByRole('button', { name: reviewPageWords(localeOf(ar), DAY).next.suggest, exact: true }).click();
+        await saysWhy(page, ar, wordsOf(ar).m.privateReview.suggest.notAsked);
         await page.mouse.move(0, 0);
       },
     },
@@ -263,27 +267,24 @@ export function foresightBShots(): ForesightShot[] {
       signedIn: true,
       path: designReview,
       before: (page) => failAnswer(page, 'privateReview.get'),
-      ready: async (page, ar) => {
-        await expect(page.getByRole('alert').getByText(ar ? 'تعذّر تحميل مراجعتك الخاصة.' : 'Your private review couldn’t load.')).toBeVisible({ timeout: 20_000 });
-      },
+      ready: (page, ar) => notLoaded(page.getByRole('main'), ar),
     },
+    { name: 'private-review-empty', signedIn: true, path: reviewPath(KICKOFF), ready: (page, ar) => review(page, ar, KICKOFF) },
     {
-      name: 'private-review-empty',
-      signedIn: true,
-      path: async (request) => `/today/review/${(await reviews(request)).get('Project kick-off')}`,
-      ready: async (page, ar) => {
-        await review(page, ar);
-        await habit(page, ar);
-      },
-    },
-    {
+      // The reviews open on one of them, and the others stand at its foot.
       name: 'private-reviews',
       signedIn: true,
       path: async (request) => {
         await reviews(request);
         return '/today/review';
       },
-      ready: (page, ar) => h1(page, 'Your private reviews', 'مراجعاتك الخاصة', ar),
+      ready: async (page, ar) => {
+        const { others } = reviewPageWords(localeOf(ar), DAY);
+        await review(page, ar);
+        const list = page.getByRole('main').getByRole('list', { name: others.title, exact: true });
+        await expect(list.getByRole('link').first()).toBeVisible();
+        await toTop(page.getByRole('main').getByRole('heading', { level: 2, name: others.title, exact: true }));
+      },
     },
     {
       name: 'private-reviews-error',
@@ -293,48 +294,50 @@ export function foresightBShots(): ForesightShot[] {
         return '/today/review';
       },
       before: (page) => failAnswer(page, 'privateReview.list'),
-      ready: async (page, ar) => {
-        await expect(page.getByRole('alert').getByText(ar ? 'تعذّر تحميل مراجعاتك الخاصة.' : 'Your private reviews couldn’t load.')).toBeVisible({ timeout: 20_000 });
-      },
+      ready: (page, ar) => notLoaded(page.getByRole('main'), ar),
     },
     {
-      // Report → Health's stakeholders ring with its reasons open: Qamar Health Cluster among the parties gone quiet (section 8.5).
+      // Stakeholders on Project health, with the client gone quiet among what needs attention (section 8.5).
       name: 'parties-gone-quiet',
       signedIn: true,
       path: '/report/health?ring=stakeholders',
       prepare: reviewCanStart,
       ready: async (page) => {
-        await expect(page.getByRole('button', { name: /Qamar Health Cluster/ }).first()).toBeVisible();
-        await toTop(page.getByTestId('ring-reasons'));
+        const main = page.getByRole('main');
+        await expect(main.getByRole('list').getByRole('link', { name: new RegExp(QAMAR) }).first()).toBeVisible();
+        await expect(main.getByTestId('loading')).toHaveCount(0);
       },
     },
     {
-      // "Prepare a message" on Qamar's line drafts the message, which reaches no one until Layla approves it and marks it sent.
+      // The message to Qamar, in the contract's language, English here, whatever the reader's. It reaches no one until Layla sends it from their own email.
       name: 'not-heard-message',
       signedIn: true,
       path: '/run/not-heard',
       prepare: reviewCanStart,
       ready: async (page, ar) => {
+        const locale = localeOf(ar);
+        const w = heardWords(locale, DAY);
         await notHeard(page, ar);
-        const party = page.getByRole('listitem').filter({ hasText: 'Qamar Health Cluster' }).first();
-        const prepare = party.getByRole('button', { name: ar ? /^إعداد رسالة: / : /^Prepare a message: / });
-        if (await prepare.count()) await prepare.first().click();
-        else await party.getByRole('button', { name: ar ? 'فتح الرسالة' : 'Open the message' }).click();
-        // The message is written in the contract's language, English here, whatever the reader's.
-        await expect(page.getByRole('dialog', { name: /^Request for word: / })).toBeVisible();
+        const party = silences(page).filter({ has: page.getByRole('heading', { level: 2, name: QAMAR }) }).first();
+        // The first shot of it writes the message; the ones after it find it written.
+        await about(party, w.writeTo(QAMAR), ar).or(about(party, partsWords(locale).send.read, ar)).click();
+        const letter = page.getByRole('dialog', { name: w.messageTo(QAMAR) });
+        await expect(letter.getByText('We have not yet had word on the following')).toBeVisible();
+        await expect(letter.getByTestId('loading')).toHaveCount(0);
       },
     },
     {
-      // On 24 March 2027 Layla asks Yousef Karim for word on Write the solution design document; he reads it on his Today, beside the commitment.
+      // On 24 March 2027 Layla asks Yousef Karim for word on Write the solution design document; it leads Yousef's Today, with who asked and when.
       name: 'today-ask-for-word',
       signedIn: true,
       as: 'yousef',
       path: '/today',
       prepare: askedYousef,
       ready: async (page, ar) => {
-        const note = page.getByText(ar ? /^طلبُ إفادة من .+ عن .?«Write the solution design document».?\.$/ : 'Layla Haddad asks for word on Write the solution design document.');
-        await expect(note).toBeVisible();
-        await toTop(note);
+        await todayReady(page, ar);
+        const lead = darkTile(page);
+        await expect(lead.getByText(SDD, { exact: true })).toBeVisible();
+        await expect(lead.getByText(mineDayWords(localeOf(ar), ASKED).askedBy(LAYLA, ASKED), { exact: true })).toBeVisible();
       },
     },
     {
@@ -344,9 +347,7 @@ export function foresightBShots(): ForesightShot[] {
       path: '/run/not-heard',
       prepare: radar,
       before: (page) => failAnswer(page, 'notHeard.list'),
-      ready: async (page, ar) => {
-        await expect(page.getByRole('alert').filter({ hasText: ar ? 'تعذّر تحميل «لم يصلنا بعد».' : 'Not heard yet couldn’t load.' })).toBeVisible({ timeout: 30_000 });
-      },
+      ready: (page, ar) => notLoaded(page.getByRole('main'), ar),
     },
   ];
 }

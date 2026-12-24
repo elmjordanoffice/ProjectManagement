@@ -18,6 +18,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     settle: { zero: 'لا شيء بانتظار القرار', one: 'حسم جزء واحد', two: 'حسم جزأين', few: 'حسم {count} أجزاء', many: 'حسم {count} جزءًا', other: 'حسم {count} جزء' },
     approve: 'اعتماد التقرير',
     approving: 'جارٍ الاعتماد',
+    before: 'لا يُرسَل شيء عند الاعتماد، فالتسليم خطوة بعده، وإعادة الفتح ممكنة حتى ذلك الحين.',
     waits: 'الاعتماد لدى {name}',
     waitsAnyone: 'الاعتماد لدى مدير المشروع',
   },
@@ -102,7 +103,7 @@ export const reportPaperAr: typeof reportPaperEn = {
   },
   give: {
     title: { party: 'تسليمه إلى {name}', client: 'تسليمه إلى العميل', sponsor: 'تسليمه إلى الراعي', team: 'تسليمه إلى الفريق' },
-    fixed: 'لا يتغيّر بعد الآن، ولا يرسل التطبيق شيئًا بنفسه.',
+    fixed: 'لا يتغيّر بعد الآن إلا بإعادة فتحه.',
     link: 'نسخ رابط',
     linkAgain: 'نسخ الرابط مجددًا',
     copied: 'نُسخ الرابط',

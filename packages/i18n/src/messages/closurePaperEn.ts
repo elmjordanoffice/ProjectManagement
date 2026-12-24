@@ -143,7 +143,7 @@ export const closurePaperEn = {
   /** Once it is approved. */
   give: {
     title: 'Give it to {party}',
-    fixed: 'It can’t change now. Almodeer sends nothing itself.',
+    fixed: 'It can’t change now, unless it is reopened.',
     link: 'Copy the link',
     linkAgain: 'Copy the link again',
     copied: 'Link copied',

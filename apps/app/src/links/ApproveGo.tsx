@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { reportPaperWords } from '@almodeer/i18n';
 import { Go, NotSaved, useLook, Words, type Press } from '../kit';
 import { OnFoot } from '../kit/sheet';
 
@@ -13,6 +14,15 @@ interface ApproveGoProps {
   approve: { isPending: boolean; error: unknown };
   why: (error: unknown) => string | undefined;
   onApprove: () => void;
+}
+
+/** What approving does, said before it is pressed to whoever may: under the button on a wide window, and over the sheet on a phone, whose button floats. */
+export function SendsNothing() {
+  return (
+    <Words as="note" tone="mute">
+      {reportPaperWords(useLook().locale).go.before}
+    </Words>
+  );
 }
 
 /** The one action of a draft: what must be settled first, one after the other, and then approving it. */

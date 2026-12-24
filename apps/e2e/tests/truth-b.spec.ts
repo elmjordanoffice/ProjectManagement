@@ -270,9 +270,9 @@ test('a page or a save that failed says why, where the person is looking', async
   const arabic = await open(browser, 'layla', '/no/such/page', { locale: 'ar' });
   await expect(heading(arabic, 'هذه الصفحة غير موجودة')).toBeVisible();
   await expect(arabic.getByRole('main').getByRole('link', { name: 'العودة إلى «اليوم»' })).toBeVisible();
-  // After a page of theirs, it offers that one.
+  // After a page of theirs, it offers that one. The page is noted under its project, so the window has named the project first.
   await arabic.goto('/plan/schedule');
-  await expect(arabic).toHaveTitle(/^الجدول الزمني/);
+  await expect(arabic).toHaveTitle(/^الجدول الزمني · Qamar patient portal/);
   await arabic.goto('/plan/shedule');
   await expect(arabic.getByRole('list', { name: 'آخر ما فُتح' }).getByRole('link')).toHaveText(['الجدول الزمني']);
   await arabic.getByRole('main').getByRole('button', { name: 'البحث عنها' }).click();
@@ -342,8 +342,12 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
   await expect(terms.getByText('التشغيل', { exact: true })).toBeVisible();
   await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
   await terms.getByText('التشغيل', { exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'التشغيل', exact: true }).getByRole('heading', { name: 'التشغيل', exact: true })).toBeVisible();
-  await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
+  const term = page.getByRole('dialog', { name: 'التشغيل', exact: true });
+  await expect(term.getByRole('heading', { name: 'التشغيل', exact: true })).toBeVisible();
+  // The English word stands once, said to be the English one; the Arabic one is the title and isn't repeated.
+  await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(1);
+  await expect(term.getByText('بالإنجليزية', { exact: true })).toBeVisible();
+  await expect(term.getByText('بالعربية', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Control+k');
   await page.getByRole('dialog').getByRole('combobox').fill('التشغيل');
   await expect(page.getByRole('option').filter({ hasText: 'مصطلح' })).toHaveText(/^التشغيل/);
