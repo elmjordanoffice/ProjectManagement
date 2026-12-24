@@ -9,7 +9,7 @@
  */
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { databaseUrl, DEMO, migrate, seedDemo } from '@almodeer/db';
+import { databaseUrl, DEMO, migrate, MigrationError, seedDemo } from '@almodeer/db';
 import { connectionFor, reach, type Queryable } from './database';
 import { log } from './logger';
 import { PlainError } from './plain';
@@ -156,6 +156,13 @@ function isRefusal(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === INSUFFICIENT_PRIVILEGE;
 }
 
+/** Which change to the database was refused, by what, and how things stand. The database's own words are left out: they can quote what people wrote. */
+function notMade({ file, cause }: MigrationError): string {
+  const { code, table, constraint } = cause as { code?: string; table?: string; constraint?: string };
+  const met = [`PostgreSQL's code ${code ?? 'is not known'}`, table && `table ${table}`, constraint && `rule ${constraint}`].filter(Boolean).join(', ');
+  return `The database could not be made ready for this version: its change ${file} was refused (${met}). Nothing of that change was kept, and the changes before it stand. Run the version that ran before until this is mended.`;
+}
+
 function userOf(connectionString: string): string {
   return decodeURIComponent(databaseUrl(connectionString, 'DATABASE_OWNER_URL').username);
 }
@@ -239,6 +246,7 @@ export async function prepareDatabase(plan: StartPlan & { ownerUrl: string }, mi
     for (const role of plan.roles) await ensureLoginRole(owner, userOf(plan.ownerUrl), role, (r) => signsInAs(plan.ownerUrl, r));
     if (plan.roles.length === 0) for (const { name } of ROLES) await checkLoginRole(owner, name);
     const applied = await migrate(again, migrations).catch((error: unknown) => {
+      if (error instanceof MigrationError) throw new DeployError(notMade(error));
       if (!isRefusal(error)) throw error;
       throw new DeployError(`The database user ${userOf(plan.ownerUrl)} may not make tables in this database. DATABASE_OWNER_URL must be the address of the user that owns the database.`);
     });

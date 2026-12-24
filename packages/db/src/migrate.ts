@@ -4,6 +4,16 @@ import path from 'node:path';
 import pg from 'pg';
 import { clientConfig, type Connection } from './connection';
 
+/** A change to the database that could not be made. The cause says what the database refused, with values from its rows, so it is not for a log. */
+export class MigrationError extends Error {
+  constructor(
+    readonly file: string,
+    override readonly cause: unknown,
+  ) {
+    super(`Migration ${file} failed: ${(cause as Error).message}`);
+  }
+}
+
 export const MIGRATIONS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../migrations');
 
 /** The names of the migrations in a folder, in the order they are applied. */
@@ -34,7 +44,7 @@ export async function migrate(to: Connection, dir: string = MIGRATIONS): Promise
         applied.push(file);
       } catch (error) {
         await client.query('rollback');
-        throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
+        throw new MigrationError(file, error);
       }
     }
   } finally {

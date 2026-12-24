@@ -1174,7 +1174,7 @@ Each step records its state, so a failed job resumes from the last completed ste
 - **The contract's own dates** are read from the passages by code (`writtenDates` in `packages/documents`), each with its sentence and clause, so they stand on Contract as soon as the text is out of the file, before Deputy has read it and where there is no Deputy. Nothing is added to them. A Hijri date is named and not converted. Without Deputy a manager goes through them (`reading.keepDate`): a date kept is a manual fact that is confirmed by whoever kept it, with its sentence as the quote; one that is "not one of ours" is a rejected fact. A reading doesn't ask again about a date that was kept.
 - **The facts are shown after the first step**, while the issues and the questions are still being worked out, and can be decided on at once. `shownRun` says which reading is shown: the last finished one, or a project's first one as soon as its facts are stored.
 - **A reading that stops keeps what it found.** A first reading that stops after its facts ends as `succeeded` with its `step` naming what it never finished and its `error_code` saying why; no page then says that nothing is open in the contract. Starting it again goes on from there (`extraction_run.continues`): the facts, the issues and every decision come over, no step is asked twice, and a decision that is carried writes no second audit row. Once a project has a finished reading, a later one that stops leaves it as it stands.
-- **What a request queues starts at once:** the worker is nudged after every POST, and looks by itself between them.
+- **What a request queues starts at once:** the worker is nudged after every POST, and looks by itself between them every two seconds. A nudge stays within its process: where the worker runs by itself (`worker`, E175), a job waits for its next look.
 
 From step 3h, a file added to the archive (purpose `archive`) stops after step 3: its passages serve search and "Ask" only, and no extraction runs on it. A scan of purpose `archive` is not refused: it is stored as `stored`, previewed and never parsed, by owner decision 2 of 7 December 2026 (`docs/knowledge-and-archive.md` section 5.2).
 
@@ -1330,7 +1330,7 @@ The approved minutes export to Word and PDF, in Arabic, English or both (`docs/m
 
 - Encryption in transit (TLS) and at rest (database and storage encryption).
 - Secrets only in environment variables or the host's secret store. No secrets in the repository.
-- **No contract text in logs.** Logs carry ids, sizes and timings only; a lint rule and a test guard the logger.
+- **No contract text in logs.** Logs carry ids, sizes and timings only; a lint rule and a test guard the logger. An error nobody foresaw is logged by its code alone, in a request, at sign-in, in the worker and at the start: what a failed query says holds the values it was given. The browser gets the word `internal`, which the app says in the person's language.
 - Full audit of sign-in, membership changes, approvals and Deputy actions.
 - Confidence and workload data exist to help the person and the PM. There are no individual productivity scores and no hidden tracking.
 - The data sent to Claude for processing is the document text and the minimum project context a task needs. The privacy notice names Anthropic as a processor and says where processing happens.

@@ -7,10 +7,11 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import type { CoverOf } from '../kit/sheet';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useDocuments } from '../screens/hooks';
+import { useWritten } from '../contract/WrittenDates';
+import { useDocuments, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { planErrorText, useKickoff, usePlanList, type KickoffState, type PlanItem } from './data';
-import { nextOf, planAction, type PlanAction } from './nextAction';
+import { firstFact, nextOf, planAction, type FirstFact, type PlanAction } from './nextAction';
 
 export interface Plan {
   of: PlanItem;
@@ -34,8 +35,8 @@ export interface Plans {
   canManage: boolean;
   deputy: boolean;
   today: string;
-  /** Whether the project has its contract, for a page with nothing to write from. */
-  contract: boolean;
+  /** What a project with no confirmed fact waits for before a plan can be written. */
+  first: FirstFact;
   kickoff: Extract<KickoffState, { visible: true }> | null;
 }
 
@@ -48,6 +49,9 @@ export function usePlansPage() {
   const list = usePlanList();
   const covers = useQuery(trpc.shelf.covers.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   const documents = useDocuments();
+  const reading = useReadingState();
+  // Without Deputy the first fact is a date that somebody confirms by hand.
+  const written = useWritten(!!list.data?.visible && list.data.canManage && !list.data.ai.available && !list.data.factCount);
   const kickoff = useKickoff();
   const archived = !!project?.archivedOn;
   const main = [list, covers] as const;
@@ -80,10 +84,15 @@ export function usePlansPage() {
       canManage: of.canManage,
       deputy: of.ai.available,
       today: covers.data.today,
-      contract: documents.data ? documents.data.some((d) => d.kind === 'contract') : true,
+      first: firstFact({
+        contract: documents.data ? documents.data.some((d) => d.kind === 'contract') : true,
+        deputy: of.ai.available,
+        toCheck: reading.data?.counts?.proposed ?? 0,
+        dates: written.data && !reading.data?.documents.pending ? written.data.days.filter((d) => !d.said).length : null,
+      }),
       kickoff: kickoff.data?.visible ? kickoff.data : null,
     };
-  }, [list.data, covers.data, documents.data, kickoff.data, archived, m]);
+  }, [list.data, covers.data, documents.data, reading.data, written.data, kickoff.data, archived, m]);
 
   return { data, failed: failed ? { error: failed.error, retry: () => main.forEach((q) => void (q.isError && q.refetch())) } : null };
 }
