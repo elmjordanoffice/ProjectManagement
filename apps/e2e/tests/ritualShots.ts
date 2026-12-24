@@ -1,13 +1,16 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { USERS } from './helpers';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { sprintPageWords } from '@almodeer/i18n';
+import { USERS, drawn, whole } from './helpers';
+import { DAY, localeOf, toTop, wordsOf } from './shot-page';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3f-a's ceremonies and agile charts (docs/delivery-and-agile.md
  * sections 10 to 12), on Wadi Ghaim refill app as its fixture leaves it on 10 March 2027: Lina's
- * stand-up card on Lina's own Today, Sprint 3's review and retrospective as Yousef Karim recorded
- * them, the stand-up's summary on Run → Sprint, and done per sprint and Release 1's progress on Report
- * → Health. Run → Sprint's own view, with Sprint 4's burndown, is the `sprint` shot of the work in
+ * stand-up over Lina's own Today, Sprint 3's review and retrospective as Yousef Karim recorded
+ * them, the stand-up on Run → Sprint, and how likely each release is to be done by its day on Report
+ * → Health, beside the Schedule. What each sprint finished is on Backlog, with its releases (`backlog-releases`), and
+ * Run → Sprint's own view, with Sprint 4's burndown, is the `sprint` shot of the work in
  * sprints. The fixture is played the first time a shot needs it.
  */
 export interface RitualShot {
@@ -20,11 +23,26 @@ export interface RitualShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** Brings a part of the page to the middle of the screen, clear of a phone's navigation bar, so the shot shows it whole where it fits. */
-async function toTop(page: Page, id: string) {
-  const target = page.getByTestId(id);
-  await expect(target).toBeVisible();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+/** The stand-up over the reader's own Today, opened from the tile that asks for it or, once it is answered, from the page's foot. */
+export async function openStandup(page: Page, ar: boolean): Promise<Locator> {
+  const { m } = wordsOf(ar);
+  await whole(page, m.nav.spaces.today);
+  const main = page.getByRole('main');
+  await main
+    .getByRole('button', { name: drawn(m.day.matter.answerStandup), exact: true })
+    .or(main.getByRole('button', { name: drawn(m.day.foot.standup), exact: true }))
+    .first()
+    .click();
+  const panel = page.getByRole('dialog', { name: m.agile.standup.card });
+  await expect(panel.getByRole('textbox', { name: sprintPageWords(localeOf(ar), DAY).standup.today })).toBeVisible();
+  return panel;
+}
+
+/** A sprint's own record is open: how it went, and nothing on its way. */
+async function recorded(page: Page, part: string) {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByTestId(part)).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
 }
 
 const project = (request: APIRequestContext) => ensureWadiGhaim(request);
@@ -37,7 +55,7 @@ export function ritualShots(): RitualShot[] {
       as: 'lina',
       path: '/today',
       project,
-      ready: (p) => toTop(p, 'standup-card'),
+      ready: async (p, ar) => void (await openStandup(p, ar)),
     },
     {
       name: 'standup-summary',
@@ -45,7 +63,13 @@ export function ritualShots(): RitualShot[] {
       as: 'yousef',
       path: '/run/sprint?view=standup',
       project,
-      ready: (p) => expect(p.getByTestId('standup-summary')).toBeVisible(),
+      ready: async (p, ar) => {
+        const { standup, sprint } = sprintPageWords(localeOf(ar), DAY);
+        await whole(p, sprint({ number: 4, name: null }));
+        // His own items, and those of whoever told him.
+        await expect(p.getByRole('main').getByRole('heading', { name: standup.yours, exact: true })).toBeVisible();
+        await expect(p.getByRole('main').getByRole('heading', { name: standup.others, exact: true })).toBeVisible();
+      },
     },
     {
       name: 'sprint-review',
@@ -53,7 +77,7 @@ export function ritualShots(): RitualShot[] {
       as: 'yousef',
       path: '/run/sprint/3/review',
       project,
-      ready: (p) => expect(p.getByTestId('review-sentence')).toBeVisible(),
+      ready: (p) => recorded(p, 'review-held'),
     },
     {
       name: 'sprint-retrospective',
@@ -61,23 +85,19 @@ export function ritualShots(): RitualShot[] {
       as: 'yousef',
       path: '/run/sprint/3/retrospective',
       project,
-      ready: (p) => expect(p.getByTestId('retro-try')).toBeVisible(),
-    },
-    {
-      name: 'velocity',
-      signedIn: true,
-      as: 'layla',
-      path: '/report/health',
-      project,
-      ready: (p) => toTop(p, 'velocity-title'),
+      ready: (p) => recorded(p, 'retro-try'),
     },
     {
       name: 'release-progress',
       signedIn: true,
       as: 'layla',
-      path: '/report/health',
+      path: '/report/health?ring=schedule',
       project,
-      ready: (p) => toTop(p, 'release-1'),
+      ready: async (p) => {
+        await recorded(p, 'health-releases');
+        await expect(p.getByTestId('health-releases').getByRole('listitem').first()).toBeVisible();
+        await toTop(p.getByTestId('health-releases'));
+      },
     },
   ];
 }

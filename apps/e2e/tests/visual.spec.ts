@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, darkTile, ensureReading, expectPage, preparePlanSet, presetLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, darkTile, ensureReading, expectPage, preparePlanSet, presetLook, signInAs, trpc, whole } from './helpers';
 
 /**
  * Visual regression for the core screens: each is compared with the picture committed beside this
@@ -58,12 +58,6 @@ type Screen = {
   /** Text that differs from one run to the next by its nature, such as the moment a job ran. */
   mask?: (page: Page) => Locator[];
 };
-
-/** The page of that name is here, and nothing on it is on its way any more. */
-async function whole(page: Page, name: string) {
-  await expectPage(page, name);
-  await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
-}
 
 const SDD = 'Write the solution design document';
 
