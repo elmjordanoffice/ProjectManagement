@@ -1,5 +1,6 @@
 /** The drawings of the workbenches. */
 export * from './gantt';
+export * from './holds';
 export * from './load';
 export * from './piles';
 export * from './points';
