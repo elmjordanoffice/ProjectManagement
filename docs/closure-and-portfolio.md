@@ -543,7 +543,7 @@ The tables in full are `docs/architecture.md` section 3.17. In short:
 | `portfolio_figures` | 5c | project, on (the project's day), figures (jsonb, checked by `app.valid_portfolio_figures`), the day the key date's milestone was done (as built, section 6.4), evidence fingerprint, worked out at | Owners, admins and portfolio leads of the organisation, and the project's managers; written only through `app.record_portfolio_figures` |
 | `app.project_status` | 5c | Returns `likely_on` to the organisation's leaders too | As now |
 
-The figures' keys: `commitmentsOpen`, `commitmentsDone`, `commitmentsOverdue`, `commitmentsLandLate`, `commitmentsBehind`, `risksOpen`, `risksNeedAttention`, `risksPastReview`, `issuesOpen`, `issuesPastReview`, `assumptionsOpen`, `assumptionsPastVerify`, `dependenciesOpen`, `dependenciesPastNeeded`, `lessonsConfirmed`, `entriesConfirmed`, `decisionsOpen`, `decisionsPastDecideBy`, `readyNow`, `readyTotal`, `budgetSpentMinor`, `budgetWorkDoneMinor`, `budgetForecastMinor`, and, once the parts are joined, `closureDone`, `closureTotal`, `packsSent`, `packsAnswered`, `packsAccepted` (as built; section 6.4).
+The figures' keys: `commitmentsOpen`, `commitmentsDone`, `commitmentsOverdue`, `commitmentsOverdueWaiting` (since `0160`: of the late ones, those that only wait for earlier late work), `commitmentsLandLate`, `commitmentsBehind`, `risksOpen`, `risksNeedAttention`, `risksPastReview`, `issuesOpen`, `issuesPastReview`, `assumptionsOpen`, `assumptionsPastVerify`, `dependenciesOpen`, `dependenciesPastNeeded`, `lessonsConfirmed`, `entriesConfirmed`, `decisionsOpen`, `decisionsPastDecideBy`, `readyNow`, `readyTotal`, `budgetSpentMinor`, `budgetWorkDoneMinor`, `budgetForecastMinor`, and, once the parts are joined, `closureDone`, `closureTotal`, `packsSent`, `packsAnswered`, `packsAccepted` (as built; section 6.4).
 
 ### 10.2 Functions
 
@@ -565,6 +565,7 @@ Numbered after `0107_4a_what_if_applied.sql`, held for the three parts so they c
 | `0109_5b_benefits.sql` | 5b | The benefit fields' check, `benefit_value`, `benefit_import`, `benefit_verdict`, their functions, `app.benefit_states`, `app.benefits_due`, three exemptions |
 | `0110_5c_portfolio.sql` | 5c | `portfolio_figures`, `app.leads_organisation`, `app.portfolio_figure_keys`, `app.valid_portfolio_figures`, `app.record_portfolio_figures`, the widened `app.project_status` |
 | `0111_5_join.sql` | Join | `app.portfolio_benefits` over 5b's tables, and the closure and pack keys of `app.portfolio_figure_keys` (`closureDone`, `packsSent`, `packsAnswered`, `packsAccepted`; as built also `closureTotal`); as built, also `app.benefit_key_milestone` and `app.benefit_start_day` (when measuring starts, shared with 0109's functions) and `app.changes_since` with the party's answer to a pack |
+| `0160_portfolio_waits.sql` | New look | The key `commitmentsOverdueWaiting` of `app.portfolio_figure_keys`, so the leaders read how much of the late work only waits |
 
 Each migration that adds a table holding a project's id ends with `select app.install_archive_guards();`.
 

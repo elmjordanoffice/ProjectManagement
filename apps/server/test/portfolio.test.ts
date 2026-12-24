@@ -102,11 +102,13 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     const qpp = await p.api('noura').portfolio.project.query({ projectId: p.ids.qpp });
     expect(qpp.row).toMatchObject({ name: 'Qamar patient portal', status: 'at_risk', since: '2027-03-08', likely: '2027-12-08', contract: '2027-08-31', stage: 'initiating' });
     expect(qpp.row.updated?.on).toBe('2027-03-10');
-    // By their dates alone: 5 late, past their due date, and 3 at risk (1 the plan lands late, 2 behind) of 24 open, 4 done. The
+    // By their dates alone: 5 late, past their due date, 3 of them only waiting, and 3 at risk (1 the plan lands late, 2 behind) of 24 open, 4 done. The
     // commitment planned to land late is due on a day still to come, so it is not among the late, as on Commitments.
-    expect(datedCommitments(qpp.row.counts!)).toEqual({ done: 4, onTime: 16, atRisk: 3, late: 5, open: 24 });
+    expect(datedCommitments(qpp.row.counts!)).toEqual({ done: 4, onTime: 16, atRisk: 3, late: 5, lateWaiting: 3, open: 24 });
     const own = await p.api('layla').commitments.list.query({ projectId: p.ids.qpp });
     expect(own.commitments.filter((c) => !c.kept && c.overdue)).toHaveLength(5);
+    // Three of the five only wait for the two that are late by themselves, as Run tells its manager.
+    expect(own.commitments.filter((c) => !c.kept && c.overdue && c.heldUp)).toHaveLength(3);
     // The two decisions asked of the sponsor, due 15 and 24 March 2027.
     expect([qpp.row.counts!.decisionsOpen, qpp.row.counts!.decisionsPastDecideBy]).toEqual([2, 0]);
     // On the seed alone no register entry is confirmed.
@@ -132,7 +134,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
     expect(qlr.row.benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
     const wgr = await p.api('faris').portfolio.project.query({ projectId: p.ids.wgr });
-    expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, atRisk: 0, late: 0, open: 5 });
+    expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, atRisk: 0, late: 0, lateWaiting: 0, open: 5 });
     expect([wgr.row.counts!.readyNow, wgr.row.counts!.readyTotal, wgr.manager]).toEqual([2, 6, 'Layla Haddad']);
     expect(wgr.row.benefits).toEqual([]);
   });

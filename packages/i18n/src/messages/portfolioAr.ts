@@ -305,6 +305,7 @@ export const portfolioAr: typeof portfolioEn = {
       contract: 'موعد العقد',
       open: 'التزامات مفتوحة',
       late: 'فات موعدها',
+      lateWaiting: 'فات موعدها وتنتظر عملًا قبلها',
       atRisk: 'في خطر بحسب مواعيدها',
       commitmentsDone: 'التزامات منجزة',
       risksOpen: 'مخاطر مفتوحة',

@@ -232,6 +232,7 @@ export const portfolioEn = {
       contract: 'Contract date',
       open: 'Open commitments',
       late: 'Late by their dates',
+      lateWaiting: 'Late, waiting for earlier work',
       atRisk: 'At risk by their dates',
       commitmentsDone: 'Commitments done',
       risksOpen: 'Risks open',
