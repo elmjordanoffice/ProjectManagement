@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
 import { useManages } from '../../living/data';
+import { unanswered } from '../../lib/waiting';
 import { useReportsList } from '../data';
 import { CUSTOM_PAGE } from './hrefs';
 import { ListOfReports } from './ListOfReports';
@@ -28,7 +29,8 @@ export function ReportsPage() {
   const [making, setMaking] = useState(params.new === '1');
   if (params.view === 'custom') return <Redirect href={CUSTOM_PAGE} />;
   const failed = drafts.error ?? sent.error;
-  if (!sent.data || (manages && !drafts.data))
+  // Whether anything is owed settles how wide the first tile is, so it is known before the page is drawn.
+  if (!sent.data || (manages && !drafts.data) || unanswered([owed.items, owed.questions]))
     return (
       <TilePage head={<PageHead title={name} />}>
         <Tile size="full" name={failed ? undefined : name}>
