@@ -343,7 +343,7 @@ function Over({ opened: { what, kind }, onClose }: { opened: { what: Opened; kin
 }
 
 /** Whether Deputy reads the channel, as something to choose. */
-function useDeputyWay(): MenuWay {
+function useDeputyWay() {
   const { w, held, acts } = useTalk();
   const { deputyReads } = held.channel;
   return { words: deputyReads ? w.readBy.stop : w.readBy.start, icon: deputyReads ? EyeSlashIcon : EyeIcon, onPress: () => void acts.deputyReads(!deputyReads) };
