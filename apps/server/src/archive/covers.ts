@@ -5,7 +5,7 @@
  * under the reader's own access, from the items `app.archive_items` gives them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent, type PlanKind } from '@almodeer/domain';
+import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent, type PackItem, type PlanKind } from '@almodeer/domain';
 import { formatDate, sumWords, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
@@ -81,7 +81,10 @@ function textsOf(block: ExportBlock): string[] {
   }
 }
 
-async function ofFiles(tx: Tx, rows: readonly ArchiveItemRow[]): Promise<[string, Cover][]> {
+/** What a cover needs to know of a record: which it is, and the day it is dated. */
+type Drawn = Pick<ArchiveItemRow, 'id' | 'item_type' | 'title' | 'dated_on'>;
+
+async function ofFiles(tx: Tx, rows: readonly Drawn[]): Promise<[string, Cover][]> {
   if (rows.length === 0) return [];
   const passages = (
     await tx.execute<{ document_id: string; language: Locale; heading: string | null; clause_ref: string | null; text: string }>(
@@ -106,7 +109,7 @@ async function ofFiles(tx: Tx, rows: readonly ArchiveItemRow[]): Promise<[string
   });
 }
 
-async function ofPlans(tx: Tx, from: string, rows: readonly ArchiveItemRow[]): Promise<[string, Cover][]> {
+async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[string, Cover][]> {
   if (rows.length === 0) return [];
   const versions = (
     await tx.execute<{ id: string; kind: PlanKind; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; release_plan: boolean }>(
@@ -198,7 +201,7 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
   ], head('report', locale));
 }
 
-async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonly ArchiveItemRow[]): Promise<[string, Cover][]> {
+async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonly Drawn[], outside: boolean): Promise<[string, Cover][]> {
   if (rows.length === 0) return [];
   const ids = sql.param(rows.map((r) => r.id));
   const who = (await tx.execute<{ manages: boolean; guest: boolean }>(sql`select app.manages_project(${projectId}) as manages, app.org_role() = 'guest' as guest`)).rows[0]!;
@@ -209,15 +212,23 @@ async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonl
         : sql`select id, kind::text as kind, sequence, title, language::text as language, content from app.shared_outgoing(${projectId}) where id = any(${ids}::uuid[])`,
     )
   ).rows;
-  return found.map((o) => [o.id, ofRequest({ ...o, on: rows.find((r) => r.id === o.id)!.dated_on }, from, who.guest)]);
+  return found.map((o) => [o.id, ofRequest({ ...o, on: rows.find((r) => r.id === o.id)!.dated_on }, from, who.guest || outside)]);
 }
 
-/** Each record's first words, by its id. A record with none is left out, and the page draws its name alone. */
-export async function coversOf(tx: Tx, projectId: string, items: readonly ArchiveItemRow[]): Promise<Record<string, Cover>> {
-  const rows = shown(items);
+async function drawn(tx: Tx, projectId: string, rows: readonly Drawn[], outside: boolean): Promise<Record<string, Cover>> {
   if (rows.length === 0) return {};
   const from = (await tx.execute<{ name: string }>(sql`select name from organisation where id = app.org_id()`)).rows[0]?.name ?? '';
   const of = (...types: ArchiveItemRow['item_type'][]) => rows.filter((r) => types.includes(r.item_type));
-  const all = [...(await ofFiles(tx, of('source', 'file'))), ...(await ofPlans(tx, from, of('plan'))), ...(await ofOutgoing(tx, projectId, from, of('outgoing')))];
+  const all = [...(await ofFiles(tx, of('source', 'file'))), ...(await ofPlans(tx, from, of('plan'))), ...(await ofOutgoing(tx, projectId, from, of('outgoing'), outside))];
   return Object.fromEntries(all.filter(([, c]) => c.lines.length > 0));
 }
+
+/** Each record's first words, by its id. A record with none is left out, and the page draws its name alone. */
+export const coversOf = (tx: Tx, projectId: string, items: readonly ArchiveItemRow[]): Promise<Record<string, Cover>> => drawn(tx, projectId, shown(items), false);
+
+/**
+ * The same for what a closure pack hands over. `outside`: for whoever gets the pack, each paper as it leaves the organisation, so
+ * nothing stands on its cover that isn't in the copy they are given.
+ */
+export const coversOfPack = (tx: Tx, projectId: string, items: readonly Pick<PackItem, 'type' | 'id' | 'title' | 'datedOn'>[], outside: boolean): Promise<Record<string, Cover>> =>
+  drawn(tx, projectId, items.map((i) => ({ id: i.id, item_type: i.type === 'task_file' ? ('file' as const) : i.type, title: i.title, dated_on: i.datedOn })), outside);
