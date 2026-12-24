@@ -26,6 +26,8 @@ export interface LargeThingProps {
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
+  /** The key `useLanding` finds it by, where a press leads to it. */
+  landing?: string;
 }
 
 /** `Heading`: the name of a part, with the ways on from it at the end of its line, or under it on a phone. */
@@ -172,7 +174,7 @@ export interface ReasonProps {
 /** `Choices`: things to choose one from, each on a card of its own. A date is its own large words. */
 export interface ChoicesProps<Id extends string = string> {
   label: string;
-  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
+  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. `whole`: one under the other, each as wide as that, where they say what they do. */
@@ -283,6 +285,8 @@ export interface FootBarProps {
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
 export interface FieldProps {
   label: string;
+  /** Beside its label, pressed by itself: the clause that its value stands in. */
+  beside?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
@@ -302,7 +306,7 @@ export interface FieldProps {
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'value' | 'onChange' | 'help' | 'error'>;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'>;
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
 export interface PickFieldProps<Id extends string = string> {

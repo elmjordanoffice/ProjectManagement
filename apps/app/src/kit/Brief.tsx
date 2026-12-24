@@ -28,9 +28,9 @@ export function usePage(): Page {
 /** Measures the width a page's content gets, starting from what the window should give it, so nothing jumps once it is known. */
 export function usePageWidth(): { page: Page; measure: (e: LayoutChangeEvent) => void } {
   const look = useLook();
-  const expected = contentWidth(look.window.width, look.frame === 'railed');
+  const expected = contentWidth(look.window.width, look.columns);
   const [measured, setMeasured] = useState<{ window: string; width: number } | null>(null);
-  const at = `${look.window.width} ${look.frame}`;
+  const at = `${look.window.width} ${look.columns.start}`;
   const width = measured?.window === at ? measured.width : expected;
   const page = useMemo<Page>(() => ({ width, wide: width / look.scale >= WIDE, pad: bandPad[look.layout] }), [width, look.scale, look.layout]);
   return { page, measure: (e) => setMeasured({ window: at, width: Math.floor(e.nativeEvent.layout.width) }) };
@@ -41,7 +41,7 @@ export function PageArea({ page, children }: { page: Page; children: ReactNode }
 }
 
 /** The content's own place across the window: past the bars, and no wider than the design's widest. */
-function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
+export function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
   const { columns, dir } = useLook();
   return (
     <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>

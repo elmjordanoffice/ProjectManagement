@@ -444,6 +444,14 @@ The phone follows the phone's own conventions (`docs/redesign.md` section 4, aft
 - **The contract's date is not a field.** What both sides agreed to is recorded: the new date, who agreed for the client, and what was said. It becomes a decision, and the contract's own date and clause stay beside it. *Correct the date* is there for a date that was copied wrongly from the contract.
 - **The organisation's pages** (Members, Templates, Settings; Organisation → Projects is the portfolio, section 14) are calm lists, not tiles: nothing on them needs a decision today, so each is a name at the start with its things beside it and a hairline between (`apps/app/src/settings/Section.tsx`). A person, an invitation or a template is a row that opens its panel. What changes who may see something (a role, removing someone) has a button of its own; the organisation's name, who creates projects and how long archived projects are kept take effect as they are left, with "Saved" and *Undo* beside them.
 
+### 8.4.1 A page that stands alone
+
+Starting a project, signing in and an invitation are pages with none of the bars round them (`kit/Alone.tsx`, `Alone` and `AloneHead`), at every size of window. Each does one thing:
+- **Its own line** stands where the bars would be: a cross or a way back at the start, the steps in the middle where there are steps, and at the end what is kept. It goes with the page as it scrolls.
+- **What the words make stands beside them** from 1,000 wide, 368 across; on a tablet and a phone the page says it itself, in one line or under its words.
+- **The one action is held at the foot**, over a fade so that no line is cut through. It follows the words where the letters are at 200% and while a phone's keys are up, so it never covers what is being written.
+- A step more begins at the top of the page, with the keyboard on its large words.
+
 ### 8.5 Until step 3b: pages in each role's order
 
 The spaces arrive with step 3b. Until then the app shows the pages built in the UX pass, in one list per role, as below, in place of the spaces, the sub-page row and the tab bar of sections 8.2 and 8.3.

@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { interpolate, joinList, portfolioPageWords } from '@almodeer/i18n';
 import { Finishes } from '../drawings';
 import { Act, FootLinks, Go, GroupHeading, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame } from '../kit';
+import { NEW_PROJECT } from '../shell/navOrder';
 import { EndsList } from '../today/Ends';
 import { endOf, lateWork, needsAttention, openThings, portfolioHeadline } from './compose';
 import type { PortfolioFilters, PortfolioList } from './data';
@@ -20,7 +21,7 @@ import { workedOutOn } from './workedOut';
 
 export interface PortfolioActs extends WhichActs {
   /** Starts a new project; none for someone who may not. */
-  onNew: (() => void) | null;
+  creates: boolean;
   onExport: () => void;
   onAgain: () => void;
 }
@@ -58,7 +59,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
     <TilePage
       head={
         <>
-          <PageHead title={rows.length ? portfolioHeadline(at, rows).lines.join(' ') : w.filter.none} line={w.counted} end={acts.onNew && !phone ? <Act onPress={acts.onNew}>{w.newProject}</Act> : undefined} />
+          <PageHead title={rows.length ? portfolioHeadline(at, rows).lines.join(' ') : w.filter.none} line={w.counted} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
           {views}
         </>
       }
@@ -87,7 +88,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
         </>
       )}
       <FootLinks
-        ways={[...(phone && acts.onNew ? [{ words: w.newProject, onPress: acts.onNew }] : []), { words: w.export, onPress: acts.onExport }]}
+        ways={[...(phone && acts.creates ? [{ words: w.newProject, href: NEW_PROJECT }] : []), { words: w.export, onPress: acts.onExport }]}
         note={workedOutOn(locale, rows)}
       />
     </TilePage>

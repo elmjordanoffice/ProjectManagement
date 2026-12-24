@@ -35,17 +35,16 @@ import {
 } from './flowWords';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { approachLine, approachName, releaseMethod, releaseTitle, templateWords } from './agileWords';
+import { approachLine, approachName, releaseMethod, releaseTitle } from './agileWords';
 
 const both = (f: (l: Locale) => string | null) => [f('en'), f('ar')];
 /** An English name set apart in an Arabic line. */
 const iso = (s: string) => `${FSI}${s}${PDI}`;
 
 describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
-  it('name the approach and its template in both languages', () => {
+  it('name the approach in both languages', () => {
     expect(both((l) => approachName(l, 'flow'))).toEqual(['Continuous flow', 'تدفّق مستمر']);
     expect(both((l) => approachLine(l, 'flow'))).toEqual(['Work is pulled through a board with limits, with no sprints.', 'يُسحب العمل عبر لوحة ذات حدود، بلا دورات.']);
-    expect(both((l) => templateWords(l, 'flow').line)).toEqual(['Pull work through a board with limits, with no sprints.', 'سحب العمل عبر لوحة ذات حدود، بلا دورات.']);
     expect([en.agile.pages.flow, ar.agile.pages.flow, en.flow.question, ar.flow.question]).toEqual(['Flow', 'التدفّق', 'Is work piling up anywhere?', 'هل يتراكم العمل في مكان ما؟']);
     expect([en.flow.views, ar.flow.views]).toEqual([
       { board: 'Board', 'over-time': 'Flow over time', age: 'Item age' },

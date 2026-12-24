@@ -51,11 +51,6 @@ export function approachLine(locale: Locale, approach: ApproachWord | 'later'): 
   return project(locale).approachLines[approach];
 }
 
-/** A built-in template's name and line (section 4.3). */
-export function templateWords(locale: Locale, template: 'blank' | ApproachWord): { name: string; line: string } {
-  return project(locale).templates[template];
-}
-
 /** The definition of done's lines a template sets, in the project's language. */
 export function doneLineText(locale: Locale, line: 'meets_criteria'): string {
   return project(locale).doneLines[line];

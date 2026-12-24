@@ -195,7 +195,7 @@ export const approachRouter = router({
             fromTemplate,
           }
         : null;
-      // A project made through the New project sheet with the choice left for later asks for it; one made
+      // A project made through the New project page with the choice left for later asks for it; one made
       // before the approach had any effect reads as Step by step and asks nothing (decision E42).
       const asks = !chosen && p.created;
       const choosing = p.manages && asks;

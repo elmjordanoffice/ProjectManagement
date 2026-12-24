@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { messages, type Locale, type Messages } from '@almodeer/i18n';
-import { columns, focusWidth, frameOf, growthOf, heights, rolesFor, styleOf, type Frame, type GlassKind, type LayoutClass, type Roles, type StyleName, type StyleWeight } from '@almodeer/tokens';
+import { aloneColumns, columns, focusWidth, frameOf, growthOf, heights, rolesFor, styleOf, type Frame, type GlassKind, type LayoutClass, type Roles, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { lookFamily } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import { useTextScale } from './textScale';
@@ -71,9 +71,9 @@ const NO_BLUR = Platform.OS === 'web' && typeof CSS !== 'undefined' && !CSS.supp
 
 /**
  * Gives the parts under it the new look. The app's root holds one; the frame round a page holds another, which says
- * whether the sidebar is folded to the rail (`railed`).
+ * whether the sidebar is folded to the rail (`railed`), or that the page has none of the bars (`alone`).
  */
-export function LookProvider({ railed = false, children }: { railed?: boolean; children: ReactNode }) {
+export function LookProvider({ railed = false, alone = false, children }: { railed?: boolean; alone?: boolean; children: ReactNode }) {
   const t = useTheme();
   const scale = useTextScale();
   const { locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard } = t;
@@ -90,7 +90,7 @@ export function LookProvider({ railed = false, children }: { railed?: boolean; c
       appearance,
       layout,
       frame,
-      columns: columns[frame],
+      columns: alone ? aloneColumns[layout] : columns[frame],
       window: { width, height },
       scale,
       touch,
@@ -101,7 +101,7 @@ export function LookProvider({ railed = false, children }: { railed?: boolean; c
       focusRing: focusWidth(moreContrast),
       letters: lettersOf(locale, layout, scale),
     };
-  }, [locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, scale, railed]);
+  }, [locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, scale, railed, alone]);
   return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
 }
 

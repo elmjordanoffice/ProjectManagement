@@ -19,7 +19,7 @@ const approach = qamar['approach.get'] as Approach;
 const conversion = qamar['approach.conversion'] as Preview;
 
 /** Moving to Mixed asks which phases run in sprints first. */
-const previewed = (input: unknown): Preview => ((input as { to: string; phases?: string[] }).to === 'mixed' && !(input as { phases?: string[] }).phases?.length ? { ...conversion, to: 'mixed', groups: [], sprintsAdded: [], rowsChanged: 0, candidates: plan.tasks.slice(0, 3).map(({ id, name }) => ({ id, name })) } : conversion);
+const previewed = (input: unknown): Preview => ((input as { to: string; phases?: string[] }).to === 'mixed' && !(input as { phases?: string[] }).phases?.length ? { ...conversion, to: 'mixed', groups: [], sprintsAdded: [], rowsChanged: 0, candidates: plan.tasks.slice(0, 3).map(({ id, name, start, finish }) => ({ id, name, start, finish })) } : conversion);
 
 const page = (more: Answers = {}, who: Answers = { ...qamar, 'approach.conversion': previewed }) => served({ at: '/settings/project', answers: { ...who, ...more } }, ProjectRoute);
 const quote = 'The Supplier shall deliver the portal in fortnightly increments, each shown to the Client’s representative.';

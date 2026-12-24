@@ -57,6 +57,7 @@ export * from './clausePlace';
 export * from './healthPageWords';
 export * from './organisationPageWords';
 export * from './portfolioPageWords';
+export * from './newProjectPageWords';
 export * from './settingsPageWords';
 export * from './scopePageWords';
 export * from './benefitPageWords';

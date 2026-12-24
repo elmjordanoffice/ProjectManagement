@@ -6,15 +6,12 @@ export interface ShellControls {
   openShortcuts: () => void;
   /** Scrolls the page to this offset from its top: the phone's outline opening on today's work (UX-09). */
   scrollPage: (y: number, animated?: boolean) => void;
-  /** The New project sheet, over the current page (docs/delivery-and-agile.md section 4.2). */
-  openNewProject: () => void;
 }
 
 export const ShellContext = createContext<ShellControls>({
   openAbout: () => undefined,
   openShortcuts: () => undefined,
   scrollPage: () => undefined,
-  openNewProject: () => undefined,
 });
 
 export function useShell(): ShellControls {

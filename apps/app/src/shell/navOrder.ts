@@ -257,6 +257,9 @@ export const ALL_TODAY = '/today/all';
 /** The portfolio, Organisation → Projects (docs/closure-and-portfolio.md section 6.1). */
 export const PORTFOLIO = ORG_PAGE_HREF.projects;
 
+/** Where a project is started. It belongs to no project, and none of the bars stand round it. */
+export const NEW_PROJECT = '/projects/new';
+
 /** Today's scope: All my projects, or the project open (docs/one-today.md section 4.1). Only Today reads it. */
 export type TodayScope = 'all' | 'project';
 

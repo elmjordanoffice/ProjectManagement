@@ -29,7 +29,7 @@ const FINE: Partial<RingRecords> = {
   commitments: [],
   communication: { items: 4, unreached: [] },
   partiesQuiet: [],
-  owedToClient: [{ taskId: 'design', name: 'Solution design accepted', late: false, reasons: [] }],
+  owedToClient: [{ taskId: 'design', name: 'Solution design accepted', due: '2027-04-07', otherDue: null, late: false, reasons: [] }],
   overCapacity: 0,
   risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true, reviewOn: '2027-04-01' })),
   assumptions: [],

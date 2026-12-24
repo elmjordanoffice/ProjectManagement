@@ -11,7 +11,7 @@ const plural = (p: Plural): Plural => p;
 
 export const projectsEn = {
   howTheWorkRuns: 'How the work runs',
-  /** The New project sheet's choice, and the card's question. */
+  /** The New project page's choice, and the card's question. */
   howTheWorkWillRun: 'How the work will run',
   approaches: {
     step_by_step: 'Step by step',
@@ -28,13 +28,6 @@ export const projectsEn = {
     flow: 'Work is pulled through a board with limits, with no sprints.',
     later: 'The project reads as Step by step until you choose.',
   },
-  templates: {
-    blank: { name: 'Blank', line: 'Choose how the work runs in the next step.' },
-    step_by_step: { name: 'Step by step', line: 'Phases and milestones in order, like a contract schedule.' },
-    sprints: { name: 'Sprints', line: 'Work in short sprints from an ordered backlog.' },
-    mixed: { name: 'Mixed', line: 'Phases and milestones outside, sprints inside the phases you choose.' },
-    flow: { name: 'Continuous flow', line: 'Pull work through a board with limits, with no sprints.' },
-  },
   /** The definition of done's lines a template sets. */
   doneLines: { meets_criteria: 'Meets its acceptance criteria.' },
   fromTemplate: 'From the template',
@@ -48,8 +41,6 @@ export const projectsEn = {
     /** With Deputy off: the passages code found by its list of words. */
     passages: 'Passages that bear on it',
   },
-  /** The project's short code, made from its name. */
-  code: { label: 'Short code', hint: 'Two to five capital letters, unique in the organisation.' },
 
   /** The card that asks the project manager to choose, on Today and in Project settings (section 4.4). */
   choose: {
@@ -62,66 +53,9 @@ export const projectsEn = {
     later: 'You can choose later in Project settings.',
   },
 
-  /** The New project sheet (section 4.2). */
+  /** The way to a new project, whose page has words of its own (newProjectPageEn.ts). */
   newProject: {
     title: 'New project',
-    stepOf: 'Step {step} of 3',
-    steps: { start: 'Start from', about: 'About the project', people: 'Who is on it' },
-    next: 'Next',
-    create: 'Create the project',
-    templates: 'A template',
-    contract: 'The contract',
-    addContract: 'Add the contract and its annexes',
-    noContract: 'No contract yet',
-    contractHelp: 'Word or PDF files with their text, not scans. They are added once the project is created, and Deputy reads them.',
-    fileKinds: { contract: 'Contract', annex: 'Annex' },
-    fileKind: 'What it is: {name}',
-    removeFile: 'Remove {name}',
-    name: 'Name',
-    client: 'Client',
-    clientHelp: 'The organisation the contract is with.',
-    ourParty: 'Our side',
-    start: 'Start',
-    contractDate: 'Contract date',
-    contractDateHelp: 'The date the contract sets for the whole of the work.',
-    approachFromTemplate: 'From the template {name}',
-    laterOffered: 'Offered once a contract is added and Deputy is on, because the suggestion comes from reading it.',
-    nameNeeded: 'Give the project a name.',
-    codeNeeded: 'Two to five capital letters, A to Z.',
-    codeTaken: 'Another project here uses {code}. Choose another.',
-    finishBeforeStart: 'The contract date is before the start.',
-    manager: 'Project manager',
-    me: 'Me',
-    someoneElse: 'Someone else',
-    chooseManager: 'Who manages it',
-    managerAdds: 'The project manager adds the contract and the rest of the team once the project is created. You hold no role on it.',
-    people: 'People',
-    peopleHelp: 'Each person with an email gets an invitation link for you to send. Someone without an email joins with no account.',
-    addPerson: 'Add someone',
-    personName: 'Name',
-    personEmail: 'Email (optional)',
-    personTitle: 'Job title (optional)',
-    personRole: 'Role',
-    removePerson: 'Remove {name}',
-    personNeedsName: 'Give their name.',
-    emailInvalid: 'Check the email address.',
-    approachNeeded: 'Choose how the work will run.',
-    added: '{name} is on the list.',
-    edit: 'Change {name}',
-    personTitleSheet: 'Someone on the project',
-    addToList: 'Add to the list',
-    template: 'Template: {name}',
-    clientNeeded: 'Give the client’s name in step 2 to add its representatives.',
-    duplicateEmail: 'Someone else here has this email.',
-    clientPart: 'Does the client take part in the sprints?',
-    rolesLater: 'Choose the product owner and the team lead in Project settings, under How the work runs, once they have joined.',
-    readyReading: '{name} is ready. The contract is being read.',
-    ready: '{name} is ready.',
-    invitationsMade: plural({ one: '1 invitation is ready to send, on Team and roles.', other: '{count} invitations are ready to send, on Team and roles.' }),
-    invitationFailed: 'The invitation for {email} was not made. Invite them from Team and roles.',
-    uploadFailed: '{file} was not added. Add it again from Documents.',
-    notAllowed: 'Your organisation lists who creates projects, and you are not on its list. Ask an owner or administrator.',
-    guestNever: 'Guests do not create projects.',
     noProjectsBody: 'Start a project from its contract, or from a template.',
   },
 

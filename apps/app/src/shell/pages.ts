@@ -105,7 +105,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/organisation/projects/[id]': { code: () => import('../../app/(app)/organisation/projects/[id]') },
   '/organisation/settings': { code: () => import('../../app/(app)/organisation/settings'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('settings') ? [t.organisation.general.queryOptions(), t.organisation.settings.queryOptions(), t.retention.settings.queryOptions()] : []) },
   '/organisation/templates': { code: () => import('../../app/(app)/organisation/templates'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('templates') ? [t.organisation.projectTemplates.queryOptions()] : []) },
-  '/projects/new': { code: () => import('../../app/(app)/projects/new') },
+  '/projects/new': { code: () => import('../../app/(app)/projects/new'), asks: (t) => [t.newProject.setup.queryOptions()] },
   '/settings': { code: () => import('../../app/(app)/settings/index') },
   '/settings/project': { code: () => import('../../app/(app)/settings/project'), asks: (t, reader) => [...plan(t, reader), ...(plan(t, reader).length ? [t.projects.get.queryOptions({ projectId: reader.projectId }), t.approach.get.queryOptions({ projectId: reader.projectId })] : [])] },
 };

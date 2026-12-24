@@ -45,6 +45,7 @@ import { conversationRecordsEn } from './conversationRecordsEn';
 import { healthPageEn } from './healthPageEn';
 import { organisationPageEn } from './organisationPageEn';
 import { portfolioPageEn } from './portfolioPageEn';
+import { newProjectPageEn } from './newProjectPageEn';
 import { settingsPageEn } from './settingsPageEn';
 import { feelEn } from './feelEn';
 
@@ -2656,6 +2657,7 @@ export const en = {
   healthPage: healthPageEn,
   organisationPage: organisationPageEn,
   portfolioPage: portfolioPageEn,
+  newProjectPage: newProjectPageEn,
   settingsPage: settingsPageEn,
   scopePage: scopePageEn,
   benefitPage: benefitPageEn,

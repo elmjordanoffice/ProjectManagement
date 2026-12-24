@@ -1,4 +1,5 @@
 /** The new look's frames and words. Each track's parts come through its own index. */
+export { Alone, AloneHead, type AloneProps } from './Alone';
 export { Band, Brief, Col, Cols, Pile, usePage, type BriefProps, type Page } from './Brief';
 export { edge } from './edge';
 export { Ground, useGround, type GroundRole } from './Ground';

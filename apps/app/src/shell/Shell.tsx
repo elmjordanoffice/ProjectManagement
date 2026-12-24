@@ -11,7 +11,6 @@ import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { RecordDecisionSheet } from '../money/RecordDecisionSheet';
-import { NewProjectSheet } from '../newProject/NewProjectSheet';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
@@ -100,7 +99,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { project } = useSession();
   const inOrganisation = useInOrganisation();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'project' | 'risk' | 'decision' | null>(null);
+  const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'risk' | 'decision' | null>(null);
   const shut = () => setSheet(null);
   const showHelp = useCallback(() => setSheet('shortcuts'), []);
   const controls = useMemo<ShellControls>(
@@ -108,7 +107,6 @@ export function Shell({ children }: { children: ReactNode }) {
       openAbout: () => setSheet('about'),
       openShortcuts: showHelp,
       scrollPage: (y, animated = true) => scroller.current?.scrollTo({ y, animated }),
-      openNewProject: () => setSheet('project'),
     }),
     [showHelp],
   );
@@ -125,7 +123,6 @@ export function Shell({ children }: { children: ReactNode }) {
                 </Framed>
                 <AboutSheet open={sheet === 'about'} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
-                <NewProjectSheet open={sheet === 'project'} onClose={shut} />
                 {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
                 {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
                 <PersonSheetHost />
@@ -144,7 +141,7 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const online = useOnline();
   const pathname = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
-  const { openAbout, openNewProject } = useShell();
+  const { openAbout } = useShell();
   const [fold, keepFold] = useKeptFold();
   const { over, deputy, open } = useStanding();
   const [question, setQuestion] = useState<string | null>(null);
@@ -186,7 +183,7 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
       byPath={byPath}
       notice={online ? null : <NoConnection />}
       scroller={scroller}
-      projects={<Projects onNewProject={openNewProject} onClose={close} />}
+      projects={<Projects onClose={close} />}
       account={<Account onClose={close} />}
       deputy={<Deputy work={work} page={facts.here.page} onAsk={asks ? ask : null} onHow={openAbout} onClose={close} />}
       search={<Search first={question} onAdd={onAdd} onClose={close} />}

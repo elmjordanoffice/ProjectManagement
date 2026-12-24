@@ -10,13 +10,14 @@ import { Field } from './Fields';
  * a day is read, the help under it gives an example, so nobody learns the format from an error; then the day stands
  * there in words. What isn't one calendar day says so once the person has left the field.
  */
-export function DayField({ label, value, onChange, help, error }: DayFieldProps) {
+export function DayField({ label, beside, value, onChange, help, error }: DayFieldProps) {
   const { locale, m } = useLook();
   const [left, setLeft] = useState(false);
   const day = value.trim() ? parseDay(value) : null;
   return (
     <Field
       label={label}
+      beside={beside}
       value={value}
       onChange={(text) => {
         setLeft(false);

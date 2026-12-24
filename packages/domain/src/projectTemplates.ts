@@ -12,7 +12,7 @@ import { DEFAULT_COLUMNS } from './agile/board';
 import type { EstimateMode, ItemKind, SprintWeeks } from './agile/model';
 import type { DeliveryApproach } from './path';
 
-/** The built-in templates, in the order the New project sheet lists them: Continuous flow (3f-b) after Mixed. */
+/** The built-in templates, in the order the New project page lists them: Continuous flow (3f-b) after Mixed. */
 export const BUILT_IN_TEMPLATES = ['blank', 'step_by_step', 'sprints', 'mixed', 'flow'] as const;
 export type BuiltInTemplate = (typeof BUILT_IN_TEMPLATES)[number];
 

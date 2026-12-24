@@ -23,7 +23,7 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false, onLeave, grows = false }: FieldProps) {
+export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false, onLeave, grows = false }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -37,11 +37,14 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
   return (
     <View style={{ alignSelf: 'stretch' }}>
       {unlabelled ? null : (
-        // A press on the label goes to the field. A screen reader hears it as the field's own name.
-        <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()} style={{ marginBottom: 6 }}>
-          <Words as="note" weight="600">
-            {label}
-          </Words>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, marginBottom: 6 }}>
+          {/* A press on the label goes to the field. A screen reader hears it as the field's own name. */}
+          <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()}>
+            <Words as="note" weight="600">
+              {label}
+            </Words>
+          </View>
+          {beside}
         </View>
       )}
       <View

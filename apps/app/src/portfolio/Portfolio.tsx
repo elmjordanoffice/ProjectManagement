@@ -13,7 +13,6 @@ import { useCreateAccess } from '../newProject/data';
 import { organisationPages } from '../organisation/pages';
 import { ExportPanel } from '../registers/ExportPanel';
 import { NoPage } from '../shell/NoPage';
-import { useShell } from '../shell/ShellContext';
 import { useSession } from '../state/session';
 import { Archived } from './Archived';
 import { FILTER_KEYS, usePortfolio, usePortfolioFilters } from './data';
@@ -33,10 +32,9 @@ export function Portfolio() {
 
 /** The projects in progress, as tiles or as the table behind them. */
 function Current({ table }: { table: boolean }) {
-  const { locale, m } = useLook();
+  const { m } = useLook();
   const trpc = useTRPC();
   const router = useRouter();
-  const { openNewProject } = useShell();
   const creates = useCreateAccess().data?.canCreate === true;
   const [exporting, setExporting] = useState(false);
   const filters = usePortfolioFilters();
@@ -44,7 +42,7 @@ function Current({ table }: { table: boolean }) {
   const link = useMutation(trpc.portfolio.exportLink.mutationOptions({ meta: asksForFile }));
   const again = () => void refetch();
   const acts: PortfolioActs = {
-    onNew: creates ? openNewProject : null,
+    creates,
     onExport: () => setExporting(true),
     onAgain: again,
     onView: (view) => router.setParams({ view: view === 'archived' ? view : undefined }),

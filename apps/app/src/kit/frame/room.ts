@@ -31,7 +31,16 @@ export interface PageInFrame {
 }
 
 const nothing = () => undefined;
-export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, clears: () => nothing, away: null, follow: nothing, stays: () => nothing });
+/** Where no frame stands round the page: signing in, an invitation. */
+const OUTSIDE: PageInFrame = { page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, clears: () => nothing, away: null, follow: nothing, stays: () => nothing };
+export const PageInFrameContext = createContext<PageInFrame>(OUTSIDE);
+
+/** For a page with a head of its own: whether the frame stands round it, and what its head keeps clear of at the window's top. */
+export function useOwnHead(): { framed: boolean; inset: number } {
+  const frame = useContext(PageInFrameContext);
+  const { top } = useSafeAreaInsets();
+  return frame === OUTSIDE ? { framed: false, inset: top } : { framed: true, inset: frame.inset };
+}
 
 /** For whatever lays the head of a phone's page: the room it leaves there, which passes under the bar once it scrolls. */
 export function useClearOfHead(mine = true): number {

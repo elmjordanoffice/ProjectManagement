@@ -1,5 +1,6 @@
 import { headlines, portfolioPageWords } from '@almodeer/i18n';
 import { Go, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words } from '../kit';
+import { NEW_PROJECT } from '../shell/navOrder';
 import type { PortfolioActs } from './PortfolioView';
 import { Which } from './Which';
 
@@ -18,10 +19,10 @@ export function NoProjects({ acts }: { acts: PortfolioActs }) {
       }
     >
       <Tile size="full">
-        <Words style={{ maxWidth: 560 }}>{acts.onNew ? w.empty.says : `${w.empty.says} ${w.empty.noCreate}`}</Words>
-        {acts.onNew ? (
+        <Words style={{ maxWidth: 560 }}>{acts.creates ? w.empty.says : `${w.empty.says} ${w.empty.noCreate}`}</Words>
+        {acts.creates ? (
           <TileActs>
-            <Go onPress={acts.onNew}>{w.newProject}</Go>
+            <Go href={NEW_PROJECT}>{w.newProject}</Go>
           </TileActs>
         ) : null}
       </Tile>

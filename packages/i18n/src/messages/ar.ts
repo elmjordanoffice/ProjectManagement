@@ -39,6 +39,7 @@ import { conversationRecordsAr } from './conversationRecordsAr';
 import { healthPageAr } from './healthPageAr';
 import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
+import { newProjectPageAr } from './newProjectPageAr';
 import { settingsPageAr } from './settingsPageAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
@@ -3166,6 +3167,7 @@ export const ar: Messages = {
   healthPage: healthPageAr,
   organisationPage: organisationPageAr,
   portfolioPage: portfolioPageAr,
+  newProjectPage: newProjectPageAr,
   settingsPage: settingsPageAr,
   scopePage: scopePageAr,
   benefitPage: benefitPageAr,

@@ -92,7 +92,7 @@ export async function runParse(db: Db, files: FileStore, job: ClaimedJob, ai?: A
 }
 
 /**
- * A document added from the New project sheet asks to be read once parsed: when the last of the
+ * A document added from the New project page asks to be read once parsed: when the last of the
  * project's documents is parsed, the reading starts as the person who added them, so the project
  * opens with the reading under way (docs/delivery-and-agile.md section 4.2).
  */
