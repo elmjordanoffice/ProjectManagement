@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { settle, setWords } from '../test/laws';
 import type { WorkRoom } from '../work';
 import { layBricks, layBurn, layPast, layStrip, marksOf, shareBar, type BurnData, type PointsLayout } from './points';
 
@@ -117,11 +118,13 @@ describe('what is left, day by day', () => {
 
   it('keeps every word it places inside the drawing and off the others', () => {
     for (const width of [300, 340, 520, 760, 1040]) {
-      const { places } = layBurn(room(width), four, scale);
-      const loose = places.filter((p) => ['left', 'gap', 'steady'].includes(p.key) || p.key.startsWith('added'));
-      for (const p of loose) {
-        expect(p.s).toBeGreaterThanOrEqual(0);
-        expect(p.s + p.w).toBeLessThanOrEqual(width + 1);
+      const says: Record<string, string> = { left: '9 left', gap: '5 points behind a steady pace', steady: 'a steady pace', 'added:3': '+2 points', today: 'Today' };
+      const { laid, room: set } = settle(width, 1, (key) => [{ text: says[key] ?? key.split(':')[1]!, size: 13, line: 18 }], (room) => layBurn(room, four, scale));
+      const loose = setWords(laid.places, set).filter(({ key }) => says[key] && key !== 'today');
+      expect(loose.length).toBeGreaterThan(1);
+      for (const words of loose) {
+        expect(words.left).toBeGreaterThanOrEqual(0);
+        expect(words.right).toBeLessThanOrEqual(width + 1);
       }
     }
   });

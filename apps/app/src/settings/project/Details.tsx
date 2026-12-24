@@ -40,7 +40,7 @@ function Names({ project: { name, clientName } }: { project: Project }) {
     const to = now[id].trim();
     const was = id === 'name' ? name : clientName;
     if (!to || to === was) return;
-    keep(id, w.details[id], () => changes.details({ [id]: to }).then(() => setTyped(({ [id]: _, ...rest }) => rest)), () => changes.details({ [id]: was }));
+    keep(id, w.details[id], () => changes.details({ [id]: to }).then(() => setTyped(({ [id]: still, ...rest }) => (still?.trim() === to ? rest : { ...rest, [id]: still }))), () => changes.details({ [id]: was }));
   };
   const nameless = now.name.trim() ? null : interpolate(w.details.nameNeeded, { name: isolateName(locale, name) });
   // A client that has a name keeps one: what is agreed with it stands in its name.

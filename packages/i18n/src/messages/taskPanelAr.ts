@@ -253,6 +253,8 @@ export const taskPanelAr: typeof taskPanelEn = {
     which: 'اتجاه الارتباط',
     find: 'البحث عن مهمة',
     unfound: 'لا مهمة تطابق «{query}».',
+    enter: 'يضيفها مفتاح Enter',
+    enterSaid: 'يضيف مفتاح Enter المهمة {name}، الصف {row}',
     ways: 'الارتباط مع {name}',
     change: 'تغيير الارتباط',
     removeLink: 'إزالة الارتباط',

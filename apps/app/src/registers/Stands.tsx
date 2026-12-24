@@ -11,7 +11,7 @@ export type Named<D extends object> = Record<keyof D, { label: string; said: str
  * What stands in the record now, under a field that somebody else changed while the person was writing, and a press that
  * takes it. `help` is for a field that says it itself, so that it is heard with the field.
  */
-export function useStands<D extends object>(correction: Correction<D>, named: Named<D>) {
+export function useStands<D extends object>(correction: Pick<Correction<D>, 'clashes' | 'letGo' | 'news'>, named: Named<D>) {
   const { locale } = useLook();
   const w = correctionWords(locale);
   const { clashes, letGo, news } = correction;

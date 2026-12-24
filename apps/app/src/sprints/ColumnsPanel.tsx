@@ -8,6 +8,8 @@ import { Ground } from '../kit/Ground';
 import { Act, Acts, Answers, Field, Go, NotSaved, Panel, PickField, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
+import { useStands, type Named } from '../registers/Stands';
+import { useCorrections, type Correction } from '../registers/useCorrection';
 import { useSave, type Column, type Work } from './useWork';
 
 const limitFrom = (text: string): number | null | undefined => {
@@ -17,30 +19,42 @@ const limitFrom = (text: string): number | null | undefined => {
   return Number.isInteger(n) && n >= BOARD_LIMITS.minLimit && n <= BOARD_LIMITS.maxLimit ? n : undefined;
 };
 
+interface Typed {
+  name: string;
+  limit: string;
+}
+
 export function ColumnsPanel({ page }: { page: Work }) {
   const { w, columns, projectId, close } = page;
-  const { layout } = useLook();
   const client = useTRPCClient();
   const save = useSave();
-  const [typed, setTyped] = useState<Record<string, { name: string; limit: string }>>({});
+  // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
+  const correctionOf = useCorrections<Typed>(columns.map((c) => ({ id: c.id, version: c.version, now: { name: c.name ?? '', limit: c.limit === null ? '' : String(c.limit) } })));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
-  const valueOf = (c: Column) => typed[c.id] ?? { name: c.name ?? '', limit: c.limit === null ? '' : String(c.limit) };
-  const set = (c: Column, change: Partial<{ name: string; limit: string }>) => setTyped({ ...typed, [c.id]: { ...valueOf(c), ...change } });
+  const valueOf = (c: Column) => correctionOf(c.id).draft;
   const changed = columns.filter((c) => {
     const { name, limit } = valueOf(c);
     return (name.trim() || null) !== c.name || limitFrom(limit) !== c.limit;
   });
   const valid = columns.every((c) => limitFrom(valueOf(c).limit) !== undefined);
   const stands = (rest: readonly Column[]) => columnsProblems(rest.map((c) => ({ id: c.id, name: 'x', category: c.category, limit: null }))).length === 0;
-  const saveAll = () =>
+  const saveAll = () => {
+    const left = [...changed];
     save.run(
       async () => {
-        for (const c of changed) await client.sprints.setColumn.mutate({ projectId, columnId: c.id, version: c.version, name: valueOf(c).name.trim() || null, limit: limitFrom(valueOf(c).limit)! });
+        for (; left[0]; left.shift()) {
+          const { draft, version } = correctionOf(left[0].id);
+          await client.sprints.setColumn.mutate({ projectId, columnId: left[0].id, version, name: draft.name.trim() || null, limit: limitFrom(draft.limit)! });
+        }
       },
       w.columns.saved,
       close,
+      () => correctionOf(left[0]!.id).refused(),
     );
+  };
+  const news = columns.find((c) => correctionOf(c.id).news) ?? columns[0]!;
+  const said = useStands(correctionOf(news.id), namedIn(w, news));
   return (
     <Panel
       open
@@ -55,7 +69,7 @@ export function ColumnsPanel({ page }: { page: Work }) {
       foot={
         changed.length ? (
           <>
-            {save.why ? <NotSaved why={save.why} /> : null}
+            {save.why ? <NotSaved why={said.why ?? save.why} /> : null}
             <Go wide waiting={save.busy} notYet={valid ? null : w.columns.limitError} onPress={saveAll}>
               {w.columns.save}
             </Go>
@@ -65,19 +79,10 @@ export function ColumnsPanel({ page }: { page: Work }) {
     >
       <View style={{ gap: 20 }}>
         {columns.map((c) => {
-          const usual = c.preset ? w.column({ name: null, preset: c.preset }) : null;
           const named = w.column(c);
-          const { name, limit } = valueOf(c);
           return (
             <View key={c.id} role="group" aria-label={named} style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Field label={`${w.columns.name}: ${named}`} value={name} placeholder={usual ?? undefined} help={usual && name.trim() ? w.fill(w.columns.usual, { name: usual }) : undefined} onChange={(v) => set(c, { name: v.slice(0, BOARD_LIMITS.name) })} />
-                </View>
-                <View style={{ width: layout === 'phone' ? 104 : 120 }}>
-                  <Field label={w.columns.limit} kind="number" value={limit} placeholder={w.columns.noLimit} onChange={(v) => set(c, { limit: v.slice(0, 2) })} error={limitFrom(limit) === undefined ? w.columns.limitError : null} />
-                </View>
-              </View>
+              <ColumnFields column={c} correction={correctionOf(c.id)} w={w} />
               {removing === c.id ? (
                 <RemoveColumn page={page} column={c} onDone={() => setRemoving(null)} />
               ) : stands(columns.filter((x) => x !== c)) ? (
@@ -102,6 +107,35 @@ export function ColumnsPanel({ page }: { page: Work }) {
         </Words>
       </View>
     </Panel>
+  );
+}
+
+/** What the panel calls a column's two fields, and what each says now. */
+const namedIn = (w: Work['w'], column: Column): Named<Typed> => ({
+  name: { label: `${w.columns.name}: ${w.column(column)}`, said: w.column(column) },
+  limit: { label: w.columns.limit, said: column.limit === null ? w.columns.noLimit : w.n(column.limit) },
+});
+
+/** A column's name and the most it should hold. Where somebody else changed it meanwhile, what it says now stands under each. */
+function ColumnFields({ column, correction, w }: { column: Column; correction: Correction<Typed>; w: Work['w'] }) {
+  const { layout } = useLook();
+  const { draft, set } = correction;
+  const { name, limit } = draft;
+  const usual = column.preset ? w.column({ name: null, preset: column.preset }) : null;
+  const named = namedIn(w, column);
+  const { label } = named.name;
+  const stands = useStands(correction, named);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Field label={label} value={name} placeholder={usual ?? undefined} help={stands.help('name') ?? (usual && name.trim() ? w.fill(w.columns.usual, { name: usual }) : undefined)} onChange={(v) => set({ name: v.slice(0, BOARD_LIMITS.name) })} />
+        {stands.under('name', true)}
+      </View>
+      <View style={{ width: layout === 'phone' ? 104 : 120 }}>
+        <Field label={w.columns.limit} help={stands.help('limit')} kind="number" value={limit} placeholder={w.columns.noLimit} onChange={(v) => set({ limit: v.slice(0, 2) })} error={limitFrom(limit) === undefined ? w.columns.limitError : null} />
+        {stands.under('limit', true)}
+      </View>
+    </View>
   );
 }
 

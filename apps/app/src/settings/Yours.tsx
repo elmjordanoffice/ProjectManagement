@@ -53,7 +53,7 @@ function You() {
   // The person's name stands across the app.
   const set = (to: string) => client.me.updateProfile.mutate({ name: to }).then(() => qc.invalidateQueries(trpc.me.get.queryFilter()));
   const leave = () => {
-    if (name && name !== was) keep('name', w.name, () => set(name).then(() => setTyped(null)), () => set(was));
+    if (name && name !== was) keep('name', w.name, () => set(name).then(() => setTyped((now) => (now?.trim() === name ? null : now))), () => set(was));
   };
   return (
     <Section name={w.title}>
