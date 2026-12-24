@@ -51,7 +51,7 @@ export const reportsPageEn = {
   /** The other reports that wait. */
   waiting: {
     name: 'Also waiting',
-    states: { draft: 'To approve', approved: 'To give', late: plural({ one: '1 day late', other: '{count} days late' }) },
+    states: { draft: 'To approve', approved: 'To give' },
     all: 'All that wait',
   },
   /** The question of how often a report is owed, while the contract gives two answers. */
