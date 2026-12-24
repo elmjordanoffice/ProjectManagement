@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Answers, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Third, Tile, useBringUp, useLook, useTell, Words } from '../../kit';
+import { Answers, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { useDayPage } from '../day';
 import { inTurn, type InTurn } from '../sponsor/sponsor';
 import { AskThem } from './Letters';
@@ -176,7 +176,7 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
           setMissing(false);
         }}
       />
-      {reply ? (
+      <Unfolds open={!!reply}>
         <View ref={opened} style={{ gap: 16 }}>
           <Field label={reply === 'accept' ? say.delivery.note : say.delivery.wrong} value={note} onChange={(next) => setNote(next.slice(0, reply === 'accept' ? SHORT : LONG))} kind="lines" error={lacks ? say.delivery.needWrong : undefined} focused={reply === 'defects'} />
           <View style={{ alignItems: layout === 'phone' ? 'stretch' : 'flex-start' }}>
@@ -185,7 +185,7 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
             </Go>
           </View>
         </View>
-      ) : null}
+      </Unfolds>
       {error && chosen !== LEFT ? <NotSaved error={error} /> : null}
     </View>
   );

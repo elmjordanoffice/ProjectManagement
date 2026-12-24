@@ -4,7 +4,7 @@ import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween, type Confidence } from '@almodeer/domain';
 import { isolateName, mineDayWords, type MineDayWords } from '@almodeer/i18n';
 import { Given } from '../../drawings';
-import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, useBringUp, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
 import { inFirstRow, lastWord, LEVELS, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
@@ -351,8 +351,10 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
           </Words>
         </View>
       </View>
-      {!done && farther ? far : null}
-      {help !== null && !done ? <Field label={say.ask.helps} value={help} onChange={setHelp} kind="lines" focused /> : null}
+      <Unfolds open={!done && farther}>{far}</Unfolds>
+      <Unfolds open={help !== null && !done}>
+        <Field label={say.ask.helps} value={help ?? ''} onChange={setHelp} kind="lines" focused />
+      </Unfolds>
       {done ? null : (
         <Acts>
           {farther || c.milestone ? null : (

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { addCalendarDays, comparedWords } from '@almodeer/domain';
 import { corners, marks } from '@almodeer/tokens';
 import { DayRuler } from '../drawings/chain';
-import { Answers, edge, Field, Target, useLook, Words } from '../kit';
+import { Answers, edge, Field, Target, Unfolds, useLook, Words } from '../kit';
 import { pressedIn } from '../kit/parts/Buttons';
 import type { DayRulerProps } from '../drawings/chain/contract';
 import { FaceOf } from '../task/parts';
@@ -59,11 +59,9 @@ export function ByWhen({ label, value, days, onChange, first, last, calendar, op
           onChange(optional && id === value && !other ? null : id);
         }}
       />
-      {other ? (
-        <View style={{ marginTop: 14 }}>
-          <DayRuler today={held.today} value={value} onChange={onChange} {...(optional ? { onClear: () => onChange(null) } : null)} label={label} first={first} last={last} calendar={calendar} notes={[]} />
-        </View>
-      ) : null}
+      <Unfolds open={other} style={{ marginTop: 14 }}>
+        <DayRuler today={held.today} value={value} onChange={onChange} {...(optional ? { onClear: () => onChange(null) } : null)} label={label} first={first} last={last} calendar={calendar} notes={[]} />
+      </Unfolds>
     </View>
   );
 }
@@ -105,16 +103,14 @@ export function ByWhom({ label, people, chosen, onChoose, nobody }: { label: str
         ))}
         {people.length > FACES ? <SeatOf name={null} on={finding} onPress={() => setFinding(!finding)} /> : null}
       </View>
-      {finding ? (
-        <View style={{ marginTop: 12 }}>
-          <Field label={w.turn.someone} unlabelled placeholder={w.turn.someone} kind="search" value={query} onChange={setQuery} focused />
-          <View role="list" aria-label={w.turn.someone} style={{ marginTop: 4 }}>
-            {found.slice(0, 8).map((p) => (
-              <Found key={p.id} seat={p} on={p.id === chosen} onPress={() => choose(p.id)} />
-            ))}
-          </View>
+      <Unfolds open={finding} style={{ marginTop: 12 }}>
+        <Field label={w.turn.someone} unlabelled placeholder={w.turn.someone} kind="search" value={query} onChange={setQuery} focused />
+        <View role="list" aria-label={w.turn.someone} style={{ marginTop: 4 }}>
+          {found.slice(0, 8).map((p) => (
+            <Found key={p.id} seat={p} on={p.id === chosen} onPress={() => choose(p.id)} />
+          ))}
         </View>
-      ) : null}
+      </Unfolds>
     </View>
   );
 }

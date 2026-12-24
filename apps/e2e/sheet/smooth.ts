@@ -387,7 +387,7 @@ const folds: Record<string, Folds> = {
     width: 1440,
     button: () => '[role="menuitem"][aria-expanded]',
   },
-  'all of a card that is cut': { story: 'p1-today/trouble', width: 390, height: 664, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Show all of it', 'عرض الكل')}")` },
+  'all of a card that is cut': { story: 'parts/deck', width: 390, height: 664, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Show all of it', 'عرض الكل')}")` },
   'what Deputy did': { story: 'frame/deputy', width: 1440, button: (lang) => `[role="complementary"] [aria-expanded]:has-text("${pick(lang, 'What Deputy did', 'ما أنجزه النائب')}")` },
 };
 
@@ -444,6 +444,37 @@ const foldChecks: Check[] = Object.entries(folds).map(([name, of]) => ({
   },
 }));
 
+/** How far down the first tile of a page is seen, and where what stands under its row begins. */
+const row = (page: Page) =>
+  page.evaluate(() => {
+    const [first, ...others] = [...document.querySelectorAll('[data-testid^="tile"]')];
+    const { top, bottom } = first!.getBoundingClientRect();
+    const under = Math.min(...others.map((one) => one.getBoundingClientRect().top).filter((at) => at > top + 40));
+    const cut = [first!, ...first!.querySelectorAll('*'), first!.parentElement!].filter((one) => one.getAnimations().length > 0 && Math.abs(one.getBoundingClientRect().bottom - bottom) < 1).map((one) => parseFloat(getComputedStyle(one).clipPath.split(' ')[2] ?? '0'));
+    return { foot: bottom - Math.max(0, ...cut), under };
+  });
+
+const beside: Check = {
+  name: 'the fold in one tile takes the foot of the tile beside it along',
+  story: 'p1-party/delivery',
+  width: 1440,
+  run: async (page, lang) => {
+    await hold(page);
+    await settle(page);
+    const from = await row(page);
+    await page.locator(`button:has-text("${pick(lang, 'List what is wrong', 'ذكر العيوب')}")`).first().click();
+    await page.waitForTimeout(40);
+    let last = await row(page);
+    if (Math.abs(last.foot - from.foot) > 1.5) return `its foot goes ${Math.round(last.foot - from.foot)} points at once`;
+    for (let frame = 0; frame < 40; frame += 1) {
+      await step(page);
+      last = await row(page);
+      if (last.foot > last.under) return `frame ${frame}: it is ${Math.round(last.foot - last.under)} points under the next row`;
+    }
+    return last.foot > from.foot + 20 ? null : 'it stays as short as it was';
+  },
+};
+
 /** Where each message stands and how strong it is. */
 const messages = (page: Page) =>
   page.evaluate(() =>
@@ -495,7 +526,7 @@ const told: Check[] = [false, true].map((still) => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, ...told];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...told];
 
 async function main() {
   const asked = process.argv.slice(2);

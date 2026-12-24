@@ -2,7 +2,7 @@ import { useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { sponsorDayWords } from '@almodeer/i18n';
-import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Second, Third, Tile, useBringUp, useLook, usePlace, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
 import { useDayPage, useSays } from '../day';
@@ -212,8 +212,8 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
       ) : (
         <Answers label={say.answer} answers={options.map(({ id, words: w }) => ({ id, words: w }))} chosen={chosen} onAnswer={setChosen} />
       )}
-      {chosen ? (
-        <View ref={opened} style={{ marginTop: 14, gap: 14 }}>
+      <Unfolds open={!!chosen} style={{ marginTop: 14 }}>
+        <View ref={opened} style={{ gap: 14 }}>
           <Field label={guides ? say.guidance : say.reason} value={reason} onChange={(typed) => setReason(typed.replace(ONE_LINE, ' ').slice(0, MAX))} onSubmit={send} error={oneLine ? (guides ? say.notYet.guidance : say.notYet.reason) : null} />
           <Acts>
             <Go onPress={send} waiting={busy && pressed !== LEFT} wide={layout === 'phone'} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>
@@ -221,7 +221,7 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
             </Go>
           </Acts>
         </View>
-      ) : null}
+      </Unfolds>
       {error && !oneLine ? <NotSaved error={error} /> : null}
     </View>
   );
