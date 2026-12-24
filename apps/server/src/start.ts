@@ -51,7 +51,7 @@ async function copy(from: string | undefined, to: string | undefined): Promise<v
   if (!from || !to || from === to || !(from in places) || !(to in places)) {
     throw new DeployError('Say where the files are and where they go: copy-files disk s3, or copy-files s3 disk.');
   }
-  const env = loadEnv({ ...process.env, FILE_STORAGE: 's3' });
+  const env = loadEnv();
   const [source, target] = [places[from as keyof typeof places](env), places[to as keyof typeof places](env)];
   await Promise.all([source.check(), target.check()]);
   const done = await copyFiles(source, target, ({ copied, already }) => {
@@ -70,6 +70,8 @@ await orSayWhy(async () => {
   const command = word as Command;
   const plan = startPlan(process.env, command);
   if (command === 'worker') plan.serverEnv.ALMODEER_WORKER = 'only';
+  // Copying needs the bucket, whichever of the two the server uses until then.
+  if (command === 'copy-files') plan.serverEnv.FILE_STORAGE = 's3';
   // The server's own checks of its settings, such as its refusals in production, before the database is touched.
   if (command !== 'prepare') {
     const env = loadEnv({ ...process.env, ...plan.serverEnv });

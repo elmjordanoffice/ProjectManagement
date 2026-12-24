@@ -145,7 +145,9 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
       views={tablet ? undefined : switcher}
       end={
         <>
-          <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} />
+          <View>
+            <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} />
+          </View>
           {closing && !phone ? (
             <View style={{ marginStart: 10 }}>
               <Go landing="close" onPress={() => setOpen({ kind: 'close' })}>

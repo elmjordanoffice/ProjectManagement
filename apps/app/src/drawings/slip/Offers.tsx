@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { slipMoves, slipWords } from '@almodeer/i18n';
+import { slipWords } from '@almodeer/i18n';
 import { formOf } from '@almodeer/tokens';
 import { heardAs } from '../../kit/Heard';
 import { useLook } from '../../kit/look';
@@ -52,7 +52,7 @@ export function Offers({ onOpen, ...of }: OffersProps) {
                   </Words>
                   {ends ? null : option.stays ? (
                     <>
-                      {change?.moves ? <Bits as="note" strong="500" of={slipMoves(locale, change.moves)} /> : null}
+                      {option.moves ? <Bits as="note" strong="500" of={option.moves} /> : null}
                       <Words as="note" tone="mute">
                         {words.fixed}
                       </Words>

@@ -71,7 +71,7 @@ import { opens } from './agile-pages';
 import { asked, more } from './decision-pages';
 import { exactly, show } from './plan-pages';
 import { failAnswer } from './shot-states';
-import { DAY, fromFoot, like, localeOf, tableOf, toTop, todayReady, wordsOf } from './shot-page';
+import { DAY, fromFoot, like, localeOf, notLoaded, tableOf, toTop, todayReady, wordsOf } from './shot-page';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -1012,7 +1012,8 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await at(p, ar, (m) => m.nav.commitments);
       await expect(p.getByRole('main').getByRole('heading', { level: 2, name: USERS.layla.name })).toBeVisible();
-      await expect(p.getByRole('group', { name: DESIGN_ACCEPTED })).toBeVisible();
+      // Her promise that others wait on, between what it waits for and what waits for it: a run of rows on a phone.
+      await expect(p.getByRole('main').getByText(DESIGN_ACCEPTED, { exact: true }).first()).toBeVisible();
     },
   },
   {
@@ -1334,11 +1335,7 @@ const SHOTS: Shot[] = [
     signedIn: true,
     path: '/today',
     before: (p) => failAnswer(p, 'today.project'),
-    ready: async (p, ar) => {
-      const { m } = wordsOf(ar);
-      await expect(p.getByRole('main').getByRole('alert').filter({ hasText: m.common.errorTitle }).first()).toBeVisible({ timeout: 30_000 });
-      await expect(p.getByRole('main').getByRole('button', { name: m.common.retry, exact: true }).first()).toBeVisible();
-    },
+    ready: (p, ar) => notLoaded(p.getByRole('main'), ar),
   },
   {
     name: 'brief',

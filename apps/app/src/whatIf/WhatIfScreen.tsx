@@ -194,7 +194,11 @@ function MoreMenu({ page, option, setOpen }: { page: WhatIf; option: Option; set
       option.state === 'fresh' ? { words: w.bar.drop, icon: TrashIcon, onPress: () => letGo(option) } : { words: w.menu.delete, icon: TrashIcon, onPress: () => setOpen({ kind: 'delete', option }) },
     ],
   ];
-  return <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={groups} />;
+  return (
+    <View>
+      <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={groups} />
+    </View>
+  );
 }
 
 interface OneProps {
