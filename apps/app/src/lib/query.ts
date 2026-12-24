@@ -4,6 +4,7 @@ import type { PersistedClient, Persister } from '@tanstack/react-query-persist-c
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { onChangeEnded } from './heard';
+import { forgetDrafts, takeDrafts } from '../task/drafts';
 import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
@@ -152,6 +153,7 @@ function forgetHere(): boolean {
   holder = null;
   answersOrg = null;
   queryClient.clear();
+  forgetDrafts();
   return held;
 }
 const leaveNow = () => leaving.forEach((leave) => leave());
@@ -206,6 +208,7 @@ export async function keepFor(userId: string): Promise<void> {
   }
   holder = userId;
   setCacheOwner(userId);
+  takeDrafts(userId);
 }
 
 export function useOnline(): boolean {

@@ -2,7 +2,7 @@
  * How any page opens somebody's facts: `usePersonSheet().open(id)`. What opens is src/people/PersonPanel.tsx.
  */
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { PersonPanel } from './PersonPanel';
+import { PersonPanel } from '../shell/parts';
 
 interface PersonSheetControls {
   open: (personId: string) => void;

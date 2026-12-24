@@ -130,8 +130,12 @@ describe('the way to a page', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(gone).toEqual([['/plan', false]]);
     expect([pages.there('/plan'), pages.coming('/plan')]).toEqual([false, false]);
+    expect(pages.lost('/plan')?.why).toBe('ours');
+    const heard = vi.fn();
+    pages.listen(heard);
     void pages.fetch('/plan');
+    expect(heard).toHaveBeenCalledTimes(1);
     expect(asked).toEqual(['/plan', '/plan']);
-    expect(pages.coming('/plan')).toBe(true);
+    expect([pages.coming('/plan'), pages.lost('/plan')]).toEqual([true, null]);
   });
 });

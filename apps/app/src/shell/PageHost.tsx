@@ -12,8 +12,9 @@ import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFr
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, web, type BarAction } from '../ui';
-import { stayHere, useComing } from './ahead';
+import { stayHere, useComing, usePageCode } from './ahead';
 import { Coming } from './Coming';
+import { PageMissing } from './Missing';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, NEW_PROJECT, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
@@ -74,6 +75,7 @@ export function PageHost({ scroller, beside, children }: {
   const { project, projectsLoading } = useSession();
   const pathname = usePathname();
   const coming = useComing(pathname);
+  const code = usePageCode(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -131,7 +133,7 @@ export function PageHost({ scroller, beside, children }: {
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>
                   {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                  {projectsLoading ? <PageSkeleton rows={3} /> : children}
+                  {projectsLoading ? <PageSkeleton rows={3} /> : code.there ? children : code.lost ? <PageMissing lost={code.lost} onRetry={code.again} /> : null}
                 </BarActionsContext.Provider>
               </PageTitleContext.Provider>
             </View>

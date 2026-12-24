@@ -9,6 +9,7 @@ import { PageArea, usePageWidth } from './Brief';
 import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar } from './frame/TopBar';
 import { PageInFrameContext, useKeptClear } from './frame/room';
+import { Fade } from './Fade';
 import { Ground } from './Ground';
 import type { Way } from './hand';
 import { Speaks, useLook } from './look';
@@ -227,6 +228,12 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
             </View>
           </View>
         </ScrollView>
+        {/* The sheet passes out of sight before the foot, and none of its words show beside it. */}
+        {phone && (foot || dock) ? (
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: 0, end: 0 }}>
+            <Fade height={124} over={36} />
+          </View>
+        ) : null}
         {phone && (foot || dock) ? (
           <View pointerEvents="box-none" style={{ position: 'absolute', bottom: 18, start: 16, end: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 }}>
             {foot ? <View style={{ flex: 1, minWidth: 0 }}>{foot}</View> : null}

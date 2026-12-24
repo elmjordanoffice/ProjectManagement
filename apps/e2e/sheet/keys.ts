@@ -547,6 +547,17 @@ const seen = (page: Page) =>
     return [document.documentElement.dataset.went ?? '', document.activeElement ? says(document.activeElement) : '', document.body.innerText, ...there.map(says)].join('\n');
   });
 
+/** What a press did, in the first words that the page has more of than before and the first it has fewer of. */
+function changed(before: string, now: string): string {
+  const more = (of: string, than: string) => {
+    const left = than.split('\n');
+    return of.split('\n').find((line) => line.trim() && (left.includes(line) ? void left.splice(left.indexOf(line), 1) : true))?.trim().slice(0, 80);
+  };
+  const [came, went] = [more(now, before), more(before, now)];
+  if (before === now) return 'did nothing';
+  return [came && `brought "${came}"`, went && `took away "${went}"`].filter(Boolean).join(' and ') || 'changed the order of things';
+}
+
 /** Enter and Space on one of each kind in a story, each on a page nothing was done to yet: they do the same, and neither breaks. */
 async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>, wait = 400): Promise<string[]> {
   const faults: string[] = [];
@@ -561,14 +572,17 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
   try {
     for (const kind of await stand(page, null)) {
       const after: string[] = [];
+      const did: string[] = [];
       for (const key of ['Enter', 'Space']) {
         if (!(await stand(page, kind)).length) continue;
         holds.add(kind);
         const before = await seen(page);
+        const called = await page.evaluate(() => `"${(document.activeElement!.getAttribute('aria-label') ?? (document.activeElement as HTMLElement).innerText).replace(/\s+/g, ' ').slice(0, 60)}"`);
         await page.keyboard.press(key);
         await page.waitForTimeout(wait);
         const now = await seen(page);
         after.push(now);
+        did.push(`${key} on ${called} ${changed(before, now)}`);
         if (now !== before) does.add(`${key} on a ${kind}`);
         if (broke.length) faults.push(`${key} on a ${kind}: ${broke[0]}`);
         // Where the press led nowhere, the page is as it was.
@@ -577,7 +591,7 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
         await page.close();
         page = await fresh();
       }
-      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things`);
+      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things: ${did.join('; ')}`);
     }
   } finally {
     await page.close();

@@ -9,18 +9,25 @@ import { IBMPlexSansArabic_700Bold } from '@expo-google-fonts/ibm-plex-sans-arab
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { CACHE_VERSION, PERSIST_MAX_AGE, persister, queryClient, refreshKept, shouldPersist } from '../src/lib/query';
 import { TRPCProvider, createClient } from '../src/lib/trpc';
-import { LookProvider } from '../src/kit';
+import { LookProvider } from '../src/kit/look';
 import { Launch } from '../src/shell/Launch';
+import { Whole } from '../src/shell/Missing';
 import { lookFonts } from '../src/theme/fonts';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
-import { ToastProvider } from '../src/ui';
+import { ToastProvider } from '../src/ui/Toast';
 
 function Root({ ready }: { ready: boolean }) {
   const t = useTheme();
   return (
     <ToastProvider>
       <StatusBar style={t.appearance === 'dark' ? 'light' : 'dark'} />
-      {ready ? <Slot /> : <Launch />}
+      {ready ? (
+        <Whole>
+          <Slot />
+        </Whole>
+      ) : (
+        <Launch />
+      )}
     </ToastProvider>
   );
 }
