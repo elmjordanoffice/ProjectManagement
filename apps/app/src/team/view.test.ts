@@ -22,6 +22,8 @@ describe('who stands where', () => {
     const open = [invited('dana@sarab.example'), invited('new@qamar.example')];
     expect(invitationOf(person('dana', null, ' Dana@Sarab.example'), open)?.email).toBe('dana@sarab.example');
     expect(invitationOf(person('sami', null, null), open)).toBeNull();
+    // Where the invitations aren't there, nobody is said to have none.
+    expect(invitationOf(person('dana'), null)).toBeUndefined();
     expect(strangers(open, [party('internal', [person('dana')])]).map((i) => i.email)).toEqual(['new@qamar.example']);
   });
 

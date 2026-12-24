@@ -40,9 +40,9 @@ export function useDecision(id: string) {
   const people = usePeople();
   const plan = usePlan();
   const read = useMemo((): DecisionRead | null => {
-    // Who holds it is said over the question, so the page waits for the people, and not for a plan that only tells its days off.
-    if (!page.data || people.isPending) return null;
-    const parties = people.data?.parties ?? [];
+    // Who holds it is said over the question, so the page needs the people, and doesn't wait for a plan that only tells its days off.
+    if (!page.data || !people.data) return null;
+    const { parties } = people.data;
     const calendar = plan.data?.calendar;
     return {
       of: project?.archivedOn ? asRead(page.data) : page.data,
@@ -52,8 +52,9 @@ export function useDecision(id: string) {
       calendar: calendar ? calendarOf(calendar.workingWeekdays, calendar.holidays) : EVERY_DAY,
       leads: projectRole === 'manager',
     };
-  }, [page.data, people.isPending, people.data, plan.data, projectRole, project?.archivedOn]);
-  return { read, error: page.data ? null : page.error, retry: () => void page.refetch() };
+  }, [page.data, people.data, plan.data, projectRole, project?.archivedOn]);
+  const unread = [page, people].filter((q) => q.error && !q.data);
+  return { read, error: unread[0]?.error ?? null, retry: () => void Promise.all(unread.map((q) => q.refetch())) };
 }
 
 type Decide = Omit<AppRouterInputs['decisions']['decide'], 'id' | 'version' | 'language'>;
