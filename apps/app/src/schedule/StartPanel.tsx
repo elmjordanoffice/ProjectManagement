@@ -5,6 +5,7 @@ import type { WhatIfChange } from '@almodeer/domain';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
 import { Face } from '../drawings/marks';
+import { heardAs } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Go, Panel } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -25,6 +26,8 @@ const FAR = 730;
 function Moves({ words, basis, was, is, late = false, first = false, w }: { words: string; basis?: string; was: string; is: string; late?: boolean; first?: boolean; w: ScheduleWords }) {
   const { c, scale } = useLook();
   const same = was === is;
+  // Two days and an arrow, heard as "from 18 March to 22 March".
+  const heard = heardAs(same ? null : `${w.start.from} ${w.day(was)} ${w.start.to} ${w.day(is)}`);
   return (
     <View role="listitem" style={{ minHeight: 52, flexDirection: scale >= 1.6 ? 'column' : 'row', alignItems: scale >= 1.6 ? 'flex-start' : 'center', gap: 12, rowGap: 2, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
       <View style={scale >= 1.6 ? null : { flex: 1 }}>
@@ -35,18 +38,21 @@ function Moves({ words, basis, was, is, late = false, first = false, w }: { word
           </Words>
         ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} aria-label={same ? w.day(is) : `${w.start.from} ${w.day(was)} ${w.start.to} ${w.day(is)}`}>
-        {same ? null : (
-          <>
-            <Words tone="mute" piece>
-              {w.day(was)}
-            </Words>
-            <Icon icon={ArrowRightIcon} directional weight="bold" size={12} color={c.mute} />
-          </>
-        )}
-        <Words weight="600" tone={late ? 'lateInk' : 'ink'} piece>
-          {w.day(is)}
-        </Words>
+      <View accessible={heard.label ? true : undefined} aria-label={heard.label}>
+        {heard.words}
+        <View aria-hidden={heard.hidden} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {same ? null : (
+            <>
+              <Words tone="mute" piece>
+                {w.day(was)}
+              </Words>
+              <Icon icon={ArrowRightIcon} directional weight="bold" size={12} color={c.mute} />
+            </>
+          )}
+          <Words weight="600" tone={late ? 'lateInk' : 'ink'} piece>
+            {w.day(is)}
+          </Words>
+        </View>
       </View>
     </View>
   );
