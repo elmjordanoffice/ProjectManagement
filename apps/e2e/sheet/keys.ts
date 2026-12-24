@@ -724,6 +724,40 @@ const checks: Check[] = [
     run: (page) => typedDayStays(page, page.getByRole('group').filter({ has: page.getByRole('slider') }).last()),
   },
   {
+    name: 'tool: what it opens never has its name lying over it, and the name is there again when the pointer or the keyboard comes back',
+    story: 'p3-decisions/demo',
+    width: 390,
+    run: async (page, lang) => {
+      const add = page.getByRole('button', { name: pick(lang, 'A question to decide', 'سؤال للبتّ فيه'), exact: true });
+      const named = page.getByRole('tooltip', { includeHidden: true });
+      const lies = async (press: () => Promise<unknown>) => {
+        await press();
+        await page.getByRole('dialog').waitFor();
+        // Longer than a pointer has to rest before a name is drawn.
+        await page.waitForTimeout(700);
+        const over = await named.count();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        return over > 0;
+      };
+      if (await lies(() => add.dispatchEvent('click'))) return 'a finger opens the panel under the name of what it pressed';
+      const drawn = () => named.waitFor({ timeout: 3000 }).then(() => true, () => false);
+      if (await lies(() => add.click())) return 'a pointer opens the panel under the name of what it pressed';
+      if (!(await drawn())) return 'its name isn’t drawn for the pointer that still rests on it once the panel is shut';
+      await page.mouse.move(0, 0);
+      await add.blur();
+      await named.waitFor({ state: 'detached' });
+      await add.hover();
+      if (!(await drawn())) return 'its name isn’t drawn for a pointer that comes back to it';
+      await page.mouse.move(0, 0);
+      await add.focus();
+      if (await lies(() => page.keyboard.press('Enter'))) return 'the keyboard opens the panel under the name of what it pressed';
+      const back = asWritten((await focused(page)).name);
+      if (back !== pick(lang, 'A question to decide', 'سؤال للبتّ فيه')) return `the keyboard is on "${back}" once the panel is shut`;
+      return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
+    },
+  },
+  {
     name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
     story: 'p2-task/commented',
     width: 1440,

@@ -67,7 +67,9 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
       bubble.style.left = `${left}px`;
       bubble.style.top = `${below ? anchor.bottom + GAP : anchor.top - GAP - size.height}px`;
     };
+    // Drawn or still on its way: a button that is pressed at once must not say its name over what it opened.
     const hide = () => {
+      clearTimeout(timer);
       bubble?.remove();
       bubble = null;
     };
@@ -80,7 +82,6 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', hide, true);
     return () => {
-      clearTimeout(timer);
       hide();
       window.removeEventListener('pointerdown', hide, true);
       window.removeEventListener('keydown', onKey, true);
