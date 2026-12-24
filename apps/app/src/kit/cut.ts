@@ -34,6 +34,18 @@ export function cutFromLines(lines: readonly SetLine[], most: number, room: numb
   return tidy([...kept.slice(0, -1).map((line) => line.text.trim()), ...words]);
 }
 
+/** A name that is cut, and how wide the whole of it would stand on one line. */
+export interface Cut {
+  shown: string;
+  whole: number;
+}
+
+/**
+ * The box of a cut name is as wide as the room it has, up to the whole name, and not as wide as the words that are left of
+ * it. In a box that is only as wide as its words it would never be told of more room.
+ */
+export const roomOf = ({ whole }: Cut) => ({ width: whole, maxWidth: '100%' }) as const;
+
 /** What the system has said of a name so far. */
 export interface Told {
   width: number;
@@ -45,7 +57,10 @@ export interface Told {
 export const UNTOLD: Told = { width: 0, lines: null, ahead: false };
 
 /** The cut, once the name's width and its lines are both known. Null until then, and where the name fits. */
-export const cutAsTold = ({ width, lines }: Pick<Told, 'width' | 'lines'>, most: number, size: number): string | null => (lines && width > 0 ? cutFromLines(lines, most, width, size) : null);
+export function cutAsTold({ width, lines }: Pick<Told, 'width' | 'lines'>, most: number, size: number): Cut | null {
+  const shown = lines && width > 0 ? cutFromLines(lines, most, width, size) : null;
+  return shown === null ? null : { shown, whole: Math.ceil(lines!.reduce((sum, line) => sum + line.width, 0)) };
+}
 
 /**
  * Takes in the next thing the system says. The lines come first, while the name is laid out, and they don't come again
@@ -63,7 +78,7 @@ export function hear(was: Told, news: { width: number } | { lines: readonly SetL
  * On a page, where the whole name stands: null when it fits its lines. Where it may not, the words are tried in a copy
  * nobody sees, set as the name itself is. It runs before the browser paints, so the uncut name never shows.
  */
-export function cutOnPage(shown: HTMLElement, whole: string, most: number, line: number): string | null {
+export function cutOnPage(shown: HTMLElement, whole: string, most: number, line: number): Cut | null {
   const high = (most + 0.5) * line;
   // Most names fit, and that is seen without a copy, whose coming and going has the page laid out twice for each name.
   if (shown.scrollHeight <= high) return null;
@@ -81,6 +96,10 @@ export function cutOnPage(shown: HTMLElement, whole: string, most: number, line:
     return copy.scrollHeight <= high;
   };
   const cut = fits(whole) ? null : longestThatFits(whole.split(' '), fits);
+  copy.textContent = whole;
+  copy.style.width = 'max-content';
+  copy.style.whiteSpace = 'nowrap';
+  const wide = cut === null ? 0 : Math.ceil(Number.parseFloat(getComputedStyle(copy).width));
   copy.remove();
-  return cut;
+  return cut === null ? null : { shown: cut, whole: wide };
 }

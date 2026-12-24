@@ -7,7 +7,7 @@
  * A box and its words are one thing: they are as strong as each other in every frame, and no edge jumps. It goes the way it
  * came, can be turned round on its way, and while it leaves it takes no press, is out of reach, and has given the keyboard
  * back. What stands under a fold moves out of the way and back, from exactly where it stood to exactly where it stays.
- * With less motion there is one short fade. The run fails where any of it is not so.
+ * With less motion there is one short fade. A button that is still being answered moves nothing. The run fails where any of it is not so.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
@@ -529,7 +529,68 @@ const told: Check[] = [false, true].map((still) => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...told];
+interface Place {
+  x: number;
+  y: number;
+  end: number;
+  foot: number;
+}
+
+/** A button and what stands round it, as drawn, and what is told of them. */
+const standing = (page: Page, kind: string) =>
+  page.evaluate((id) => {
+    const place = (el: Element): Place => {
+      const { left: x, top: y, right: end, bottom: foot } = el.getBoundingClientRect();
+      return { x, y, end, foot };
+    };
+    const row = document.querySelector(`[data-testid="waits:${id}"]`)!;
+    const button = row.querySelector('button, [role="button"]')!;
+    const letters = document.createRange();
+    letters.selectNodeContents(button.querySelector('[dir]')!);
+    const { left: x, top: y, right: end, bottom: foot } = letters.getBoundingClientRect();
+    const turns = button.getAnimations({ subtree: true }).map((one) => (one.effect as KeyframeEffect).target!);
+    return {
+      around: [row, button, ...row.querySelectorAll('button ~ *, [role="button"] ~ *, [data-testid] > [dir]')].map(place),
+      button: place(button),
+      words: { x, y, end, foot },
+      // A line that runs is seen only inside its own place.
+      turning: turns.filter((el) => el.closest('[aria-hidden="true"]')).map((el) => place(el.parentElement!.matches('[aria-hidden="true"]') ? el.parentElement! : el)),
+      busy: button.getAttribute('aria-busy'),
+    };
+  }, kind);
+
+const WAITS = ['go', 'goArrow', 'goSmall', 'second', 'secondShort', 'secondSmall', 'act', 'actSmall', 'goWide'] as const;
+const within = (a: Place, b: Place) => a.x >= b.x - 0.5 && a.end <= b.end + 0.5 && a.y >= b.y - 0.5 && a.foot <= b.foot + 0.5;
+const meets = (a: Place, b: Place) => a.x < b.end - 0.5 && a.end > b.x + 0.5 && a.y < b.foot - 0.5 && a.foot > b.y + 0.5;
+
+/** A button that is still being answered shows it, and neither it nor anything round it moves or is told otherwise. */
+const waits = ([900, 390] as const).map((width): Check => ({
+  name: `a button that waits, ${width} wide`,
+  story: 'parts/waits',
+  width,
+  height: 1400,
+  run: async (page) => {
+    for (const kind of WAITS) {
+      const row = page.getByTestId(`waits:${kind}`);
+      const [before, told] = [await standing(page, kind), await row.ariaSnapshot()];
+      if (before.turning.length) return `${kind} turns before it is pressed`;
+      await row.getByRole('button').first().click();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(800);
+      const [now, tells] = [await standing(page, kind), await row.ariaSnapshot()];
+      if (now.turning.length !== 1 || now.busy !== 'true') return `${kind} doesn’t show that it waits`;
+      const moved = Math.max(...before.around.map((was, i) => Math.max(...(['x', 'y', 'end', 'foot'] as const).map((edge) => Math.abs(was[edge] - now.around[i]![edge])))));
+      if (now.around.length !== before.around.length || moved > 0.5) return `${kind}, or what stands round it, moves ${moved.toFixed(1)} points as it waits`;
+      if (Math.abs(now.words.end - now.words.x - (before.words.end - before.words.x)) > 0.5 || !within(now.words, now.button)) return `the words of ${kind} are not whole as it waits`;
+      const [turning] = now.turning;
+      if (!within(turning!, now.button) || (!kind.startsWith('act') && meets(turning!, now.words))) return `what turns in ${kind} lies on its words or over its edge`;
+      if (told !== tells) return `${kind} is told as ${tells} and not as ${told}`;
+    }
+    return null;
+  },
+}));
+
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...waits, ...told];
 
 async function main() {
   const asked = process.argv.slice(2);

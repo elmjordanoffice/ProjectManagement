@@ -3,7 +3,7 @@ import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-nati
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../ui/web';
-import { cutAsTold, cutOnPage, hear, UNTOLD } from './cut';
+import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
 import { useLettersCame } from './lettersCame';
 import { useLook } from './look';
 import { ByArrows } from './Target';
@@ -142,7 +142,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
   const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
 
-  const isCut = cut.shown !== null;
+  const isCut = cut.is !== null;
   // Said once it is known: words that were just drawn, or that are shown whole, say nothing.
   useEffect(() => (cut.known ? onCut?.(isCut) : undefined), [onCut, cut.known, isCut]);
 
@@ -163,8 +163,8 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
         onLayout={most ? cut.onLayout : undefined}
         onTextLayout={onWeb ? undefined : most ? cut.onTextLayout : onTextLayout}
         // One line more than it may take, so that the system says when there is more. A page cuts by itself.
-        numberOfLines={most && !onWeb ? (cut.shown === null ? most + 1 : most) : undefined}
-        accessibilityLabel={!onWeb && cut.shown !== null ? (name ?? undefined) : undefined}
+        numberOfLines={most && !onWeb ? (isCut ? most : most + 1) : undefined}
+        accessibilityLabel={!onWeb && isCut ? (name ?? undefined) : undefined}
         maxFontSizeMultiplier={grows ?? typeStyles[as].grows}
         lineBreakStrategyIOS={even ? 'push-out' : undefined}
         textBreakStrategy={even ? 'balanced' : undefined}
@@ -174,10 +174,11 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
           { lineHeight: line, color: look.c[tone], textAlign: side, writingDirection: ownDir },
           figures ? { fontVariant: ['tabular-nums'] } : null,
           web({ outlineStyle: landing ? 'none' : undefined, textWrap: even ? 'balance' : undefined, textIndent: startsWithKaf ? `${KAF}em` : undefined }),
+          cut.is ? roomOf(cut.is) : null,
           style,
         ]}
       >
-        {name === null || parts ? runs(children) : cut.shown === null ? keepTogether(name) : <CutName shown={cut.shown} whole={name} />}
+        {name === null || parts ? runs(children) : cut.is === null ? keepTogether(name) : <CutName shown={cut.is.shown} whole={name} />}
       </Text>
     </InWords.Provider>
   );
@@ -204,7 +205,7 @@ function useCut(whole: string | null, most: number | null, line: number, size: n
   const came = useLettersCame();
   const of = `${whole}|${most}|${line}|${size}|${face}|${came}`;
   const [told, setTold] = useState({ of, ...UNTOLD });
-  const [cut, setCut] = useState<{ of: string; widths: number[]; shown: string | null }>({ of: '', widths: [], shown: null });
+  const [cut, setCut] = useState<{ of: string; widths: number[]; is: Cut | null }>({ of: '', widths: [], is: null });
   const known = told.of === of ? told : { of, ...UNTOLD };
   const { width } = known;
   const holds = cut.of === of && cut.widths.includes(width);
@@ -212,7 +213,7 @@ function useCut(whole: string | null, most: number | null, line: number, size: n
     const shown = ref.current as unknown as HTMLElement | null;
     if (!onWeb || holds || whole === null || most === null || !shown) return;
     // The page says how wide the name is only once it has been drawn. Where that is the width it was tried at, it isn't tried again.
-    setCut({ of, widths: [width, shown.offsetWidth], shown: cutOnPage(shown, whole, most, line) });
+    setCut({ of, widths: [width, shown.offsetWidth], is: cutOnPage(shown, whole, most, line) });
   }, [holds, whole, most, line, of, width]);
   const take = (news: Parameters<typeof hear>[1]) => {
     if (most !== null) setTold((was) => ({ of, ...hear(was.of === of ? was : UNTOLD, news, most, size) }));
@@ -220,7 +221,7 @@ function useCut(whole: string | null, most: number | null, line: number, size: n
   return {
     ref,
     known: most !== null && (onWeb ? holds : known.lines !== null && width > 0),
-    shown: onWeb ? (holds ? cut.shown : null) : most === null ? null : cutAsTold(known, most, size),
+    is: onWeb ? (holds ? cut.is : null) : most === null ? null : cutAsTold(known, most, size),
     onLayout: (e: { nativeEvent: { layout: { width: number } } }) => take({ width: Math.round(e.nativeEvent.layout.width) }),
     onTextLayout: (e: TextLayoutEvent) => take({ lines: e.nativeEvent.lines }),
   };
