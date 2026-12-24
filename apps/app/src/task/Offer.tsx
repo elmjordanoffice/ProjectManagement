@@ -8,10 +8,11 @@ import { Act, Field } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
 import { DeputyStone } from '../ui';
+import { MOST, NOTHING, withOffer, withoutOffer } from './answering';
 import { useTaskPage } from './useTask';
 import type { With } from './useAnswer';
 import type { Owner } from './view';
-import { answeringOf, NOTHING } from './waiting';
+import { answeringOf } from './waiting';
 
 const DEPUTY = 15;
 
@@ -30,18 +31,18 @@ export function useWhy(owner: Owner | null) {
   return {
     form,
     words,
-    setWords: (next: string) => form.set({ words: next }),
+    setWords: (next: string) => form.set({ words: next.slice(0, MOST) }),
     on,
     percent,
     offer,
     used,
     given,
     use: () => {
-      if (offer) form.set({ used: { id: offer.id, percent: offer.percent }, words: offer.note ?? '' });
+      if (offer) form.set(withOffer(form.written, offer));
     },
     leave: () => {
       if (offer) aside.mutate({ draftId: offer.id, version: offer.version });
-      if (used) form.set({ words: '', used: null });
+      if (used) form.set(withoutOffer(form.written));
     },
     clear: form.letGo,
   };

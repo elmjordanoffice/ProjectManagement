@@ -11,6 +11,7 @@ import type { KeptKey } from '../lib/local';
 import { errorCode, httpStatus } from '../lib/trpc';
 import { draftName, type DraftName } from '../drafts/names';
 import { draftAt, writeDraft } from '../drafts/store';
+import type { Answering } from './answering';
 
 /** What was answered: how sure they are, or the day it lands, with what goes with it. */
 export interface Answer {
@@ -39,15 +40,6 @@ export interface Waiting extends Answer {
 export type Send = (answer: Waiting, waited: { by: string; ms: number; percent: number }) => Promise<unknown>;
 
 export const waitingKey = (userId: string, orgId: string, taskId: string, personId: string): KeptKey => keptKey(userId, orgId, `${WAITS}.${taskId}.${personId}`);
-
-/** What is written of an answer that isn't given yet: its words, the day it lands, how much is done, and Deputy's offer where its words were taken. */
-export interface Answering {
-  words: string;
-  on: string | null;
-  percent: number | null;
-  used: { id: string; percent: number | null } | null;
-}
-export const NOTHING: Answering = { words: '', on: null, percent: null, used: null };
 
 /** The record an answer that is being written is a draft of: one owner's word on one piece of work (`useWhy`). */
 export const answeringOf = (taskId: string, personId: string): string => `${taskId} ${personId}`;
@@ -140,7 +132,7 @@ export async function sendWaiting(userId: string, send: Send, told: { recorded: 
 function wordsBack(userId: string, answer: Waiting): void {
   const { note, expectedOn, percent, draftId } = answer;
   const name = whyOf(userId, answer);
-  if (note && draftAt(name) === undefined) writeDraft(name, { words: note, on: expectedOn, percent: expectedOn ? percent : null, used: draftId ? { id: draftId, percent } : null } satisfies Answering);
+  if (note && draftAt(name) === undefined) writeDraft(name, { words: note, on: expectedOn, percent: expectedOn ? percent : null, used: draftId ? { id: draftId, percent, before: '', put: note } : null } satisfies Answering);
 }
 
 /** As the app opens: what was written is only in memory, and a refusal is kept over a reload. */

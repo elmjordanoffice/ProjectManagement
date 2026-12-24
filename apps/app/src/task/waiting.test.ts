@@ -4,7 +4,8 @@ import { kept } from '../lib/kept';
 import { local } from '../lib/local';
 import { errorCode, httpStatus } from '../lib/trpc';
 import { draftAt, forgetDrafts, writeDraft } from '../drafts/store';
-import { allWaiting, keepWaiting, NOTHING, refusalOf, sendWaiting, waitingKey, whyOf, wordsBackOf, type Send, type Waiting } from './waiting';
+import { NOTHING } from './answering';
+import { allWaiting, keepWaiting, refusalOf, sendWaiting, waitingKey, whyOf, wordsBackOf, type Send, type Waiting } from './waiting';
 
 const key = waitingKey('yousef', 'sarab', 'sdd', 'p-yousef');
 const atRisk: Waiting = {
