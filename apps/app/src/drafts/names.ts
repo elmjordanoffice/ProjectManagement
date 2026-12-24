@@ -34,6 +34,8 @@ export const DRAFTS = {
   excuse: inProject,
   agreedChange: inProject,
   benefitReason: inProject,
+  /** A value of a benefit that is being recorded or corrected. */
+  benefitValue: inProject,
   /** The dates and words of a milestone's delivery and the client's answer, by which of the two is written. */
   delivery: inProject,
   /** When a sprint's review was held, who took part and what comes next. */
