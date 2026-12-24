@@ -33,6 +33,8 @@ export const DRAFTS = {
   requestReason: inProject,
   excuse: inProject,
   agreedChange: inProject,
+  /** What a benefit is, and how it is measured: by the benefit and which of the two. */
+  benefit: inProject,
   benefitReason: inProject,
   /** A value of a benefit that is being recorded or corrected. */
   benefitValue: inProject,
