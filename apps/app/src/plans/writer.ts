@@ -168,6 +168,8 @@ export function planWriter(saves: Saves, wait = WAIT) {
       return () => void listeners.delete(listener);
     },
     now: () => state,
+    /** A section as it reads now, typed or kept. */
+    at: (section: string): SectionValue | undefined => state.mine[section] ?? server?.sections[section],
     /** The version that the server has now: what is approved is this one. */
     rowVersion: () => server?.rowVersion ?? null,
     /** The page was given the plan as the server has it. */
