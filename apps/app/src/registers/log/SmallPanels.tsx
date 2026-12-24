@@ -8,6 +8,7 @@ import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, u
 import { useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { useComments, useRefreshStatus } from '../../status/data';
+import { useDraft } from '../../task/drafts';
 import { useDismissGaps, useGaps, useReopenGap, type Entry, type GapList, type OpenGap } from '../data';
 import { gapLine, groupLine } from '../gapWords';
 import { Failed } from './Part';
@@ -107,7 +108,7 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
   const tell = useTell();
-  const [body, setBody] = useState('');
+  const [body, setBody] = useDraft(`${of.subjectId} comment`);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
   const add = useMutation({
     meta: { saysWhy: true },

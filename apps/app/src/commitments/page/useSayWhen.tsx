@@ -6,10 +6,11 @@ import { useTRPC } from '../../lib/trpc';
 import type { PlanSnapshot } from '../../plan/data';
 import { useSession } from '../../state/session';
 import { useManages } from '../../status/data';
+import { letGo } from '../../task/drafts';
 import { useRefreshCommitments } from '../CheckIn';
 import type { SayFor } from './asks';
 import { Say } from './Say';
-import { SayWhen } from './SayWhen';
+import { landNote, SayWhen } from './SayWhen';
 import { standing, type Pieces } from './view';
 
 /** How far ahead a landing day can be given. */
@@ -31,7 +32,7 @@ export function useSayWhen(w: CommitmentPageWords, pieces: Pieces, plan: PlanSna
   const said = saying ? pieces.byId.get(saying) : undefined;
   // A late piece's owner says when it lands; the project manager says it for an owner who has no account.
   const sayFor: SayFor = (c) => {
-    if (c.state !== 'late' || c.group !== 'own') return null;
+    if (c.state !== 'late' || c.group !== 'own' || project?.archivedOn) return null;
     if (c.owners.some((p) => p.id === pieces.me)) return pieces.me;
     return manages ? (c.owners.find((p) => !p.account)?.id ?? null) : null;
   };
@@ -39,6 +40,7 @@ export function useSayWhen(w: CommitmentPageWords, pieces: Pieces, plan: PlanSna
     trpc.commitments.expectLanding.mutationOptions({
       meta: { saysWhy: true },
       onSuccess: async (_kept, sent) => {
+        letGo(landNote(sent.taskId));
         await refresh();
         setSaying(null);
         tell(interpolate(w.land.expected, { date: w.longDay(sent.expectedOn) }));

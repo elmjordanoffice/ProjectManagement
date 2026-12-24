@@ -4,7 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DayRuler, Face, type DayRulerProps } from '../../drawings';
 import { Field, Go, NotSaved, Panel, Stepper, useLook, Words, type Day, type Person } from '../../kit';
+import { useDraft } from '../../task/drafts';
 import { sharesAround } from './shares';
+
+/** Where the words beside a day are kept until they are sent. */
+export const landNote = (id: string) => `${id} lands`;
 
 export interface Landing {
   on: Day;
@@ -50,7 +54,7 @@ function Open({ w, about, today, last, calendar, saving, error, onSay, onClose }
   const { locale, m } = useLook();
   const first = about.first && about.first > today ? about.first : null;
   const [on, setOn] = useState<Day | null>(about.expected && about.expected >= today ? about.expected : first);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(landNote(about.id));
   const [percent, setPercent] = useState(about.percent ?? 0);
   const off = on && first ? calendarDaysBetween(first, on) : null;
   const shares = sharesAround(about.percent ?? 0);

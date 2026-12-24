@@ -11,6 +11,7 @@ import { own } from '../../knowledge/words';
 import { parseDay } from '../../lib/dates';
 import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
+import { useDraft } from '../../task/drafts';
 import { useRefreshRegisters, type Entry } from '../data';
 import { statusWord } from '../words';
 import { ownersOf, peopleOf, workOf } from './pick';
@@ -50,7 +51,8 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   const entry = asked.entry ?? null;
   const [kind, setKind] = useState<RaidKind>(entry ? (entry.kind as RaidKind) : asked.kind!);
   const start = (entry?.fields ?? {}) as Record<string, unknown>;
-  const [title, setTitle] = useState(entry?.title ?? '');
+  const [draft, setDraft] = useDraft('entry:new');
+  const [title, setTitle] = useState(entry?.title ?? draft);
   const [about, setAbout] = useState(entry?.description ?? '');
   const [texts, setTexts] = useState<Partial<Record<TextId, string>>>(() => Object.fromEntries(Object.values(TEXTS).flat().map((k) => [k, text(start[k])])));
   const grade = (v: unknown) => (typeof v === 'number' ? (v as Grade) : null);
@@ -107,11 +109,17 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       return row;
     },
     onSuccess: (row) => {
-      if (row) onAdded({ ...row, kind });
-      else tell(p.saved);
+      if (row) {
+        setDraft('');
+        onAdded({ ...row, kind });
+      } else tell(p.saved);
       onClose();
     },
   });
+  const type = (words: string) => {
+    setTitle(words);
+    if (!entry) setDraft(words);
+  };
   const press = () => {
     setTried(true);
     if (title.trim() && !badClosed && project && !save.isPending) save.mutate();
@@ -160,7 +168,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       <View style={{ gap: 28, paddingBottom: 12 }}>
         <View style={{ gap: 14 }}>
           {entry ? null : <Filter label={p.kind} kinds={RAID_KINDS.map((id) => ({ id, words: m.registerPages.kinds[id] }))} chosen={kind} onChoose={setKind} />}
-          <Field key={kind} kind="lines" label={p.first[kind]} value={title} onChange={setTitle} focused={!entry} error={tried && !title.trim() ? p.firstMissing : null} />
+          <Field key={kind} kind="lines" label={p.first[kind]} value={title} onChange={type} focused={!entry} error={tried && !title.trim() ? p.firstMissing : null} />
           {kind === 'risk' && !entry ? <Learned title={title} w={w} /> : null}
         </View>
         {kind === 'risk' ? (

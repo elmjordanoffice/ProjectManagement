@@ -14,6 +14,7 @@ import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui/initials';
 import { useManages } from '../../status/data';
 import { ProjectTrend } from '../../status/Trend';
+import { letGo } from '../../task/drafts';
 import { filterChoices } from '../../tasks/FilterBar';
 import { activeCount, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
@@ -23,8 +24,8 @@ import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
 import { FilterPanel } from './FilterPanel';
 import { PartyView } from './PartyView';
 import { Say } from './Say';
-import { SayHow } from './SayHow';
-import { SayWhen } from './SayWhen';
+import { helpNote, SayHow } from './SayHow';
+import { landNote, SayWhen } from './SayWhen';
 import { useAsks } from './useAsks';
 import { calendarOf, lastDay, useSayWhen } from './useSayWhen';
 import { piecesOf, SHOWN, type Shown } from './view';
@@ -214,6 +215,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
   const [said, setSaid] = useState<ReadonlyMap<string, string>>(new Map());
   const mine = asked?.owners.find((o) => o.personId === data.myPersonId);
   const done = async (id: string, words: string) => {
+    [landNote(id), helpNote(id)].forEach(letGo);
     await refresh();
     setSaid((all) => new Map(all).set(id, words));
     setAsked(null);

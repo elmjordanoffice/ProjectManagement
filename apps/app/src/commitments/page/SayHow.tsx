@@ -3,7 +3,11 @@ import { dueDayText, formatPercent, interpolate } from '@almodeer/i18n';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Answers, Field, Go, NotSaved, Panel, Stepper, useLook, Words } from '../../kit';
+import { useDraft } from '../../task/drafts';
 import { sharesAround } from './shares';
+
+/** Where what would help is kept until it is sent. */
+export const helpNote = (id: string) => `${id} helps`;
 
 /** The levels that say something is wrong: what would help is asked beside them. */
 export const LOW: readonly Confidence[] = ['at_risk', 'will_miss'];
@@ -36,7 +40,12 @@ function Open({ about, managerName, saving, error, onSay, onClose }: SayHowProps
   const w = m.commitments;
   const [level, setLevel] = useState(about.confidence);
   const [percent, setPercent] = useState(about.percent);
-  const [help, setHelp] = useState(about.note ?? '');
+  const [draft, setDraft] = useDraft(helpNote(about.id));
+  const [help, setHelp] = useState(draft || (about.note ?? ''));
+  const type = (words: string) => {
+    setHelp(words);
+    setDraft(words);
+  };
   const low = level !== null && LOW.includes(level);
   const said = (value: number) => formatPercent(locale, value / 100);
   const steps = sharesAround(about.percent);
@@ -61,7 +70,7 @@ function Open({ about, managerName, saving, error, onSay, onClose }: SayHowProps
         </Words>
         <Answers label={about.name} answers={CONFIDENCE_LEVELS.map((id) => ({ id, words: m.confidence[id] }))} chosen={level} onAnswer={setLevel} />
         <Stepper label={w.doneSoFar} value={steps.indexOf(percent)} from={0} to={steps.length - 1} sayOf={(i) => said(steps[i]!)} onChange={(i) => setPercent(steps[i]!)} />
-        {low ? <Field label={w.whatHelps} value={help} onChange={setHelp} kind="lines" help={managerName ? interpolate(w.whatHelpsFor, { name: managerName }) : w.whatHelpsForManager} /> : null}
+        {low ? <Field label={w.whatHelps} value={help} onChange={type} kind="lines" help={managerName ? interpolate(w.whatHelpsFor, { name: managerName }) : w.whatHelpsForManager} /> : null}
       </View>
     </Panel>
   );
