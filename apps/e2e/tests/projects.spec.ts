@@ -134,7 +134,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   // Each clause that a sentence names opens its passage from there, with the document it stands in, the quote marked. It isn't named a second time.
   await expect(card.getByRole('button', { name: /^Clause / })).toHaveText(['Clause 3.1', '3.2', '3.4']);
   await card.getByRole('button', { name: 'Clause 3.4', exact: true }).click();
-  const passage = page.getByRole('dialog', { name: 'Clause 3.4' });
+  const passage = page.getByRole('dialog', { name: 'Clause 3.4', exact: true });
   await expect(passage.getByText(standsIn('3.4'))).toBeVisible();
   await expect(passage.getByText('complete the rollout to every branch by 29 July 2027', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');

@@ -52,11 +52,14 @@ export function SignedPanel({ id, name, parties, onDone, onClose }: { id: string
       onClose={onClose}
       title={w.add.signedTitle}
       foot={
-        <Acts>
-          <Go waiting={send.isPending} notYet={file ? refused : w.add.first} onPress={() => send.mutate()}>
-            {w.add.go}
-          </Go>
-        </Acts>
+        <>
+          {send.error ? <NotSaved error={send.error} /> : null}
+          <Acts>
+            <Go waiting={send.isPending} notYet={file ? refused : w.add.first} onPress={() => send.mutate()}>
+              {w.add.go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -77,7 +80,6 @@ export function SignedPanel({ id, name, parties, onDone, onClose }: { id: string
         ) : null}
         <WordsField form={form} needed={false} />
         <ReaderFields form={form} parties={parties} />
-        {send.error ? <NotSaved error={send.error} /> : null}
       </View>
     </Panel>
   );
@@ -107,16 +109,18 @@ export function WhyPanel({ onDone, onClose }: { onDone: () => void; onClose: () 
       onClose={onClose}
       title={w.title}
       foot={
-        <Acts>
-          <Go waiting={keep.isPending} notYet={said ? null : w.first} onPress={() => keep.mutate({ projectId: project!.id, check: 'signed_copy_missing', reason: said })}>
-            {w.go}
-          </Go>
-        </Acts>
+        <>
+          {keep.error ? <NotSaved error={keep.error} /> : null}
+          <Acts>
+            <Go waiting={keep.isPending} notYet={said ? null : w.first} onPress={() => keep.mutate({ projectId: project!.id, check: 'signed_copy_missing', reason: said })}>
+              {w.go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
         <Field focused kind="lines" label={w.field} help={w.help} value={reason} onChange={(v) => setReason(v.slice(0, MAX_DESCRIPTION))} />
-        {keep.error ? <NotSaved error={keep.error} /> : null}
       </View>
     </Panel>
   );

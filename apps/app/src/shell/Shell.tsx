@@ -15,6 +15,7 @@ import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
+import { SendsWaiting } from '../task/SendsWaiting';
 import { ReadOnlyContext, isWeb } from '../ui';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
@@ -128,6 +129,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
                 {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
                 <PersonSheetHost />
+                <SendsWaiting />
               </TaskSheetProvider>
             </PersonSheetProvider>
           </PlanActionsProvider>

@@ -290,12 +290,12 @@ async function readSprints(tx: Tx, projectId: string): Promise<PlanData['agile']
 /** What writes a day in a time zone, kept: making one costs more than the rest of many a request. */
 const dayWriters = new Map<string, Intl.DateTimeFormat>();
 
-/** Today's date where the project is, unless tests pin it. */
-export function todayIn(timeZone: string, pinned?: string): string {
+/** Today's date where the project is, unless tests pin it; or what the date was there at another moment. */
+export function todayIn(timeZone: string, pinned?: string, at = new Date()): string {
   if (pinned) return pinned;
   let writer = dayWriters.get(timeZone);
   if (!writer) dayWriters.set(timeZone, (writer = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })));
-  return writer.format(new Date());
+  return writer.format(at);
 }
 
 export function calendarOf(project: Pick<ProjectRow, 'working_weekdays' | 'holidays'>): Calendar {

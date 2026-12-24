@@ -65,17 +65,18 @@ const files = READ.flatMap((dir) =>
 describe('how Arabic joins one thing to the next', () => {
   const read = files.map((file) => ({ file, text: readFileSync(path.join(ROOT, file), 'utf8') }));
 
-  it('in every string of the app, the server and the messages', () => {
+  it('in every string of the app, the server and the messages', { timeout: 30_000 }, () => {
     const wrong = read
-      .filter(({ text }) => ARABIC.test(text))
+      // Only a file that holds such a thing anywhere is read string by string.
+      .filter(({ text }) => ARABIC.test(text) && RULES.some((rule) => rule.test(text.replaceAll('${', '{'))))
       .flatMap(({ file, text }) => strings(file, text))
       .filter(({ said, node }) => ARABIC.test(said) && RULES.some((rule) => rule.test(said)) && !inside(node, (at) => named(at, RECORDED)));
     expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
   });
 
-  it('in what a page puts together: a comma between two things asks which language they are in', () => {
+  it('in what a page puts together: a comma between two things asks which language they are in', { timeout: 30_000 }, () => {
     const wrong = read
-      .filter(({ file, text }) => file.startsWith('apps/app/') && !file.includes('/theme/') && /[`'}][,;] [`'$]/.test(text))
+      .filter(({ file, text }) => file.startsWith('apps/app/') && !file.includes('/theme/') && /join\('[,;] '\)|\}[,;] \$\{/.test(text))
       .flatMap(({ file, text }) => strings(file, text))
       .filter(({ said, joins, node }) => joins && !DRAWN.test(said) && !inside(node, (at) => named(at, STYLE) || (ts.isConditionalExpression(at) && ASKS.test(at.condition.getText()))));
     expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);

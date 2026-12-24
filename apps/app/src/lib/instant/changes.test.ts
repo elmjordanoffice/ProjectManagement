@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { goesAgain } from '../felt';
+import { changesGoing, goes } from '../heard';
 import { Changes, type Around } from './changes';
 import type { AnyKind, Kind } from './types';
 
@@ -54,6 +55,7 @@ function world() {
     changed: (error: unknown) => (error as Error).message === 'changedElsewhere',
     lost: () => (app.lost += 1),
     reread: (kinds: ReadonlySet<AnyKind>) => Promise.all([...kinds].map(() => read())),
+    goes,
   } as unknown as Around;
   const changes = new Changes(around);
   const shown = () => changes.draw('plan.get', app.answer as never) as unknown as Task;
@@ -250,6 +252,31 @@ describe('what else waits for it', () => {
     expect(heard).toEqual(['nothing was', 'long enough']);
     await vi.advanceTimersByTimeAsync(20);
     expect(heard).toEqual(['nothing was', 'long enough', 'landed']);
+  });
+
+  it.each([
+    ['one that lands', {}, 1, 20],
+    ['one that goes once more, because somebody changed something beside it,', { name: 'theirs', version: 2 }, 2, 50],
+    ['one that somebody else’s stands in the way of', { status: 'in_progress', version: 2 }, 1, 30],
+  ])('the app isn’t loaded again before %s has its answer', async (_, theirs, sent, ms) => {
+    w.server.task = { ...w.server.task, ...theirs };
+    expect([changesGoing(), w.changes.waits()]).toEqual([false, false]);
+    w.press({ status: 'done' });
+    for (let at = 0; at < ms; at++) {
+      expect([at, changesGoing(), w.changes.waits()]).toEqual([at, true, true]);
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect([w.server.sent, changesGoing(), w.changes.waits()]).toEqual([sent, false, false]);
+  });
+
+  it('nor before one that waits for its turn has gone', async () => {
+    w.press({ status: 'done' });
+    await vi.advanceTimersByTimeAsync(1);
+    w.press({ status: 'not_started' });
+    await vi.advanceTimersByTimeAsync(20);
+    expect([w.server.sent, changesGoing(), w.changes.waits()]).toEqual([2, true, true]);
+    await vi.advanceTimersByTimeAsync(20);
+    expect([changesGoing(), w.changes.waits()]).toEqual([false, false]);
   });
 
   it('and is told whether what it asks for has been asked for again since', async () => {

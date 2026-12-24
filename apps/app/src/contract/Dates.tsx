@@ -184,6 +184,17 @@ export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClos
     row.planTask && row.planTask.name !== rowTitle(m, row) ? { label: w.plan, value: isolate(row.planTask.name) } : null,
     o?.mark?.note ? { label: w.note, value: isolate(o.mark.note) } : null,
   ].filter((pair) => pair !== null);
+  const acts =
+    target && !o?.mark ? (
+      <Acts>
+        <Go waiting={act.isPending} onPress={() => act.mutate({ is: 'done', said: m.dates.markSaved })}>
+          {m.dates.markDone}
+        </Go>
+        <Act onPress={() => act.mutate({ is: 'not_needed', said: m.dates.markSaved })}>{m.dates.markNotNeeded}</Act>
+      </Acts>
+    ) : request ? (
+      <Go onPress={() => router.push(`${PAGE_HREF.documents}/outgoing/${request}` as Href)}>{w.openRequest}</Go>
+    ) : null;
 
   return (
     <Panel
@@ -191,15 +202,12 @@ export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClos
       onClose={onClose}
       title={rowTitle(m, row)}
       foot={
-        target && !o?.mark ? (
-          <Acts>
-            <Go waiting={act.isPending} onPress={() => act.mutate({ is: 'done', said: m.dates.markSaved })}>
-              {m.dates.markDone}
-            </Go>
-            <Act onPress={() => act.mutate({ is: 'not_needed', said: m.dates.markSaved })}>{m.dates.markNotNeeded}</Act>
-          </Acts>
-        ) : request ? (
-          <Go onPress={() => router.push(`${PAGE_HREF.documents}/outgoing/${request}` as Href)}>{w.openRequest}</Go>
+        // An undo and a stop further up fail here too, where it is in sight wherever the panel was scrolled to.
+        act.error || acts ? (
+          <>
+            {act.error ? <NotSaved error={act.error} why={refusal(act.error)} /> : null}
+            {acts}
+          </>
         ) : undefined
       }
     >
@@ -209,7 +217,6 @@ export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClos
         {row.linkState === 'changed' ? <Words>{m.dates.checkAgainHint}</Words> : null}
         <Pairs of={pairs} />
         {target && !o?.mark ? <Field label={m.dates.markNote} kind="lines" value={note} onChange={(text) => setNote(text.slice(0, 500))} /> : null}
-        {act.error ? <NotSaved error={act.error} why={refusal(act.error)} /> : null}
         <Acts>
           {task ? <Act onPress={() => sheet.open(task)}>{w.openTask}</Act> : null}
           {rule && version !== undefined ? <Act onPress={onEdit}>{m.dates.changeRule}</Act> : null}

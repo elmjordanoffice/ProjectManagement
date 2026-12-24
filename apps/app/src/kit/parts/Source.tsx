@@ -46,8 +46,8 @@ export function SourceLink({ source, after, short, named }: SourceLinkProps & {
   const { node, open, turn, opened } = useCardOf(source);
   const { touch } = useLook();
   const line = useSourceLine();
-  const shown = named ?? short ?? source.label;
   const { top, bottom } = ROOM[touch ? 'finger' : 'pointer'];
+  const shown = named ?? short ?? source.label;
   const link = (
     <Target
       ref={node}

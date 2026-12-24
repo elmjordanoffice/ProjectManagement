@@ -102,12 +102,13 @@ export const reportDeliveryRouter = router({
           last_opened_on: string | null;
           open_count: number;
           expired: boolean;
+          serves: boolean;
         }>(
           sql`select l.id, u.name as made_by, (l.created_at at time zone ${row.time_zone})::date::text as made_on,
                      (l.expires_at at time zone ${row.time_zone})::date::text as expires_on,
                      (l.revoked_at at time zone ${row.time_zone})::date::text as revoked_on,
                      (l.last_opened_at at time zone ${row.time_zone})::date::text as last_opened_on,
-                     l.open_count, l.expires_at <= now() as expired
+                     l.open_count, l.expires_at <= now() as expired, l.approval_hash = ${row.content_hash} as serves
               from report_link l left join app_user u on u.id = l.created_by
               where l.report_id = ${row.id} order by l.created_at desc, l.id desc`,
         )
@@ -122,7 +123,8 @@ export const reportDeliveryRouter = router({
           madeOn: on(l.made_on)!,
           expiresOn: on(l.expires_on)!,
           revokedOn: on(l.revoked_on),
-          state: l.revoked_on ? ('revoked' as const) : l.expired ? ('expired' as const) : ('live' as const),
+          // A link opens the approval it was made for, and nothing once the report was approved again with other content.
+          state: l.revoked_on ? ('revoked' as const) : l.expired ? ('expired' as const) : l.serves && reportApproved(row) ? ('live' as const) : ('older' as const),
           opens: l.open_count,
           lastOpenedOn: on(l.last_opened_on),
         })),

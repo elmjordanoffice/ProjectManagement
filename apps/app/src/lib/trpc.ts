@@ -22,13 +22,13 @@ export function orgHeaders(): Record<string, string> {
 /** What the frame asks for round every page: the number beside Today, and where each project's go-live lands. */
 const FRAME_ASKS: ReadonlySet<string> = new Set(['matters.list', 'status.finishes']);
 
-/** What is asked for at once goes in one request, and no answer in it comes before the slowest. So the frame's go in a request of their own, and a page never waits for them. */
-export function createClient() {
+/** What is asked for at once goes in one request, and no answer in it comes before the slowest. So the frame's go in a request of their own, and a page never waits for them. `org` is for what belongs to one organisation, whichever is open. */
+export function createClient(org?: string) {
   const together = () =>
     httpBatchLink({
       url: `${API_URL}/trpc`,
       transformer: superjson,
-      headers: orgHeaders,
+      headers: org === undefined ? orgHeaders : { 'x-almodeer-org': org },
       fetch: (url, init) => fetch(url, { ...(init as RequestInit), credentials: 'include' }),
     });
   return createTRPCClient<AppRouter>({ links: [felt(), heard(), splitLink({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() })] });

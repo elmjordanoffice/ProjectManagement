@@ -130,11 +130,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       onClose={onClose}
       title={title}
       foot={
-        <Acts>
-          <Go waiting={send.isPending} notYet={adding.is === 'other' && file && read === null && readable ? asks.read : wait} onPress={() => send.mutate()}>
-            {w.add.go}
-          </Go>
-        </Acts>
+        <>
+          {send.error ? <NotSaved error={send.error} /> : null}
+          <Acts>
+            <Go waiting={send.isPending} notYet={adding.is === 'other' && file && read === null && readable ? asks.read : wait} onPress={() => send.mutate()}>
+              {w.add.go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -202,7 +205,6 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
           </>
         ) : null}
         {needsWords && adding.is === 'named' ? <WordsField form={form} needed /> : null}
-        {send.error ? <NotSaved error={send.error} /> : null}
       </View>
     </Panel>
   );

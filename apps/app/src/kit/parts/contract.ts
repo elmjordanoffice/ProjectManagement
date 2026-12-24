@@ -714,7 +714,26 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
   mailed: boolean;
   onMail: () => void;
   onSent: () => void;
-  onCopy: () => void;
+}
+
+/** `ByHand`: words the browser wouldn't copy, chosen, to copy by hand. */
+export interface ByHandProps {
+  words: string;
+  /** What stands over them where the page has words of its own for it. */
+  says?: string;
+  /** They are a link. */
+  link?: boolean;
+}
+
+/** `useCopy`: a press that copies. */
+export interface Copying {
+  /**
+   * Whether the words were copied; then `said` is told. Words that come from the server are given as the promise of them,
+   * made in the press itself, and never waited for first. Where they don't come, this fails as they did.
+   */
+  copy: (words: string | Promise<string>, said?: string) => Promise<boolean>;
+  /** The words the browser wouldn't copy, chosen: it stands beside the button that was pressed. */
+  byHand: ReactNode;
 }
 
 /* ---------------------------------------------------------------- when a part can't show itself; `NoConnection`, the line at the top of the page, takes nothing */

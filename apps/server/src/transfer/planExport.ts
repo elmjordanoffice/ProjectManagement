@@ -10,7 +10,7 @@ import { writeXlsx, type WriteCell } from '@almodeer/documents';
 import type { Finish } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
 import { crimson } from '@almodeer/tokens';
-import { expectedText, finishLine, formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
+import { expectedText, finishLine, formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, shortName, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
 import { fonts } from '../exports/render';
 
@@ -48,12 +48,6 @@ const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / D
 const isoOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 const utc = (day: number) => new Date(day * DAY_MS);
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-/** "Tariq H." for the timeline, as the screen labels bars. */
-const shortName = (name: string) => {
-  const parts = name.trim().split(/\s+/);
-  return parts.length < 2 ? name : `${parts[0]} ${parts[parts.length - 1]!.charAt(0)}.`;
-};
 
 /** The whole plan's dates: from its start to the later of its finish and the contract's. */
 export function wholeRange(snapshot: PlanSnapshot): { from: string; to: string } {

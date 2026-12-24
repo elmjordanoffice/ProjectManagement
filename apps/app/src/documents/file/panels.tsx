@@ -37,16 +37,18 @@ function ChangePanel({ title, steps, to, was, go, said, needs = null, onClose, c
       onClose={onClose}
       title={title}
       foot={
-        <Acts>
-          <Go waiting={steps.isPending} notYet={needs ?? (to ? null : filePageWords(locale).same)} onPress={() => to && steps.mutate({ to, was, said }, { onSuccess: onClose })}>
-            {go}
-          </Go>
-        </Acts>
+        <>
+          {steps.error ? <NotSaved error={steps.error} /> : null}
+          <Acts>
+            <Go waiting={steps.isPending} notYet={needs ?? (to ? null : filePageWords(locale).same)} onPress={() => to && steps.mutate({ to, was, said }, { onSuccess: onClose })}>
+              {go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
         {children}
-        {steps.error ? <NotSaved error={steps.error} /> : null}
       </View>
     </Panel>
   );
@@ -210,11 +212,14 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       onClose={onClose}
       title={w.title}
       foot={
-        <Acts>
-          <Go waiting={send.isPending} notYet={!file ? page.add.first : refused && !refused.needsWords ? refused.words : needsWords && !said ? page.add.linesFirst : null} onPress={() => send.mutate()}>
-            {w.go}
-          </Go>
-        </Acts>
+        <>
+          {send.error ? <NotSaved error={send.error} /> : null}
+          <Acts>
+            <Go waiting={send.isPending} notYet={!file ? page.add.first : refused && !refused.needsWords ? refused.words : needsWords && !said ? page.add.linesFirst : null} onPress={() => send.mutate()}>
+              {w.go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -235,7 +240,6 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         ) : null}
         <StateChoice form={form} />
         <WordsField form={form} needed={needsWords} />
-        {send.error ? <NotSaved error={send.error} /> : null}
       </View>
     </Panel>
   );

@@ -1,7 +1,6 @@
 /** One paper that goes out: what the server says of it for this person, and what may be done with it now. */
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import type { Locale } from '@almodeer/i18n';
 import { useRefusal } from '../../contract/RulePanel';
 import { useArchiveItems } from '../../archive/data';
@@ -69,17 +68,12 @@ export function useSteps(page: ManagerPage) {
     markSent: useMutation({ mutationFn: (of: { sentOn: string; share: Shared[] }) => client.outgoing.markSent.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }),
     invoice: useMutation({ mutationFn: (on: string) => client.outgoing.invoiceReceived.mutate({ ...at, on }), onSuccess: refresh, meta: { saysWhy: true } }),
     paid: useMutation({ mutationFn: (on: string) => client.outgoing.outcome.mutate({ ...at, outcome: 'paid', on }), onSuccess: refresh, meta: { saysWhy: true } }),
-    copy: useMutation({
-      mutationFn: async (language: Locale) => {
-        await Clipboard.setStringAsync((await client.outgoing.text.mutate({ id: page.id, language })).text);
-      },
-      meta: { saysWhy: true },
-    }),
+    /** Its words, to copy. */
+    text: useMutation({ mutationFn: async (language: Locale) => (await client.outgoing.text.mutate({ id: page.id, language })).text, meta: { saysWhy: true } }),
     link: (of: { format: 'docx' | 'pdf'; language: Locale }) => client.outgoing.exportLink.mutate({ id: page.id, ...of }),
     /** Why the contract doesn't give a request any more. */
     problem,
     why: (error: unknown) => refusal(error),
-    copyWhy: (error: unknown) => (errorCode(error) ? refusal(error) : m.outgoing.copyFailed),
   };
 }
 export type Steps = ReturnType<typeof useSteps>;

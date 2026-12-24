@@ -3,7 +3,7 @@ import { resetDatabase } from '../global-setup';
 import { USERS, drawn, expectAccessible, expectPage, presetLook, signInAs, trpc, trpcStatus } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
-import { fromMore } from './report-delivery';
+import { copyLink, fromMore } from './report-delivery';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -17,7 +17,8 @@ import { moveDay } from './wadi-ghaim';
  * - C2: Deputy's hand-written letter, one line kept and two left out; a hand edit; approval only once each
  *   thing that asks is settled, the photo sent on purpose among them.
  * - C3: the PDF in both languages side by side and the Word file; the pack with its files in one; the pack link
- *   made, opened with no account, a file taken through it, then stopped.
+ *   made, opened with no account, a file taken through it, then stopped; and what is copied again is only ever a link
+ *   that opens, once one was stopped and once the pack was opened and approved again.
  *
  * They run in order, each building on the one before; closure-answer.spec.ts follows on a database of its own.
  */
@@ -190,6 +191,34 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   await before.getByRole('button', { name: /^Stop/ }).click();
   await expect(before.getByText(/^Stopped/)).toBeVisible();
   await reader.reload();
-  await expect(reader.getByText(/Ask Sarab Systems for a new one/)).toBeVisible();
+  // It says that the link was ended and who to ask, and is no page that didn't load, which would offer to try again.
+  await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
+  await expect(reader.getByText('Ask Sarab Systems for a new one.', { exact: true })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+  // A link made on this page is copied again only while it opens: neither once it was stopped, nor once the pack was opened again.
+  await links.getByRole('button', { name: 'Close' }).click();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const again = page.getByRole('button', { name: 'Copy the link again', exact: true });
+  const second = await copyLink(page, 'Copy the link');
+  expect(await copyLink(page, 'Copy the link again')).toBe(second);
+  await fromMore(page, 'Its links');
+  await before.getByRole('button', { name: /^Stop/ }).click();
+  await expect(before.getByText(/^Stopped/)).toHaveCount(2);
+  await links.getByRole('button', { name: 'Close' }).click();
+  await expect(again).toHaveCount(0);
+  const third = await copyLink(page, 'Copy the link');
+  await fromMore(page, 'Reopen it');
+  await page.getByRole('button', { name: 'Approve the pack' }).click();
+  await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
+  await expect(again).toHaveCount(0);
+  const fourth = await copyLink(page, 'Copy the link');
+  expect(new Set([url, second, third, fourth]).size).toBe(4);
+  for (const gone of [second, third]) {
+    await reader.goto(new URL(gone).pathname);
+    await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
+  }
+  await reader.goto(new URL(fourth).pathname);
+  await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance' })).toBeVisible();
   await anon.close();
 });

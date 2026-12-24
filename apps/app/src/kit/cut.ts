@@ -42,7 +42,8 @@ export interface Cut {
 
 /**
  * The box of a cut name is as wide as the room it has, up to the whole name, and not as wide as the words that are left of
- * it. In a box that is only as wide as its words it would never be told of more room.
+ * it. In a box that is only as wide as its words it would never be told of more room. A page is told so in one width
+ * (`Words`): from two a browser would reckon whatever stands around the name as wide as all of it, past the window's edge.
  */
 export const roomOf = ({ whole }: Cut) => ({ width: whole, maxWidth: '100%' }) as const;
 

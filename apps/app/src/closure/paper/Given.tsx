@@ -8,9 +8,10 @@ import { useQuery } from '@tanstack/react-query';
 import { PACK_LINK_DAYS } from '@almodeer/domain';
 import { closurePaperWords, inMarks, interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
-import { Block, Note, opened, People, ShownLink, type Made } from '../../links/giving';
+import { Block, Note, opened, People, ShownLink } from '../../links/giving';
 import { HowPanel, type HowSent } from '../../links/HowPanel';
 import { Links } from '../../links/LinksPanel';
+import type { Made } from '../../links/made';
 import { useTRPC } from '../../lib/trpc';
 import { allowedShare, shareTicks } from '../../reports/delivery/words';
 import { usePeople } from '../../screens/hooks';
@@ -30,7 +31,7 @@ export interface GivenProps {
   /** The project's own manager, who approves it, gives it and records its answer. */
   leads: boolean;
   made: Made | null;
-  /** Its link was copied or it was downloaded, so the next thing is to say it went. */
+  /** A link to it that opens was made here, or it was downloaded, so the next thing is to say it went. */
   taken: boolean;
   onLink: (days?: number) => Promise<boolean>;
   onDownload: () => void;
@@ -316,7 +317,7 @@ function Came(props: GivenProps) {
 }
 
 /** Every link that was made to the pack, and the way to a new one. */
-export function LinksPanel({ pack, steps, made, onLink, onClose }: { pack: ManagerPack; steps: PackSteps; made: Made | null; onLink: (days: number) => Promise<boolean>; onClose: () => void }) {
+export function LinksPanel({ pack, steps, made, onLink, onStopped, onClose }: { pack: ManagerPack; steps: PackSteps; made: Made | null; onLink: (days: number) => Promise<boolean>; onStopped: (id: string) => void; onClose: () => void }) {
   const { locale } = useLook();
   const words = closurePaperWords(locale);
   const refused = usePackRefusal(pack.party);
@@ -337,7 +338,14 @@ export function LinksPanel({ pack, steps, made, onLink, onClose }: { pack: Manag
       stop={steps.stop}
       why={refused}
       onLink={onLink}
-      onStop={(id) => steps.stop.mutate(id, { onSuccess: () => tell(words.told.stopped) })}
+      onStop={(id) =>
+        steps.stop.mutate(id, {
+          onSuccess: () => {
+            onStopped(id);
+            tell(words.told.stopped);
+          },
+        })
+      }
       onClose={onClose}
     />
   );

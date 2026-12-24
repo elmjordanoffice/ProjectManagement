@@ -179,7 +179,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
           { lineHeight: line, color: look.c[tone], textAlign: side, writingDirection: ownDir },
           figures ? { fontVariant: ['tabular-nums'] } : null,
           web({ outlineStyle: landing ? 'none' : undefined, textWrap: even ? 'balance' : undefined, textIndent: startsWithKaf ? `${KAF}em` : undefined }),
-          cut.is ? roomOf(cut.is) : null,
+          cut.is ? (onWeb ? web({ width: `min(100%, ${cut.is.whole}px)` }) : roomOf(cut.is)) : null,
           style,
         ]}
       >
