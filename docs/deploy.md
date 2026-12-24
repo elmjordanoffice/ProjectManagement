@@ -177,8 +177,8 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 
 On 24 December 2026:
 
-- **Tried, and kept as tests** (`pnpm walk`, which continuous integration runs on every change): the real image in production mode, from an empty database, as in B, as in A, backed up, destroyed and restored, and as one container whose files then move to object storage.
+- **Tried, and kept as tests** (`pnpm walk`, which continuous integration runs on every change, on x86 and ARM processors): the real image in production mode, from an empty database, as in B, as in A, backed up, destroyed and restored, and as one container whose files then move to object storage.
 - **Tried once:** the uploaded files on two S3-compatible servers, Versity's gateway and SeaweedFS.
-- **Not tried:** any real host, AWS and Render included, so nobody has followed these steps on one; a build on a machine as small as in A; Amazon S3, and a role as its key; any real sign-in provider; a certificate for a real address; the steps in a browser on ARM processors; how many people one server carries.
+- **Not tried:** any real host, AWS and Render included, so nobody has followed these steps on one; a build on a machine as small as in A; Amazon S3, and a role as its key; any real sign-in provider; a certificate for a real address; how many people one server carries.
 - **Not there yet:** a phone app for a copy of your own.
 - **Not read:** most pages of AWS, Google, Render, Docker and Caddy could not be opened. What is said of them comes from search results, documentation on GitHub and memory, so a button may have another name by now.
