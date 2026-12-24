@@ -63,8 +63,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(listed(yousef, 'Points left').filter({ hasText: 'left' }).first()).toBeVisible();
   // The four done items wait for the product owner, and on the board the bug says that it came in after the start.
   await expect(main.getByRole('heading', { name: '4 wait to be accepted' })).toBeVisible();
-  await yousef.getByRole('radio', { name: 'Board', exact: true }).click();
-  await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMarch/ })).toHaveCount(1);
+  await yousef.getByRole('button', { name: 'Board', exact: true }).click();
+  await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMar/ })).toHaveCount(1);
   await yousef.context().close();
 
   // Report → Health: each release against its milestone, and done per sprint, which the forecast rests on.
@@ -226,7 +226,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's retrospective: no note carries a name; Yousef's own read "Yours".
   await yousef.goto('/run/sprint/3/retrospective');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 retrospective' })).toBeVisible();
-  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not made a task/]);
+  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not\smade\sa\stask/]);
   for (const list of ['helped', 'held_back', 'try']) await expect(yousef.getByTestId(`retro-${list}`).getByRole('listitem')).toHaveCount(1);
   await expect(yousef.getByTestId('retro-no-name')).toHaveText('Notes carry no name. Only you see which are yours.');
   const tryNote = yousef.getByTestId('retro-try').getByRole('listitem').filter({ hasText: 'Agree the branch list with Wadi Ghaim before planning.' });
@@ -248,15 +248,15 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await expect(heldBack).toContainText('A draft lesson');
   // A note is one line that opens when it is pressed; Enter adds it, the next can be typed, and Escape puts the line back.
   const helped = yousef.getByTestId('retro-helped');
-  await helped.getByRole('button', { name: 'Add to “What helped”', exact: true }).click();
-  const typed = helped.getByRole('textbox', { name: 'Add to “What helped”' });
+  await helped.getByRole('button', { name: 'Add a note to “What helped”', exact: true }).click();
+  const typed = helped.getByRole('textbox', { name: 'Add a note to “What helped”' });
   await typed.fill('Trying each story on a phone.');
   await typed.press('Enter');
   await expect(helped.getByRole('listitem').filter({ hasText: 'Trying each story on a phone.' }).getByText('Yours')).toBeVisible();
   await expect(typed).toHaveValue('');
   await typed.press('Escape');
   await expect(typed).toHaveCount(0);
-  await expect(helped.getByRole('button', { name: 'Add to “What helped”', exact: true })).toBeFocused();
+  await expect(helped.getByRole('button', { name: 'Add a note to “What helped”', exact: true })).toBeFocused();
   await yousef.context().close();
 
   // Lina sees her own note as hers, and nobody's name on any note.
