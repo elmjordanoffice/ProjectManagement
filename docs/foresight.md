@@ -122,7 +122,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 | Compare | Which option costs least in dates, money and commitments? | If the rest goes to plan, “{best-dated scenario}” finishes {key} first, on {date}; “{other}” keeps the most commitments on their dates. | إذا سار باقي العمل وفق الخطة، فالأسرع إنهاءً لـ«{key}» هو «{scenario}» في {date}؛ ويُبقي «{other}» أكثر الالتزامات في مواعيدها. |
 | Rehearsal room | How could this project fail, and what would we change? | {n} ways this project could fail, the closest first. | {n طريقة} قد يُخفق بها هذا المشروع، الأقرب أولًا. |
 | Not heard yet | What should we have heard by now? | {n} things we have not heard about, the soonest needed first. | {n أمر} لم يصلنا عنه خبر بعد، الأقرب موعدًا أولًا. |
-| Private review | When did the first sign come, and what will I work on? | This milestone passed its date. / This milestone came 4 days late. | تجاوز المَعلَم موعده. / جاء المَعلَم متأخرًا 4 أيام. |
+| Private review | When did the first sign come, and what will I work on? | {name}: it passed its date {n} days ago. / {name}: it came {n} days late. | {name}: تجاوز موعده قبل {n أيام}. / {name}: أُنجز بعد موعده بـ{n أيام}. |
 
 The comparison's sentence names what each scenario is best at, in dates and in commitments kept, and never says which to choose (principle 3).
 
@@ -492,7 +492,7 @@ Built as follows, where this section left it open:
 ### 9.6 The page
 
 `/today/review/[id]` is a page to read from (`docs/ui/pages/sheets-states.md` section 6 is its design), built in `apps/app/src/foresight/review`:
-- **Its large thing** says what became of the milestone: "This milestone / passed its date", "came 4 days late", "came 3 days early", "was met on its date". Its name and dates stand under it. One that came late with nothing caught on the way is drawn: its date, the day it was reached, and a red tick for each day between.
+- **Its title** is the milestone’s name, and its large thing says what became of it: "It passed its date / 3 days ago", "It came / 4 days late", "It came / 3 days early", "It was met / on its date". The days since are said while the milestone is still to be reached; once it was reached after all, only that it passed its date. Its dates stand under it. One that came late with nothing caught on the way is drawn: its date, the day it was reached, and a red tick for each day between.
 - **"What would you do differently?"** «ما الذي يحسن تغييره في المرة القادمة؟» stands beside it, before any evidence. What is typed waits on the device until *Save your words*, and can be undone once saved.
 - **When the first sign came** «متى ظهرت أول إشارة»: one drawing (`Signs`) of everything caught, early and late, in the order of its dates. A row has the two weeks before its date as a grey band, its date as a tick (a diamond for the milestone), and its first sign as an amber stone with its words: "At risk, 4 March, 22 days after its date". Days after the date are red ticks, up to the sign, or to today for a milestone still not done. The rows without a sign are said once: "No sign came for the other four." It is a sentence about signs, not a count of misses. Eight rows stand at first, those with a sign before those without; "Show all 13" opens the rest.
 - **Next time** «في المرة القادمة»: last time's habit and what bears on it, up to three habits each with the rows it is drawn from, Deputy's suggestion, and *One of your own*. A habit is kept as it is chosen. The one chosen last time isn't offered again.

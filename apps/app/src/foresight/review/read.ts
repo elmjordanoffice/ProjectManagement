@@ -52,11 +52,15 @@ export function spanOf(rows: readonly SignRow[], today: string): { from: string;
   return { from: days[0]!, to: now && today > last ? today : last, now };
 }
 
-export type Became = { is: 'passed' } | { is: 'met' } | { is: 'reached' } | { is: 'late' | 'early'; n: number };
+export type Became = { is: 'missed' } | { is: 'met' } | { is: 'reached' } | { is: 'passed' | 'late' | 'early'; n: number };
 
-/** What became of a milestone. A review prepared before its date was kept says only that it was reached. */
-export function becameOf({ occasion, on, due }: PrivateReview['facts']['milestone']): Became {
-  if (occasion === 'passed') return { is: 'passed' };
+/**
+ * What became of a milestone. How long ago it passed its date is counted while it is still to be reached. A review prepared
+ * before its date was kept says only that it was reached.
+ */
+export function becameOf({ facts, today, milestoneOpen }: Pick<PrivateReview, 'facts' | 'today' | 'milestoneOpen'>): Became {
+  const { occasion, on, due } = facts.milestone;
+  if (occasion === 'passed') return milestoneOpen && today > on ? { is: 'passed', n: calendarDaysBetween(on, today) } : { is: 'missed' };
   if (!due) return { is: 'reached' };
   const n = calendarDaysBetween(due, on);
   return n === 0 ? { is: 'met' } : { is: n > 0 ? 'late' : 'early', n: Math.abs(n) };

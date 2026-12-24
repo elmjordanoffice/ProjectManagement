@@ -24,9 +24,9 @@ const POLL_MS = 1000;
 
 /**
  * The private review of a milestone (docs/foresight.md section 9): what it can teach the project manager, for no one else. The
- * large thing says what became of the milestone; the reader's own words stand beside it, before any evidence; then one
- * picture of when the first sign of each thing came, and one habit to take from it. It names work and never a person, and
- * nothing in it is counted against anyone, scored, printed or shared.
+ * milestone is named first, and the large thing says what became of it; the reader's own words stand beside it, before any
+ * evidence; then one picture of when the first sign of each thing came, and one habit to take from it. It names work and
+ * never a person, and nothing in it is counted against anyone, scored, printed or shared.
  */
 export function ReviewPage() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -76,7 +76,7 @@ function OnlyYou({ words }: { words: string }) {
   );
 }
 
-const saysOf = (became: Became, words: Parameters<typeof headlines.review.passed>[0]) => (became.is === 'late' || became.is === 'early' ? headlines.review[became.is](words, { n: became.n }) : headlines.review[became.is](words));
+const saysOf = (became: Became, words: Parameters<typeof headlines.review.passed>[0]) => ('n' in became ? headlines.review[became.is](words, { n: became.n }) : headlines.review[became.is](words));
 
 function TheReview({ review }: { review: PrivateReview }) {
   const { layout, locale } = useLook();
@@ -94,7 +94,7 @@ function TheReview({ review }: { review: PrivateReview }) {
   const phone = layout === 'phone';
   const { milestone } = facts;
   const name = milestone.occasion === 'closing' ? w.closing : milestoneName(locale, milestone);
-  const became = becameOf(milestone);
+  const became = becameOf(review);
   const rows = signRows(review);
   const more = (
     <Menu label={w.more} groups={[[{ words: w.remove.do, icon: TrashIcon, onPress: () => setRemoving(true) }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} />
@@ -119,11 +119,11 @@ function TheReview({ review }: { review: PrivateReview }) {
       top={
         <Cols apart={28}>
           <Col of={6}>
-            <LargeThing says={saysOf(became, { locale, today })} />
-            <Words as="name" record="whole" style={{ marginTop: phone ? 14 : 20 }}>
+            <Words as="title" heading={1} record="whole" style={{ marginBottom: phone ? 10 : 14 }}>
               {name}
             </Words>
-            <Words as="note" tone="mute" style={{ marginTop: 2 }}>
+            <LargeThing level={2} says={saysOf(became, { locale, today })} />
+            <Words as="note" tone="mute" style={{ marginTop: phone ? 14 : 20 }}>
               {w.when({ on: milestone.on, from: facts.from < milestone.on ? facts.from : null, reached: milestone.occasion !== 'passed' })}
             </Words>
             {phone ? (

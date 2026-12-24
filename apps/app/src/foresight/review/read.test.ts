@@ -1,10 +1,10 @@
-import type { ReviewFact } from '@almodeer/domain';
+import type { ReviewFact, ReviewFacts } from '@almodeer/domain';
 import { describe, expect, it } from 'vitest';
 import { becameOf, chosenOf, daysOff, firstRows, firstToOpen, signRows, spanOf } from './read';
 
 const fact = (id: string, eventOn: string, over: Partial<ReviewFact> = {}): ReviewFact => ({ id, kind: 'overdue_no_sign', record: { kind: 'task', id, name: id }, signOn: null, eventOn, ...over });
 const milestone = { taskId: 'm', name: 'Solution design accepted', occasion: 'passed' as const, on: '2027-03-07', due: '2027-03-07' };
-const review = (early: ReviewFact[], late: ReviewFact[], milestoneOpen = true) => ({ milestoneOpen, facts: { milestone, from: '2027-01-21', to: '2027-03-07', early, late, decisions: [], lastHabit: null } });
+const review = (early: ReviewFact[], late: ReviewFact[], milestoneOpen = true) => ({ today: '2027-03-10', milestoneOpen, facts: { milestone, from: '2027-01-21', to: '2027-03-07', early, late, decisions: [], lastHabit: null } });
 
 const ux = fact('ux', '2027-02-10', { kind: 'low_checkin', confidence: 'at_risk', signOn: '2027-03-04' });
 const risk = fact('r', '2027-02-20', { kind: 'risk_before', record: { kind: 'risk', id: 'r', name: 'r' }, signOn: '2027-01-25' });
@@ -43,16 +43,25 @@ describe('what the picture of first signs is drawn from', () => {
 });
 
 describe('what became of a milestone', () => {
+  const of = (one: ReviewFacts['milestone'], milestoneOpen = false) => {
+    const { facts, today } = review([], []);
+    return becameOf({ today, milestoneOpen, facts: { ...facts, milestone: one } });
+  };
+
   it('passed its date, or came late, early or on it', () => {
-    expect(becameOf(milestone)).toEqual({ is: 'passed' });
+    expect(of(milestone, true)).toEqual({ is: 'passed', n: 3 });
     const done = { ...milestone, occasion: 'done' as const, due: '2027-01-17' };
-    expect(becameOf({ ...done, on: '2027-01-21' })).toEqual({ is: 'late', n: 4 });
-    expect(becameOf({ ...done, on: '2027-01-14' })).toEqual({ is: 'early', n: 3 });
-    expect(becameOf({ ...done, on: '2027-01-17' })).toEqual({ is: 'met' });
+    expect(of({ ...done, on: '2027-01-21' })).toEqual({ is: 'late', n: 4 });
+    expect(of({ ...done, on: '2027-01-14' })).toEqual({ is: 'early', n: 3 });
+    expect(of({ ...done, on: '2027-01-17' })).toEqual({ is: 'met' });
+  });
+
+  it('says no number of days once it was reached after all', () => {
+    expect(of(milestone)).toEqual({ is: 'missed' });
   });
 
   it('was only reached, where the review was prepared before its date was kept', () => {
-    expect(becameOf({ taskId: 'm', name: 'm', occasion: 'done', on: '2027-01-21' })).toEqual({ is: 'reached' });
+    expect(of({ taskId: 'm', name: 'm', occasion: 'done', on: '2027-01-21' })).toEqual({ is: 'reached' });
     expect(daysOff({ occasion: 'done', milestoneDue: null, milestoneOn: '2027-01-21' })).toBeNull();
     expect(daysOff({ occasion: 'done', milestoneDue: '2027-01-17', milestoneOn: '2027-01-21' })).toBe(4);
   });
