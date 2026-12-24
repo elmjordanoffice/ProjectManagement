@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { slipMoves, slipWords } from '@almodeer/i18n';
 import { formOf } from '@almodeer/tokens';
+import { heardAs } from '../../kit/Heard';
 import { useLook } from '../../kit/look';
 import { Icon } from '../../ui/Icon';
 import { CaretRightIcon } from '../../ui/icons';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
-import { DATES, Day, Stays, useOptions } from './Changes';
+import { DATES, Day, Seen, Stays, useOptions } from './Changes';
 import type { OffersProps } from './contract';
 import { Bits } from './said';
 
@@ -82,8 +83,12 @@ export function Offers({ onOpen, ...of }: OffersProps) {
             return (
               <View key={option.id ?? ''} role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>
                 {change ? (
-                  <Target to={{ onPress: () => onOpen(change.id) }} aria-label={option.said} style={row}>
-                    {({ hovered }) => inside(hovered)}
+                  <Target to={{ onPress: () => onOpen(change.id) }} aria-label={heardAs(option.said).label}>
+                    {({ hovered }) => (
+                      <Seen of={option} style={row}>
+                        {inside(hovered)}
+                      </Seen>
+                    )}
                   </Target>
                 ) : (
                   <View style={row}>{inside(false)}</View>

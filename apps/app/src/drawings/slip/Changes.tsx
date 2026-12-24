@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { interpolate, slipByDay, slipChanged, slipDated, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
+import { heardAs } from '../../kit/Heard';
 import { useLook } from '../../kit/look';
 import { choiceRing, ChoiceRing } from '../../kit/parts/Choosing';
 import { moveTo } from '../../kit/parts/keys';
@@ -97,7 +98,7 @@ export function Changes(props: ChangesProps) {
     to: { onPress: () => onChoose(options[i]!.id) },
     role: 'radio' as const,
     'aria-checked': i === at,
-    'aria-label': options[i]!.said,
+    'aria-label': heardAs(options[i]!.said).label,
     tabIndex: i === at ? (0 as const) : (-1 as const),
   });
   const Form = form >= 2 ? Columns : Rows;
@@ -120,6 +121,19 @@ interface FormProps {
   /** A row has its days at its end. */
   ends: boolean;
   under?: ReactNode;
+}
+
+/** What is drawn of one of them, for the eye. What is heard of it says the same in sentences. */
+export function Seen({ of, style, children }: { of: Option; style?: ViewStyle; children: ReactNode }) {
+  const { words, hidden } = heardAs(of.said);
+  return (
+    <>
+      {words}
+      <View aria-hidden={hidden} style={style}>
+        {children}
+      </View>
+    </>
+  );
 }
 
 /** A name in the change's own words, whole, because someone is about to choose by it. */
@@ -203,13 +217,15 @@ function Columns({ options, bases, at, radio }: FormProps) {
             i === at ? edge(c.ink, 2) : null,
           ]}
         >
-          {cell('name', i, <Name option={option} as="note" />)}
-          {option.stays
-            ? cell(bases[0] ?? 'plan', i, <Stays moves={option.change?.moves} />)
-            : bases.map((basis) => {
-                const says = option.cell(basis);
-                return cell(basis, i, says ? <Day says={says} /> : null);
-              })}
+          <Seen of={option}>
+            {cell('name', i, <Name option={option} as="note" />)}
+            {option.stays
+              ? cell(bases[0] ?? 'plan', i, <Stays moves={option.change?.moves} />)
+              : bases.map((basis) => {
+                  const says = option.cell(basis);
+                  return cell(basis, i, says ? <Day says={says} /> : null);
+                })}
+          </Seen>
         </Target>
       ))}
     </View>
@@ -238,9 +254,9 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
       ) : null}
       {options.map((option, i) => (
         <View key={option.id ?? ''} style={i || ends ? { borderTopWidth: 1, borderColor: c.hair } : null}>
-          <Target {...radio(i)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap, minHeight: 52, paddingVertical: 12 }}>
+          <Target {...radio(i)}>
             {({ hovered }) => (
-              <>
+              <Seen of={option} style={{ flexDirection: 'row', alignItems: 'flex-start', gap, minHeight: 52, paddingVertical: 12 }}>
                 <ChoiceRing on={i === at} />
                 <View style={{ flex: 1, minWidth: 0, paddingEnd: ends ? 20 : 0 }}>
                   <Name option={option} as="body" hovered={hovered} />
@@ -269,7 +285,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
                     );
                   })
                 )}
-              </>
+              </Seen>
             )}
           </Target>
           {i === at && under && !ends ? <View style={{ paddingStart: ring + gap, paddingBottom: 8 }}>{under}</View> : null}
