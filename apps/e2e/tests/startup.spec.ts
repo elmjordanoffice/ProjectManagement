@@ -338,24 +338,40 @@ test('when the file can’t be prepared, the plan stays open and says so', async
 
 /** The kick-off's page shows one of its two papers at a time. */
 const chooseKickoff = (page: Page, which: 'Slides' | 'First email') => page.getByRole('group', { name: 'Which paper' }).getByRole('button', { name: which }).click();
+/** What is rarely needed, and everything there is to do with these papers once the kick-off was held. */
+const fromMore = async (page: Page, way: string) => {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: way, exact: true }).click();
+};
+const ORANGE = ['Have both written', 'Have it written', 'Copy the slides', 'Open in your email', 'Mark as sent'];
 
-test('the kickoff drafts are written from the approved charter, edited, copied and marked as sent', async ({ page, context }) => {
+/**
+ * The demo's kick-off was held on 21 January, so its papers are a record: nothing on the page asks for them, and what may
+ * still be wanted of them is under More. The page before the kick-off is in the sheet (p4-kickoff/slides, email).
+ */
+test('after the kick-off its page is a record: the drafts are still written, edited, copied and marked as sent, and nothing asks for them', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signInAs(page, USERS.layla.email, '/plan/plans/kickoff');
   await expect(heading(page, 'Kick-off')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Have both written' }).click();
+  await expect(page.getByRole('heading', { name: /^Held on 21\sJanuary$/ })).toBeVisible();
+  await expect(page.getByText('No slides were written here for the kick-off.')).toBeVisible();
+  for (const name of ORANGE) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await fromMore(page, 'Have both written');
   const slides = page.getByRole('article', { name: 'Outline for the slides' });
-  await expect(slides.getByRole('textbox', { name: 'Title of slide 1' })).toHaveValue('Welcome and introductions', { timeout: 60_000 });
+  await expect(slides.getByText('Welcome and introductions')).toBeVisible({ timeout: 60_000 });
+  await expect(slides.getByRole('textbox')).toHaveCount(0);
+  for (const name of ORANGE) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
 
   await chooseKickoff(page, 'First email');
   const email = page.getByRole('article', { name: 'First email to the client' });
-  await expect(email.getByRole('textbox', { name: 'The message' })).toHaveValue(/^Dear Salma,/, { timeout: 60_000 });
-  // The page says what has gone and what hasn't, and Charter and plans says the same.
-  await expect(page.getByText('Drafted, not sent')).toBeVisible();
-  await expect(page.getByText('Almodeer sends nothing. It goes to the client from your own email.')).toBeVisible();
+  await expect(email.getByText(/^Dear Salma,/)).toBeVisible({ timeout: 60_000 });
+  // The page says that it never went, in one line, and offers no letter about a meeting that is over.
+  await expect(page.getByText('Nobody marked this email as sent.')).toBeVisible();
+  await expect(email.getByRole('textbox')).toHaveCount(0);
 
-  // It is written where it stands, and kept without being asked.
+  // It is still written where it stands once someone asks to change it, and kept without being asked.
+  await fromMore(page, 'Change the email');
   const subject = email.getByRole('textbox', { name: 'Subject' });
   await subject.fill('Qamar patient portal: our team and the kickoff');
   type Drafts = { drafts: { kind: string; draft: { email: { subject: string } | null } | null }[] };
@@ -363,25 +379,27 @@ test('the kickoff drafts are written from the approved charter, edited, copied a
     .poll(async () => (await trpc<Drafts>(page.request, 'kickoff.state', { projectId: DEMO.project }, 'query')).drafts.find((d) => d.kind === 'client_email')!.draft!.email!.subject)
     .toBe('Qamar patient portal: our team and the kickoff');
 
-  await page.getByRole('button', { name: 'Copy the email' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(email.getByRole('textbox')).toHaveCount(0);
+  await fromMore(page, 'Copy the email');
   await expect(page.getByText('Copied').first()).toBeAttached();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Qamar patient portal: our team and the kickoff');
 
   // Almodeer sends nothing: the project manager marks the email as sent from their own mail.
-  await page.getByRole('button', { name: 'Mark as sent' }).click();
+  await fromMore(page, 'Mark as sent');
   const mark = page.getByRole('dialog', { name: 'Mark the email as sent' });
   await expect(mark.getByText('Do this once it has gone from your own email.')).toBeVisible();
   await mark.getByRole('button', { name: 'Mark as sent' }).click();
   await expect(mark).toBeHidden();
-  await expect(page.getByText('Sent 10 March').first()).toBeVisible();
-  await expect(page.getByText('By Layla Haddad. It stays as the client got it.')).toBeVisible();
+  await expect(page.getByText(/^Sent on 10\sMarch by .Layla Haddad.\. It stays as the client got it\.$/)).toBeVisible();
   await expect(email.getByRole('textbox')).toHaveCount(0);
   await expect(email).toContainText('Qamar patient portal: our team and the kickoff');
 
   await page.goto('/plan/plans');
-  const both = page.getByRole('region', { name: 'For the kick-off' });
+  const both = page.getByRole('region', { name: 'Kick-off' });
+  await expect(both.getByText(/^Held on 21\sJanuary\.$/)).toBeVisible();
   await expect(both.getByRole('link', { name: 'First email to the client Sent 10 March' })).toBeVisible();
-  await expect(both.getByRole('link', { name: 'Outline for the slides Drafted', exact: true })).toBeVisible();
+  await expect(both.getByRole('link', { name: 'Outline for the slides Written for it', exact: true })).toBeVisible();
 });
 
 type KickoffState = { drafts: { kind: string; draft: { rowVersion: number } | null }[] };
@@ -389,8 +407,8 @@ type KickoffState = { drafts: { kind: string; draft: { rowVersion: number } | nu
 test('drafting a kickoff draft again asks first, since Deputy’s new draft replaces the edited one', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/plans/kickoff');
   await expect(heading(page, 'Kick-off')).toBeVisible();
-  const first = page.getByRole('article', { name: 'Outline for the slides' }).getByRole('textbox', { name: 'Title of slide 1' });
-  await expect(first).toHaveValue('Welcome and introductions');
+  const first = page.getByRole('article', { name: 'Outline for the slides' }).getByText('Welcome and introductions');
+  await expect(first).toBeVisible();
   const outline = async () => (await trpc<KickoffState>(page.request, 'kickoff.state', { projectId: DEMO.project }, 'query')).drafts.find((d) => d.kind === 'kickoff_outline')!.draft!;
   const before = await outline();
   // Deputy answers from fixtures in moments, so the drafting state may never be drawn; what was asked of the server is checked instead.
@@ -402,13 +420,12 @@ test('drafting a kickoff draft again asks first, since Deputy’s new draft repl
 
   // The email is marked as sent, so only the outline can be written again.
   await chooseKickoff(page, 'First email');
-  await expect(page.getByText('Sent 10 March').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^Sent on 10\sMarch by/)).toBeVisible();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy the email']);
+  await page.keyboard.press('Escape');
   await chooseKickoff(page, 'Slides');
-  const askAgain = async () => {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Have it written again' }).click();
-  };
+  const askAgain = () => fromMore(page, 'Have it written again');
   await askAgain();
   const ask = page.getByRole('dialog', { name: 'Have it written again' });
   await expect(ask.getByText('Deputy writes it anew from the approved charter. What you changed in this one isn’t kept.')).toBeVisible();
@@ -424,7 +441,7 @@ test('drafting a kickoff draft again asks first, since Deputy’s new draft repl
   await expect(ask).toBeHidden();
   // Deputy's new draft takes the old one's place once the job is done.
   await expect.poll(async () => (await outline()).rowVersion, { timeout: 60_000 }).toBeGreaterThan(before.rowVersion);
-  await expect(first).toHaveValue('Welcome and introductions');
+  await expect(first).toBeVisible();
 });
 
 test('readiness follows the approved plans, the manager marks what Almodeer cannot see, and the stage moves', async ({ page }) => {
