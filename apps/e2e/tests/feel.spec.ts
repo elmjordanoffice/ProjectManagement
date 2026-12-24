@@ -170,9 +170,10 @@ test('a session that ran out says so at sign-in, and gives the page and the word
   await page.clock.install();
   await signInAs(page, USERS.layla.email, null);
   const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
-  const address = `/run/tasks?view=list&task=${tasks.find((t) => t.name === HANDBOOK)!.id}`;
+  const at = '/run/tasks?view=list';
+  const address = `${at}&task=${tasks.find((t) => t.name === HANDBOOK)!.id}`;
   const words = 'Dana has the files';
-  const comment = page.getByRole('dialog', { name: HANDBOOK }).getByRole('textbox', { name: 'Write a comment' });
+  const comment = page.getByRole('dialog', { name: HANDBOOK }).getByRole('combobox', { name: 'Write a comment' });
   const runsOut = async () => {
     await comment.fill(words);
     await page.context().clearCookies();
@@ -186,8 +187,9 @@ test('a session that ran out says so at sign-in, and gives the page and the word
   await runsOut();
   await expectAccessible(page);
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
+  // The task that stood open over the page is open again, with the words in it.
   await expect(comment).toHaveValue(words);
-  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(address);
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(at);
 
   await runsOut();
   await page.getByRole('button', { name: /^Yousef Karim/ }).click();
@@ -596,7 +598,7 @@ test.describe('a key by itself', () => {
 
     // It is the person's, on every page and after the app was loaded again.
     await page.goto('/run/tasks?view=list');
-    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+    await expect(page.getByRole('main').getByRole('checkbox').first()).toBeVisible();
     await page.keyboard.press('?');
     await page.waitForTimeout(600);
     await expect(list(page)).toHaveCount(0);

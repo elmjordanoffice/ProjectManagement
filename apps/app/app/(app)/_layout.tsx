@@ -8,6 +8,7 @@ import { InstantProvider } from '../../src/lib/instant/Provider';
 import { sessionEnded } from '../../src/lib/owner';
 import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query';
 import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
+import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
 import { SessionProvider } from '../../src/state/session';
@@ -19,7 +20,7 @@ import { isWeb } from '../../src/ui';
 const addressHere = (pathname: string) => (isWeb ? window.location.pathname + window.location.search : pathname);
 
 /**
- * Nobody is signed in here any more: to sign-in, and from there back to this page where their session ran out. A browser loads
+ * Nobody is signed in here any more: to sign-in, and from there back to this page, and the task open over it, where their session ran out. A browser loads
  * the app anew for it, so that nothing they had open is left in this tab's memory. Without a connection it can't: the words
  * stand in place of their pages until it can.
  */
@@ -27,7 +28,7 @@ function Left() {
   const router = useRouter();
   const pathname = usePathname();
   // Whoever signed out leaves nothing of where they were.
-  const [next] = useState(() => (sessionEnded() ? addressHere(pathname) : '/'));
+  const [next] = useState(() => (sessionEnded() ? withOverPage(addressHere(pathname)) : '/'));
   const online = useOnline();
   const { m } = useTheme();
   useEffect(() => {
