@@ -338,11 +338,6 @@ export const moneyEn = {
     sources: 'Sources',
     source: 'Source',
     key: 'Key',
-    formats: { xlsx: 'Excel', docx: 'Word', pdf: 'PDF' },
-    language: 'Language',
-    download: 'Download',
-    downloading: 'Preparing the file…',
-    failed: 'The file couldn’t be prepared. Try again.',
   },
   errors: {
     alreadyDecided: 'This decision has already been made. The latest is shown.',

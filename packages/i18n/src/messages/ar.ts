@@ -2155,7 +2155,6 @@ export const ar: Messages = {
       task: 'مهمة',
     },
     exports: {
-      title: 'تصدير: {name}',
       format: 'الصيغة',
       excel: 'Excel',
       word: 'Word',

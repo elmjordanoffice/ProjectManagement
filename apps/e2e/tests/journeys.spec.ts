@@ -14,8 +14,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page).toHaveTitle('Sign in to Almodeer');
   await expect(page.getByRole('heading', { level: 1, name: 'Every project needs a manager' })).toBeVisible();
-  // The people of the demo organisation stand folded: they are for those who build the app.
-  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  // No work account is set up here, so the people of the demo organisation are the way in, and nothing folds them away.
   await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Today');
   await expect(page).toHaveURL(/\/today/);
@@ -84,7 +83,6 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
 test('a link opened by somebody who isn’t signed in leads to its page after they are', async ({ page }) => {
   await page.goto('/plan/schedule?filter=late');
   await expect(page).toHaveURL(/\/sign-in\?next=/);
-  await page.getByRole('button', { name: 'Development sign-in' }).click();
   await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Schedule');
   await expect(page).toHaveURL(/\/plan\/schedule\?filter=late$/);

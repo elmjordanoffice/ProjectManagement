@@ -3,8 +3,13 @@ export const signInEn = {
   title: 'Sign in to Almodeer',
   work: 'Sign in with your work account',
   invited: 'You’ve been invited. Sign in with the address the invitation was sent to.',
-  /** No way in is set up, so none is offered. */
-  noWay: { what: 'Signing in with a work account isn’t set up on this server yet.', next: 'Ask your administrator.' },
+  /** No work account can be used: the people of the demo organisation are the only way in, or there is none at all. */
+  noWay: {
+    demo: 'Signing in with a work account isn’t set up on this server yet. Choose who to sign in as.',
+    title: 'There is no way to sign in here yet',
+    body: 'Whoever looks after Almodeer in your organisation can add one.',
+    again: 'Look again',
+  },
   google: 'Continue with Google',
   microsoft: 'Continue with Microsoft',
   /** A sign-in service of the organisation's own, by the name its administrator gave it. */

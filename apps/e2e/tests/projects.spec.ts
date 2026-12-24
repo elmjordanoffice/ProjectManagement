@@ -1,7 +1,7 @@
 import { ar, en, newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday, said } from './helpers';
+import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
 import { told, undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 

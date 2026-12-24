@@ -443,11 +443,6 @@ export const moneyAr: typeof moneyEn = {
     sources: 'المصادر',
     source: 'المصدر',
     key: 'المفتاح',
-    formats: { xlsx: 'Excel', docx: 'Word', pdf: 'PDF' },
-    language: 'اللغة',
-    download: 'تنزيل',
-    downloading: 'جارٍ تجهيز الملف…',
-    failed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
   },
   errors: {
     alreadyDecided: 'اتُّخذ هذا القرار من قبل، ويظهر آخر ما سُجّل.',
