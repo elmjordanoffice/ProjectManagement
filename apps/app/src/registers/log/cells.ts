@@ -35,8 +35,9 @@ export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log:
   return useMemo(() => {
     if (!edits) return {};
     const give = (e: Entry, column: 'entry' | ColumnId, set: Omit<EntryInput, 'entryId'>) => {
-      const { undo } = instant(entryChange, { entryId: e.id, ...set }, e.version);
+      const { undo, done } = instant(entryChange, { entryId: e.id, ...set }, e.version);
       say.success(interpolate(w.log.cell, { label: e.label ?? e.title, column: w.log.col[column] }), { label: m.plan.undo, run: undo });
+      return done.then(({ standing }) => standing !== 'refused');
     };
     const confirmed =
       (cell: CellOf): CellOf =>
@@ -49,7 +50,7 @@ export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log:
       });
     const [ours, all] = [ownersOf(parties), peopleOf(parties)];
     return {
-      entry: confirmed((e) => ({ as: 'words', said: e.title, needed: true, most: ENTRY_WORDS.title, onGive: (words) => words && give(e, 'entry', { title: words }) })),
+      entry: confirmed((e) => ({ as: 'words', said: e.title, needed: true, most: ENTRY_WORDS.title, onGive: (words) => (words ? give(e, 'entry', { title: words }) : undefined) })),
       owner: confirmed((e) => {
         const checks = e.kind === 'assumption';
         const now = checks ? e.verifier : e.owner;
@@ -61,7 +62,7 @@ export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log:
           ways: [...people.map((p) => ({ id: p.id, words: p.name, on: p.id === now?.id })), { id: null, words: none, on: !now }],
           onGive: (id) => {
             const person = people.find((p) => p.id === id);
-            give(e, 'owner', { [checks ? 'verifier' : 'owner']: person ? { id: person.id, name: person.name, onProject: true } : null });
+            return give(e, 'owner', { [checks ? 'verifier' : 'owner']: person ? { id: person.id, name: person.name, onProject: true } : null });
           },
         };
       }),

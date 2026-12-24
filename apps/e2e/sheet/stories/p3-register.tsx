@@ -18,6 +18,8 @@ export default {
   issues: page({ show: 'issues' }),
   dependencies: page({ show: 'dependencies' }),
   confirm: page({ show: 'confirm' }),
+  /** Every change is refused: someone else's stands since. */
+  refused: page({ show: 'risks' }, { 'registers.change': new Refused('changedElsewhere', 409) }),
   many: page(undefined, { 'registers.entries': many }),
   map: page({ as: 'map' }),
   mapAside: page({ as: 'map' }, { 'registers.entries': rated }),

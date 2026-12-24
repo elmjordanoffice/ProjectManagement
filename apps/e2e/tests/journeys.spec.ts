@@ -671,7 +671,7 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
   // Layla's one commitment past its date waits for others' late work, so it stands with what is late behind them.
   const hers = page.getByRole('list', { name: 'Three more are late behind them' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
-  await expect(hers).toContainText(/You.*Waits for .*3\s+days late/s);
+  await expect(hers).toContainText(/You.*Waits\sfor\s.*3\s+days\s+late/s);
   // A team member's number counts what needs them, by their own role.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);

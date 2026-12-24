@@ -485,12 +485,14 @@ export interface Column<R> {
 
 /**
  * What a cell holds while it is changed: words, a day, or one of a few. The cell takes a press or the arrow keys, and a
- * second press or Enter opens it. `said` is what it holds now, in words, for whoever hears it.
+ * second press or Enter opens it. `said` is what it holds now, in words, for whoever hears it. Where the server may still
+ * refuse what is given, `onGive` answers whether it was kept: one that wasn't says so in the cell, with what was typed in it.
  */
 export type CellChange =
-  | { as: 'words'; said: string; onGive: (words: string | null) => void; /** It can't be left with nothing in it. */ needed?: boolean; /** As many letters as it may hold. */ most?: number }
-  | { as: 'day'; said: string; day: string | null; today: string; onGive: (day: string | null) => void; needed?: boolean }
-  | { as: 'one'; said: string; ways: readonly CellWay[]; onGive: (id: string | null) => void };
+  | { as: 'words'; said: string; onGive: (words: string | null) => Kept; /** It can't be left with nothing in it. */ needed?: boolean; /** As many letters as it may hold. */ most?: number }
+  | { as: 'day'; said: string; day: string | null; today: string; onGive: (day: string | null) => Kept; needed?: boolean }
+  | { as: 'one'; said: string; ways: readonly CellWay[]; onGive: (id: string | null) => Kept };
+type Kept = void | Promise<boolean>;
 
 /** One of the few a cell can hold. `id` is null for none of them. */
 export interface CellWay {

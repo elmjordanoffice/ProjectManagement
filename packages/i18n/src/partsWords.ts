@@ -6,7 +6,7 @@
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { personName } from './names';
+import { isolateName, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -56,6 +56,7 @@ const words = {
       choose: 'Space chooses a row, and Shift with an arrow the next one too.',
       chosen: plural({ one: '1 row chosen', other: '{count} rows chosen' }),
       none: 'No row chosen',
+      refused: { typed: 'Not saved. Open it to see your words.', given: 'Not saved: {said}', only: 'Not saved' },
     },
     changed: { title: 'Yours isn’t saved yet. Another was given a moment ago.', theirs: 'From {name}', someone: 'From someone else', yours: 'Yours' },
   },
@@ -113,6 +114,7 @@ const words = {
       choose: 'ومفتاح المسافة لتحديد الصف، ومع Shift والسهم يُحدَّد الصف التالي أيضًا.',
       chosen: plural({ zero: 'لا صفوف محددة', one: 'صف واحد محدد', two: 'صفان محددان', few: '{count} صفوف محددة', many: '{count} صفًا محددًا', other: '{count} صف محدد' }),
       none: 'لا صفوف محددة',
+      refused: { typed: 'لم يُحفظ، وما كُتب يظهر عند الفتح.', given: 'لم يُحفظ: {said}', only: 'لم يُحفظ' },
     },
     changed: { title: 'لم تُحفظ قيمتك بعد، فقد سُجّلت قيمة أخرى قبل لحظات.', theirs: 'من {name}', someone: 'من شخص آخر', yours: 'قيمتك' },
   },
@@ -149,6 +151,8 @@ export function partsWords(locale: Locale) {
       /** The keys, for whoever comes into the table with one: only those that do something in it. */
       keys: ({ changes, chooses }: { changes: boolean; chooses: boolean }) => [w.table.keys, changes ? w.table.change : null, chooses ? w.table.choose : null].filter(Boolean).join(' '),
       chosen: (count: number) => (count ? pluralise(locale, w.table.chosen, count) : w.table.none),
+      /** Under a cell whose change was refused: words that were typed are there when it is opened, and anything else is named. */
+      refused: ({ typed, said }: { typed: boolean; said: string | null }) => (!said ? w.table.refused.only : typed ? w.table.refused.typed : interpolate(w.table.refused.given, { said: isolateName(locale, said) })),
     },
     lower: (label: string) => interpolate(w.lower, { label }),
     higher: (label: string) => interpolate(w.higher, { label }),

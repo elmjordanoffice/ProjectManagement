@@ -50,7 +50,7 @@ function Framed({ name, back, children }: { name: string; back: Way; children: R
   return <Brief name={name} back={<BackTo {...back} />} top={children} />;
 }
 
-const nameOf = (stage: Stage, w: DecisionPageWords) => (stage === 'back' || stage === 'turned' ? w.looked : stage === 'own' || stage === 'decided' ? w.decision : w.question);
+const nameOf = (stage: Stage, w: DecisionPageWords) => (stage === 'back' || stage === 'turned' ? w.looked : stage === 'decided' ? w.decision : w.question);
 
 function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPageWords }) {
   const { locale } = useLook();

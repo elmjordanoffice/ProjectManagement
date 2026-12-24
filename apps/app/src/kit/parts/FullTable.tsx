@@ -1,4 +1,4 @@
-import { memo, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { memo, useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Icon } from '../../ui/Icon';
@@ -10,8 +10,8 @@ import { ByArrows, Target, type TargetNode } from '../Target';
 import { HEARD, Words } from '../Words';
 import { useFootRoom } from '../Workbench';
 import { formatNumber, partsWords } from '@almodeer/i18n';
-import { ChangeCell, Typed, type Leaving } from './Cells';
-import type { Column, FullTableProps, TableGroup } from './contract';
+import { ChangeCell, NotKept, Typed, type Leaving } from './Cells';
+import type { CellChange, Column, FullTableProps, TableGroup } from './contract';
 import { columnWidths, EDGE, movedOn } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
@@ -19,6 +19,7 @@ import { nextSort, sorted, type Sort } from './sort';
 import { useStays } from './stays';
 import type { At } from './tableKeys';
 import { useTell } from './tell';
+import { cellKey, useRefused, type Refusal } from './useRefused';
 import { useTableKeys } from './useTableKeys';
 
 /** Between one column's words and the next's. */
@@ -130,6 +131,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
   const inTurn = useMemo(() => (heads ? heads.flatMap(({ rows: all }) => all) : shown), [heads, shown]);
   const ids = useMemo(() => inTurn.map(idOf), [inTurn, idOf]);
   const recordOf = useMemo(() => new Map(ids.map((id, i) => [id, inTurn[i]!])), [ids, inTurn]);
+  const { refused, noted, seen } = useRefused(own, `refused:${label}`, locale);
   const w = partsWords(locale).table;
   const tell = useTell();
   const area = useRef<ComponentRef<typeof View>>(null);
@@ -149,11 +151,19 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
       const change = changes(row, columns.find((column) => column.id === cell)!);
       const way = change?.as === 'one' ? change.ways.find((x) => x.key === letter) : undefined;
       if (!way || change?.as !== 'one') return false;
-      if (!way.on) change.onGive(way.id);
+      if (!way.on) void noted({ row, cell }, change).onGive(way.id);
       return true;
     },
   });
   useImperativeHandle(hold, () => ({ back: keys.back }));
+  const { leave } = keys;
+  const onLeave = useCallback(
+    (from: At, how: Leaving) => {
+      seen(from);
+      leave(from, how);
+    },
+    [seen, leave],
+  );
   const about = useId();
   const { page } = usePageWidth();
   const touch = layout !== 'desktop';
@@ -219,7 +229,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
   const drawn = (row: R) => {
     const id = idOf(row);
     const its = (at: At | null) => (at?.row === id ? at : null);
-    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} ticked={ticks?.chosen.has(id)} onTick={ticks ? keys.pick : undefined} tickLabel={ticks?.label} span={span} room={wide} at={its(keys.at)} stop={its(keys.stop)} open={its(keys.open)} onCell={keys.press} onLeave={keys.leave} />;
+    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} ticked={ticks?.chosen.has(id)} onTick={ticks ? keys.pick : undefined} tickLabel={ticks?.label} span={span} room={wide} at={its(keys.at)} stop={its(keys.stop)} open={its(keys.open)} onCell={keys.press} onLeave={onLeave} refused={refused.get(id)} noted={noted} />;
   };
   /** A group's head is as wide as the window, however wide its rows are, and stays in it while they slide. */
   const headOf = (group: TableGroup<R>) => (
@@ -397,11 +407,14 @@ interface TableRowProps<R> {
   open: At | null;
   onCell: (row: string, column: string) => void;
   onLeave: (from: At, how: Leaving) => void;
+  /** What its cells were given and the server didn't keep. */
+  refused: Readonly<Record<string, Refusal>> | undefined;
+  noted: (at: At, change: CellChange) => CellChange;
 }
 
 /** A row is pressed anywhere, and the one that is open has a line of ink at its start. Its name is the button that says so to the keyboard and a screen reader. */
-function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked, onTick, tickLabel, span, room, at, stop, open: changing, onCell, onLeave }: TableRowProps<R>) {
-  const { c } = useLook();
+function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked, onTick, tickLabel, span, room, at, stop, open: changing, onCell, onLeave, refused, noted }: TableRowProps<R>) {
+  const { c, locale } = useLook();
   const name = useRef<TargetNode>(null);
   const plain = useRowGround(false);
   const lit = useRowGround(true);
@@ -425,17 +438,22 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
   const across = span?.(row);
   // Beside a name, what spans the row keeps its room, also where no other column stands to leave it any.
   const named = across && !slide ? Math.min(styles[0]!.width as number, room * SPANS) : (styles[0]!.width as number);
-  const rename = across ? null : (columns[0]!.change?.(row) ?? null);
+  const changeOf = (column: Column<R>, cell: string | null) => {
+    const change = column.change?.(row) ?? null;
+    return change && noted({ row: id, cell }, change);
+  };
+  const rename = across ? null : changeOf(columns[0]!, null);
+  const misnamed = refused?.[cellKey(null)];
   const called = columns[0]!.cell(row);
   const its = rename?.said ?? (typeof called === 'string' ? called : '');
   /** A column's cell after the first: something to change where somebody here may, and what it holds. */
   const rest = (column: Column<R>) => {
-    const change = column.change?.(row) ?? null;
+    const change = changeOf(column, column.id);
     const held = holds(column, false);
     if (!change) return held;
     const mine = (at: At | null) => at?.cell === column.id;
     return (
-      <ChangeCell row={id} column={column.id} title={column.title} name={its} change={change} here={mine(at)} stop={mine(stop)} open={mine(changing)} end={!!column.end} onPress={onCell} onLeave={(how) => onLeave({ row: id, cell: column.id }, how)}>
+      <ChangeCell row={id} column={column.id} title={column.title} name={its} change={change} refused={refused?.[column.id]} here={mine(at)} stop={mine(stop)} open={mine(changing)} end={!!column.end} onPress={onCell} onLeave={(how) => onLeave({ row: id, cell: column.id }, how)}>
         {held}
       </ChangeCell>
     );
@@ -461,7 +479,7 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
               {i > 0 ? (
                 rest(column)
               ) : rename?.as === 'words' && changing?.cell === null ? (
-                <Typed change={rename} label={column.title} onLeave={(how) => onLeave({ row: id, cell: null }, how)} />
+                <Typed change={rename} refused={misnamed} label={column.title} onLeave={(how) => onLeave({ row: id, cell: null }, how)} />
               ) : open ? (
                 <Target ref={name} to={{ onPress: open }} {...rowMark(id)} tabIndex={isWeb ? (stop?.cell === null ? 0 : -1) : undefined} style={{ minHeight: 24, justifyContent: 'center' }}>
                   {({ hovered }) => holds(column, true, hovered)}
@@ -469,6 +487,7 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
               ) : (
                 holds(column, true)
               )}
+              {i === 0 && misnamed && changing?.cell !== null ? <NotKept words={partsWords(locale).table.refused({ typed: true, said: misnamed.said })} /> : null}
             </Cell>
           ))}
           {across ? (

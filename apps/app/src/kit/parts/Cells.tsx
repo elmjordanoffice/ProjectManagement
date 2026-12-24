@@ -13,6 +13,8 @@ import type { CellChange } from './contract';
 import { Field } from './Fields';
 import { Floating } from './Floating';
 import { firstStop, menuKey } from './keys';
+import type { Refusal } from './useRefused';
+import { Warning } from './Warning';
 
 /** How a cell is left: for its own row again, for the next one or the one before, or for wherever was pressed. */
 export type Leaving = 'stay' | 'on' | 'back' | 'gone';
@@ -30,6 +32,8 @@ export interface ChangeCellProps {
   title: string;
   name: string;
   change: CellChange;
+  /** What was given last and wasn't kept. */
+  refused?: Refusal | undefined;
   /** The keyboard, or the last press, is on it: a press now opens it. */
   here: boolean;
   /** Tab comes to it, and to nothing else in the table. */
@@ -43,12 +47,13 @@ export interface ChangeCellProps {
 }
 
 /** A cell that can be changed where it stands. What it holds is given at once, and saved after; what was typed is kept by leaving it, and let go by Escape. */
-export function ChangeCell({ row, column, title, name, change, here, stop, open, end, onPress, onLeave, children }: ChangeCellProps) {
+export function ChangeCell({ row, column, title, name, change, refused, here, stop, open, end, onPress, onLeave, children }: ChangeCellProps) {
   const { c, locale, focusRing, layout } = useLook();
   const w = partsWords(locale).table;
   const cell = useRef<TargetNode>(null);
   const label = w.of(title, name);
-  if (open && change.as === 'words') return <Typed change={change} label={label} onLeave={onLeave} />;
+  if (open && change.as === 'words') return <Typed change={change} refused={refused} label={label} onLeave={onLeave} />;
+  const failed = refused ? w.refused({ typed: change.as === 'words', said: refused.said }) : null;
   return (
     <>
       <Target
@@ -56,7 +61,7 @@ export function ChangeCell({ row, column, title, name, change, here, stop, open,
         to={{ onPress: () => onPress(row, column) }}
         ring="none"
         tabIndex={stop ? 0 : -1}
-        aria-label={w.cell(title, change.said)}
+        aria-label={failed ? `${w.cell(title, change.said).replace(/\.$/, '')}. ${failed}` : w.cell(title, change.said)}
         aria-haspopup={change.as === 'one' ? 'menu' : change.as === 'day' ? 'dialog' : undefined}
         aria-expanded={change.as === 'words' ? undefined : open}
         {...cellMark(row, column)}
@@ -67,19 +72,32 @@ export function ChangeCell({ row, column, title, name, change, here, stop, open,
         ]}
       >
         {children}
+        {failed ? <NotKept words={failed} end={end} /> : null}
       </Target>
       {open && change.as === 'one' ? <OneOf anchor={cell} label={label} change={change} onLeave={onLeave} /> : null}
-      {open && change.as === 'day' ? <OneDay anchor={cell} title={title} label={label} change={change} onLeave={onLeave} /> : null}
+      {open && change.as === 'day' ? <OneDay anchor={cell} title={title} label={label} change={change} refused={refused} onLeave={onLeave} /> : null}
     </>
   );
 }
 
-/** Words typed in the cell's own place, on as many lines as they need. */
-export function Typed({ change, label, onLeave }: { change: Extract<CellChange, { as: 'words' }>; label: string; onLeave: (how: Leaving) => void }) {
+/** Under what a cell holds: that its last change wasn't kept. A narrow column of dates or figures has the words alone, under its own. */
+export function NotKept({ words, end = false }: { words: string; end?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 2 }}>
+      {end ? null : <Warning beside="small" size={16} />}
+      <Words as="small" tone="lateInk" balance={false} align={end ? 'end' : 'start'} style={{ flexShrink: 1 }}>
+        {words}
+      </Words>
+    </View>
+  );
+}
+
+/** Words typed in the cell's own place, on as many lines as they need. Words that weren't kept are in it again. */
+export function Typed({ change, refused, label, onLeave }: { change: Extract<CellChange, { as: 'words' }>; refused?: Refusal | undefined; label: string; onLeave: (how: Leaving) => void }) {
   const { c, dir, rtl, letters, focusRing } = useLook();
   // What it held when it was opened: only what is typed is kept, never an old value over one that has come since.
   const [from] = useState(change.said);
-  const [text, setText] = useState(from);
+  const [text, setText] = useState(refused ? (refused.value ?? '') : from);
   const left = useRef(false);
   const leave = (keep: boolean, how: Leaving) => {
     if (left.current) return;
@@ -101,7 +119,8 @@ export function Typed({ change, label, onLeave }: { change: Extract<CellChange, 
         value={text}
         onChangeText={(next) => setText(next.replace(/\s*\n\s*/g, ' '))}
         autoFocus
-        selectTextOnFocus
+        // Words that weren't kept are gone on with, not typed over.
+        selectTextOnFocus={!refused}
         aria-label={label}
         submitBehavior="blurAndSubmit"
         onBlur={() => leave(true, 'gone')}
@@ -148,11 +167,14 @@ function OneOf({ anchor, label, change, onLeave }: { anchor: { current: TargetNo
 }
 
 /** A day typed under the cell, with the day that was read beside it before it is kept. */
-function OneDay({ anchor, title, label, change, onLeave }: { anchor: { current: TargetNode | null }; title: string; label: string; change: Extract<CellChange, { as: 'day' }>; onLeave: (how: Leaving) => void }) {
+function OneDay({ anchor, title, label, change, refused, onLeave }: { anchor: { current: TargetNode | null }; title: string; label: string; change: Extract<CellChange, { as: 'day' }>; refused: Refusal | undefined; onLeave: (how: Leaving) => void }) {
   const { locale, m } = useLook();
   const { today } = change;
   const [day] = useState(change.day);
-  const [text, setText] = useState(day ? formatDate(locale, day, 'long') : '');
+  const [text, setText] = useState(() => {
+    const last = refused ? refused.value : day;
+    return last ? formatDate(locale, last, 'long') : '';
+  });
   const [wrong, setWrong] = useState(false);
   const read = text.trim() ? typedDay(text, today) : null;
   const left = useRef(false);

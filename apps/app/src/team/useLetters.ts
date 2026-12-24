@@ -30,25 +30,31 @@ export function useLetters(w: TeamPageWords) {
   }, []);
   const partsOf = useCallback((duty: Duty) => given.get(duty.key) ?? idsOf(duty), [given]);
   const give = useCallback(
-    (duty: Duty, personId: string, letter: RaciLetter | null) => {
+    (duty: Duty, personId: string, letter: RaciLetter | null): Promise<boolean> => {
       const before = now.current.get(duty.key) ?? idsOf(duty);
       const after = withLetter(before, personId, letter);
       show(new Map(now.current).set(duty.key, after));
       const put = (from: PartIds, to: PartIds) => () => keep({ of: duty, changes: changesOf(named(from), to) });
       turn.current.owed += 1;
-      turn.current.last = turn.current.last
+      const kept = turn.current.last
         .then(put(before, after))
         .then(
           () => {
             const words = interpolate(w.of, { act: w.duties.saved, name: duty.name });
             say.success(words, { label: m.plan.undo, run: did(words, put(after, before), put(before, after)) });
+            return true;
           },
-          (error: unknown) => say.error(saveErrorText({ m }, error)),
+          (error: unknown) => {
+            say.error(saveErrorText({ m }, error));
+            return false;
+          },
         )
         .finally(() => {
           turn.current.owed -= 1;
           if (!turn.current.owed) show(none);
         });
+      turn.current.last = kept;
+      return kept;
     },
     [keep, show, say, did, m, w],
   );

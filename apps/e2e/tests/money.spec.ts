@@ -317,7 +317,11 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await sheet.getByRole('button', { name: /^A task or a milestone/ }).click();
   await page.getByRole('menuitemradio', { name: HOSTING_TASK, exact: true }).click();
   await sheet.getByRole('button', { name: 'Background, and who to ask', exact: true }).click();
-  await sheet.getByRole('group', { name: 'Who to ask' }).getByRole('button', { name: USERS.yousef.name }).click();
+  // The first few of our people are in sight, and the rest are a press away.
+  const asks = sheet.getByRole('group', { name: 'Who to ask' });
+  await asks.getByRole('button', { name: 'Someone else', exact: true }).click();
+  await page.getByRole('menuitem', { name: USERS.yousef.name, exact: true }).click();
+  await expect(asks.getByRole('button', { name: USERS.yousef.name, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sheet.getByRole('button', { name: 'Add the question', exact: true }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   hostingId = page.url().split('/').pop()!;
