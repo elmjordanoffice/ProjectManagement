@@ -495,6 +495,28 @@ test.describe('what is closed', () => {
     expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
   });
 
+  test('leaves the foot of the list as it came', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const open = page.getByRole('main').locator('[role="checkbox"][aria-checked="false"]').last();
+    await expect(open).toBeVisible();
+    const task = page.getByRole('main').getByRole('checkbox', { name: (await open.getAttribute('aria-label'))!, exact: true });
+    await noted(page);
+    const bar = page.getByRole('region', { name: 'Tasks', exact: true });
+    await task.click();
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await bar.getByRole('button', { name: 'Close this line' }).click();
+    await expect(bar).toHaveCount(0);
+    await gone(page);
+    const all = await left(page);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+    // It comes again with the next thing that is said.
+    await task.click();
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(task).toHaveAttribute('aria-checked', 'false');
+  });
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
     test('by the way back, lets the next touch through while the sheet is still leaving', async ({ page }) => {

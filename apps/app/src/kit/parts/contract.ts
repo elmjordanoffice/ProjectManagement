@@ -270,6 +270,8 @@ export interface FootBarProps {
   acts?: ReactNode;
   /** A row of tools rather than a sentence: closer together. */
   tight?: boolean;
+  /** Of two bars in one place, the second takes over from the first. One that stands with another has a place of its own. */
+  place?: string;
 }
 
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */

@@ -12,15 +12,15 @@ const SHADOW = 24;
 /** Only it was let go of, and not a part of the page that it stood in: nothing else is held by what went. */
 function alone(top: Element, box: Element): boolean {
   if (top === box) return true;
-  let node = box.closest('[data-layer]');
+  let node: Element | null = box.closest('[data-layer]') ?? box;
   while (node && node !== top) node = node.parentElement?.childElementCount === 1 ? node.parentElement : null;
   return node === top;
 }
 
-/** It is seen where it stood, at the size it had, and takes no room from what is still there. */
-function keeps(node: HTMLElement, { x, y, width, height }: DOMRect): void {
+/** The box in it is seen where that stood, at the size it had, and takes no room from what is still there. */
+function keeps(node: HTMLElement, box: Element, { x, y, width, height }: DOMRect): void {
   Object.assign(node.style, { position: 'absolute', boxSizing: 'border-box', inset: '0 auto auto 0', width: `${width}px`, height: `${height}px`, maxWidth: 'none' });
-  const at = node.getBoundingClientRect();
+  const at = box.getBoundingClientRect();
   node.style.translate = `${x - at.x}px ${y - at.y}px`;
 }
 
@@ -177,7 +177,7 @@ export class Moving {
       for (const name of ['id', 'role', 'aria-modal', 'aria-live', 'data-testid']) node.removeAttribute(name);
     }
     home.append(top);
-    if (this.stood && top instanceof HTMLElement) keeps(top, this.stood);
+    if (this.stood && this.o && top instanceof HTMLElement) keeps(top, this.o.box, this.stood);
     for (const [node, { x, y }] of this.scrolled) [node.scrollLeft, node.scrollTop] = [x, y];
   }
 
