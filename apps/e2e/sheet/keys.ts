@@ -496,6 +496,50 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'what if: what a change comes to is told once it is moved with the keys, and nothing before',
+    story: 'p2-whatif/overlap',
+    width: 1440,
+    run: async (page, lang) => {
+      await listen(page);
+      await page.waitForTimeout(700);
+      if (await heard(page)) return `before anything is moved this is heard: ${await heard(page)}`;
+      const answer = page.getByRole('main').getByRole('heading', { level: 2 }).first();
+      const before = asWritten(await answer.innerText());
+      const hand = page.getByRole('slider').first();
+      for (const key of ['End', 'Home']) {
+        await hand.press(key);
+        const shown = async () => asWritten(await answer.innerText()).trim();
+        const told = async () => (await shown()) !== before.trim() && asWritten(await heard(page)).includes(await shown());
+        for (let tries = 0; tries < 100 && !(await told()); tries += 1) await page.waitForTimeout(100);
+        if ((await shown()) !== before.trim() && !(await told())) return `the page says "${await shown()}", and this is heard: ${asWritten(await heard(page))} (${await page.getByRole('main').locator('[aria-busy=true]').count()} busy)`;
+      }
+      return (await heard(page)) ? null : pick(lang, 'no end of the handle moves the end date', 'لا يتحرك الموعد');
+    },
+  },
+  {
+    name: 'what if, side by side: the choices are one stop, the arrows choose between them, and each number is heard with what it counts',
+    story: 'p2-whatif/side',
+    width: 1440,
+    run: async (page, lang) => {
+      const choices = page.getByRole('main').getByRole('radiogroup').filter({ has: page.getByRole('link') });
+      const picks = choices.getByRole('radio');
+      const stops = () => choices.locator('[role=radio][tabindex="0"]').count();
+      const count = await picks.count();
+      if (count < 2) return `there are ${count} choices`;
+      if ((await stops()) !== 1) return `${await stops()} of ${count} choices are stops for the keyboard`;
+      await choices.locator('[role=radio][tabindex="0"]').focus();
+      for (const [key, at] of [['Home', 0], ['ArrowDown', 1], [pick(lang, 'ArrowRight', 'ArrowLeft'), 2 % count], ['End', count - 1], ['ArrowDown', 0]] as const) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(150);
+        const on = await picks.evaluateAll((all) => all.map((one) => [one.getAttribute('aria-checked') === 'true', one === document.activeElement, one.getAttribute('tabindex') === '0']));
+        if (on.some((is, i) => is.some((yes) => yes !== (i === at)))) return `after ${key} the choices are ${JSON.stringify(on)} and not on number ${at + 1}`;
+      }
+      const said = asWritten(await choices.innerText());
+      for (const words of pick(lang, 'contract date|commitment', 'العقد|التزام').split('|')) if (!said.includes(words)) return `"${words}" isn’t heard in the rows: ${said}`;
+      return null;
+    },
+  },
+  {
     name: 'a new link: Enter ties nothing while the field is empty, and with a row’s number takes that row, which is marked and told',
     story: 'p2-task/addLink',
     width: 1440,
@@ -596,6 +640,8 @@ const checks: Check[] = [
         await undo.click();
         for (let tries = 0; tries < 40 && !(await heard(page)).includes(says); tries += 1) await page.waitForTimeout(100);
         if (!(await heard(page)).includes(says)) return `after the ${press} press on Undo this was heard: ${await heard(page)}`;
+        // A message takes no press that could be the second of the double press that brought it.
+        await page.waitForTimeout(700);
       }
       return asWritten(await list.innerText()) === before ? null : `the list holds: ${asWritten(await list.innerText())}`;
     },

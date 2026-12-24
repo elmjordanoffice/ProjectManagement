@@ -22,7 +22,7 @@ import { XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
 import { Bricks } from './Bricks';
 import type { BacklogItem } from './data';
-import { PointSquare } from './ItemRows';
+import { ItsPoints } from './ItemRows';
 import type { Work } from './useWork';
 
 export interface HeldIn {
@@ -245,9 +245,8 @@ export function InsideRow({ item, w, note, onOut }: { item: BacklogItem; w: Spri
   const { c } = useLook();
   return (
     <View role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderBottomWidth: 1, borderColor: c.hair }}>
-      <PointSquare points={item.estimate} look={note ? 'dashed' : 'line'} w={w} />
+      <ItsPoints points={item.estimate} look={note ? 'dashed' : 'line'} w={w} />
       <View style={{ flex: 1, minWidth: 0, paddingVertical: 8 }}>
-        <Heard>{item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}</Heard>
         <Words as="note" weight="500" record="whole">
           {item.name}
         </Words>

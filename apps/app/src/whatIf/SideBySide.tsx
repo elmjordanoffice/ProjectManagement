@@ -7,8 +7,10 @@ import { styleOf } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
+import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Act, Drop, Either, Menu, Nothing } from '../kit/parts';
+import { moveTo } from '../kit/parts/keys';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
@@ -16,6 +18,8 @@ import { useSession } from '../state/session';
 import { Icon } from '../ui/Icon';
 import { Measured } from '../ui/Measured';
 import { CaretRightIcon, CheckIcon } from '../ui/icons';
+import { isWeb } from '../ui/web';
+import { lateWords, missedWords } from './Answer';
 import { landsOn } from './Rest';
 import { setApart, type SideCell } from './side';
 import { gainOf, type Option, type WhatIf } from './useWhatIf';
@@ -64,8 +68,8 @@ export function SideBySide({ page, picked, onPick }: { page: WhatIf; picked: Opt
       </View>
       {stacked ? (
         <>
-          <Counted title={w.count(w.side.missed, all.missed)} lanes={lanes} of={(lane) => lane.dates.missed[base]} />
-          <Counted title={w.fill(w.side.late, { count: all.late })} lanes={lanes} of={lateIn} />
+          <Counted title={w.count(w.side.missed, all.missed)} lanes={lanes} of={(lane) => lane.dates.missed[base]} none={w.list.noPace} />
+          <Counted title={w.fill(w.side.late, { count: all.late })} lanes={lanes} of={lateIn} none={w.list.noPace} />
         </>
       ) : null}
       <WhereTheyLand page={page} lanes={lanes} stacked={stacked} />
@@ -77,7 +81,7 @@ const ends = ({ dates }: Lane): LaneData['ends'] => ({ plan: dayNumber(dates.key
 
 function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: WhatIf; lanes: readonly Lane[]; picked: Option | null; onPick: (option: Option) => void; stacked: boolean; lateIn: (lane: Lane) => number; all: { missed: number; late: number } }) {
   const { w, base } = page;
-  const { c, locale, layout, scale } = useLook();
+  const { c, locale, layout, rtl, scale } = useLook();
   const roomOf = useWorkRoom();
   const month = monthOf(locale);
   const wide = (day: number) => month(day).length * styleOf('small', locale, layout).size * scale * 0.6 + 8;
@@ -173,13 +177,21 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
       </View>
     );
   const [pick, name, count, open] = [30, desktop ? 298 : 190, desktop ? 124 : 92, 64];
-  const strong = (now: number | null, was: number | null) => (
+  const strong = (now: number | null, was: number | null, says: (count: number) => string) => (
     <View style={{ width: count, alignItems: 'flex-end' }}>
-      <Words weight={now === was ? '400' : '600'} tone={now === was ? 'mute' : 'ink'} figures>
-        {now === null ? '' : String(now)}
-      </Words>
+      <Figure now={now} was={was} says={now === null ? w.list.noPace : says(now)} />
     </View>
   );
+  const picks = lanes.flatMap(({ option }) => (option && option.state !== 'moved' ? [option] : []));
+  const stop = Math.max(0, picks.findIndex(({ key: its }) => its === picked?.key));
+  // The choices are one stop for the keyboard. What else a row holds keeps its own keys.
+  const keys = (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
+    const next = (e.target as HTMLElement).role === 'radio' ? moveTo(e.key, stop, picks.length, rtl) : null;
+    if (next === null) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+    onPick(picks[next]!);
+  };
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderColor: c.hair, paddingBottom: 4 }}>
@@ -198,7 +210,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
         ))}
         <View style={{ width: open }} />
       </View>
-      <View role="radiogroup" aria-label={w.bar.label}>
+      <View role="radiogroup" aria-label={w.bar.label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
         {lanes.map((of, i) => {
           const { option } = of;
           const on = !!option && option.key === picked?.key;
@@ -206,7 +218,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
             <View key={option?.key ?? 'plan'} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: c.hair }}>
               <View style={{ width: pick }}>
                 {option && option.state !== 'moved' ? (
-                  <Target to={{ onPress: () => onPick(option) }} role="radio" aria-checked={on} aria-label={w.named(w.side.pick, of.name)} style={{ width: 44, height: 44, marginStart: -13, alignItems: 'center', justifyContent: 'center' }}>
+                  <Target to={{ onPress: () => onPick(option) }} role="radio" aria-checked={on} tabIndex={option === picks[stop] ? 0 : -1} aria-label={w.named(w.side.pick, of.name)} style={{ width: 44, height: 44, marginStart: -13, alignItems: 'center', justifyContent: 'center' }}>
                     <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.ink : c.control, backgroundColor: on ? c.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon icon={CheckIcon} weight="bold" size={11} color={c.paper} /> : null}</View>
                   </Target>
                 ) : null}
@@ -221,8 +233,8 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
                 <Through axis={axis} />
                 {lane(of, i === 0)}
               </View>
-              {strong(of.dates.missed[base], lanes[0]!.dates.missed[base])}
-              {strong(lateIn(of), lateIn(lanes[0]!))}
+              {strong(of.dates.missed[base], lanes[0]!.dates.missed[base], (n) => missedWords(w, n))}
+              {strong(lateIn(of), lateIn(lanes[0]!), (n) => lateWords(w, n, all.late))}
               <View style={{ width: open, paddingStart: 20 }}>
                 {option ? (
                   <Act small href={page.hrefOf(option) as string} said={w.named(w.side.openNamed, of.name)}>
@@ -306,7 +318,7 @@ function Shown({ page }: { page: WhatIf }) {
 }
 
 /** On a phone each count is a question, and every option answers it. */
-function Counted({ title, lanes, of }: { title: string; lanes: readonly Lane[]; of: (lane: Lane) => number | null }) {
+function Counted({ title, lanes, of, none }: { title: string; lanes: readonly Lane[]; of: (lane: Lane) => number | null; /** What is heard where it isn't known. */ none: string }) {
   const { c } = useLook();
   const was = of(lanes[0]!);
   return (
@@ -322,14 +334,24 @@ function Counted({ title, lanes, of }: { title: string; lanes: readonly Lane[]; 
               <View style={{ flex: 1, paddingVertical: 8 }}>
                 <Words record={lane.option ? 'longer' : undefined}>{lane.name}</Words>
               </View>
-              <Words weight={now === was ? '400' : '600'} tone={now === was ? 'mute' : 'ink'} figures>
-                {now === null ? '' : String(now)}
-              </Words>
+              <Figure now={now} was={was} says={now === null ? none : null} />
             </View>
           );
         })}
       </View>
     </View>
+  );
+}
+
+/** How many there are, strong where it isn't what the plan has. It is heard as `says`, where what it counts stands only over its column or it isn't known. */
+function Figure({ now, was, says }: { now: number | null; was: number | null; says: string | null }) {
+  return (
+    <>
+      {says ? <Heard>{says}</Heard> : null}
+      <Words aria-hidden={says ? true : undefined} weight={now === was ? '400' : '600'} tone={now === was ? 'mute' : 'ink'} figures>
+        {now === null ? '–' : String(now)}
+      </Words>
+    </>
   );
 }
 
