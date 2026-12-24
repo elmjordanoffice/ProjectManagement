@@ -7,7 +7,7 @@
  * change left it, and a redo makes it again only while it is still as the undo left it (the app's
  * one history, in state/history.tsx and lib/instant/undo.ts). How far a task is, ticked or set, is on
  * screen in the press itself, before the server has answered (lib/instant), and so are the days a bar is
- * dragged to on the Schedule.
+ * dragged to on the Schedule, and the names and days typed in its table.
  *
  * A change to a task is saved against the version the person saw, so the server refuses it when
  * someone else changed the task since. The person's own earlier changes are not someone else's:
@@ -24,6 +24,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { progress as progressKind } from '../lib/instant/kinds/progress';
 import { taskDates } from '../lib/instant/kinds/taskDates';
+import { taskName } from '../lib/instant/kinds/taskName';
 import { useChanges } from '../lib/instant/Provider';
 import type { Ref, UndoStep } from '../lib/instant/undo';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -120,6 +121,8 @@ export interface PlanActions {
    * back in view and the reason is said.
    */
   setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<boolean> };
+  /** On screen in the press itself, as `setProgress` is. */
+  rename: (task: PlanTask, name: string) => Saved;
   saveBaseline: () => Promise<boolean>;
   setCalendar: (workingWeekdays: number[], holidays: string[]) => Promise<boolean>;
   /**
@@ -640,6 +643,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         const { undo, done, stands } = instant(taskDates, { taskId: task.id, ...(start === undefined ? {} : { start }), ...(duration === undefined ? {} : { duration }) }, task.version);
         return { undo, saved: done.then((end) => end.standing === 'saved' && stands()) };
       },
+
+      rename: (task, name) => ({ undo: instant(taskName, { taskId: task.id, name }, task.version).undo }),
 
       saveBaseline: async () => {
         const ok = await attempt(() => client.plan.saveBaseline.mutate({ projectId }));

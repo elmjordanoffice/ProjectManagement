@@ -294,6 +294,33 @@ test.describe('a bar on the Schedule', () => {
     await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
   });
 
+  test('in the hand has the keyboard too: no key moves the page under it, opens a task or undoes, and Escape leaves what was chosen', async ({ page }) => {
+    const grip = await openWeeks(page);
+    const save = await held(page, 'plan.updateTask');
+    save.open();
+    const line = row(page, HANDOVER);
+    await line.hover();
+    await line.getByRole('checkbox').click();
+    const bar = page.getByText(/^1\schosen$/).first();
+    await expect(bar).toBeVisible();
+    const scroller = page.locator('[role="region"]').filter({ has: grip }).last();
+    const at = () => scroller.evaluate((el) => [el.scrollTop, el.scrollLeft]);
+    // The last rows come clear of the bar at the foot.
+    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), await barAt(page, HYPERCARE))).toBe(true);
+    const stood = await at();
+    const was = await pull(page, grip, 7 * DAY);
+    for (const key of ['ArrowUp', 'Home', 'Enter', 'Delete', 'Control+z']) await page.keyboard.press(key);
+    expect(await at()).toEqual(stood);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await expect(bar).toBeVisible();
+    await page.mouse.up();
+    expect(save.sent).toBe(0);
+  });
+
   test('a phase that is pulled says what gives it its days', async ({ page }) => {
     await openWeeks(page);
     const grip = row(page, 'Warranty and handover').locator('[data-grip^="bar:"]');

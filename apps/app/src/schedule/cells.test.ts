@@ -28,9 +28,9 @@ describe('canChange', () => {
 describe('changeOfCell', () => {
   const change = (cell: Parameters<typeof changeOfCell>[2], text: string) => changeOfCell(task(), task(), cell, text, calendar);
   it('reads what was typed', () => {
-    expect(change('start', '9 Mar 2027')).toEqual({ patch: { start: '2027-03-09' } });
-    expect(change('finish', '2027-03-14')).toEqual({ patch: { duration: 6 } });
-    expect(change('length', '8')).toEqual({ patch: { duration: 8 } });
+    expect(change('start', '9 Mar 2027')).toEqual({ dates: { start: '2027-03-09' } });
+    expect(change('finish', '2027-03-14')).toEqual({ dates: { duration: 6 } });
+    expect(change('length', '8')).toEqual({ dates: { duration: 8 } });
     expect(change('done', '40')).toEqual({ percent: 40 });
     expect(change('after', '3, 5SS+2')).toEqual({ after: '3, 5SS+2' });
   });
