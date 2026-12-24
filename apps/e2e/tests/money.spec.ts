@@ -88,7 +88,7 @@ async function expectForecast(page: Page, { cost, against, extra, drawn }: typeo
   await page.getByRole('link', { name: 'Open the forecast', exact: true }).click();
   await expect(heading(page, 'Final cost')).toBeVisible();
   await expect(page.getByRole('main').getByText(cost, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(against, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(`${cost} · ${against}`, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: extra, exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: drawn, exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Back to Budget', exact: true }).click();
