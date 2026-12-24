@@ -20,6 +20,13 @@ const versioned = (of: Plan, over: Partial<Version>): Plan => ({ ...of, version:
 const none = (of: Plan, kind: Kind): Answers => ({ 'plans.get': { ...of, kind, version: null, versions: [], points: [], review: null, draftRun: null } });
 const noDeputy: List = { ...lists['7'], ai: { available: false } };
 
+/** A plan with one check of the app's own, about one row of its table. */
+const onRow = (of: Plan, code: 'milestone_late' | 'row_without_accountable', section: string, row: number): Plan => {
+  const value = of.version.content.sections[section];
+  const [id, subject] = value?.block === 'matrix' ? [value.rows[row]!.id, value.rows[row]!.activity] : value?.block === 'table' ? [value.rows[row]!.id, value.rows[row]!.cells.milestone ?? ''] : [null, null];
+  return { ...of, points: [...of.points, { ...of.points[0]!, id: 'row', origin: 'check', section, code, entryId: id, subject, weakness: null, why: null, usually: null, fix: null, words: null, refs: [] }] };
+};
+
 /** The server's part of writing and answering: what is typed and pressed is kept, as it would keep it. */
 const kept = (from: Plan, over: Answers = {}): Answers => {
   let at = from;
@@ -109,6 +116,9 @@ export default {
   arabic: page('charter', kept(both)),
   scope: page('scope', kept(plan('3:scope'))),
   schedule: page('schedule', kept(plan('3:schedule'))),
+  /** What is said is about one row of a table, not the whole of it. */
+  lateRow: page('schedule', kept(onRow(plan('3:schedule'), 'milestone_late', 'milestones', 3))),
+  emptyRow: page('responsibilities', got(onRow(plan('7:responsibilities'), 'row_without_accountable', 'matrix', 2))),
   stakeholders: page('stakeholders', got(plan('7:stakeholders'))),
   responsibilities: page('responsibilities', got(plan('7:responsibilities'))),
   risks: page('risks', got(plan('6:risks'))),

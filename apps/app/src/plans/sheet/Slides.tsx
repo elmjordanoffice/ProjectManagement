@@ -41,7 +41,7 @@ export function Slides({ desk, inPlace, onOpen, marked, note }: SlidesProps) {
     <View>
       <View role="list" style={{ rowGap: GAP }}>
         {rows.map((row, at) => (
-          <Noted key={row[0]!.id} notes={row.flatMap(note)}>
+          <Noted key={row[0]!.id} listed notes={row.flatMap(note)}>
             <View style={{ flexDirection: 'row', columnGap: GAP }}>
               {row.map((slide, i) => (
                 <Frame key={slide.id} slide={slide} number={at * across + i + 1} width={wide} inPlace={inPlace} onOpen={onOpen && (() => onOpen(slide.id))} marked={marked} onPut={(next) => put(slide.id, next)} />

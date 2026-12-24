@@ -275,25 +275,42 @@ export interface LineNote extends PartNote {
  * Words somewhere in a part of the sheet, as wide as the sheet's own, with what is said about them level with their first
  * line. With no column it stands under them. What holds several of these is one itself, with no note, so each knows its place.
  */
-export function Noted({ notes = [], ref, role, style, children }: { notes?: readonly LineNote[] | undefined; ref?: Ref<ComponentRef<typeof View>> | undefined; role?: 'list' | 'listitem' | 'table' | 'row' | undefined; style?: ViewStyle | undefined; children: ReactNode }) {
+export function Noted({ notes = [], ref, role, listed = false, style, children }: { notes?: readonly LineNote[] | undefined; ref?: Ref<ComponentRef<typeof View>> | undefined; role?: 'list' | 'listitem' | 'table' | 'row' | undefined; /** Several items of a list laid beside each other: what is said of them is an item after them. */ listed?: boolean; style?: ViewStyle | undefined; children: ReactNode }) {
   const sheet = useSheet();
   const from = useContext(Down);
   const [top, setTop] = useState<number | null>(null);
+  const beside = sheet.gap !== null;
+  const row = role === 'row';
+  // A list, a table and a row hold their own lines and cells and nothing else, so what is said of the whole of one stands
+  // outside it: under it, or, beside a row, as one more cell of that row.
+  const holds = role === 'list' || role === 'table' || row;
+  const lines = <Down.Provider value={from + (top ?? 0)}>{children}</Down.Provider>;
+  const as = row ? 'cell' : listed ? 'listitem' : undefined;
+  const said = notes.map(({ key, spot, ...note }) =>
+    !beside ? (
+      <View key={key} ref={spot} role={row ? 'row' : undefined}>
+        <View role={as}>
+          <Strip>{note.words}</Strip>
+        </View>
+      </View>
+    ) : (
+      <Fragment key={key}>
+        <View ref={spot} style={{ position: 'absolute', top: 0 }} />
+        {top === null ? null : <Beside note={{ at: 'body', ...note }} part={from + top} as={as} />}
+      </Fragment>
+    ),
+  );
   return (
-    <View ref={ref} role={role} onLayout={(e) => setTop(e.nativeEvent.layout.y)} style={style}>
-      <Down.Provider value={from + (top ?? 0)}>{children}</Down.Provider>
-      {notes.map(({ key, spot, ...note }) =>
-        sheet.gap === null ? (
-          <View key={key} ref={spot}>
-            <Strip>{note.words}</Strip>
-          </View>
-        ) : (
-          <Fragment key={key}>
-            <View ref={spot} style={{ position: 'absolute', top: 0 }} />
-            {top === null ? null : <Beside note={{ at: 'body', ...note }} part={from + top} />}
-          </Fragment>
-        ),
+    <View ref={ref} role={holds ? undefined : role} onLayout={(e) => setTop(e.nativeEvent.layout.y)} style={holds ? undefined : style}>
+      {holds ? (
+        <View role={role} style={style}>
+          {lines}
+          {row && beside ? said : null}
+        </View>
+      ) : (
+        lines
       )}
+      {row && beside ? null : said}
     </View>
   );
 }
@@ -331,7 +348,7 @@ export function Strip({ children }: { children: ReactNode }) {
 }
 
 /** A note in the column, joined to its words by a line. Where it had to go lower, the line bends back to them. */
-export function Beside({ note, part }: { note: PartNote; part: number }) {
+export function Beside({ note, part, as }: { note: PartNote; part: number; /** Within a table's row, which holds cells alone, or a list, which holds items alone. */ as?: 'cell' | 'listitem' | undefined }) {
   const { c, lift, float, letters } = useLook();
   const sheet = useSheet();
   const key = useId();
@@ -367,7 +384,7 @@ export function Beside({ note, part }: { note: PartNote; part: number }) {
   const dir = reader === 'ar' ? 'rtl' : 'ltr';
   return (
     <Speaks language={reader}>
-      <View pointerEvents="box-none" {...domProps({ lang: reader, dir })} style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, direction: dir }}>
+      <View pointerEvents="box-none" role={as} {...domProps({ lang: reader, dir })} style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, direction: dir }}>
         <View role="note" style={[{ position: 'absolute', top: start + off, start: sheet.words + sheet.inside + gap, width: NOTES }, under ? { opacity: 0, pointerEvents: 'none' } : null, under ? web({ visibility: 'hidden' }) : null]}>
           {!joined ? null : !bent ? (
             <View style={[line, { top: first - 0.75, start: from, width: -from - clear, height: 1.5 }]} />
