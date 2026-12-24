@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
 import { Act, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
@@ -50,7 +51,8 @@ function DeputyMay({ project: { deputyAuthority } }: { project: Project }) {
 function Template({ project }: { project: Project }) {
   const { locale } = useLook();
   const { template: w } = settingsPageWords(locale);
-  const [open, setOpen] = useState(false);
+  // The organisation's page of templates sends whoever makes the first one straight here.
+  const [open, setOpen] = useState(useLocalSearchParams<{ save?: string }>().save === 'template');
   const [kept, setKept] = useState<string | null>(null);
   return (
     <Section name={w.title} note={w.note}>
