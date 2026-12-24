@@ -138,9 +138,11 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const write = page.getByRole('dialog', { name: 'Write 7 plans' });
   await expect(write.getByRole('radio', { name: 'English' })).toBeChecked();
   await expect(write.getByRole('list', { name: 'The plans' }).getByRole('listitem')).toHaveCount(7);
+  // The page says that they are being written while they are, which is a moment on a quick machine: so it is watched from before the press.
+  const said = page.waitForFunction(() => document.querySelector('#main')?.innerText.includes('Deputy is writing it'), undefined, { polling: 'raf', timeout: 10_000 });
   await write.getByRole('button', { name: 'Have Deputy write them' }).click();
   await expect(write).toBeHidden();
-  await expect(page.getByText('Deputy is writing it').first()).toBeVisible();
+  await said;
   await expect(page.getByText('Deputy is writing it')).toHaveCount(0, { timeout: 60_000 });
   // The page says how far the whole set is, and each plan what it needs next (UX-50): every draft waits for a second opinion.
   await expect(heading(page, '7 plans are not approved yet')).toBeVisible();
