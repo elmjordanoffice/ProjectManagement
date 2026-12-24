@@ -603,9 +603,9 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | How it is measured | طريقة القياس | A benefit's unit, which way is better, target number, start and frequency (E118) |
 | Starting value, Target value | القيمة الابتدائية، القيمة المستهدفة | A benefit's recorded value before measuring starts, and the number it aims for |
 | Value, Record a value, Correct the value | قيمة (قيم)، تسجيل قيمة، تصحيح القيمة | A measured number for a period that has ended; a correction keeps the earlier one (E119) |
-| Met its target, Short of its target, Missed its target date | بلغت المستهدف، دون المستهدف، لم تبلغ المستهدف في موعده | What a benefit's values show |
+| Reached its target, Short of its target, Missed its target date | بلغت المستهدف، دون المستهدف، لم تبلغ المستهدف في موعده | What a benefit's values show |
 | Too early to say | من السابق لأوانه الحكم | Fewer than three values since measuring started (E120) |
-| Realised, Not realised, Stop measuring | تحققت، لم تتحقق، إيقاف القياس | A person's verdict on a benefit (E121) |
+| Met, Not met, Stop measuring | تحققت، لم تتحقق، إيقاف القياس | A person's verdict on a benefit (E121) |
 | Portfolio | المحفظة | Every project of the organisation, for its owners, admins and portfolio leads, on Organisation → Projects (E125) |
 | Commitments by their dates | الالتزامات بحسب مواعيدها | Commitments counted by dated reasons only, as the sponsor and the portfolio read them |
 | Deputy | النائب | The assistant |
