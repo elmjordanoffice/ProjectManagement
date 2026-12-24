@@ -48,6 +48,8 @@ export interface PostFrame {
   /** Where a share stands: nothing at `x0`, the whole promise at the post. */
   x0: number;
   post: number;
+  /** The most of a promise the scale holds. */
+  most: number;
   /** Where the post starts, under its words. */
   top: number;
   bars: number[];
@@ -56,13 +58,16 @@ export interface PostFrame {
 
 /** The most of a promise the scale holds. A landing past it stands at the edge, where its words give it. */
 const MOST = 1.46;
+/** Where large text leaves the words over a lane less than this to stand in, they have more of the width, and what lies past the promise less. */
+const LITTLE = 200;
+const MOST_LITTLE = 1.25;
 /** A landing nearer the post than this can't be seen beside it, so it stands on it and the post opens for it. */
 const ON_POST = 8;
 /** Room between two marks and what lies between them. */
 const CLEAR = 4;
 
-export function postAt(frame: Pick<PostFrame, 'x0' | 'post'>, share: number): number {
-  return frame.x0 + Math.min(share, MOST) * (frame.post - frame.x0);
+export function postAt(frame: Pick<PostFrame, 'x0' | 'post' | 'most'>, share: number): number {
+  return frame.x0 + Math.min(share, frame.most) * (frame.post - frame.x0);
 }
 
 export function postFrame(shares: readonly PostShare[], { width, scale: k, lines }: PostRoom, pen: PostPen): PostFrame {
@@ -72,7 +77,8 @@ export function postFrame(shares: readonly PostShare[], { width, scale: k, lines
   const names = Math.max(...shares.map((_, lane) => pen.width({ is: 'name', lane }))) + 12;
   const x0 = narrow ? 0 : Math.max((wide ? 104 : 72) * k, names);
   const x1 = narrow ? width : wide ? Math.min(width * 0.66, width - 348 * k) : width * 0.56;
-  const post = x0 + (x1 - x0) / MOST;
+  const most = narrow && width / k < LITTLE ? MOST_LITTLE : MOST;
+  const post = x0 + (x1 - x0) / most;
   const labels: PostLabel[] = [];
   const bars: number[] = [];
   let y = note + (narrow ? 8 : 18);
@@ -109,7 +115,7 @@ export function postFrame(shares: readonly PostShare[], { width, scale: k, lines
   });
   const head = pen.width({ is: 'head' }) + 6;
   labels.unshift({ key: 'head', piece: { is: 'head' }, s: Math.max(head / 2, Math.min(post, width - head / 2)), y: 0, w: head, a: 'mid' });
-  return { width, height: narrow ? y - 11 : Math.max(y - (wide ? 22 : 24), bars.at(-1)! + 24), narrow, x0, post, top: note + 5, bars, labels };
+  return { width, height: narrow ? y - 11 : Math.max(y - (wide ? 22 : 24), bars.at(-1)! + 24), narrow, x0, post, most, top: note + 5, bars, labels };
 }
 
 const DASH = [8, 4] as const;
