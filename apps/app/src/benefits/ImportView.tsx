@@ -80,7 +80,6 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
       ) : (
         <Brief
           name={name}
-          ends="quiet"
           top={
             <>
               <LargeThing says={headlines.benefits.bring(at)} />
@@ -280,7 +279,6 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
   return (
     <Brief
       name={name}
-      ends={parts.length ? 'quiet' : 'paper'}
       top={
         <>
           <LargeThing says={says} />

@@ -169,7 +169,6 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
   return (
     <Brief
       name={name}
-      ends="quiet"
       top={
         <>
           <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} />

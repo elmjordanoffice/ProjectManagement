@@ -47,7 +47,6 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   return (
     <Brief
       name={name}
-      ends={under ? 'quiet' : 'paper'}
       top={
         <>
           <LargeThing says={headlineOf(data, at)} />

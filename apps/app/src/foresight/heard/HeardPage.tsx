@@ -96,7 +96,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   };
   const said = says.is === 'silent' ? headlines.unheard.silent(words, { days: says.days }) : says.is === 'waits' ? headlines.unheard.waits(words, { n: says.n }) : headlines.unheard.clear(words);
   return (
-    <Brief name={name} ends="quiet" top={<LargeThing says={said} />}>
+    <Brief name={name} top={<LargeThing says={said} />}>
       {all.length ? (
         <Band near>
           <View style={{ marginTop: layout === 'phone' ? 0 : 12 }}>
