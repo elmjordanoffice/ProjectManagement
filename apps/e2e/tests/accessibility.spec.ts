@@ -1,4 +1,4 @@
-import { ar, en, formatDate, frameWords, interpolate, isolate, scheduleWords, taskPanelWords, tasksWords, dayWords, partsWords } from '@almodeer/i18n';
+import { ar, en, formatDate, frameWords, interpolate, isolate, scheduleWords, taskPanelWords, tasksWords, dayWords, partsWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1010,16 +1010,17 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('What if: its list, a scenario and Compare', async ({ page }) => {
+        const w = whatIfPageWords(locale, '2027-03-10');
         await signInAs(page, USERS.layla.email, null);
         const ids = await twoScenarios(page.request);
         await page.goto('/plan/what-if');
         await expect(heading(page, m.whatIf.title)).toBeVisible();
         await check(page);
         await page.goto(`/plan/what-if/${ids[0]}`);
-        await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
+        await expect(page.getByText(w.bar.not, { exact: true })).toBeVisible();
         await check(page);
         await page.goto(`/plan/what-if/compare?ids=${ids.join(',')}`);
-        await expect(page.getByTestId('compare-sentence')).toBeVisible();
+        await expect(page.getByText(w.side.asIs, { exact: true }).first()).toBeVisible();
         await check(page);
       });
 

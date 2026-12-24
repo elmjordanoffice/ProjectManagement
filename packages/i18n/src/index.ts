@@ -57,3 +57,4 @@ export * from './conversationRecordWords';
 export * from './scheduleWords';
 export * from './taskPanelWords';
 export * from './tasksWords';
+export * from './whatIfPageWords';

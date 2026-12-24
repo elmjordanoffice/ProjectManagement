@@ -1,196 +1,318 @@
 /**
- * Plan → "What if…", /plan/what-if (docs/foresight.md sections 3 and 6): the scenarios kept on the
- * project, answered first in a sentence with the plan as it is, its basis named beside the Schedule's
- * own key date; each with its first sentence, its changes and when it was worked out, the applied one
- * marked; up to three chosen to compare; and a new one made. With none kept, the empty state teaches
- * and offers "New scenario" under its words. The managers only: everyone else is sent to Plan, and the
- * server refuses them anyway. It is a sub-page of Plan, as the phone's back button says, so it carries
- * no back link of its own.
+ * What if… (docs/ui/pages/workbench.md section 7): a change to the plan as one sentence whose parts are pressed, with a
+ * drawing under it whose handle sets the same, and under that what it would do to every date the contract gives. Nothing
+ * is in the plan until the bar at the foot moves it there. For the project's managers alone: everyone else is sent to
+ * Plan, and the server refuses them anyway.
  */
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Redirect, useRouter, type Href } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
-import { detailLine, interpolate, isolate, pluralise } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
-import { useTRPCClient } from '../lib/trpc';
+import { Redirect } from 'expo-router';
+import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfChangeKind, type WhatIfPlan } from '@almodeer/domain';
+import { whatIfPageWords } from '@almodeer/i18n';
+import { useInFrame } from '../kit/frame/FrameTop';
+import { useLook } from '../kit/look';
+import { Act, Filter, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
+import type { MenuWay } from '../kit/parts/contract';
+import { Words } from '../kit/Words';
+import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
-import { day, personName } from '../plan/format';
-import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, PageHeader, Press, Tag, Text, useToast } from '../ui';
-import { CheckIcon, PlusIcon, ArrowsSplitIcon } from '../ui/icons';
-import { Icon } from '../ui/Icon';
-import { useRefreshWhatIf, useWhatIfList, whatIfErrorText, type ScenarioList } from './data';
-import { ListSkeleton } from './Skeletons';
-import { firstSentence, listSentence } from './words';
+import { usePlanLive } from '../plan/data';
+import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
+import { web } from '../ui/web';
+import { ContractDates, Counts, Headline } from './Answer';
+import { newChange, partsOf, type Part } from './changes';
+import { useWhatIfDates, useWhatIfPlan, type WhatIfDates } from './data';
+import { Foot } from './Foot';
+import { KeptList, KeptMenu } from './KeptList';
+import { MoneyPanel } from './MoneyPanel';
+import { DeletePanel, LatePanel, PartPanel, RenamePanel, TasksPanel, TryPanel } from './Panels';
+import { Rest } from './Rest';
+import { Sentence } from './Sentence';
+import { SideBySide } from './SideBySide';
+import { TryOne } from './TryOne';
+import { useWhatIf, type Option, type View as Shown, type WhatIf } from './useWhatIf';
 
-type Row = ScenarioList['scenarios'][number];
+/** The list of what is kept, and the air between it and the change. */
+const LIST = 266;
+const GAP = 38;
 
-/** A scenario's state in a line: applied, undone, worked out before the plan changed, or not applied. */
-export function stateLine(t: ReturnType<typeof useTheme>, s: Pick<Row, 'state' | 'applied' | 'undone' | 'stale' | 'workedOutOn'>): string {
-  const m = t.m.whatIf.states;
-  const d = (iso: string) => day(t.locale, iso, 'medium');
-  // A person's name stays on one line, so an Arabic phone never splits "Layla Haddad" across two.
-  const who = (name: string | null) => (name ? personName(t.locale, name) : '');
-  if (s.state === 'applied' && s.applied) return interpolate(m.applied, { date: d(s.applied.on), name: who(s.applied.by) });
-  if (s.state === 'undone' && s.undone) return interpolate(m.undone, { date: d(s.undone.on), name: who(s.undone.by) });
-  if (s.stale) return interpolate(m.stale, { date: d(s.workedOutOn) });
-  return m.draft;
-}
+type Open =
+  | { kind: 'try'; adding: boolean }
+  | { kind: 'part'; index: number; part: Part }
+  | { kind: 'late' | 'tasks' | 'money' }
+  | { kind: 'rename' | 'delete'; option: Option }
+  | null;
 
-/** The facts under a scenario's sentence: its changes, when it was worked out, and when it was applied or undone, and by whom. */
-function factsLine(t: ReturnType<typeof useTheme>, s: Row): string {
-  const m = t.m.whatIf;
-  const changes = pluralise(t.locale, m.phrases.changes, s.changes.length);
-  const date = day(t.locale, s.workedOutOn, 'medium');
-  const worked = interpolate(s.stale && s.state !== 'applied' ? m.list.changesStale : m.list.changesLine, { changes, date });
-  const state = s.state === 'applied' || s.state === 'undone' ? stateLine(t, s) : null;
-  return detailLine(t.locale, [worked, state]);
-}
-
-/** A box that chooses a scenario to compare: 22 drawn, and a 44 target on a touch screen. */
-function Choose({ chosen, label, onPress }: { chosen: boolean; label: string; onPress: () => void }) {
-  const t = useTheme();
-  const target = t.touch ? 44 : 32;
+export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
+  const { locale, layout } = useLook();
+  const manages = useManagesProject();
+  const dates = useWhatIfDates();
+  const plan = useWhatIfPlan();
+  usePlanLive();
+  const w = useMemo(() => whatIfPageWords(locale, dates.data?.today ?? '2027-01-01'), [locale, dates.data?.today]);
+  useInFrame({ name: w.name });
+  if (!manages) return <Redirect href="/plan" />;
+  if (dates.data && plan.data) return <Desk dates={dates.data} plan={plan.data.plan} view={view} />;
+  const failed = dates.isError ? dates : plan.isError ? plan : null;
   return (
-    <Press
-      role="checkbox"
-      aria-checked={chosen}
-      aria-label={label}
-      onPress={onPress}
-      ring="inner"
-      style={{ minWidth: target, minHeight: target, alignItems: 'center', justifyContent: 'center', marginStart: t.touch ? -space[2] : 0, marginTop: t.touch ? -space[2] : 0 }}
-    >
-      <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 6,
-          borderWidth: chosen ? 0 : 1.5,
-          borderColor: t.c.controlLine,
-          backgroundColor: chosen ? t.c.selectionFill : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {chosen ? <Icon icon={CheckIcon} size={14} color="#FFFFFF" /> : null}
-      </View>
-    </Press>
+    <Workbench name={w.name} flow>
+      {failed ? (
+        <NotLoaded error={failed.error} onRetry={() => void Promise.all([dates.refetch(), plan.refetch()])} />
+      ) : (
+        <Loading blocks={layout === 'phone' ? [{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 200 }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 150 }, { kind: 'title' }, { kind: 'rows', count: 6 }]} />
+      )}
+    </Workbench>
   );
 }
 
-export default function WhatIfScreen() {
-  const t = useTheme();
-  const m = t.m.whatIf;
-  const router = useRouter();
-  const manages = useManagesProject();
-  const list = useWhatIfList();
-  const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshWhatIf();
-  const { project } = useSession();
-  const [chosen, setChosen] = useState<string[]>([]);
-  const remove = useMutation({
-    mutationFn: (id: string) => client.whatIf.remove.mutate({ projectId: project!.id, id }),
-    onSuccess: async () => {
-      toast.success(m.list.removed);
-      await refresh();
-    },
-    onError: (e) => toast.error(whatIfErrorText(t, e)),
-  });
-  if (!manages) return <Redirect href={'/plan' as Href} />;
-  if (list.isPending) return <ListSkeleton />;
-  if (!list.data) {
-    return (
-      <View testID="what-if-error">
-        <PageHeader title={m.title} />
-        <ErrorState message={m.errors.list} notFound={t.m.whatIf.page.notFound} notAllowed={t.m.whatIf.errors.notAllowed} onRetry={() => void list.refetch()} detail={list.error?.message} />
+function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; view: Shown }) {
+  const page = useWhatIf(dates, plan, view);
+  const { w, chosen, options, go, begin, change } = page;
+  const { layout } = useLook();
+  const phone = layout === 'phone';
+  const [open, setOpen] = useState<Open>(null);
+  const close = () => setOpen(null);
+  // Side by side, the bar moves the one that is ticked: the first shown until another is.
+  const [ticked, setTicked] = useState<string | null>(null);
+  const pickable = page.shown.filter((o) => o.state !== 'moved');
+  const picked = pickable.find((o) => o.key === ticked) ?? pickable[0] ?? null;
+  const acted = view === 'side' ? picked : chosen;
+  const some = options.length > 0;
+  const tryOut = () => setOpen({ kind: 'try', adding: false });
+  const listed = layout === 'desktop' && view === 'one' && some;
+  const editable = chosen && chosen.state !== 'moved' ? chosen : null;
+  const replace = (index: number) => (next: WhatIfChange) => editable && change(editable, editable.changes.map((c, i) => (i === index ? next : c)));
+  const editing = open?.kind === 'part' && editable?.changes[open.index] ? { ...open, change: editable.changes[open.index]! } : null;
+  const onDelete = (option: Option) => setOpen({ kind: 'delete', option });
+
+  const body =
+    view === 'side' ? (
+      <SideBySide page={page} picked={picked} onPick={(option) => setTicked(option.key)} />
+    ) : dates.finished && !chosen ? (
+      <Said title={w.finished.title} body={w.finished.body} />
+    ) : page.missing ? (
+      <View style={{ gap: 6, paddingTop: 12 }}>
+        <Words>{w.gone}</Words>
+        <View style={{ flexDirection: 'row' }}>
+          <Act href="/plan/what-if">{w.name}</Act>
+        </View>
       </View>
+    ) : !chosen ? (
+      <Start page={page} begin={begin} first={!some} />
+    ) : (
+      <One page={page} option={chosen} setOpen={setOpen} replace={replace} />
     );
-  }
-  const data = list.data;
-  // An applied scenario does not count toward the limit; it can be removed from its own page.
-  const full = data.kept >= data.limit;
-  const oldest = data.scenarios.find((s) => s.state !== 'applied');
-  const over = chosen.length > 3;
-  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
-  const open = (id: string) => router.push(`/plan/what-if/${id}` as Href);
-  const make = () => router.push('/plan/what-if/new' as Href);
-  const empty = data.scenarios.length === 0;
-  // A finished project has no work left to move: its scenarios can be read, and none is made.
-  const finished = data.planAsIs.finished !== null;
+
   return (
-    <View>
-      {/* With none kept, "New scenario" sits under the empty state's words instead. */}
-      <PageHeader title={m.title} main={full || empty || finished ? undefined : { label: m.list.newScenario, icon: PlusIcon, onPress: make }} />
-      <View style={{ gap: space[5] }}>
-        <Text variant="title2" level={2} testID="what-if-answer">
-          {listSentence(m, t.locale, data.scenarios.length, data.planAsIs)}
-        </Text>
-        {full && oldest && !finished ? (
-          <Card tone="plain">
-            <View style={{ gap: space[2] }}>
-              <Text variant="footnote">{interpolate(m.list.limit, { max: data.limit, name: isolate(oldest.name) })}</Text>
-              <View style={{ flexDirection: 'row' }}>
-                <Button label={interpolate(m.list.removeNamed, { name: oldest.name })} variant="secondary" size="small" loading={remove.isPending} onPress={() => remove.mutate(oldest.id)} />
-              </View>
-            </View>
-          </Card>
-        ) : null}
-        {empty ? (
-          finished ? (
-            <EmptyState icon={ArrowsSplitIcon} title={m.list.finishedTitle} body={m.list.finishedBody} />
+    <Workbench
+      name={w.name}
+      count={dates.kept.length ? w.count(w.kept, dates.kept.length) : undefined}
+      views={
+        some ? (
+          <Filter
+            label={w.views.label}
+            kinds={[
+              { id: 'one', words: w.views.one },
+              { id: 'side', words: w.views.side },
+            ]}
+            chosen={view}
+            onChoose={(id: Shown) => go(id)}
+          />
+        ) : undefined
+      }
+      end={
+        <>
+          {acted ? <MoreMenu page={page} option={acted} setOpen={setOpen} /> : null}
+          {dates.finished ? null : phone ? (
+            <Tool icon={PlusIcon} label={w.try} onPress={tryOut} />
           ) : (
-            <EmptyState icon={ArrowsSplitIcon} title={m.list.emptyTitle} body={m.list.emptyBody} action={{ label: m.list.newScenario, onPress: make }} />
-          )
-        ) : (
-          <View style={{ gap: space[3] }}>
-            {data.scenarios.map((s) => (
-              <Card key={s.id} padding={space[4]}>
-                <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }} testID="scenario-row">
-                  <Choose chosen={chosen.includes(s.id)} label={interpolate(m.list.chooseNamed, { name: s.name })} onPress={() => toggle(s.id)} />
-                  <View style={{ flex: 1, gap: space[1] }}>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[2], rowGap: space[1] }}>
-                      <Press role="link" onPress={() => open(s.id)} aria-label={s.name} style={{ flexShrink: 1, minWidth: 0 }}>
-                        <Text variant="headline" level={3} tone="link" autoDirection>
-                          {s.name}
-                        </Text>
-                      </Press>
-                      {/* Only an applied scenario carries a mark: it is the one that changed the plan. */}
-                      {s.state === 'applied' ? <Tag label={m.states.appliedTag} /> : null}
-                    </View>
-                    <Text variant="footnote">{firstSentence(m, t.locale, { key: s.key, base: s.base, headline: s.headline, late: s.late })}</Text>
-                    <Text variant="caption" tone="muted" tabular>
-                      {factsLine(t, s)}
-                    </Text>
-                  </View>
-                </View>
-              </Card>
+            <View style={{ marginStart: 10 }}>
+              <Second onPress={tryOut}>{w.try}</Second>
+            </View>
+          )}
+        </>
+      }
+      foot={
+        acted ? (
+          <View style={listed ? { marginStart: LIST + GAP } : null}>
+            <Foot page={page} option={acted} named={view === 'side'} onDelete={onDelete} />
+          </View>
+        ) : undefined
+      }
+      flow
+    >
+      {listed ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: GAP, paddingTop: 4 }}>
+          <View style={[{ width: LIST, paddingStart: 14, marginStart: -14 }, web({ position: 'sticky', top: 12, maxHeight: 'calc(100vh - 90px)', overflowY: 'auto', boxSizing: 'content-box' })]}>
+            <KeptList page={page} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>{body}</View>
+        </View>
+      ) : (
+        <View style={{ paddingTop: 4 }}>
+          {view === 'one' && some ? (
+            <View style={{ marginStart: -12, marginBottom: phone ? 6 : 0 }}>
+              <KeptMenu page={page} />
+            </View>
+          ) : null}
+          {body}
+        </View>
+      )}
+      {open?.kind === 'try' ? (
+        <TryPanel
+          page={page}
+          adding={open.adding}
+          onClose={close}
+          onPick={(next) => {
+            close();
+            if (open.adding && editable) change(editable, [...editable.changes, next]);
+            else begin(next);
+          }}
+        />
+      ) : null}
+      {editing ? <PartPanel key={editing.part} page={page} change={editing.change} part={editing.part} onClose={close} onChange={replace(editing.index)} /> : null}
+      {open?.kind === 'late' ? <LatePanel page={page} onClose={close} /> : null}
+      {open?.kind === 'tasks' ? <TasksPanel page={page} onClose={close} /> : null}
+      {open?.kind === 'money' ? <MoneyPanel page={page} onClose={close} /> : null}
+      {open?.kind === 'rename' ? <RenamePanel page={page} option={open.option} onClose={close} /> : null}
+      {open?.kind === 'delete' ? <DeletePanel page={page} option={open.option} onClose={close} /> : null}
+    </Workbench>
+  );
+}
+
+/** What is done with the whole of one: its name, a copy of it, and taking it away. */
+function MoreMenu({ page, option, setOpen }: { page: WhatIf; option: Option; setOpen: (open: Open) => void }) {
+  const { w, duplicate, letGo, putBack } = page;
+  const groups: MenuWay[][] = [
+    [...(option.state === 'moved' ? [] : [{ words: w.menu.rename, icon: PencilSimpleIcon, onPress: () => setOpen({ kind: 'rename', option }) }]), ...(option.changes.length ? [{ words: w.menu.duplicate, icon: CopyIcon, onPress: () => duplicate(option) }] : [])],
+    [
+      ...(option.state === 'edited' ? [{ words: w.bar.back, icon: ArrowUUpLeftIcon, directional: true, onPress: () => putBack(option) }] : []),
+      option.state === 'fresh' ? { words: w.bar.drop, icon: TrashIcon, onPress: () => letGo(option) } : { words: w.menu.delete, icon: TrashIcon, onPress: () => setOpen({ kind: 'delete', option }) },
+    ],
+  ];
+  return <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={groups} />;
+}
+
+interface OneProps {
+  page: WhatIf;
+  option: Option;
+  setOpen: (open: Open) => void;
+  replace: (index: number) => (next: WhatIfChange) => void;
+}
+
+/** One option: its sentences, each over its own drawing, and what they would do together. */
+function One({ page, option, setOpen, replace }: OneProps) {
+  const { w, result, failed, frozen, recordPending } = page;
+  const { c, layout, locale } = useLook();
+  const phone = layout === 'phone';
+  const moved = option.state === 'moved';
+  const { changes } = option;
+  const names = frozen ? { ...frozen.names, money: frozen.money } : page.plan;
+  const add =
+    changes.length < WHAT_IF_LIMITS.changes ? (
+      <Act small={!phone} onPress={() => setOpen({ kind: 'try', adding: true })}>
+        {w.addAnother}
+      </Act>
+    ) : (
+      <Words as="note" tone="mute">
+        {w.fill(w.full, { max: WHAT_IF_LIMITS.changes })}
+      </Words>
+    );
+  const said = moved ? (
+    <View style={{ gap: 12 }}>
+      {changes.map((change, i) => {
+        const parts = partsOf(locale, w, change, names);
+        return parts ? <Sentence key={i} w={w} change={change} parts={parts} /> : <Words key={i}>{w.says.gone}</Words>;
+      })}
+      <Words as="note" tone="mute">
+        {frozen || recordPending ? w.bar.record : w.bar.noRecord}
+      </Words>
+    </View>
+  ) : (
+    <View style={{ gap: 26 }}>
+      {changes.map((change, i) => (
+        <TryOne
+          key={`${option.key}:${i}`}
+          page={page}
+          changes={changes}
+          index={i}
+          onChange={replace(i)}
+          onPart={(part) => setOpen({ kind: 'part', index: i, part })}
+          {...(changes.length > 1 ? { onTakeOut: () => page.change(option, changes.filter((_, j) => j !== i)) } : {})}
+          end={i === changes.length - 1 ? add : null}
+        />
+      ))}
+    </View>
+  );
+  const notes = [failed ? w.answer.failed : null, result?.skipped.length ? w.count(w.answer.skipped, result.skipped.length) : null].filter((x) => x !== null);
+  const rule = <View style={{ height: 1, backgroundColor: c.hair }} />;
+  return (
+    <View style={{ gap: phone ? 24 : 12 }}>
+      {phone ? <Headline page={page} /> : null}
+      {said}
+      {result ? (
+        <>
+          {rule}
+          <View style={{ gap: phone ? 14 : 10 }}>
+            {phone ? null : <Headline page={page} />}
+            <Counts page={page} />
+            {notes.map((words) => (
+              <Words key={words} as="note" tone="mute">
+                {words}
+              </Words>
             ))}
           </View>
-        )}
-        {!empty ? (
-          <View style={{ gap: space[2], alignItems: 'flex-start' }}>
-            {over ? (
-              <Text variant="footnote" tone="danger" role="alert" testID="compare-refused">
-                {m.list.compareLimit}
-              </Text>
-            ) : null}
-            <Button
-              label={chosen.length > 0 ? interpolate(m.list.compareChosen, { count: chosen.length }) : m.list.compare}
-              variant="secondary"
-              disabled={chosen.length === 0 || over}
-              onPress={() => router.push(`/plan/what-if/compare?ids=${chosen.join(',')}` as Href)}
-            />
-            {chosen.length === 0 ? (
-              <Text variant="caption" tone="muted">
-                {m.compare.tooFew}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
+          <ContractDates page={page} />
+          <Rest page={page} onLate={() => setOpen({ kind: 'late' })} onTasks={() => setOpen({ kind: 'tasks' })} onMoney={() => setOpen({ kind: 'money' })} />
+          {phone && !moved ? (
+            <Words as="note" tone="mute">
+              {w.bar.stays}
+            </Words>
+          ) : null}
+        </>
+      ) : recordPending && moved ? (
+        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />
+      ) : null}
+    </View>
+  );
+}
+
+const ASKED: readonly WhatIfChangeKind[] = ['dependency', 'overlap', 'duration', 'assumption', 'defer', 'daysOff'];
+const QUESTIONS = 4;
+
+/** Nothing kept yet: a few questions from this project's own plan, each worked out by a press. */
+function Start({ page, begin, first }: { page: WhatIf; begin: (change: WhatIfChange) => void; first: boolean }) {
+  const { w, plan } = page;
+  const { locale } = useLook();
+  const asked = ASKED.flatMap((kind) => {
+    const change = newChange(kind, plan);
+    const parts = change && partsOf(locale, w, change, plan);
+    if (!change || !parts) return [];
+    const said: Partial<Record<WhatIfChangeKind, ReactNode>> = {
+      dependency: w.named(w.start.dependency, parts.entry?.words ?? ''),
+      overlap: w.fill(w.start.overlap, { task: w.name1(parts.task?.words ?? ''), from: w.name1(parts.from?.words ?? '') }),
+      duration: w.named(w.start.duration, parts.task?.words ?? ''),
+      assumption: w.named(w.start.assumption, parts.entry?.words ?? ''),
+      defer: w.named(w.start.defer, parts.task?.words ?? ''),
+      daysOff: w.start.daysOff,
+    };
+    return [{ kind, change, words: said[kind] }];
+  }).slice(0, QUESTIONS);
+  return (
+    <View style={{ maxWidth: 680, gap: 18, paddingTop: 12 }}>
+      <Said title={first ? w.start.title : w.trying.title} body={w.start.body} />
+      <Rows label={w.trying.title}>{asked.map(({ kind, change, words }) => <Row key={kind} plain name={<>{words}</>} caret open={{ onPress: () => begin(change) }} />)}</Rows>
+    </View>
+  );
+}
+
+function Said({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={{ gap: 6, maxWidth: 600, paddingTop: 8 }}>
+      <Words as="title" heading={2}>
+        {title}
+      </Words>
+      <Words tone="mute">{body}</Words>
     </View>
   );
 }
