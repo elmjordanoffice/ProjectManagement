@@ -3,7 +3,7 @@ import type { planningPageEn } from './planningPageEn';
 /** تخطيط الدورة القادمة (docs/ui/pages/workbench.md section 4), in Arabic, with the shape of `planningPageEn.ts`. A point is feminine, an item masculine. */
 export const planningPageAr: typeof planningPageEn = {
   title: 'تخطيط الدورة القادمة',
-  back: 'العودة إلى الدورة',
+  back: 'الدورة',
   starts: 'تبدأ بعد إغلاق {sprint}، اعتبارًا من {date}',
   startsOnce: 'تبدأ بعد إغلاق {sprint}',
   start: 'بدء {sprint}',
