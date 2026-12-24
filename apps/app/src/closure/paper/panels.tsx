@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { closurePaperWords, formatDate, interpolate, isolateName, itemChangedLine, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, formatDate, interpolate, isolate, isolateName, itemChangedLine, slipDay, type Locale } from '@almodeer/i18n';
 import { fileUrl, useArchiveItems, useThumbnails } from '../../archive/data';
 import { heldOf, plainCover } from '../../documents/held';
 import { KeepTaskFile } from '../../documents/KeepTaskFile';
@@ -14,6 +14,7 @@ import { asksForFile } from '../../lib/query';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDay } from '../../living/outgoing/DayPanels';
 import { useTaskSheet } from '../../plan/TaskSheet';
+import { useWrittenOver } from '../../registers/Stands';
 import { Asked, SurePanel } from '../../reports/paper/panels';
 import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
@@ -37,6 +38,9 @@ const Quiet = ({ children }: { children: string }) => (
 
 const MOST = 8;
 
+/** A sentence of the letter, and which of those that stand it was. */
+type Line = { text: string; from: number | null };
+
 /** The words the pack opens with, one sentence at a time. A sentence that a person didn't touch stays whoever's it was. */
 export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & { language: Locale }) {
   const { locale } = useLook();
@@ -44,11 +48,15 @@ export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & 
   const w = all.words;
   const refused = usePackRefusal(pack.party);
   const tell = useTell();
-  const read = (language: Locale) => (pack.documents.find((d) => d.language === language)?.letter.sentences ?? []).map((s, i) => ({ text: s.text, from: i as number | null }));
-  const [rows, setRows] = useState(() => read(first));
+  const stands: readonly Line[] = (pack.documents.find((d) => d.language === first)?.letter.sentences ?? []).map((s, i) => ({ text: s.text, from: i }));
+  const form = useWrittenOver(pack.version, { rows: stands }, { rows: { label: w.title, said: stands.map((s) => isolate(s.text)).join('\n') || null } });
+  const { rows } = form.draft;
+  const put = (to: readonly Line[]) => form.set({ rows: to });
   const { letter } = steps;
-  const kept = rows.map((r) => ({ ...r, text: r.text.trim() })).filter((r) => r.text);
-  const keep = () => letter.mutate({ language: first, sentences: kept }, { onSuccess: () => { tell(all.told.saved); onClose(); } });
+  // Where somebody else wrote the letter anew, a sentence comes from the one there now that says the same.
+  const fromOf = (r: Line) => (form.clashes.length ? (stands.find((s) => s.text === r.text)?.from ?? null) : r.from);
+  const kept = rows.map((r) => ({ text: r.text.trim(), from: fromOf(r) })).filter((r) => r.text);
+  const keep = () => letter.mutate({ language: first, sentences: kept, version: form.version }, { onError: form.failed, onSuccess: () => { tell(all.told.saved); onClose(); } });
   return (
     <Panel
       open
@@ -63,7 +71,7 @@ export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & 
               {w.keep}
             </Go>
           </Acts>
-          {letter.error ? <NotSaved error={letter.error} why={refused(letter.error)} /> : null}
+          {letter.error ? <NotSaved error={letter.error} why={form.why ?? refused(letter.error)} /> : null}
         </>
       }
     >
@@ -71,10 +79,10 @@ export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & 
         {pack.documents.length > 1 ? <Quiet>{all.download.languages[first]}</Quiet> : null}
         {rows.map((r, i) => (
           <View key={i}>
-            <Field kind="lines" focused={i === 0} label={interpolate(w.line, { n: i + 1 })} value={r.text} onChange={(text) => setRows((was) => was.map((x, j) => (j === i ? { ...x, text: text.slice(0, 800) } : x)))} />
+            <Field kind="lines" focused={i === 0} label={interpolate(w.line, { n: i + 1 })} value={r.text} onChange={(text) => put(rows.map((x, j) => (j === i ? { ...x, text: text.slice(0, 800) } : x)))} />
             {rows.length > 1 ? (
               <Acts>
-                <Act small onPress={() => setRows((was) => was.filter((_, j) => j !== i))}>
+                <Act small onPress={() => put(rows.filter((_, j) => j !== i))}>
                   {interpolate(w.out, { n: i + 1 })}
                 </Act>
               </Acts>
@@ -83,11 +91,12 @@ export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & 
         ))}
         {rows.length < MOST ? (
           <Acts>
-            <Act small onPress={() => setRows((was) => [...was, { text: '', from: null }])}>
+            <Act small onPress={() => put([...rows, { text: '', from: null }])}>
               {w.add}
             </Act>
           </Acts>
         ) : null}
+        {form.under('rows')}
       </View>
     </Panel>
   );

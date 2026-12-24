@@ -53,6 +53,7 @@ export const planPageAr: typeof planPageEn = {
     text: '{section}، النص',
     up: 'نقله إلى أعلى',
     out: 'حذفه',
+    took: 'حُذف السطر {number} من «{section}»',
     add: 'إضافة سطر',
     done: 'تم',
     meanwhile: 'غيّر شخص آخر «{section}» أثناء كتابتك فيه.',

@@ -143,6 +143,8 @@ function Open(props: PointNoteProps) {
   const [first] = card.points;
   const busy = points.busy === card.id;
   const failed = points.failed?.card === card.id ? points.failed.error : null;
+  // Where somebody else wrote in the same section, the page says that and has the way on.
+  const notSaved = failed && !desk.written.meanwhile ? <NotSaved error={failed} why={why(failed)} /> : null;
   const { kind } = desk.page;
   const { language } = desk.content;
   const no = (
@@ -151,8 +153,8 @@ function Open(props: PointNoteProps) {
     </Act>
   );
   if (!first) return null;
-  if (form === 'no') return <Refuse card={card} title={title} points={points} busy={busy} onBack={() => setForm(null)} />;
-  if (form === 'write') return <Write card={card} title={title} desk={desk} points={points} busy={busy} onBack={() => setForm(null)} />;
+  if (form === 'no') return <Refuse card={card} title={title} points={points} busy={busy} notSaved={notSaved} onBack={() => setForm(null)} />;
+  if (form === 'write') return <Write card={card} title={title} desk={desk} points={points} busy={busy} notSaved={notSaved} onBack={() => setForm(null)} />;
 
   const { why: reason, usually, fix, unverified, words } = first;
   const more = reason || usually ? (
@@ -232,7 +234,7 @@ function Open(props: PointNoteProps) {
   return (
     <View>
       {card.asks === 'words' && words ? <Ready card={card} words={words} language={language} points={points} busy={busy} ways={[no, more]} said={said} /> : <Asked ways={ways[card.asks]}>{said}</Asked>}
-      {failed ? <NotSaved error={failed} why={why(failed)} /> : null}
+      {notSaved}
     </View>
   );
 }
@@ -343,8 +345,18 @@ function Blank({ ref, value, onChange, onSubmit, label, described }: { ref: Ref<
   );
 }
 
+interface FormProps {
+  card: PointCard;
+  title: string;
+  points: Points;
+  busy: boolean;
+  /** That the last press wasn't kept, for beside the button that was pressed. */
+  notSaved: ReactNode;
+  onBack: () => void;
+}
+
 /** Why it doesn't apply, typed in the card's own place. */
-function Refuse({ card, title, points, busy, onBack }: { card: PointCard; title: string; points: Points; busy: boolean; onBack: () => void }) {
+function Refuse({ card, title, points, busy, notSaved, onBack }: FormProps) {
   const { locale, m } = useLook();
   const w = planPageWords(locale).point.refuse;
   const [reason, setReason] = useState('');
@@ -363,12 +375,13 @@ function Refuse({ card, title, points, busy, onBack }: { card: PointCard; title:
           {w.back}
         </Act>
       </Ways>
+      {notSaved}
     </View>
   );
 }
 
 /** The plan's own words, changed or added to on the card, where Deputy says what is missing and has no words for it. */
-function Write({ card, title, desk, points, busy, onBack }: { card: PointCard; title: string; desk: Desk; points: Points; busy: boolean; onBack: () => void }) {
+function Write({ card, title, desk, points, busy, notSaved, onBack }: FormProps & { desk: Desk }) {
   const { locale } = useLook();
   const w = planPageWords(locale).point;
   const value = desk.content.sections[card.section];
@@ -391,6 +404,7 @@ function Write({ card, title, desk, points, busy, onBack }: { card: PointCard; t
           {w.refuse.back}
         </Act>
       </Ways>
+      {notSaved}
     </View>
   );
 }

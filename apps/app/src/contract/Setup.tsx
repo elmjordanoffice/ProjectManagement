@@ -3,7 +3,6 @@
  * finds each in the contract with its sentence; the project manager confirms them. Where the contract gives one of each they
  * are confirmed together; where it gives more, or none, each is chosen, and nothing is chosen for them.
  */
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { clausePlace, contractPageWords, inMarks, isolate, pluralise, sumWords, type Locale } from '@almodeer/i18n';
@@ -12,6 +11,7 @@ import { useTRPC } from '../lib/trpc';
 import { presetClientParty } from '../living/contract';
 import type { ContractProposal, ContractSetup } from '../living/data';
 import { moneyWords } from '../living/words';
+import { useWrittenOver } from '../registers/Stands';
 import { useSession } from '../state/session';
 import { citedAt, Clause, type ClauseAt } from './clauses';
 import { Pairs } from './Pairs';
@@ -44,7 +44,7 @@ function useConfirm(onDone?: () => void) {
       },
     }),
   );
-  return { ...confirm, confirm: (given: Confirming) => confirm.mutate(given) };
+  return { ...confirm, confirm: (given: Confirming, onError?: (error: unknown) => void) => confirm.mutate(given, { onError }) };
 }
 
 /** The four that the contract gives one of each, ready to confirm in one press. */
@@ -173,6 +173,8 @@ export function BeforePayment({ setup, proposal, readOnly, documentIdOf, onChoos
 }
 
 const NONE = 'none';
+/** What is chosen of each; null while it waits. */
+type Four = { party: string | null; fee: string | null; vat: string | null; pay: string | null };
 
 /** The panel is named as the page names what it opens from. */
 const titleOf = (locale: Locale, { setup }: ContractSetup): string => contractPageWords(locale).before[setup ? 'titleOnce' : 'title'];
@@ -203,10 +205,19 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
   const feeAt = s?.fee?.quote ? proposal.fees.findIndex((f) => f.passageId === s.fee!.quote!.passageId && f.quote.includes(s.fee!.quote!.quote)) : -1;
   const vatAt = s?.vat.quote ? proposal.vat.findIndex((v) => v.passageId === s.vat.quote!.passageId && v.basis === s.vat.basis) : -1;
   // Only what was confirmed before is chosen, and a client who is the only one.
-  const [party, setParty] = useState<string | null>(presetClientParty(s?.clientPartyId, proposal.clientParties));
-  const [fee, setFee] = useState<string | null>(s ? (feeAt >= 0 ? String(feeAt) : s.fee ? null : NONE) : null);
-  const [vat, setVat] = useState<string | null>(s ? (vatAt >= 0 ? String(vatAt) : s.vat.basis === 'not_stated' ? NONE : null) : null);
-  const [pay, setPay] = useState<string | null>(s ? (proposal.paymentPeriods.find((p) => p.fact.key === s.payment?.fact.key)?.fact.id ?? (s.payment ? null : NONE)) : null);
+  const now: Four = {
+    party: presetClientParty(s?.clientPartyId, proposal.clientParties),
+    fee: s ? (feeAt >= 0 ? String(feeAt) : s.fee ? null : NONE) : null,
+    vat: s ? (vatAt >= 0 ? String(vatAt) : s.vat.basis === 'not_stated' ? NONE : null) : null,
+    pay: s ? (proposal.paymentPeriods.find((p) => p.fact.key === s.payment?.fact.key)?.fact.id ?? (s.payment ? null : NONE)) : null,
+  };
+  const form = useWrittenOver<Four>(s?.version ?? 0, now, {
+    party: { label: w.client, said: proposal.clientParties.find((p) => p.id === now.party)?.name ?? null },
+    fee: { label: w.fee, said: s?.fee ? sumWords(locale, s.fee.minor, s.fee.digits, s.fee.currency) : null },
+    vat: { label: w.vat, said: s ? w.vatIs[s.vat.basis] : null },
+    pay: { label: w.paid, said: s?.payment?.daysToPay ? daysWords(locale, s.payment.daysToPay, s.payment.unit) : null },
+  });
+  const { party, fee, vat, pay } = form.draft;
   // Where more than one file gives them, each says which: two files can have a clause of the same number.
   const files = new Set([...proposal.fees, ...proposal.vat, ...proposal.paymentPeriods.flatMap((p) => p.quotes.slice(0, 1))].map((f) => f.documentTitle));
   const said = (quote: string, clause: string | null, title: string) => {
@@ -215,7 +226,7 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
     // The marks are the quote's own, so they stand at its ends whichever way the page reads.
     return `${isolate(inMarks(quote))}${place ? ` ${place}` : ''}`;
   };
-  const part = (title: string, none: string | null, choices: Parameters<typeof Choices>[0]) => (
+  const part = (key: keyof Four, title: string, none: string | null, choices: Omit<Parameters<typeof Choices<string>>[0], 'label' | 'chosen' | 'onChoose'>) => (
     <View style={{ gap: 8 }}>
       <Words as="name" heading={3}>
         {title}
@@ -225,7 +236,8 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
           {none}
         </Words>
       ) : null}
-      {choices.choices.length ? <Choices {...choices} /> : null}
+      {choices.choices.length ? <Choices {...choices} label={title} chosen={form.draft[key]} onChoose={(id) => form.set({ [key]: id })} /> : null}
+      {form.under(key)}
     </View>
   );
   const send = () => {
@@ -233,12 +245,13 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
     const v = vat !== NONE ? proposal.vat[Number(vat)] : undefined;
     confirm({
       projectId: project!.id,
-      ...(s ? { version: s.version } : {}),
+      // Nothing was confirmed when it was opened: where something is now, the server says so.
+      ...(form.version ? { version: form.version } : {}),
       clientPartyId: party!,
       fee: f ? { passageId: f.passageId, quote: f.quote, amount: f.amount, currency: f.currency } : null,
       vat: v ? { basis: v.basis, passageId: v.passageId, quote: v.quote } : { basis: 'not_stated' },
       payFactId: pay !== NONE ? pay : null,
-    });
+    }, form.failed);
   };
   return (
     <Panel
@@ -251,32 +264,23 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
           <Go waiting={isPending} notYet={party && fee && vat && pay ? null : w.needsAll} onPress={send}>
             {w.confirm}
           </Go>
-          {error ? <NotSaved error={error} why={refusal(error)} /> : null}
+          {error ? <NotSaved error={error} why={form.why ?? refusal(error)} /> : null}
         </>
       }
     >
       <View style={{ gap: 28 }}>
-        {part(w.client, proposal.clientParties.length ? null : c.noClient, { label: w.client, choices: proposal.clientParties.map((p) => ({ id: p.id, words: p.name })), chosen: party, onChoose: setParty })}
-        {part(w.fee, proposal.fees.length ? null : c.noFee, {
-          label: w.fee,
+        {part('party', w.client, proposal.clientParties.length ? null : c.noClient, { choices: proposal.clientParties.map((p) => ({ id: p.id, words: p.name })) })}
+        {part('fee', w.fee, proposal.fees.length ? null : c.noFee, {
           choices: [...proposal.fees.map((f, i) => ({ id: String(i), words: moneyWords(locale, f.amount, f.currency), note: said(f.quote, f.clause, f.documentTitle) })), { id: NONE, words: c.feeNone }],
-          chosen: fee,
-          onChoose: setFee,
         })}
-        {part(w.vat, null, {
-          label: w.vat,
+        {part('vat', w.vat, null, {
           choices: [...proposal.vat.map((v, i) => ({ id: String(i), words: c.vatBasis[v.basis], note: said(v.quote, v.clause, v.documentTitle) })), { id: NONE, words: c.vatNotStated }],
-          chosen: vat,
-          onChoose: setVat,
         })}
-        {part(w.paid, proposal.paymentPeriods.length ? null : c.noPayment, {
-          label: w.paid,
+        {part('pay', w.paid, proposal.paymentPeriods.length ? null : c.noPayment, {
           choices: [
             ...proposal.paymentPeriods.map((p) => ({ id: p.fact.id, words: p.unit ? daysWords(locale, p.daysToPay, p.unit) : m.payment.problems.payment_period_unclear, note: p.quotes[0] ? said(p.quotes[0].quote, p.clause, p.quotes[0].documentTitle) : p.fact.label })),
             { id: NONE, words: c.paymentNone },
           ],
-          chosen: pay,
-          onChoose: setPay,
         })}
       </View>
     </Panel>

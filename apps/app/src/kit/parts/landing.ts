@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
-import { AccessibilityInfo, type View } from 'react-native';
+import { AccessibilityInfo, type TextInput, type View } from 'react-native';
 import { isWeb } from '../../ui/web';
 import type { TargetNode } from '../Target';
 import type { TextNode } from '../Words';
@@ -12,7 +12,7 @@ import type { Land } from './contract';
  * It never falls to the top of the page.
  */
 
-type Node = TargetNode | TextNode | ComponentRef<typeof View>;
+type Node = TargetNode | TextNode | ComponentRef<typeof View> | ComponentRef<typeof TextInput>;
 
 /** What can be landed on, by its key, the latest last. */
 const places = new Map<string, Node[]>();

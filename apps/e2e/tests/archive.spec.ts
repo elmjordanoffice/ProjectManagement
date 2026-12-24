@@ -225,6 +225,26 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   }
   await sheet.getByRole('button', { name: 'Save the tags' }).click();
   await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveCount(2);
+  // Its date is typed as people write one, and kept as the calendar has it. What is no day is said, and the same day in other words is no change.
+  const place = async () => {
+    await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Rename it or change its stage' }).click();
+    const panel = page.getByRole('dialog', { name: 'Its name and its place' });
+    return { panel, date: panel.getByRole('textbox', { name: 'The date it carries' }), save: panel.getByRole('button', { name: 'Save these' }) };
+  };
+  const { panel, date, save } = await place();
+  await date.fill('soon');
+  await expect(save).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
+  await date.fill('24 March 2027');
+  await save.click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByText(/dated 24\sMarch/)).toBeVisible();
+  await place();
+  await date.fill('24/3/2027');
+  await expect(save).toHaveAccessibleDescription('Nothing has changed');
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText(/dated 24\sMarch/)).toHaveCount(0);
   // Whoever loses it loses it everywhere, so the panel says so before anything is kept.
   await page.getByRole('button', { name: 'Change who can see it' }).click();
   const seers = page.getByRole('dialog', { name: 'Who can see it' });

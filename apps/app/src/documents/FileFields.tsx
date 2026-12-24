@@ -53,11 +53,12 @@ export function KindField({ form: { of, put } }: { form: KeptForm }) {
   return <PickField label={w.add.what} groups={[KINDS.map((id) => ({ id, words: w.what[id] }))]} chosen={of.kind} onChoose={(kind) => put({ kind, lifecycle: defaultLifecycle(kind) })} />;
 }
 
-/** `needed`: it is found by these words alone, so it isn't kept without them. */
-export function WordsField({ form: { of, put }, needed, error }: { form: KeptForm; needed: boolean; error?: string | null }) {
+/** `needed`: it is found by these words alone, so it isn't kept without them. `now`: what it says since somebody else changed it. */
+export function WordsField({ form: { of, put }, needed, now, error }: { form: { of: Pick<KeptFields, 'description'>; put: (some: { description: string }) => void }; needed: boolean; now?: string | undefined; error?: string | null }) {
   const { locale } = useLook();
   const w = documentsPageWords(locale).add;
-  return <Field kind="lines" label={w.lines} {...(needed ? { help: w.linesHelp } : {})} error={error ?? null} value={of.description} onChange={(text) => put({ description: text.slice(0, MAX_DESCRIPTION) })} />;
+  const help = now ?? (needed ? w.linesHelp : undefined);
+  return <Field kind="lines" label={w.lines} {...(help ? { help } : {})} error={error ?? null} value={of.description} onChange={(text) => put({ description: text.slice(0, MAX_DESCRIPTION) })} />;
 }
 
 export function StateFields({ form }: { form: KeptForm }) {
@@ -127,7 +128,7 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
 }
 
 /** Up to ten tags, none twice. What the project uses is offered first, then what the organisation does. */
-export function TagsField({ form: { of, put }, tags }: { form: { of: { tags: string[] }; put: (some: { tags: string[] }) => void }; tags: { project: string[]; organisation: string[] } }) {
+export function TagsField({ form: { of, put }, tags }: { form: { of: { tags: readonly string[] }; put: (some: { tags: string[] }) => void }; tags: { project: string[]; organisation: string[] } }) {
   const { c, locale, m, layout } = useLook();
   const w = documentsPageWords(locale).tags;
   const e = m.archive.add.errors;
@@ -143,7 +144,7 @@ export function TagsField({ form: { of, put }, tags }: { form: { of: { tags: str
     setTyped('');
     put({ tags: [...of.tags, tag] });
   };
-  const offered = suggestTags(typed, tags.project, tags.organisation, of.tags);
+  const offered = suggestTags(typed, tags.project, tags.organisation, [...of.tags]);
   return (
     <View style={{ gap: 12 }}>
       <Field

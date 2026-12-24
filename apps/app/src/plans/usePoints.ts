@@ -2,11 +2,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLanding } from '../kit';
 import { pointCards, type PointCard } from './points';
+import { withWords, type Put } from './putting';
 import type { Desk } from './usePlan';
 import { newItem } from './sheet/Lines';
-
-/** What a press put into the plan, so that taking it back takes that out too. */
-type Put = { section: string; id: string } | { section: string; words: string } | { section: string; id: string; was: string };
 
 export interface Points {
   cards: readonly PointCard[];
@@ -47,8 +45,9 @@ export function usePoints(desk: Desk): Points {
     }
   };
   const settle = async (card: PointCard) => {
-    // Words that weren't kept settle nothing: the page says why beside them.
-    if (await flush()) await answer.mutateAsync({ points: card.points.filter((p) => p.response === 'open'), response: 'accepted' });
+    // Words that weren't kept settle nothing.
+    if (!(await flush())) throw new Error('notSaved');
+    await answer.mutateAsync({ points: card.points.filter((p) => p.response === 'open'), response: 'accepted' });
   };
 
   return {
@@ -59,28 +58,24 @@ export function usePoints(desk: Desk): Points {
     accept: (card) => doing(card, () => settle(card)),
     add: (card, words) =>
       doing(card, async () => {
-        const value = sections[card.section];
-        if (value?.block === 'list') {
-          const item = newItem(words);
-          write(card.section, { ...value, items: [...value.items, item] });
-          put.current.set(card.id, { section: card.section, id: item.id });
-        } else if (value?.block === 'text') {
-          const added = value.text.trim() ? ` ${words}` : words;
-          write(card.section, { ...value, text: `${value.text.trimEnd()}${added}` });
-          put.current.set(card.id, { section: card.section, words: added });
-        }
+        const next = withWords(card.section, sections[card.section], words, newItem, put.current.get(card.id));
+        if (next) write(card.section, next.value);
+        if (next?.put) put.current.set(card.id, next.put);
         await settle(card);
       }),
     change: (card, words) =>
       doing(card, async () => {
         const value = sections[card.section];
+        // Changed again because the answer wasn't kept: taking it back leads to what it said before the first time.
+        const before = put.current.get(card.id);
+        const was = before && 'was' in before ? before.was : null;
         if (value?.block === 'text') {
-          put.current.set(card.id, { section: card.section, id: '', was: value.text });
+          put.current.set(card.id, { section: card.section, id: '', was: was ?? value.text });
           write(card.section, { ...value, text: words });
         } else if (value?.block === 'list') {
           const item = value.items.find((i) => i.id === card.entryId);
           if (item) {
-            put.current.set(card.id, { section: card.section, id: item.id, was: item.text });
+            put.current.set(card.id, { section: card.section, id: item.id, was: was ?? item.text });
             write(card.section, { ...value, items: value.items.map((i) => (i.id === item.id ? { ...i, text: words } : i)) });
           }
         }

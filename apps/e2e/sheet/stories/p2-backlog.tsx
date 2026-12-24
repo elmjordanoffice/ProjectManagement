@@ -6,7 +6,7 @@ import ReleaseScreen from '@/sprints/ReleaseScreen';
 import more from '../answers/backlog.json';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { keeping, Refused, served, type Answers } from '../served';
 import { covering, FOLDED, type Stories, type Story } from '../story';
 
 type Out = AppRouterOutputs;
@@ -61,6 +61,26 @@ const onTheDay = withRelease((r, i) => ({ likely: i ? '2027-07-02' : r.milestone
 const noPace = withRelease(() => ({ case: 'too_early', likely: null, perSprint: null, sprintsNeeded: null }));
 const nothing: Page = { ...page, sentence: { case: 'empty' }, firstRelease: null, groups: { current: null, next: null, notInSprint: [], done: [] }, epics: [], releases: [], velocity: { ...page.velocity, sprints: [], average: null } };
 
+/** A new backlog, whose items are typed on the page. */
+const typedIn = (): Answers => {
+  let items: Item[] = [];
+  let read = 0;
+  const now = (): Page => ({ ...nothing, readAt: (read += 1), sentence: items.length ? page.sentence : nothing.sentence, groups: { ...nothing.groups, notInSprint: items } });
+  return {
+    'backlog.page': now,
+    'backlog.add': ({ name, kind }: { name: string; kind: Item['kind'] }) => {
+      items = [...items, { ...card, id: `typed-${items.length}`, name, kind, epic: null, release: null, estimate: null, rank: String(items.length) }];
+      return {};
+    },
+    'backlog.move': ({ taskId, to }: { taskId: string; to: number }) => {
+      const others = items.filter(({ id }) => id !== taskId);
+      others.splice(to, 0, items.find(({ id }) => id === taskId)!);
+      items = others.map((item, i) => ({ ...item, rank: String(i) }));
+      return { at: read + 1 };
+    },
+  };
+};
+
 const { asReem } = other;
 const shared: Shared = { ...asReem['backlog.shared'], readAt: 0 };
 const reem = (over: Partial<Shared> = {}, how: Parameters<typeof list>[1] = {}) => list({ ...asReem, 'status.read': undefined, 'backlog.shared': { ...shared, ...over } }, how);
@@ -79,6 +99,15 @@ const delivered: Release = {
   groups: one.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, status: 'done' as const })) })),
 };
 const lateOne: Release = { ...one, forecast: { ...one.forecast, sprintsNeeded: 4, likely: '2027-05-06' }, chart: { ...one.chart, likely: '2027-05-06' } };
+
+/** A colleague gives the release another day while its panel is open, and an item another condition. */
+const elsewhere = {
+  release: keeping(one.release, { plannedOn: '2027-04-15' }),
+  item: keeping(Object.values(base['backlog.item'])[0]!.item, { criteria: ['Shows how far each branch is.'] }),
+};
+type Changed = { version: number; name: string };
+/** What was typed while the connection was gone: the first two are refused, and each goes when it is asked for again. */
+let gone = 2;
 
 const DELIVER = [['Mark Release 1 delivered', 'تسجيل تسليم الإصدار 1']] as const;
 const sheet = other['releases.deliverSheet'];
@@ -101,6 +130,15 @@ const stories: Stories = {
   give: list({}, { press: [its((w) => `${w.give.go}: ${card.name}`)] }),
   item: list({}, { params: { item: groups.current!.items[0]!.id } }),
   add: list({}, { press: [MORE, its((w) => w.backlog.menu.whole)] }),
+  typingRefused: covering(list({ 'backlog.add': () => (gone > 0 ? ((gone -= 1), new Refused('INTERNAL_SERVER_ERROR')) : {}) }, { press: [ADD] }), FOLDED),
+  typedIn: list(typedIn(), { press: [its((w) => w.backlog.empty.add)] }),
+  itemElsewhere: list(
+    {
+      'backlog.item': () => ({ ...Object.values(base['backlog.item'])[0]!, item: elsewhere.item.now() }),
+      'backlog.edit': ({ version, name, criteria }: Changed & { criteria: string[] }) => elsewhere.item.change(version, { name, criteria }),
+    },
+    { params: { item: elsewhere.item.now().id } },
+  ),
   addEpic: list({}, { params: { view: 'epics' }, press: [its((w) => w.backlog.addEpic)] }),
   addRelease: list({}, { params: { view: 'releases' }, press: [its((w) => w.backlog.addRelease)] }),
   jira: list({}, { params: { open: 'jira' } }),
@@ -121,6 +159,15 @@ const stories: Stories = {
   releaseBare: of({ ...one, release: { ...one.release, name: LONG.slice(0, 80), milestone: null, plannedOn: null }, forecast: { ...one.forecast, case: 'too_early', scope: 0, done: 0, left: 0, leftWithBefore: 0, perSprint: null, likely: null, sprintsNeeded: null }, chart: { ...one.chart, points: [{ day: today, scope: 0, done: 0, today: true }], likely: null, due: null }, groups: [], left: { notDone: 0, waiting: 0 } }),
   releaseHow: of(one, { press: [its((w) => w.backlog.one.how)] }),
   releaseChange: of(one, { press: [its((w) => w.backlog.one.change)] }),
+  releaseChangeLoading: release({ 'releases.get': one, 'backlog.page': undefined }, { params: { number: '1' }, press: [its((w) => w.backlog.one.change)] }),
+  releaseChangeFailed: release({ 'releases.get': one, 'backlog.page': new Refused('INTERNAL_SERVER_ERROR') }, { params: { number: '1' }, press: [its((w) => w.backlog.one.change)] }),
+  releaseElsewhere: release(
+    {
+      'releases.get': () => ({ ...one, release: elsewhere.release.now() }),
+      'releases.update': ({ version, name, plannedOn }: Changed & { plannedOn: string | null }) => elsewhere.release.change(version, { name, plannedOn }),
+    },
+    { params: { number: '1' }, press: [its((w) => w.backlog.one.change)] },
+  ),
   releaseDoneChange: of(delivered, { press: [its((w) => w.backlog.one.change)] }),
   deliver: of(one, { press: DELIVER }),
   deliverRules: delivering({ ...sheet, rules: [{ id: 'five', label: '5 working days' }, { id: 'ten', label: '10 working days' }] }),

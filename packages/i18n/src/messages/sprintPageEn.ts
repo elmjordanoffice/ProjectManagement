@@ -31,6 +31,9 @@ export const sprintPageEn = {
     enter: 'Enter adds it, and the next can be typed.',
     put: 'Add',
     save: 'Save',
+    /** A typed line that was refused. */
+    again: 'Try again',
+    drop: 'Leave it out',
   },
 
   /** A review and a retrospective as records. */

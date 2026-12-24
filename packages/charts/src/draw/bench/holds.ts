@@ -61,8 +61,10 @@ export function layHold(room: WorkRoom, data: HoldData, step: number): HoldLayou
   // Those with no estimate lie at the foot, so that everything over them stands on the scale.
   const items = [...data.items].sort((a, b) => Number(a.size !== null) - Number(b.size !== null));
   const size = (key: string, or: number) => room.sizeOf(key) ?? { width: or, height: small };
-  const said = [...(average === null ? [] : ['average']), ...past.map((p) => `past:${p.key}`)];
-  const side = said.length ? Math.max(...said.map((key) => size(key, 74).width)) + TICK + 6 : 0;
+  const keys = [...(average === null ? [] : ['average']), ...past.map((p) => `past:${p.key}`)];
+  // Half of the width at most, so large letters leave the box its own.
+  const most = width / 2 - TICK - 6;
+  const side = keys.length ? Math.min(most, Math.max(...keys.map((key) => size(key, 74).width))) + TICK + 6 : 0;
   const W = width - side;
   const least = small + 6;
   const top = topOf(data);
@@ -88,14 +90,19 @@ export function layHold(room: WorkRoom, data: HoldData, step: number): HoldLayou
   const marks = [...past.map((p) => ({ key: `past:${p.key}`, y: at(p.done) })), ...(average === null ? [] : [{ key: 'average', y: at(average) }])];
   for (const p of past) shapes.push({ d: across(W + 2, W + TICK, at(p.done)), line: 'planned', width: 1.5 });
   if (average !== null) shapes.push({ d: across(0, W + TICK, at(average)), line: 'ink', width: 1.5 });
-  // Their words keep off each other, the lowest first.
-  let last = Infinity;
-  for (const mark of marks.sort((a, b) => b.y - a.y || Number(b.key === 'average') - Number(a.key === 'average'))) {
-    const tall = size(mark.key, 74).height;
-    const middle = Math.max(tall / 2, Math.min(mark.y, last - tall));
-    last = middle;
-    places.push({ key: mark.key, s: W + TICK + 4, y: middle, w: side - TICK - 4, mid: true, silent: true });
+  // Their words keep off each other: the lowest first, and down again from the top where that has no more room.
+  const said = marks.sort((a, b) => b.y - a.y || Number(b.key === 'average') - Number(a.key === 'average')).map((mark) => ({ ...mark, half: size(mark.key, 74).height / 2 }));
+  let edge = Infinity;
+  for (const mark of said) {
+    mark.y = Math.min(mark.y, edge - mark.half);
+    edge = mark.y - mark.half;
   }
+  edge = 0;
+  for (const mark of [...said].reverse()) {
+    mark.y = Math.max(mark.y, edge + mark.half);
+    edge = mark.y + mark.half;
+  }
+  for (const { key, y: middle } of said) places.push({ key, s: W + TICK + 4, y: middle, w: most, mid: true, silent: true });
   return { height: base + WALL, shapes, places, slots };
 }
 
@@ -129,7 +136,7 @@ export function layLying(room: WorkRoom, { items, average, past }: HoldData): Ly
   if (average !== null) {
     const at = 3 + average * unit;
     shapes.push({ d: down(at, top - 3, foot + 3), line: 'ink', width: 1.5 });
-    places.push({ key: 'average', s: Math.min(Math.max(0, at - said.width / 2), width - said.width), y: 0, w: said.width + 1, silent: true });
+    places.push({ key: 'average', s: Math.min(Math.max(0, at - said.width / 2), width - said.width), y: 0, w: width, silent: true });
   }
   return { height: foot + 4, shapes, places };
 }

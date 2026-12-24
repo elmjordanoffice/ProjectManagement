@@ -42,11 +42,20 @@ export function Trying({ page, changes, onChange, onPart, onTakeOut, answer, end
   const shown = useMemo(() => (hand ? changes.map((c, i) => (i === hand.index ? hand.change : c)) : changes), [changes, hand]);
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef<{ index: number; change: WhatIfChange } | null>(null);
-  useEffect(() => () => clearTimeout(waiting.current), []);
+  // The change can get its record under the hand: what the hand settles on is given to the page as it is then, also when this goes with it.
+  const give = useRef(onChange);
+  useEffect(() => void (give.current = onChange), [onChange]);
+  useEffect(
+    () => () => {
+      clearTimeout(waiting.current);
+      if (latest.current) give.current(latest.current.index, latest.current.change);
+    },
+    [],
+  );
   const settle = (index: number, next: WhatIfChange) => {
     clearTimeout(waiting.current);
     latest.current = null;
-    onChange(index, next);
+    give.current(index, next);
     setHand(null);
   };
   const follow = (index: number) => (next: WhatIfChange) => {
