@@ -146,6 +146,8 @@ const flowing: Answers = {
 
 export default {
   trouble: page(living(matters)),
+  /** The day one of the two gave, and that the other was asked two days ago, stand beside each of them. */
+  known: page(living({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? { ...t, expectedOn: '2027-03-24', needsDay: false } : { ...t, askedOn: '2027-03-08' })) } : m)) })),
   good: page(good),
   clear: page(on('2027-04-18', quiet)),
   /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */

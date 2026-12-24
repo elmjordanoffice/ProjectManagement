@@ -82,6 +82,14 @@ describe('the letter to the client', () => {
     { text: 'Where is Annex A?', clauses: [], neededBy: null },
   ];
 
+  it('says beside whoever has late work what is known of it: the day they gave, or that they were asked before today', () => {
+    const of = (expectedOn: string | null, askedOn: string | null) => [en.known({ expectedOn, askedOn }), ar.known({ expectedOn, askedOn })];
+    expect(of('2027-03-24', '2027-03-08')).toEqual(['Expected 24 March', 'المتوقع 24 مارس']);
+    expect(of(null, '2027-03-08')).toEqual(['Asked on 8 March', 'طُلب الموعد في 8 مارس']);
+    expect(of(null, '2027-03-10')).toEqual([undefined, undefined]);
+    expect(of(null, null)).toEqual([undefined, undefined]);
+  });
+
   it('asks each question with its clauses and the day it is needed by, and reads as plain text', () => {
     const letter = clientLetter('en', TODAY, { ...at, questions });
     expect(letter.subject).toBe('Two questions about Qamar patient portal');

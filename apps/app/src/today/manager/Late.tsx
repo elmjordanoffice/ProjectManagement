@@ -1,6 +1,4 @@
-import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
-import type { MatterTask } from '@almodeer/domain';
 import { slipLateness } from '@almodeer/i18n';
 import { useChainList } from '../../drawings';
 import { Act, Acts, Done, Go, LateRows, LeadFoot, LeadLine, ListPanel, Loading, NotLoaded, NotSaved, Panel, Second, Third, Tile, useLook, Words, type Person, type SecondProps } from '../../kit';
@@ -45,8 +43,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   return (
     <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
       <LeadLine {...line} />
-      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), open: openTask(t.taskId) }))} />
-      <Given tasks={tasks} />
+      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), open: openTask(t.taskId) }))} />
       {unreached ? (
         <Acts>
           <Words as="note">{say.noAccount(unreached)}</Words>
@@ -93,22 +90,4 @@ export function ChainPanel({ matter }: { matter: Extract<LateMatter, { kind: 'ch
 function Listed({ path, today }: { path: PathOfWork; today: string }) {
   const { shut } = useDayPage();
   return <ListPanel {...useChainList({ today, late: path.late, then: path.then, waits: path.waits })} open onClose={shut} />;
-}
-
-/** A day someone gave, or was asked for before today, for the late pieces that have one. */
-function Given({ tasks }: { tasks: readonly MatterTask[] }) {
-  const { say, today } = useDayPage();
-  const lines = tasks.flatMap((t) => {
-    const [who] = t.owners;
-    if (!who) return [];
-    if (t.expectedOn) return [say.gives(who.name, t.expectedOn)];
-    return t.askedOn && t.askedOn < today ? [say.stands([who.name], t.askedOn)] : [];
-  });
-  return lines.length ? (
-    <View style={{ marginTop: 6 }}>
-      <Words as="note" tone="mute">
-        {lines.map((line) => `${line}.`).join(' ')}
-      </Words>
-    </View>
-  ) : null;
 }
