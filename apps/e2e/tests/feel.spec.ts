@@ -1050,16 +1050,19 @@ test.describe('a long list on a phone', () => {
     });
 
   /** React tells whoever asks what it drew: from here on it counts its parts, and answers with the most of them that were drawn at once since it was last asked. */
-  async function counted(page: Page): Promise<() => Promise<number>> {
+  async function counted(page: Page): Promise<() => Promise<{ all: number; rows: number }>> {
     await page.addInitScript(() => {
-      interface Fiber { tag: number; flags: number; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null }
-      const drawn: number[] = [];
+      interface Fiber { tag: number; flags: number; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null; stateNode: unknown }
+      const drawn: { all: number; rows: number }[] = [];
       const COMPONENTS = [0, 11, 15];
-      const count = (fiber: Fiber | null): number => {
-        let sum = 0;
+      const isRow = ({ tag, stateNode }: Fiber) => tag === 5 && (stateNode as HTMLElement).getAttribute('role') === 'listitem';
+      const count = (fiber: Fiber | null, sum = { all: 0, rows: 0 }, inRow = false) => {
         for (let at = fiber; at; at = at.sibling) {
-          if (at.alternate && COMPONENTS.includes(at.tag) && at.flags & 1) sum += 1;
-          if (at.child !== at.alternate?.child) sum += count(at.child);
+          if (at.alternate && COMPONENTS.includes(at.tag) && at.flags & 1) {
+            sum.all += 1;
+            if (inRow) sum.rows += 1;
+          }
+          if (at.child !== at.alternate?.child) count(at.child, sum, inRow || isRow(at));
         }
         return sum;
       };
@@ -1068,7 +1071,11 @@ test.describe('a long list on a phone', () => {
         __REACT_DEVTOOLS_GLOBAL_HOOK__: { supportsFiber: true, renderers: new Map(), inject: () => 1, onCommitFiberUnmount: () => undefined, onPostCommitFiberRoot: () => undefined, onCommitFiberRoot: (_: number, root: { current: Fiber }) => drawn.push(count(root.current)) },
       });
     });
-    return () => page.evaluate(() => Math.max(0, ...(window as unknown as { drawn: number[] }).drawn.splice(0)));
+    return () =>
+      page.evaluate(() => {
+        const times = (window as unknown as { drawn: { all: number; rows: number }[] }).drawn.splice(0);
+        return { all: Math.max(0, ...times.map((time) => time.all)), rows: Math.max(0, ...times.map((time) => time.rows)) };
+      });
   }
 
   test('folds its bars without drawing the page again', async ({ page }) => {
@@ -1076,32 +1083,38 @@ test.describe('a long list on a phone', () => {
     const most = await counted(page);
     await openTasks(page);
     // Opening the page draws hundreds of its parts, which is how the count is known to work.
-    expect(await most()).toBeGreaterThan(250);
+    expect((await most()).all).toBeGreaterThan(250);
     await read(page, 20, 15);
     await expect.poll(async () => (await bars(page)).tabs).toBe(64);
     await read(page, -10, 12);
     await expect.poll(async () => (await bars(page)).bar).toBe(0);
-    expect(await most()).toBeLessThan(250);
+    expect((await most()).all).toBeLessThan(250);
   });
 
   test('is not drawn again when only the frame round it learns something', async ({ page }) => {
     const most = await counted(page);
-    // When the project will be finished is the frame's to say, and comes after the page's own answers.
+    // How many things need the person is the frame's to say, on Today's tab.
     let come = () => {};
     const late = new Promise<void>((resolve) => (come = resolve));
-    await page.route(/status\.finishes/, async (route) => {
+    await page.route(/matters\.list/, async (route) => {
       await late;
       await route.continue();
     });
     await openTasks(page);
     await page.waitForLoadState('load');
     // The page's own answers may come twice; then nothing is drawn any more.
-    await expect.poll(async () => (await page.waitForTimeout(800), most()), { timeout: 20_000 }).toBe(0);
-    const head = page.getByRole('banner');
-    const before = await head.innerText();
+    await expect.poll(async () => (await page.waitForTimeout(800), (await most()).all), { timeout: 20_000 }).toBe(0);
+    const today = page.getByRole('navigation').last().getByRole('link', { name: /^Today/ });
+    await expect(today).not.toContainText(/\d/);
     come();
-    await expect.poll(() => head.innerText()).not.toBe(before);
-    expect(await most()).toBeLessThan(150);
+    await expect(today).toContainText(/\d/);
+    // The bars at both ends are drawn, with what holds the list between them, and no row of it.
+    const now = await most();
+    expect(now.rows).toBe(0);
+    expect(now.all).toBeLessThan(250);
+    // A narrower screen draws every row, which is how the count of rows is known to work.
+    await page.setViewportSize({ width: 380, height: 844 });
+    await expect.poll(async () => (await most()).rows).toBeGreaterThan(50);
   });
 
   test('starts under one control, whose sheet has the views and what is kept, and Back closes it', async ({ page }) => {
