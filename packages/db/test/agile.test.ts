@@ -1211,10 +1211,19 @@ describe('reviews and retrospectives (sections 10.2 and 10.3, decision E55)', ()
       const [review] = await q("insert into sprint_review (id, org_id, project_id, sprint_id, held_on, people) values (app.uuidv7(), $1, $2, $3, '2027-03-11', $4) returning recorded_by", [DEMO.org, WG.project, S.s4, [P.reem]]);
       expect(review!.recorded_by).toBe(U.yousef.id);
       await actAs(q, U.layla.id);
-      const request = (await q('select app.feedback_to_request($1, $2) as id', [WG.feedback, WG.partyClient]))[0]!.id as string;
-      expect((await q('select origin, from_person_id, received_on from change_request where id = $1', [request]))[0]).toEqual({
-        origin: 'client', from_person_id: P.reem, received_on: date('2027-02-25'),
-      });
+      // The request itself is recorded as every request is (apps/server/src/decisions/requests.ts); the line keeps which it became, once.
+      const record = async (origin = 'client', project: string = WG.project) =>
+        (await q("insert into change_request (id, org_id, project_id, number, origin, request, received_on, created_by) values (app.uuidv7(), $1, $2, 1, $3, 'Show the pharmacist’s name.', '2027-02-25', app.user_id()) returning id", [DEMO.org, project, origin]))[0]!.id as string;
+      const became = async () => (await q('select became, became_change_id from review_feedback where id = $1', [WG.feedback]))[0]!;
+      // Never one of our own, one of another project Layla manages, or what is no request.
+      for (const other of [await record('our_side'), await record('client', DEMO.project), WG.partyClient]) {
+        await expect(q('select app.feedback_to_request($1, $2)', [WG.feedback, other])).rejects.toThrow(/request not found/);
+      }
+      expect(await became()).toEqual({ became: 'noted', became_change_id: null });
+      const request = await record();
+      await q('select app.feedback_to_request($1, $2)', [WG.feedback, request]);
+      expect(await became()).toEqual({ became: 'request', became_change_id: request });
+      await expect(q('select app.feedback_to_request($1, $2)', [WG.feedback, await record()])).rejects.toThrow(/alreadyBecame/);
       await expect(q('select app.feedback_to_backlog($1, $2)', [WG.feedback, TODAY])).rejects.toThrow(/alreadyBecame/);
     });
     await app.as(U.yousef.id, DEMO.org, async (q) => {

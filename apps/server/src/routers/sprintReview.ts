@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
 import { REVIEW_LIMITS, inSprint, latestAnswers, reviewFigures, statesBefore } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
+import { recordRequest } from '../decisions/requests';
 import { caller, heldOnFits, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
 import { readAgile } from '../sprintRecords/load';
 import { burndownOf } from '../sprintRecords/charts';
@@ -103,7 +104,8 @@ export const sprintReviewRouter = router({
         }),
         feedback: feedback.map((f) => ({ id: f.id, line: f.line, from: f.from_person_id, became: f.became, taskId: f.became_task_id, changeId: f.became_change_id })),
         people: people.map((p) => ({ id: p.id, name: p.name, party: p.party, ourSide: p.kind === 'internal' || p.kind === 'sponsor' })),
-        parties: (await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${input.projectId} and kind in ('client', 'vendor') order by name`)).rows,
+        /** Whose request a line of feedback may become. */
+        parties: (await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${input.projectId} and kind = 'client' order by name`)).rows,
         productOwner: po ? { id: po.id, name: po.name, client: !(po.kind === 'internal' || po.kind === 'sponsor') && records.setup.clientPart === 'with_client' } : null,
         can: {
           record: me.runsSprints && offered(sprint, today),
@@ -178,9 +180,31 @@ export const sprintReviewRouter = router({
     }),
   ),
 
-  /** A line of feedback becomes a request from a client or vendor party, which goes through the scope guard as every request does. */
-  feedbackToRequest: orgProcedure.input(projectInput.extend({ feedbackId: z.uuid(), partyId: z.uuid() })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => ({ changeId: (await tx.execute<{ id: string }>(sql`select app.feedback_to_request(${input.feedbackId}, ${input.partyId}) as id`)).rows[0]!.id })),
+  /**
+   * What the client said becomes a request, recorded as every request is (`recordRequest`): received on the day the
+   * review was held, from the person who said it when they are on that party. A vendor asks through no change log, so
+   * only a party of the client's is taken; what a vendor said can still go to the backlog.
+   */
+  feedbackToRequest: orgProcedure.input(projectInput.extend({ feedbackId: z.uuid(), partyId: z.uuid(), language: z.enum(['en', 'ar']) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const said = (
+        await tx.execute<{ line: string; held_on: string; became: string; from_person_id: string | null }>(
+          sql`select f.line, v.held_on::text, f.became, (select pe.id from person pe where pe.id = f.from_person_id and pe.party_id = pa.id) as from_person_id
+              from review_feedback f join sprint_review v on v.id = f.review_id join party pa on pa.project_id = f.project_id
+              where f.id = ${input.feedbackId} and f.project_id = ${input.projectId} and pa.id = ${input.partyId} and pa.kind = 'client' and app.manages_project(f.project_id)`,
+        )
+      ).rows[0];
+      if (!said) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      if (said.became !== 'noted') throw bad('alreadyBecame');
+      const { id } = await recordRequest(
+        tx,
+        { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, deputy: ctx.ai().available },
+        { projectId: input.projectId, request: said.line, receivedOn: said.held_on, fromPersonId: said.from_person_id, origin: 'client', language: input.language },
+      );
+      // Pressed by two at once, the second is refused here, and the request it recorded goes with it.
+      await tx.execute(sql`select app.feedback_to_request(${input.feedbackId}, ${id})`);
+      return { changeId: id };
+    }),
   ),
 
   /**
