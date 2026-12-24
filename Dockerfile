@@ -39,7 +39,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends tini \
  && node /tmp/playwright-core/cli.js install --with-deps --only-shell chromium \
  && rm -rf /var/lib/apt/lists/* /tmp/playwright-core \
- && useradd --system --uid 10001 --create-home --home-dir /home/almodeer almodeer
+ && useradd --system --uid 10001 --user-group --create-home --home-dir /home/almodeer almodeer \
+ && install --directory --owner=almodeer --group=almodeer /var/data /var/data/files
 WORKDIR /app
 COPY --from=server-deps /app/node_modules ./node_modules
 COPY --from=server-deps /app/apps/server/node_modules ./apps/server/node_modules
@@ -52,6 +53,6 @@ ENV WEB_DIST=/app/apps/app/dist \
 WORKDIR /app/apps/server
 EXPOSE 8787
 # The container starts as root only to hand the folder of uploaded files, which a host may mount as root's,
-# to the almodeer user (10001), and goes on as that user (start.ts). Started as another user, with
-# `--user 10001` or a host's own, it never is root. It writes to that folder and to /tmp, and nowhere else.
+# to the almodeer user (10001:10001), and goes on as that user (start.ts). Started as that user, as
+# deploy/compose.yaml does, it never is root. It writes to that folder and to /tmp, and nowhere else.
 ENTRYPOINT ["/usr/bin/tini", "--", "node", "dist/start.js"]
