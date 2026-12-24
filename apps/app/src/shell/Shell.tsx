@@ -10,24 +10,20 @@ import { Frame, NoConnection, opening, useLook, type KeptFold, type Opened, type
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
-import { RecordDecisionSheet } from '../money/RecordDecisionSheet';
-import { NewProjectSheet } from '../newProject/NewProjectSheet';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
-import { EntryForm } from '../registers/EntryForm';
 import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
 import { ReadOnlyContext, isWeb } from '../ui';
-import { AboutSheet } from './About';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
 import { PAGE_HREF, useInOrganisation } from './nav';
 import { PageHost } from './PageHost';
+import { AboutSheet, EntryForm, NewProjectSheet, RecordDecisionSheet, ShortcutsSheet, usePartsAhead } from './parts';
 import { Projects } from './Projects';
 import { Search } from './Search';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
-import { ShortcutsSheet } from './Shortcuts';
 import { usePagesAhead } from './ahead';
 import { useByPath } from './useByPath';
 import { useDeputyWork } from './useDeputyWork';
@@ -153,7 +149,7 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const byPath = useByPath();
   // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
   const own = facts.spaces.find((space) => space.id === facts.here.space);
-  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []));
+  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []), usePartsAhead());
   const asks = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
 
   const beside = deputy && facts.deputy !== null && layout === 'desktop';

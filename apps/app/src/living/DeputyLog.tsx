@@ -14,7 +14,7 @@ import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import type { DeputyAction } from './data';
 import { logOutcome } from './words';
-import { CUSTOM_HREF } from '../customReports/SavedReportScreen';
+import { CUSTOM_HREF } from '../customReports/href';
 
 /** The roles that can have rows: the managers read every job, the team and the sponsor their own. */
 const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'sponsor'];

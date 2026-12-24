@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
@@ -16,10 +16,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, ConfirmDialog, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
 import { PencilSimpleIcon, TrashIcon } from '../ui/icons';
 import { useOpened, useRefreshSaved } from './data';
+import { CUSTOM_HREF } from './href';
 import { RefusalCard, ResultView } from './ResultView';
-
-/** Where the custom reports are listed: the Custom view of Report → Reports. */
-export const CUSTOM_HREF = '/report/reports?view=custom' as Href;
 
 export default function SavedReportScreen() {
   const t = useTheme();

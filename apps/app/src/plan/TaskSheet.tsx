@@ -6,9 +6,9 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
+import { TaskPanel } from '../shell/parts';
 import { UndoProvider } from '../state/history';
 import { InProject, useSession } from '../state/session';
-import { TaskPanel } from '../task/TaskPanel';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, ReadOnlyContext, Text } from '../ui';
 import { PlanActionsProvider } from './actions';
