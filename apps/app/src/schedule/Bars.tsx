@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { Grown } from '../kit/frame/Grown';
 import { useLook } from '../kit/look';
 import { Act, Done, FootBar, Go, Menu, Tool, useTell } from '../kit/parts';
 import { Warning } from '../kit/parts/Warning';
@@ -126,7 +127,7 @@ export function HeldBar({ landing, move, w, gone }: { landing: Landing | null; m
   const said = gone && landing;
   const big = scale >= 1.4;
   return (
-    <View style={{ flexDirection: said && big ? 'column' : 'row', alignItems: said && big ? 'stretch' : 'center', gap: 14, padding: 8, borderRadius: corners.card, backgroundColor: c.raised, boxShadow: `0 0 0 1px ${c.hair}, ${float}` }}>
+    <Grown how="message" solid place="foot" style={{ flexDirection: said && big ? 'column' : 'row', alignItems: said && big ? 'stretch' : 'center', gap: 14, padding: 8, borderRadius: corners.card, backgroundColor: c.raised, boxShadow: `0 0 0 1px ${c.hair}, ${float}` }}>
       {said ? (
         <View style={{ flex: big ? undefined : 1, paddingStart: 10 }}>
           <Words weight="600" tone={landing.late ? 'lateInk' : 'ink'} piece>
@@ -142,7 +143,7 @@ export function HeldBar({ landing, move, w, gone }: { landing: Landing | null; m
           {w.count(w.foot.move, move.count)}
         </Go>
       </View>
-    </View>
+    </Grown>
   );
 }
 
@@ -167,7 +168,7 @@ export function MovedBar({ moved, undo, w }: { moved: number; undo: () => void; 
 export function PlanningBar() {
   const { m } = useLook();
   return (
-    <FootBar>
+    <FootBar place="said">
       <Saving words={m.feel.planning} />
     </FootBar>
   );
@@ -188,6 +189,7 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Schedu
   }, [said, tell]);
   return (
     <FootBar
+      place="said"
       acts={
         <Tool
           icon={XIcon}

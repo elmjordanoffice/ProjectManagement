@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { USERS, expectAccessible, heading, setLanguage, signInAs } from './helpers';
+import { USERS, expectAccessible, heading, projectButton, setLanguage, signInAs } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -522,6 +522,28 @@ test.describe('what is closed', () => {
     expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
   });
 
+  test('leaves the foot of the list as it came', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const open = page.getByRole('main').locator('[role="checkbox"][aria-checked="false"]').last();
+    await expect(open).toBeVisible();
+    const task = page.getByRole('main').getByRole('checkbox', { name: (await open.getAttribute('aria-label'))!, exact: true });
+    await noted(page);
+    const bar = page.getByRole('region', { name: 'Tasks', exact: true });
+    await task.click();
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await bar.getByRole('button', { name: 'Close this line' }).click();
+    await expect(bar).toHaveCount(0);
+    await gone(page);
+    const all = await left(page);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+    // It comes again with the next thing that is said.
+    await task.click();
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(task).toHaveAttribute('aria-checked', 'false');
+  });
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
     test('by the way back, lets the next touch through while the sheet is still leaving', async ({ page }) => {
@@ -542,6 +564,76 @@ test.describe('what is closed', () => {
       expect((await left(page)).filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
     });
   });
+});
+
+test.describe('Enter and Space', () => {
+  test('press a menu’s row, a checkbox and a radio, in the new pages and in the older ones', async ({ page }) => {
+    const broke: string[] = [];
+    page.on('pageerror', (error) => broke.push(error.message));
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const open = page.getByRole('main').locator('[role="checkbox"][aria-checked="false"]').last();
+    await expect(open).toBeVisible();
+    const task = page.getByRole('main').getByRole('checkbox', { name: (await open.getAttribute('aria-label'))!, exact: true });
+    await task.focus();
+    await page.keyboard.press('Enter');
+    await expect(task).toHaveAttribute('aria-checked', 'true');
+    await task.focus();
+    await page.keyboard.press('Space');
+    await expect(task).toHaveAttribute('aria-checked', 'false');
+    for (const key of ['Enter', 'Space']) {
+      await projectButton(page, 'Qamar patient portal').focus();
+      await page.keyboard.press(key);
+      const row = page.getByRole('menuitem', { name: 'New project' });
+      await expect(row).toBeVisible();
+      await row.focus();
+      await page.keyboard.press(key);
+      const sheet = page.getByRole('dialog', { name: 'New project' });
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+    }
+    await page.goto('/plan/team');
+    await page.getByRole('button', { name: 'Invite someone' }).focus();
+    await page.keyboard.press('Enter');
+    const roles = page.getByRole('dialog').getByRole('radio');
+    for (const [key, name] of [['Enter', /^Client representative/], ['Space', /^Observer/]] as const) {
+      await roles.filter({ hasText: name }).focus();
+      await page.keyboard.press(key);
+      await expect(roles.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
+    }
+    expect(broke).toEqual([]);
+  });
+});
+
+test.describe('the menu of projects', () => {
+  for (const [where, viewport] of [['on a phone', { width: 390, height: 664 }], ['on a computer', { width: 1280, height: 800 }]] as const)
+    test(`${where} has every row in its place from its first frame, with a server that is far away`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.route(/\/trpc\//, async (route) => {
+        await new Promise((then) => setTimeout(then, 300));
+        await route.continue().catch(() => undefined);
+      });
+      await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+      await expect(page.getByRole('main').getByRole('checkbox').first()).toBeVisible();
+      await page.waitForTimeout(3000);
+      // Where each row stands in the menu, however far the menu itself has come, as often as that changes.
+      await page.evaluate(() => {
+        const all: string[] = [];
+        Object.assign(window, { rows: all });
+        const look = () => {
+          const menu = document.querySelector<HTMLElement>('[role="menu"]:not([data-leaving] *)');
+          const topOf = (row: HTMLElement | null): number => (row && row !== menu && menu?.contains(row) ? row.offsetTop + topOf(row.offsetParent as HTMLElement | null) : 0);
+          const now = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].map((row) => `${row.innerText.split('\n')[0]} ${topOf(row)}`).join(', ');
+          if (now && all.at(-1) !== now) all.push(now);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await projectButton(page, 'Qamar patient portal').click();
+      await expect(page.getByRole('menuitem', { name: 'New project' })).toBeVisible();
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(() => (window as unknown as { rows: string[] }).rows)).toHaveLength(1);
+    });
 });
 
 test.describe('the first thing to do on a phone', () => {
