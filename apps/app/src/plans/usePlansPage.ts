@@ -7,11 +7,10 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import type { CoverOf } from '../kit/sheet';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useWritten } from '../contract/WrittenDates';
-import { useDocuments, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { planErrorText, useKickoff, usePlanList, type KickoffState, type PlanItem } from './data';
-import { firstFact, nextOf, planAction, type FirstFact, type PlanAction } from './nextAction';
+import { useFirstFact } from './FirstFact';
+import { nextOf, planAction, type FirstFact, type PlanAction } from './nextAction';
 
 export interface Plan {
   of: PlanItem;
@@ -35,8 +34,8 @@ export interface Plans {
   canManage: boolean;
   deputy: boolean;
   today: string;
-  /** What a project with no confirmed fact waits for before a plan can be written. */
-  first: FirstFact;
+  /** What a project with no confirmed fact waits for before a plan can be written; null once one is. */
+  first: FirstFact | null;
   kickoff: Extract<KickoffState, { visible: true }> | null;
 }
 
@@ -48,19 +47,17 @@ export function usePlansPage() {
   const { project } = useSession();
   const list = usePlanList();
   const covers = useQuery(trpc.shelf.covers.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
-  const documents = useDocuments();
-  const reading = useReadingState();
-  // Without Deputy the first fact is a date that somebody confirms by hand.
-  const written = useWritten(!!list.data?.visible && list.data.canManage && !list.data.ai.available && !list.data.factCount);
+  const own = list.data?.visible ? list.data : null;
+  const { is: first, asked } = useFirstFact(!!own?.canManage && !own.factCount, own?.ai.available === true);
   const kickoff = useKickoff();
   const archived = !!project?.archivedOn;
-  const main = [list, covers] as const;
+  const main = [list, covers, ...asked];
   const failed = main.find((q) => q.isError && !q.data);
 
   const data = useMemo<Plans | 'closed' | null>(() => {
     if (list.data && !list.data.visible) return 'closed';
-    if (!list.data?.visible || !covers.data) return null;
-    const of = list.data;
+    if (!own || !covers.data || (own.canManage && !own.factCount && !first)) return null;
+    const of = own;
     const words: Covers = covers.data.covers;
     const all = (of.canManage ? of.plans : of.plans.filter((p) => p.approved)).map(
       (p): Plan => ({
@@ -84,15 +81,10 @@ export function usePlansPage() {
       canManage: of.canManage,
       deputy: of.ai.available,
       today: covers.data.today,
-      first: firstFact({
-        contract: documents.data ? documents.data.some((d) => d.kind === 'contract') : true,
-        deputy: of.ai.available,
-        toCheck: reading.data?.counts?.proposed ?? 0,
-        dates: written.data && !reading.data?.documents.pending ? written.data.days.filter((d) => !d.said).length : null,
-      }),
+      first,
       kickoff: kickoff.data?.visible ? kickoff.data : null,
     };
-  }, [list.data, covers.data, documents.data, reading.data, written.data, kickoff.data, archived, m]);
+  }, [list.data, own, covers.data, first, kickoff.data, archived, m]);
 
   return { data, failed: failed ? { error: failed.error, retry: () => main.forEach((q) => void (q.isError && q.refetch())) } : null };
 }

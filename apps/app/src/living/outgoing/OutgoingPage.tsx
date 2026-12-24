@@ -26,7 +26,7 @@ export function OutgoingPage({ id }: { id: string }) {
   const back = useBack();
   const { read, language, setLanguage } = usePaperOut(id);
   const page = read.data;
-  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: true });
+  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: !read.error });
   if (!page || !language) {
     if (read.isPending) {
       return (

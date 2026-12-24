@@ -1,5 +1,6 @@
 import PlansPage from '@/plans/PlansPage';
 import { covers, kickoff, lists, step, type Item, type List } from '../answers/plans';
+import { noneRead, state } from '../answers/contract';
 import { portal } from '../answers/documents';
 import { Refused, served, type Answers } from '../served';
 
@@ -35,7 +36,12 @@ export default {
   charter: page(step('9', { kick: '7' })),
   course: page(course()),
   unwritten: page(step('1', { kick: '1' })),
-  unread: page(step('0', { kick: '0' })),
+  /** No fact is confirmed, so nothing can be written: the contract is still to be read, is being read, or was. */
+  unread: page(step('0', { kick: '0', over: { 'reading.state': noneRead } })),
+  reading: page(step('0', { kick: '0', over: { 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } } })),
+  readFailed: page(step('0', { kick: '0', over: { 'reading.state': { ...noneRead, run: { ...state.run!, status: 'failed', step: 'extract', errorCode: 'unavailable' } } } })),
+  toCheck: page(step('0', { kick: '0', over: { 'reading.state': { ...state, counts: { ...state.counts!, proposed: 33, confirmed: 0 } } } })),
+  readAlone: page(step('0', { kick: '0', over: { 'plans.list': { ...lists['0'], ai: { available: false } }, 'reading.state': noneRead } })),
   noContract: page(step('0', { kick: '0', over: { 'projects.documents': [], 'kickoff.state': { ...kickoff['0'], started: null } } })),
   writing: page(step('running', { of: ['2:charter'], kick: '1' })),
   written: page(step('2', { of: ['2:charter', '3:scope', '3:schedule'], kick: '1' })),
