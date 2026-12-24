@@ -8,6 +8,7 @@ export * from './projects';
 export * from './nameSteps';
 export * from './terms';
 export * from './milestoneLine';
+export * from './lateDays';
 export * from './payTerm';
 export * from './shares';
 export * from './bench';
