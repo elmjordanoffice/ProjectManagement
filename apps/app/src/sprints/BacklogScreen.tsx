@@ -111,7 +111,11 @@ function Desk({ page }: { page: BacklogPage }) {
       }
       end={
         <>
-          {ways.length ? <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} /> : null}
+          {ways.length ? (
+            <View>
+              <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} />
+            </View>
+          ) : null}
           {!go ? null : phone ? (
             <Tool icon={PlusIcon} label={go.words} landing="add" onPress={go.go} />
           ) : (

@@ -135,7 +135,7 @@ export const whatIfEn = {
   },
 
   compare: {
-    noneCompared: 'None of those compared',
+    noneCompared: 'None that could be compared',
     paymentsUnread: { fee: 'Not worked out until the fee is confirmed', terms: 'No payment term is confirmed' },
     penaltyNotAsked: 'Not counted until its date is named',
     penaltyUnread: { fee: 'Not counted until the fee is confirmed', none: 'No delay penalty is confirmed' },

@@ -30,6 +30,8 @@ export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecas
   const roomOf = useWorkRoom();
   const { one, release: r } = w.backlog;
   const running = forecast.case !== 'delivered';
+  const size = w.size(forecast.unit, forecast.scope);
+  const first = chart.points[0]?.scope ?? forecast.scope;
   const each = forecast.flow ? forecast.flow.perWeek : forecast.perSprint;
   const days = daysAhead(forecast, chart, today);
   const ahead = forecast.case === 'forecast' && each ? stepsAhead({ each, done: forecast.done, scope: forecast.scope, before: forecast.leftWithBefore - forecast.left }, days) : [];
@@ -47,7 +49,7 @@ export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecas
     if (key === 'scope')
       return (
         <Words as="small" tone="mute" piece>
-          {w.size(forecast.unit, forecast.scope)}
+          {first === forecast.scope ? size : w.fill(one.changed, { now: size, was: w.n(first) })}
         </Words>
       );
     if (key === 'due' && due)

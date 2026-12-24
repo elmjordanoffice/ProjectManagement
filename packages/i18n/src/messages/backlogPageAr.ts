@@ -83,6 +83,7 @@ export const backlogPageAr: typeof backlogPageEn = {
     deliver: 'تسجيل تسليم {release}',
     title: { points: 'النقاط المنجزة', items: 'البنود المنجزة' },
     done: 'أُنجز {n}',
+    changed: '{now}، بدلًا من {was}',
     likely: 'المتوقَّع {date}',
     today: 'اليوم',
     outline: 'المفرَّغ: ما بقي بالوتيرة الحالية.',
