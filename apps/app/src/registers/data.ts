@@ -33,7 +33,6 @@ export type ChecksData = AppRouterOutputs['quality']['checks'];
 export type Check = ChecksData['checks'][number];
 export type Link = AppRouterOutputs['registerPages']['links']['links'][number];
 export type DeliverablesData = AppRouterOutputs['registerPages']['deliverables'];
-export type MessageDates = AppRouterOutputs['registerPages']['messageDates'];
 export type DraftingState = AppRouterOutputs['drafting']['state'];
 export type VisibleDraftingState = Extract<DraftingState, { visible: true }>;
 export type DraftKind = keyof VisibleDraftingState['counts'] & string;
