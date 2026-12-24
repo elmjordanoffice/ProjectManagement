@@ -284,6 +284,8 @@ export interface FieldProps {
   onChange: (value: string) => void;
   onSubmit?: () => void;
   kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
+  /** With `lines`: it begins as one line and grows with what is typed. */
+  low?: boolean;
   placeholder?: string;
   help?: string;
   error?: string | null;

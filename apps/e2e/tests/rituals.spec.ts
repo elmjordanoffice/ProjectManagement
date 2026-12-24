@@ -205,7 +205,18 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's review, as the fixture recorded it: a line of feedback becomes a story with one tap.
   const yousef = await open(browser, 'yousef', '/run/sprint/3/review');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 review' })).toBeVisible();
-  await expect(yousef.getByTestId('review-sentence')).toHaveText(/^Sprint 3: 17 of 20 points done; \d+ items accepted\.$/);
+  await expect(yousef.getByRole('main').getByText(/^17 of 20\spoints done$/)).toBeVisible();
+  // Every item that was done stands with Reem's answer as a mark, told once over the list.
+  const answers = yousef.getByRole('list', { name: 'The product owner’s answers' });
+  await expect(yousef.getByRole('main').getByText('Accepted by Reem Khatib')).toHaveCount(1);
+  await expect(answers.getByRole('img', { name: 'Accepted', exact: true })).toHaveCount(await answers.getByRole('listitem').count());
+  // Its day, who took part and what comes next are its details, one press away.
+  await yousef.getByRole('button', { name: 'Details', exact: true }).click();
+  const details = yousef.getByRole('dialog', { name: 'Details' });
+  await expect(details.getByRole('textbox', { name: 'Held on' })).toHaveValue('25 February 2027');
+  await expect(details.getByRole('checkbox', { name: 'Reem Khatib' })).toBeChecked();
+  await details.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(details).toBeHidden();
   const line = yousef.getByRole('listitem').filter({ hasText: 'Pharmacists would like a list of reasons when they query a refill.' });
   await line.getByRole('button', { name: /^What to do with / }).click();
   await yousef.getByRole('menuitem', { name: 'Add to the backlog' }).click();
@@ -215,7 +226,8 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's retrospective: no note carries a name; Yousef's own read "Yours".
   await yousef.goto('/run/sprint/3/retrospective');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 retrospective' })).toBeVisible();
-  await expect(yousef.getByText('1 helped, 1 held us back, 1 to try.')).toBeVisible();
+  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not made a task/]);
+  for (const list of ['helped', 'held_back', 'try']) await expect(yousef.getByTestId(`retro-${list}`).getByRole('listitem')).toHaveCount(1);
   await expect(yousef.getByTestId('retro-no-name')).toHaveText('Notes carry no name. Only you see which are yours.');
   const tryNote = yousef.getByTestId('retro-try').getByRole('listitem').filter({ hasText: 'Agree the branch list with Wadi Ghaim before planning.' });
   await expect(tryNote.getByText('Yours')).toBeVisible();
@@ -234,6 +246,17 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await yousef.getByRole('menuitem', { name: 'Make it a lesson' }).click();
   await expect(yousef.getByText('The lesson is a draft until a manager confirms it.')).toBeVisible();
   await expect(heldBack).toContainText('A draft lesson');
+  // A note is one line that opens when it is pressed; Enter adds it, the next can be typed, and Escape puts the line back.
+  const helped = yousef.getByTestId('retro-helped');
+  await helped.getByRole('button', { name: 'Add to “What helped”', exact: true }).click();
+  const typed = helped.getByRole('textbox', { name: 'Add to “What helped”' });
+  await typed.fill('Trying each story on a phone.');
+  await typed.press('Enter');
+  await expect(helped.getByRole('listitem').filter({ hasText: 'Trying each story on a phone.' }).getByText('Yours')).toBeVisible();
+  await expect(typed).toHaveValue('');
+  await typed.press('Escape');
+  await expect(typed).toHaveCount(0);
+  await expect(helped.getByRole('button', { name: 'Add to “What helped”', exact: true })).toBeFocused();
   await yousef.context().close();
 
   // Lina sees her own note as hers, and nobody's name on any note.
@@ -269,7 +292,7 @@ for (const locale of ['en', 'ar'] as const) {
         },
         { who: 'yousef', at: '/run/sprint?view=sprint', ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
         { who: 'yousef', at: '/run/sprint?view=standup', ready: (p) => expect(p.getByRole('heading', { name: sprintPageWords(locale, '2027-03-10').standup.answers })).toBeVisible() },
-        { who: 'yousef', at: '/run/sprint/3/review', ready: (p) => expect(p.getByTestId('review-sentence')).toBeVisible() },
+        { who: 'yousef', at: '/run/sprint/3/review', ready: (p) => expect(p.getByTestId('review-held')).toBeVisible() },
         { who: 'yousef', at: '/run/sprint/3/retrospective', ready: (p) => expect(p.getByTestId('retro-try')).toBeVisible() },
         { who: 'layla', at: '/report/health', ready: (p) => expect(p.getByTestId('velocity-title')).toBeVisible() },
       ];
