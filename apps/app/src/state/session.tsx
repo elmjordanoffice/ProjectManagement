@@ -61,7 +61,7 @@ const SIGN_OUT_MS = 3000;
 export async function endSession(): Promise<void> {
   await Promise.race([signOutOnServer().catch(() => undefined), new Promise((late) => setTimeout(late, SIGN_OUT_MS))]);
   setRequestOrg(null);
-  await clearLocalData();
+  await clearLocalData({ signedOut: true });
 }
 
 /** The organisation to open: the one chosen last, else the first company, else the personal one. */

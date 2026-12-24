@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { onChangeEnded } from './heard';
 import { forgetDrafts, takeDrafts } from '../task/drafts';
-import { forgetKept } from './kept';
+import { forgetAllButWaiting, forgetKept, forgetOthers } from './kept';
 import { kv } from './kv';
 import { cacheOwner, setCacheOwner, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
@@ -170,17 +170,21 @@ watchOwner(() => {
   if (holder === null || mayKeep()) return;
   forgetHere();
   // What this tab still wrote under their name while the other one was forgetting it.
-  forgetKept(cacheOwner() ?? undefined);
+  forgetAllButWaiting();
   leaveNow();
 });
 
-/** Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them has then been told. */
-export async function clearLocalData(): Promise<boolean> {
+/**
+ * Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them
+ * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`).
+ */
+export async function clearLocalData({ signedOut = false } = {}): Promise<boolean> {
   // First, so that no tab writes the copy again from here on.
   setCacheOwner(null);
   const held = forgetHere();
   // The project they were in, the views they saved, the letters they were writing: everything here that was theirs.
-  forgetKept();
+  if (signedOut) forgetKept();
+  else forgetAllButWaiting();
   if (persister) await persister.removeClient();
   // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
   if (held) leaveNow();
@@ -216,7 +220,7 @@ export async function keepFor(userId: string): Promise<void> {
     if (persister) await persister.removeClient();
   }
   // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
-  forgetKept(userId);
+  forgetOthers(userId);
   holder = userId;
   setCacheOwner(userId);
   takeDrafts(userId);

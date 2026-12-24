@@ -22,7 +22,7 @@ describe('what is kept by a name without localStorage (iOS and Android)', () => 
     local.set('locale', 'ar');
     local.set(hers, 'Dear Dana');
     local.set(his, 'Dear Salma');
-    local.forgetAll('kept.layla.');
+    local.forgetAll((key) => key.startsWith('kept.layla.'));
     expect([local.get('locale'), local.get(hers), local.get(his)]).toEqual(['ar', 'Dear Dana', null]);
     local.forgetAll();
     expect([local.get('locale'), local.get(hers)]).toEqual(['ar', null]);

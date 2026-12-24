@@ -14,12 +14,23 @@ export function keptKey(userId: string, under: string, name: string): KeptKey {
   return `${of(userId)}${under}.${name}`;
 }
 
+/** In the name of what a person did and the server hasn't heard of yet (`task/waiting.ts`). */
+export const WAITS = 'waiting';
+const waits = (key: string): boolean => key.includes(`.${WAITS}.`);
+
+/** The names of everything of this kind kept for this person. */
+export const keptOf = (userId: string, kind: string): KeptKey[] => local.names(of(userId)).filter((key) => key.includes(`.${kind}.`));
+
 export const kept = {
   get: (key: KeptKey): string | null => local.get(key),
   set: (key: KeptKey, value: string | null): void => local.set(key, value),
 };
 
-/** Forgets everything kept for anyone on this device, at sign-out; or, once somebody is signed in, for anyone but them. */
-export function forgetKept(butFor?: string): void {
-  local.forgetAll(butFor === undefined ? undefined : of(butFor));
-}
+/** Forgets everything kept for anyone on this device, as they sign out. */
+export const forgetKept = (): void => local.forgetAll();
+
+/** Once somebody is signed in: everything kept for anyone but them. */
+export const forgetOthers = (userId: string): void => local.forgetAll((key) => key.startsWith(of(userId)));
+
+/** A session ran out: everything but what the server hasn't heard of yet, which waits for the same person to sign in again. */
+export const forgetAllButWaiting = (): void => local.forgetAll(waits);

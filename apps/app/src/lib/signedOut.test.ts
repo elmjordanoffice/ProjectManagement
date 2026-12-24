@@ -133,10 +133,24 @@ describe('what is kept by name', () => {
     const other = await signedIn('layla');
     for (const [key, value] of Object.entries(LOOK)) small.set(key, value);
     small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
+    small.set('almodeer.kept.layla.sarab.waiting.sdd.yousef', 'At risk');
     small.set('almodeer.kept.layla.none.org', 'sarab');
-    await one.clearLocalData();
+    await one.clearLocalData({ signedOut: true });
     expect(Object.fromEntries(small)).toEqual(LOOK);
     expect(other.told).toHaveBeenCalledTimes(1);
+  });
+
+  it('where the session ran out by itself, only what the server hasn’t heard of stays, for the same person to sign in again', async () => {
+    const one = await signedIn('layla');
+    await signedIn('layla');
+    small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
+    small.set('almodeer.kept.layla.sarab.waiting.sdd.yousef', 'At risk');
+    await one.clearLocalData();
+    expect(Object.fromEntries(small)).toEqual({ 'almodeer.kept.layla.sarab.waiting.sdd.yousef': 'At risk' });
+    await signedIn('layla');
+    expect(small.get('almodeer.kept.layla.sarab.waiting.sdd.yousef')).toBe('At risk');
+    await signedIn('yousef');
+    expect(Object.fromEntries(small)).toEqual({ 'almodeer.cacheOwner': 'yousef' });
   });
 
   it('is never there for the next person, nor what an earlier version of the app kept without a name', async () => {

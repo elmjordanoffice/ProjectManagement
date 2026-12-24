@@ -44,13 +44,13 @@ export const local = {
     const all = storage ? Array.from({ length: storage.length }, (_, i) => storage.key(i)!) : [...memory.keys()];
     return all.filter((k) => k.startsWith(`${APP}${start}`)).map((k) => k.slice(APP.length) as KeptKey);
   },
-  /** Forgets everything of the app's but what stays and, where a person is named by the beginning of their names, what is theirs. */
-  forgetAll(but?: KeptKey): void {
+  /** Forgets everything of the app's but what stays, and what is spared. */
+  forgetAll(spared: (key: string) => boolean = () => false): void {
     const all = storage ? Array.from({ length: storage.length }, (_, i) => storage.key(i)!) : [...memory.keys()];
     for (const k of all) {
       if (!k.startsWith(APP)) continue;
       const key = k.slice(APP.length);
-      if (key in STAYS || (but && key.startsWith(but))) continue;
+      if (key in STAYS || spared(key)) continue;
       if (storage) storage.removeItem(k);
       else memory.delete(k);
     }

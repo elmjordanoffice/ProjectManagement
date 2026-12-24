@@ -87,6 +87,84 @@ test.describe('signing out', () => {
   });
 });
 
+test.describe('an answer given without a connection', () => {
+  const SURE = { name: 'How sure are you?' };
+  type Said = { kind: string; confidence: string; personName: string; id: string };
+  const handbook = async (page: Page) => (await trpc<{ tasks: { id: string; name: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((t) => t.name === HANDBOOK)!.id;
+  /** What Yousef has answered on the handbook, newest last, as the server keeps it. */
+  const recorded = async (page: Page) =>
+    (await trpc<{ items: Said[] }>(page.request, 'tasks.activity', { taskId: await handbook(page) }, 'query')).items.filter((i) => i.kind === 'checkin' && i.personName === USERS.yousef.name).map((i) => i.confidence);
+  const waits = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('.waiting.')));
+
+  /** Yousef has the handbook open, loses the connection, and says that it is at risk. */
+  async function atRiskOffline(page: Page) {
+    await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
+    await page.goto(`/run/tasks?view=mine&task=${await handbook(page)}`);
+    const panel = page.getByRole('dialog', { name: HANDBOOK });
+    const answers = panel.getByRole('group', SURE);
+    await expect(answers).toBeVisible();
+    await page.context().setOffline(true);
+    await answers.getByRole('button', { name: /^At risk / }).click();
+    await expect(answers.getByRole('button', { name: /^At risk / })).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.getByText('Goes when you’re online again')).toBeVisible();
+    // It isn't said to be saved.
+    await expect(panel.getByText('Saved today')).toHaveCount(0);
+    return panel;
+  }
+
+  test('goes after the page was closed and opened again, once', async ({ page }) => {
+    await atRiskOffline(page);
+    const before = await recorded(page);
+    await page.goto('about:blank');
+    await page.context().setOffline(false);
+    await page.goto('/today');
+    await expect.poll(() => recorded(page)).toEqual([...before, 'at_risk']);
+    await expect.poll(() => waits(page)).toEqual([]);
+    await page.reload();
+    await onToday(page);
+    await page.waitForTimeout(1500);
+    expect(await recorded(page)).toEqual([...before, 'at_risk']);
+  });
+
+  test('that came too late is said wherever the person is by then, with why, what was answered, and the way to be done with it', async ({ page }) => {
+    await atRiskOffline(page);
+    const before = await recorded(page);
+    // From their other device, a moment later.
+    const { people } = await trpc<{ people: { id: string; name: string }[] }>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
+    await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: await handbook(page), personId: people.find((p) => p.name === USERS.yousef.name)!.id, confidence: 'sure' }, 'mutation');
+    await page.goto('about:blank');
+    await page.context().setOffline(false);
+    await page.goto('/today');
+    await expect(page.getByText(`An answer you gave offline couldn’t be recorded: ${HANDBOOK}`)).toBeVisible();
+    await page.getByRole('button', { name: 'See why' }).click();
+    const panel = page.getByRole('dialog', { name: HANDBOOK });
+    const why = panel.getByRole('alert').filter({ hasText: 'Something newer had been recorded by the time it went.' });
+    await expect(why).toBeVisible();
+    await expect(panel.getByText('At risk', { exact: true }).last()).toBeVisible();
+    await expect(panel.getByRole('group', SURE).getByRole('button', { name: /^Sure / })).toHaveAttribute('aria-pressed', 'true');
+    await expectAccessible(page);
+    expect(await recorded(page)).toEqual([...before, 'sure']);
+    await panel.getByRole('button', { name: 'Let it go' }).click();
+    await expect(why).toHaveCount(0);
+    expect(await waits(page)).toEqual([]);
+  });
+
+  test('is lost by signing out, which says so before', async ({ page }) => {
+    const panel = await atRiskOffline(page);
+    expect(await waits(page)).toHaveLength(1);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('button', { name: new RegExp(`^${USERS.yousef.name}`) }).click();
+    const out = page.getByRole('menuitem', { name: /^Sign out/ });
+    await expect(out).toContainText('An answer you gave offline hasn’t gone yet. Signing out loses it.');
+    await out.click();
+    await expect(page.getByRole('status').getByText('signing out finishes when it is online again')).toBeVisible();
+    expect(await waits(page)).toEqual([]);
+    await page.context().setOffline(false);
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
+  });
+});
+
 test('a tab stays on the project it was opened on when another tab chooses another one, and a tab opened after that begins there', async ({ page, context }) => {
   // The demo has one project. The list the app reads gets a second one, with nothing in it.
   const other = { id: '01a2309e-0000-7000-8000-000000000001', name: 'Harbour gates' };
