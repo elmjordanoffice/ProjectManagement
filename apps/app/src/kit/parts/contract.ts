@@ -64,14 +64,14 @@ export type SecondProps = Press & {
   said?: string;
   /** The key `useLanding` finds it by. */
   landing?: string;
-};
-export type GoProps = SecondProps & {
-  /** On a tile: a round dark arrow at its end, for the action a page leads with. */
-  arrow?: boolean;
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
   /** Where a press goes until then: to what is missing. */
   missing?: () => void;
+};
+export type GoProps = SecondProps & {
+  /** On a tile: a round dark arrow at its end, for the action a page leads with. */
+  arrow?: boolean;
 };
 
 /** `Act`: the plain underlined action. */
@@ -332,6 +332,8 @@ export interface FieldProps {
   /** The label is heard and not seen, where the field's place says it. */
   unlabelled?: boolean;
   focused?: boolean;
+  /** Its key as a place the keyboard can be sent to, by a press that asks for something to be written here. */
+  landing?: string;
   /** The person has left it: what they typed can be judged now. */
   onLeave?: () => void;
   /** One line that wraps where it is longer than the field is wide, and is still left with Enter. */

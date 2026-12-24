@@ -74,6 +74,9 @@ export const sponsorEn = {
     replyLabel: 'Your reply to {name}',
     replyingTo: 'Replying to {name}',
     cancelReply: 'Cancel the reply',
+    /** Beside the button while nothing is written. */
+    first: 'Write your comment first.',
+    replyFirst: 'Write your reply first.',
     meta: '{name}, {date}',
     readers: {
       status: 'The project manager, the co-manager, the team and the sponsor can read this.',

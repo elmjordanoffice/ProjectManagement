@@ -450,6 +450,26 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'comments: Reply takes the keyboard to where it is written, and a press with nothing written does too',
+    story: 'p3-decision/discussed',
+    width: 390,
+    run: async (page, lang) => {
+      const thread = page.getByTestId('comment-thread');
+      const press = async (name: string) => {
+        await thread.getByRole('button', { name, exact: true }).focus();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(100);
+        return focused(page);
+      };
+      const reply = pick(lang, 'Your reply to Hana Aziz', 'ردّك على Hana Aziz');
+      const bare = (on: { name: string }) => asWritten(on.name).replace(/[\u2066-\u2069]/g, '');
+      const first = await press(reply);
+      if (first.tag !== 'TEXTAREA' || bare(first) !== reply) return `Reply leaves the keyboard on "${first.name}"`;
+      const again = await press(pick(lang, 'Reply', 'ردّ'));
+      return again.tag === 'TEXTAREA' ? null : `the button with nothing to send leaves it on "${again.name}"`;
+    },
+  },
+  {
     name: 'table: its rows are one stop, the arrows go from row to row and along one to what can be changed, and Escape back to its name',
     story: RISKS,
     width: 1440,

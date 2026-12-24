@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
-import { AccessibilityInfo, type View } from 'react-native';
+import { AccessibilityInfo, type TextInput, type View } from 'react-native';
 import { isWeb } from '../../ui/web';
 import type { TargetNode } from '../Target';
 import type { TextNode } from '../Words';
@@ -12,7 +12,7 @@ import type { Land } from './contract';
  * It never falls to the top of the page.
  */
 
-type Node = TargetNode | TextNode | ComponentRef<typeof View>;
+type Node = TargetNode | TextNode | ComponentRef<typeof View> | ComponentRef<typeof TextInput>;
 
 /** What can be landed on, by its key, the latest last. */
 const places = new Map<string, Node[]>();
@@ -50,7 +50,9 @@ function lost(): boolean {
 export function putOn(node: Node | HTMLElement, coming = false): void {
   const at = element(node);
   if (!at) {
-    AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
+    // On a device a field is written in as soon as it is gone to, and anything else is only read out.
+    if ('isFocused' in node) node.focus();
+    else AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
     return;
   }
   if (!at.hasAttribute('tabindex') && !at.matches('a[href], button, input, textarea, select')) {

@@ -67,6 +67,8 @@ export const sponsorAr: typeof sponsorEn = {
     replyLabel: 'ردّك على {name}',
     replyingTo: 'ردًّا على {name}',
     cancelReply: 'إلغاء الرد',
+    first: 'يلزم كتابة التعليق أولًا.',
+    replyFirst: 'يلزم كتابة الرد أولًا.',
     meta: '{name}، {date}',
     readers: {
       status: 'يقرأ هذا التعليق مدير المشروع والمدير المشارك والفريق والراعي.',
