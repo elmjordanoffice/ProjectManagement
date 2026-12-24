@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, tile, todayLink, trpc, plansPageNames, plansPages } from './helpers';
+import { expect, test, type Locator, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
+import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, signedIn, tile, todayLink, trpc, plansPageNames, plansPages } from './helpers';
 import { line, openPhase } from './plan-pages';
 
 /**
@@ -9,7 +9,22 @@ import { line, openPhase } from './plan-pages';
  * through the four spaces.
  */
 
-test('signs in from the sign-in screen: a manager lands on Today', async ({ page }) => {
+/**
+ * Yousef has said that the solution design will be done on 21 March, as the journeys of the commitments, which run before these,
+ * have him say it. Where these run by themselves he says it here.
+ */
+async function yousefHasSaid(playwright: PlaywrightWorkerArgs['playwright']): Promise<void> {
+  const yousef = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+  await signedIn(yousef, USERS.yousef.email);
+  type Listed = { myPersonId: string; commitments: { taskId: string; name: string; expectedOn: string | null }[] };
+  const { myPersonId, commitments } = await trpc<Listed>(yousef, 'commitments.list', { projectId: DEMO.project }, 'query');
+  const { taskId, expectedOn } = commitments.find((c) => c.name === 'Write the solution design document')!;
+  if (expectedOn !== '2027-03-21') await trpc(yousef, 'commitments.expectLanding', { projectId: DEMO.project, taskId, personId: myPersonId, expectedOn: '2027-03-21' }, 'mutation');
+  await yousef.dispose();
+}
+
+test('signs in from the sign-in screen: a manager lands on Today', async ({ page, playwright }) => {
+  await yousefHasSaid(playwright);
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page).toHaveTitle('Sign in to Almodeer');
@@ -27,23 +42,20 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   // for two late pieces, so it is those two, each with who owns it and how late it is, and what waits behind them.
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\s*24\sdays\slate$/ })).toBeVisible();
+  // The day that Yousef gave stands beside their name.
+  await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\W*Expected 21\sMarch\s*24\sdays\slate$/ })).toBeVisible();
   await expect(main.getByRole('button', { name: /^UX design and clickable prototype\s*Dana Yassin\s*28\sdays\slate$/ })).toBeVisible();
-  // It asks Yousef, and names nobody the app can't ask: Dana has no account, so once he is asked she is left to ask in person.
-  const ask = main.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
-  await ask.click();
-  await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
+  // So nobody asks Yousef again, and nobody is named as asked whom the app can't ask: Dana has no account, and is asked in person.
+  await expect(main.getByRole('button', { name: /^Ask .* for a date$/ })).toHaveCount(0);
   await expect(main.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
-  await main.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
-  await expect(main.getByText('Asked Yousef and Dana today', { exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'I’ve asked in person', exact: true })).toHaveCount(0);
-  // Each is taken back by itself, the last first, and the question is there again.
-  const undo = main.getByRole('button', { name: 'Undo', exact: true });
-  await undo.click();
-  await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'I’ve asked in person', exact: true })).toBeVisible();
-  await undo.click();
-  await expect(ask).toBeVisible();
+  const inPerson = main.getByRole('button', { name: 'I’ve asked in person', exact: true });
+  await inPerson.click();
+  await expect(main.getByText('Asked Dana today', { exact: true })).toBeVisible();
+  await expect(inPerson).toHaveCount(0);
+  // It is taken back where it was said, and the question is there again.
+  await main.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(inPerson).toBeVisible();
+  await expect(main.getByText('Asked Dana today', { exact: true })).toHaveCount(0);
   // Everything that waits can be read as a list, from the tile itself.
   await main.getByRole('button', { name: 'See what waits', exact: true }).click();
   const list = page.getByRole('dialog');

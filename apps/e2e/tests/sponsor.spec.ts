@@ -156,10 +156,15 @@ test.describe('accessibility of the new screens', () => {
         const ask = (id: 'approve' | 'decide') => asks.getByRole('button', { name: new RegExp(`^${d.panel.asks[id]}`) });
         await expect(ask('approve')).toHaveAttribute('aria-pressed', 'true');
         await ask('decide').click();
-        await sheet.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true }).click();
-        await expect(sheet.getByText(d.missing.options)).toBeVisible();
+        // The button waits for them and says why beside it, to the eye and to a screen reader.
+        const first = m.money.errors.askOptions;
+        const now = sheet.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true });
+        await expect(now).toBeDisabled();
+        await expect(now).toHaveAccessibleDescription(first);
+        await expect(sheet.getByText(first, { exact: true })).toBeVisible();
         await expectAccessible(page);
         await ask('approve').click();
+        await expect(now).toBeEnabled();
         await sheet.getByRole('button', { name: d.askPanel.prepare, exact: true }).click();
         await expect(sheet).toHaveCount(0);
         await expect(main.getByText(d.ready.note.you)).toBeVisible();
@@ -179,6 +184,7 @@ test.describe('accessibility of the new screens', () => {
         // The answer goes with a line of why, so the button says what is still missing.
         const send = page.getByRole('main').getByRole('button', { name: new RegExp(`^${words.send(USERS.layla.name)}`) });
         await expect(send).toBeDisabled();
+        await expect(send).toHaveAccessibleDescription(words.notYet.reason);
         await expect(page.getByText(words.notYet.reason, { exact: true })).toBeVisible();
         await expectAccessible(page);
         const panel = await howWeKnow(page, words.status);

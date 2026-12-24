@@ -4,7 +4,7 @@
  */
 import { clauseLabel } from './clauseLabel';
 import { contractPaperWords } from './contractPaperWords';
-import { interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, interpolate, isolate, LOCALES, pluralise, type Locale } from './format';
 import { documentsPageAr } from './messages/documentsPageAr';
 import { documentsPageEn } from './messages/documentsPageEn';
 import { slipDay, type SlipReader } from './slipWords';
@@ -12,6 +12,9 @@ import { slipDay, type SlipReader } from './slipWords';
 export const documentsPageWords = (locale: Locale): typeof documentsPageEn => (locale === 'ar' ? documentsPageAr : documentsPageEn);
 
 export type FileState = Exclude<keyof typeof documentsPageEn.state, 'toSend'>;
+
+/** Whether a file's name ends in that day already, in either language: "Client progress report, 10 March 2027". Then its state is said without it. */
+export const namesItsDay = (name: string, on: string): boolean => LOCALES.some((locale) => name.replace(/\s/g, ' ').endsWith(formatDate(locale, on, 'long').replace(/\s/g, ' ')));
 
 /** What happened to a file and when: "Signed 22 October 2026". A file on a task or in the conversation has no day of its own. */
 export function fileOn(at: SlipReader, state: FileState, on: string, brief = false): string {

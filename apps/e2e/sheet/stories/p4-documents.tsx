@@ -1,6 +1,7 @@
 import DocumentsPage from '@/documents/DocumentsPage';
 import { lab, portal, roles, type Files } from '../answers/documents';
 import { Refused, served, type Answers } from '../served';
+import { covering, FOLDED } from '../story';
 
 type Over = { [K in keyof Files]?: Files[K] | Refused | undefined } & Answers;
 const page = (of: Answers, over: Over = {}, params: Record<string, string> = {}) => served({ at: '/plan/documents', params, answers: { ...of, ...over } }, () => <DocumentsPage list={params.list === 'all'} />);
@@ -67,7 +68,7 @@ export default {
   noContract: page(portal, { 'projects.documents': [], 'contractPage.missing': [], 'archive.items': { ...portal['archive.items'], items: portal['archive.items'].items.filter((i) => i.type === 'plan') } }),
   finished: page(lab),
   finishedList: page(lab, {}, { list: 'all' }),
-  outgoing: page(lab, {}, { view: 'outgoing' }),
+  outgoing: covering(page(lab, {}, { view: 'outgoing' }), FOLDED),
   /** Nothing is left to add before it is archived. */
   full: page(lab, closed),
   archived: page(lab, { ...closed, ...as(lab, { archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }), 'archive.items': { ...lab['archive.items'], archived: true } }),

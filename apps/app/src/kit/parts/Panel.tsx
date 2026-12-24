@@ -39,6 +39,8 @@ const AIR = 8;
 /** Of a phone's height, for a sheet that is read and for one that is filled in: its foot never stands on the field being asked for. */
 const READ = 0.78;
 const FILLED = 0.88;
+/** A name that can be pressed stands over the handle, which reaches down into its line. */
+const OVER_HANDLE = { zIndex: 2 } as const;
 /** A finger here moves the sheet, not the page behind it, and a pointer selects no words on the way. */
 const PULLED = web({ touchAction: 'none', userSelect: 'none' });
 /** Between the foot of a sheet and the keys under it, and round the field that is written in. */
@@ -158,8 +160,8 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
               inner={{ gap: 14, paddingTop: phone ? PAD + 6 : PAD }}
             >
               <InPanel.Provider value>
-                {phone ? <Handle pull={pull} under={!!onTitle} /> : null}
-                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
+                {phone ? <Handle pull={pull} /> : null}
+                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null, phone && onTitle ? OVER_HANDLE : null]}>
                   {back ? (
                     <View style={{ height: line, justifyContent: 'center', marginStart: -12, marginEnd: -6 }}>
                       <Round icon={CaretLeftIcon} label={back.words} onPress={back.onPress} size={18} directional />
@@ -228,12 +230,12 @@ const longWords = (part: HTMLElement | null | undefined) => !!part && part.scrol
 /** The keyboard is somewhere in this part of the page. */
 const holds = (part: unknown) => isWeb && (part as HTMLElement | null)?.contains(document.activeElement) === true;
 
-/** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. Its reach runs over the title, or `under` one that is pressed itself. */
-function Handle({ pull, under }: { pull: Pull; under: boolean }) {
+/** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. */
+function Handle({ pull }: { pull: Pull }) {
   const { c, locale } = useLook();
   const w = partsWords(locale);
   return (
-    <View {...pull.handlers} style={[{ position: 'absolute', top: 0, start: 0, end: 0, alignItems: 'center', zIndex: under ? 0 : 1 }, PULLED]} pointerEvents="box-none">
+    <View {...pull.handlers} style={[{ position: 'absolute', top: 0, start: 0, end: 0, alignItems: 'center', zIndex: 1 }, PULLED]} pointerEvents="box-none">
       <Target to={{ onPress: pull.turn }} aria-label={pull.whole ? w.shorter : w.taller} ring="inside" style={{ width: 88, height: 44, alignItems: 'center', paddingTop: 8, borderRadius: corners.field }}>
         <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.control }} />
       </Target>

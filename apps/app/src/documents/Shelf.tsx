@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_KINDS } from '@almodeer/domain';
-import { documentsPageWords, fileOn, fileOnLines, formatNumber, interpolate, plansLine, pluralise } from '@almodeer/i18n';
+import { documentsPageWords, fileOn, fileOnLines, formatNumber, interpolate, namesItsDay, plansLine, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Heading, useLook, usePage, Words, type Press } from '../kit';
 import { Cover, Filed, FiledRow, fit } from '../kit/sheet';
 import { inOrder, shelvesOf, type Held, type Shelf } from './held';
@@ -32,9 +32,15 @@ function useNotes(of: Shelved, brief = false) {
   const { locale } = useLook();
   const at = { locale, today: of.today };
   const w = documentsPageWords(locale);
+  /** Its state with no day: it has none yet, or its name says it. */
+  const plain = (f: Held): string | null => (f.toSend ? w.state.toSend : namesItsDay(f.name, f.on) ? w.state[f.state] : null);
+  const lines = (f: Held): readonly string[] => {
+    const state = plain(f);
+    return state ? [state] : fileOnLines(at, f.state, f.on, brief);
+  };
   return {
-    lines: (f: Held): readonly string[] => (!f.shared ? [w.reading.notShared] : f.toSend ? [w.state.toSend] : fileOnLines(at, f.state, f.on, brief)),
-    line: (f: Held): readonly string[] => (!f.shared ? [w.reading.notShared] : [...(f.about ? [f.about] : []), f.toSend ? w.state.toSend : fileOn(at, f.state, f.on)]),
+    lines: (f: Held): readonly string[] => (f.shared ? lines(f) : [w.reading.notShared]),
+    line: (f: Held): readonly string[] => (f.shared ? [...(f.about ? [f.about] : []), plain(f) ?? fileOn(at, f.state, f.on)] : [w.reading.notShared]),
   };
 }
 

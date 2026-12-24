@@ -182,6 +182,37 @@ describe('the stand-up of 10 March 2027', () => {
     expect(both.flatMap((r) => (r.status === 'rejected' ? [message(r.reason)] : []))).toEqual(['alreadyBecame']);
     expect((await issues()).slice(before)).toEqual([{ title: 'Show each branch’s opening hours is held up', state: 'draft' }, { title: 'The map is held up', state: 'confirmed' }]);
   });
+
+  it('makes one issue of an item that two of its owners call stuck on one day, and tells whoever presses beside the other', async () => {
+    const team = (await api('yousef').standup.team.query(P())).people;
+    const [sami, lina] = ['Sami Odeh', 'Lina Farouk'].map((name) => team.find((p) => p.name === name)!);
+    const [hours, approve] = ['Show each branch’s opening hours', 'Pharmacist approves or queries a refill'].map((name) => sami!.items.find((i) => i.name === name)!);
+    const given = async (who: Who, id: string) => (await api(who).standup.summary.query(P())).answers.find((a) => a.personId === id)!;
+    const issues = async () => Number((await t.owner.query("select count(*) as n from register_entry where project_id = $1 and kind = 'issue'", [wg.project])).rows[0].n);
+    await t.owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) select gen_random_uuid(), org_id, project_id, id, $2 from plan_task where id = any($1::uuid[])', [[hours!.id, approve!.id], lina!.id]);
+    try {
+      for (const [who, id, line] of [['yousef', sami!.id, 'Waiting for the pharmacist.'], ['lina', lina!.id, 'It waits for me too.']] as const) {
+        await api(who).standup.answer.mutate({ ...P(), sprintId: wg.sprints[4]!, personId: id, todayLine: null, stuck: [hours!, approve!].map((i) => ({ taskId: i.id, line })), version: (await given('layla', id)).version });
+      }
+      // Sami's word that the hours are stuck became an issue, so Lina's shows the same one.
+      const [samis, linas] = [await given('layla', sami!.id), await given('layla', lina!.id)];
+      const entry = (a: typeof samis, item: string) => a.stuck.find((s) => s.taskId === item)!.entry;
+      expect(entry(samis, hours!.id)).toMatchObject({ title: 'Show each branch’s opening hours is held up' });
+      expect(entry(linas, hours!.id)).toEqual(entry(samis, hours!.id));
+      expect(entry(linas, approve!.id)).toBeNull();
+      const make = (who: Who, answerId: string, taskId: string) => api(who).standup.stuckToIssue.mutate({ ...P(), answerId, taskId, title: 'It is held up' });
+      const before = await issues();
+      await expect(make('layla', linas.id, hours!.id)).rejects.toSatisfy((e) => message(e) === 'alreadyBecame');
+      // Two managers press at the same moment, one beside each of the two.
+      const both = await Promise.allSettled([make('layla', samis.id, approve!.id), make('hana', linas.id, approve!.id)]);
+      expect(both.map((r) => (r.status === 'fulfilled' ? 'made' : message(r.reason))).sort()).toEqual(['alreadyBecame', 'made']);
+      expect(await issues()).toBe(before + 1);
+      const made = both.flatMap((r) => (r.status === 'fulfilled' ? [r.value.entryId] : []))[0];
+      for (const id of [sami!.id, lina!.id]) expect(entry(await given('layla', id), approve!.id)).toMatchObject({ id: made });
+    } finally {
+      await t.owner.query('delete from task_assignment where task_id = any($1::uuid[]) and person_id = $2', [[hours!.id, approve!.id], lina!.id]);
+    }
+  });
 });
 
 describe('Sprint 4’s review, on 11 March 2027', () => {

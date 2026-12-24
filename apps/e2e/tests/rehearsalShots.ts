@@ -1,17 +1,18 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, trpc, USERS } from './helpers';
+import { dayWords, rehearsalPageWords, stagesPageWords, whatIfPageWords } from '@almodeer/i18n';
+import { DEMO, spareOnToday, trpc, USERS, whole } from './helpers';
 import { ensureRehearsalRecords, rehearseQpp } from './rehearsal-fixture';
+import { anyCount, DAY, localeOf, notLoaded, todayReady, toTop, within } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
 
 /**
- * The screenshot matrix's shots of the rehearsal room (docs/foresight.md section 7), into
- * docs/design-review/phase-4b/after: QPP rehearsed with Deputy's HAND-WRITTEN ways (apps/e2e/fixtures/
- * demo-rehearsal.ts) in the language of the shot, labelled as such on the page; its ways answered;
- * the signs Almodeer found shown; "Try it in What if…" opening What if's new scenario with
- * the way's change set, the hosting approval seven weeks late as the lesson says; an earlier rehearsal,
- * read-only; a new project in Starting up never rehearsed, with the room's empty state, Today's offer and
- * Starting up's readiness item; and the room's error state. Each QPP shot rehearses afresh, so the latest
- * rehearsal is in the shot's language and answered as the shot needs.
+ * The screenshot matrix's shots of the rehearsal room (docs/foresight.md section 7): QPP rehearsed with
+ * Deputy's HAND-WRITTEN ways (apps/e2e/fixtures/demo-rehearsal.ts) in the language of the shot, labelled
+ * as such on the page; its ways answered; every sign in the records under them; how the ways are chosen;
+ * "Open in What if…" opening the change of a way, the hosting approval seven weeks late as the lesson
+ * says; an earlier rehearsal, read-only; a new project in Starting up never rehearsed, with the room's
+ * first day, Today's offer and Starting up's item; and the room when it can't be read. Each QPP shot
+ * rehearses afresh, so the latest rehearsal is in the shot's language and answered as the shot needs.
  * While Deputy joins the signs, when it could not, and when the room could not load, are reached on the
  * page's way to the server (shot-states.ts), as a run with hand-written answers finishes at once.
  */
@@ -75,11 +76,23 @@ async function newProject(request: APIRequestContext): Promise<string> {
   return created.projectId;
 }
 
-const title = (page: Page, ar: boolean) => expect(page.getByRole('heading', { level: 1, name: ar ? 'غرفة التمرين' : 'Rehearsal room' })).toBeVisible();
-const ways = async (page: Page, ar: boolean) => {
-  await title(page, ar);
-  await expect(page.getByTestId('rehearsal-way')).toHaveCount(4, { timeout: 20_000 });
-};
+/** The words of the room. */
+const roomWords = (ar: boolean) => rehearsalPageWords(localeOf(ar), DAY);
+
+/** The room says first how it stands, and nothing on it is on its way. */
+async function room(page: Page, ar: boolean) {
+  await whole(page, roomWords(ar).title);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+}
+
+/** What is asked about: a line each, which its name opens. */
+const asked = (page: Page) => page.getByRole('main').getByRole('listitem').getByRole('heading', { level: 2 }).getByRole('button');
+
+/** The room with its four ways. */
+async function ways(page: Page, ar: boolean) {
+  await room(page, ar);
+  await expect(asked(page)).toHaveCount(4, { timeout: 20_000 });
+}
 
 export function rehearsalShots(): RehearsalShot[] {
   return [
@@ -90,9 +103,29 @@ export function rehearsalShots(): RehearsalShot[] {
         await fresh(request, ar);
         return ROOM;
       },
-      ready: ways,
+      ready: async (page, ar) => {
+        await ways(page, ar);
+        await expect(page.getByText(roomWords(ar).noneYet, { exact: true })).toBeVisible();
+        // The first of them stands open, with what could change it.
+        await expect(asked(page).first()).toHaveAttribute('aria-expanded', 'true');
+      },
     },
     {
+      name: 'rehearsal-chosen',
+      signedIn: true,
+      path: async (request, ar) => {
+        await fresh(request, ar);
+        return ROOM;
+      },
+      ready: async (page, ar) => {
+        const { more } = roomWords(ar).ways;
+        await ways(page, ar);
+        await page.getByRole('button', { name: more, exact: true }).click();
+        await expect(page.getByRole('dialog', { name: more })).toBeVisible();
+      },
+    },
+    {
+      // Each of the four answers given once, and one of them open to say what was answered.
       name: 'rehearsal-answered',
       signedIn: true,
       path: async (request, ar) => {
@@ -100,13 +133,17 @@ export function rehearsalShots(): RehearsalShot[] {
         return ROOM;
       },
       ready: async (page, ar) => {
+        const w = roomWords(ar);
         await ways(page, ar);
-        await expect(page.getByTestId('rehearsal-answer')).toHaveCount(4);
-        await page.getByTestId('rehearsal-way').nth(2).scrollIntoViewIfNeeded();
+        await expect(page.getByText(w.allAnswered, { exact: true })).toBeVisible();
+        const covered = asked(page).nth(2);
+        await covered.click();
+        await expect(covered).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByRole('main').getByRole('button', { name: w.changing, exact: true })).toBeVisible();
       },
     },
     {
-      // "Try it in What if…" on the hosting way: What if's new scenario with the way's name and its change set, not yet kept.
+      // "Open in What if…" on the hosting way: the approval arriving late as a change to the plan, not kept yet.
       name: 'rehearsal-try-scenario',
       signedIn: true,
       path: async (request, ar) => {
@@ -114,13 +151,18 @@ export function rehearsalShots(): RehearsalShot[] {
         return ROOM;
       },
       ready: async (page, ar) => {
+        const w = whatIfPageWords(localeOf(ar), DAY);
         await ways(page, ar);
-        await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في «ماذا لو…»' : 'Try it in What if…', exact: true }).click();
+        const hosting = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2 }) }).nth(1);
+        await hosting.getByRole('heading', { level: 2 }).getByRole('button').click();
+        await hosting.getByRole('button', { name: new RegExp(`^${roomWords(ar).answers.tried.words}`) }).click();
         // The approval arrives seven weeks after it is needed, as the earlier project's lesson says it did.
         await expect(page).toHaveURL(/\/plan\/what-if\/new\?.*&on=2027-05-03&/);
-        await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
+        await whole(page, w.name);
         // The server's figures have replaced the app's: the answer is no longer busy.
-        await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
+        await expect(page.getByRole('main').locator('[aria-busy="false"]').first()).toBeVisible();
+        await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: w.bar.keep, exact: true })).toBeEnabled();
       },
     },
     {
@@ -131,9 +173,13 @@ export function rehearsalShots(): RehearsalShot[] {
         return ROOM;
       },
       ready: async (page, ar) => {
+        const w = roomWords(ar);
         await ways(page, ar);
-        await page.getByRole('button', { name: ar ? /^عرض المؤشرات/ : /^Show the \d+ signs$/ }).click();
-        await page.getByTestId('rehearsal-sign').first().scrollIntoViewIfNeeded();
+        await page.getByRole('button', { name: anyCount((n) => w.showSigns(n)) }).click();
+        const signs = page.getByRole('main').locator('#signs');
+        await expect(signs.getByRole('heading', { name: w.signs, exact: true })).toBeVisible();
+        await expect(signs.getByRole('listitem').first()).toBeVisible();
+        await toTop(signs);
         await page.mouse.move(0, 0);
       },
     },
@@ -147,8 +193,10 @@ export function rehearsalShots(): RehearsalShot[] {
         return `${ROOM}/${earlier}`;
       },
       ready: async (page, ar) => {
+        const w = roomWords(ar);
         await ways(page, ar);
-        await expect(page.getByText(ar ? 'تمرين سابق: للقراءة فقط.' : 'An earlier rehearsal: read-only.')).toBeVisible();
+        await expect(page.getByRole('link', { name: w.ways.latest, exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: w.changing, exact: true })).toHaveCount(0);
       },
     },
     {
@@ -160,8 +208,8 @@ export function rehearsalShots(): RehearsalShot[] {
       },
       before: (page) => deputyIs(page, 'waiting'),
       ready: async (page, ar) => {
-        await title(page, ar);
-        await expect(page.getByTestId('rehearsal-deputy-working')).toBeVisible();
+        await room(page, ar);
+        await expect(page.getByRole('main').getByRole('status').filter({ hasText: roomWords(ar).deputy.waiting })).toBeVisible();
       },
     },
     {
@@ -173,38 +221,35 @@ export function rehearsalShots(): RehearsalShot[] {
       },
       before: (page) => deputyIs(page, 'failed'),
       ready: async (page, ar) => {
-        await title(page, ar);
-        await expect(page.getByTestId('rehearsal-deputy-failed')).toBeVisible();
+        await room(page, ar);
+        await expect(page.getByRole('main').getByRole('alert').filter({ hasText: roomWords(ar).deputy.failed })).toBeVisible();
       },
     },
+    { name: 'rehearsal-error', signedIn: true, path: ROOM, before: (page) => failAnswer(page, 'rehearsal.get'), ready: (page, ar) => notLoaded(page.getByRole('main'), ar) },
     {
-      name: 'rehearsal-error',
-      signedIn: true,
-      path: ROOM,
-      before: (page) => failAnswer(page, 'rehearsal.get'),
-      ready: async (page, ar) => {
-        await expect(page.getByRole('alert').getByText(ar ? /^تعذّر تحميل غرفة التمرين/ : /^The rehearsal room couldn’t load/)).toBeVisible({ timeout: 20_000 });
-      },
-    },
-    {
+      // A new project with no contract and no Schedule: what a rehearsal reads, and that there is none of it yet.
       name: 'rehearsal-never',
       signedIn: true,
       project: newProject,
       path: ROOM,
       ready: async (page, ar) => {
-        await title(page, ar);
-        await expect(page.getByText(ar ? /^لم يُجرَ التمرين بعد/ : /^Not rehearsed yet/)).toBeVisible();
+        const w = roomWords(ar);
+        await room(page, ar);
+        await expect(page.getByRole('link', { name: w.addContract, exact: true })).toBeVisible();
+        await expect(page.getByRole('list', { name: w.reads.title }).getByRole('listitem')).toHaveCount(3);
       },
     },
     {
+      // Today offers the rehearsal with what else there is to do when there is time.
       name: 'rehearsal-today-offer',
       signedIn: true,
       project: newProject,
       path: '/today',
-      ready: async (page) => {
-        await expect(page.getByTestId('rehearsal-offer')).toBeVisible();
-        // Today's sentence above, then the offer whole above the tab bar: the offer at the screen's middle.
-        await page.getByTestId('rehearsal-offer').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      ready: async (page, ar) => {
+        await todayReady(page, ar);
+        const offer = spareOnToday(page, within(dayWords(localeOf(ar), DAY).laterOf('rehearse', 1)));
+        await expect(offer).toBeVisible();
+        await offer.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
     },
     {
@@ -213,7 +258,7 @@ export function rehearsalShots(): RehearsalShot[] {
       project: newProject,
       path: '/report/stages',
       ready: async (page, ar) => {
-        const item = page.getByRole('listitem').filter({ hasText: ar ? 'التمرين على ما قد يُخفق المشروع' : 'Rehearse how the project could fail' });
+        const item = page.getByRole('listitem').filter({ hasText: stagesPageWords(localeOf(ar)).todo.rehearsalHeld });
         await expect(item).toBeVisible();
         await item.scrollIntoViewIfNeeded();
       },
