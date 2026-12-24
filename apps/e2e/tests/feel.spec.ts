@@ -20,7 +20,7 @@ const keptCopy = (page: Page) =>
   );
 
 /** What this device keeps for whoever used it: nothing but how the app looks may stay. */
-const leftOver = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => !/^almodeer\.(locale|appearance|justSignedIn|sidebar|deputyPanel|org|project:.*)$/.test(key)));
+const leftOver = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => !/^almodeer\.(locale|appearance|justSignedIn|sidebar|org|project:.*)$/.test(key)));
 
 /** Today is there: its largest words are what needs the reader, so its name is the tab's. */
 async function onToday(page: Page) {

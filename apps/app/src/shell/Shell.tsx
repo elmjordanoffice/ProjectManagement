@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
-import { Frame, NoConnection, opening, useLook, type KeptFold, type Opened, type Standing } from '../kit';
+import { ARRIVES, Frame, NoConnection, opening, useLook, type KeptFold, type Opened } from '../kit';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
@@ -32,7 +32,6 @@ import { useFrameFacts } from './useFrameFacts';
 import { useNoteVisits } from './useLastPages';
 
 const FOLD = 'sidebar';
-const PANEL = 'deputyPanel';
 
 /** The person's own fold, as this device keeps it. */
 function useKeptFold(): [KeptFold | null, (fold: KeptFold) => void] {
@@ -49,16 +48,15 @@ function useKeptFold(): [KeptFold | null, (fold: KeptFold) => void] {
   ];
 }
 
-/** What stands open over the page. A desktop keeps Deputy's panel open from one visit to the next. */
+/** What stands open over the page. A desktop keeps Deputy's panel open from page to page, and a new visit starts with it shut: it covers the end of the page, which nobody asked for yet. */
 function useStanding() {
   const { layout } = useLook();
-  const [now, setNow] = useState<Standing>(() => ({ over: null, deputy: layout === 'desktop' && local.get(PANEL) === 'open' }));
+  const [now, setNow] = useState(ARRIVES);
   const latest = useRef(now);
   const open = useCallback(
     (what: Opened) => {
       latest.current = opening(latest.current, what, layout);
       setNow(latest.current);
-      if (layout === 'desktop') local.set(PANEL, latest.current.deputy ? 'open' : null);
     },
     [layout],
   );
