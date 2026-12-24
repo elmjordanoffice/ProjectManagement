@@ -12,7 +12,7 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -37,15 +37,15 @@ export function ArchivePage() {
   const manages = useManages();
   const check = useArchiveCheck(manages);
   const today = useProject().data?.today;
-  if (!manages) return <Brief name={name} top={<NotShared back={back} />} />;
-  if (!check.data || !today) return <Brief name={name} top={check.error ? <NotLoaded error={check.error} onRetry={() => void check.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
-  return <Checked of={check.data} today={today} />;
+  if (!manages) return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  if (!check.data || !today) return <Brief name={name} back={<BackTo {...back} />} top={check.error ? <NotLoaded error={check.error} onRetry={() => void check.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  return <Checked of={check.data} today={today} back={<BackTo {...back} />} />;
 }
 
 /** The way that settles a check, whichever kind it is. */
 const pressOf = (to: WayTo, open: (o: Open) => void, task: (id: string) => void) => (to.is === 'page' ? { href: to.href } : { onPress: () => (to.is === 'task' ? task(to.id) : open({ is: 'signed', id: to.id, name: to.name })) });
 
-function Checked({ of, today }: { of: ArchiveCheck; today: string }) {
+function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: ReactNode }) {
   const { locale, m } = useLook();
   const w = archivePageWords(locale);
   const { project } = useSession();
@@ -184,7 +184,7 @@ function Checked({ of, today }: { of: ArchiveCheck; today: string }) {
   const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, inPlace, nothing, past]] : [[left, inPlace, nothing], [all, anyway, past]];
 
   return (
-    <Brief name={w.name} top={top}>
+    <Brief name={w.name} back={back} top={top}>
       <Band ground="quiet">
         <Cols>
           <Col of={7}>

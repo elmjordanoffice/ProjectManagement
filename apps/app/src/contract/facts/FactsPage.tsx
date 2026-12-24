@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
 import { usePlace } from '../../kit/parts/landing';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
@@ -33,13 +33,15 @@ export default function FactsPage() {
 function Facts() {
   const { locale, m } = useLook();
   const { name } = factsPageWords(locale);
-  useInFrame({ name, back: { words: m.nav.documents, href: PAGE_HREF.documents } });
+  const way = { words: m.nav.documents, href: PAGE_HREF.documents };
+  const back = <BackTo {...way} />;
+  useInFrame({ name, back: way });
   const trpc = useTRPC();
   const { project } = useSession();
   const contract = useContract();
   const { manages } = contract;
   const items = useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
-  if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.documents, href: PAGE_HREF.documents }} />} />;
+  if (!manages) return <Brief name={name} back={back} top={<NotShared back={way} />} />;
   const unread = items.isError && !items.data ? items : null;
   const error = contract.failed?.error ?? unread?.error;
   // One press asks again for everything that didn't come.
@@ -47,18 +49,18 @@ function Facts() {
     contract.failed?.retry();
     void unread?.refetch();
   };
-  if (error) return <Brief name={name} top={<NotLoaded error={error} onRetry={retry} />} />;
-  if (!contract.data || !items.data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
-  if (!items.data.length) return <Unread name={name} data={contract.data} />;
+  if (error) return <Brief name={name} back={back} top={<NotLoaded error={error} onRetry={retry} />} />;
+  if (!contract.data || !items.data) return <Brief name={name} back={back} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
+  if (!items.data.length) return <Unread name={name} back={back} data={contract.data} />;
   return (
     <ClauseSources>
-      <Checking name={name} data={contract.data} facts={items.data} />
+      <Checking name={name} back={back} data={contract.data} facts={items.data} />
     </ClauseSources>
   );
 }
 
 /** Nothing was read yet, or nothing was found: what would bring facts here, and the way to it. */
-function Unread({ name, data }: { name: string; data: ContractData }) {
+function Unread({ name, back, data }: { name: string; back: ReactNode; data: ContractData }) {
   const { locale, m } = useLook();
   const w = contractPageWords(locale);
   const { project } = useSession();
@@ -72,6 +74,7 @@ function Unread({ name, data }: { name: string; data: ContractData }) {
   return (
     <Brief
       name={name}
+      back={back}
       top={
         <View style={{ gap: 24 }}>
           {none ? <LargeThing says={headlines.contract.contract({ locale, today: data.dates.today })} /> : null}
@@ -99,7 +102,7 @@ function Unread({ name, data }: { name: string; data: ContractData }) {
   );
 }
 
-function Checking({ name, data, facts }: { name: string; data: ContractData; facts: readonly Fact[] }) {
+function Checking({ name, back, data, facts }: { name: string; back: ReactNode; data: ContractData; facts: readonly Fact[] }) {
   const { locale, layout } = useLook();
   const w = factsPageWords(locale);
   const paper = contractPaperWords(locale);
@@ -197,6 +200,7 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
   return (
     <Brief
       name={name}
+      back={back}
       top={
         <>
           <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} />

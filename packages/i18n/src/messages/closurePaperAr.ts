@@ -140,7 +140,7 @@ export const closurePaperAr: typeof closurePaperEn = {
   by: { title: 'متى يُطلب الرد من {party}؟', field: 'اليوم', keep: 'حفظ اليوم', past: 'مضى هذا اليوم.' },
   give: {
     title: 'تسليمها إلى {party}',
-    fixed: 'لا تتغيّر بعد الآن، ولا يرسل التطبيق شيئًا بنفسه.',
+    fixed: 'لا تتغيّر بعد الآن إلا بإعادة فتحها.',
     link: 'نسخ الرابط',
     linkAgain: 'نسخ الرابط مجددًا',
     copied: 'نُسخ الرابط',

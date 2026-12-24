@@ -730,11 +730,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // Nothing has gone anywhere, and the page says what comes before it does.
   const steps = page.getByRole('list', { name: 'How far it has come' });
   await expect(steps.getByRole('listitem')).toHaveText([/^Prepared/, /^Approve/, /^Send/]);
+  await expect(page.getByText('Approving sends nothing. You give it to them next, and can reopen it until then.')).toBeVisible();
   await page.getByRole('button', { name: 'Approve the request', exact: true }).click();
   await expect(page.getByText('Approved. It can’t change now.').first()).toBeAttached();
   await expect(steps.getByRole('listitem').nth(1)).toHaveText(/^Approved\s*10\s+Mar/);
   await expect(page.getByText('Approved by Layla Haddad on 10 March 2027').first()).toBeVisible();
-  await expect(page.getByText('It can’t change now. Almodeer sends nothing itself.')).toBeVisible();
+  await expect(page.getByText('It can’t change now, unless it is reopened.')).toBeVisible();
 
   // Approved, it downloads as Word or PDF, in English or Arabic, each with its own media type.
   const download = async (format: 'Word' | 'PDF', language: 'English' | 'Arabic') => {
