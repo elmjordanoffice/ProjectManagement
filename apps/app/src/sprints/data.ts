@@ -5,6 +5,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useDrawn } from '../lib/instant/Provider';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -16,9 +17,6 @@ export type SharedBacklog = AppRouterOutputs['backlog']['shared'];
 export type SharedItem = SharedBacklog['items'][number];
 export type SprintPage = AppRouterOutputs['sprints']['current'];
 export type BoardPage = AppRouterOutputs['sprints']['board'];
-export type BoardColumnView = BoardPage['columns'][number];
-/** What the board reads: the running sprint's, or continuous flow's, which belongs to no sprint (docs/delivery-and-agile.md section 14.1). */
-export type AnyBoard = Pick<BoardPage, 'columns' | 'definitionOfDone'> & { can: { columns: boolean }; sprint: BoardPage['sprint'] | null; flow?: boolean };
 export type PlanningPage = AppRouterOutputs['sprints']['planning'];
 export type CloseSheetPage = AppRouterOutputs['sprints']['closeSheet'];
 export type ReleasePage = AppRouterOutputs['releases']['get'];
@@ -45,14 +43,16 @@ export function useBacklog() {
   const trpc = useTRPC();
   const { project } = useSession();
   const reads = useReadsBacklog();
-  return useQuery(trpc.backlog.page.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+  const select = useDrawn('backlog.page');
+  return useQuery(trpc.backlog.page.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads, select }));
 }
 
 export function useSharedBacklog() {
   const trpc = useTRPC();
   const { project } = useSession();
   const shared = useAgileNav()?.backlog?.sharedOnly === true;
-  return useQuery(trpc.backlog.shared.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && shared }));
+  const select = useDrawn('backlog.shared');
+  return useQuery(trpc.backlog.shared.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && shared, select }));
 }
 
 export function useItem(taskId: string | null) {
@@ -72,14 +72,18 @@ export function useBoard() {
   const trpc = useTRPC();
   const { project } = useSession();
   const reads = useReadsSprint();
-  return useQuery(trpc.sprints.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+  // Moves of this device that wait for the server are drawn in.
+  const select = useDrawn('sprints.board');
+  return useQuery(trpc.sprints.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads, select }));
 }
 
 export function usePlanning() {
   const trpc = useTRPC();
   const { project } = useSession();
   const reads = useReadsSprint();
-  return useQuery(trpc.sprints.planning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+  // An item just chosen or estimated here is drawn in before the server has it.
+  const select = useDrawn('sprints.planning');
+  return useQuery(trpc.sprints.planning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads, select }));
 }
 
 export function useCloseSheet(enabled: boolean) {
@@ -124,6 +128,8 @@ export function useRefreshSprints() {
         trpc.retrospective.pathFilter(),
         trpc.agileCharts.pathFilter(),
         trpc.sprintMoments.pathFilter(),
+        trpc.since.pathFilter(),
+        trpc.status.pathFilter(),
       ].map((f) => client.invalidateQueries(f)),
     );
 }

@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
+import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
 /**
@@ -38,21 +39,6 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
   return page;
 }
 
-/** Drags a grip with the mouse onto a place: the top of a row, or the middle of a column. */
-async function dragTo(page: Page, grip: Locator, onto: Locator, where: 'top' | 'middle'): Promise<void> {
-  const from = (await grip.boundingBox())!;
-  const to = (await onto.boundingBox())!;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, where === 'top' ? to.y + 4 : to.y + to.height / 2, { steps: 12 });
-  await page.mouse.up();
-}
-
-/** A row's or a card's button, named by what it shows: its kind, its name and its details. */
-const named = (name: string) => new RegExp(`(^|\\s)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
-
-const rowsOf = (page: Page, list: string) => page.getByRole('list', { name: list, exact: true }).getByRole('listitem');
-
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   resetDatabase();
@@ -75,23 +61,23 @@ test('the screens of work in sprints pass the accessibility checks in both langu
   test.setTimeout(600_000);
   const screens: { who: keyof typeof USERS; at: string; ready: (p: Page) => Promise<void> }[] = [
     { who: 'layla', at: '/plan/backlog', ready: (p) => expect(p.getByTestId('backlog-sentence')).toBeVisible() },
-    { who: 'layla', at: '/plan/backlog?view=epics', ready: (p) => expect(p.getByText('Refill ordering', { exact: true })).toBeVisible() },
+    { who: 'layla', at: '/plan/backlog?view=epics', ready: (p) => expect(p.getByRole('group', { name: 'Refill ordering', exact: true })).toBeVisible() },
     { who: 'layla', at: '/plan/backlog?view=releases', ready: (p) => expect(p.getByTestId('velocity-sentence')).toBeVisible() },
     {
       who: 'yousef',
       at: '/plan/backlog',
       ready: async (p) => {
         await expect(p.getByTestId('backlog-sentence')).toBeVisible();
-        await p.getByRole('button', { name: named(BRANCH) }).first().click();
+        await opens(p, BRANCH).click();
         await expect(p.getByRole('dialog', { name: BRANCH })).toBeVisible();
-        await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('textbox').first()).toBeVisible();
+        await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('heading', { name: 'Estimate' })).toBeVisible();
       },
     },
-    { who: 'layla', at: '/plan/backlog/releases/1', ready: (p) => expect(p.getByTestId('release-1-title')).toBeVisible() },
-    { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByTestId('sprint-sentence')).toBeVisible() },
-    { who: 'yousef', at: '/run/sprint?view=board', ready: (p) => expect(p.getByText(REORDER, { exact: true }).first()).toBeVisible() },
-    { who: 'yousef', at: '/run/sprint/next', ready: (p) => expect(p.getByTestId('planning-guide')).toBeVisible() },
-    { who: 'yousef', at: '/run/sprint/3', ready: (p) => expect(p.getByTestId('past-sprint-sentence')).toBeVisible() },
+    { who: 'layla', at: '/plan/backlog/releases/1', ready: (p) => expect(p.getByTestId('release-title')).toBeVisible() },
+    { who: 'yousef', at: '/run/sprint?view=sprint', ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
+    { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByText(REORDER, { exact: true }).first()).toBeVisible() },
+    { who: 'yousef', at: '/run/sprint/next', ready: (p) => expect(p.getByTestId('planning-summary')).toBeVisible() },
+    { who: 'yousef', at: '/run/sprint/3', ready: (p) => expect(p.getByText(PIPELINE).or(p.getByRole('main').getByRole('listitem').first()).first()).toBeVisible() },
     { who: 'reem', at: '/plan/backlog', ready: (p) => expect(p.getByText(BRANCH, { exact: true })).toBeVisible() },
   ];
   for (const look of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], ['ar', 'light']] as const) {
@@ -119,11 +105,11 @@ const agileIn = (names: string[]) => names.filter((n) => n === 'Backlog' || n ==
  * and which of Sprint's views. The organisation's owner, with no role on it, is offered neither.
  */
 const F13: { who: keyof typeof USERS; plan: string[]; run: string[]; views: string[] }[] = [
-  { who: 'layla', plan: ['Backlog'], run: ['Sprint'], views: ['Sprint', 'Board', 'Stand-up'] },
-  { who: 'hana', plan: ['Backlog'], run: ['Sprint'], views: ['Sprint', 'Board', 'Stand-up'] },
-  { who: 'yousef', plan: ['Backlog'], run: ['Sprint'], views: ['Sprint', 'Board', 'Stand-up'] },
-  { who: 'lina', plan: ['Backlog'], run: ['Sprint'], views: ['Sprint', 'Board', 'Stand-up'] },
-  { who: 'omar', plan: ['Backlog'], run: ['Sprint'], views: ['Sprint', 'Board'] },
+  { who: 'layla', plan: ['Backlog'], run: ['Sprint'], views: ['Burndown', 'Board', 'Stand-up'] },
+  { who: 'hana', plan: ['Backlog'], run: ['Sprint'], views: ['Burndown', 'Board', 'Stand-up'] },
+  { who: 'yousef', plan: ['Backlog'], run: ['Sprint'], views: ['Burndown', 'Board', 'Stand-up'] },
+  { who: 'lina', plan: ['Backlog'], run: ['Sprint'], views: ['Burndown', 'Board', 'Stand-up'] },
+  { who: 'omar', plan: ['Backlog'], run: ['Sprint'], views: ['Burndown', 'Board'] },
   { who: 'reem', plan: ['Backlog'], run: [], views: [] },
   { who: 'faris', plan: [], run: [], views: [] },
 ];
@@ -168,18 +154,17 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     // Run → Sprint's views, as each role is offered them; anyone not offered Sprint finds no page there.
     if (row.views.length) {
       await page.goto('/run/sprint');
-      await expect(page.getByTestId('burndown-title'), row.who).toBeVisible();
-      expect(await namesIn(page.getByRole('radiogroup', { name: 'Views' }), 'radio'), `${row.who}: views`).toEqual(row.views);
+      await expect(page.getByRole('heading', { level: 1, name: 'Sprint 4' }), row.who).toBeVisible();
+      expect(await namesIn(page.getByRole('radiogroup', { name: 'How to see it' }), 'radio'), `${row.who}: views`).toEqual(row.views);
     }
     await page.context().close();
   }
 
   // The sponsor reads a past sprint's review and no retrospective; the team reads both.
-  for (const [who, rows] of [['omar', ['Sprint review']], ['lina', ['Sprint review', 'Retrospective']]] as const) {
+  for (const [who, rows] of [['omar', ['Review']], ['lina', ['Review', 'Retrospective']]] as const) {
     const page = await open(browser, who, '/run/sprint/3');
-    await expect(page.getByTestId('past-sprint-sentence'), who).toContainText('Sprint 3 closed with 17 of 20 points done.');
-    const records = page.getByRole('list', { name: 'Records of this sprint' });
-    for (const name of ['Sprint review', 'Retrospective']) await expect(records.getByText(name, { exact: true }), `${who}: ${name}`).toHaveCount((rows as readonly string[]).includes(name) ? 1 : 0);
+    await expect(page.getByRole('main').getByText(spaced('Closed with 17 of 20 points done')), who).toBeVisible();
+    for (const name of ['Review', 'Retrospective']) await expect(page.getByRole('main').getByRole('link', { name, exact: true }), `${who}: ${name}`).toHaveCount((rows as readonly string[]).includes(name) ? 1 : 0);
     await page.context().close();
   }
 
@@ -214,17 +199,20 @@ test('on a touch screen, the small controls of work in sprints take a fingertip:
     expect(box.height).toBeGreaterThanOrEqual(44);
   };
   for (const device of [{ phone: true }, { tablet: true, touch: true }]) {
-    // A backlog row's "⋯", the only way to reorder on a phone, and the estimate chips in its sheet.
+    // A backlog row's "⋯", the points in their square, and the numbers offered in the item's panel.
     const backlog = await open(browser, 'yousef', '/plan/backlog', device);
-    await fits(backlog.getByRole('button', { name: `Moves for ${BRANCH}` }));
-    await backlog.getByRole('button', { name: named(BRANCH) }).first().click();
+    await fits(backlog.getByRole('button', { name: `What to do with ${BRANCH}`, exact: true }));
+    await fits(backlog.getByRole('button', { name: new RegExp(`^Estimate ${BRANCH}: `) }));
+    await opens(backlog, BRANCH).click();
     const sheet = backlog.getByRole('dialog', { name: BRANCH });
     for (const chip of ['1 point', '3 points', '20 points', 'No estimate']) await fits(sheet.getByRole('button', { name: chip, exact: true }));
     await backlog.context().close();
-    // The small text buttons: Board settings, the Done column's definition of done, and the review's "Choose who took part".
+    // The small text buttons: a card's own menu, what done means, and the review's "Choose who took part".
     const board = await open(browser, 'yousef', '/run/sprint?view=board', device);
-    await fits(board.getByRole('button', { name: 'Board settings', exact: true }));
-    if (!device.phone) await fits(board.getByRole('button', { name: 'Open the definition of done', exact: true }));
+    await fits(board.getByRole('main').getByRole('button', { name: 'More', exact: true }));
+    if (device.phone) await board.getByRole('radio', { name: /^Done/ }).click();
+    await fits(board.getByRole('button', { name: `Move ${REORDER}`, exact: true }));
+    await fits(board.getByRole('button', { name: 'What done means', exact: true }));
     await board.context().close();
     const review = await open(browser, 'yousef', '/run/sprint/3/review', device);
     await fits(review.getByRole('button', { name: 'Choose who took part', exact: true }));
@@ -237,60 +225,75 @@ test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds 
   await openFromSidebar(page, 'Plan', 'Backlog');
   await expect(heading(page, 'Backlog')).toBeVisible();
   await expect(page.getByTestId('backlog-sentence')).toContainText('20 of 37 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far.');
-  await expect(page.getByText('Release 1: 60 of 96 points', { exact: true })).toBeVisible();
-  await expect(page.getByText('Release 2: 0 of 60 points', { exact: true })).toBeVisible();
+  for (const [release, points] of [['Release 1', '60 of 96 points done'], ['Release 2', '0 of 60 points done']] as const) await expect(listed(page, 'Releases').filter({ hasText: release })).toContainText(spaced(points));
 
-  // A story at the top of "Not in a sprint".
-  await page.getByRole('button', { name: 'Add an item', exact: true }).click();
+  // A story at the top of "Not in a sprint", with what it has to do.
+  await more(page, 'Add an item with its conditions');
   const add = page.getByRole('dialog', { name: 'Add an item' });
-  await add.getByRole('textbox', { name: 'Name' }).fill(NEW_STORY);
-  await add.getByRole('textbox', { name: 'Acceptance criteria' }).fill('The date shows under the medicine.');
-  await add.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Added at the top of “Not in a sprint”.')).toBeVisible();
-  const notInSprint = rowsOf(page, 'Not in a sprint');
+  await add.getByRole('textbox', { name: 'Name', exact: true }).fill(NEW_STORY);
+  await add.getByRole('textbox', { name: 'What it has to do' }).fill('The date shows under the medicine.');
+  await add.getByRole('button', { name: 'Add it', exact: true }).click();
+  await expect(add).toHaveCount(0);
+  await expect(said(page, `Added to the backlog: ${NEW_STORY}`)).toBeVisible();
+  const notInSprint = rowsIn(page, 'Not in a sprint');
   await expect(notInSprint.first()).toContainText(NEW_STORY);
 
-  // Estimated at 3 by the team.
-  await notInSprint.first().getByRole('button', { name: named(NEW_STORY) }).first().click();
+  // Estimated at 3 by the team, in the item's own panel.
+  await opens(notInSprint.first(), NEW_STORY).click();
   const sheet = page.getByRole('dialog', { name: NEW_STORY });
+  await expect(sheet.getByText('The date shows under the medicine.')).toBeVisible();
   await sheet.getByRole('button', { name: '3 points', exact: true }).click();
-  await expect(sheet.getByText('Estimated 3 points by the team')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: '3 points', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sheet.getByRole('button', { name: 'Close', exact: true }).first().click();
   await expect(sheet).toBeHidden();
-  await expect(notInSprint.first()).toContainText('3 points');
+  await expect(notInSprint.first().getByRole('button', { name: `Estimate ${NEW_STORY}: 3 points`, exact: true })).toBeVisible();
 
-  // Moved with the "⋯" menu, so nothing needs dragging: down, then back to the top.
-  await notInSprint.first().getByRole('button', { name: `Moves for ${NEW_STORY}` }).click();
-  await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
+  // Moved with its menu, so nothing needs dragging: down, then back to the top.
+  await doTo(page, NEW_STORY, 'Move down');
   await expect(notInSprint.nth(1)).toContainText(NEW_STORY);
   await expect(notInSprint.first()).toContainText('Pay with a saved card');
-  await notInSprint.nth(1).getByRole('button', { name: `Moves for ${NEW_STORY}` }).click();
-  await page.getByRole('menuitem', { name: 'Move to the top', exact: true }).click();
+  await doTo(page, NEW_STORY, 'Move to the top');
   await expect(notInSprint.first()).toContainText(NEW_STORY);
-  // With the keyboard, Alt with the down or up arrow moves the focused row.
-  await notInSprint.first().getByRole('button', { name: named(NEW_STORY) }).first().focus();
+  // With the keyboard, Alt with the down or up arrow moves the row that has it.
+  await opens(notInSprint.first(), NEW_STORY).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(notInSprint.nth(1)).toContainText(NEW_STORY);
-  await notInSprint.nth(1).getByRole('button', { name: named(NEW_STORY) }).first().focus();
+  await opens(notInSprint.nth(1), NEW_STORY).focus();
   await page.keyboard.press('Alt+ArrowUp');
   await expect(notInSprint.first()).toContainText(NEW_STORY);
-  // On a pointer, a row's grip drags it to another place: the second row dragged above the first.
-  await dragTo(page, notInSprint.nth(1).getByTestId('drag-grip'), notInSprint.first(), 'top');
+  // With a pointer a row is pulled by its own face: the second one above the first.
+  await pull(page, opens(notInSprint.nth(1), 'Pay with a saved card'), notInSprint.first(), 'top');
   await expect(notInSprint.first()).toContainText('Pay with a saved card');
   await expect(notInSprint.nth(1)).toContainText(NEW_STORY);
+  // The change can be taken back where it is said.
+  await page.getByRole('main').getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await expect(notInSprint.first()).toContainText(NEW_STORY);
+
+  // Typed one after another: Enter keeps each, and the next can be typed at once.
+  await page.getByRole('main').getByRole('button', { name: 'Add an item', exact: true }).first().click();
+  const name = page.getByRole('textbox', { name: 'Name of the item' });
+  await expect(name).toBeFocused();
+  for (const typed of ['Send a receipt by email', 'Show the medicine’s leaflet']) {
+    await name.fill(typed);
+    await name.press('Enter');
+    await expect(notInSprint.filter({ hasText: typed })).toHaveCount(1);
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue('');
+  }
   await page.context().close();
 
   // Lina Farouk, a team member, adds a bug at the foot, and orders nothing.
   const lina = await open(browser, 'lina', '/plan/backlog');
   await expect(heading(lina, 'Backlog')).toBeVisible();
-  await expect(lina.getByRole('button', { name: /^Moves for / })).toHaveCount(0);
-  await lina.getByRole('button', { name: 'Add a bug', exact: true }).click();
-  const bug = lina.getByRole('dialog', { name: 'Add a bug' });
-  await expect(bug.getByRole('radio', { name: 'Story' })).toHaveCount(0);
-  await bug.getByRole('textbox', { name: 'Name' }).fill('The reminder names the wrong medicine');
-  await bug.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(lina.getByText('Added at the foot of the backlog.')).toBeVisible();
-  await expect(rowsOf(lina, 'Not in a sprint').last()).toContainText('The reminder names the wrong medicine');
+  await expect(rowsIn(lina, 'Not in a sprint').first()).toBeVisible();
+  await expect(lina.getByRole('button', { name: /^What to do with / })).toHaveCount(0);
+  await lina.getByRole('main').getByRole('button', { name: 'Add a bug', exact: true }).first().click();
+  await expect(lina.getByRole('radio', { name: 'Story' })).toHaveCount(0);
+  const wrong = lina.getByRole('textbox', { name: 'What goes wrong' });
+  await wrong.fill('The reminder names the wrong medicine');
+  await wrong.press('Enter');
+  await expect(said(lina, 'Added: The reminder names the wrong medicine')).toBeVisible();
+  await expect(rowsIn(lina, 'Not in a sprint').last()).toContainText('The reminder names the wrong medicine');
   // A direct call to reorder is refused.
   const page2 = await trpc<{ groups: { notInSprint: { id: string }[] } }>(lina.request, 'backlog.page', { projectId: project }, 'query');
   const refused = await lina.request.post('/trpc/backlog.move', {
@@ -312,29 +315,30 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   const reem = await open(browser, 'reem', '/today');
   await openFromSidebar(reem, 'Plan', 'Backlog');
   await expect(heading(reem, 'Backlog')).toBeVisible();
-  await expect(reem.getByText('The items shared with Wadi Ghaim Pharmacies, in their order.')).toBeVisible();
+  await expect(reem.getByText('What Wadi Ghaim Pharmacies sees')).toBeVisible();
   await expect(reem.getByText(BRANCH, { exact: true })).toBeVisible();
   await expect(reem.getByText(PIPELINE, { exact: true })).toHaveCount(0);
   await expect(reem.getByText('Branch stock of each medicine', { exact: true })).toHaveCount(0);
-  const shared = rowsOf(reem, 'Backlog');
-  await expect(shared.filter({ hasText: 'Pay with a saved card' })).toContainText('5 points');
+  const shared = rowsIn(reem, 'In order');
+  // Its points are read by the client's product owner: the square before its name.
+  await expect(shared.filter({ hasText: 'Pay with a saved card' })).toContainText('5');
 
   // Two shared items change places among their own; the unshared build pipeline keeps its place.
   const view = await trpc<{ items: { name: string; status: string }[] }>(reem.request, 'backlog.shared', { projectId: project }, 'query');
   const lastName = view.items.filter((i) => i.status !== 'done').at(-1)!.name;
-  await shared.last().getByRole('button', { name: `Moves for ${lastName}` }).click();
-  await reem.getByRole('menuitem', { name: 'Move up', exact: true }).click();
+  await expect(shared.last()).toContainText(lastName);
+  await doTo(reem, lastName, 'Move up');
   await expect(shared.nth((await shared.count()) - 2)).toContainText(lastName);
   const after = await ranks();
   expect(after.get(PIPELINE)).toBe(before.get(PIPELINE));
 
   // Something new, as a client request through the scope guard.
-  await reem.getByRole('button', { name: 'Ask for something new', exact: true }).click();
+  await reem.getByRole('main').getByRole('button', { name: 'Ask for something new', exact: true }).click();
   const ask = reem.getByRole('dialog', { name: 'Ask for something new' });
   await ask.getByRole('textbox', { name: 'What would you like?' }).fill(ASKED);
-  await ask.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(reem.getByText('Sent. It is being looked at.')).toBeVisible();
-  await expect(rowsOf(reem, 'Your requests').first()).toContainText('Being looked at');
+  await ask.getByRole('button', { name: 'Send it', exact: true }).click();
+  await expect(said(reem, 'Sent to the project manager')).toBeVisible();
+  await expect(listed(reem, 'What you asked for').first()).toContainText('Being looked at');
 
   // Layla finds it in Changes, decides it in scope, and adds it to the backlog with one tap.
   const log = await trpc<{ log: { id: string; request: string; label: string }[] }>(layla.request, 'changes.list', { projectId: project }, 'query');
@@ -351,8 +355,8 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   await expect(layla.getByText(`Added to the backlog: ${ASKED}`)).toBeVisible();
 
   await reem.reload();
-  await expect(rowsOf(reem, 'Your requests').first()).toContainText('Added to the backlog');
-  await expect(rowsOf(reem, 'Backlog').filter({ hasText: ASKED })).toHaveCount(1);
+  await expect(listed(reem, 'What you asked for').first()).toContainText('In the backlog now');
+  await expect(rowsIn(reem, 'In order').filter({ hasText: ASKED })).toHaveCount(1);
 
   // Nothing of the team's own, or unshared, reaches Reem by a direct call.
   const p = await trpc<{ groups: { notInSprint: { id: string; name: string }[] } }>(layla.request, 'backlog.page', { projectId: project }, 'query');
@@ -372,23 +376,28 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
 
 test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 2027 at the pace so far, before its due date', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/backlog?view=releases');
-  await expect(page.getByTestId('velocity-sentence')).toContainText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
-  await expect(page.getByText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.')).toBeVisible();
-  await expect(page.getByText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.')).toBeVisible();
-  await page.getByRole('link', { name: /^Release 1 Release 1 is likely/ }).click();
+  await expect(page.getByTestId('releases-sentence')).toContainText(spaced('At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun.'));
+  await expect(page.getByRole('img', { name: spaced('The last three sprints finished 13, 18 and 17 points: 16 on average.') })).toBeVisible();
+  const releases = listed(page, 'Releases');
+  await expect(releases.filter({ hasText: 'Release 1' })).toContainText(/likely\s22\sApril\sat the pace so far.*due\s29\sApril/);
+  await expect(releases.filter({ hasText: 'Release 2' })).toContainText(/likely\s3\sJune\sat the pace so far.*due\s1\sJuly/);
+  await releases.getByRole('link', { name: 'Release 1', exact: true }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
-  await expect(page.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
-  await expect(page.getByTestId('release-1')).toContainText('60 of 96 points are done. It was planned for 8 April 2027.');
-  // The release progress chart, with its values one tap away, and how the forecast is worked out.
+  await expect(page.getByTestId('release-title')).toContainText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+  const facts = page.getByRole('main');
+  await expect(facts.getByText(spaced('60 of 96 points done')).first()).toBeVisible();
+  await expect(facts.getByText(spaced('8 April 2027')).first()).toBeVisible();
+  // How it rises to what is planned, with its values one press away, and how the likely day is worked out.
   await expect(page.getByRole('img', { name: /^Release 1 is likely done by 22 April 2027/ })).toBeVisible();
-  await page.getByRole('button', { name: 'How this forecast is worked out', exact: true }).click();
-  await expect(page.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Refill ordering' })).toBeVisible();
-  // With work left in it, delivering is a secondary button, and its sheet says how many items are not finished and how many wait for the product owner, never their sum.
-  await page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
+  await page.getByRole('button', { name: 'How this is worked out', exact: true }).click();
+  const how = page.getByRole('dialog');
+  await expect(how.getByText(spaced('Done per sprint: 16 points.'))).toBeVisible();
+  await how.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Refill ordering', exact: true })).toBeVisible();
+  // With work left in it, delivering is an outlined button, and its panel says how many items are not finished and how many wait for the product owner, never their sum.
+  await page.getByRole('main').getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
   const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
-  await expect(deliver.getByText(/^\d+ items are not finished and \d+ wait for the product owner\.$/)).toBeVisible();
+  await expect(deliver.getByText(/^\d+\sitems are not finished and \d+\swait for the product owner\.$/)).toBeVisible();
   await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
   // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.
@@ -401,87 +410,100 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
 test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
   const page = await open(browser, 'yousef', '/today');
   await openFromSidebar(page, 'Run', 'Sprint');
-  await expect(page.getByTestId('sprint-sentence')).toContainText('9 points left with 2 working days to go.');
-  await expect(page.getByTestId('sprint-sentence')).toContainText('A straight line from the start would leave 3.8 by now. 2 points were added after the start.');
-  await page.getByRole('radio', { name: 'Board', exact: true }).click();
+  // It opens on the board, with how much is done over it, and how much of the sprint is left.
+  const main = page.getByRole('main');
+  await expect(main.getByText(spaced('12 of 21 points done'))).toBeVisible();
+  await expect(main.getByText(spaced('28 February to 11 March, 2 working days to go')).or(main.getByText(spaced('28 Feb to 11 Mar, 2 working days to go'))).first()).toBeVisible();
+  // The burndown: what is left, how far that is from a steady pace, and what came in after the start.
+  const views = page.getByRole('radiogroup', { name: 'How to see it' });
+  await views.getByRole('radio', { name: 'Burndown', exact: true }).click();
+  await expect(page.getByRole('img', { name: /9\spoints/ }).first()).toBeVisible();
+  await expect(main.getByText(spaced('9 left'))).toBeVisible();
+  await expect(main.getByText(spaced('5 points behind a steady pace'))).toBeVisible();
+  await expect(main.getByText(spaced('2 added'))).toBeVisible();
+  await views.getByRole('radio', { name: 'Board', exact: true }).click();
   const review = page.getByRole('region', { name: 'In review', exact: true });
-  await expect(review.getByText('1 of 3', { exact: true })).toBeVisible();
-  const moveTo = async (name: string, column: string) => {
-    await page.getByRole('button', { name: `Moves for ${name}` }).click();
-    await page.getByRole('menuitem', { name: `Move to ${column}`, exact: true }).click();
-  };
-  await moveTo(BRANCH, 'In review');
-  await expect(review.getByText('2 of 3', { exact: true })).toBeVisible();
-  await moveTo(HOURS, 'In review');
-  await expect(review.getByText('At its limit: 3 of 3', { exact: true })).toBeVisible();
+  await expect(review.getByText(spaced('1 of 3 allowed'))).toBeVisible();
+  await moveTo(page, BRANCH, 'In review');
+  await expect(review.getByText(spaced('2 of 3 allowed'))).toBeVisible();
+  await moveTo(page, HOURS, 'In review');
+  await expect(review.getByText(spaced('3 of 3, its limit'))).toBeVisible();
   // The reorder button is missing on a phone, so the story goes back from Done into review: asked once, never refused.
-  await moveTo(REORDER, 'In review');
-  const ask = page.getByRole('dialog', { name: 'In review already holds 3, its limit. Move it anyway?' });
-  await ask.getByRole('button', { name: 'Move it', exact: true }).click();
-  await expect(review.getByText('Over its limit: 4 of 3', { exact: true })).toBeVisible();
-  // On a pointer a card's grip drags it to another column, which asks the same question past a limit: the reorder goes back to Done.
-  await dragTo(page, review.getByRole('listitem').filter({ hasText: REORDER }).getByTestId('drag-grip'), page.getByRole('region', { name: 'Done', exact: true }), 'middle');
-  await expect(review.getByText('At its limit: 3 of 3', { exact: true })).toBeVisible();
-  await moveTo(REORDER, 'In review');
-  await page.getByRole('dialog', { name: 'In review already holds 3, its limit. Move it anyway?' }).getByRole('button', { name: 'Move it', exact: true }).click();
-  await expect(review.getByText('Over its limit: 4 of 3', { exact: true })).toBeVisible();
-  await page.getByRole('radio', { name: 'Sprint', exact: true }).click();
-  await expect(page.getByTestId('sprint-sentence')).toContainText('14 points left with 2 working days to go.');
+  const moveAnyway = async () => {
+    const ask = page.getByRole('dialog', { name: 'In review is at its limit' });
+    await expect(ask.getByText('In review already holds 3, its limit.')).toBeVisible();
+    await ask.getByRole('button', { name: 'Move it anyway', exact: true }).click();
+    await expect(review.getByText(spaced('4, over its limit of 3'))).toBeVisible();
+  };
+  await moveTo(page, REORDER, 'In review');
+  await moveAnyway();
+  // With a pointer a card is pulled by its own face to another column: the reorder goes back to Done.
+  await pull(page, review.getByRole('listitem').filter({ hasText: REORDER }), page.getByRole('region', { name: 'Done', exact: true }), 'middle');
+  await expect(review.getByText(spaced('3 of 3, its limit'))).toBeVisible();
+  await moveTo(page, REORDER, 'In review');
+  await moveAnyway();
+  await views.getByRole('radio', { name: 'Burndown', exact: true }).click();
+  await expect(main.getByText(spaced('14 left'))).toBeVisible();
 
-  // Board settings: a column added after In progress, then removed, and a column holding items removed only with a column of their kind for them.
-  await page.getByRole('radio', { name: 'Board', exact: true }).click();
-  await page.getByRole('button', { name: 'Board settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'Board settings' });
-  await settings.getByRole('button', { name: 'Add a column', exact: true }).click();
-  const add = settings.getByRole('group', { name: 'Add a column' });
-  await add.getByRole('textbox', { name: 'Name' }).fill('Testing');
-  await add.getByRole('radiogroup', { name: 'Place it after' }).getByRole('radio', { name: 'In progress' }).click();
+  // Columns and limits: a column added after In progress, then removed, and a column holding items removed only with a column of their kind for them.
+  await views.getByRole('radio', { name: 'Board', exact: true }).click();
+  await more(page, 'Columns and limits');
+  const columns = page.getByRole('dialog', { name: 'Columns and limits' });
+  await columns.getByRole('button', { name: 'Add a column', exact: true }).click();
+  const add = columns.getByRole('group', { name: 'Add a column' });
+  await add.getByRole('textbox', { name: 'Name of the new column' }).fill('Testing');
+  await expect(add.getByRole('button', { name: /^It stands after: In progress/ })).toBeVisible();
   await add.getByRole('button', { name: 'Add a column', exact: true }).click();
-  await expect(page.getByText('Testing is added.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Testing', exact: true })).toBeVisible();
+  await expect(columns.getByRole('group', { name: 'Testing', exact: true })).toBeVisible();
+  await expect(page.locator('[role="region"][aria-label="Testing"]')).toHaveCount(1);
   // To do holds the items not started and is the board's first column, so it offers no Remove; Testing holds none.
-  await expect(settings.getByRole('button', { name: 'Remove To do', exact: true })).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Remove Testing', exact: true }).click();
-  const remove = settings.getByRole('group', { name: 'Remove Testing' });
-  await expect(remove.getByText('Testing holds no item, so nothing moves.')).toBeVisible();
-  await remove.getByRole('button', { name: 'Remove the column', exact: true }).click();
-  await expect(page.getByText('Testing is removed.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Testing', exact: true })).toHaveCount(0);
+  await expect(columns.getByRole('button', { name: 'Remove To do', exact: true })).toHaveCount(0);
+  await columns.getByRole('button', { name: 'Remove Testing', exact: true }).click();
+  const remove = columns.getByRole('group', { name: 'Remove Testing' });
+  await expect(remove.getByText('It holds nothing, so nothing moves.')).toBeVisible();
+  await remove.getByRole('button', { name: 'Remove Testing', exact: true }).click();
+  await expect(columns.getByRole('group', { name: 'Testing', exact: true })).toHaveCount(0);
+  await expect(page.locator('[role="region"][aria-label="Testing"]')).toHaveCount(0);
   // In review holds the four items moved into it; they would go to In progress, the other column of their kind.
-  await settings.getByRole('button', { name: 'Remove In review', exact: true }).click();
-  const busy = settings.getByRole('group', { name: 'Remove In review' });
-  await expect(busy.getByText('In review holds 4 items. They move to the column chosen here before the column goes.')).toBeVisible();
-  await expect(busy.getByRole('radiogroup', { name: 'Move its items to' }).getByRole('radio', { name: 'In progress' })).toHaveAttribute('aria-checked', 'true');
+  await columns.getByRole('button', { name: 'Remove In review', exact: true }).click();
+  const busy = columns.getByRole('group', { name: 'Remove In review' });
+  await expect(busy.getByText(spaced('Its 4 items go to the column you choose.'))).toBeVisible();
+  await expect(busy.getByText('Its items go to In progress')).toBeVisible();
   await busy.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await settings.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await columns.getByRole('button', { name: 'Close', exact: true }).first().click();
   await page.context().close();
 
-  // On a phone, one column at a time from a switch that carries each count and limit.
-  const phone = await open(browser, 'yousef', '/run/sprint?view=board', { phone: true });
-  await expect(phone.getByRole('radio', { name: 'In review 4/3', exact: true })).toBeVisible();
+  // On a phone, one column at a time from a switch that carries each count.
+  const phone = await open(browser, 'yousef', '/run/sprint', { phone: true });
+  await phone.getByRole('radio', { name: /^In review\b.*4/ }).click();
+  await expect(phone.getByText(spaced('4, over its limit of 3'))).toBeVisible();
+  await expect(phone.getByText(REORDER, { exact: true })).toBeVisible();
   await phone.context().close();
 
   // The sponsor reads the board and moves nothing.
-  const omar = await open(browser, 'omar', '/run/sprint?view=board');
+  const omar = await open(browser, 'omar', '/run/sprint');
   await expect(omar.getByText(REORDER, { exact: true }).first()).toBeVisible();
-  await expect(omar.getByRole('button', { name: /^Moves for / })).toHaveCount(0);
-  await expect(omar.getByRole('button', { name: 'Board settings', exact: true })).toHaveCount(0);
+  await expect(omar.getByRole('button', { name: /^Move / })).toHaveCount(0);
+  await omar.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(omar.getByRole('menuitem', { name: 'Past sprints' })).toBeVisible();
+  await expect(omar.getByRole('menuitem', { name: 'Columns and limits' })).toHaveCount(0);
   await omar.context().close();
 });
 
-test('F11: closing Sprint 4 on Thursday 11 March 2027: the close sheet comes prepared, and done per sprint gains its fourth bar', async ({ browser }) => {
+test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, and what each sprint finished gains its fourth bar', async ({ browser }) => {
   test.setTimeout(240_000);
   const setup = await open(browser, 'yousef', '/run/sprint');
+  await expect(setup.getByRole('heading', { level: 1, name: 'Sprint 4' })).toBeVisible();
   await expect(setup.getByRole('button', { name: 'Close Sprint 4', exact: true })).toHaveCount(0);
   await moveDay(setup.request, '2027-03-11');
   await setup.context().close();
   try {
-    // The close sheet passes the accessibility checks in both languages and appearances.
+    // Its panel passes the accessibility checks in both languages and appearances.
     for (const look of [['en', 'light'], ['ar', 'dark']] as const) {
       const page = await open(browser, 'yousef', '/run/sprint', { look: [look[0], look[1]] });
       const close = look[0] === 'ar' ? 'إغلاق الدورة 4' : 'Close Sprint 4';
       await page.getByRole('button', { name: close, exact: true }).first().click();
-      await expect(page.getByRole('dialog', { name: close })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: close }).getByRole('listitem').first()).toBeVisible();
       await expectAccessible(page);
       await page.context().close();
     }
@@ -489,24 +511,27 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: the close sheet comes pre
     const page = await open(browser, 'yousef', '/run/sprint');
     await page.getByRole('button', { name: 'Close Sprint 4', exact: true }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Close Sprint 4' });
-    await expect(sheet.getByText('Closing records 7 of 21 points done.')).toBeVisible();
-    await expect(sheet.getByText('Each goes to Sprint 5 unless you send it back.')).toBeVisible();
-    for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) {
-      await expect(sheet.getByRole('radiogroup', { name: `“${name}” goes to` }).getByRole('radio', { name: 'Next sprint: Sprint 5' })).toHaveAttribute('aria-checked', 'true');
-    }
+    await expect(sheet.getByText(spaced('Its close records 7 of 21 points done.'))).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: spaced('The 4 left open go to Sprint 5') })).toBeVisible();
+    const going = sheet.getByRole('list', { name: 'Still open' }).getByRole('listitem');
+    await expect(going).toHaveCount(4);
+    for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) await expect(going.filter({ hasText: name })).toContainText(spaced('Goes to Sprint 5'));
     // Yousef sends the opening hours back to the backlog, to wait for the branches' hours from Wadi Ghaim.
-    await sheet.getByRole('radiogroup', { name: `“${HOURS}” goes to` }).getByRole('radio', { name: 'Back to the backlog' }).click();
-    await expect(sheet.getByText('Done, not answered by the product owner yet')).toBeVisible();
+    await sheet.getByRole('button', { name: `Send back to the backlog: ${HOURS}`, exact: true }).click();
+    await expect(going.filter({ hasText: HOURS })).toContainText('Goes back to the backlog');
+    await expect(sheet.getByText(/finished items? ha(s|ve) no answer from the product owner/)).toBeVisible();
     await sheet.getByRole('button', { name: 'Close Sprint 4', exact: true }).click();
-    await expect(page.getByText('Sprint 4 is closed.')).toBeVisible();
-    await expect(page.getByText('Sprint 5 starts on 14 March 2027.')).toBeVisible();
-    await expect(page.getByText('The last three sprints finished 18, 17 and 7 points: 14 on average.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Plan Sprint 5', exact: true }).first()).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    // No sprint runs now, and the next one can start on its day.
+    await expect(page.getByRole('heading', { name: 'No sprint is running' })).toBeVisible();
+    await expect(page.getByText(spaced('Sprint 5 can start on 14 March.'))).toBeVisible();
+    await expect(page.getByRole('img', { name: spaced('The last three sprints finished 18, 17 and 7 points: 14 on average.') })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Plan Sprint 5', exact: true })).toBeVisible();
 
     // The backlog: the carried items in Sprint 5, each marked, and the opening hours back in "Not in a sprint".
     await page.goto('/plan/backlog');
-    await expect(rowsOf(page, 'Sprint 5').filter({ hasText: BRANCH })).toContainText('Carried over from Sprint 4');
-    await expect(rowsOf(page, 'Not in a sprint').filter({ hasText: HOURS })).toContainText('Carried over from Sprint 4');
+    await expect(rowsIn(page, 'Sprint 5').filter({ hasText: BRANCH })).toContainText(spaced('from Sprint 4'));
+    await expect(rowsIn(page, 'Not in a sprint').filter({ hasText: HOURS })).toContainText(spaced('from Sprint 4'));
     await page.context().close();
   } finally {
     const ctx = await browser.newContext();

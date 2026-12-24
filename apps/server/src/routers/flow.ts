@@ -21,6 +21,7 @@ import { presenter, stuckToday } from '../agile/present';
 import { caller, notAllowed, projectDay } from '../ceremonies/shared';
 import { keptDay, projectClock } from '../plan/clock';
 import { orgProcedure, router } from '../trpc';
+import { acceptanceOf } from './backlog';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -73,6 +74,7 @@ export const flowRouter = router({
         can: { moveAny: f.runsSprints, columns: f.runsSprints },
         columns,
         definitionOfDone: data.setup.definitionOfDone,
+        acceptance: await acceptanceOf(tx, data),
         inProgress: shown.filter((i) => i.status === 'in_progress').length,
         doneRecently: shown.filter((i) => i.status === 'done').length,
       };

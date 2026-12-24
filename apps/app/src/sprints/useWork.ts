@@ -1,0 +1,149 @@
+/** What the board, the burndown and the stand-up share, for a sprint and for work in flow: the words, the items, and what may be done with one. */
+import { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMutation } from '@tanstack/react-query';
+import { moveAsks, openingColumn, type Confidence } from '@almodeer/domain';
+import type { StoneState } from '@almodeer/charts';
+import { sprintPageWords, taskPanelWords, type CountUnitWord, type SprintPageWords } from '@almodeer/i18n';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useCommitments } from '../commitments/data';
+import type { Side } from '../drawings/marks';
+import { useLook } from '../kit/look';
+import { flowColumn, sprintColumn } from '../lib/instant/kinds/column';
+import { useSaid } from '../plan/said';
+import { useInstant } from '../state/history';
+import { useSession } from '../state/session';
+import { STONE_OF } from '../task/Voices';
+import { sideOf } from '../task/view';
+import { sprintsErrorText, useRefreshSprints } from './data';
+
+export type Board = Pick<AppRouterOutputs['sprints']['board'], 'today' | 'columns' | 'definitionOfDone' | 'acceptance'> & { can: { moveAny: boolean; columns: boolean } };
+export type Column = Board['columns'][number];
+export type BoardItem = Column['items'][number];
+export type Item = Omit<BoardItem, 'movable'>;
+
+export const waitsForAnswer = (item: { status: Item['status']; answer: { outcome: 'accepted' | 'returned' } | null }): boolean => item.status === 'done' && item.answer?.outcome !== 'accepted';
+
+/** The words of the page, for the project's own day. */
+export function useSprintWords(today: string): SprintPageWords {
+  const { locale } = useLook();
+  return useMemo(() => sprintPageWords(locale, today), [locale, today]);
+}
+
+/** Whose side somebody on an item stands on, and what they last said of it: the server decides who reads that. */
+export function useVoices(today: string) {
+  const { locale } = useLook();
+  const { data } = useCommitments();
+  return useMemo(() => {
+    const levels = taskPanelWords(locale, today).question.levels;
+    const people = new Map((data?.people ?? []).map((p) => [p.name, sideOf(p, data!.myPersonId)] as const));
+    const said = new Map(
+      (data?.commitments ?? []).flatMap((c) => {
+        const order: readonly Confidence[] = ['will_miss', 'at_risk', 'likely', 'sure'];
+        const fresh = c.owners.filter((o) => !o.stale && o.confidence).map((o) => o.confidence!);
+        const level = order.find((l) => fresh.includes(l));
+        return level ? [[c.taskId, { state: STONE_OF[level], words: levels[level].words }] as const] : [];
+      }),
+    );
+    const owners = new Map((data?.commitments ?? []).flatMap((c) => c.owners.map((o) => [`${c.taskId} ${o.personId}`, o] as const)));
+    return {
+      side: (name: string): Side => people.get(name) ?? 'us',
+      said: (id: string): { state: StoneState; words: string } | null => said.get(id) ?? null,
+      nameOf: (personId: string): string | null => data?.people.find((p) => p.id === personId)?.name ?? null,
+      /** One person's own last word on one item. */
+      of: (id: string, personId: string) => owners.get(`${id} ${personId}`) ?? null,
+    };
+  }, [data, locale, today]);
+}
+
+/** A change that waits for the server. It is said once it is there, and a refusal says why in the panel that asked for it. */
+export function useSave(says: typeof sprintsErrorText = sprintsErrorText) {
+  const refresh = useRefreshSprints();
+  const say = useSaid();
+  const { m } = useLook();
+  const save = useMutation({
+    mutationFn: async ({ run }: { run: () => Promise<unknown>; done?: string | undefined; then?: (() => void) | undefined }) => {
+      await run();
+      await refresh();
+    },
+    meta: { saysWhy: true },
+    onSuccess: (_, { done, then }) => {
+      then?.();
+      if (done) say.success(done);
+    },
+  });
+  return {
+    run: (run: () => Promise<unknown>, done?: string, then?: () => void) => save.mutate({ run, done, then }),
+    busy: save.isPending,
+    error: save.error,
+    /** Why it was refused, in a person's words. */
+    why: save.error ? says({ m }, save.error) : undefined,
+    reset: save.reset,
+  };
+}
+
+export type Save = ReturnType<typeof useSave>;
+
+export type Open =
+  | { kind: 'full'; item: BoardItem; to: Column }
+  | { kind: 'answers' | 'means' | 'columns' | 'close' | 'cancel' | 'past' | 'retrospectives' }
+  | { kind: 'add'; bug: boolean }
+  | null;
+
+export function useWork(board: Board, { flow, unit }: { flow: boolean; unit: CountUnitWord }) {
+  const { m, layout } = useLook();
+  const { project } = useSession();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ item?: string }>();
+  const w = useSprintWords(board.today);
+  const voices = useVoices(board.today);
+  const instant = useInstant();
+  const say = useSaid();
+  const [open, setOpen] = useState<Open>(null);
+  const { columns } = board;
+  const items = useMemo(() => columns.flatMap((c) => c.items), [columns]);
+  const first = useMemo(() => {
+    const at = openingColumn(columns.map((c) => ({ id: c.id, name: '', category: c.category, limit: c.limit })), new Map(columns.map((c) => [c.id, c.count])));
+    return columns.find((c) => c.id === at?.id && c.count) ?? columns.find((c) => c.count) ?? columns[0];
+  }, [columns]);
+  const [picked, pick] = useState<string | null>(null);
+  const shown = columns.find((c) => c.id === picked && c.count) ?? first;
+
+  const put = (item: BoardItem, to: Column) => {
+    const input = { projectId: project!.id, taskId: item.id, columnId: to.id };
+    const { undo } = flow ? instant(flowColumn, input, item.version) : instant(sprintColumn, input, item.version);
+    say.success(w.named(w.fill(w.board.moved, { column: w.column(to) }), item.name), { label: w.schedule.undo, run: undo });
+  };
+  /** Moves an item, at once; into a column that holds its limit already it asks first, and is never refused. */
+  const move = (item: BoardItem, to: Column) => {
+    if (to.id === item.columnId || !item.movable) return;
+    if (moveAsks(to, to.count)) setOpen({ kind: 'full', item, to });
+    else put(item, to);
+  };
+  return {
+    w,
+    m,
+    board,
+    flow,
+    unit,
+    phone: layout === 'phone',
+    today: board.today,
+    projectId: project?.id ?? '',
+    columns,
+    items,
+    shown,
+    pick,
+    voices,
+    say,
+    move,
+    put,
+    open,
+    setOpen,
+    close: () => setOpen(null),
+    itemOpen: params.item ?? null,
+    openItem: (id: string | null) => router.setParams({ item: id ?? undefined }),
+    waiting: items.filter(waitsForAnswer),
+  };
+}
+
+export type Work = ReturnType<typeof useWork>;

@@ -267,7 +267,7 @@ function Remove({ label, name, onPress }: { label: string; name: string; onPress
   );
 }
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
+export function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View role="group" aria-label={label} style={{ gap: 8 }}>
       <Words as="note" weight="600" heading={3}>
@@ -278,8 +278,8 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One thing to narrow by. Chosen, it is filled. */
-function Pill({ words, on, onPress, landing }: { words: string; on: boolean; onPress: () => void; landing?: string }) {
+/** One of several to choose, and any number of them may be. Chosen, it is filled. */
+export function Pill({ words, on, onPress, landing }: { words: string; on: boolean; onPress: () => void; landing?: string }) {
   const { c } = useLook();
   const place = usePlace<TargetNode>(landing);
   return (

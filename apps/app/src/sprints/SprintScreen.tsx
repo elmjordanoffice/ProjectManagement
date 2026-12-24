@@ -1,428 +1,271 @@
 /**
- * Run → Sprint (docs/delivery-and-agile.md sections 3.1, 7.4, 9 and 10.1): "Will the sprint land?"
- * Three views, which fit a 390-wide phone in Arabic: Sprint, Board and Stand-up. The Sprint view is the
- * page pattern: the sentence as the burndown's title, "9 points left with 2 working days to go.", the
- * burndown, the goal under it, and at most three things: items stuck, done items waiting for the
- * product owner, and items added after the start; then "Show more": every item by column, the
- * sprint's dates, its review and retrospective, and past sprints with done per sprint. The team lead and
- * the managers close the sprint from its last day with the close sheet prepared, and plan the next one
- * from the day before; the project manager alone cancels one, with a reason. What each person is offered
- * follows section 3.4 through agileNav: the sponsor reads Sprint and Board, with no Stand-up and no
- * retrospective.
+ * The sprint that runs (docs/ui/pages/workbench.md section 3): the board, the burndown and the stand-up, under one line
+ * that says how much of it is done, a brick a point. It opens on the board. On its last day the page's one action becomes
+ * closing it; until then planning the next one is an outline. What each person is offered is the server's to say: the
+ * sponsor reads the board and the burndown, and meets no stand-up and no retrospective.
  */
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { SprintView as SprintViewKey } from '@almodeer/domain';
-import { amountPhrase, closeNotesLine, formatDate, interpolate } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
-import { quotedName } from '../plan/format';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useAgileNav } from '../shell/nav';
-import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { VisualCard } from '../overview/TodayVisuals';
-import { Button, Card, EmptyState, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, RadioGroup, Segmented, Sheet, Text, TextField, useToast } from '../ui';
-import { SprintSkeleton } from './Skeletons';
-import { ArrowsClockwiseIcon } from '../ui/icons';
-import { BurndownCard, VelocityCard } from '../rituals/Charts';
-import { StandupView } from '../rituals/Standup';
-import { GroupTitle } from './BacklogScreen';
-import { sprintsErrorText, useBoard, useCloseSheet, useRefreshSprints, useSprint, type CloseSheetPage, type SprintPage } from './data';
-import { ItemRow } from './ItemRow';
-import { ItemSheet } from './ItemSheet';
-import { SprintBoard } from './SprintBoard';
-import { columnLabel, goalLine, sprintLabel } from './words';
+import type { AgileNav, SprintView } from '@almodeer/domain';
+import type { CountUnitWord } from '@almodeer/i18n';
+import { useInFrame } from '../kit/frame/FrameTop';
+import { useLook } from '../kit/look';
+import { Filter, Go, Loading, Menu, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
+import type { MenuWay } from '../kit/parts/contract';
+import { Words } from '../kit/Words';
+import { Workbench } from '../kit/Workbench';
 import { usePlanLive } from '../plan/data';
+import { useHeard } from '../plan/said';
+import { SaidBar } from '../schedule/Bars';
+import { useAgileNav } from '../shell/nav';
+import { ArrowsClockwiseIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, KanbanIcon, PlusIcon, XIcon } from '../ui/icons';
+import { BoardView } from './BoardView';
+import { Strip } from './Bricks';
+import { ClosePanel } from './ClosePanel';
+import { ColumnsPanel } from './ColumnsPanel';
+import { useBacklog, useBoard, useSprint, type BoardPage, type SprintPage } from './data';
+import { ItemPanel } from './ItemPanel';
+import { barsOf, LeftView, Records } from './LeftView';
+import { AddItemPanel, AnswersPanel, CancelPanel, FullPanel, MeansPanel, PastPanel, PastRows } from './Panels';
+import { PastDrawing, useTall } from './Points';
+import { StandupView } from './StandupView';
+import { useSprintWords, useWork, type Work } from './useWork';
+
+type Offer = NonNullable<AgileNav['sprint']>;
+type Running = SprintPage & { sprint: NonNullable<SprintPage['sprint']>; burndown: NonNullable<SprintPage['burndown']> };
 
 export default function SprintScreen() {
-  // The sprint, its board and its stand-up show someone else's change as it is made (the plan's channel).
+  // Someone else's change to an item, a column or the sprint shows as it is made.
   usePlanLive();
-  const t = useTheme();
-  const router = useRouter();
-  const params = useLocalSearchParams<{ view?: string; item?: string }>();
-  const offer = useAgileNav();
-  const page = useSprint();
-  const [closing, setClosing] = useState(false);
-  const views = offer?.sprint?.views ?? [];
-  const view: SprintViewKey = views.includes(params.view as SprintViewKey) ? (params.view as SprintViewKey) : 'sprint';
-  const open = (id: string | null) => router.setParams({ item: id ?? undefined });
-  if (!offer || (offer.sprint && page.isPending)) return <SprintSkeleton />;
-  if (!offer.sprint) return <EmptyState icon={ArrowsClockwiseIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
-  if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
-  const p = page.data;
-  const s = p.sprint;
-  const date = (d: string) => formatDate(t.locale, d, 'long');
-  // One main action: closing the sprint from its last day, or else planning the next from the day before the current one ends.
-  const main =
-    s && p.closeOffered && p.can.close
-      ? { label: interpolate(t.m.agile.sprint.close, { number: String(s.number) }), onPress: () => setClosing(true) }
-      : p.next && p.planningOffered && p.can.plan
-        ? { label: interpolate(t.m.agile.sprint.plan, { number: String(p.next.number) }), onPress: () => router.push('/run/sprint/next' as Href) }
-        : undefined;
-  return (
-    <View style={{ gap: space[4] }}>
-      <PageHeader
-        compact
-        title={t.m.agile.pages.sprint}
-        fact={s ? `${sprintLabel(t.locale, s)} · ${interpolate(t.m.sprints.sprint.dates, { start: date(s.startsOn), end: date(s.endsOn) })}` : undefined}
-        main={main}
-      />
-      {views.length > 1 ? (
-        <View style={{ marginTop: -space[4] }}>
-          <Segmented
-            label={t.m.sprints.viewsLabel}
-            value={view}
-            segments={views.map((v) => ({ value: v, label: t.m.agile.sprintViews[v] }))}
-            onChange={(v) => router.push((v === 'sprint' ? '/run/sprint' : `/run/sprint?view=${v}`) as Href)}
-            views
-          />
-        </View>
-      ) : null}
-      {view === 'sprint' ? <SprintView page={p} onOpen={open} /> : null}
-      {view === 'board' ? <BoardView onOpen={open} /> : null}
-      {view === 'standup' ? <StandupView /> : null}
-      {s && p.can.close ? <CloseSprintSheet open={closing} onClose={() => setClosing(false)} /> : null}
-      <ItemSheet itemId={params.item ?? null} onClose={() => open(null)} />
-    </View>
-  );
-}
-
-function BoardView({ onOpen }: { onOpen: (id: string) => void }) {
+  const nav = useAgileNav();
+  const { m, layout } = useLook();
+  const sprint = useSprint();
   const board = useBoard();
-  if (board.isPending) return <PageSkeleton rows={4} />;
-  if (!board.data) return <ErrorState onRetry={() => void board.refetch()} detail={board.error?.message} />;
-  return <SprintBoard page={board.data} onOpen={onOpen} />;
-}
-
-/** A list of items under its title, each row opening the item. */
-function ItemGroup({ title, items, onOpen, level = 2 }: { title: string; items: SprintPage['items']; onOpen: (id: string) => void; level?: 2 | 3 }) {
-  return (
-    <View style={{ gap: space[2] }}>
-      {level === 2 ? (
-        <GroupTitle title={title} count={items.length} />
-      ) : (
-        <Text variant="headline" level={3}>
-          {title}
-        </Text>
-      )}
-      <Card padding={space[2]}>
-        <View role="list" aria-label={title}>
-          {items.map((item) => (
-            <ItemRow key={item.id} item={item} moves={[]} onMove={() => undefined} onOpen={() => onOpen(item.id)} />
-          ))}
-        </View>
-      </Card>
-    </View>
-  );
-}
-
-/**
- * A sprint's review and retrospective, each recorded or not yet, opened from here: the review for
- * everyone who reads the sprint, the retrospective for the team only (section 3.4; decision E55).
- */
-export function SprintRecords({ number, recorded }: { number: number; recorded: { review: boolean; retrospective: boolean } }) {
-  const t = useTheme();
-  const offer = useAgileNav()?.sprint;
-  const r = t.m.rituals.records;
-  const state = (yes: boolean) => (yes ? t.m.rituals.sprintPage.recordedShort : t.m.rituals.sprintPage.notRecordedShort);
-  return (
-    <Group title={t.m.rituals.sprintPage.records}>
-      <GroupRow title={r.review} subtitle={state(recorded.review)} href={`/run/sprint/${number}/review`} />
-      {offer?.retrospective ? <GroupRow title={r.retrospective} subtitle={state(recorded.retrospective)} href={`/run/sprint/${number}/retrospective`} /> : null}
-    </Group>
-  );
-}
-
-function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) => void }) {
-  const t = useTheme();
-  const router = useRouter();
-  const [more, setMore] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const s = page.sprint;
-  const w = t.m.sprints.sprint;
-  const date = (d: string) => formatDate(t.locale, d, 'long');
-  if (!s) {
-    return (
-      <View style={{ gap: space[4] }}>
-        <VisualCard title={page.next ? interpolate(w.nextLine, { number: String(page.next.number), date: date(page.next.startsOn) }) : t.m.agile.sprint.none} testID="sprint-sentence" />
-        <PastSprints page={page} />
-      </View>
-    );
+  const w = useSprintWords(sprint.data?.today ?? '');
+  const data = sprint.data;
+  useInFrame({ name: data?.sprint ? w.sprint(data.sprint) : w.page });
+  if (nav?.sprint && data && board.data) {
+    if (data.sprint && data.burndown) return <Desk data={data as Running} board={board.data} offer={nav.sprint} />;
+    return <NoneRuns data={data} />;
   }
-  const things = [
-    { key: 'stuck', title: w.things.stuck, items: page.stuck },
-    { key: 'waiting', title: w.things.waiting, items: page.waiting },
-    { key: 'added', title: w.things.added, items: page.added },
-  ].filter((g) => g.items.length > 0);
-  const byColumn = page.columns.map((c) => ({ column: c, items: page.items.filter((i) => i.columnId === c.id) })).filter((g) => g.items.length > 0);
-  // The review and retrospective are offered from the sprint's last day, and shown once held.
-  const records = page.today >= s.endsOn || s.recorded.review || s.recorded.retrospective;
+  const failed = sprint.isError ? sprint : board.isError ? board : null;
   return (
-    <View style={{ gap: space[4] }}>
-      <BurndownCard figures={page.burndown!} chart={page.burndownChart!} today={page.today} endsOn={s.endsOn} testID="sprint-sentence">
-        {s.goal ? (
-          <Text variant="body" testID="sprint-goal">
-            {goalLine(t.locale, t.m, s.goal)}
-          </Text>
-        ) : null}
-      </BurndownCard>
-      {things.length === 0 ? (
-        <Text variant="body" tone="muted">
-          {w.nothingListed}
-        </Text>
+    <Workbench name={w.page} flow>
+      {nav && !nav.sprint ? (
+        <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
+      ) : failed ? (
+        <NotLoaded error={failed.error} onRetry={() => void Promise.all([sprint.refetch(), board.refetch()])} />
       ) : (
-        things.map((g) => <ItemGroup key={g.key} title={g.title} items={g.items} onOpen={onOpen} />)
+        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 420 }]} />
       )}
-      {records ? <SprintRecords number={s.number} recorded={s.recorded} /> : null}
-      <View style={{ alignItems: 'flex-start' }}>
-        <Button label={more ? w.showLess : w.showMore} variant="quiet" aria-expanded={more} onPress={() => setMore(!more)} />
-      </View>
-      {more ? (
-        <View style={{ gap: space[4] }}>
-          <Text variant="footnote" tone="muted">
-            {`${interpolate(w.dates, { start: date(s.startsOn), end: date(s.endsOn) })}. ${interpolate(w.closeOn, { number: String(s.number), date: date(s.endsOn) })}`}
-          </Text>
-          <GroupTitle title={w.everyItem} count={page.items.length} />
-          {byColumn.map((g) => (
-            <ItemGroup key={g.column.id} title={columnLabel(t.locale, g.column)} items={g.items} onOpen={onOpen} level={3} />
-          ))}
-          {records ? null : <SprintRecords number={s.number} recorded={s.recorded} />}
-          <PastSprints page={page} />
-          {page.can.cancel ? (
-            <View style={{ alignItems: 'flex-start' }}>
-              <Button label={t.m.agile.sprint.cancel} variant="quiet" onPress={() => setCancelling(true)} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {page.can.cancel ? <CancelSprintSheet open={cancelling} onClose={() => setCancelling(false)} sprint={s} /> : null}
-      {page.next && page.planningOffered && page.can.plan && page.closeOffered ? (
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={interpolate(t.m.agile.sprint.plan, { number: String(page.next.number) })} variant="quiet" onPress={() => router.push('/run/sprint/next' as Href)} />
-        </View>
-      ) : null}
+    </Workbench>
+  );
+}
+
+/** How much of what stands on the board is done, in the unit the sprint is counted in. */
+export function tallyOf(items: Work['items'], unit: CountUnitWord) {
+  const size = (item: Work['items'][number]) => (unit === 'points' ? (item.estimate ?? 0) : 1);
+  const total = items.reduce((sum, i) => sum + size(i), 0);
+  const done = items.reduce((sum, i) => sum + (i.status === 'done' ? size(i) : 0), 0);
+  return { done: Math.round(done * 10) / 10, total: Math.round(total * 10) / 10 };
+}
+
+function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: Offer }) {
+  const { sprint, burndown } = data;
+  const { unit } = burndown;
+  const page = useWork(board, { flow: false, unit });
+  const { w, phone, items, columns, shown, open, setOpen, close } = page;
+  const { layout, scale } = useLook();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string }>();
+  const backlog = useBacklog();
+  const [said, hush] = useHeard(!page.itemOpen);
+  const views = offer.views;
+  const asked = params.view as SprintView | undefined;
+  const view: SprintView = asked && views.includes(asked) ? asked : 'board';
+  const go = (id: SprintView) => router.push((id === 'board' ? '/run/sprint' : `/run/sprint?view=${id}`) as Href);
+  const togo = w.togo(burndown.daysToGo, burndown.case === 'past_end');
+  const tally = tallyOf(items, unit);
+  const tablet = layout === 'tablet';
+  const closing = data.closeOffered && data.can.close;
+  const plans = data.can.plan && data.next;
+  const planNext = plans ? w.of(w.plan, plans) : null;
+  const toPlan = () => router.push('/run/sprint/next' as Href);
+  const rituals = { retrospective: offer.retrospective, records: offer.review === 'record' };
+  const kinds = views.map((id) => ({ id, words: w.views[id] }));
+  const switcher = views.length > 1 ? <Filter label={w.views.label} small={tablet} kinds={kinds} chosen={view} onChoose={go} /> : undefined;
+  const span = w.span(sprint.startsOn, sprint.endsOn);
+  const strip = tally.total > 0 ? <StripOf page={page} unit={unit} tally={tally} /> : null;
+  const goal = sprint.goal ? (
+    <Words as={phone ? 'body' : 'note'} record="whole" weight="400" balance={false} style={{ flexShrink: 1 }}>
+      {sprint.goal}
+    </Words>
+  ) : null;
+  const wide = scale < 1.5;
+  const row =
+    phone || (!goal && !strip && !tablet) ? undefined : (
+      <>
+        {tablet ? switcher : <View style={{ flexShrink: 1, minWidth: 0 }}>{goal}</View>}
+        {strip ? <View style={wide ? { marginStart: 'auto', flexGrow: 1, maxWidth: 560, minWidth: 0 } : { width: '100%' }}>{strip}</View> : null}
+      </>
+    );
+  const kindsToAdd = backlog.data?.can.add ?? [];
+  const ways: MenuWay[][] = [
+    [
+      ...(phone && planNext && !closing ? [{ words: planNext, icon: ArrowsClockwiseIcon, onPress: toPlan }] : []),
+      ...(kindsToAdd.length ? [{ words: kindsToAdd.length === 1 && kindsToAdd[0] === 'bug' ? w.menu.addBug : w.menu.add, icon: PlusIcon, onPress: () => setOpen({ kind: 'add', bug: false }) }] : []),
+      ...(data.can.columns ? [{ words: w.menu.columns, icon: KanbanIcon, onPress: () => setOpen({ kind: 'columns' as const }) }] : []),
+      ...(closing && planNext ? [{ words: planNext, icon: ArrowsClockwiseIcon, onPress: toPlan }] : []),
+      ...(data.can.close && !closing ? [{ words: w.of(w.close, sprint), note: w.fill(w.menu.closeFrom, { date: w.day(sprint.endsOn) }), icon: CheckCircleIcon, onPress: () => setOpen({ kind: 'close' as const }) }] : []),
+    ],
+    [
+      { words: sprint.recorded.review || offer.review === 'read' ? w.records.openReview : w.records.review, onPress: () => router.push(`/run/sprint/${sprint.number}/review` as Href) },
+      ...(offer.retrospective ? [{ words: sprint.recorded.retrospective ? w.records.openRetrospective : w.records.retrospective, onPress: () => router.push(`/run/sprint/${sprint.number}/retrospective` as Href) }] : []),
+      { words: w.menu.past, icon: ClockCounterClockwiseIcon, onPress: () => setOpen({ kind: 'past' as const }) },
+    ],
+    ...(data.can.cancel ? [[{ words: w.menu.cancel, icon: XIcon, quiet: true, onPress: () => setOpen({ kind: 'cancel' as const }) }]] : []),
+  ].filter((group) => group.length);
+  const over = phone ? (
+    <View style={{ gap: 6 }}>
+      {strip}
+      <Words tone={burndown.case === 'past_end' ? 'lateInk' : 'mute'}>{tally.total > 0 ? [w.doneOf(w.tally, unit, tally.done, tally.total), togo].filter(Boolean).join(w.comma) : togo}</Words>
+      {goal}
     </View>
-  );
-}
-
-/** The sprints closed or cancelled, latest first, each opening its own page, under done per sprint. */
-function PastSprints({ page }: { page: SprintPage }) {
-  const t = useTheme();
-  const w = t.m.sprints.sprint;
-  if (page.past.length === 0) return null;
+  ) : tablet && goal ? (
+    <View style={{ paddingBottom: 6 }}>{goal}</View>
+  ) : null;
+  const records = <Records data={{ today: data.today, sprint, ...rituals }} w={w} />;
   return (
-    <View style={{ gap: space[3] }}>
-      <GroupTitle title={w.pastSprints} count={page.past.length} />
-      <VelocityCard figures={page.velocity} chart={page.velocityChart} />
-      <Group label={w.pastSprints}>
-        {page.past.map((s) => (
-          <GroupRow
-            key={s.id}
-            title={sprintLabel(t.locale, s)}
-            subtitle={
-              s.state === 'cancelled'
-                ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' })
-                : s.done && s.planned
-                  ? interpolate(t.m.agile.burndown.title.closed, {
-                      number: String(s.number),
-                      done: String(s.done.pointsTenths === null ? s.done.items : s.done.pointsTenths / 10),
-                      scope: amountPhrase(t.locale, s.done.pointsTenths === null ? 'items' : 'points', s.planned.pointsTenths === null ? s.planned.items : s.planned.pointsTenths / 10, 'of'),
-                    })
-                  : null
-            }
-            href={`/run/sprint/${s.number}`}
-          />
-        ))}
-      </Group>
-    </View>
-  );
-}
-
-/**
- * The close sheet (section 7.3; D7), prepared so one tap closes the sprint: each unfinished item set
- * for the next sprint, which the team lead can send back to the backlog instead; each done item the
- * product owner has not answered, which stays done; and what closing records.
- */
-function CloseSprintSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useTheme();
-  const w = t.m.sprints.close;
-  const sheet = useCloseSheet(open);
-  const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshSprints();
-  const { project } = useSession();
-  const [choices, setChoices] = useState<Record<string, 'next' | 'backlog'>>({});
-  const data = sheet.data;
-  const choiceOf = (id: string, prepared: 'next' | 'backlog') => choices[id] ?? prepared;
-  const close = useMutation({
-    mutationFn: () =>
-      client.sprints.close.mutate({
-        projectId: project!.id,
-        sprintId: data!.sprint.id,
-        version: data!.sprint.version,
-        choices: Object.fromEntries(data!.unfinished.map((u) => [u.item.id, choiceOf(u.item.id, u.choice)])),
-      }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(interpolate(w.closed, { number: String(data!.sprint.number) }));
-      setChoices({});
-      onClose();
-    },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
-  });
-  const title = data ? interpolate(t.m.agile.sprint.close, { number: String(data.sprint.number) }) : t.m.common.loading;
-  const unit = data && data.sheet.done.pointsTenths !== null && data.sheet.held.pointsTenths !== null && data.estimates === 'points' ? 'points' : 'items';
-  const amount = (x: { pointsTenths: number | null; items: number }) => (unit === 'points' ? x.pointsTenths! / 10 : x.items);
-  const phone = t.layout === 'phone';
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={title}
-      width={620}
-      detent={phone ? 'full' : undefined}
-      footer={data ? <Button label={title} variant="primary" block={phone} disabled={!data.sheet.canClose} loading={close.isPending} onPress={() => close.mutate()} /> : undefined}
-    >
-      {data ? (
-        <View style={{ gap: space[5] }}>
-          {!data.sheet.canClose ? (
-            <Text variant="body" role="status">
-              {interpolate(t.m.sprints.sprint.closeOn, { number: String(data.sprint.number), date: formatDate(t.locale, data.sprint.endsOn, 'long') })}
-            </Text>
-          ) : null}
-          <Text variant="body" weight="600">
-            {interpolate(w.records, { done: String(amount(data.sheet.done)), scope: amountPhrase(t.locale, unit, amount(data.sheet.held), 'of') })}
-          </Text>
-          <View style={{ gap: space[3] }}>
-            <Text variant="headline" level={2}>
-              {w.unfinished}
-            </Text>
-            {data.unfinished.length === 0 ? (
-              <Text variant="body" tone="muted">
-                {w.nothingUnfinished}
-              </Text>
-            ) : (
-              <>
-                <Text variant="footnote" tone="muted">
-                  {data.next ? interpolate(w.unfinishedNext, { number: String(data.next.number) }) : w.unfinishedNoNext}
-                </Text>
-                {data.unfinished.map((u) => (
-                  <RadioGroup<'next' | 'backlog'>
-                    key={u.item.id}
-                    label={interpolate(w.choiceLabel, { name: quotedName(t.locale, u.item.name) })}
-                    value={choiceOf(u.item.id, u.choice)}
-                    onChange={(v) => setChoices({ ...choices, [u.item.id]: v })}
-                    options={[
-                      ...(data.next ? [{ value: 'next' as const, label: `${t.m.agile.sprint.closeNext}: ${sprintLabel(t.locale, data.next)}` }] : []),
-                      { value: 'backlog' as const, label: t.m.agile.sprint.closeBacklog },
-                    ]}
-                  />
-                ))}
-              </>
-            )}
-          </View>
-          {data.heldBack.length > 0 && project ? <HeldBackNotes projectId={project.id} notes={data.heldBack} /> : null}
-          {data.waiting.length > 0 ? (
-            <View style={{ gap: space[2] }}>
-              <Text variant="headline" level={2}>
-                {w.waiting}
-              </Text>
-              <Text variant="footnote" tone="muted">
-                {w.waitingHelp}
-              </Text>
-              <View role="list" aria-label={w.waiting}>
-                {data.waiting.map((item) => (
-                  <ItemRow key={item.id} item={item} moves={[]} onMove={() => undefined} />
-                ))}
-              </View>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </Sheet>
-  );
-}
-
-/**
- * The sprint's "What held us back" notes that have not become anything yet, each offered as a lesson
- * with one tap and no author (docs/knowledge-and-archive.md section 13.3). The draft counts only once a
- * manager confirms it, as every draft does.
- */
-function HeldBackNotes({ projectId, notes }: { projectId: string; notes: CloseSheetPage['heldBack'] }) {
-  const t = useTheme();
-  const client = useTRPCClient();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const trpc = useTRPC();
-  const [made, setMade] = useState<string[]>([]);
-  const lesson = useMutation({
-    mutationFn: (noteId: string) => client.retrospective.toLesson.mutate({ projectId, noteId }),
-    onSuccess: async (_r, noteId) => {
-      setMade((m) => [...m, noteId]);
-      await Promise.all([qc.invalidateQueries(trpc.registers.pathFilter()), qc.invalidateQueries(trpc.retrospective.pathFilter())]);
-      toast.success(t.m.knowledge.moments.madeLesson);
-    },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
-  });
-  const left = notes.filter((n) => !made.includes(n.id));
-  if (left.length === 0) return null;
-  return (
-    <View style={{ gap: space[2] }} testID="held-back-notes">
-      <Text variant="headline" level={2}>
-        {t.m.agile.retro.lists.held_back}
-      </Text>
-      <Text variant="footnote" tone="muted">
-        {closeNotesLine(t.locale, left.length)}
-      </Text>
-      <View role="list" aria-label={t.m.agile.retro.lists.held_back} style={{ gap: space[2] }}>
-        {left.map((n) => (
-          <View key={n.id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
-            <Text variant="body" autoDirection style={{ flex: 1, minWidth: 160 }}>
-              {n.text}
-            </Text>
-            <Button label={t.m.agile.retro.makeLesson} size="small" loading={lesson.isPending && lesson.variables === n.id} onPress={() => lesson.mutate(n.id)} />
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** Cancelling a sprint (section 7.3): the project manager's, with a reason; its items go back to the backlog. */
-function CancelSprintSheet({ open, onClose, sprint }: { open: boolean; onClose: () => void; sprint: NonNullable<SprintPage['sprint']> }) {
-  const t = useTheme();
-  const w = t.m.sprints.sprint.cancel;
-  const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshSprints();
-  const { project } = useSession();
-  const [reason, setReason] = useState('');
-  const cancel = useMutation({
-    mutationFn: () => client.sprints.cancel.mutate({ projectId: project!.id, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(interpolate(w.done, { number: String(sprint.number) }));
-      onClose();
-    },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
-  });
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={interpolate(w.title, { number: String(sprint.number) })}
-      description={w.help}
-      width={520}
-      footer={
+    <Workbench
+      name={w.sprint(sprint)}
+      count={phone ? span : [span, togo].filter(Boolean).join(w.comma)}
+      views={tablet ? undefined : switcher}
+      end={
         <>
-          <Button label={t.m.common.cancel} onPress={onClose} />
-          <Button label={w.confirm} variant="destructive" disabled={!reason.trim()} loading={cancel.isPending} onPress={() => cancel.mutate()} />
+          <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} />
+          {closing && !phone ? (
+            <View style={{ marginStart: 10 }}>
+              <Go landing="close" onPress={() => setOpen({ kind: 'close' })}>
+                {w.of(w.close, sprint)}
+              </Go>
+            </View>
+          ) : planNext && !phone ? (
+            <View style={{ marginStart: 10 }}>
+              <Second onPress={toPlan}>{planNext}</Second>
+            </View>
+          ) : null}
         </>
       }
+      row={row}
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : undefined}
+      flow={view !== 'board'}
     >
-      <TextField label={w.reason} value={reason} onChangeText={setReason} multiline maxLength={500} autoFocus />
-    </Sheet>
+      {closing && phone ? (
+        <View style={{ marginTop: 4, marginBottom: 14 }}>
+          <Go wide landing="close" onPress={() => setOpen({ kind: 'close' })}>
+            {w.of(w.close, sprint)}
+          </Go>
+        </View>
+      ) : null}
+      {view === 'board' ? (
+        <BoardView
+          page={page}
+          before={
+            <>
+              {over}
+              {phone ? (
+                <View style={{ marginTop: 14 }}>
+                  <Filter small label={w.board.column} kinds={columns.filter((c) => c.count).map((c) => ({ id: c.id, words: w.column(c), count: c.count }))} chosen={shown?.id ?? ''} onChoose={page.pick} />
+                </View>
+              ) : null}
+            </>
+          }
+          after={records}
+        />
+      ) : (
+        <>
+          {over}
+          {view === 'standup' ? <StandupView page={page} sprintId={sprint.id} /> : <LeftView page={page} data={{ ...data, ...rituals }} />}
+        </>
+      )}
+      <ItemPanel itemId={page.itemOpen} onClose={() => page.openItem(null)} />
+      <WorkPanels page={page} />
+      {open?.kind === 'close' ? <ClosePanel page={page} sprint={sprint} retrospective={offer.retrospective} /> : null}
+      {open?.kind === 'cancel' ? <CancelPanel page={page} sprint={sprint} /> : null}
+      {open?.kind === 'past' ? <PastPanel page={page} past={data.past} /> : null}
+      {open?.kind === 'add' && backlog.data ? <AddItemPanel w={w} projectId={page.projectId} backlog={backlog.data} onClose={close} /> : null}
+    </Workbench>
+  );
+}
+
+/** The panels a sprint and work in flow share. */
+export function WorkPanels({ page }: { page: Work }) {
+  const { open } = page;
+  return (
+    <>
+      {open?.kind === 'full' ? <FullPanel page={page} item={open.item} to={open.to} /> : null}
+      {open?.kind === 'answers' ? <AnswersPanel page={page} /> : null}
+      {open?.kind === 'means' ? <MeansPanel page={page} /> : null}
+      {open?.kind === 'columns' ? <ColumnsPanel page={page} /> : null}
+    </>
+  );
+}
+
+/** "12 of 21 points done" and one brick a point. On a phone the words stand under it with the days that are left. */
+function StripOf({ page, unit, tally }: { page: Work; unit: CountUnitWord; tally: { done: number; total: number } }) {
+  const { w, items, phone } = page;
+  const sized = useMemo(() => items.map((i) => ({ points: i.estimate ?? 0, done: i.status === 'done' })), [items]);
+  if (phone) return <Strip items={sized} points={unit === 'points'} />;
+  return (
+    <Strip
+      items={sized}
+      points={unit === 'points'}
+      most={400}
+      words={
+        <Words as="note" tone="mute" piece>
+          {w.doneOf(w.tally, unit, tally.done, tally.total)}
+        </Words>
+      }
+    />
+  );
+}
+
+/** No sprint runs: when the next one can start, and what the last ones finished. */
+function NoneRuns({ data }: { data: SprintPage }) {
+  const w = useSprintWords(data.today);
+  const router = useRouter();
+  const height = useTall();
+  const { next, velocity, past, can, today } = data;
+  const bars = useMemo(() => barsOf(data, w.sprint), [data, w]);
+  const most = Math.max(1, ...bars.flatMap((b) => [b.planned ?? 0, b.done]));
+  const says = next ? w.of(next.startsOn <= today ? w.none.nextNow : w.none.next, next, { date: w.day(next.startsOn) }) : w.none.noNext;
+  return (
+    <Workbench name={w.page} flow>
+      <View style={{ gap: 40, paddingTop: 12, maxWidth: 680 }}>
+        <View style={{ gap: 14 }}>
+          <View style={{ gap: 4 }}>
+            <Words as="title" heading={2}>
+              {w.none.title}
+            </Words>
+            <Words tone="mute">{says}</Words>
+          </View>
+          {can.plan ? (
+            <View style={{ flexDirection: 'row' }}>
+              {next ? <Go onPress={() => router.push('/run/sprint/next' as Href)}>{w.of(w.plan, next)}</Go> : <Second onPress={() => router.push('/plan/backlog' as Href)}>{w.toBacklog}</Second>}
+            </View>
+          ) : null}
+        </View>
+        {bars.length ? <PastDrawing bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most, height }} /> : null}
+        {past.length ? (
+          <View style={{ gap: 6 }}>
+            <Words weight="600" heading={2}>
+              {w.pastList.title}
+            </Words>
+            <PastRows w={w} past={past} />
+          </View>
+        ) : null}
+      </View>
+    </Workbench>
   );
 }
