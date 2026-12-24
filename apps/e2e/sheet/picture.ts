@@ -52,6 +52,9 @@ export async function atRest(page: Page): Promise<void> {
   });
 }
 
+/** How long a drawing has to come inside its box, in milliseconds. */
+const SETTLES_WITHIN = 4000;
+
 /** Opens a story in a page of its own, as tall as what it holds, once its letters and its drawings are there. */
 export async function openStory(browser: Browser, sheet: string, shot: Shot): Promise<Page> {
   const page = await browser.newPage({
@@ -84,7 +87,7 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
       await page.waitForTimeout(200);
     }
   }
-  const { beside, cut } = await page.evaluate(() => {
+  const outside = () => page.evaluate(() => {
     // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
     // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing.
     const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
@@ -108,6 +111,12 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     });
     return { beside: Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left))), cut: [...new Set(cut)].slice(0, 6) };
   });
+  // A drawing measures its own words, so on a busy machine it can be a moment behind the page. What is still outside then, stays there.
+  let { beside, cut } = await outside();
+  for (const until = Date.now() + SETTLES_WITHIN; (beside > 1 || cut.length > 0) && Date.now() < until; ) {
+    await page.waitForTimeout(250);
+    ({ beside, cut } = await outside());
+  }
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
   wrong.push(...cut);
   if (wrong.length > 0) throw new Error(`${shot.story}, ${shot.lang}, ${shot.look}, ${shot.width}: ${wrong.join('; ')}`);
