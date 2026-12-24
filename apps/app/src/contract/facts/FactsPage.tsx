@@ -166,6 +166,34 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
     shut();
   };
 
+  const phone = layout === 'phone';
+  const next =
+    first && !readOnly ? (
+      <Go wide={phone} onPress={() => go(first.kind)}>
+        {w.start[first.kind]}
+      </Go>
+    ) : points && !readOnly ? (
+      <Go wide={phone} href={PAGE_HREF.contract}>
+        {pluralise(locale, w.settle, points)}
+      </Go>
+    ) : null;
+  const goOn = next ? (
+    <View key="next" style={{ marginTop: phone ? 18 : 24 }}>
+      {next}
+    </View>
+  ) : null;
+  const board = (
+    <View key="kinds" style={{ marginTop: phone ? 18 : 28 }}>
+      <KindBoard
+        kinds={kinds}
+        onOpen={(kind) => {
+          setShown((was) => new Set([...was, kind]));
+          go(kind);
+        }}
+      />
+    </View>
+  );
+
   return (
     <Brief
       name={name}
@@ -181,33 +209,13 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
               <Words tone="mute">{[last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ')}</Words>
             ) : null}
           </View>
-          <View style={{ marginTop: layout === 'phone' ? 18 : 28 }}>
-            <KindBoard
-              kinds={kinds}
-              onOpen={(kind) => {
-                setShown((was) => new Set([...was, kind]));
-                go(kind);
-              }}
-            />
-          </View>
-          {first && !readOnly ? (
-            <View style={{ marginTop: layout === 'phone' ? 18 : 24 }}>
-              <Go wide={layout === 'phone'} onPress={() => go(first.kind)}>
-                {w.start[first.kind]}
-              </Go>
-            </View>
-          ) : points && !readOnly ? (
-            <View style={{ marginTop: layout === 'phone' ? 18 : 24 }}>
-              <Go wide={layout === 'phone'} href={PAGE_HREF.contract}>
-                {pluralise(locale, w.settle, points)}
-              </Go>
-            </View>
-          ) : null}
+          {/* A phone hasn't the height for every kind over the action. */}
+          {phone ? [goOn, board] : [board, goOn]}
         </>
       }
     >
       <Band ground="quiet">
-        <View style={{ gap: layout === 'phone' ? 36 : 48 }}>
+        <View style={{ gap: phone ? 36 : 48 }}>
           {kinds.map((of) => (
             <View key={of.kind} ref={spot(of.kind)} role="region" aria-label={w.kinds[of.kind]}>
               <Group
