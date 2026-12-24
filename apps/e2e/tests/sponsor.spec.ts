@@ -169,7 +169,9 @@ test.describe('accessibility of the new screens', () => {
         await expect(sheet).toHaveCount(0);
         await expect(main.getByText(d.ready.note.you)).toBeVisible();
         await expect(main.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true })).toBeVisible();
-        await expect(page.getByTestId('comment-thread')).toBeVisible();
+        // What is said about it stands at its foot, with the box to say more.
+        await expect(main.getByRole('heading', { name: d.comments, exact: true })).toBeVisible();
+        await expect(main.getByRole('textbox', { name: m.sponsor.comments.label })).toBeVisible();
         await expectAccessible(page);
         const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');
         await trpc(page.request, 'decisions.remove', { id: decision.id, version: prepared.decision.version }, 'mutation');

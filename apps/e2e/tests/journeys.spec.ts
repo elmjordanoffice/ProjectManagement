@@ -767,6 +767,26 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   await expect(theirs).toHaveAccessibleName(/^Write\sthe\ssolution\sdesign\sdocument\s+You\s+(No\snew\sdate\syet|Expected\s21\sMar)\s+24\s+days\s+late$/);
 });
 
+test('Deputy’s panel stays open from page to page, and a new visit starts with it shut', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAs(page, USERS.layla.email);
+  await expectPage(page, 'Today');
+  const panel = page.getByRole('complementary', { name: 'Deputy' });
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: /^Deputy/ }).click();
+  await expect(panel).toBeVisible();
+  for (const space of ['Run', 'Plan'] as const) {
+    await openSpace(page, space);
+    await expectPage(page, space);
+    await expect(panel).toBeVisible();
+  }
+  // It lies over the end of the page, so nobody finds it there who hasn't opened it on this visit.
+  await page.reload();
+  await expectPage(page, 'Plan');
+  await expect(page.getByRole('button', { name: /^Deputy/ })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});
+
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
