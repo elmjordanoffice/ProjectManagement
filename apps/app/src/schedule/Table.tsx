@@ -452,7 +452,7 @@ type Leaving = 'stay' | 'on' | 'back' | 'gone';
 
 /** A cell while it is changed: Enter and leaving it save, Escape lets go, Tab goes on. */
 function Editor({ began, cell, label, locale, end, ltr, onLeave }: { began: PlanTask; cell: Cell; label: string; locale: Locale; end: boolean; ltr: boolean; onLeave: (text: string | null, next: Leaving) => void }) {
-  const { c, dir, letters, focusRing } = useLook();
+  const { c, dir, letters, scale, focusRing } = useLook();
   const [text, setText] = useState(() => textOf(began, cell, locale));
   const left = useRef(false);
   const leave = (save: boolean, next: Leaving) => {
@@ -477,7 +477,7 @@ function Editor({ began, cell, label, locale, end, ltr, onLeave }: { began: Plan
         leave(true, shiftKey ? 'back' : 'on');
       }}
       {...domProps({ dir: ltr ? 'ltr' : undefined })}
-      style={[{ ...letters('note'), height: 34, width: '100%', paddingHorizontal: 9, borderRadius: corners.field / 1.5, backgroundColor: c.raised, color: c.ink, textAlign: end === (dir === 'rtl') ? 'left' : 'right', ...edge(c.focus, focusRing) }, web({ outlineStyle: 'none' })]}
+      style={[{ ...letters('note'), height: 34 * scale, width: '100%', paddingHorizontal: 9, borderRadius: corners.field / 1.5, backgroundColor: c.raised, color: c.ink, textAlign: end === (dir === 'rtl') ? 'left' : 'right', ...edge(c.focus, focusRing) }, web({ outlineStyle: 'none' })]}
     />
   );
 }
