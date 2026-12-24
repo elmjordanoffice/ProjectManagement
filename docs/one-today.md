@@ -300,21 +300,20 @@ Measured by `apps/server/scripts/bench-today.ts` on the development machine, as 
 
 If the bench misses a number, the slowest sources move first from calls in process to shared loaders that read in one transaction per project; then, if still needed, a cache of digests on the server keyed by person, project and the project's last change. Either is recorded in `docs/architecture.md` section 3.18 with the figures that called for it.
 
-**Measured at build** (22 December 2026, the development machine: four cores shared by the server, Postgres and the bench; `apps/server/scripts/bench-today.ts`, copies of QPP of 28 tasks and 32 assignments each). The first run missed the project manager's digest (611 ms at the 95th percentile), ten projects (3.2 s) and the connections (ten at once, the organisation's check of each batched call taken outside the four). So the slowest sources moved to loads shared within each digest, and the person's place among their four is taken before the organisation's check (`docs/architecture.md` section 3.18.1). Then:
+**Measured** by `apps/server/scripts/bench-today.ts` with copies of QPP of 28 tasks and 32 assignments each, on the development machine, whose four cores the server, Postgres, the bench and other work share: at build, on 22 December 2026, once the loads of a digest were shared (`docs/architecture.md` section 3.18.1), and again on 24 December 2026, once the routes of a digest read together in one reading.
 
-| Measure | Number to meet | Measured |
-|---|---|---|
-| One project's digest, as its project manager, warm | 400 ms p95 | 275 ms median, 375 ms p95 |
-| One project's digest, as a team member, warm | 200 ms p95 | 122 ms median, 189 ms p95 |
-| All my projects, 10 projects, the one request, warm | 1.5 s p95 | 1.68 s median, **1.86 s p95: missed** |
-| All my projects, 10 projects, cold | 2.5 s | 1.80 s median, 2.12 s p95 |
-| All my projects, 25 projects, warm | 4 s | 3.97 s median, **4.60 s p95: missed** |
-| HTTP requests on opening | 1 for every project's lines | 1 |
-| Database connections held by one person's All my projects | At most 4 | 4 |
-| `today.prepare` for 10 projects | Within 5 s | 3.68 s median, 3.84 s at most |
-| A later visit, from the device's copy; after a check-in, one request | 300 ms; 1 | The app's to measure (track B) |
+| Measure | Number to meet | 22 December | 24 December |
+|---|---|---|---|
+| One project's digest, as its project manager, warm | 400 ms p95 | 375 ms (median 275) | 238 ms (median 180) |
+| One project's digest, as a team member, warm | 200 ms p95 | 189 ms (122) | 127 ms (78) |
+| All my projects, 10 projects, the one request, warm | 1.5 s p95 | 1.86 s (1.68): missed | 1.21 s (0.96) |
+| All my projects, 10 projects, cold | 2.5 s | 2.12 s (1.80) | 1.04 s (0.90) |
+| All my projects, 25 projects, warm | 4 s | 4.60 s (3.97): missed | 2.38 s (2.01) |
+| HTTP requests on opening | 1 for every project's lines | 1 | 1 |
+| Database connections held by one person's All my projects | At most 4 | 4 | 4 |
+| `today.prepare` for 10 projects | Within 5 s | 3.84 s at most | 2.18 s at most |
 
-Ten projects warm misses by about 0.36 s at the 95th percentile, twenty-five by about 0.6 s. What is left of a digest is mostly reading (`app.not_heard` about 66 ms of a manager's digest, the status's evidence about 40 ms) and one process's thread working out every digest's schedule and status. The second step above, a cache of digests on the server, is not built: the project has no "last change" to key it by without a column or function this step does not add (section 9.1), and a cache keyed by less would show a line already handled. Whether to accept these figures, add that key in a later step, or move the heaviest reads is the owner's to decide.
+Every number is met, so the second step above, a cache of digests on the server, is not built.
 
 ## 9. The data model and routes
 
@@ -436,7 +435,7 @@ As the app composes them on 10 March 2027, once the opening steps have run, on t
 - A digest calls each route in its own transaction, so a project's lines are read a few milliseconds apart rather than at one instant; a line changed in between shows as it was a moment earlier until the next read.
 - The work a project's Today prepares on opening runs once per project per app session; a payment request composed for an acceptance shows once its project's step has run, as it does on the project's Today.
 - The ring is each device's own, as now: a row emptied on a laptop counts as handled on the phone only as gone.
-- With many projects the first visit waits for every project's digest, four at a time: on the development machine, about 1.7 s for ten projects and 4 s for twenty-five (section 8.2).
+- With many projects the first visit waits for every project's digest, four at a time: on the development machine, about 1 s for ten projects and 2 s for twenty-five (section 8.2).
 
 ## 13. Words
 
