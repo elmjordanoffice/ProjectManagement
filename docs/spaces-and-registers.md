@@ -618,6 +618,7 @@ Plan → Scope and quality → Changes.
 - **One number (E169).** A change request is named by its number in this log wherever it appears: on its paper, in the archive and its search, on the client's documents, in a closure pack and in a custom report. A request that was in scope has a number here and no paper, so the papers are never counted by themselves.
 - **Status** is read from the decision and the outgoing document, never stored, so it cannot drift (`docs/architecture.md` section 3.8).
 - **Recorded by** the project manager or co-manager; **decided by** the project manager (section 9).
+- **Who asked.** A request recorded as the client's names a person of the client's party, or nobody. The log, the day it is answered by, its paper and the reports that count the client's requests all speak of the client, so a vendor's person, or one of ours, is not among the choices, and the server refuses one by name, `notFromClient`, by the same check as for what is said in the conversation (`docs/conversation.md` section 6.2). Someone picked while the request was ours is taken out when it is said to be the client's, and the page says so under the field. A request of our own names anyone. One recorded before this rule keeps whom it names, and its words can be changed without naming anyone else.
 - **Visual.** One bar split by status, with requests still being assessed shown as dots on their assessment dates. Tapping a part lists its requests; tapping a request opens its page.
 
 ### 6.6 Decision log

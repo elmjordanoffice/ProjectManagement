@@ -637,4 +637,38 @@ describe('client requests and change requests', () => {
     const pdf = await download((await l.api('hana').changes.exportLink.mutate({ projectId: P, format: 'pdf', language: 'ar' })).url);
     expect(pdf.status).toBe(200);
   }, 60_000);
+
+  const no = (what: Promise<unknown>) => what.then(() => 'taken', (e: unknown) => [code(e), message(e)]);
+
+  it('records as the client’s only what a person of the client’s asked, or nobody named', async () => {
+    const words = 'Two more weeks for the second data centre.';
+    const record = (fromPersonId: string | null, origin: 'client' | 'our_side') => l.api('hana').changes.record.mutate({ projectId: P, request: words, receivedOn: TODAY, fromPersonId, origin, language: 'en' });
+    const logged = async () => (await l.api('hana').changes.list.query({ projectId: P })).log;
+    const before = await logged();
+    for (const who of ['rami', 'omar', 'layla'] as const) expect([who, await no(record(PEOPLE[who], 'client'))]).toEqual([who, ['BAD_REQUEST', 'notFromClient']]);
+    expect(await logged()).toEqual(before);
+    // What we want to change ourselves can have been anyone's idea.
+    expect(await record(PEOPLE.rami, 'our_side')).toMatchObject({ number: before.length + 1 });
+  });
+
+  it('changes who asked for a client’s request to a person of the client’s or nobody, and keeps whom an older one names', async () => {
+    const open = (await l.api('hana').changes.list.query({ projectId: P })).log.find((x) => x.label === 'CR2')!;
+    const read = async () => (await l.api('hana').changes.get.query({ projectId: P, id: open.id })).request;
+    const change = async (fromPersonId: string | null, request: string, version?: number) => l.api('hana').changes.edit.mutate({ id: open.id, version: version ?? (await read()).version, request, receivedOn: TODAY, fromPersonId });
+    await change(PEOPLE.khalid, 'Khalid asked');
+    expect(await no(change(PEOPLE.rami, 'Rami asked'))).toEqual(['BAD_REQUEST', 'notFromClient']);
+    expect(await read()).toMatchObject({ request: 'Khalid asked', from: { id: PEOPLE.khalid } });
+    await change(null, 'Nobody is named');
+    expect(await read()).toMatchObject({ request: 'Nobody is named', from: null });
+
+    // One recorded before this was asked of it: its words change and who asked stays, until somebody of the client's is named.
+    await l.owner.query('update change_request set from_person_id = $1 where id = $2', [PEOPLE.rami, open.id]);
+    await change(PEOPLE.rami, 'The words alone');
+    expect(await read()).toMatchObject({ request: 'The words alone', from: { id: PEOPLE.rami } });
+    expect(await no(change(PEOPLE.layla, 'Layla asked'))).toEqual(['BAD_REQUEST', 'notFromClient']);
+    const { version } = await read();
+    await change(PEOPLE.salma, 'Salma asked');
+    // Whoever still reads the page of before is told that it moved on, and not that a name they never touched is refused.
+    expect((await no(change(PEOPLE.rami, 'Late words', version)))[0]).toBe('CONFLICT');
+  });
 });

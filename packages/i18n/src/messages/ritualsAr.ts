@@ -18,7 +18,6 @@ export const ritualsAr: typeof ritualsEn = {
     stuckLine: 'ما الذي يعيق {item}؟',
     saved: 'حُفظت وقفتك اليومية، ويمكن تعديلها حتى نهاية اليوم.',
     stuckWhy: '«{line}»',
-    noStandupForSponsor: 'تضم الوقفة اليومية كلمات الفريق عن عمله، فلا تُعرض هنا.',
   },
 
   review: {

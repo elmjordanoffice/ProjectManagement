@@ -239,7 +239,6 @@ export const agileAr: typeof agileEn = {
     card: 'وقفتك اليومية لهذا اليوم',
     itemsDone: 'أُنجزت بنودك في هذه الدورة.',
     stuck: 'متعثّر',
-    stuckPrompt: 'ما الذي يعيقه؟',
     today: 'ما سأعمل عليه اليوم',
     save: 'حفظ',
     thanks: 'شكرًا لقولك ذلك مبكرًا. يصل ذلك إلى {lead}، قائد الفريق.',

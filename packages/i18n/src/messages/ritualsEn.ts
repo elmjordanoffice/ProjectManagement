@@ -18,7 +18,6 @@ export const ritualsEn = {
     stuckLine: 'What holds “{item}” up?',
     saved: 'Your stand-up is saved. You can change it until the day ends.',
     stuckWhy: '“{line}”',
-    noStandupForSponsor: 'The stand-up holds the team’s own words about their work, so it is not shown here.',
   },
 
   review: {

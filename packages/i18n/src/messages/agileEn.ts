@@ -210,7 +210,6 @@ export const agileEn = {
     card: 'Your stand-up for today',
     itemsDone: 'Your items in this sprint are done.',
     stuck: 'Stuck',
-    stuckPrompt: 'What holds it up?',
     today: 'What I will work on today',
     save: 'Save',
     thanks: 'Thank you for saying so early. It reaches {lead}, the team lead.',
