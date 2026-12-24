@@ -817,6 +817,39 @@ test.describe('a page that is there before it is asked for', () => {
     expect(await page.evaluate(() => (window as unknown as { blank: number }).blank)).toBe(0);
   });
 
+  test('is never blank as it opens, whichever of Plan’s pages it is, with a server that is far away', async ({ page }) => {
+    await page.route(/\/trpc\//, async (route) => {
+      await new Promise((then) => setTimeout(then, 150));
+      await route.continue().catch(() => undefined);
+    });
+    const blank: Record<string, number> = {};
+    for (const href of ['/plan/budget', '/plan/stakeholders', '/plan/plans', '/plan/documents', '/plan/risks', '/plan/what-if']) {
+      await signInAs(page, USERS.layla.email, '/plan');
+      const row = page.locator(`#main a[href="${href}"]`).first();
+      await expect(row).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      await row.hover();
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => {
+        const w = window as unknown as { blank: number };
+        w.blank = 0;
+        const look = () => {
+          if (!document.getElementById('main')?.innerText.trim()) w.blank += 1;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await row.click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate(() => (window as unknown as { blank: number }).blank);
+      if (seen > 0) blank[href] = seen;
+    }
+    expect(blank).toEqual({});
+  });
+
   test('is on its way at once where its code is slow: its link is the one you are on, then what is coming has its shape over the page before, and Back takes that away', async ({ page }) => {
     let come = () => {};
     const slow = new Promise<void>((resolve) => (come = resolve));
