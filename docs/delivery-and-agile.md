@@ -907,7 +907,7 @@ What could not be confirmed from Atlassian's public pages about these two format
 | Parent, Parent id, Epic Link | The epic or parent in the outline | By key or by id |
 | Status | A column | Matched by name to the board's columns; a status with no column of its name must be matched in the preview before importing is offered |
 | Sprint (repeated) | The last value is the issue's current or latest sprint | Every item lands in the backlog, outside any sprint: a CSV or XML export gives sprints' names, not their dates, so a sprint cannot be made from it honestly. The preview lists the sprints found, and each item keeps "In Jira: {sprints}" «في Jira: {sprints}» in its history |
-| Fix Version/s | A release | Matched by name; otherwise "Create a release" «إنشاء إصدار» or "Leave without a release" «دون إصدار», chosen in the preview |
+| Fix Version/s | A release | Matched by name; otherwise "Create a release" «إنشاء إصدار» or "Leave without a release" «دون إصدار», chosen in the preview. An item that isn't done doesn't go into a release that is delivered (section 8.3): it comes in without one, and the preview says how many |
 | Story Points, Story point estimate | Estimate | Kept as given, 0 to 100 with one decimal; outside that, left out and listed |
 | Rank | Backlog order | When present; otherwise the file's order |
 | Assignee | Owner | By name or email among the people on the project, as the Microsoft Project import matches people; anyone not found is listed, and their items come in unassigned |

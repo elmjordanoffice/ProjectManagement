@@ -1407,6 +1407,35 @@ describe('writes that meet (sections 6.2 and 7.3)', () => {
     }
   });
 
+  it('a retrospective’s note takes the sprint before checking it, so it never becomes a task in one cancelled at the same moment', async () => {
+    const s6 = agileId('sprint:6-cancelled-while-tried');
+    await app.commitAs(U.yousef.id, DEMO.org, (q) =>
+      q("insert into sprint (id, org_id, project_id, starts_on, ends_on, phase_id) values ($1, $2, $3, '2027-03-28', '2027-04-08', $4)", [s6, DEMO.org, WG.project, WG.tasks.build]),
+    );
+    const other = await Conn.open('app');
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let cancelled!: () => void;
+      const didCancel = new Promise<void>((r) => (cancelled = r));
+      const first = other.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await q("select app.cancel_sprint($1, $2, 'Release 2 moved.', $3)", [s6, await version(q, 'sprint', s6), TODAY]);
+        cancelled();
+        await held;
+      });
+      await didCancel;
+      const second = app.as(U.yousef.id, DEMO.org, (q) => q('select app.note_to_task($1, $2, $3, $4)', [WG.notes.tryNext, s6, P.tariq, TODAY]));
+      const waited = await Promise.race([second.then(() => 'done', () => 'done'), new Promise((r) => setTimeout(() => r('waiting'), 300))]);
+      release();
+      await first;
+      expect(waited).toBe('waiting');
+      await expect(second).rejects.toThrow(/sprintNotOpen/);
+    } finally {
+      await other.close();
+      await owner.query('delete from sprint where id = $1', [s6]);
+    }
+  });
+
   it('adding the same person twice at the same moment, as a double submit does, adds them once', async () => {
     const other = await Conn.open('app');
     const email = 'nadia.karam@wadi-ghaim.example';
