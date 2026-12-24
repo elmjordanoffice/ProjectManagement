@@ -63,13 +63,6 @@ function distance(locale: Locale, days: number | null, contract?: string): strin
   return pluralise(locale, days > 0 ? d.after : d.before, Math.abs(days), { contract: contract ? interpolate(d.contract, { date: formatDate(locale, contract, 'long') }) : '' });
 }
 
-/** The second date's distance, from the contract date the first has named: ", 99 days after it". */
-function distanceAgain(locale: Locale, days: number | null): string {
-  if (days === null) return '';
-  const d = words(locale).distance.again;
-  return days === 0 ? d.on : pluralise(locale, days > 0 ? d.after : d.before, Math.abs(days));
-}
-
 /** "Finished on 28 October 2026, 28 days after its contract date", with that date itself when `contract` is given; "Done" with no day recorded. */
 export function finishedText(locale: Locale, on: string | null, days: number | null, contract?: string): string {
   if (on === null) return words(locale).doneNoDate;
@@ -118,25 +111,6 @@ export function deliveredToYouText(locale: Locale, d: { on: string | null; daysA
   const delivered = deliveredOnText(locale, { on: d.on, daysAfter: d.daysAfter }, length);
   if (d.answerBy === null) return interpolate(w.yours, { delivered });
   return interpolate(d.answerBy < today ? w.yoursWasBy : w.yoursBy, { delivered, day: dateOf(locale, d.answerBy, firstOfTwo(d.on, d.answerBy, length)) });
-}
-
-/**
- * The finish in one or two sentences, every date with its basis and its distance from the contract date:
- * "If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August
- * 2027. At the pace so far, it is on 8 December 2027, 99 days after it." One date when the two are the same
- * day; the reason where there is none; for a finished project, the day it finished; for one whose key date's
- * milestone was delivered and waits, that.
- */
-export function finishSentence(locale: Locale, f: FinishForWords): string {
-  const w = words(locale);
-  if (f.finished) return finishedInFull(locale, f.finished, f.contract?.date);
-  if (f.delivered) return `${deliveredText(locale, f.delivered)}.`;
-  if (!f.restToPlan) return noDateText(locale, f.noDate ?? 'no_schedule');
-  const name = f.key ? interpolate(w.named, { name: isolateName(locale, f.key.name) }) : w.theFinish;
-  const first = interpolate(w.sentence, { name, date: formatDate(locale, f.restToPlan.on, 'long'), distance: distance(locale, f.restToPlan.days, f.contract?.date) });
-  if (f.oneDate) return first;
-  if (f.atPace) return `${first} ${interpolate(w.paceSentence, { date: formatDate(locale, f.atPace.on, 'long'), distance: distanceAgain(locale, f.atPace.days) })}`;
-  return f.noDate ? `${first} ${noDateText(locale, f.noDate)}` : first;
 }
 
 /**
@@ -202,12 +176,6 @@ export function dueDayText(locale: Locale, due: string, other: string | null | u
   const [a, b] = [due, other].sort() as [string, string];
   return interpolate(words(locale).twoDays, { first: dateOf(locale, a, firstOfTwo(a, b, length)), second: dateOf(locale, b, length) });
 }
-
-/**
- * What a drawing of open milestones says of where it puts them, under it: on the day each is expected if the
- * rest goes to plan and, where `pace` says some are a release's, at the pace so far.
- */
-export const milestonesDrawnText = (locale: Locale, pace: boolean): string => words(locale).drawn[pace ? 'withPace' : 'restToPlan'];
 
 /** How many contract dates are already missed, are expected to be, or were met after their day: never one count for two of them. */
 export const missedCountText = (locale: Locale, which: 'missed' | 'expected' | 'metLate', count: number): string =>

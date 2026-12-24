@@ -73,14 +73,19 @@ for (const locale of ['en', 'ar'] as const) {
     // A page may keep the words of a line together, so any space counts as one.
     const spaced = (words: string) => words.replace(/ /g, '\\s');
     const based = new RegExp(spaced(basis), 'i');
-    /** 26 September stands beside its basis, or in the milestone's own label under the note that gives it. */
-    const rests = async (page: Page, part: Locator, where: string) => {
-      const lines = await linesOf(part);
+    /** 26 September stands beside its basis wherever it stands: in the line itself, or read out with the column of a table whose row gives it. */
+    const rests = async (part: Locator, table: Locator, where: string) => {
+      const [lines, cells] = [await linesOf(part), await linesOf(table)];
       expect(lines.filter((l) => PLANNED[locale].test(l)), where).toEqual([]);
-      const said = lines.filter((l) => EXPECTED[locale].test(l) && !new RegExp(`^${EXPECTED[locale].source}$`).test(l));
-      expect(said.length, where).toBeGreaterThan(0);
+      const from = lines.indexOf(cells[0]!);
+      expect(lines.slice(from, from + cells.length), where).toEqual(cells);
+      const said = lines.filter((l, i) => EXPECTED[locale].test(l) && (i < from || i >= from + cells.length));
+      expect(said.length, where).toBeGreaterThan(1);
       for (const line of said) expect(based.test(line), `${where}: ${line}`).toBe(true);
-      await expect(page.getByTestId('track-card')).toContainText(based);
+      const columns = await table.getByRole('radio').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''));
+      const named = columns.filter((l) => EXPECTED[locale].test(l));
+      expect(named.length, where).toBeGreaterThan(0);
+      for (const line of named) expect(line, where).toMatch(new RegExp(`${EXPECTED[locale].source}\\S*\\s${spaced(basis)}`, 'i'));
     };
     const page = await open(browser, 'layla', '/today', { locale });
     // Today names either day in one place, where moving the work is offered: what the Schedule says now, and what it would say.
@@ -91,8 +96,8 @@ for (const locale of ['en', 'ar'] as const) {
     const times = async (part: Locator, day: RegExp) => [...(await part.innerText()).matchAll(new RegExp(day, 'g'))].length;
     for (const day of [PLANNED[locale], EXPECTED[locale]]) expect(await times(main, day), 'Today').toBe(await times(moves, day));
     await page.goto('/plan');
-    await expect(page.getByTestId('track-card')).toBeVisible();
-    await rests(page, page.getByRole('main'), 'Plan');
+    await expect(darkTile(page)).toContainText(based);
+    await rests(page.getByRole('main'), page.getByRole('main').getByRole('radiogroup'), 'Plan');
     // The Schedule says it in the sentence over its days, and again beside the offer to move what is unfinished, where the
     // plan's own day is named as what the Schedule holds until then. The days themselves are the plan's or, from today, the expected ones.
     await page.goto('/plan/schedule');
@@ -195,10 +200,12 @@ test('TA4: a date gone by stands under its own heading, and Coming up starts tod
   await expect(dates.getByRole('list', { name: coming })).not.toContainText(/\sMar(ch)?\b|Solution design accepted/);
 
   await page.goto('/plan');
-  const things = page.getByTestId('plan-things');
-  await expect(things.getByRole('list', { name: passed })).toContainText('Solution design accepted');
-  const under = await linesOf(things);
+  await expectPage(page, 'Plan');
+  await expect(tile(page, passed).getByRole('list', { name: passed })).toContainText('Solution design accepted');
+  await expect(tile(page, coming).getByRole('list', { name: coming })).not.toContainText('Solution design accepted');
+  const under = await linesOf(page.getByRole('main'));
   const next = under.slice(under.indexOf(coming) + 1);
+  expect(under.indexOf(passed)).toBeGreaterThan(-1);
   expect(under.indexOf(passed)).toBeLessThan(under.indexOf(coming));
   expect(next).toContain('Integration complete');
   expect(next).not.toContain('Solution design accepted');

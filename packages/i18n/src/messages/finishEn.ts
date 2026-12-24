@@ -15,25 +15,12 @@ export const finishEn = {
   restToPlan: '{date} if the rest goes to plan',
   atPace: '{date} at the pace so far',
   both: '{first}, or {second}',
-  /** A milestone's name, as a sentence sets it. */
-  named: '{name}',
-  /** The two sentences, each date with how far it is from the contract date. */
-  sentence: 'If the rest goes to plan, {name} is on {date}{distance}.',
-  paceSentence: 'At the pace so far, it is on {date}{distance}.',
-  /** The project's finish, when no milestone carries the contract's date. */
-  theFinish: 'the finish',
   distance: {
     after: plural({ one: ', 1 day after its contract date{contract}', other: ', {count} days after its contract date{contract}' }),
     before: plural({ one: ', 1 day before its contract date{contract}', other: ', {count} days before its contract date{contract}' }),
     on: ', its contract date',
     /** The contract date itself, where the sentence says which day it is. */
     contract: ', {date}',
-    /** The second date's distance, from the contract date already named. */
-    again: {
-      after: plural({ one: ', 1 day after it', other: ', {count} days after it' }),
-      before: plural({ one: ', 1 day before it', other: ', {count} days before it' }),
-      on: ', the contract date',
-    },
   },
   finished: 'Finished on {date}{distance}',
   /** After it, where the finish is told in full: the client's acceptance, a later day of its own. */
@@ -61,11 +48,6 @@ export const finishEn = {
     too_slow: 'At the pace so far the work would take more than five times as long as planned, so no date is given for it.',
     no_schedule: 'The Schedule has no task yet, so no date can be given.',
     held_before_today: 'The Schedule holds it to a day that has passed, so no date can be given.',
-  },
-  /** Under a drawing of milestones, where each date stands alone. */
-  drawn: {
-    restToPlan: 'Open milestones are drawn on the day each is expected if the rest goes to plan.',
-    withPace: 'Open milestones are drawn on the day each is expected if the rest goes to plan; a release’s, at the pace so far.',
   },
   due: 'due {date}',
   dueTwo: 'due {first} or {second}; the contract gives two dates',

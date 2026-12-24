@@ -1,18 +1,14 @@
 /**
- * The answers Plan's home opens with, worked out from what the person already reads (docs/redesign.md section 3;
- * docs/spaces-and-registers.md sections 3.2, 4 and 12): the milestones of the track and its title, and Plan's sentence;
- * and where a commitment stands among those planned to have started. Kept apart from the screens so each rule can be
- * checked on its own.
+ * The sentences Plan's page says of what is owed (docs/spaces-and-registers.md sections 3.2, 4 and 12), worked out from what
+ * the person already reads, and where a commitment stands among those planned to have started. Kept apart from the screens so
+ * each rule can be checked on its own.
  */
 import type { WorkPartKind } from '@almodeer/charts';
-import { placeOf, type Finish, type Place } from '@almodeer/domain';
-import { ar, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { placeOf, type Place } from '@almodeer/domain';
+import { dueDayText, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { Commitment, PartyData } from '../commitments/data';
 import { owedTo, type OwedTask } from '../commitments/owed';
-import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { datesOf, expectedTrack } from '../plan/finishDates';
 import { isolate, joinList } from '../plan/format';
-import type { TrackMilestone } from '../visuals';
 
 const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
 
@@ -24,42 +20,6 @@ const PART: Record<Place, WorkPlace> = { done: 'done', late: 'late', at_risk: 'a
 
 /** The rule the work bar counts by, and its parts open by. `dated`: for the sponsor, by the dated reasons alone. */
 export const workPlace = (c: Pick<Commitment, 'kept' | 'overdue' | 'percentComplete' | 'reasons' | 'start'>, today: string, dated = false): WorkPlace => PART[placeOf(c, today, dated)];
-
-/**
- * The Schedule's milestones as the team's track draws them, the same as the sponsor's (`milestoneDates`,
- * docs/architecture.md section 3.19): a done one on the day it was done, an open one on the day it is
- * expected with what that rests on, its due date, and the second date while the contract gives two.
- */
-export function trackMilestones(plan: Pick<PlanSnapshot, 'today' | 'keyDate'> & { tasks: readonly PlanTask[] }, finish: Finish | null): TrackMilestone[] {
-  return expectedTrack(plan.tasks.filter((t) => t.milestone).map((t) => ({ id: t.id, name: t.name, key: t.id === plan.keyDate?.taskId, ...datesOf(t, plan, finish) })));
-}
-
-/**
- * The track's title: when the project finishes, each date with what it rests on and its distance from the
- * contract date, or for a finished one the day it finished (`finishSentence`). When no milestone carries the
- * contract's date, or its finish is not at hand, the next milestone and when it is expected.
- */
-export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, milestones: readonly TrackMilestone[]): string {
-  const s = m.todayScreen;
-  if (milestones.length === 0) return s.trackEmpty;
-  if (finish?.key) return finishSentence(locale, finish);
-  const next = milestones.filter((x): x is TrackMilestone & { date: string } => !x.done && !x.delivered && x.date !== null).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const expected = next ? expectedText(locale, { restToPlan: next.restToPlan ?? null, atPace: next.atPace ?? null }) : null;
-  if (next && expected) return interpolate(s.trackNext, { name: next.name, expected });
-  return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.filter((x) => x.done).length) });
-}
-
-const CLAUSE = [en, ar].map((msgs) => new RegExp(`^${msgs.plans.labels.clause.replace('{ref}', '(.+)')}$`));
-
-/** The clause number in a deadline's source, "Clause 4.4" giving "4.4", for the contract line's label; null for any other source. */
-export function clauseOf(source: string | null | undefined): string | null {
-  if (!source) return null;
-  for (const pattern of CLAUSE) {
-    const match = pattern.exec(source.trim());
-    if (match) return match[1]!;
-  }
-  return null;
-}
 
 /** Plan's sentence for a client's or vendor's representative, who reads no Schedule: how many of the commitments between their side and ours are still open. */
 export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName' | 'teamName' | 'today'>): string | null {
@@ -91,34 +51,17 @@ export function teamPlanSentence(m: Messages, locale: Locale, finishesOn: string
 }
 
 /**
- * Plan's sentence for those who read the Schedule (docs/spaces-and-registers.md section 3.2): how
- * many of the plan's tasks owed to the client are still open, and how many of those no one owns yet, then the day the contract sets for the key
- * date. When it is expected, or that it is done, is the timeline's to say under it. Null when there is
- * neither a client nor a key date to speak of.
+ * What is owed to the client, for those who read the Schedule (docs/spaces-and-registers.md section 3.2): how many of the
+ * plan's tasks owed to them are still open, and how many of those no one owns yet. Null where the project has no client.
  */
-export function ownedPlanSentence(
-  m: Messages,
-  locale: Locale,
-  input: {
-    client: { id: string; name: string } | null;
-    tasks: readonly OwedTask[];
-    finish: Pick<Finish, 'key' | 'contract' | 'finished'> | null;
-  },
-): string | null {
+export function ownedPlanSentence(m: Messages, locale: Locale, { client, tasks }: { client: { id: string; name: string } | null; tasks: readonly OwedTask[] }): string | null {
+  if (!client) return null;
   const s = m.spaceHomes;
-  const { client, finish } = input;
-  const parts: string[] = [];
-  if (client) {
-    const name = isolate(locale, client.name);
-    const { all, open, unowned } = owedTo(input.tasks, client.id);
-    if (all.length === 0) parts.push(interpolate(s.planNothingOwed, { client: name }));
-    else if (open.length === 0) parts.push(interpolate(s.planOwedDone, { client: name }));
-    else if (unowned.length === all.length) parts.push(pluralise(locale, s.planOwedNoOwner, all.length, { client: name }));
-    else {
-      parts.push(pluralise(locale, open.length === 1 ? s.planOwedOne : s.planOwed, all.length, { open: formatNumber(locale, open.length), client: name }));
-      if (unowned.length > 0) parts.push(pluralise(locale, unowned.length === open.length ? s.planNoneOwned : s.planSomeUnowned, unowned.length));
-    }
-  }
-  if (finish?.key && finish.contract && !finish.finished) parts.push(interpolate(s.planKeyDue, { key: isolate(locale, finish.key.name), due: long(locale, finish.contract.date) }));
-  return parts.length > 0 ? parts.join(' ') : null;
+  const name = isolate(locale, client.name);
+  const { all, open, unowned } = owedTo(tasks, client.id);
+  if (all.length === 0) return interpolate(s.planNothingOwed, { client: name });
+  if (open.length === 0) return interpolate(s.planOwedDone, { client: name });
+  if (unowned.length === all.length) return pluralise(locale, s.planOwedNoOwner, all.length, { client: name });
+  const still = pluralise(locale, open.length === 1 ? s.planOwedOne : s.planOwed, all.length, { open: formatNumber(locale, open.length), client: name });
+  return unowned.length ? `${still} ${pluralise(locale, unowned.length === open.length ? s.planNoneOwned : s.planSomeUnowned, unowned.length)}` : still;
 }
