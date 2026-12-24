@@ -124,3 +124,66 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
     }
   });
 });
+
+/**
+ * Who reads what of the review and the retrospective, role by role: the page in the app may change, and this may not.
+ * What a person wrote in the retrospective reaches the managers and the team of our side alone, whole and without a name.
+ */
+describe('who reads the review and the retrospective of Sprint 3', () => {
+  const OURS = ['layla', 'hana', 'yousef', 'lina'] as const;
+  const OTHERS = ['omar', 'reem', 'salma', 'rami', 'maha', 'observer'] as const;
+  const refused = (e: unknown) => ['FORBIDDEN', 'NOT_FOUND'].includes(code(e) ?? '');
+
+  it('gives the managers, the team lead and the team every note, and tells nobody whose it is but the one who wrote it', async () => {
+    const pages = await Promise.all(OURS.map((who) => api(who).retrospective.get.query({ ...P(), number: 3 })));
+    const written = CEREMONY_WORDS.notes[3].map((n) => n.text).sort();
+    for (const [i, page] of pages.entries()) {
+      const notes = Object.values(page.lists).flat();
+      expect(notes.map((n) => n.text).sort(), OURS[i]).toEqual(written);
+      // Nothing about a note but these, so none can say who wrote it.
+      for (const n of notes) expect(Object.keys(n).sort()).toEqual(['became', 'becomes', 'id', 'text', 'version', 'yours']);
+      expect(JSON.stringify([page.lists, page.lastTries])).not.toMatch(/Yousef|Lina|Layla|Hana|author/);
+    }
+    // "Yours" is true for one reader of each note at most.
+    for (const id of Object.values(pages[0]!.lists).flat().map((n) => n.id)) {
+      expect(pages.filter((page) => Object.values(page.lists).flat().some((n) => n.id === id && n.yours)).length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('refuses the retrospective to everyone else, by its page, by its notes and by the database', async () => {
+    const { retrospective } = await api('layla').retrospective.get.query({ ...P(), number: 3 });
+    for (const who of OTHERS) {
+      await expect(api(who).retrospective.get.query({ ...P(), number: 3 }), who).rejects.toSatisfy(refused);
+      await expect(api(who).retrospective.addNote.mutate({ ...P(), retrospectiveId: retrospective!.id, list: 'helped', text: 'Mine' }), who).rejects.toSatisfy(refused);
+    }
+    for (const who of ['omar', 'reem', 'salma', 'rami', 'maha'] as const) {
+      const c = await t.pools.app.connect();
+      try {
+        await c.query('begin');
+        await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users[who].id, DEMO.org]);
+        expect((await c.query('select id from retro_note where project_id = $1', [wg.project])).rows, who).toEqual([]);
+        expect((await c.query('select id from retrospective where project_id = $1', [wg.project])).rows, who).toEqual([]);
+      } finally {
+        await c.query('rollback');
+        c.release();
+      }
+    }
+  });
+
+  it('gives the review to those who read the plan, the sponsor with them, and lets only the managers and the team lead keep it', async () => {
+    for (const who of [...OURS, 'omar'] as const) {
+      const page = await api(who).sprintReview.get.query({ ...P(), number: 3 });
+      expect(page.review, who).not.toBeNull();
+      expect(page.can.record, who).toBe(['layla', 'hana', 'yousef'].includes(who));
+    }
+    for (const who of ['reem', 'salma', 'rami'] as const) await expect(api(who).sprintReview.get.query({ ...P(), number: 3 }), who).rejects.toSatisfy(refused);
+  });
+
+  it('holds back the notes from the sponsor on the close sheet, where the team’s are offered as lessons', async () => {
+    const { retrospective } = await api('lina').retrospective.get.query({ ...P(), number: 4 });
+    const text = 'The test server was down for a day.';
+    await api('lina').retrospective.addNote.mutate({ ...P(), retrospectiveId: retrospective!.id, list: 'held_back', text });
+    expect((await api('yousef').sprints.closeSheet.query(P())).heldBack.map((n) => n.text)).toEqual([text]);
+    expect((await api('omar').sprints.closeSheet.query(P())).heldBack).toEqual([]);
+  });
+});
