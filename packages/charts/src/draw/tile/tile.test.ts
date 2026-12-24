@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { layMoveBars, lateTicks, MOST_MOVES, MOST_STONES, partWidths, stonesAcross, trackWidth, type MoveBarInput } from '.';
+import { layPins } from './pins';
+
+/** The figures are the sample project's, on 10 March 2027. */
+
+const SIZES: Record<string, { width: number; height: number }> = { contract: { width: 128, height: 26 }, pace: { width: 60, height: 26 }, today: { width: 38, height: 18 } };
+const sizeOf = (id: string) => SIZES[id];
+const GO_LIVE = { today: '2027-03-10', pins: [{ id: 'contract', on: '2027-08-31' }, { id: 'pace', on: '2027-12-08' }], late: ['2027-08-31', '2027-12-08'] as const };
+
+describe('counting stones', () => {
+  it('stand fourteen to a row, and twenty once there are more than four rows of them', () => {
+    expect([1, 14, 28, 56, 57, MOST_STONES].map(stonesAcross)).toEqual([14, 14, 14, 14, 20, 20]);
+  });
+});
+
+describe('the ticks of a late task', () => {
+  it('are one a day, end at the far edge so that rows compare, and grow stronger to today', () => {
+    for (const days of [1, 24, 28]) {
+      const { ticks, bar } = lateTicks(days, 140);
+      expect(bar).toBe(false);
+      expect(ticks).toHaveLength(days);
+      expect(ticks.at(-1)).toEqual({ x: 137.5, opacity: 1 });
+      expect(ticks.map((tick) => tick.opacity)).toEqual([...ticks.map((tick) => tick.opacity)].sort((a, b) => a - b));
+    }
+    expect(lateTicks(28, 140).ticks[0]!.x).toBeLessThan(lateTicks(24, 140).ticks[0]!.x);
+  });
+
+  it('stand closer when there are more, and are one bar once they can’t be told apart', () => {
+    const { ticks } = lateTicks(36, 140);
+    expect(ticks).toHaveLength(36);
+    expect(ticks[0]!.x).toBeGreaterThanOrEqual(0);
+    expect(lateTicks(90, 140)).toMatchObject({ ticks: [], bar: true });
+    expect(lateTicks(0, 140)).toMatchObject({ ticks: [], bar: false });
+  });
+});
+
+describe('a bar in parts', () => {
+  it('is as long as it is wide, each part by its share', () => {
+    // Spent, still in the budget, over it.
+    const widths = partWidths([406_500, 3_193_500, 308_654], 318, 3);
+    expect(widths.reduce((a, b) => a + b, 0) + 6).toBeCloseTo(318, 1);
+    expect(widths[0]! / widths[2]!).toBeCloseTo(406_500 / 308_654, 1);
+  });
+
+  it('shows every part there is, however small, and nothing where there is nothing', () => {
+    const widths = partWidths([1, 9999, 0], 300, 3);
+    expect(widths[0]).toBe(6);
+    expect(widths[2]).toBe(0);
+    expect(widths[0]! + widths[1]! + 3).toBeCloseTo(300, 1);
+    expect(partWidths([0, 0], 300, 3)).toEqual([0, 0]);
+  });
+
+  it('fills a track by its share, never past its end', () => {
+    expect([trackWidth(0, 200), trackWidth(0.001, 200), trackWidth(0.5, 200), trackWidth(1.4, 200), trackWidth(0.5, 0)]).toEqual([0, 6, 100, 200, 0]);
+  });
+});
+
+describe('pins on a grid of months', () => {
+  const laid = layPins(GO_LIVE, { width: 364, sizeOf });
+
+  it('puts every day at its own place, from the first of its month', () => {
+    const span = 306;
+    expect(laid.today.x).toBeCloseTo((9 / span) * 364, 0);
+    const at = Object.fromEntries(laid.pins.map((pin) => [pin.id, pin.x]));
+    expect(at.contract).toBeCloseTo((183 / span) * 364, 0);
+    expect(at.pace).toBeCloseTo((282 / span) * 364, 0);
+    expect(laid.months).toHaveLength(9);
+  });
+
+  it('keeps every word inside the drawing, and off the others, at every width and with long words', () => {
+    for (const width of [260, 300, 364, 520, 1072])
+      for (const k of [1, 1.3, 2]) {
+        const size = (id: string) => ({ width: SIZES[id]!.width * k, height: SIZES[id]!.height * k });
+        const { pins, today, height } = layPins(GO_LIVE, { width, sizeOf: size });
+        const boxes = [...pins.map((pin) => ({ s: pin.s, y: pin.y, ...size(pin.id) })), { ...today, ...size('today') }];
+        for (const [i, a] of boxes.entries()) {
+          if (a.width <= width - 16) {
+            expect(a.s).toBeGreaterThanOrEqual(0);
+            expect(a.s + a.width).toBeLessThanOrEqual(width);
+          }
+          expect(a.y + a.height).toBeLessThanOrEqual(height);
+          for (const b of boxes.slice(i + 1)) expect(a.s + a.width <= b.s || b.s + b.width <= a.s || a.y + a.height <= b.y || b.y + b.height <= a.y, `${width} ${k}`).toBe(true);
+        }
+      }
+  });
+
+  it('hatches the late days alone, darker the later they are', () => {
+    const [contract, pace] = ['contract', 'pace'].map((id) => laid.pins.find((pin) => pin.id === id)!.x);
+    expect(laid.hatch.length).toBeGreaterThan(20);
+    for (const line of laid.hatch) {
+      expect(line.x).toBeGreaterThan(contract!);
+      expect(line.x).toBeLessThan(pace!);
+    }
+    expect(laid.hatch.at(-1)!.opacity).toBeGreaterThan(laid.hatch[0]!.opacity);
+    expect(layPins({ ...GO_LIVE, late: null }, { width: 364, sizeOf }).hatch).toEqual([]);
+  });
+
+  it('draws a date that is near as near: at least half a year is shown', () => {
+    const near = layPins({ today: '2027-03-10', pins: [{ id: 'contract', on: '2027-03-21' }] }, { width: 364, sizeOf });
+    expect(near.pins[0]!.x).toBeLessThan(364 * 0.2);
+  });
+
+  it('draws a month that is over, and a day in December', () => {
+    const over = layPins({ today: '2027-12-31', pins: [{ id: 'contract', on: '2027-10-05' }] }, { width: 364, sizeOf });
+    expect(over.today.x).toBeGreaterThan(over.pins[0]!.x);
+    expect(over.today.x).toBeLessThanOrEqual(364);
+    expect(over.today.s + SIZES.today!.width).toBeLessThanOrEqual(364);
+  });
+});
+
+describe('tasks before and after they are moved', () => {
+  const rows: MoveBarInput[] = [
+    { id: 'prototype', was: ['2027-01-21', '2027-02-10'], now: ['2027-03-10', '2027-03-21'] },
+    { id: 'document', was: ['2027-01-25', '2027-02-14'], now: ['2027-03-10', '2027-03-17'] },
+    { id: 'accepted', was: ['2027-02-28', '2027-02-28'], now: ['2027-04-04', '2027-04-04'] },
+  ];
+
+  it('stand on one scale, none past the edges, a milestone still seen', () => {
+    const { rows: laid, today } = layMoveBars(rows, '2027-03-10', 188);
+    for (const { was, now } of laid)
+      for (const bar of [was, now]) {
+        expect(bar.x).toBeGreaterThanOrEqual(0);
+        expect(bar.x + bar.w).toBeLessThanOrEqual(188.1);
+        expect(bar.w).toBeGreaterThanOrEqual(5);
+      }
+    // What starts again starts today.
+    expect(laid[0]!.now.x).toBeCloseTo(today, 1);
+    expect(laid[0]!.was.x).toBe(0);
+    expect(laid[0]!.was.w).toBeCloseTo((21 / 74) * 188, -1);
+  });
+
+  it('show eight at the most', () => {
+    const many = Array.from({ length: 24 }, (_, i) => ({ ...rows[0]!, id: String(i) }));
+    expect(layMoveBars(many, '2027-03-10', 188).rows).toHaveLength(MOST_MOVES);
+    expect(layMoveBars([], '2027-03-10', 188)).toMatchObject({ height: 0, rows: [] });
+  });
+});

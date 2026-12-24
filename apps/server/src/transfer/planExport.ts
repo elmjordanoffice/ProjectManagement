@@ -9,6 +9,7 @@
 import { writeXlsx, type WriteCell } from '@almodeer/documents';
 import type { Finish } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
+import { crimson } from '@almodeer/tokens';
 import { expectedText, finishLine, formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
 import { fonts } from '../exports/render';
@@ -151,7 +152,7 @@ const NAME_CHAR_MM = 1.3;
 const INDENT_MM = 2.6;
 const CELL_PAD_MM = 1.2;
 
-const COLOUR = { ink: '#1D1D1F', muted: '#5B5B66', line: '#D2D2D7', faint: '#F1F1F4', red: '#D92D3A', today: '#0066CC', baseline: '#8E8E93' };
+const COLOUR = { ink: '#1D1D1F', muted: '#5B5B66', line: '#D2D2D7', faint: '#F1F1F4', red: crimson.light.mark, today: '#0066CC', baseline: '#8E8E93' };
 
 /** The elbows of a link arrow in time order, from the predecessor's edge to the successor's, as the screen draws them. */
 function route(type: 'FS' | 'SS' | 'FF' | 'SF', pred: { start: number; end: number; y: number }, succ: { start: number; end: number; y: number }, rowHeight: number): [number, number][] {

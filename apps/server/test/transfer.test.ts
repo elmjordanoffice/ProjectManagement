@@ -146,8 +146,8 @@ describe('the plan as a PDF', () => {
     expect(off).not.toContain(messages('en').transfer.legendCritical);
     expect(off).not.toContain('class="critical"');
     expect(snapshot.tasks.some((t) => t.status !== 'done' && t.progress === 'late')).toBe(true);
-    expect(on).toContain('#D92D3A');
-    expect(off).toContain('#D92D3A');
+    expect(on).toContain('#DB1F45');
+    expect(off).toContain('#DB1F45');
     expect(snapshot.baseline).not.toBeNull();
     expect(on).toContain(messages('en').transfer.legendBaseline);
     expect(on).toContain(messages('en').plan.baselineInfo.split(' {date}')[0]!);
