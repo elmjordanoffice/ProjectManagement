@@ -51,6 +51,9 @@ describe('folding', () => {
   it('has them whole where the page was put somewhere: at its top, or at the place it was left', () => {
     expect(folding(unfolded(0), { ...page, y: 900 })).toMatchObject({ away: 0, whole: true, y: 900 });
     expect(folding(scroll(unfolded(0), 900), { ...page, y: 0 })).toMatchObject({ away: 0, whole: true });
+    // Less than a window down, only whoever put it there can say that nobody scrolled.
+    expect(folding(unfolded(0), { ...page, y: 400, put: true })).toMatchObject({ away: 0, whole: true, y: 400 });
+    expect(folding(unfolded(0), { ...page, y: 400 })).toMatchObject({ away: 80, whole: false });
   });
 
   it('goes to the nearer of its two places when the finger stops halfway', () => {

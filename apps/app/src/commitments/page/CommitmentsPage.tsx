@@ -15,8 +15,7 @@ import { initialsOf } from '../../ui/initials';
 import { useManages } from '../../status/data';
 import { ProjectTrend } from '../../status/Trend';
 import { letGo } from '../../task/drafts';
-import { filterChoices } from '../../tasks/FilterBar';
-import { activeCount, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
+import { activeCount, filterChoices, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
 import { useRefreshCommitments } from '../CheckIn';
 import { lowersConfidence, useCommitments, usePartyCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
@@ -173,7 +172,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       exportFailed={saving.failed}
       onTrend={manages ? () => setTrend(true) : null}
     >
-      <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={filterChoices(plan, { nobody: false, status: false, group: false })} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
+      <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={filterChoices(plan)} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
       {say.panel}
       {trend ? (
         <Panel open onClose={() => setTrend(false)} title={w.tools.trend}>

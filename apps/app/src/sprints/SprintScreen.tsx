@@ -258,7 +258,7 @@ function NoneRuns({ data }: { data: SprintPage }) {
   const { next, velocity, past, can, today } = data;
   const bars = useMemo(() => barsOf(data, w.sprint), [data, w]);
   const most = Math.max(1, ...bars.flatMap((b) => [b.planned ?? 0, b.done]));
-  const says = next ? w.of(next.startsOn <= today ? w.none.nextNow : w.none.next, next, { date: w.day(next.startsOn) }) : w.none.noNext;
+  const says = next ? w.of(next.startsOn <= today ? w.none.nextNow : w.none.next, next, { date: w.long(next.startsOn) }) : w.none.noNext;
   return (
     <Workbench name={w.page} flow>
       <View style={{ gap: 40, paddingTop: 12, maxWidth: 680 }}>

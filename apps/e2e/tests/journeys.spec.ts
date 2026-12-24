@@ -451,18 +451,35 @@ const knowledge = (who: Who): string[] => (who === 'salma' || who === 'rami' ? [
 /** What a space opens on: its own home, titled by the space, or its one page. */
 const opensOn = (who: Who, space: SpaceName) => (space === 'Today' || HOMES[who].includes(space) ? space : SPACES[who][space]![0]!);
 
-/** Plan's and Report's homes list their pages in the page itself, whatever the sidebar lists: Plan's under what the plan rests on. */
-const homeList = (page: Page, space: SpaceName) => (space === 'Plan' ? plansPages(page) : page.getByRole('main').getByRole('list', { name: `Pages in ${space}` }));
+/** Report's home says what stands on each of its pages, and the way to the page stands with it: its words, and where it leads. */
+const REPORT_WAYS: Record<string, [words: string, path: string]> = {
+  Stages: ['Open Stages', '/report/stages'],
+  Reports: ['Open the reports', '/report/reports'],
+  'Project health': ['Open Project health', '/report/health'],
+  'What the sponsor sees': ['What the sponsor sees', '/report/sponsor'],
+};
 
-/** The way to a page from its space's home: its row, and on Run the round arrow of the tile that says what is live on it. */
+/** The way to a page from its space's home: its row under what the plan rests on, or with the part of Run or Report that says what is live on it. */
 const homeLink = (page: Page, space: SpaceName, name: string) =>
-  space === 'Run' ? page.getByRole('main').getByRole('link', { name: `Open ${name}`, exact: true }).first() : homeList(page, space).getByRole('link', { name, exact: true });
+  space === 'Plan'
+    ? plansPages(page).getByRole('link', { name, exact: true })
+    : page.getByRole('main').getByRole('link', { name: space === 'Report' ? REPORT_WAYS[name]![0] : `Open ${name}`, exact: true }).first();
 
-/** A space's home offers each of the space's pages, in the order of the navigation; Run's stand in the order of what needs the person. */
+/**
+ * A space's home offers each of the space's pages and no other: Plan's in the order of the navigation, Run's in the order of what
+ * needs the person, and Report's in the order of what the sponsor is told first. Report's parts lead into their pages in several
+ * ways, so what it offers is told by where all of them lead.
+ */
 async function homeOffers(page: Page, who: Who, space: SpaceName) {
   const pages = SPACES[who][space]!;
-  if (space !== 'Run') return expect(space === 'Plan' ? await plansPageNames(page) : await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(pages);
+  if (space === 'Plan') return expect(await plansPageNames(page), `${who}: ${space} home`).toEqual(pages);
   for (const name of pages) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toBeVisible();
+  if (space === 'Report') {
+    for (const name of pages) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toHaveAttribute('href', REPORT_WAYS[name]![1]);
+    const led = await page.getByRole('main').getByRole('link').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+    const offered = [...new Set(led.filter((path) => path.startsWith('/report/')).map((path) => path.split('/').slice(0, 3).join('/')))];
+    return expect(offered.sort(), `${who}: ${space} home`).toEqual(pages.map((name) => REPORT_WAYS[name]![1]).sort());
+  }
   const offered = [...new Set((await namesIn(page.getByRole('main'), 'link')).flatMap((name) => /^Open (.+)$/.exec(name)?.[1] ?? []))];
   expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages].sort());
 }
@@ -786,9 +803,9 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await homeOffers(page, 'layla', 'Run');
   // Its tiles carry what waits in them.
   await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
-  // Report opens on its home, which lists its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
+  // Report opens on its home, which leads to its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
-  await expect(heading(page, 'Report')).toBeVisible();
+  await expectPage(page, 'Report');
   await homeOffers(page, 'layla', 'Report');
   await expect(page.getByRole('link', { name: /^Back to / })).toHaveCount(0);
 
@@ -904,7 +921,7 @@ test('on a tablet, the rail names each space under its icon, and the space’s o
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
   await openSpace(page, 'Plan');
   await expectPage(page, 'Plan');
-  await homeList(page, 'Plan').getByRole('link', { name: 'Charter and plans', exact: true }).click();
+  await homeLink(page, 'Plan', 'Charter and plans').click();
   await expectPage(page, 'Charter and plans');
 });
 

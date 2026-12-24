@@ -11,6 +11,7 @@ import { formatNumber, interpolate, jiraAlreadyHereText, jiraChoicesLeft, jiraCh
 import { corners } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { Ground } from '../kit/Ground';
+import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Drop, Go, Loading, Menu, NotSaved, Panel, Second, Tool } from '../kit/parts';
 import { Facts } from '../kit/parts/Rows';
@@ -288,9 +289,14 @@ function Preview({ step, choices, onChoices, onAnother, undecided: still }: { st
       {waits ? (
         <Ground of="quiet" testID="jira-choose-first" style={{ borderRadius: corners.field, paddingVertical: 10, paddingHorizontal: 14, gap: 2 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
-            <Words as="note" weight="600">
-              {waits.head}
-            </Words>
+            <View>
+              <Heard>{jiraChoicesLeftText(locale, still)}</Heard>
+              <View aria-hidden={isWeb || undefined}>
+                <Words as="note" weight="600">
+                  {waits.head}
+                </Words>
+              </View>
+            </View>
             {waits.parts.map(({ kind, text }) => (
               <Act key={kind} small={small} said={`${mine.jump}: ${text}`} onPress={() => jumpTo(FIRST[kind])}>
                 {text}
