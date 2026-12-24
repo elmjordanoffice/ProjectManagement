@@ -297,6 +297,45 @@ describe('rehearsal before kickoff (gate item 19)', () => {
   });
 });
 
+describe('what the room says a rehearsal reads', () => {
+  it('has the contract ready once a fact of it is confirmed, and never says it was read before it was', async () => {
+    const { projectId: id } = await s.api('maha').newProject.create.mutate({
+      name: 'Reading test project',
+      code: 'RDP',
+      client: null,
+      ourParty: null,
+      startsOn: null,
+      finishesOn: null,
+      template: 'blank',
+      approach: 'step_by_step',
+      managerId: DEMO.users.layla.id,
+      clientPart: 'our_side',
+      people: [],
+      language: 'en',
+    });
+    const reads = async () => (await layla().rehearsal.get.query({ projectId: id })).reads;
+    const add = async (text: string, params: unknown[]) => (await s.owner.query(`${text} returning id`, params)).rows[0]!.id as string;
+    expect(await reads()).toEqual({ contract: 'none', schedule: false });
+
+    const contract = await add("insert into source_document (id, org_id, project_id, kind, title, language, status) values (app.uuidv7(), $1, $2, 'contract', 'Services agreement', 'en', 'parsed')", [DEMO.org, id]);
+    expect((await reads()).contract).toBe('unread');
+    // A reading that is still under way has given nothing to confirm yet.
+    const run = await add(
+      "insert into extraction_run (id, org_id, project_id, document_ids, language, status, requested_by, started_at) values (app.uuidv7(), $1, $2, $3, 'en', 'running', $4, now())",
+      [DEMO.org, id, [contract], DEMO.users.layla.id],
+    );
+    expect((await reads()).contract).toBe('unread');
+    await s.owner.query("update extraction_run set status = 'succeeded', step = 'done', finished_at = now() where id = $1", [run]);
+    const fact = await add(
+      `insert into contract_item (id, org_id, project_id, run_id, kind, fields, origin) values (app.uuidv7(), $1, $2, $3, 'acceptance_criterion', '{"deliverable":"Portal","criterion":"Accepted in writing","measurable":true}', 'extracted')`,
+      [DEMO.org, id, run],
+    );
+    expect((await reads()).contract).toBe('unconfirmed');
+    await s.owner.query("update contract_item set review_status = 'confirmed', reviewed_by = $2, reviewed_at = now() where id = $1", [fact, DEMO.users.layla.id]);
+    expect((await reads()).contract).toBe('ready');
+  });
+});
+
 describe('the outside view as a sign (section 7.2): the organisation’s finished projects, from three', () => {
   let other: ReturnType<typeof client>;
   const FPC = FINISHED_PROJECTS[2].project;
