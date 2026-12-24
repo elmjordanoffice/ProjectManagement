@@ -1,11 +1,10 @@
 /**
  * What the app works out for "Since you last looked" (docs/reports-and-sponsor.md section 13) from
  * the lines the server composed: where each line opens, how many show before "Show more", the words
- * of a line and the muted line beneath it, and the line under a visual's title saying what moved
- * (docs/design-system.md section 14.5). The server decides what is listed; nothing here adds to it.
+ * of a line and the muted line beneath it, and how much moved at all. The server decides what is listed; nothing here adds to it.
  */
 import { SINCE_FIRST_SHOWN, type ProjectRole } from '@almodeer/domain';
-import { messages, movedText, overdueSinceText, sinceDetail, sinceLineText, type Locale } from '@almodeer/i18n';
+import { messages, overdueSinceText, sinceDetail, sinceLineText, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { dayAndTime } from '../plan/format';
 import { PAGE_HREF } from '../shell/navOrder';
@@ -57,13 +56,12 @@ export function lineWords(locale: Locale, line: SinceLineView): { text: string; 
 }
 
 /**
- * The line under a visual's title on Plan's or Run's home: how many of the lines its space lists
- * moved since the reader last looked there, and on what day. None on a first visit, or with nothing
- * listed: the visual is drawn in place, with no line.
+ * What moved since the reader last looked at Plan's or Run's page: how many of the lines its space lists, and since what day.
+ * None on a first visit, or with nothing listed.
  */
-export function movedLine(locale: Locale, space: 'plan' | 'run', view: SinceView | undefined): string | null {
-  if (!view || view.firstVisit || view.lines.length === 0) return null;
-  return movedText(locale, space, view.lines.length + view.earlier, view.lastLookDay);
+export function movedOf(view: SinceView | undefined): { view: SinceView; count: number; since: string } | null {
+  if (!view || view.firstVisit || view.lines.length === 0 || !view.lastLookDay) return null;
+  return { view, count: view.lines.length + view.earlier, since: view.lastLookDay };
 }
 
 /** The lines left once the ones just opened are taken out, while the server catches up. */

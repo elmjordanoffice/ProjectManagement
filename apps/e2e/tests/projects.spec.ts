@@ -134,7 +134,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await passage.getByRole('button', { name: 'Close', exact: true }).click();
   // Until it is chosen the project reads as Step by step: no Backlog, no Sprint.
   await page.goto('/plan');
-  await expect(heading(page, 'Plan')).toBeVisible();
+  await expectPage(page, 'Plan');
   await expect(page.getByRole('link', { name: /Backlog/ })).toHaveCount(0);
   await page.goto('/settings/project');
   // None is chosen for Layla: the suggested one is marked, and Layla chooses.
@@ -401,7 +401,7 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
 test('F13 on the Qamar patient portal: no role is offered Backlog, Sprint or a sprint word; on Wadi Ghaim, once Mixed is chosen, the managers are offered Backlog', async ({ browser }) => {
   for (const who of ['layla', 'hana', 'yousef', 'omar', 'salma', 'faris'] as const) {
     const page = await open(browser, who, '/plan');
-    await expect(heading(page, 'Plan')).toBeVisible();
+    await expectPage(page, 'Plan');
     for (const word of ['Backlog', 'Sprint']) await expect(page.getByRole('main').getByText(word)).toHaveCount(0);
     await expect(mainNav(page).getByRole('link', { name: /^(Backlog|Sprint)$/ })).toHaveCount(0);
     await page.keyboard.press('Control+k');

@@ -145,8 +145,8 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   );
 }
 
-/** How the dates and their chances are worked out, in full. */
-function Method({ open, onClose, finish, chances }: { open: boolean; onClose: () => void; finish: FinishMethod | null; chances: ChancesMethod | null }) {
+/** How the dates and their chances are worked out, in full. Plan's own page opens it too. */
+export function Method({ open, onClose, finish, chances }: { open: boolean; onClose: () => void; finish: FinishMethod | null; chances: ChancesMethod | null }) {
   const { m } = useLook();
   return (
     <Panel open={open} onClose={onClose} title={(finish ?? chances)?.title ?? ''}>

@@ -132,7 +132,7 @@ The design asks for these changes to what is already built. They are made in thi
 | Space | The question it answers | Arabic question | Its home's visual |
 |---|---|---|---|
 | **Today** «اليوم» | What needs me now? | ما الذي ينتظرني الآن؟ | The late work with its days, and three figures with their drawings: go-live, commitments, final cost |
-| **Plan** «الخطة» | What did we commit to, and how will we deliver it? | بماذا التزمنا، وكيف سننجزه؟ | The timeline of milestones and phases |
+| **Plan** «الخطة» | What did we commit to, and how will we deliver it? | بماذا التزمنا، وكيف سننجزه؟ | The contract's line, with the two lines that leave it: where its dates land if the rest goes to plan, and at the pace so far |
 | **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | Every commitment as a stone in its month |
 | **Report** «التقارير» | What do I tell people, and what do they see? | ماذا أُبلغ الناس، وماذا يرون؟ | In this step, the lifecycle track, because Report's home is Stages. From step 3c, the visual `docs/reports-and-sponsor.md` section 4.2 sets for each role |
 
@@ -140,7 +140,7 @@ The design asks for these changes to what is already built. They are made in thi
 
 **How a space opens.** Each space's home shows, in this order (`docs/design-system.md` sections 8.1 and 14.1):
 1. one sentence that answers its question (section 3.2);
-2. its visual (section 12). Where the visual carries the answer, the sentence is its title, so it is said once: Plan's timeline, for the roles that read the Schedule;
+2. its visual (section 12). Where the visual carries the answer, the page's title says it, so it is said once: when go-live lands, for the roles that read the Schedule;
 3. at most three things, chosen by the rule below;
 4. "Show more" «عرض المزيد», which lists every sub-page with its own sentence, so the home reads as a summary of the whole space.
 
@@ -157,6 +157,8 @@ The rule is the same on phone, tablet and desktop, as the additions ask. Today i
 | Report | Those who see readiness | Readiness items still missing for the current stage, in the stage's order. Client and vendor representatives see the track only, so their Report home shows no three things. From step 3c, the three things of `docs/reports-and-sponsor.md` section 4.2, by role |
 
 **Run's home as built** is a page of tiles (`docs/design-system.md` section 15). The title counts what is past its date. Then comes what needs the person: the late work, whose it is and the one action that would move it; what is late only behind it; the decisions that wait for the reader; and, for the managers, who has not been heard from. Under "How the work stands" are every commitment by its month, the tasks planned to have started, and the next dates. Each of Run's pages opens from the tile that says what is live on it, so the home needs neither a list of pages nor a "Show more".
+
+**Plan's home as built** (`apps/app/src/planHome`) is a page of tiles too. Its title says when go-live lands at the pace so far, and the line under it gives the contract's date and the plan's own. The dark tile says how late that is, over the contract's line with the two lines that leave it. "Show as a list" stands beside it, "How this is worked out" as well for the managers, and the page's one orange action: trying a change, or, while the plan holds no work, what it waits for (the contract, its facts, the Schedule). Then, for the managers, come "Changes tried", the changes kept in What if…, each worked out beside the plan as it is; while none is kept, the same table shows what a first change would do. After them stand the contract's dates that have passed and are not marked, and those coming up. "What the plan rests on" holds Plan's pages in three groups, each with the one thing to know about it (`facts.ts`), and a page with nothing to say has its name alone. At its head the managers find the open gaps (section 7) and the drafts and proposed changes (section 8), each opened over the page; `/plan?focus=drafts-to-confirm` opens the drafts. With no register started, "Start the registers" «ابدأ السجلات» has a tile of its own. The team and the sponsor read the same line and pages without the changes and without what waits for the managers. A client, a vendor and an observer read the sentence of section 3.2, then their pages.
 
 **The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Management stage 1 of 4 · Starting up" «التقارير · مرحلة الإدارة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
 
@@ -184,22 +186,21 @@ Each role reads a sentence built only from what it may read.
 
 | Reader and case | English | Arabic |
 |---|---|---|
-| Managers, team member, sponsor | {open} of {total} commitments owed to {client} are still open. {key} is due {due}. | {open} من أصل {total التزام} تجاه {client} لم تُنجَز بعد. موعد {key} في العقد {due}. |
-| The same, no one owning any of it yet | {n} dates are owed to {client}; no one owns them yet. {key} is due {due}. | {n مواعيد} مستحقة لصالح {client}، ولا أحد مسؤول عنها بعد. موعد {key} في العقد {due}. |
-| The same, no one owning some of what is open | {open} of {total} commitments owed to {client} are still open. No one owns {n} of them yet. {key} is due {due}. | {open} من أصل {total التزام} تجاه {client} لم تُنجَز بعد. ولا أحد مسؤول عن {n} منها بعد. موعد {key} في العقد {due}. |
-| The same, nothing owed to the client yet | Nothing is owed to {client} yet. {key} is due {due}. | لا التزام تجاه {client} حتى الآن. موعد {key} في العقد {due}. |
+| Managers, team member, sponsor | {open} of {total} commitments owed to {client} are still open. | {open} من أصل {total التزام} تجاه {client} لم تُنجَز بعد. |
+| The same, no one owning any of it yet | {n} dates are owed to {client}; no one owns them yet. | {n مواعيد} مستحقة لصالح {client}، ولا أحد مسؤول عنها بعد. |
+| The same, no one owning some of what is open | {open} of {total} commitments owed to {client} are still open. No one owns {n} of them yet. | {open} من أصل {total التزام} تجاه {client} لم تُنجَز بعد. ولا أحد مسؤول عن {n} منها بعد. |
+| The same, nothing owed to the client yet | Nothing is owed to {client} yet. | لا التزام تجاه {client} حتى الآن. |
 | Client or vendor representative | {open} of {total} commitments between {party} and {us} are still open. The next, {name}, is due {date}. | {open} من أصل {total التزام} بين {party} و{us} لم تُنجَز بعد. أقربها موعدًا «{name}»، في {date}. |
 | Client or vendor representative, nothing open | Every commitment between {party} and {us} is done. | أُنجزت كل الالتزامات بين {party} و{us}. |
 | Observer; owner, admin or portfolio lead without a project role | The project's contract date is {finish}, and {people} people from {parties} parties are on its team. | موعد العقد للمشروع {finish}، ويضم فريقه {people شخص} من {parties طرف}. |
 
 How it is computed:
 - `{client}` is the party whose role is client. `{open}` and `{total}` count commitments (assigned tasks that are not summaries, `docs/commitments.md` section 1) whose `owed_to_party_id` is that party; open means not done.
-- `{key}` and `{due}` are the key date: the milestone whose deadline is the project's finish date, with that deadline. Only the roles that read the Schedule (the managers, team members and the sponsor) get it. Once it is done, this part is left out, because the timeline's title says the day it finished.
-- The sentence gives the contract date and stops there. When it is expected, and how far that is from the contract date, is the timeline's own answer (sections 6.9 and 12), the muted line under the sentence, so each date is said once.
-- A client or vendor representative counts the commitments between their party and ours, through `app.my_party_commitments`. `{name}` and `{date}` are the open one due soonest. They read no Schedule, so their sentence has no key date.
+- For the roles that read the Schedule (the managers, team members and the sponsor) the sentence stands under the contract's line. When go-live is due and when it is expected is said by the page's title, the line under it and the drawing (section 3.1), so each date is said once, with what it rests on.
+- A client or vendor representative counts the commitments between their party and ours, through `app.my_party_commitments`. `{name}` and `{date}` are the open one due soonest. They read no Schedule, so the page gives them no date of go-live.
 - Observers and people without a project role read neither commitments nor the Schedule. Their sentence uses the project's own contract date (`finishes_on`, the "Contract date" of the status strip) and the team list they can open. With no contract date, only the second part is said: "{people} people from {parties} parties are on the team." «يضم الفريق {people شخص} من {parties طرف}.»
 - What is owed is read from the plan, every task of its own that is owed to the client (`owedTo` in `apps/app/src/commitments/owed.ts`), whether or not anyone is assigned to it: a date nobody has taken on is owed all the same.
-- On the demo, 8 commitments are owed to Qamar Health Cluster. Project kick-off is done, so 7 are open. Go-live is due 31 August 2027. Salma Rahman, the client's representative, reads the commitments between Qamar Health Cluster and Sarab Systems.
+- On the demo, 8 commitments are owed to Qamar Health Cluster. Project kick-off is done, so 7 are open. Salma Rahman, the client's representative, reads the commitments between Qamar Health Cluster and Sarab Systems.
 
 **Run.**
 
@@ -399,7 +400,7 @@ The four spaces are the same for every project role, each showing only the sub-p
 - one ordered list per role drives the sidebar, the rail, the phone tab bar, the sub-page rows, each space's home and the command palette, so they always agree;
 - a page the role cannot use is not offered;
 - Documents is offered outside the managers only when a document's text is shared with the person, and roles that normally read documents keep the link while the list loads;
-- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the count of section 4, the same as in the page's line, so 33 facts to check are one. Commitments in Run counts the commitments the person owns that are late or at risk and can start (`asksItsOwner`), never one that earlier work holds up; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. What is undated, under "When you have time", is not counted;
+- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the count of section 4, the same as in the page's line, so 33 facts to check are one. Nothing else in the navigation carries a number: what waits on another page is said in words on its space's own page, such as "33 facts to check" beside Contract on Plan's. What is undated, under "When you have time", is not counted;
 - the role "none" for owners, admins and portfolio leads without a project role;
 - the labelled tablet rail, 96 wide, with captions under the icons;
 - an invitation waiting is the first item in the account menu;
@@ -862,8 +863,8 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 | Page | Question | Visual (`docs/design-system.md` section 14.4) | Title-as-answer | Too little data | Tapping opens |
 |---|---|---|---|---|---|
 | Today | How much needs me, and how do things stand? | The late work with its days; go-live against the contract; the commitments, one mark each; the cost against the budget | The page's line (section 3.2) | Nothing needs the person: the line says so, and how things stand is still drawn | – |
-| Plan's home | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9), as the muted line under Plan's own | No milestone: "Add a milestone to see the timeline." «أضف مَعلَمًا لترى المخطط الزمني.» | A milestone opens its task sheet; a phase opens the grid filtered to it |
-| Schedule | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9) | As Plan's home | As Plan's home |
+| Plan's home | When does go-live land, and what does the plan rest on? | The contract's line, with the two lines that leave it | "At the pace so far, go-live lands on {date}" «بالوتيرة الحالية، موعد التشغيل {date}» | No go-live date: the title says so, and what the plan waits for stands in the place of the number | A date opens what it is, and all of them open as a list |
+| Schedule | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9) | No task: the page offers the ways to begin | A milestone opens its task |
 | Schedule → Chains | What depends on what? | Chains, the longest chain to the finish heavier, with register dependencies linked into their tasks | "The longest chain to the finish runs through {n} tasks with no time to spare." «أطول سلسلة حتى النهاية تمرّ بـ{n مهمة} دون أي هامش.» Or "… with {d} working days to spare." «… وهامشها {d يوم عمل}.» | No links: "No task waits on another yet." «لا مهمة تنتظر أخرى بعد.» | A task opens its sheet; a dependency opens its entry |
 | Contract → What we committed to | What did we commit to, and to whom? | Lanes, one per party, each commitment a dot on its due date | "The next commitment owed to {client}, {name}, is {days} days past its date." «فات موعد الالتزام التالي تجاه {client}، «{name}»، بـ{days يوم}.» Or "… is due {date}." «الالتزام التالي تجاه {client}، «{name}»، موعده {date}.» | Nothing owed: "Nothing is owed to another party yet." «لا التزام تجاه أي طرف آخر حتى الآن.» | A mark opens the commitment |
 | Contract → Dates | What falls due next, and who owes it? | Lanes for the next eight weeks, one per party that owes a dated item (us, the client, a vendor), today marked; items with no date ("When it happens", "Always applies") listed beside the lanes | "Next: {what}, owed by {party}, on {date}." «التالي: {what}، والمُلزَم به {party}، في {date}.» | No confirmed rule: "No contract date is confirmed yet." «لم يُؤكَّد أي موعد تعاقدي بعد.» | A mark opens its rule |
@@ -901,7 +902,7 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 - An entry's sheet, a decision's page, a client request's page and the document reader: each holds one record.
 
 **On the demo,** computed with the seed and the Schedule's own engine at 10 March 2027:
-- **Timeline:** on Plan's home, under the sentence "7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027.", and as the title on the Schedule: "If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it."
+- **Timeline:** as the title on the Schedule: "If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it."
 - **Work bar:** on Run's home and on Tasks, "Of the 12 commitments planned to have started by now, 5 are late and 3 at risk." «من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر.», with "5 late, 3 at risk", 4 done, none on track and "16 start later".
 - **Workload:** "2 people have more work than working days in a week ahead: Sami Odeh and Tariq Habib."
   - Sami: 10 of 5 days in the weeks of 7 and 14 March 2027, and 6 of 5 in the week of 21 March.

@@ -23,8 +23,6 @@ export interface OwedRow extends YouAreOwed {
 }
 export type PartyRow = OwesRow | OwedRow;
 
-const LOW: readonly (Confidence | null)[] = ['at_risk', 'will_miss'];
-
 /** What their side owes, of the rows on their page. */
 export const oweRows = <T extends PartyRow>(rows: readonly T[]) => rows.filter((c): c is Extract<T, { relation: 'owes' }> => c.relation === 'owes');
 
@@ -34,13 +32,6 @@ export const oweRows = <T extends PartyRow>(rows: readonly T[]) => rows.filter((
  */
 export function heldUp(c: PartyRow, today: string): boolean {
   return c.relation === 'owes' && !c.kept && !c.delivered && c.waitsToStart && ((c.due !== null && c.due < today) || c.heldUpBy.some((h) => h.daysLate > 0));
-}
-
-/** One of the person's own open commitments that is past its date or that they said is at risk, and that can move. */
-export function ownAtRisk(c: PartyRow, myPersonId: string | null, today: string): boolean {
-  if (c.relation !== 'owes' || c.kept || c.delivered || !myPersonId || heldUp(c, today)) return false;
-  const mine = c.owners.find((o) => o.personId === myPersonId);
-  return !!mine && (c.overdue || LOW.includes(mine.confidence));
 }
 
 /**
