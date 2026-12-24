@@ -136,7 +136,8 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
 
   const isCut = cut.shown !== null;
-  useEffect(() => onCut?.(isCut), [onCut, isCut]);
+  // Said once it is known: words that were just drawn, or that are shown whole, say nothing.
+  useEffect(() => (cut.known ? onCut?.(isCut) : undefined), [onCut, cut.known, isCut]);
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
   const startsWithKaf = script === 'ar' && (!!heading || as === 'lead' || as === 'title' || as === 'name') && typeof children === 'string' && children.startsWith('ك');
@@ -211,6 +212,7 @@ function useCut(whole: string | null, most: number | null, line: number, size: n
   };
   return {
     ref,
+    known: most !== null && (onWeb ? holds : known.lines !== null && width > 0),
     shown: onWeb ? (holds ? cut.shown : null) : most === null ? null : cutAsTold(known, most, size),
     onLayout: (e: { nativeEvent: { layout: { width: number } } }) => take({ width: Math.round(e.nativeEvent.layout.width) }),
     onTextLayout: (e: TextLayoutEvent) => take({ lines: e.nativeEvent.lines }),
