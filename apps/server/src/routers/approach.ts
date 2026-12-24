@@ -237,8 +237,10 @@ export const approachRouter = router({
 
   /**
    * The project manager chooses how the work runs. When the work comes to run in sprints, the
-   * definition of done starts as the built-in template the project was made from sets it, in the
-   * language of the person choosing. Records whether the choice matched Deputy's suggestion.
+   * definition of done starts as the built-in template of that way sets it, in the language of the
+   * person choosing: a way chosen later brings what it would have brought at the start. A project made
+   * from the organisation's own template has that template's. Records whether the choice matched
+   * Deputy's suggestion.
    */
   choose: orgProcedure
     .input(projectInput.extend({ choice: z.enum(APPROACH_CHOICES), version: z.number().int(), language: z.enum(['en', 'ar']) }))
@@ -247,7 +249,7 @@ export const approachRouter = router({
         await requireProjectManager(tx, input.projectId);
         const from = (await tx.execute<{ created_from: string | null }>(sql`select created_from from project where id = ${input.projectId}`)).rows[0]?.created_from ?? null;
         const stored = APPROACH_STORED[input.choice];
-        const template = from && BUILT_IN.has(from) ? TEMPLATE_SETTINGS[from as BuiltInTemplate] : null;
+        const template = !from || BUILT_IN.has(from) ? TEMPLATE_SETTINGS[input.choice] : null;
         const lines = stored.cadence && template ? template.definitionOfDone.map((l) => doneLineText(input.language, l)) : null;
         const version = (
           await tx.execute<{ version: number }>(

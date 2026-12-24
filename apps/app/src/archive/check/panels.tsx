@@ -28,7 +28,7 @@ interface Asking {
   onGo: () => void;
   onClose: () => void;
   /** What is typed in it, which is back when the panel is. */
-  form: Form<{ words: string }>;
+  form: Pick<Form<object>, 'back'>;
   children: ReactNode;
 }
 

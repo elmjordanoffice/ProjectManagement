@@ -59,7 +59,18 @@ export function useCorrection<D extends object>(kind: DraftKind, record: string 
 }
 export type Correcting<D extends object> = ReturnType<typeof useCorrection<D>>;
 
-/** The same for several records in one panel, each by its id; `record` is what they belong to. What was changed in one is counted from when the person first set something in it. */
+/** What a person judges by, in a panel that takes one decision: the record as it was when the panel opened, until they are told that it has changed. */
+export function useTold<T extends { version: number }>(now: T) {
+  const [of, setOf] = useState(now);
+  const [waits, setWaits] = useState(false);
+  if (waits && now.version > of.version) {
+    setOf(now);
+    setWaits(false);
+  }
+  return { of, refused: () => setWaits(true) };
+}
+
+/** `useCorrection` for several records in one panel, each by its id; `record` is what they belong to. What was changed in one is counted from when the person first set something in it. */
 export function useCorrections<D extends object>(kind: DraftKind, record: string, records: readonly { id: string; version: number; now: D }[]) {
   type Helds = Readonly<Record<string, Held<D>>>;
   const own = (id: string) => records.find((one) => one.id === id)!;

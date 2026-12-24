@@ -3,33 +3,35 @@
  * the files it goes with. What is typed is a draft (`drafts/`), and what somebody else changed in the item meanwhile stands under
  * the field it is in.
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { KNOWLEDGE_FIELDS, KNOWLEDGE_LIMITS, REVIEWED_KINDS, type KnowledgeInput, type KnowledgeKind, type KnowledgeLink } from '@almodeer/domain';
-import { allOf, formatDate, knowledgePageWords, shownOfLine } from '@almodeer/i18n';
+import { allOf, documentsPageWords, joinList, knowledgePageWords, shownOfLine, slipDay } from '@almodeer/i18n';
 import { dropped } from '../../documents/AddPanel';
 import { Brought } from '../../drafts/Brought';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
 import { Act, Acts, DayField, Field, Loading, useGrows, useLanding, useLook, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
+import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useTRPC } from '../../lib/trpc';
-import { useStands, type Named as FieldNames } from '../../registers/Stands';
+import { useStands, type Named as NamedFields, type Stands } from '../../registers/Stands';
 import { useCorrection } from '../../registers/useCorrection';
 import type { ItemDetail } from '../data';
 import { fieldOf } from './Things';
-import { uploadTemplate, type Stored } from './upload';
+import { uploadTemplate, type FileFacts } from './upload';
 import { EMPTY, fieldsOf, lacks, type Typed } from './ways';
 
 /** How many files are offered before the rest are asked for. */
 const FILES = 4;
 
+/** What is typed, with the template's file and the files it goes with. */
 interface Written extends Typed {
-  file: Stored | null;
-  links: KnowledgeLink[];
+  file: FileFacts | null;
+  links: readonly KnowledgeLink[];
 }
-const NOTHING: Written = { ...EMPTY, file: null, links: [] };
+const NONE: Written = { ...EMPTY, file: null, links: [] };
 
 /** What the item holds now, for whoever changes it. */
 function writtenOf({ item, links }: ItemDetail): Written {
@@ -47,82 +49,108 @@ function writtenOf({ item, links }: ItemDetail): Written {
     client: text('client'),
     tags: item.tags,
     reviewOn: item.reviewOn ?? '',
-    file: null,
+    file: item.kind === 'template_file' ? (item.fields as unknown as FileFacts) : null,
     links: links.flatMap((l) => (l.reads && l.targetId ? [{ type: l.type, id: l.targetId }] : [])),
   };
 }
 
 export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
-  const { locale, m } = useLook();
-  const { add: w, item: called } = knowledgePageWords(locale);
-  const correction = useCorrection<Written>('libraryItem', detail?.item.id ?? `new ${kind}`, detail?.item.version ?? 0, detail ? writtenOf(detail) : NOTHING);
-  const { draft: typed, stands: now, set } = correction;
-  const names: FieldNames<Written> = {
-    title: { label: kind === 'contact' ? w.person : kind === 'client_question' ? w.question : w.name, said: now.title },
-    body: { label: kind === 'guide' ? w.body : kind === 'term' ? w.meaning : kind === 'client_question' ? w.answer : w.describe, said: now.body },
-    english: { label: w.english, said: now.english },
-    arabic: { label: w.arabic, said: now.arabic },
-    organisation: { label: w.organisation, said: now.organisation },
-    roleTitle: { label: w.role, said: now.roleTitle },
-    email: { label: w.email, said: now.email },
-    phone: { label: w.phone, said: now.phone },
-    askAbout: { label: w.ask, said: now.askAbout },
-    client: { label: w.client, said: now.client },
-    tags: { label: called.tags, said: now.tags.join(' · ') },
-    reviewOn: { label: w.review, said: now.reviewOn && formatDate(locale, now.reviewOn) },
-    file: { label: m.knowledge.library.fields.file, said: detail && fieldOf(detail.item, 'fileName') },
-    links: { label: w.links, said: detail && detail.links.flatMap((l) => (l.label ? [l.label] : [])).join(' · ') },
-  };
-  const stands = useStands(correction, names);
+  const correction = useCorrection<Written>('libraryItem', detail?.item.id ?? `new ${kind}`, detail?.item.version ?? 0, detail ? writtenOf(detail) : NONE);
+  const { draft: typed, stands } = correction;
   const reviewed = REVIEWED_KINDS.includes(kind);
   const linked = kind === 'guide' || kind === 'client_question';
   const inputOf = (of: Written): KnowledgeInput => ({
     kind,
     title: kind === 'term' ? of.english.trim() || of.arabic.trim() : of.title.trim(),
     body: kind === 'contact' ? '' : of.body.trim(),
-    fields: fieldsOf(kind, of, of.file ?? (detail ? { ...detail.item.fields } : null)),
+    fields: fieldsOf(kind, of, of.file),
     tags: [...of.tags],
-    reviewOn: reviewed ? of.reviewOn || null : null,
-    links: linked ? of.links : [],
+    reviewOn: (reviewed && dayOrNone(of.reviewOn)) || null,
+    links: linked ? [...of.links] : [],
   });
   const { email, phone } = KNOWLEDGE_FIELDS.contact.shape;
+  const changed = changedDay(correction.changed, 'reviewOn', stands);
   return {
     kind,
     typed,
-    names,
-    stands,
     reviewed,
     linked,
-    set,
-    /** What was written earlier and is back, and whether the item says something else by now. */
-    back: correction.back,
-    changed: correction.clashes.length > 0,
-    version: correction.version,
-    refused: correction.refused,
-    lacks: lacks(kind, typed, typed.file !== null || detail !== null),
-    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success },
+    type: correction.set,
+    lacks: lacks(kind, typed, typed.file !== null),
+    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success, reviewOn: reviewed && dayOrNone(typed.reviewOn) === undefined },
     input: inputOf(typed),
-    was: inputOf(now),
+    /** What it says without what was typed. Nothing where its file was replaced: the page can't put the one before back. */
+    was: 'file' in changed ? null : inputOf(stands),
+    /** Nothing typed differs from what it says already. */
+    same: Object.keys(changed).length === 0,
+    correction,
     /** What was typed has been kept, or let go. */
     done: correction.done,
   };
 }
 export type ItemForm = ReturnType<typeof useItemForm>;
 
-export function ItemFields({ form, tags, had }: { form: ItemForm; /** The tags in use. */ tags: string[]; /** The template file it holds now. */ had?: string | null }) {
+/** What each field is called for an item of this kind. */
+function useLabels(kind: KnowledgeKind): Record<keyof Written, string> {
+  const { locale, m } = useLook();
+  const w = knowledgePageWords(locale).add;
+  return {
+    title: kind === 'contact' ? w.person : kind === 'client_question' ? w.question : w.name,
+    body: { guide: w.body, term: w.meaning, client_question: w.answer, template_file: w.describe, contact: '' }[kind],
+    english: w.english,
+    arabic: w.arabic,
+    organisation: w.organisation,
+    roleTitle: w.role,
+    email: w.email,
+    phone: w.phone,
+    askAbout: w.ask,
+    client: w.client,
+    tags: documentsPageWords(locale).tags.label,
+    reviewOn: w.review,
+    file: m.knowledge.library.fields.file,
+    links: w.links,
+  };
+}
+
+/** A field's name without what is said of it after, such as that it may stay empty. */
+const bare = (label: string) => label.replace(/\s*\([^)]*\)$/, '');
+
+/** What somebody else changed in the item while the person was writing, under the field it is in. */
+export function useItemStands(form: ItemForm, { links }: ItemDetail, today: string): Stands<Written> {
+  const { locale } = useLook();
+  const labels = useLabels(form.kind);
+  const now = form.correction.stands;
+  const said: Record<keyof Written, string> = {
+    ...now,
+    tags: joinList(locale, [...now.tags]),
+    reviewOn: now.reviewOn && slipDay({ locale, today }, now.reviewOn),
+    file: now.file?.fileName ?? '',
+    links: joinList(locale, links.flatMap((l) => (l.reads && l.label ? [l.label] : []))),
+  };
+  return useStands<Written>(form.correction, Object.fromEntries((Object.keys(said) as (keyof Written)[]).map((key) => [key, { label: bare(labels[key]), said: said[key].trim() || null }])) as NamedFields<Written>);
+}
+
+export function ItemFields({ form, tags, stands }: { form: ItemForm; /** The tags in use. */ tags: string[]; stands?: Stands<Written> }) {
   const { locale } = useLook();
   const w = knowledgePageWords(locale).add;
-  const { kind, typed, set, stands, names } = form;
+  const labels = useLabels(form.kind);
+  const { kind, typed, type } = form;
   const field = (key: Exclude<keyof Typed, 'tags' | 'reviewOn'>, most: number, { help, ...more }: { help?: string; kind?: 'lines' | 'email'; error?: string | null } = {}) => (
     <View key={key}>
-      <Field label={names[key].label} value={typed[key]} onChange={(text) => set({ [key]: text.slice(0, most) })} help={stands.help(key) ?? help} {...more} />
-      {stands.under(key, true)}
+      <Field label={labels[key]} value={typed[key]} onChange={(text) => type({ [key]: text.slice(0, most) })} help={stands?.help(key) ?? help} {...more} />
+      {stands?.under(key, true)}
+    </View>
+  );
+  const part = (key: 'tags' | 'reviewOn' | 'links' | 'file', of: ReactNode) => (
+    <View key={key}>
+      {of}
+      {stands?.under(key)}
     </View>
   );
   const { title, body, short, askAbout } = KNOWLEDGE_LIMITS;
   return (
     <View style={{ gap: 24 }}>
-      <Brought of={form} changed={form.changed} />
+      <Brought of={form.correction} changed={form.correction.clashes.length > 0} />
       {kind === 'guide' ? [field('title', title), field('body', body.guide, { kind: 'lines', help: w.bodyHelp })] : null}
       {kind === 'term' ? [field('english', 120), field('arabic', 120), field('body', body.term, { kind: 'lines' })] : null}
       {kind === 'contact'
@@ -136,29 +164,16 @@ export function ItemFields({ form, tags, had }: { form: ItemForm; /** The tags i
           ]
         : null}
       {kind === 'client_question' ? [field('title', title, { kind: 'lines' }), field('client', short), field('body', body.client_question, { kind: 'lines' })] : null}
-      {kind === 'template_file' ? [<TemplateFile key="file" form={form} had={had ?? null} />, field('title', title), field('body', body.template_file, { kind: 'lines' })] : null}
-      <View>
-        <TagsField form={{ of: { tags: [...typed.tags] }, put: set }} tags={{ project: [], organisation: tags }} />
-        {stands.under('tags')}
-      </View>
-      {form.reviewed ? (
-        <View>
-          <DayField label={w.review} help={stands.help('reviewOn') ?? w.reviewHelp} value={typed.reviewOn} onChange={(reviewOn) => set({ reviewOn })} />
-          {stands.under('reviewOn', true)}
-        </View>
-      ) : null}
-      {form.linked ? (
-        <View>
-          <Files form={form} />
-          {stands.under('links')}
-        </View>
-      ) : null}
+      {kind === 'template_file' ? [part('file', <TemplateFile form={form} />), field('title', title), field('body', body.template_file, { kind: 'lines' })] : null}
+      {part('tags', <TagsField form={{ of: { tags: [...typed.tags] }, put: type }} tags={{ project: [], organisation: tags }} />)}
+      {form.reviewed ? part('reviewOn', <DayField label={labels.reviewOn} help={w.reviewHelp} value={typed.reviewOn} onChange={(reviewOn) => type({ reviewOn })} />) : null}
+      {form.linked ? part('links', <Files form={form} />) : null}
     </View>
   );
 }
 
 /** The template itself. It is sent as soon as it is chosen, and names the item where nothing did. */
-function TemplateFile({ form, had }: { form: ItemForm; had: string | null }) {
+function TemplateFile({ form }: { form: ItemForm }) {
   const { locale, m } = useLook();
   const w = knowledgePageWords(locale).add;
   const land = useLanding();
@@ -173,12 +188,12 @@ function TemplateFile({ form, had }: { form: ItemForm; had: string | null }) {
     setSending(null);
     if (typeof kept === 'string') return setError(kept);
     // It may take a while: a name given meanwhile stays.
-    form.set((now) => ({ file: kept, ...(now.title.trim() ? null : { title: kept.fileName.replace(/\.[a-z0-9]+$/i, '') }) }));
+    form.type((now) => ({ file: kept, ...(now.title.trim() ? null : { title: kept.fileName.replace(/\.[a-z0-9]+$/i, '') }) }));
     tell(kept.fileName);
     land('template');
   };
   const choose = () => void pickDocument(['*/*']).then(send);
-  const name = form.typed.file?.fileName ?? had;
+  const name = form.typed.file?.fileName;
   return (
     <View style={{ gap: 8 }}>
       <Words as="note" weight="600">
@@ -223,7 +238,7 @@ function Files({ form }: { form: ItemForm }) {
   const sorted = [...files.data.files].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id)));
   const shown = all ? sorted : sorted.slice(0, Math.max(FILES, first.size));
   const cut = all ? shownOfLine(locale, sorted.length, files.data.count) : null;
-  const flip = (file: string) => form.set({ links: links.some((l) => l.id === file) ? links.filter((l) => l.id !== file) : [...links, { type: 'source_document', id: file }] });
+  const flip = (file: string) => form.type({ links: links.some((l) => l.id === file) ? links.filter((l) => l.id !== file) : [...links, { type: 'source_document', id: file }] });
   const full = links.length >= KNOWLEDGE_LIMITS.links;
   return (
     <Named title={w.add.links} note={sorted.length ? w.add.linksNote : w.add.noLinks}>

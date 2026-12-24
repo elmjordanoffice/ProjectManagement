@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReportFormat, ReportLanguage } from '@almodeer/domain';
-import { formatDate, interpolate, personName, reportPaperWords } from '@almodeer/i18n';
+import { formatDate, interpolate, isolate, personName, reportPaperWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Answers, Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
@@ -11,8 +11,7 @@ import { asksForFile } from '../../lib/query';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSaid } from '../../plan/said';
-import { useStands } from '../../registers/Stands';
-import { useCorrection } from '../../registers/useCorrection';
+import { useWrittenOver } from '../../registers/Stands';
 import { useDid } from '../../state/history';
 import { templateLabel, templatesFor } from '../delivery/words';
 import type { LaidFigure, ManagedReport, ReportWords } from '../data';
@@ -42,22 +41,27 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
   const did = useDid();
   const say = useSaid();
   const unit = figure.unit as FigureUnit;
-  const [typed, setTyped] = useState(figureInputOf(unit, figure.raw, page.digits));
+  const form = useWrittenOver('reportFigure', `${page.id} ${figure.key}`, page.version, { typed: figureInputOf(unit, figure.raw, page.digits) }, { typed: { label: w.other, said: figure.value } });
+  const { typed } = form.draft;
+  const type = (to: string) => form.set({ typed: to });
   const value = readFigureInput(unit, typed, page.digits);
   const edits = page.actions.edit && figure.editable;
   const target = sourceTarget(figure.source as never);
   const { figure: change } = steps;
   const put = (next: LaidFigure['raw'], said: string) =>
-    change.mutate(
-      { key: figure.key, value: next },
-      {
-        onSuccess: () => {
-          const before = figure.edited ? figure.raw : null;
-          say.success(said, { label: m.plan.undo, run: did(said, () => steps.later.figure(figure.key, before), () => steps.later.figure(figure.key, next)) });
-          onClose();
+    void change
+      .mutateAsync(
+        { key: figure.key, value: next, version: form.version },
+        {
+          onError: form.failed,
+          onSuccess: () => {
+            const before = figure.edited ? figure.raw : null;
+            say.success(said, { label: m.plan.undo, run: did(said, () => steps.later.figure(figure.key, before), () => steps.later.figure(figure.key, next)) });
+            onClose();
+          },
         },
-      },
-    );
+      )
+      .then(form.done, () => undefined);
   return (
     <Panel
       open
@@ -73,7 +77,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
               </Second>
               {figure.edited ? <Act onPress={() => put(null, w.told.back)}>{w.back}</Act> : null}
             </Acts>
-            {change.error ? <NotSaved error={change.error} why={refused(change.error)} /> : null}
+            {change.error ? <NotSaved error={change.error} why={form.why ?? refused(change.error)} /> : null}
           </>
         ) : undefined
       }
@@ -102,11 +106,15 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
           ) : null}
         </View>
         {edits ? (
-          unit === 'date' ? (
-            <DayField label={w.other} value={typed} onChange={setTyped} />
-          ) : (
-            <Field label={w.other} kind={unit === 'text' ? 'text' : 'number'} value={typed} onChange={setTyped} error={typed.trim() && value === null ? m.reports.errors.badValue : null} />
-          )
+          <View style={{ gap: 8 }}>
+            <Brought of={form} changed={form.clashes.length > 0} />
+            {unit === 'date' ? (
+              <DayField label={w.other} help={form.help('typed')} value={typed} onChange={type} />
+            ) : (
+              <Field label={w.other} help={form.help('typed')} kind={unit === 'text' ? 'text' : 'number'} value={typed} onChange={type} error={typed.trim() && value === null ? m.reports.errors.badValue : null} />
+            )}
+            {form.under('typed', true)}
+          </View>
         ) : null}
       </View>
     </Panel>
@@ -138,11 +146,6 @@ export function FiguresPanel({ page, steps, name, figures, onClose }: PanelOf & 
 const MOST_POINTS = 8;
 const MOST = 2000;
 
-interface Opening {
-  summary: string;
-  points: readonly string[];
-}
-
 /** The words a report opens with, in its own language. */
 export function WordsPanel({ page, steps, language, words, onClose }: PanelOf & { language: 'en' | 'ar'; words: ReportWords | null | undefined }) {
   const { locale } = useLook();
@@ -150,25 +153,24 @@ export function WordsPanel({ page, steps, language, words, onClose }: PanelOf & 
   const w = all.words;
   const refused = useReportRefusal();
   const tell = useTell();
-  const correction = useCorrection<Opening>('reportWords', `${page.id} ${language}`, page.version, { summary: words?.summary?.text ?? '', points: words?.points.map((p) => p.text) ?? [] });
-  const { draft, stands: now, set } = correction;
-  const { summary, points } = draft;
-  const stands = useStands(correction, { summary: { label: w.summary, said: now.summary }, points: { label: w.points, said: now.points.join(' · ') } });
+  const now = { summary: words?.summary?.text ?? '', points: (words?.points ?? []).map((p) => p.text) as readonly string[] };
+  const form = useWrittenOver('reportWords', `${page.id} ${language}`, page.version, now, { summary: { label: w.summary, said: now.summary || null }, points: { label: w.points, said: now.points.map((p) => isolate(p)).join('\n') || null } });
+  const { summary, points } = form.draft;
   const { words: save } = steps;
   const keep = () =>
     void save
       .mutateAsync(
-        { version: correction.version, language, summary: summary.trim() || null, points: points.map((p) => p.trim()).filter(Boolean) },
+        { language, summary: summary.trim() || null, points: points.map((p) => p.trim()).filter(Boolean), version: form.version },
         {
+          onError: form.failed,
           onSuccess: () => {
             tell(all.told.saved);
             onClose();
           },
-          onError: correction.refused,
         },
       )
-      .then(correction.done, () => undefined);
-  const at = (i: number, text: string | null) => set({ points: text === null ? points.filter((_, j) => j !== i) : points.map((p, j) => (j === i ? text.slice(0, MOST) : p)) });
+      .then(form.done, () => undefined);
+  const at = (i: number, text: string | null) => form.set({ points: text === null ? points.filter((_, j) => j !== i) : points.map((p, j) => (j === i ? text.slice(0, MOST) : p)) });
   return (
     <Panel
       open
@@ -182,15 +184,15 @@ export function WordsPanel({ page, steps, language, words, onClose }: PanelOf & 
               {w.keep}
             </Go>
           </Acts>
-          {save.error ? <NotSaved error={save.error} why={stands.why ?? refused(save.error)} /> : null}
+          {save.error ? <NotSaved error={save.error} why={form.why ?? refused(save.error)} /> : null}
         </>
       }
     >
       <View style={{ gap: 20 }}>
-        <Brought of={correction} changed={correction.clashes.length > 0} />
+        <Brought of={form} changed={form.clashes.length > 0} />
         <View>
-          <Field kind="lines" focused label={w.summary} value={summary} onChange={(said) => set({ summary: said.slice(0, MOST) })} help={stands.help('summary')} />
-          {stands.under('summary', true)}
+          <Field kind="lines" focused label={w.summary} help={form.help('summary')} value={summary} onChange={(said) => form.set({ summary: said.slice(0, MOST) })} />
+          {form.under('summary', true)}
         </View>
         <View style={{ gap: 12 }}>
           <Words as="note" weight="600" heading={3}>
@@ -208,12 +210,12 @@ export function WordsPanel({ page, steps, language, words, onClose }: PanelOf & 
           ))}
           {points.length < MOST_POINTS ? (
             <Acts>
-              <Act small onPress={() => set({ points: [...points, ''] })}>
+              <Act small onPress={() => form.set({ points: [...points, ''] })}>
                 {w.add}
               </Act>
             </Acts>
           ) : null}
-          {stands.under('points')}
+          {form.under('points')}
         </View>
       </View>
     </Panel>

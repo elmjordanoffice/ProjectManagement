@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enteredDay, parseDay, westernDigits } from './dates';
+import { changedDay, dayOrNone, enteredDay, parseDay, westernDigits } from './dates';
 
 describe('typed dates', () => {
   it('turns Arabic-Indic and Persian digits into Western ones', () => {
@@ -44,5 +44,29 @@ describe('a day entered for something that happened', () => {
     expect(enteredDay('2027-03-09', { today: '2027-03-10', after: '2027-03-09' })).toEqual({ ok: false, problem: 'early' });
     expect(enteredDay('2027-03-10', { today: '2027-03-10', after: '2027-03-09' })).toEqual({ ok: true, day: '2027-03-10' });
     expect(enteredDay('2027-03-01', { today: '2027-03-10', from: null, after: null })).toEqual({ ok: true, day: '2027-03-01' });
+  });
+});
+
+describe('a date of a record, as it is typed over', () => {
+  const file = { title: 'Server hosting offer', datedOn: '2027-03-24' as string | null };
+
+  it('is sent as the day it says, or as none', () => {
+    expect(changedDay({ datedOn: '25 March 2027' }, 'datedOn', file)).toEqual({ datedOn: '2027-03-25' });
+    expect(changedDay({ title: 'Hosting offer', datedOn: '٢٥ مارس ٢٠٢٧' }, 'datedOn', file)).toEqual({ title: 'Hosting offer', datedOn: '2027-03-25' });
+    expect(changedDay({ datedOn: '' }, 'datedOn', file)).toEqual({ datedOn: null });
+  });
+
+  it('is no change where the record has that day already', () => {
+    expect(changedDay({ datedOn: '24/3/2027' }, 'datedOn', file)).toEqual({});
+    expect(changedDay({ title: 'Hosting offer', datedOn: '24 March 2027' }, 'datedOn', file)).toEqual({ title: 'Hosting offer' });
+    expect(changedDay({ datedOn: ' ' }, 'datedOn', { ...file, datedOn: null })).toEqual({});
+    expect(changedDay({ title: 'Hosting offer' }, 'datedOn', file)).toEqual({ title: 'Hosting offer' });
+  });
+
+  it('is nothing to send while no day stands there', () => {
+    expect(dayOrNone('next spring')).toBeUndefined();
+    expect(dayOrNone('')).toBeNull();
+    expect(dayOrNone(null)).toBeNull();
+    expect(changedDay({ datedOn: 'next spring' }, 'datedOn', file)).toEqual({ datedOn: 'next spring' });
   });
 });

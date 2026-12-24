@@ -6,6 +6,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { CONVERSATION_LIMITS, type MessageFileKind } from '@almodeer/domain';
+import type { DraftName } from '../drafts/names';
 import { draftAt, watchDrafts, writeDraft } from '../drafts/store';
 import { useDraftName } from '../drafts/useDraft';
 import { API_URL } from '../lib/config';
@@ -39,33 +40,33 @@ export interface Unsent extends Written {
 
 const NONE: readonly Unsent[] = [];
 /** What is there under a name; what an older version of the app wrote otherwise is as good as nothing. */
-const at = (place: string): readonly Unsent[] => {
+const at = (place: DraftName): readonly Unsent[] => {
   const kept = draftAt(place);
   return Array.isArray(kept) ? (kept as readonly Unsent[]) : NONE;
 };
 /** Sent since the app was loaded. One that was on its way before that is no more: where it did arrive, it stands among the messages. */
 const since = new Set<string>();
 const asItIs = (one: Unsent): Unsent => (one.failed || since.has(one.id) ? one : { ...one, failed: { why: null } });
-const set = (place: string, next: (was: readonly Unsent[]) => readonly Unsent[]) => {
+const set = (place: DraftName, next: (was: readonly Unsent[]) => readonly Unsent[]) => {
   const all = next(at(place));
   writeDraft(place, all.length ? all : undefined, all.length > 0);
 };
 
 export const outbox = {
   /** What stands in it, as it was put there; `useOutbox` gives it to a page. */
-  all: (place: string): readonly Unsent[] => at(place).map(asItIs),
+  all: (place: DraftName): readonly Unsent[] => at(place).map(asItIs),
   /** Puts one in, or back on its way. */
-  put: (place: string, one: Unsent) => {
+  put: (place: DraftName, one: Unsent) => {
     since.add(one.id);
     set(place, (was) => (was.some((o) => o.id === one.id) ? was.map((o) => (o.id === one.id ? one : o)) : [...was, one]));
   },
-  take: (place: string, id: string) => set(place, (was) => was.filter((o) => o.id !== id)),
+  take: (place: DraftName, id: string) => set(place, (was) => was.filter((o) => o.id !== id)),
 };
 
 /** Where the reader's own are, in the project that is open. */
-export const useOutboxPlace = (): string => useDraftName('outbox', 'messages');
+export const useOutboxPlace = (): DraftName => useDraftName('outbox', 'messages');
 
-export function useOutbox(place: string): readonly Unsent[] {
+export function useOutbox(place: DraftName): readonly Unsent[] {
   const all = useSyncExternalStore(watchDrafts, () => at(place));
   return useMemo(() => all.map(asItIs), [all]);
 }

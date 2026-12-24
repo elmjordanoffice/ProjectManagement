@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { partsWords } from '@almodeer/i18n';
-import { NotShared, useInFrame, useLook, Workbench } from '../kit';
+import { Brief, NotShared, useInFrame, useLook } from '../kit';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { Launch } from '../shell/Launch';
@@ -57,11 +57,8 @@ export function InItsProject({ page, children }: { page: ReactNode; children: (p
 
 /** The project a link names isn't among theirs. */
 function NotTheirs() {
-  const { locale, m } = useLook();
-  useInFrame({ name: partsWords(locale).notShared });
-  return (
-    <Workbench flow>
-      <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
-    </Workbench>
-  );
+  const { m } = useLook();
+  const back = { words: m.nav.spaces.today, href: '/today' as const };
+  useInFrame({ name: m.common.appName, back });
+  return <Brief name={m.common.appName} top={<NotShared back={back} />} />;
 }

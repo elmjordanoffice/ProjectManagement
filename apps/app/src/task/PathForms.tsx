@@ -48,7 +48,7 @@ const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; childre
 /** A form of the path, as the panel shows it: what it is called, its fields, its button. Null while no form is open. */
 export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
   const { m, locale } = useLook();
-  const { w, acceptance, today, go, say } = useTaskPage();
+  const { w, task, acceptance, today, go, say } = useTaskPage();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();

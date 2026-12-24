@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useId, useState, type ComponentRef } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import { isolate, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -24,13 +24,13 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, end, unlabelled = false, focused = false, onLeave, grows = false, ...now }: FieldProps) {
+export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, end, unlabelled = false, focused = false, landing, onLeave, grows = false, ...now }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   // Left by a press on something below it, it keeps what stands under it until the press has landed there.
   const [stays, setStays] = useState<Pick<FieldProps, 'help' | 'error'> | null>(null);
   const { help, error } = stays ?? now;
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const input = usePlace<ComponentRef<typeof TextInput>>(landing);
   const under = useId();
   const unit = typeof end === 'string' ? `${under}-unit` : null;
   // A figure and an address read from the left in both languages; other words by the language they are typed in.

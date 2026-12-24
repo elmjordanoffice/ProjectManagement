@@ -20,7 +20,6 @@ export function useItemSteps(item: LibraryItem) {
   const did = useDid();
   const at = { id: item.id, version: item.version };
   const name = (who: string) => isolateName(locale, who);
-  const now = async () => (await knowledge.item.query({ id: item.id })).item.version;
   const undoing = (words: string, undo: () => Promise<unknown>, redo?: () => Promise<unknown>) => say.success(words, { label: m.plan.undo, run: did(words, () => undo().then(refresh), redo && (() => redo().then(refresh))) });
   const saysWhy = { meta: { saysWhy: true }, onError: () => void refresh() };
 
@@ -51,10 +50,17 @@ export function useItemSteps(item: LibraryItem) {
   });
   const change = useMutation({
     ...saysWhy,
-    mutationFn: ({ to, version }: { to: KnowledgeInput; was: KnowledgeInput; version: number }) => knowledge.save.mutate({ id: item.id, version, item: to }),
-    onSuccess: async (_, { to, was }) => {
+    /** `version`: the one it was written over, so that nobody else's change is written over unseen. */
+    mutationFn: ({ to, version }: { to: KnowledgeInput; was: KnowledgeInput | null; version: number }) => knowledge.save.mutate({ id: item.id, version, item: to }),
+    onSuccess: async (kept, { to, was }) => {
       await refresh();
-      undoing(w.add.saved, async () => knowledge.save.mutate({ id: item.id, version: await now(), item: was }), async () => knowledge.save.mutate({ id: item.id, version: await now(), item: to }));
+      if (!was) return say.success(w.add.saved);
+      // Undone, it goes over what was saved here, and over nothing that came after it.
+      let { version } = kept;
+      const put = async (input: KnowledgeInput) => {
+        ({ version } = await knowledge.save.mutate({ id: item.id, version, item: input }));
+      };
+      undoing(w.add.saved, () => put(was), () => put(to));
     },
   });
   const download = useMutation({ meta: { ...asksForFile, saysWhy: true }, mutationFn: () => knowledge.fileLink.mutate({ id: item.id }), onSuccess: ({ url }) => void Linking.openURL(`${API_URL}${url}`) });

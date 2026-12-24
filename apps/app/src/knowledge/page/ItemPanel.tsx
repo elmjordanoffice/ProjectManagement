@@ -14,7 +14,7 @@ import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui';
 import { useLibraryItem, type ItemDetail } from '../data';
 import { stops } from './AddPanel';
-import { ItemFields, useItemForm } from './ItemForm';
+import { ItemFields, useItemForm, useItemStands } from './ItemForm';
 import { fieldOf, WriteTo } from './Things';
 import { useItemSteps } from './useItemSteps';
 import { linesOf } from './ways';
@@ -50,6 +50,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const w = words.item;
   const steps = useItemSteps(item);
   const form = useItemForm(item.kind, of);
+  const stands = useItemStands(form, of, today);
   const [step, setStep] = useState<Step>('read');
   const [keeper, setKeeper] = useState<string | null>(null);
   const trpc = useTRPC();
@@ -67,7 +68,12 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const who = (person: string) => isolateName(locale, person);
 
   if (step === 'change') {
-    const same = JSON.stringify(form.input) === JSON.stringify(form.was);
+    const save = () => {
+      if (form.same) return (form.done(), read());
+      void steps.change
+        .mutateAsync({ to: form.input, was: form.was, version: form.correction.version }, { onSuccess: read, onError: (why) => void (errorCode(why) === 'changedElsewhere' && form.correction.refused()) })
+        .then(form.done, () => undefined);
+    };
     return (
       <Panel
         open
@@ -80,15 +86,15 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         foot={
           <>
             <Acts>
-              <Go waiting={steps.change.isPending} notYet={stops(locale, form)} onPress={() => (same ? (form.done(), read()) : void steps.change.mutateAsync({ to: form.input, was: form.was, version: form.version }, { onSuccess: read, onError: form.refused }).then(form.done, () => undefined))}>
+              <Go waiting={steps.change.isPending} notYet={stops(locale, form)} onPress={save}>
                 {words.add.save}
               </Go>
             </Acts>
-            {steps.change.error ? <NotSaved error={steps.change.error} why={form.stands.why} /> : null}
+            {steps.change.error ? <NotSaved error={steps.change.error} why={errorCode(steps.change.error) === 'changedElsewhere' ? stands.why : undefined} /> : null}
           </>
         }
       >
-        <ItemFields form={form} tags={tags} had={fieldOf(item, 'fileName')} />
+        <ItemFields form={form} tags={tags} stands={stands} />
       </Panel>
     );
   }

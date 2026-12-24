@@ -39,8 +39,8 @@ export function useFilters(page: FilterPage, fallback: Filters = NO_FILTERS) {
   const params = useLocalSearchParams();
   const { me, project } = useSession();
   const base = keptKey(me.user.id, project?.id ?? 'none', `filters.${page}`);
-  const lastKey = `${base}.last`;
-  const savedKey = `${base}.saved`;
+  const lastKey = `${base}.last` as const;
+  const savedKey = `${base}.saved` as const;
   const fromAddress = filtersFrom(params);
   // Read on every render: a cleared filter is kept too, so clearing it is not undone by the one before.
   const rememberedText = kept.get(lastKey);

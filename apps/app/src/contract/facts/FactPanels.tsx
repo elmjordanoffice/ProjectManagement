@@ -7,9 +7,9 @@ import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
 import { Acts, Answers, Choices, DayField, Field, Go, NotSaved, Panel, PickField, Quote, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
-import { useStands } from '../../registers/Stands';
-import { useCorrection } from '../../registers/useCorrection';
 import { enumLabel, fieldLabel, fieldSpecs, formatField, fromDraft, toDraft, type Draft, type DraftErrors, type FieldSpec } from '../../screens/reading/fields';
+import { useWrittenOver } from '../../registers/Stands';
+import { useTold } from '../../registers/useCorrection';
 import { clauseSource, citedAt } from '../clauses';
 import { quotedIn } from '../quoted';
 import type { Fact, Facts } from './useFacts';
@@ -31,19 +31,30 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
   const { locale, m } = useLook();
   const w = contractPaperWords(locale).change;
   const specs = fieldSpecs(fact.kind);
-  const correction = useCorrection<Draft>('factChange', fact.id, fact.version, { ...toDraft(asItem(fact)), [WHY]: '' });
-  const { draft, set } = correction;
+  const form = useWrittenOver<Draft>(
+    'factChange',
+    fact.id,
+    fact.version,
+    { ...toDraft(asItem(fact)), [WHY]: '' },
+    { ...Object.fromEntries(specs.map(({ key }) => [key, { label: fieldLabel(m, fact.kind, key), said: formatField(m, locale, asItem(fact), key) }])), [WHY]: { label: w.why, said: null } },
+  );
+  const { draft } = form;
   const why = String(draft[WHY]);
-  const stands = useStands(correction, { ...Object.fromEntries(specs.map(({ key }) => [key, { label: fieldLabel(m, fact.kind, key), said: formatField(m, locale, asItem(fact), key) }])), [WHY]: { label: w.why, said: null } });
+  const told = useTold(fact);
   const [errors, setErrors] = useState<DraftErrors>({});
   const save = async () => {
     // A day is typed as people write it, and kept as the calendar has it.
     const typed = Object.fromEntries(specs.map((f) => [f.key, f.type === 'date' ? (parseDay(String(draft[f.key] ?? '')) ?? draft[f.key]!) : draft[f.key]!]));
     const read = fromDraft(m, fact.kind, typed);
     if ('errors' in read) return setErrors(read.errors);
-    if (!(await of.say([{ id: fact.id, version: correction.version }], { action: 'correct', fields: read.fields, ...(why.trim() ? { note: why.trim() } : {}) } as Parameters<Facts['say']>[1]))) return correction.refused();
-    correction.done();
-    onDone();
+    // Somebody may have said that it is so, or left it out, and changed nothing of what it says.
+    const version = told.of.reviewStatus === fact.reviewStatus ? form.version : told.of.version;
+    if (await of.say([{ id: fact.id, version }], { action: 'correct', fields: read.fields, ...(why.trim() ? { note: why.trim() } : {}) } as Parameters<Facts['say']>[1])) {
+      form.done();
+      return onDone();
+    }
+    form.refused();
+    told.refused();
   };
   return (
     <Panel
@@ -53,7 +64,7 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
       title={w.title}
       foot={
         <>
-          {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? contractPaperWords(locale).elsewhere : undefined} /> : null}
+          {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? (form.why ?? contractPaperWords(locale).elsewhere) : undefined} /> : null}
           <Acts>
             <Go waiting={of.busy.includes(fact.id)} onPress={() => void save()}>
               {w.save}
@@ -69,7 +80,7 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
             {w.keeps}
           </Words>
         </View>
-        <Brought of={correction} changed={correction.clashes.length > 0} />
+        <Brought of={form} changed={form.clashes.length > 0} />
         {specs.map((spec) => (
           <View key={spec.key}>
             <OneField
@@ -78,14 +89,14 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
               value={draft[spec.key] ?? ''}
               error={errors[spec.key] ?? null}
               onChange={(value) => {
-                set({ [spec.key]: value });
+                form.set({ [spec.key]: value });
                 setErrors(({ [spec.key]: _fixed, ...rest }) => rest);
               }}
             />
-            {stands.under(spec.key)}
+            {form.under(spec.key)}
           </View>
         ))}
-        <Field label={w.why} help={w.whyHelp} kind="lines" value={why} onChange={(next) => set({ [WHY]: next })} />
+        <Field label={w.why} help={w.whyHelp} kind="lines" value={why} onChange={(next) => form.set({ [WHY]: next })} />
       </View>
     </Panel>
   );
@@ -130,6 +141,7 @@ export function LeaveOut({ fact, of, onClose, onDone }: { fact: Fact; of: Facts;
   const form = useForm('factAside', fact.id, NO_REASON);
   const { reason, note } = form.written;
   const change = contractPaperWords(locale).change;
+  const told = useTold(fact);
   return (
     <Panel
       open
@@ -144,7 +156,7 @@ export function LeaveOut({ fact, of, onClose, onDone }: { fact: Fact; of: Facts;
               waiting={of.busy.includes(fact.id)}
               notYet={reason ? null : w.needs}
               onPress={() => {
-                if (reason) void of.say([fact], { action: 'reject', reason, ...(note.trim() ? { note: note.trim() } : {}) }).then((done) => done && (form.letGo(), onDone()));
+                if (reason) void of.say([told.of], { action: 'reject', reason, ...(note.trim() ? { note: note.trim() } : {}) }).then((done) => (done ? (form.letGo(), onDone()) : told.refused()));
               }}
             >
               {w.do}
