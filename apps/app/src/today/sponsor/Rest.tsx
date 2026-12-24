@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
 import { landsWords } from '@almodeer/i18n';
-import { useSlipList } from '../../drawings';
+import { Face, useSlipList } from '../../drawings';
 import { DatedRow, DayCards, Facts, Lines, ListPanel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { personOf } from '../../registers/log/who';
 import { registerHref } from '../../registers/registerHref';
+import { usePeople } from '../../screens/hooks';
 import { lineWords } from '../../since/lines';
 import type { SponsorHome } from '../../status/data';
 import { topRisks } from '../../status/words';
 import { useDayPage } from '../day';
+import { NOBODY } from '../faces';
 import { useSince } from '../useSince';
 import { useSponsorWords } from './Decide';
 import { everyDate, nextDates, otherDates } from './sponsor';
@@ -55,15 +58,18 @@ export function useRisks(home: SponsorHome | undefined) {
 export function RisksTile({ of, size }: { of: readonly Entry[]; size: TileSize }) {
   const { go } = useDayPage();
   const say = useSponsorWords();
+  const parties = usePeople().data?.parties ?? [];
   const top = topRisks(of);
   return (
     <Tile size={size} name={say.worse.title} open={of.length > top.length ? { words: say.allRisks(of.length), ...go({ href: registerHref('risks') }) } : undefined}>
       <Rows>
         {top.map((risk) => {
           const planned = 'response' in risk.fields ? (risk.fields.response?.trim() ?? '') : '';
+          const owner = risk.owner?.onProject ? risk.owner : null;
           return (
             <Row
               key={risk.id}
+              face={<Face {...(owner ? personOf({ parties }, owner) : NOBODY)} size="small" />}
               name={risk.title}
               note={
                 <Lines
@@ -75,7 +81,7 @@ export function RisksTile({ of, size }: { of: readonly Entry[]; size: TileSize }
                     ) : (
                       say.worse.nothing
                     ),
-                    <Facts key="who" of={[risk.owner?.onProject ? say.owner(risk.owner.name) : say.worse.noOwner, risk.reviewOn ? say.review(risk.reviewOn) : null]} />,
+                    <Facts key="who" of={[owner ? say.person(owner.name) : say.worse.noOwner, risk.reviewOn ? say.review(risk.reviewOn) : null]} />,
                   ]}
                 />
               }

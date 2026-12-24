@@ -81,7 +81,9 @@ export function CommitmentsView(props: CommitmentsViewProps) {
       </>
     ) : view === 'list' && !phone ? (
       <>
-        <Filter label={w.filters.label} kinds={kinds} chosen={show} onChoose={choose} />
+        <View style={{ flexShrink: 1 }}>
+          <Filter label={w.filters.label} kinds={kinds} chosen={show} onChoose={choose} />
+        </View>
         <View style={{ marginStart: 'auto' }}>{filter}</View>
       </>
     ) : null;
