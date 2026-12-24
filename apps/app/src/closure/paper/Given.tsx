@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { PACK_LINK_DAYS } from '@almodeer/domain';
-import { closurePaperWords, interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
+import { closurePaperWords, inMarks, interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
 import { Block, Note, opened, People, ShownLink, type Made } from '../../links/giving';
 import { HowPanel, type HowSent } from '../../links/HowPanel';
@@ -262,9 +262,9 @@ function Came(props: GivenProps) {
     return (
       <Block first title={w.returned} place="has">
         <Note>{inApp && answer.by ? interpolate(w.returnedOn, { name: personName(locale, answer.by), date: day }) : interpolate(w.returnedPaper, { date: day })}</Note>
-        {said ? (
+        {answer.reason ? (
           <View style={{ marginTop: 12 }}>
-            <Note ink>{`“${said}”`}</Note>
+            <Note ink>{inMarks(answer.reason)}</Note>
           </View>
         ) : null}
         <View style={{ marginTop: 18 }}>

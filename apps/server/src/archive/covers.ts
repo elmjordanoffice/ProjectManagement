@@ -66,7 +66,7 @@ const cover = (language: Locale, lines: readonly (CoverLine | null)[], head: Cov
 });
 
 /** What a block of a laid-out document says, a line for each paragraph, item or row. */
-function textsOf(block: ExportBlock): string[] {
+function textsOf(language: Locale, block: ExportBlock): string[] {
   switch (block.type) {
     case 'paragraph':
     case 'note':
@@ -74,7 +74,7 @@ function textsOf(block: ExportBlock): string[] {
     case 'list':
       return block.items.map((i) => i.text);
     case 'table':
-      return block.rows.map((r) => r.filter(Boolean).slice(0, 2).join(', '));
+      return block.rows.map((r) => r.filter(Boolean).slice(0, 2).join(language === 'ar' ? '، ' : ', '));
     case 'fields':
       return block.rows.map((r) => `${r.label}: ${r.value}`);
     default:
@@ -127,14 +127,14 @@ async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[s
       { kind: v.kind, content, number: v.number, status: v.status, approvedBy: null, approvedOn: null, project: { name: '', code: '', client: null }, today: row.dated_on, releasePlan: v.release_plan },
       language,
     );
-    const said = doc.sections.map((s) => ({ heading: s.heading, texts: s.blocks.flatMap((b) => (b.type === 'note' ? [] : textsOf(b))) }));
+    const said = doc.sections.map((s) => ({ heading: s.heading, texts: s.blocks.flatMap((b) => (b.type === 'note' ? [] : textsOf(language, b))) }));
     return [
       v.id,
       cover(
         language,
         [
           { as: 'title', text: doc.title },
-          v.status === 'draft' ? null : { as: 'note', text: `${interpolate(messages(language).plans.version, { number: formatNumber(language, v.number) })}, ${formatDate(language, row.dated_on, 'long')}` },
+          v.status === 'draft' ? null : { as: 'note', text: `${interpolate(messages(language).plans.version, { number: formatNumber(language, v.number) })}${language === 'ar' ? '،' : ','} ${formatDate(language, row.dated_on, 'long')}` },
           // A section nobody has written yet has nothing for a page's head to say.
           ...said.filter((s) => s.texts.length > 0).flatMap((s): CoverLine[] => [{ as: 'heading', text: s.heading }, ...s.texts.slice(0, 5).map((text): CoverLine => ({ as: 'text', text }))]),
         ],

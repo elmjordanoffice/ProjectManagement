@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { formatNumber, keptDroppedText, pluralise, sourceLabel, type Messages } from '@almodeer/i18n';
+import { formatNumber, keptDroppedText, pluralise, sourceLabel, type Locale, type Messages } from '@almodeer/i18n';
 import { Facts, Field, Go, Heading, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useEntry, useRefreshRegisters, type DraftKind, type Proposal, type VisibleDraftingState } from '../registers/data';
@@ -178,7 +178,7 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
         ) : proposal.subjectTable === 'register_entry' ? (
           <EntryChange proposal={proposal} />
         ) : (
-          <Beside of={[{ key: 'whole', label: null, now: proposal.subject, proposed: valueText(proposal.changes) }]} />
+          <Beside of={[{ key: 'whole', label: null, now: proposal.subject, proposed: valueText(locale, proposal.changes) }]} />
         )}
         {proposal.refs.map((ref) => (
           <Words key={`${ref.kind}${ref.id}`} as="note" tone="mute" record="whole">
@@ -226,12 +226,12 @@ function Beside({ of }: { of: readonly (Omit<ChangeLine, 'label'> & { label: str
 }
 
 /** A proposed value as text: a list joined, and a set of fields one to a line. */
-function valueText(value: unknown): string {
+function valueText(locale: Locale, value: unknown): string {
   if (value === null || value === undefined) return '';
   if (typeof value !== 'object') return String(value);
-  if (Array.isArray(value)) return value.map(valueText).join(', ');
+  if (Array.isArray(value)) return value.map((of) => valueText(locale, of)).join(locale === 'ar' ? '، ' : ', ');
   return Object.entries(value)
     .filter(([, of]) => of !== null && of !== undefined && of !== '')
-    .map(([key, of]) => `${key}: ${valueText(of)}`)
+    .map(([key, of]) => `${key}: ${valueText(locale, of)}`)
     .join('\n');
 }

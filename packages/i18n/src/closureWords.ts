@@ -48,7 +48,7 @@ export function packSentence(locale: Locale, p: PackSentenceInput): string {
       }
       const parts = { items: closurePhrase(locale, 'items', p.items), milestones: closurePhrase(locale, 'milestones', p.milestones), party: apart(locale, p.party) };
       const filled = p.flags === 0 ? interpolate(w.draftReady, parts) : interpolate(w.draft, { ...parts, flags: closurePhrase(locale, 'flags', p.flags) });
-      // «و» stands apart before a count in digits, as joinList writes it: «لا عناصر و 6 معالم».
+      // «و» stands apart before a bare name in Latin letters, as joinList writes it.
       const said = locale === 'ar' ? detachWaw(filled) : filled;
       // A sentence that opens with "no items" starts with a capital, as any other.
       return said.charAt(0).toLocaleUpperCase(locale) + said.slice(1);

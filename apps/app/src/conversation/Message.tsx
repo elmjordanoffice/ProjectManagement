@@ -63,7 +63,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
   const known = said.said ? held.readers.some((r) => r.personId === said.said!.personId) : true;
   const why = acts.why(said.id);
   const cards = beside ? [] : (waiting?.cards ?? []).filter((card) => card.messageIds[0] === said.id);
-  const heard = said.said ? saidElsewhereName(locale, { name: said.saidBy, by: said.author }) : `${name}, ${after}`;
+  const heard = said.said ? saidElsewhereName(locale, { name: said.saidBy, by: said.author }) : `${name}${locale === 'ar' ? '، ' : ', '}${after}`;
   const does = waiting?.does ?? null;
   return (
     <View

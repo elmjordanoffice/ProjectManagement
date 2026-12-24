@@ -56,6 +56,8 @@ const words = {
     },
     rests: { title: 'What it rests on', first: 'working days in the first plan', now: 'working days in the plan now', more: '{count} more', done: 'Done {date}.', due: 'Due {date}.', dueLands: 'Due {date}. Lands {lands} if the rest goes to plan.', lands: 'Lands {lands}', ifRest: 'if the rest goes to plan,', late: '{days} late' },
     days: plural({ one: '1 day', other: '{count} days' }),
+    /** After "by", which in Arabic asks for another form. */
+    byDays: plural({ one: '1 day', other: '{count} days' }),
     asked: 'Asked with it',
     involved: 'It involves {names}.',
     issue: 'The issue it settles',
@@ -182,6 +184,7 @@ const words = {
     },
     rests: { title: 'ما يستند إليه', first: 'يوم عمل في الخطة الأولى', now: 'يوم عمل في الخطة الآن', more: '{count} إضافية', done: 'أُنجز في {date}.', due: 'الموعد {date}.', dueLands: 'الموعد {date}، والإنجاز {lands} إن سار الباقي حسب الخطة.', lands: 'الإنجاز {lands}', ifRest: 'إن سار الباقي حسب الخطة،', late: 'متأخرًا {days}' },
     days: plural({ one: 'يومًا واحدًا', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
+    byDays: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     asked: 'أُرسل معه',
     involved: 'يعني {names}.',
     issue: 'المسألة التي يحسمها',
@@ -294,7 +297,7 @@ export function decisionPageWords(locale: Locale, today: string) {
     remindOf: (name: string) => interpolate(w.remind, { name: called(name) }),
     remindedOf: (on: string) => (on === today ? w.reminded : interpolate(w.remindedOn, { date: day(on) })),
     /** The milestone behind the question where nothing is changed: "Integration complete stays at 30 May, 30 days past its date." */
-    staysAt: (name: string, on: string, late: number) => interpolate(w.does.stays, { name: isolateName(locale, name), date: day(on), days: days(late) }),
+    staysAt: (name: string, on: string, late: number) => interpolate(w.does.stays, { name: isolateName(locale, name), date: day(on), days: pluralise(locale, w.byDays, late) }),
     moreDays: (n: number) => interpolate(w.rests.more, { count: formatNumber(locale, n) }),
     involvedOf: (list: readonly string[]) => interpolate(w.involved, { names: names(locale, list) }),
     chosenOnOf: (on: string) => interpolate(w.chosenOn, { date: day(on) }),

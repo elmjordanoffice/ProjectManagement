@@ -15,5 +15,5 @@ export const annexOf = (title: string | null | undefined): string | null => FILE
 export function clausePlace(locale: Locale, clause: string | null, title: string | null | undefined): string | null {
   const annex = annexOf(title);
   if (!clause?.trim()) return annex ? clauseLabel(locale, annex) : null;
-  return clauseLabel(locale, annex && !NAMED.test(clause.trim()) ? `${annex}, ${clause.trim()}` : clause);
+  return clauseLabel(locale, annex && !NAMED.test(clause.trim()) ? `${annex}${/[\u0621-\u064A]/.test(annex) ? '،' : ','} ${clause.trim()}` : clause);
 }

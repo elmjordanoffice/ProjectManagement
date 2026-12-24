@@ -744,7 +744,7 @@ This step adds no new fictional organisation, person, project or product. Every 
 
 ### 14.2 For the glossary test
 
-`packages/i18n/src/glossary.test.ts` turns down «حقيبة» for the package (it reads as a bag), «ملف الإغلاق» and, within the pack's own words, «الملف» for the pack (a file is «ملف»; since 20 December 2026), «الإطلاق» for go-live (one word, «التشغيل»), a reader addressed by gender («اطلب»، «تملك») in Phase 5's words and the link pages, and «و» joined to digits or Latin letters there, «إنجاز» for "Realised" (it is the word for done and for percent complete), and «تقييم» anywhere in the portfolio's strings (it reads as rating). Buttons are verbal nouns («إعداد حزمة الإغلاق»، «تسجيل قيمة»، «تصحيح القيمة»، «تصدير المحفظة»), and lines about a person name them after a passive verb or a colon («سُجّلت في 3 ديسمبر 2026 · Omar Saleh»، «مدير المشروع: Layla Haddad»).
+`packages/i18n/src/glossary.test.ts` turns down «حقيبة» for the package (it reads as a bag), «ملف الإغلاق» and, within the pack's own words, «الملف» for the pack (a file is «ملف»; since 20 December 2026), «الإطلاق» for go-live (one word, «التشغيل»), a reader addressed by gender («اطلب»، «تملك») in Phase 5's words and the link pages, «إنجاز» for "Realised" (it is the word for done and for percent complete), and «تقييم» anywhere in the portfolio's strings (it reads as rating). Buttons are verbal nouns («إعداد حزمة الإغلاق»، «تسجيل قيمة»، «تصحيح القيمة»، «تصدير المحفظة»), and lines about a person name them after a passive verb or a colon («سُجّلت في 3 ديسمبر 2026 · Omar Saleh»، «مدير المشروع: Layla Haddad»).
 
 ### 14.3 What other documents need to match
 
