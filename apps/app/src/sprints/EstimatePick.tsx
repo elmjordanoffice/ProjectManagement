@@ -37,7 +37,7 @@ export function EstimatePick({ w, value, onPick, busy = false }: { w: SprintPage
     <View style={{ gap: 10 }}>
       <View role="group" aria-label={w.item.estimate} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {ESTIMATE_BUTTONS.map((n) => chip(String(n), value === n, w.n(n), estimateChipName(locale, n), () => (setOther(null), onPick(n))))}
-        {chip('none', value === null, w.item.none, w.board.noEstimate, () => (setOther(null), onPick(null)))}
+        {chip('none', value === null, w.board.noEstimate, w.board.noEstimate, () => (setOther(null), onPick(null)))}
       </View>
       {other === null ? (
         <View style={{ flexDirection: 'row' }}>

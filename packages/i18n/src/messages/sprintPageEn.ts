@@ -273,7 +273,6 @@ export const sprintPageEn = {
     estimate: 'Estimate',
     estimateOther: 'Another number',
     estimateError: 'From 0 to 100, with one decimal at most.',
-    none: 'None',
     estimated: '{points} by the team',
     sprint: 'Sprint',
     noSprint: 'Not in a sprint',

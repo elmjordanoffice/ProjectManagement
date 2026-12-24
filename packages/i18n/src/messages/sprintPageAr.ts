@@ -276,7 +276,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     estimate: 'التقدير',
     estimateOther: 'رقم آخر',
     estimateError: 'من 0 إلى 100، بمنزلة عشرية واحدة على الأكثر.',
-    none: 'بلا تقدير',
     estimated: '{points} بتقدير الفريق',
     sprint: 'الدورة',
     noSprint: 'ليس في دورة',
