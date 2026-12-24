@@ -71,7 +71,7 @@ import { opens } from './agile-pages';
 import { asked, more } from './decision-pages';
 import { exactly, show } from './plan-pages';
 import { failAnswer } from './shot-states';
-import { DAY, fromFoot, like, localeOf, tableOf, toTop, todayReady, wordsOf } from './shot-page';
+import { DAY, fromFoot, like, localeOf, notLoaded, tableOf, toTop, todayReady, wordsOf } from './shot-page';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -468,7 +468,7 @@ function registerShots(): Shot[] {
     page('budget-costs', '/plan/budget?view=costs', (m) => m.budgetPage.costs.title, (p) => main(p).getByRole('listitem')),
     page('budget-table', '/plan/budget?view=table', (m) => (m === wordsOf(true).m ? 'سبعة بنود' : 'Seven lines'), (p, ar) => tableOf(p, ar ? 'سبعة بنود' : 'Seven lines')),
     page('decision-log', '/plan/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
-    page('lessons', '/plan/decisions?view=lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar)).add, exact: true })),
+    page('lessons', '/plan/decisions?view=lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
     page('run-decisions', '/run/decisions', (m) => m.money.decisions.runTitle, (p) => main(p).getByRole('listitem')),
     entry(
       'decision',
@@ -1012,7 +1012,8 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await at(p, ar, (m) => m.nav.commitments);
       await expect(p.getByRole('main').getByRole('heading', { level: 2, name: USERS.layla.name })).toBeVisible();
-      await expect(p.getByRole('group', { name: DESIGN_ACCEPTED })).toBeVisible();
+      // Her promise that others wait on, between what it waits for and what waits for it: a run of rows on a phone.
+      await expect(p.getByRole('main').getByText(DESIGN_ACCEPTED, { exact: true }).first()).toBeVisible();
     },
   },
   {
@@ -1334,11 +1335,7 @@ const SHOTS: Shot[] = [
     signedIn: true,
     path: '/today',
     before: (p) => failAnswer(p, 'today.project'),
-    ready: async (p, ar) => {
-      const { m } = wordsOf(ar);
-      await expect(p.getByRole('main').getByRole('alert').filter({ hasText: m.common.errorTitle }).first()).toBeVisible({ timeout: 30_000 });
-      await expect(p.getByRole('main').getByRole('button', { name: m.common.retry, exact: true }).first()).toBeVisible();
-    },
+    ready: (p, ar) => notLoaded(p.getByRole('main'), ar),
   },
   {
     name: 'brief',
