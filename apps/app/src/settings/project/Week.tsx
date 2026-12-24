@@ -110,7 +110,8 @@ function Weekdays({ calendar, planned, one }: OfWeek) {
               key={d}
               to={{ onPress: () => press(d) }}
               {...pressedIn(on)}
-              aria-label={weekdayName(locale, d)}
+              // What is seen comes first in the name, so that saying it finds the button.
+              aria-label={`${fits ? `${names.short[d]}${locale === 'ar' ? '،' : ','} ` : ''}${weekdayName(locale, d)}`}
               style={({ hovered }) => ({
                 flex: 1,
                 maxWidth: DAY,
