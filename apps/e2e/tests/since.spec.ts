@@ -68,10 +68,10 @@ async function shareWeeklyStatus(browser: Browser): Promise<void> {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
-  const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'Sponsor' });
+  const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'The sponsor' });
   expect(weekly.title).toBe(WEEKLY);
   await approveOnPage(page, weekly.id);
-  await markSentOnPage(page, WEEKLY, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
+  await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await ctx.close();
 }
 
@@ -161,8 +161,8 @@ test.describe('C12, since you last looked', () => {
     // Omar's Report now offers Reports, holding that weekly status, and keeps offering it from now on.
     await openSpace(page, 'Report');
     await mainNav(page).getByRole('link', { name: 'Reports', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: m.reports.page.title })).toBeVisible();
-    await expect(page.getByRole('list', { name: m.reports.page.views.sent }).getByText(WEEKLY, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '1 report for you' })).toBeVisible();
+    await expect(page.getByRole('main').getByText(WEEKLY, { exact: true }).first()).toBeVisible();
 
     // Hana Aziz, the co-manager, reads the same note in their own list, written by Layla.
     const hana = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.hana.email);

@@ -1,10 +1,11 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Text, View, type TextLayoutEvent } from 'react-native';
-import { keepTogether, paperWords } from '@almodeer/i18n';
-import { domProps, isWeb, web } from '../../ui/web';
+import { paperWords } from '@almodeer/i18n';
+import { isWeb } from '../../ui/web';
 import { Speaks, useLook } from '../look';
 import { Beside, Strip, useSheet } from '../Paper';
 import { HEARD, Words, type TextNode } from '../Words';
+import { Said } from './Dotted';
 import { stretches, type Hit, type Marked, type Stretch } from './runs';
 
 /** Between a clause's number and its words, outside the sheet's edge and inside it. */
@@ -95,68 +96,6 @@ function Lit({ onLit, children }: { onLit: (lit: boolean) => void; children: Rea
     <View onPointerEnter={() => onLit(true)} onPointerLeave={() => onLit(false)} onFocus={() => onLit(true)} onBlur={() => onLit(false)}>
       {children}
     </View>
-  );
-}
-
-function Said({ of, lit, setLit, press, opens, name, ref }: { of: Stretch; lit: boolean; setLit: (lit: boolean) => void; press: ((mark: string) => void) | undefined; opens: ((words: string) => string) | undefined; name: string; ref: Ref<TextNode> | undefined }) {
-  const { c, rtl, keyboard, focusRing } = useLook();
-  const [focused, setFocused] = useState(false);
-  const { mark } = of;
-  const button = mark && press && opens;
-  const node = useRef<TextNode>(null);
-  useImperativeHandle(ref, () => node.current as TextNode);
-  // Words that are a button's own element stand in a box, and break the line they are in. So the role is written on them here.
-  useLayoutEffect(() => {
-    if (isWeb && button) (node.current as unknown as HTMLElement).setAttribute('role', 'button');
-  });
-  const words = of.runs.map((r, i) =>
-    r.hit ? (
-      <Text key={i} style={[{ backgroundColor: r.hit.on ? undefined : c.fill }, web({ borderRadius: 4, boxShadow: `0 0 0 ${r.hit.on ? `1.5px ${c.ink}` : `1px ${c.fill}`}`, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' }), isWeb || !r.hit.on ? null : { backgroundColor: c.planned }]}>
-        {keepTogether(r.text)}
-      </Text>
-    ) : (
-      keepTogether(r.text)
-    ),
-  );
-  if (!mark) return words;
-  const own = name.slice(of.start, of.start + of.runs.reduce((n, r) => n + r.text.length, 0));
-  return (
-    <Text
-      ref={node}
-      onPress={press ? () => press(mark.id) : undefined}
-      role={button && !isWeb ? 'button' : undefined}
-      aria-label={button ? button(own) : undefined}
-      {...domProps({ tabIndex: button ? 0 : undefined, 'aria-haspopup': button ? 'dialog' : undefined, 'data-mark': mark.id })}
-      {...(isWeb
-        ? {
-            onMouseEnter: () => setLit(true),
-            onMouseLeave: () => setLit(false),
-            onFocus: button ? () => setFocused(true) : undefined,
-            onBlur: button ? () => setFocused(false) : undefined,
-            onKeyDown: button
-              ? (e: { key: string; preventDefault: () => void }) => {
-                  if (e.key !== 'Enter' && e.key !== ' ') return;
-                  e.preventDefault();
-                  press(mark.id);
-                }
-              : undefined,
-          }
-        : null)}
-      style={[
-        { textDecorationLine: 'underline', textDecorationStyle: mark.asks ? 'solid' : 'dotted', textDecorationColor: mark.asks || lit || focused ? c.ink : c.control },
-        web({
-          textDecorationThickness: mark.asks ? '2px' : '1px',
-          textUnderlineOffset: rtl ? '7px' : '5px',
-          textDecorationSkipInk: 'none',
-          cursor: press ? 'pointer' : undefined,
-          outline: focused && keyboard ? `${focusRing}px solid ${c.focus}` : 'none',
-          outlineOffset: '2px',
-          borderRadius: 4,
-        }),
-      ]}
-    >
-      {words}
-    </Text>
   );
 }
 

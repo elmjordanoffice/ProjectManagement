@@ -1,9 +1,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { isolate } from '@almodeer/i18n';
+import { interpolate, isolate, isolateName, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, expectAccessible, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX, TEMPLATE, approveOnPage, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -15,8 +15,8 @@ import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack
  *   read-back check reads back whole.
  * - C4's exports: the monthly report with the Word template, in Word and as a PDF, and the steering
  *   committee pack for the client with the PowerPoint template.
- * - C5: the client progress report marked sent, a 7-day live link opened with no session, the frozen
- *   figure after a task is marked done, Hana's live view, and the link refused once the clock moves 8 days.
+ * - C5: the client progress report marked sent, a 7-day link opened with no session, the same copy after a
+ *   task is marked done, today's figures as Hana reads them, and the link refused once the clock moves 8 days.
  * - The accessibility of the report templates and the logo, the live link page and the three delivery sheets, in
  *   English and Arabic, light and dark.
  *
@@ -41,8 +41,9 @@ const WORDS = {
     templates: 'Report templates',
     logo: 'The logo of Sarab Systems',
     download: 'Download',
-    link: 'Live link',
-    markSent: 'Mark as sent',
+    more: 'More',
+    links: 'Its links',
+    how: /^(Another day, or other people|Say who it goes to)$/,
   },
   ar: {
     menu: 'المؤسسة',
@@ -52,13 +53,14 @@ const WORDS = {
     templates: 'قوالب التقارير',
     logo: `شعار ${isolate('Sarab Systems')}`,
     download: 'تنزيل',
-    link: 'الرابط الحي',
-    markSent: 'تعليمه مُرسَلًا',
+    more: 'المزيد',
+    links: 'روابطه',
+    how: /^(يوم آخر أو أشخاص آخرون|تحديد من يصل إليه)$/,
   },
 } as const;
 
 const FORMATS: Record<ReportFormat, string> = { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' };
-const LANGUAGES: Record<ReportLanguage, string> = { en: 'English', ar: 'Arabic', both: 'Both, side by side' };
+const LANGUAGES: Record<ReportLanguage, string> = { en: 'English', ar: 'Arabic', both: 'Both' };
 const DESIGN = 'Solution design accepted';
 
 /** The reports the journeys prepare, with the live link's token once it is made. */
@@ -108,18 +110,18 @@ async function choose(page: Page, button: ReturnType<Page['getByRole']>, file: s
   await (await chooser).setFiles(TEMPLATE(file));
 }
 
-/** Downloads a file from the report's page through its export sheet: the format, the language where it offers more than one, and a template where one is chosen. */
+/** Downloads a file from the report's page: the kind of file, the language where it offers more than one, and a layout where one is chosen. */
 async function download(page: Page, report: string, format: ReportFormat, language: ReportLanguage, template: { id: string; label: string } | null = null): Promise<Downloaded> {
   await page.getByRole('button', { name: 'Download', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: /^Download “/ });
-  await sheet.getByRole('radiogroup', { name: 'Format' }).getByRole('radio', { name: FORMATS[format] }).click();
-  const languages = sheet.getByRole('radiogroup', { name: 'Language' });
+  const panel = page.getByRole('dialog', { name: 'Download the report' });
+  await panel.getByRole('radiogroup', { name: 'What kind of file' }).getByRole('radio', { name: FORMATS[format] }).click();
+  const languages = panel.getByRole('radiogroup', { name: 'Language' });
   if ((await languages.count()) > 0) await languages.getByRole('radio', { name: LANGUAGES[language] }).click();
-  if (template) await sheet.getByRole('radiogroup', { name: 'Template' }).getByRole('radio', { name: template.label }).click();
+  if (template) await panel.getByRole('radiogroup', { name: 'Layout' }).getByRole('radio', { name: template.label }).click();
   const file = page.waitForEvent('download');
-  await sheet.getByRole('button', { name: 'Download', exact: true }).click();
+  await panel.getByRole('button', { name: 'Download', exact: true }).click();
   const downloaded = await file;
-  await expect(sheet).toBeHidden();
+  await expect(panel).toBeHidden();
   return { download: downloaded, report, format, language, template: template?.id ?? null };
 }
 
@@ -213,7 +215,7 @@ test('C2: Layla prepares the client progress report in both languages, approves 
   test.setTimeout(240_000);
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
-  const client = await prepareOnPage(page, 'client_progress', { languages: 'Both side by side' });
+  const client = await prepareOnPage(page, 'client_progress', { languages: 'Both' });
   ids.client = client.id;
   ids.clientTitle = client.title;
   await approveOnPage(page, client.id);
@@ -237,7 +239,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
   const printed = await download(page, monthly.id, 'pdf', 'en', word);
 
   // The steering committee pack, prepared for the client.
-  const steering = await prepareOnPage(page, 'steering_pack', { audience: 'Client' });
+  const steering = await prepareOnPage(page, 'steering_pack', { audience: 'The client' });
   ids.steering = steering.id;
   await approveOnPage(page, steering.id);
   const deck = await download(page, ids.steering, 'pptx', 'en', await templateFor(page, ids.steering, 'sarab-steering', 'PowerPoint'));
@@ -258,36 +260,42 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
 });
 
 test.describe('C5: the live link', () => {
-  test('Layla marks the client progress report sent and makes a 7-day link; a browser with no session opens the frozen version, and the history counts the open', async ({ page, browser }) => {
+  test('Layla marks the client progress report sent and makes a 7-day link; a browser with no session opens the approved copy and downloads it, and the report counts the opening', async ({ page, browser }) => {
     await presetLook(page, 'en', 'light');
     await signInAs(page, USERS.layla.email, `/report/reports/${ids.client}`);
-    await markSentOnPage(page, ids.clientTitle!, [
+    await markSentOnPage(page, [
       { name: 'Salma Rahman', party: 'Qamar Health Cluster' },
       { name: 'Khalid Mansour', party: 'Qamar Health Cluster' },
     ]);
 
-    await page.getByRole('button', { name: 'Live link', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'Live link' });
-    await sheet.getByRole('textbox', { name: 'Days until it expires' }).fill('7');
-    await sheet.getByRole('textbox', { name: 'Days until it expires' }).press('Enter');
-    await sheet.getByRole('button', { name: 'Make the link' }).click();
-    await expect(sheet.getByText('Copy the link now: it is shown only this once. Send it from your own email.')).toBeVisible();
-    ids.token = (await sheet.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
+    await fromMore(page, 'Its links');
+    const panel = page.getByRole('dialog', { name: 'Links to this report' });
+    await panel.getByRole('radio', { name: 'A week' }).click();
+    await panel.getByRole('button', { name: 'Make a link and copy it' }).click();
+    await expect(panel.getByText('It is shown only now. Another one can be made at any time.')).toBeVisible();
+    ids.token = (await panel.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
       await expect(reader.getByRole('heading', { level: 1, name: ids.clientTitle })).toBeVisible();
-      await expect(reader.getByText('Approved by Layla Haddad on 10 March 2027. This is the approved version, and it does not change.')).toBeVisible();
+      await expect(reader.getByText('Approved by Layla Haddad, 10 March 2027')).toBeVisible();
       await expect(reader.getByText(ANNEX).first()).toBeVisible();
-      await expect(reader.getByRole('img', { name: 'The logo of Sarab Systems' })).toBeVisible();
+      await expect(reader.getByRole('img', { name: 'Sarab Systems' })).toBeVisible();
+      await expect(reader.getByText('Every opening of this link is counted. Sarab Systems sees how many there were and on which day the last was.')).toBeVisible();
       // Nothing else of the project: no navigation, no sign-in.
       await expect(reader.getByRole('navigation')).toHaveCount(0);
+      // Whoever has the link takes the same copy along as a file.
+      const file = reader.waitForEvent('download');
+      await reader.getByRole('button', { name: 'Download', exact: true }).click();
+      expect((await file).suggestedFilename()).toMatch(/\.pdf$/);
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Live link', exact: true }).click();
-    const links = page.getByRole('dialog', { name: 'Live link' }).getByRole('list', { name: 'Links made' });
+    await expect(page.getByText('By link, until 17 March. Opened once, on 10 March.')).toBeVisible();
+    await fromMore(page, 'Its links');
+    const links = page.getByRole('dialog', { name: 'Links to this report' }).getByRole('list', { name: 'Links made before' });
     await expect(links.getByRole('listitem')).toHaveCount(1);
-    await expect(links.getByText('Link made by Layla Haddad on 10 March 2027, expires 17 March 2027; opened once, on 10 March 2027.', { exact: true })).toBeVisible();
+    await expect(links.getByText('Opens until 17 March', { exact: true })).toBeVisible();
+    await expect(links.getByText('Made on 10 March by Layla Haddad. Opened once, on 10 March.', { exact: true })).toBeVisible();
   });
 
   test('the live link page reads in both languages and appearances, right to left in Arabic, with the Arabic version', async ({ browser }) => {
@@ -301,9 +309,10 @@ test.describe('C5: the live link', () => {
         if (look.locale === 'ar') {
           await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
           // The Arabic version, opened in the reader's language: the risk keeps its title as the register holds it, in English.
-          await expect(page.getByRole('radio', { name: 'العربية' })).toBeChecked();
+          await expect(page.getByRole('button', { name: 'English' })).toBeVisible();
           await expect(page.getByRole('heading', { level: 1, name: 'تقرير التقدّم للعميل، 10 مارس 2027' })).toBeVisible();
-          await expect(page.getByRole('listitem').filter({ hasText: ANNEX }).filter({ hasText: 'الاحتمال متوسط، والأثر مرتفع.' })).toBeVisible();
+          await expect(page.getByRole('article').getByText(ANNEX)).toBeVisible();
+          await expect(page.getByRole('article').getByText('الاحتمال متوسط، والأثر مرتفع.')).toBeVisible();
         }
         await expectAccessible(page);
       } finally {
@@ -312,7 +321,7 @@ test.describe('C5: the live link', () => {
     }
   });
 
-  test('once Layla marks a task done, the link still shows the frozen figure, and Hana’s live view shows the new one under the live banner', async ({ page, browser }) => {
+  test('once Layla marks a task done, the link still shows the approved copy, and Hana reads today’s figures beside it', async ({ page, browser }) => {
     await presetLook(page, 'en', 'light');
     await signInAs(page, USERS.layla.email, '/run/tasks?view=mine');
     // Their own piece in hand opens in its panel, where its state is set.
@@ -324,8 +333,8 @@ test.describe('C5: the live link', () => {
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
       // Under Milestones and under what we owe them, in the same words.
-      await expect(reader.getByText('Solution design accepted: due 7 March 2027 (Annex B, M2). Late.', { exact: true })).toHaveCount(2);
-      await expect(reader.getByText(/^Solution design accepted: done on/)).toHaveCount(0);
+      await expect(reader.getByText(/^Due 7\sMarch 2027 \(Annex B, M2\)\. Late\.$/)).toHaveCount(2);
+      await expect(reader.getByText(/^Done on 10\sMarch 2027\.$/)).toHaveCount(0);
     });
 
     const hana = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -333,12 +342,15 @@ test.describe('C5: the live link', () => {
     try {
       await presetLook(co, 'en', 'light');
       await signInAs(co, USERS.hana.email, `/report/reports/${ids.client}`);
-      await co.getByRole('button', { name: 'Live view', exact: true }).click();
-      await expect(co.getByText('Live: this is today’s data, not what was sent on 10 March 2027.')).toBeVisible();
-      // Done on the day Layla marked it, not on the day the plan had for it.
-      await expect(co.getByText('Solution design accepted: done on 10 March 2027.', { exact: true }).first()).toBeVisible();
-      // Its due date stays among the figures, and no line calls it due or late any more.
-      await expect(co.getByText(/^Solution design accepted: due 7 March 2027 \(Annex B, M2\)/)).toHaveCount(0);
+      await co.getByRole('link', { name: 'See it with today’s figures', exact: true }).click();
+      await expect(co.getByRole('heading', { name: 'Today’s figures' })).toBeVisible();
+      await expect(co.getByText(/^What the records say now\. The copy that was sent on 10\sMarch stands as it was/)).toBeVisible();
+      // Done on the day Layla marked it, not on the day the plan had for it, and no line calls it due or late any more.
+      await expect(co.getByText(/^Done on 10\sMarch 2027\.$/).first()).toBeVisible();
+      await expect(co.getByText(/^Due 7\sMarch 2027 \(Annex B, M2\)/)).toHaveCount(0);
+      // Going back leads to the copy that was sent.
+      await co.getByRole('link', { name: 'Back to the copy' }).click();
+      await expect(co.getByText(/^Due 7\sMarch 2027 \(Annex B, M2\)\. Late\.$/).first()).toBeVisible();
     } finally {
       await hana.close();
     }
@@ -352,11 +364,9 @@ test.describe('C5: the live link', () => {
       try {
         await presetLook(reader, look.locale, look.appearance);
         await reader.goto(`/r/${ids.token}`);
-        const sentence =
-          look.locale === 'ar'
-            ? `انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد من ${isolate('Sarab Systems')}.`
-            : 'This link has expired or is no longer available. Ask Sarab Systems for a new one.';
-        await expect(reader.getByRole('heading', { level: 1 })).toHaveText(sentence);
+        const w = reportPaperWords(look.locale).open;
+        await expect(reader.getByRole('heading', { level: 1 })).toHaveText(w.gone);
+        await expect(reader.getByText(interpolate(w.goneAsk, { organisation: isolateName(look.locale, 'Sarab Systems') }))).toBeVisible();
         await expect(reader.getByText(ids.clientTitle!)).toHaveCount(0);
         await expectAccessible(reader);
       } finally {
@@ -365,26 +375,35 @@ test.describe('C5: the live link', () => {
     }
     await presetLook(page, 'en', 'light');
     await signInAs(page, USERS.layla.email, `/report/reports/${ids.client}`);
-    await page.getByRole('button', { name: 'Live link', exact: true }).click();
+    await fromMore(page, 'Its links');
     // Made on 2 March 2027 as the clock now stands, and expired on 9 March; the refused opens are not counted.
-    const links = page.getByRole('dialog', { name: 'Live link' }).getByRole('list', { name: 'Links made' });
-    await expect(links.getByText(/^Link made by Layla Haddad on 2 March 2027, expired 9 March 2027; opened \d+ times, last on 10 March 2027\.$/)).toBeVisible();
-    // An expired link can no longer be revoked.
-    await expect(links.getByRole('button', { name: /^Revoke/ })).toHaveCount(0);
+    const links = page.getByRole('dialog', { name: 'Links to this report' }).getByRole('list', { name: 'Links made before' });
+    await expect(links.getByText('Stopped opening on 9 March', { exact: true })).toBeVisible();
+    await expect(links.getByText(/^Made on 2\sMarch by Layla Haddad\. Opened \d+ times, the last on 10\sMarch\.$/)).toBeVisible();
+    // An expired link can no longer be stopped.
+    await expect(links.getByRole('button', { name: /^Stop/ })).toHaveCount(0);
   });
 });
 
-/** The three delivery sheets of an approved report, each passing axe in both languages and appearances. */
+/** The three panels of giving an approved report, each passing axe in both languages and appearances. */
 for (const look of LOOKS) {
-  test(`the export, live link and Mark as sent sheets are accessible in ${look.locale}, ${look.appearance}`, async ({ browser }) => {
+  test(`downloading a report, its links and how it was sent are accessible in ${look.locale}, ${look.appearance}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: look.appearance, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     try {
       await presetLook(page, look.locale, look.appearance);
       await signInAs(page, USERS.layla.email, `/report/reports/${ids.monthly}`);
       const w = WORDS[look.locale];
-      for (const action of [w.download, w.link, w.markSent]) {
-        await page.getByRole('button', { name: action, exact: true }).click();
+      const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+      for (const open of [
+        () => button(w.download).click(),
+        async () => {
+          await button(w.more).click();
+          await page.getByRole('menuitem', { name: w.links, exact: true }).click();
+        },
+        () => button(w.how).click(),
+      ]) {
+        await open();
         const sheet = page.getByRole('dialog');
         await expect(sheet).toBeVisible();
         await expect(sheet.getByRole('progressbar')).toHaveCount(0);

@@ -27,8 +27,9 @@ function WithHits({ of, hits }: { of: string; hits: readonly Hit[] }) {
 
 /** The document's own title. */
 export function SheetTitle({ children, hits = [], quiet = false }: { children: string; hits?: readonly Hit[] | undefined; /** The line that the document opens with is its largest thing, not its name. */ quiet?: boolean }) {
+  const { title } = useSheet();
   return (
-    <Words as={quiet ? 'name' : 'title'} heading={2} landing>
+    <Words as={quiet ? 'name' : 'title'} heading={title} landing>
       {hits.length ? <WithHits of={children} hits={hits} /> : children}
     </Words>
   );
@@ -53,9 +54,10 @@ export function PageStart({ children, within = false }: { children: string; /** 
 /** The name of a part of the document, 40 under the part before it. */
 export function SheetHeading({ children, hits = [], ref }: { children: string; hits?: readonly Hit[] | undefined; ref?: Ref<Node> }) {
   const { layout } = useLook();
+  const { title } = useSheet();
   return (
     <View ref={ref} style={{ marginTop: layout === 'phone' ? 32 : 40 }}>
-      <Words as="name" heading={3} landing>
+      <Words as="name" heading={title === 1 ? 2 : 3} landing>
         {hits.length ? <WithHits of={children} hits={hits} /> : children}
       </Words>
     </View>

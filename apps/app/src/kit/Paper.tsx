@@ -58,6 +58,8 @@ export interface PaperProps {
   foot?: ReactNode;
   /** The foot stands alone for now, as a field to find words in does, and Deputy waits. */
   footAlone?: boolean;
+  /** For whoever has only this: no name over the sheet but its own title, and no notes. `end` stands over it, and goes with the page. What it has to say to them is its `aside`. */
+  alone?: boolean;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   onScroll?: () => void;
   /** The parts of the sheet (`Part`), or its clauses. */
@@ -79,6 +81,8 @@ export interface SheetPlace {
   gap: number | null;
   /** The reader's language, which the notes are in. */
   reader: Locale;
+  /** How far down the page's headings the sheet's own title is: under the page's name, or that name itself. */
+  title: 1 | 2;
   put: (note: NotePlace) => void;
   drop: (key: string) => void;
   moved: Record<string, number>;
@@ -99,7 +103,7 @@ export function useSheet(): SheetPlace {
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside, foot, footAlone = false, scrollRef, onScroll, children }: PaperProps) {
+export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
   const { c, columns, dir, layout, lift, locale, scale } = useLook();
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -113,7 +117,7 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   const [covered, setCovered] = useState<Covered | null>(null);
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
-  const beside = !phone && page.width >= WITH_NOTES;
+  const beside = !phone && (!alone || !!aside) && page.width >= WITH_NOTES;
   /** Where the sheet starts in its column, under whatever stands over it. */
   const [from, setFrom] = useState(0);
   const outlined = !!outline && layout === 'desktop' && !large && page.width - (OUTLINE + 32) - (beside ? NOTES + 32 : 0) >= LEAST;
@@ -137,13 +141,15 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
     [],
   );
   const place = useMemo<SheetPlace>(
-    () => ({ words: sheet - inside * 2, inside, gap: beside ? gap : null, reader: locale, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
-    [sheet, inside, beside, gap, locale, put, drop, notes, covered, cover],
+    () => ({ words: sheet - inside * 2, inside, gap: beside ? gap : null, reader: locale, title: alone ? 1 : 2, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
+    [sheet, inside, beside, gap, locale, alone, put, drop, notes, covered, cover],
   );
   const speaks = language ?? locale;
   const over = typeof above === 'function' ? above(outlined) : above;
 
-  const line = phone ? (
+  const line = alone ? (
+    <View style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
+  ) : phone ? (
     <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} />
   ) : (
     <Ground of="quiet" style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
@@ -168,11 +174,12 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   );
   return (
     <PageArea page={page}>
-      <Ground of="quiet" style={{ flex: 1, direction: dir }}>
-        {phone ? line : null}
-        <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={60} stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
-          {phone ? null : line}
-          <View style={phone ? null : { marginTop: 20, paddingStart: columns.start, paddingEnd: columns.end }}>
+      {/* In the app the frame's main region holds the page; a page that somebody has alone is all there is. */}
+      <Ground of="quiet" role={alone ? 'main' : undefined} style={{ flex: 1, direction: dir }}>
+        {phone && !alone ? line : null}
+        <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={60} stickyHeaderIndices={phone || alone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone && !alone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone && !alone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
+          {phone && !alone ? null : line}
+          <View style={phone ? null : { marginTop: 20, paddingStart: alone ? columns.end : columns.start, paddingEnd: columns.end }}>
             <View onLayout={phone ? undefined : measure}>
               <View style={{ alignSelf: 'center', flexDirection: 'row', columnGap: gap }}>
                 {outlined ? (
@@ -190,7 +197,7 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
                     {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
                     style={[
                       { direction: speaks === 'ar' ? 'rtl' : 'ltr', paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
-                      phone ? { borderTopWidth: over || aside ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
+                      phone ? { borderTopWidth: over || aside || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
                     ]}
                   >
                     <SheetContext.Provider value={place}>

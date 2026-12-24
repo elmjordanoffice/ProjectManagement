@@ -3,7 +3,7 @@ import { resetDatabase } from '../global-setup';
 import { confirmFacts, DEMO, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
-import { approveOnPage, createReport, markSentOnPage, reportsSetUp, worded } from './report-delivery';
+import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
@@ -150,15 +150,15 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const approvedWith = await charts.count();
   await approveOnPage(page, steering.id);
   await expect(charts).toHaveCount(approvedWith);
-  await page.getByRole('button', { name: 'Live link', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Live link' });
-  await sheet.getByRole('button', { name: 'Make the link' }).click();
-  const token = (await sheet.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
+  await fromMore(page, 'Its links');
+  const links = page.getByRole('dialog', { name: 'Links to this report' });
+  await links.getByRole('button', { name: 'Make a link and copy it' }).click();
+  const token = (await links.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
   const anon = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');
   await reader.goto(`/r/${token}`);
-  await expect(reader.getByText(/This is the approved version, and it does not change\.$/)).toBeVisible();
+  await expect(reader.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
   await expect(reader.getByTestId('report-chart')).toHaveCount(approvedWith);
   await anon.close();
 
@@ -168,13 +168,13 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const draft = await trpc<{ title: string; version: number }>(page.request, 'reports.get', { projectId: DEMO.project, id: monthly.id, locale: 'en' }, 'query');
   await trpc(page.request, 'reports.editWords', { id: monthly.id, version: draft.version, language: 'en', summary: null, points: [] }, 'mutation');
   await page.goto(`/report/reports/${monthly.id}`);
-  await expect(page.getByText(/^No summary yet/)).toBeVisible();
+  await expect(page.getByText('The report has no opening words yet.')).toBeVisible();
   await approveOnPage(page, monthly.id);
-  await markSentOnPage(page, draft.title, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
+  await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await page.context().close();
   const omar = await open(browser, 'omar', `/report/reports/${monthly.id}`);
   await expect(heading(omar, draft.title)).toBeVisible();
-  await expect(omar.getByText(/No summary yet/)).toHaveCount(0);
+  await expect(omar.getByText(/no opening words/)).toHaveCount(0);
   await omar.context().close();
 });
 
@@ -202,7 +202,7 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');
   await reader.goto(new URL(url).pathname);
-  await expect(reader.getByText(/This is the approved version, and it does not change\.$/)).toBeVisible();
+  await expect(reader.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
   await expectApart(reader.getByTestId('pack-signature'), 2);
   await anon.close();
   await page.context().close();

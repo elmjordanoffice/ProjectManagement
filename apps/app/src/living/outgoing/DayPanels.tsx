@@ -25,7 +25,7 @@ interface DayAsked {
 }
 
 /** One of the last few days, or another that is typed. Nothing is chosen until the person chooses it. */
-function useDay({ today, from }: Within, { label, first, early, chosen: before }: { label: string; first?: string; early: string; chosen: string | null }): DayAsked {
+export function useDay({ today, from }: Within, { label, first, early, chosen: before }: { label: string; first?: string; early: string; chosen: string | null }): DayAsked {
   const { locale, m } = useLook();
   const w = outgoingPageWords(locale).day;
   const since = from === null ? OFFERED : Math.max(0, dayNumber(today) - dayNumber(from));

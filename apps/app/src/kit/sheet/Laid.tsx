@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
+import { brand, corners } from '@almodeer/tokens';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
 import { Words, type WordsProps } from '../Words';
@@ -19,13 +20,25 @@ export type LaidBlock =
 const Said = (props: Omit<WordsProps, 'record' | 'balance'>) => <Words record="whole" balance={false} {...props} />;
 
 /** Whose document it is and which project it is about, over its title. */
-export function Letterhead({ from, project }: { from: string; project: string }) {
+export function Letterhead({ from, project, logo }: { from: string; project: string; logo?: { uri: string; width: number; height: number } | null | undefined }) {
   const { layout } = useLook();
+  // A logo at least twice as wide as it is tall is written out, and says the name itself.
+  const written = !!logo && logo.width >= logo.height * 2;
+  const size = logo ? Math.min(32 / logo.height, 160 / logo.width, 1) : 1;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 24, rowGap: 2, marginBottom: layout === 'phone' ? 24 : 36 }}>
-      <Words as="note" weight="600" record style={{ flexShrink: 1 }}>
-        {from}
-      </Words>
+      <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 10 }}>
+        {logo ? (
+          <View style={{ padding: 4, margin: -4, borderRadius: corners.field, backgroundColor: brand.white }}>
+            <Image source={{ uri: logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
+          </View>
+        ) : null}
+        {written ? null : (
+          <Words as="note" weight="600" record style={{ flexShrink: 1 }}>
+            {from}
+          </Words>
+        )}
+      </View>
       <Words as="note" tone="mute" record style={{ flexShrink: 1 }}>
         {project}
       </Words>
@@ -60,10 +73,11 @@ export function SheetFoot({ children, by }: { children: string; by: string }) {
 
 /** A named part: its heading, and what stands under it. */
 export function LaidPart({ heading, blocks }: { heading: string; blocks: readonly LaidBlock[] }) {
+  const { title } = useSheet();
   return (
     <View style={{ rowGap: 10 }}>
       {heading ? (
-        <Words as="name" heading={3} landing>
+        <Words as="name" heading={title === 1 ? 2 : 3} landing>
           {heading}
         </Words>
       ) : null}

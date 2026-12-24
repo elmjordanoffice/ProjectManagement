@@ -19,7 +19,7 @@ const all = captured as unknown as {
   rules: AppRouterOutputs['reports']['rules'];
   rulesNone: AppRouterOutputs['reports']['rules'];
   lists: Record<'waiting' | 'approved' | 'sent' | 'scheduled' | 'salma' | 'omar', Lists>;
-  pages: Record<'draft' | 'approved' | 'sent' | 'monthly' | 'weekly' | 'steering' | 'sponsor' | 'closure', Both<Managed>> & Record<'salma' | 'omar', Both<Shared>>;
+  pages: Record<'draft' | 'approved' | 'sent' | 'monthly' | 'weekly' | 'steering' | 'sponsor' | 'closure' | 'flagged' | 'edited' | 'hana', Both<Managed>> & Record<'salma' | 'omar', Both<Shared>>;
   live: Both<AppRouterOutputs['reports']['live']>;
   open: AppRouterOutputs['liveLink']['open'];
   links: Record<'none' | 'live', AppRouterOutputs['reportDelivery']['links']>;

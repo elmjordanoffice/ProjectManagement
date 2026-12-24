@@ -18,6 +18,7 @@ export function messages(locale: Locale) {
 export { openCountsText, openIssuesText, reviewDoneText } from './readinessWords';
 export { budgetAmount, budgetDriverText, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
 export * from './reportingWords';
+export * from './reportPaperWords';
 export * from './reportsPageWords';
 export * from './sinceWords';
 export * from './sponsorWords';

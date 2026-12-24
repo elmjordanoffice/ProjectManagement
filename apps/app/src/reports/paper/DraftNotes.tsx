@@ -1,0 +1,243 @@
+/**
+ * What stands beside a draft, for its managers alone: where its words come from, what the records have done since, and what
+ * must be settled before it is approved. Only what waits for an answer is a card, and only that is counted.
+ */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { interpolate, isolateName, personName, pluralise, reportPaperWords, type Locale, type Messages } from '@almodeer/i18n';
+import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote, type TextNode } from '../../kit';
+import { usePlace } from '../../kit/parts/landing';
+import { useSaid } from '../../plan/said';
+import { useDid } from '../../state/history';
+import type { LaidBlock, LaidReport, ManagedReport } from '../data';
+import { useReportRefusal } from '../page/refusals';
+import { arranged, type SheetOf } from './parts';
+import { OPENING } from './ReportSheet';
+import type { BlockKey, Change, ReportSteps } from './useReportSteps';
+
+/** What a part holds that its reader gets only when a manager says so: the whole of it, or some of its lines. */
+interface Aside {
+  whole: boolean;
+  entries: { id: string; text: string }[];
+}
+
+export function asideOf(b: LaidBlock): Aside | null {
+  const entries = b.lines.flatMap((l) => (l.flagged && l.recordId ? [{ id: l.recordId, text: l.text }] : []));
+  return b.flag ? { whole: true, entries: [] } : entries.length ? { whole: false, entries } : null;
+}
+
+const signed = (key: string, of: Aside) => `${key}:${of.entries.map((e) => e.id).join()}`;
+
+/** What must be settled before the report is approved, in the sheet's own order. */
+export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetOf) {
+  // A decision to send something of ours is made for this report as it stands, and written into it when it is approved.
+  const [settled, setSettled] = useState<readonly string[]>([]);
+  const settle = (key: string) => setSettled((was) => [...was, key]);
+  const words = page.words[laid.language];
+  const stale = page.status === 'draft' && page.deputy && !page.drafting && !!words?.stale && !settled.includes(OPENING);
+  const asides = new Map(laid.blocks.flatMap((b) => { const of = asideOf(b); return of ? [[b.key as string, of] as const] : []; }));
+  const { owed, rest } = arranged(sheet);
+  const order = [...owed, ...rest, ...sheet.nothing].map((p) => p.key);
+  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => { const of = asides.get(key); return of && !settled.includes(signed(key, of)); })];
+  return { waits, stale, asides, isSettled: (key: string) => { const of = asides.get(key); return !!of && settled.includes(signed(key, of)); }, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
+}
+export type ToSettle = ReturnType<typeof useToSettle>;
+
+/** A part's name as the reader's language calls it. */
+export const partName = (m: Messages, key: string): string => {
+  const agile = m.agile.reports.blocks as Record<string, string>;
+  return agile[key] ?? (m.reports.blocks as Record<string, string>)[key] ?? key;
+};
+
+interface DraftNotesProps {
+  page: ManagedReport;
+  laid: LaidReport;
+  steps: ReportSteps;
+  settling: ToSettle;
+  onWords: () => void;
+  onAdd: () => void;
+  /** Takes a part or a line out, says so, and keeps the way back. */
+  onOut: (change: Change, name: string) => void;
+}
+
+export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[]) => PartNote | undefined {
+  const { page, laid, settling } = props;
+  const { locale, m } = useLook();
+  if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
+  return (keys) => {
+    if (keys[0] === OPENING) return { asks: settling.stale, words: <Opening {...props} /> };
+    const lines = keys.flatMap((key) => quietLines(locale, m, page, laid, settling, key));
+    const asks = keys.filter((key) => settling.waits.includes(key));
+    const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
+    const gone = keys.some((key) => laid.blocks.find((b) => b.key === key) === undefined) ? page.removed : [];
+    const share = held.length > 0 && page.entryChoices.length > 0;
+    if (!asks.length && !lines.length && !gone.length && !share) return undefined;
+    return {
+      asks: asks.length > 0,
+      words: (
+        <View style={{ rowGap: 14 }}>
+          {asks.map((key) => (
+            <OursAlone key={key} id={key} of={settling.asides.get(key)!} {...props} />
+          ))}
+          {[...lines, ...leftOut(locale, m, gone)].map((line) => (
+            <Quiet key={line}>{line}</Quiet>
+          ))}
+          {share ? (
+            <Acts>
+              <Act small onPress={props.onAdd}>
+                {reportPaperWords(locale).note.share}
+              </Act>
+            </Acts>
+          ) : null}
+        </View>
+      ),
+    };
+  };
+}
+
+const Quiet = ({ children }: { children: ReactNode }) => (
+  <Words as="note" tone="mute">
+    {children}
+  </Words>
+);
+
+/** What is only worth knowing of a part: how the plan has moved, and what a person changed by hand. */
+function quietLines(locale: Locale, m: Messages, page: ManagedReport, laid: LaidReport, settling: ToSettle, key: string): string[] {
+  const w = reportPaperWords(locale).note;
+  const said = page.notes.blocks.find((n) => n.block === key)?.notes ?? [];
+  const figures = laid.blocks.find((b) => b.key === key)?.figures ?? [];
+  return [
+    ...(settling.isSettled(key) ? [w.included] : []),
+    // The column says once, at its head, that nothing in it is in the report.
+    ...said.map((line) => line.replace(m.reports.report.draftNotes.notInReport, '').trim()).filter(Boolean),
+    ...figures.filter((f) => f.edited).map((f) => interpolate(w.typed, { value: f.value, name: personName(locale, f.edited!.by ?? ''), counted: f.computedText })),
+  ];
+}
+
+/** "Left out by Layla Haddad: Issues, Decisions." */
+function leftOut(locale: Locale, m: Messages, gone: ManagedReport['removed']): string[] {
+  const by = [...new Set(gone.map((r) => r.by))];
+  return by.map((name) => interpolate(reportPaperWords(locale).note.left, { name: personName(locale, name), parts: gone.filter((r) => r.by === name).map((r) => partName(m, r.key)).join(locale === 'ar' ? '، ' : ', ') }));
+}
+
+function Card({ id, title, body, children }: { id: string; title: string; body: string; children: ReactNode }) {
+  // The way through what must be settled leads to its name, and Tab goes on to its answer.
+  const node = usePlace<TextNode>(`note:${id}`);
+  return (
+    <View>
+      <Words as="note" weight="600" heading={3} landing ref={node}>
+        {title}
+      </Words>
+      <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
+        {body}
+      </Words>
+      {children}
+    </View>
+  );
+}
+
+/** Something that is marked as ours, or not for the whole team. It goes only on a manager's word. */
+function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string; of: Aside } & DraftNotesProps) {
+  const { locale, m } = useLook();
+  const w = reportPaperWords(locale).note;
+  const land = useLanding();
+  const refused = useReportRefusal();
+  const reason = page.flagged.reason ?? 'internal';
+  const block = laid.blocks.find((b) => b.key === id)!;
+  const part = page.parts.added.find((p) => (p === 'burndown' ? 'sprints' : 'releases') === id);
+  const change: Change = part && !of.whole ? { of: 'part', key: part } : of.whole ? (part ? { of: 'part', key: part } : { of: 'block', key: id as BlockKey }) : { of: 'entry', ids: of.entries.map((e) => e.id) };
+  const go = () => {
+    land('approve');
+    settling.send(id);
+  };
+  return (
+    <Card id={id} title={`${partName(m, id)}: ${w.aside[reason]}`} body={w.asideBody[reason]}>
+      {/* Where the part holds others as well, the card says which of them it is. */}
+      {(block.lines.length > of.entries.length ? of.entries : []).map((e) => (
+        <Words key={e.id} as="note" record="whole" style={{ marginBottom: 6 }}>
+          {e.text}
+        </Words>
+      ))}
+      <Acts>
+        <Second small onPress={go}>
+          {w.include}
+        </Second>
+        <Act small waiting={steps.set.isPending} onPress={() => onOut(change, block.heading)}>
+          {w.out}
+        </Act>
+      </Acts>
+      {steps.set.error ? <NotSaved error={steps.set.error} why={refused(steps.set.error)} /> : null}
+    </Card>
+  );
+}
+
+/** Who wrote the words the report opens with, and what to do with them. */
+function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotesProps) {
+  const { locale } = useLook();
+  const words = reportPaperWords(locale);
+  const w = words.note;
+  const tell = useTell();
+  const refused = useReportRefusal();
+  const has = page.words[laid.language];
+  const none = !has || (!has.summary && has.points.length === 0);
+  const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
+  if (page.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
+  const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
+  if (settling.stale)
+    return (
+      <Card id={OPENING} title={w.stale.title} body={w.stale.body}>
+        <Acts>
+          <Second small onPress={again}>
+            {w.again}
+          </Second>
+          <Act small onPress={() => settling.settle(OPENING)}>
+            {w.stale.keep}
+          </Act>
+          <Act small onPress={onWords} landing="words">
+            {w.change}
+          </Act>
+        </Acts>
+        {failed}
+      </Card>
+    );
+  const all = none ? [] : [has.summary, ...has.points].flatMap((x) => (x ? [x] : []));
+  const hand = all.filter((x) => x.origin && x.origin !== 'deputy');
+  const by = hand.find((x) => x.by)?.by ?? null;
+  const wrote = has?.handWritten && !hand.length ? w.byHand : hand.length === all.length && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
+  return (
+    <View>
+      <Quiet>{none ? w.none : wrote}</Quiet>
+      {has && !none && has.dropped > 0 ? <Quiet>{pluralise(locale, w.kept, has.dropped)}</Quiet> : null}
+      <Acts>
+        <Act small onPress={onWords} landing="words">
+          {none ? w.write : w.change}
+        </Act>
+        {page.deputy ? (
+          <Act small onPress={again}>
+            {none ? w.ask : w.again}
+          </Act>
+        ) : null}
+      </Acts>
+      {failed}
+    </View>
+  );
+}
+
+/** Puts something in the report or takes it out, says it, and keeps the way back. */
+export function useInOrOut(steps: ReportSteps): (change: Change, name: string, adds: boolean, done?: () => void) => void {
+  const { locale, m } = useLook();
+  const w = reportPaperWords(locale).told;
+  const did = useDid();
+  const say = useSaid();
+  return (change, name, adds, done) =>
+    steps.set.mutate(
+      { change, adds },
+      {
+        onSuccess: () => {
+          const said = interpolate(adds ? w.in : w.out, { part: isolateName(locale, name) });
+          say.success(said, { label: m.plan.undo, run: did(said, () => steps.later.set(change, !adds), () => steps.later.set(change, adds)) });
+          done?.();
+        },
+      },
+    );
+}

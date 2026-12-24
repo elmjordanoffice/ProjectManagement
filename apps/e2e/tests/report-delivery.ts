@@ -76,18 +76,18 @@ const KIND_NAMES: Record<ReportKind, string> = {
 };
 
 /**
- * The project manager prepares a report from Reports' "New report", as a person starts one, for the
- * audience and in the languages asked where they are not the kind's own, and waits for Deputy's words.
- * Returns its id and title. The page must be signed in as a manager, reading English.
+ * The project manager prepares a report on Reports, as a person starts one, for the audience and in the
+ * languages asked where they are not the kind's own, and waits for Deputy's words. Returns its id and
+ * title. The page must be signed in as a manager, reading English.
  */
-export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audience?: 'Client' | 'Sponsor' | 'Team'; languages?: 'English' | 'Arabic' | 'Both side by side' } = {}): Promise<{ id: string; title: string }> {
+export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audience?: 'The client' | 'The sponsor' | 'The team'; languages?: 'English' | 'Arabic' | 'Both' } = {}): Promise<{ id: string; title: string }> {
   await page.goto('/report/reports');
-  await page.getByRole('button', { name: 'New report' }).click();
-  const sheet = page.getByRole('dialog', { name: 'New report' });
-  await sheet.getByRole('radio', { name: KIND_NAMES[kind] }).click();
-  if (choice.audience) await sheet.getByRole('radiogroup', { name: 'For' }).getByRole('radio', { name: choice.audience }).click();
-  if (choice.languages) await sheet.getByRole('radiogroup', { name: 'Languages' }).getByRole('radio', { name: choice.languages }).click();
-  await sheet.getByRole('button', { name: 'Prepare the report' }).click();
+  await page.getByRole('button', { name: /^Prepare (a report|it now|another)$/ }).first().click();
+  const panel = page.getByRole('dialog', { name: 'A new report' });
+  await panel.getByRole('radio', { name: new RegExp(`^${KIND_NAMES[kind]}`) }).click();
+  if (choice.audience) await panel.getByRole('radiogroup', { name: 'For whom' }).getByRole('radio', { name: choice.audience }).click();
+  if (choice.languages) await panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: choice.languages }).click();
+  await panel.getByRole('button', { name: 'Prepare the report' }).click();
   await expect(page).toHaveURL(/\/report\/reports\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').at(-1)!;
   await worded(page.request, id);
@@ -95,30 +95,43 @@ export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audi
   return { id, title };
 }
 
-/** The project manager approves a report on its page, through the approval dialog; its delivery actions then appear. */
+/** The project manager approves a report on its page, once what stands beside it is settled; what to do with it then takes the place of the notes. */
 export async function approveOnPage(page: Page, id: string): Promise<void> {
   await page.goto(`/report/reports/${id}`);
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Approve this report' });
-  await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  const approve = page.getByRole('button', { name: 'Approve the report', exact: true });
+  await expect(approve.or(page.getByRole('button', { name: /^Settle \d+ parts?$/ }))).toBeVisible();
+  for (const settle of ['Keep the words', 'Send it anyway']) {
+    const button = page.getByRole('button', { name: settle, exact: true });
+    while ((await button.count()) > 0) await button.first().click();
+  }
+  await approve.click();
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
 }
 
+/** Opens what the ⋯ at the head of a report offers. */
+export async function fromMore(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
 /**
- * The project manager marks an approved report sent from its page, on the demo's day unless another
- * is given: to the people ticked under their parties ("Salma Rahman" of "Qamar Health Cluster"), and
- * read in the app by the roles ticked ("The sponsor"). The page must be on the report.
+ * The project manager marks an approved report sent from its page, today: to the people ticked, and read
+ * in the app by the roles ticked ("The sponsor"). The page must be on the report.
  */
-export async function markSentOnPage(page: Page, title: string, recipients: { name: string; party: string }[], readers: string[] = [], sentOn = '10 March 2027'): Promise<void> {
-  await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: `Mark “${title}” as sent` });
-  await sheet.getByRole('textbox', { name: 'Sent on' }).fill(sentOn);
-  for (const r of recipients) await sheet.getByRole('group', { name: r.party }).getByRole('checkbox', { name: `${r.name}, ${r.party}` }).click();
-  const roles = sheet.getByRole('group', { name: 'Who reads it in Almodeer, besides the managers' });
+export async function markSentOnPage(page: Page, recipients: { name: string; party: string }[], readers: string[] = []): Promise<void> {
+  await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
+  const panel = page.getByRole('dialog', { name: 'How it was sent' });
+  const people = panel.getByRole('group', { name: 'Who it went to' });
+  for (const r of recipients) {
+    const tick = people.getByRole('checkbox', { name: new RegExp(`^${r.name}`) }).filter({ hasText: r.party });
+    if ((await tick.getAttribute('aria-checked')) !== 'true') await tick.click();
+  }
+  const roles = panel.getByRole('group', { name: 'Who else reads it in Almodeer' });
   for (const role of readers) await roles.getByRole('checkbox', { name: role }).click();
-  await sheet.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  await expect(sheet).toBeHidden();
+  await panel.getByRole('button', { name: 'Keep these', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
+  await expect(page.getByRole('heading', { name: / has it$/ })).toBeVisible();
 }
 
 /** Uploads a fixture to Organisation settings as the person signed in on this request context, as the sheet does. */
