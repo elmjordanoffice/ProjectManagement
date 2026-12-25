@@ -65,7 +65,7 @@ export function landingOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'planEnd' | '
   if (!on) return null;
   const contract = key?.deadline ?? snapshot.contractFinish;
   const planned = key?.planned ?? end.finish;
-  return { on, late: !!contract && on > contract, planned: planned === on ? null : planned, missed: counts.datesExpectedMissed };
+  return { on, late: !!contract && on > contract, planned: planned === on ? null : planned, missed: counts.datesExpectedMissed, more: counts.datesMissed > 0 };
 }
 
 export type SchedulePage = ReturnType<typeof useSchedule>;

@@ -129,6 +129,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
     <Workbench
       name={w.name}
       count={empty ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
+      news={<KeptDates page={page} />}
       one={empty ? undefined : <PhoneShowing page={page} />}
       views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
       end={
@@ -191,6 +192,22 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       <Panels page={page} />
     </Workbench>
   );
+}
+
+/** The contract's dates that were missed, or that none was. What would still be missed is a forecast: "From today" says it, with what it rests on. */
+function KeptDates({ page: { w, snapshot } }: { page: SchedulePage }) {
+  const { datesMissed: missed, datesMetLate: late, noDatePassed, datesExpectedMissed, done, tasks } = snapshot.counts;
+  // Nothing more is said of a project whose work is all done.
+  const parts = w.keptDates({ missed, late, none: noDatePassed && datesExpectedMissed === 0 && done < tasks });
+  return parts.length ? (
+    <Words as="note" testID="schedule-contract-dates" style={{ flexShrink: 1 }}>
+      {parts.map(({ words, tone, weight }) => (
+        <Words key={words} tone={tone} {...(weight ? { weight } : {})}>
+          {words}
+        </Words>
+      ))}
+    </Words>
+  ) : null;
 }
 
 function UndoTools({ page: { w, actions } }: { page: SchedulePage }) {

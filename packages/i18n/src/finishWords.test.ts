@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishedInFull, finishLine, missedCountText, noDateText, type FinishForWords } from './finishWords';
+import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -101,13 +101,6 @@ describe('a milestone’s dates', () => {
   it('says the day it was done, or "Done" when no day is recorded', () => {
     expect([doneText('en', '2027-02-04'), doneText('en', null), plain(doneText('en', '2027-02-04', 'short'))]).toEqual(['Done 4 February 2027', 'Done', 'Done 4 Feb']);
     expect([doneText('ar', '2027-02-04'), doneText('ar', null)]).toEqual(['أُنجز في 4 فبراير 2027', 'أُنجز']);
-  });
-
-  it('counts the dates already missed and those expected to be, in words that tell them apart', () => {
-    expect([missedCountText('en', 'missed', 1), missedCountText('en', 'expected', 3)]).toEqual(['1 contract date already missed', '3 contract dates expected to be missed']);
-    expect([missedCountText('en', 'metLate', 1), missedCountText('en', 'metLate', 2)]).toEqual(['1 contract date met late', '2 contract dates met late']);
-    expect([missedCountText('ar', 'metLate', 1), missedCountText('ar', 'metLate', 2)]).toEqual(['موعد واحد في العقد أُنجز عمله بعد فواته', 'موعدان في العقد أُنجز عملهما بعد فواتهما']);
-    expect([missedCountText('ar', 'missed', 1), missedCountText('ar', 'missed', 2), missedCountText('ar', 'expected', 3)]).toEqual(['فات موعد واحد في العقد', 'فات موعدان في العقد', 'يُتوقَّع أن تفوت 3 مواعيد في العقد']);
   });
 });
 

@@ -848,6 +848,44 @@ const checks: Check[] = [
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
     },
   },
+  ...(
+    [
+      ['plan', [1440, 820, 390], '1 contract date missed', 'فات موعد واحد في العقد'],
+      ['missedToo', [1440, 390], '1 contract date missed, 1 met late', 'فات موعد واحد في العقد، وأُنجز عمل موعد آخر بعد فواته'],
+      ['delivered', [1440], '1 contract date met late', 'موعد واحد في العقد أُنجز عمله بعد فواته'],
+      ['inTime', [1440, 390], 'No contract date missed', 'لم يفت أي موعد في العقد'],
+      // None is missed, and some would be: that is for "From today" to say, with what it rests on.
+      ['kinds', [1440], null, null],
+    ] as const
+  ).flatMap(([story, widths, en, ar]) =>
+    widths.map(
+      (width): Check => ({
+        name: `the contract’s dates: ${en ? `“${en}”` : 'nothing'} stands by the Schedule’s name in ${story} at ${width}`,
+        story: `p2-schedule/${story}`,
+        width,
+        run: async (page, lang) => {
+          const said = page.getByTestId('schedule-contract-dates');
+          const words = pick<string | null>(lang, en, ar);
+          if (!words) return (await said.count()) ? `it says "${asWritten(await said.innerText())}"` : null;
+          if (!(await said.isVisible().catch(() => false))) return 'nothing is said of them';
+          if (asWritten(await said.innerText()) !== words) return `it says "${asWritten(await said.innerText())}"`;
+          const [its, name] = await Promise.all([said.boundingBox(), page.getByRole('heading', { level: 1 }).boundingBox()]);
+          return its!.y < name!.y + name!.height + 8 ? null : `it stands at ${its!.y}, and the name ends at ${name!.y + name!.height}`;
+        },
+      }),
+    ),
+  ),
+  ...([1440, 390] as const).map(
+    (width): Check => ({
+      name: `the contract’s dates: from today, those that would be missed are counted apart from the one that is, at ${width}`,
+      story: 'p2-schedule/today',
+      width,
+      run: async (page, lang) => {
+        const main = asWritten(await page.getByRole('main').innerText());
+        return main.includes(pick(lang, '5 more contract dates would be missed.', 'تفوت 5 مواعيد أخرى في العقد.')) ? null : 'it doesn’t say so';
+      },
+    }),
+  ),
   {
     name: 'a link to a deleted task: it is named, with who deleted it and when, and the one who did brings it back into its own panel with Enter',
     story: 'p2-task/deleted',

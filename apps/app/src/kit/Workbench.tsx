@@ -21,6 +21,8 @@ export interface WorkbenchProps {
   /** How many and how they stand, quieter: "28 tasks, 5 late". */
   count?: string;
   back?: ReactNode;
+  /** What is to be read before the rest, after the count. A phone keeps it by the name where one control has the count's place. */
+  news?: ReactNode;
   /** The ways to look at the same things. Beside the name; on a phone under it. */
   views?: ReactNode;
   /** The line's other end: the few tools, and the one action. */
@@ -84,7 +86,7 @@ export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProp
 }
 
 /** A page whose tool owns the window: one compact line, one line of filters, and the rest is the tool's. */
-export function Workbench({ name, count, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
+export function Workbench({ name, count, news, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
   const { c, columns, dir, layout, scale, still } = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller();
@@ -105,11 +107,14 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
         name={name}
         back={back}
         beside={
-          count && !alone ? (
-            <Words as="note" tone="mute">
-              {count}
-            </Words>
-          ) : null
+          <>
+            {count && !alone ? (
+              <Words as="note" tone="mute">
+                {count}
+              </Words>
+            ) : null}
+            {news}
+          </>
         }
         views={phone ? null : views}
         end={end}

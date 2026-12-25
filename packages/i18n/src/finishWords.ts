@@ -176,7 +176,3 @@ export function dueDayText(locale: Locale, due: string, other: string | null | u
   const [a, b] = [due, other].sort() as [string, string];
   return interpolate(words(locale).twoDays, { first: dateOf(locale, a, firstOfTwo(a, b, length)), second: dateOf(locale, b, length) });
 }
-
-/** How many contract dates are already missed, are expected to be, or were met after their day: never one count for two of them. */
-export const missedCountText = (locale: Locale, which: 'missed' | 'expected' | 'metLate', count: number): string =>
-  pluralise(locale, words(locale)[which === 'expected' ? 'expectedMissed' : which], count);

@@ -76,7 +76,21 @@ const contracted: AppRouterOutputs['newProject']['contractMilestones'] = {
 const given: Plan = {
   ...plan,
   tasks: plan.tasks.map((t) => (t.name === 'Solution design accepted' ? { ...t, delivered: { on: plan.today, daysAfter: 3, to: 'client' }, late: false, behind: false, waiting: false, deadlineMissed: false, expected: null, left: null, canStartOn: null } : t)),
-  counts: { ...plan.counts, late: plan.counts.late - 1 },
+  counts: { ...plan.counts, late: plan.counts.late - 1, datesMissed: 0, datesMetLate: 1 },
+};
+/** Beside it, another of the contract's dates that was missed. */
+const missedToo: Plan = {
+  ...given,
+  tasks: given.tasks.map((t) => (t.name === 'Integration complete' ? { ...t, deadline: '2027-03-04', due: '2027-03-04', deadlines: [{ date: '2027-03-04', source: 'Annex B, M3' }], deadlineMissed: true, late: true } : t)),
+  counts: { ...given.counts, late: plan.counts.late, datesMissed: 1, datesExpectedMissed: plan.counts.datesExpectedMissed - 1 },
+};
+/** The contract gives everything until the end of the year. */
+const inTime: Plan = {
+  ...plan,
+  tasks: plan.tasks.map((t) => (t.deadline ? { ...t, deadline: '2027-12-30', due: '2027-12-30', deadlines: [{ date: '2027-12-30', source: 'Annex B' }], deadlineMissed: false, late: false } : t)),
+  keyDate: { ...plan.keyDate!, deadline: '2027-12-30', late: false },
+  contractFinish: '2027-12-30',
+  counts: { ...plan.counts, late: plan.counts.late - 1, datesMissed: 0, datesExpectedMissed: 0, noDatePassed: true },
 };
 
 /** The same project with its building run in sprints, on the dates that work has in the plan. */
@@ -116,7 +130,7 @@ const kinds: Plan = {
     return own ? { ...t, constraint: { type: 'SNET', date: own.start ?? t.start }, ...own } : t;
   }),
   links: plan.links.filter((x) => !KINDS[plan.tasks.find((t) => t.id === x.successorId)!.name]),
-  counts: { ...plan.counts, late: 1, behind: 1, done: 6 },
+  counts: { ...plan.counts, late: 1, behind: 1, done: 6, datesMissed: 0 },
 };
 
 const stories: Stories = {
@@ -133,6 +147,8 @@ const stories: Stories = {
   deliveredToday: page({ over: { 'plan.get': given }, press: looked(FROM_TODAY) }),
   deliveredTable: page({ over: { 'plan.get': given }, press: [TABLE] }),
   deliveredPhase: page({ over: { 'plan.get': given }, press: looked(PHASE) }),
+  missedToo: page({ over: { 'plan.get': missedToo } }),
+  inTime: page({ over: { 'plan.get': inTime } }),
   today: page({ press: looked(FROM_TODAY) }),
   moves: page({ press: [...looked(FROM_TODAY), its((w) => w.foot.see)] }),
   table: page({ press: [TABLE] }),
