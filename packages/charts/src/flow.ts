@@ -1,23 +1,19 @@
 /**
- * The charts of continuous flow (docs/delivery-and-agile.md sections 14.2 and 14.3; docs/design-system.md
- * section 14.5; decision E60), one layout each, shared by the app and the exports:
+ * Flow over time (docs/delivery-and-agile.md section 14.2; docs/design-system.md section 14.5; decision E60):
  *
- * - Flow over time: one stacked bar per working day, its parts the board's columns from done at the
+ * - One stacked bar per working day, its parts the board's columns from done at the
  *   base upward, with 2 px gaps between parts. Each column keeps one tone on every bar: the column the
  *   title names in `ink` (done when the title names none), every other in `ink-muted`; both reach 3:1
  *   against the card in either appearance. It is the cumulative flow diagram drawn as bars, because the
  *   visual language draws no filled areas. Each column's name and count sit at the end of its part on
  *   the last bar. The axis starts on the first day of continuous flow, names the first working day of
  *   each week, and marks today with the blue today line.
- * - Item age: one bar per item in progress, oldest first, labelled with its working days and its
- *   column; once ten items have finished, a reference line at the age by which 85 of every 100 were
- *   done, and an item older than that has its part past the line in amber. Bars are items, never people.
  *
  * Time and growth run with the reading direction, so right to left the same marks are mirrored; upward
  * stays upward. Every value comes from packages/domain; nothing here counts.
  */
 import { mirrorSpan, mirrorX, round } from './geometry';
-import { MARK, type Dir, type Drawing, type Role } from './sizes';
+import { drawingFor, MARK, type Dir, type Drawing, type Role } from './sizes';
 
 /** The heights each chart aims for, by drawing (section 14). */
 export const FLOW_HEIGHTS = {
@@ -145,73 +141,12 @@ function spaced<T extends { x: number; today: boolean }>(ticks: readonly T[], ga
   return ticks.filter((t) => kept.includes(t));
 }
 
-// ---------------------------------------------------------------------------------------------
-// Item age
-// ---------------------------------------------------------------------------------------------
-
-export interface ItemAgeInput {
-  /** The items in progress, oldest first: each one's working days in progress and whether it is older than most. */
-  items: readonly { id: string; days: number; olderThanMost: boolean }[];
-  /** The age by which 85 of every 100 finished items were done; null before ten have finished. */
-  line: number | null;
-}
-
-export interface ItemAgeLayout {
-  width: number;
-  height: number;
-  dir: Dir;
-  thickness: number;
-  /** Where each row starts: its item's name above its bar. */
-  rows: {
-    id: string;
-    nameY: number;
-    barY: number;
-    /** The part up to the reference line, in `ink`, and the part past it, in amber; physical x and width. */
-    ink: { x: number; width: number };
-    amber: { x: number; width: number } | null;
-    /** The value's label, at the bar's end. */
-    label: { x: number; anchor: 'start' | 'end' };
-  }[];
-  /** The reference line across every row, and where its label sits. */
-  line: { x: number; y1: number; y2: number; labelY: number; anchor: 'start' | 'end' } | null;
-}
-
 /**
- * Item age, for the width it is given. `valueWidth` is the widest of the bars' labels, which the layout
- * keeps room for at the end; `nameHeight` the height of an item's name above its bar.
+ * The days a width shows: the last two weeks on a phone, four on a tablet, eight on a desktop, from the
+ * first day of continuous flow at the earliest, so no stretch before it reads as a time with no work.
  */
-export function layoutItemAge(
-  o: ItemAgeInput & { width: number; drawing: Drawing; dir?: Dir; valueWidth?: number; nameHeight?: number; lineLabelHeight?: number; lineLabelWidth?: number },
-): ItemAgeLayout {
-  const dir = o.dir ?? 'ltr';
-  const thickness = o.drawing === 'phone' ? 12 : 16;
-  const nameHeight = o.nameHeight ?? 18;
-  const lineLabel = o.line !== null ? (o.lineLabelHeight ?? 32) + MARK.labelGap : 0;
-  const room = (o.valueWidth ?? 0) + MARK.labelGap;
-  const span = Math.max(1, o.width - room);
-  const max = Math.max(1, ...o.items.map((i) => i.days), o.line ?? 0);
-  const x = (days: number) => (span * days) / max;
-  const row = nameHeight + thickness + MARK.labelLine + MARK.labelGap;
-  const rows = o.items.map((item, n) => {
-    const top = lineLabel + n * row;
-    const full = x(item.days);
-    const cut = o.line !== null && item.olderThanMost ? x(o.line) : full;
-    const end = full + MARK.labelGap;
-    return {
-      id: item.id,
-      nameY: round(top),
-      barY: round(top + nameHeight),
-      ink: { x: mirrorSpan(0, cut, o.width, dir), width: round(cut) },
-      amber: cut < full ? { x: mirrorSpan(cut, full - cut, o.width, dir), width: round(full - cut) } : null,
-      label: { x: mirrorX(end, o.width, dir), anchor: (dir === 'rtl' ? 'end' : 'start') as 'start' | 'end' },
-    };
-  });
-  const height = lineLabel + Math.max(1, o.items.length) * row;
-  // The line's label runs from the line in the reading direction where it fits, else back from it.
-  const lineX = o.line === null ? 0 : mirrorX(x(o.line), o.width, dir);
-  const labelW = o.lineLabelWidth ?? 0;
-  const forward: 'start' | 'end' = dir === 'rtl' ? 'end' : 'start';
-  const fits = dir === 'rtl' ? lineX - labelW >= 0 : lineX + labelW <= o.width;
-  const line = o.line === null ? null : { x: lineX, y1: lineLabel, y2: height - MARK.labelGap, labelY: 0, anchor: fits ? forward : forward === 'start' ? ('end' as const) : ('start' as const) };
-  return { width: o.width, height, dir, thickness, rows, line };
+export function flowDaysShown<T extends { day: string }>(days: readonly T[], today: string, width: number, since: string | null = null): T[] {
+  const window = new Date(Date.parse(`${today}T00:00:00Z`) - (7 * FLOW_WEEKS[drawingFor(width)] - 1) * 86_400_000).toISOString().slice(0, 10);
+  const from = since !== null && since > window ? since : window;
+  return days.filter((d) => d.day >= from);
 }

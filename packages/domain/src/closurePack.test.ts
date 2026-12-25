@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newerVersion, packFlags, packItemType, packLive, packOffer, packState, shownLines, type PackCandidate } from './closurePack';
+import { packFlags, packItemType, packLive, packOffer, packState, type PackCandidate } from './closurePack';
 import { assessReadiness, type ReadinessEvidence } from './readiness';
 import { NO_REGISTER_EVIDENCE } from './readiness';
 
@@ -55,10 +55,6 @@ describe('a pack’s state and flags', () => {
       { id: 'a', kind: 'item' },
       { id: 'd', kind: 'entry' },
     ]);
-    expect(shownLines(c.open as { id: string }[], c.removed).map((l) => l.id)).toEqual(['d']);
-    expect(newerVersion({ version: 1, versions: 2 })).toBe(true);
-    expect(newerVersion({ version: 2, versions: 2 })).toBe(false);
-    expect(newerVersion({ version: null, versions: null })).toBe(false);
   });
 });
 

@@ -37,10 +37,6 @@ export const WIDE = 900;
 /** Above and below a band. */
 export const bandPad: Record<LayoutClass, number> = { desktop: 56, tablet: 48, phone: 36 };
 
-/** The steps of space. A gap or a padding is one of these. */
-export const steps = [4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64, 80] as const;
-export type Step = (typeof steps)[number];
-
 /**
  * Corners: a field or a row of the bars and menus; a thing to choose and a frame of answers; a card, the
  * sidebar, a menu and Deputy's panel; a phone's sheet; a button. Nothing else has one.
@@ -91,20 +87,17 @@ export const marks = {
 } as const;
 
 /**
- * The most a drawing holds before it turns to words: the chain's two late rows by name and twenty stones, eight
- * rows of tasks (seven on a phone, where the line that says the rest takes the eighth's place), and seven of the
- * contract's dates on the slip line.
+ * The most a drawing holds before it turns to words: twenty stones, eight rows of tasks (seven on a phone, where
+ * the line that says the rest takes the eighth's place), and seven of the contract's dates on the slip line.
  */
-export const most = { late: 2, stones: 20, rows: 8, phoneRows: 7, flags: 7 } as const;
+export const most = { stones: 20, rows: 8, phoneRows: 7, flags: 7 } as const;
 
 /** Where each drawing changes its form, by the width it is given itself: below the first its narrowest, from the last its widest. */
 export const forms = {
-  chain: [600, 960],
   slip: [600, 960],
   post: [600, 960],
   cascade: [480],
   wait: [480],
-  moves: [440],
   countdown: [600],
   compare: [600, 1000],
 } as const;

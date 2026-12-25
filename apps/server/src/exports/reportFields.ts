@@ -83,8 +83,6 @@ export const PICTURE_FIELDS = ['org.logo', 'chart.forecast', 'chart.budget', 'ch
 
 export type TextField = (typeof TEXT_FIELDS)[number];
 export type BlockField = (typeof BLOCK_FIELDS)[number];
-export type PictureField = (typeof PICTURE_FIELDS)[number];
-export type ReportField = TextField | BlockField | PictureField;
 
 export type FieldKind = 'text' | 'block' | 'picture';
 

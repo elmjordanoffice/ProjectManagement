@@ -2,11 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import {
   Cascade,
-  Chain,
   Countdown,
   DayRuler,
   HowFar,
-  MovingWork,
   RatingSquare,
   TwoWaits,
   useCascadeList,
@@ -15,7 +13,6 @@ import {
   Wait,
   type ChainProps,
   type LateWork,
-  type Moved,
   type Rating,
   type Reached,
   type Step,
@@ -70,7 +67,6 @@ const GOOD: ChainProps = {
     { ...THEN[1]!, doneOn: '2027-02-28' },
   ],
 };
-const many = (n: number): LateWork[] => Array.from({ length: n }, (_, i) => ({ ...LATE[i % 2]!, id: `late${i}`, ...(i > 1 ? { name: WAITS[i % WAITS.length]!.name } : {}) }));
 
 const waits = (id: string, name: string, due: Day, ...who: Person[]): Waiting => ({ id, name, due, who, open: to });
 const WAITS: Waiting[] = [
@@ -100,38 +96,6 @@ function useLong(): LateWork[] {
     { ...LATE[0]!, name: say('Integrate the hospital information system with the patient portal and test every message', 'إعداد وثيقة تصميم الحل التقني لبوابة المريض وربطها بنظام معلومات المستشفى'), who: { ...YOUSEF, name: say('Abdulrahman Al-Mutairi', 'عبد الرحمن المطيري') } },
     { ...LATE[1]!, name: say('تصميم رحلات المريض والنموذج التفاعلي', 'تصميم رحلات المريض والنموذج التفاعلي'), who: { ...DANA, name: say('دانة ياسين', 'دانة ياسين') } },
   ];
-}
-
-function Chains() {
-  const say = useSay();
-  return (
-    <>
-      <Sheet name={say('two late tasks and what stands behind them', 'مهمتان متأخرتان وما يقف خلفهما')}>
-        <Chain {...CHAIN} />
-      </Sheet>
-      <Sheet name={say('finished early', 'أُنجز قبل موعده')}>
-        <Chain {...GOOD} />
-      </Sheet>
-    </>
-  );
-}
-
-function ChainMore() {
-  const say = useSay();
-  const long = useLong();
-  return (
-    <>
-      <Sheet name={say('twelve late tasks', '12 مهمة متأخرة')}>
-        <Chain {...CHAIN} late={many(12)} then={THEN.slice(0, 1)} waiting={60} />
-      </Sheet>
-      <Sheet name={say('one late task, and one person yet to be named', 'مهمة متأخرة واحدة بلا مسؤول عن الخطوة التالية')}>
-        <Chain {...CHAIN} late={[{ ...LATE[1]!, alone: 1 }]} then={[{ ...THEN[0]!, who: null }, THEN[1]!]} waiting={1} />
-      </Sheet>
-      <Sheet name={say('long names', 'أسماء طويلة')}>
-        <Chain {...CHAIN} late={long} then={[{ ...THEN[0]!, name: long[0]!.name }, THEN[1]!]} />
-      </Sheet>
-    </>
-  );
 }
 
 function ChainLists() {
@@ -367,26 +331,6 @@ const FOLLOWING = [
   move('results', 'Build test results and prescription renewals', ['2027-03-15', '2027-04-25'], ['2027-04-19', '2027-05-30'], TARIQ),
   { ...move('live', 'Go-live', ['2027-08-22', '2027-08-22'], ['2027-09-26', '2027-09-26'], LAYLA), milestone: true },
 ];
-const GO_LIVE = { from: '2027-08-22', to: '2027-09-26', due: { on: '2027-08-31' } };
-
-function Moves() {
-  const say = useSay();
-  const long = useLong();
-  const many = Array.from({ length: 30 }, (_, i): Moved => {
-    const from = later('2027-02-01', (i * 7) % 30);
-    return { id: `m${i}`, name: i === 0 ? long[0]!.name : i === 4 ? long[1]!.name : WAITS[i % 12]!.name, planned: [from, later(from, 14)], moves: [later(TODAY, i), later(TODAY, i + 14)], drives: i % 4 === 0 };
-  });
-  return (
-    <>
-      <Sheet name={say('work planned before today', 'أعمال مخططة قبل اليوم')}>
-        <MovingWork today={TODAY} rows={PAST} follow={16} goLive={GO_LIVE} onList={nothing} />
-      </Sheet>
-      <Sheet name={say('thirty tasks, and long names', '30 مهمة، وأسماء طويلة')}>
-        <MovingWork today={TODAY} rows={many} follow={0} goLive={null} onList={nothing} />
-      </Sheet>
-    </>
-  );
-}
 
 function MovesList() {
   const say = useSay();
@@ -442,15 +386,12 @@ function Ratings() {
 }
 
 export default {
-  chain: Chains,
-  'chain-more': ChainMore,
   'chain-list': ChainLists,
   cascade: Cascades,
   'cascade-more': CascadeMore,
   'cascade-list': CascadeLists,
   wait: Waits,
   spans: Spans,
-  moves: Moves,
   'moves-list': MovesList,
   ruler: Rulers,
   rating: Ratings,

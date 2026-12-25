@@ -21,6 +21,7 @@ import { useTRPC } from '../lib/trpc';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDocuments, usePeople, useProject, useReadableContract } from '../screens/hooks';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useAbout, Way } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
@@ -114,7 +115,7 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
   const tw = useTeamWords(today);
   const task = useTaskSheet();
   const [beside, setBeside] = useState<Beside | null>(null);
-  const close = () => setBeside(null);
+  const close = useShut(beside, setBeside);
   const cw = useMemo(() => commitmentPageWords(locale, today), [locale, today]);
   // Our own lateness is said against the plan alone: whose word it was, and what they think of it, isn't for this page.
   const { between, pieces } = useMemo(() => {
@@ -165,8 +166,8 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
         </Band>
       </Framed>
       <ListPanel open={beside?.what === 'list'} onClose={close} title={party.name} groups={listed(pieces, w, (due) => slipDue({ locale, today }, due, true), task.open)} />
-      {beside?.what === 'invite' ? <InvitePanel parties={read.parties} start={beside.of} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
-      {beside?.what === 'invitation' ? <InvitationPanel id={beside.id} read={read} w={tw} onClose={close} /> : null}
+      {beside?.what === 'invite' ? <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={tw} onClose={close} /> : null}
     </>
   );
 }

@@ -10,18 +10,9 @@ export const radius = { xs: 6, s: 10, m: 16, l: 22, xl: 28, pill: 999 } as const
  */
 export const corner = { borderCurve: 'continuous' } as const;
 
-/** Concentric corners: an inner radius follows its container's radius minus the inset, never below 4. */
-export function concentric(outer: number, inset: number): number {
-  return Math.max(4, outer - inset);
-}
-
 export const layout = {
   phoneMax: 699,
   tabletMax: 1099,
-  proseMeasure: 760,
-  margin: { phone: 16, tablet: 24, desktop: 32 },
-  touchTarget: 44,
-  pointerTarget: 32,
 } as const;
 
 export type LayoutClass = 'phone' | 'tablet' | 'desktop';

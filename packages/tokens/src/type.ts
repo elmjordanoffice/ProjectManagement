@@ -34,9 +34,4 @@ export const phoneBody = {
 export const fontFamily = {
   /** Web: each platform's own face. Native: undefined means the system font. */
   systemWeb: '-apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
-  arabic: 'IBM Plex Sans Arabic',
-  display: 'Inter',
 } as const;
-
-/** Maximum scale for fixed chrome (tab labels, badges). Content text scales without limit. */
-export const CHROME_MAX_FONT_SCALE = 1.3;

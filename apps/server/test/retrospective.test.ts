@@ -8,7 +8,6 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
-import { retroSentenceText } from '@almodeer/i18n';
 import { CEREMONY_WORDS } from '../scripts/wadi-ghaim-ceremonies';
 import { code, message } from './helpers';
 import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
@@ -56,7 +55,7 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
     notes.heldBack = (await api('yousef').retrospective.addNote.mutate({ ...P(), retrospectiveId, list: 'held_back', text: 'The branch hours came late from Wadi Ghaim.' })).id;
     notes.tryNext = (await api('yousef').retrospective.addNote.mutate({ ...P(), retrospectiveId, list: 'try', text: 'Ask Wadi Ghaim for the branch hours in planning.' })).id;
     const lina = await api('lina').retrospective.get.query({ ...P(), number: 4 });
-    expect(retroSentenceText('en', lina.counts)).toBe('1 helped, 1 held us back, 1 to try.');
+    expect(lina.counts).toEqual({ helped: 1, held_back: 1, try: 1 });
     expect(lina.lists.helped.map((n) => [n.text, n.yours])).toEqual([['The stand-up showed the stuck item a day early.', true]]);
     expect(lina.lists.held_back.map((n) => n.yours)).toEqual([false]);
     expect(lina.lists.try.map((n) => n.yours)).toEqual([false]);

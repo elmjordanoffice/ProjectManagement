@@ -67,5 +67,3 @@ export function partyDayWords(locale: Locale, today: string) {
     stageIs: (stage: string) => interpolate(w.stage, { stage }),
   };
 }
-
-export type PartyDayWords = ReturnType<typeof partyDayWords>;

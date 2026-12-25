@@ -26,9 +26,9 @@ const keeps = (first: Facts) => {
     ...read(now),
     'reading.items': () => now,
     'reading.state': () => read(now)['reading.state'],
-    'reading.review': ({ itemId, version, action, reason }: { itemId: string; version: number; action: keyof typeof is; reason?: string }) => {
+    'reading.review': ({ itemId, version, action, reason, fields }: { itemId: string; version: number; action: keyof typeof is; reason?: string; fields?: Facts[number]['fields'] }) => {
       if (now.find((f) => f.id === itemId)?.version !== version) return new Refused('changedElsewhere', 409);
-      now = now.map((f) => (f.id === itemId ? { ...f, reviewStatus: is[action], rejectionReason: reason ?? null, reviewedOn: action === 'reopen' ? null : '2027-03-10', version: f.version + 1 } : f)) as Facts;
+      now = now.map((f) => (f.id === itemId ? { ...f, ...(fields ? { fields } : {}), reviewStatus: is[action], rejectionReason: reason ?? null, reviewedOn: action === 'reopen' ? null : '2027-03-10', version: f.version + 1 } : f)) as Facts;
       return { version: version + 1 };
     },
   } as unknown as Parameters<typeof page>[0];

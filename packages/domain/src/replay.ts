@@ -396,13 +396,6 @@ export function chancesPercent(m: number, k: number): ChancesPercent {
   return { value, bound: 'about' };
 }
 
-/** Which of the chances' sentences reads: some, none or all by the contract date, or no contract date at all. */
-export function chancesSentence(c: Pick<FinishChances, 'm' | 'k'>): 'some' | 'none' | 'all' | 'no_contract' {
-  if (c.m === null) return 'no_contract';
-  if (c.m === 0) return 'none';
-  return c.m === c.k ? 'all' : 'some';
-}
-
 /** One sprint or flow stretch replayed for a release. */
 export interface PeriodReplay {
   /** The sprint's number, or the flow stretch's last day. */

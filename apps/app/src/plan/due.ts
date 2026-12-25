@@ -8,40 +8,14 @@
  * project's finish (src/plan/finish.ts).
  */
 import type { Delivered } from '@almodeer/domain';
-import { contractDateText, deliveredText, doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { contractDateText, deliveredText, doneText, interpolate, type Locale } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
-import type { PlanSnapshot, PlanTask } from './data';
 import { day, durationToFinish } from './format';
 
 /** One of a row's details; `late` marks the one that says what is wrong. */
 export type DetailPart = string | { text: string; late: boolean } | null | false | undefined;
 
 type Words = { due: string; planned: string; plannedOnly: string; wasPlanned: string; wasPlannedOnly: string };
-
-/** The agreed date of a task in the plan, or null when nothing was agreed for it (`dueOf`). */
-export function agreedDate(task: Pick<PlanTask, 'due' | 'dueSource'>): string | null {
-  return task.dueSource === 'plan' ? null : task.due;
-}
-
-/** Both of the contract's dates for a task while it gives two and neither is settled; null when its due date stands. */
-export function openContractDates(task: Pick<PlanTask, 'deadlines'>): { due: string; other: { date: string } } | null {
-  const [first, second] = task.deadlines;
-  return first && second ? { due: first.date, other: { date: second.date } } : null;
-}
-
-/** A task's dates on its row, card or table line, as the plan snapshot holds them. */
-export const taskDates = (locale: Locale, m: Messages, snapshot: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: PlanTask): DetailPart[] =>
-  dueParts(locale, m.tasks, {
-    due: agreedDate(task),
-    other: openContractDates(task)?.other.date ?? null,
-    planned: task.finish,
-    today: snapshot.today,
-    overdue: task.late,
-    done: task.status === 'done',
-    doneOn: task.doneOn,
-    delivered: task.delivered,
-    key: task.id === snapshot.keyDate?.taskId,
-  });
 
 /** What a row's dates are said from. */
 export interface RowDates {

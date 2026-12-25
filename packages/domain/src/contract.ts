@@ -32,7 +32,6 @@ export type Side = (typeof SIDES)[number];
 
 /** Which side a party to the contract is (docs/delivery-and-agile.md section 4.5). */
 export const PARTY_SIDES = ['client', 'supplier', 'other'] as const;
-export type PartySide = (typeof PARTY_SIDES)[number];
 
 export const OBLIGATION_KINDS = ['report', 'notice', 'approval', 'provide', 'confidentiality', 'other'] as const;
 export const PENALTY_KINDS = ['delay', 'performance', 'other'] as const;

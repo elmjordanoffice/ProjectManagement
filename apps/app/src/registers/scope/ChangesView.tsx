@@ -111,6 +111,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
       ) : null}
       {open === 'day' && now ? (
         <DayPanel
+          key={now.id}
           title={w.weigh.setTitle}
           action={w.weigh.keep}
           from={now.receivedOn}

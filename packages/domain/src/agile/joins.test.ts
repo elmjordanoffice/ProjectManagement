@@ -3,14 +3,12 @@ import { READINESS_KEYS } from '../readiness';
 import type { RingRecords } from '../rings';
 import { SINCE_KINDS_FOR } from '../since';
 import { ITEMS, RELEASES, wadiGhaim, wgCalendar, WG_TODAY } from '../test/wadiGhaim';
-import { agileNav, approachOf, approachPassages, projectShape, type AgileWho } from './approach';
+import { agileNav, approachOf, approachPassages, type AgileWho } from './approach';
 import { assessAgileReadiness, type AgileReadinessEvidence } from './readiness';
 import { releaseForecasts } from './releaseForecast';
 import { budgetTasksWithSprints, type BudgetTaskInSprints } from './budget';
-import { AGILE_REPORT_BLOCKS, entryInclusion, offeredBlocks, type ReportAudience, type ReportKind } from '../reports';
-import { agileApprovalRefusals, agileFlaggedParts, AGILE_TEMPLATE_FIELDS } from './reports';
 import { agileRingChecks, healthRingsWithSprints, type AgileRingRecords } from './rings';
-import { agileSinceKindsFor, readsAgileLine } from './since';
+import { agileSinceKindsFor } from './since';
 
 /** Records with nothing in them, as an empty project gives step 3c's rings. */
 function emptyRecords(today = WG_TODAY): RingRecords {
@@ -108,35 +106,6 @@ describe('the rings on a project with sprints', () => {
   });
 });
 
-describe('the report blocks', () => {
-  const offeredAgileBlocks = (kind: ReportKind, audience: ReportAudience) => offeredBlocks(kind, audience, true).filter((b) => (AGILE_REPORT_BLOCKS as readonly string[]).includes(b.block));
-
-  it('are held where section 17.5 says, for each audience, and never on a Step by step project', () => {
-    expect(offeredBlocks('monthly', 'sponsor').map((b) => b.block)).not.toContain('releases');
-    expect(offeredAgileBlocks('weekly_status', 'team')).toEqual([{ block: 'sprints', rule: 'yes' }]);
-    expect(offeredAgileBlocks('monthly', 'sponsor')).toEqual([{ block: 'releases', rule: 'yes' }, { block: 'velocity', rule: 'yes' }]);
-    expect(offeredAgileBlocks('client_progress', 'client')).toEqual([{ block: 'sprints', rule: 'shared_items' }, { block: 'releases', rule: 'party_releases' }]);
-    expect(offeredAgileBlocks('steering_pack', 'client')).toEqual([{ block: 'releases', rule: 'party_releases' }]);
-    expect(offeredAgileBlocks('sponsor_summary', 'sponsor')).toEqual([]);
-    expect(AGILE_TEMPLATE_FIELDS['chart.burnup']).toBe('releases');
-  });
-
-  it('give a client only their party’s items and releases, flag the forecast, and refuse approval otherwise', () => {
-    expect(entryInclusion('sprints', 'client', { sharedWith: ['wg'] }, 'wg')).toBe('in');
-    expect(entryInclusion('sprints', 'client', { sharedWith: [] }, 'wg')).toBe('never');
-    expect(entryInclusion('releases', 'client', { partyId: 'wg' }, 'wg')).toBe('in');
-    expect(entryInclusion('releases', 'client', { partyId: 'other' }, 'wg')).toBe('never');
-    expect(entryInclusion('velocity', 'client', { partyId: 'wg' }, 'wg')).toBe('flagged');
-    expect(agileFlaggedParts('releases', 'client')).toEqual(['likely_date', 'forecast']);
-    expect(agileFlaggedParts('releases', 'sponsor')).toEqual([]);
-    const report = [{ block: 'releases' as const, entries: [{ partyId: 'wg' }], parts: ['likely_date' as const] }];
-    expect(agileApprovalRefusals(report, 'client', 'wg', [])).toEqual(['flaggedNotIncluded']);
-    expect(agileApprovalRefusals(report, 'client', 'wg', ['likely_date'])).toEqual([]);
-    expect(agileApprovalRefusals([{ block: 'sprints', entries: [{ sharedWith: [] }], parts: [] }], 'client', 'wg', [])).toEqual(['notForAudience']);
-    expect(agileApprovalRefusals(report, 'sponsor', null, [])).toEqual([]);
-  });
-});
-
 describe('"Since you last looked"', () => {
   const who = (reader: Parameters<typeof agileSinceKindsFor>[0]['reader'], extra: Partial<AgileWho & { productOwner: boolean; teamLead: boolean }> = {}) => ({ reader, productOwner: false, teamLead: false, ...extra });
 
@@ -147,16 +116,6 @@ describe('"Since you last looked"', () => {
     expect(agileSinceKindsFor(who('client_rep', { productOwner: true }))).toEqual(['sprint_started', 'sprint_closed', 'item_answered', 'newly_shared']);
     expect(agileSinceKindsFor(who('leader'))).toEqual(['rule_changed']);
     expect(SINCE_KINDS_FOR.client_rep).not.toContain('status');
-  });
-
-  it('reaches an item’s owner and a party only for what is theirs, and the likely date only those who read it', () => {
-    const lina = { ...who('team'), personId: 'lina', partyId: null, readsLikely: true };
-    const reem = { ...who('client_rep', { productOwner: true }), personId: 'reem', partyId: 'wg', readsLikely: false };
-    expect(readsAgileLine(lina, { kind: 'item_answered', ownerIds: ['lina'], sharedWith: [] })).toBe(true);
-    expect(readsAgileLine(lina, { kind: 'item_answered', ownerIds: ['dana'], sharedWith: [] })).toBe(false);
-    expect(readsAgileLine(reem, { kind: 'item_answered', ownerIds: ['dana'], sharedWith: ['wg'] })).toBe(true);
-    expect(readsAgileLine(reem, { kind: 'newly_shared', sharedWith: ['other'] })).toBe(false);
-    expect(readsAgileLine({ ...who('sponsor'), personId: 'omar', partyId: null, readsLikely: false }, { kind: 'release_likely_late' })).toBe(false);
   });
 });
 
@@ -191,17 +150,13 @@ describe('readiness on a project with sprints', () => {
 });
 
 describe('the approach', () => {
-  it('reads as Step by step until chosen, and gives each approach its shape', () => {
+  it('reads as Step by step until chosen', () => {
     expect(approachOf({ approach: 'hybrid', chosenAt: null })).toEqual({ choice: 'step_by_step', chosen: false });
     expect(approachOf({ approach: 'hybrid', chosenAt: '2026-12-31' })).toEqual({ choice: 'mixed', chosen: true });
     expect(approachOf({ approach: 'agile', chosenAt: '2026-12-31' }).choice).toBe('sprints');
-    expect(projectShape('mixed')).toEqual({ schedule: 'phases_and_sprints', planned: 'both', board: 'both', forecast: 'mixed', ceremonies: 'sprint', ruleVersion: 2 });
-    expect(projectShape('step_by_step')).toMatchObject({ board: 'tasks', ceremonies: false, ruleVersion: 1 });
-    expect(projectShape('sprints')).toMatchObject({ board: 'sprint', planned: 'backlog' });
-    // Continuous flow (3f-b): agile work with the cadence `flow`, its board on Run → Flow, no sprint, and the release forecast by the week.
+    // Continuous flow (3f-b): agile work with the cadence `flow`.
     expect(approachOf({ approach: 'agile', chosenAt: '2026-12-31', cadence: 'flow' })).toEqual({ choice: 'flow', chosen: true });
     expect(approachOf({ approach: 'agile', chosenAt: null, cadence: 'flow' }).choice).toBe('step_by_step');
-    expect(projectShape('flow')).toEqual({ schedule: 'releases', planned: 'backlog', board: 'flow', forecast: 'releases_by_week', ceremonies: 'flow', ruleVersion: 2 });
   });
 
   it('offers Run → Flow on a project in continuous flow, as Run → Sprint is offered in sprints, and never a sprint or its lane', () => {

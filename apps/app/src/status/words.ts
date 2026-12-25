@@ -6,7 +6,7 @@
  * filled here only so the shared words can be called with one shape.
  */
 import { countsFromLine, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
-import { portfolioFinish, portfolioStatus, type ProjectStatus, type RiskRating, type ShownStatus } from '@almodeer/domain';
+import { type RiskRating } from '@almodeer/domain';
 import type { ReasonView, StatusView } from './data';
 
 /** Whose words the reasons are read in: the managers', the sponsor's (with amounts), or everyone else's. */
@@ -57,16 +57,6 @@ export function buildingLines(locale: Locale, view: Pick<StatusView, 'reader' | 
       countsFrom: r.countsFrom ? countsFromLine(locale, r.countsFrom) : null,
     })),
   );
-}
-
-/**
- * A portfolio row's status as shown and its finish in days: "Finished" once its key date's milestone is
- * done with nothing counting (packages/domain `shownStatus`), and the calendar days from its contract date
- * to the day it was done, or, while that milestone waits for its party, how many after it the delivery was.
- */
-export function rowFinish(row: { status: ProjectStatus | null; contract: string | null; doneOn: string | null; deliveredOn?: string | null }): { shown: ShownStatus | null; doneDays: number | null; deliveredDays: number | null } {
-  const { doneDays, deliveredDays } = portfolioFinish({ ...row, likely: null });
-  return { shown: portfolioStatus({ ...row, likely: null }), doneDays, deliveredDays };
 }
 
 /** A risk entry as the sponsor's top three read it. */

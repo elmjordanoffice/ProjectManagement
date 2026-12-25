@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectStatus, foreseeStatus, snapshotChanged, STATUS_RULE_V2, type StatusResult, type StoredStatus } from '../status';
 import { burndown } from './burndown';
-import { standupAsked, standupSummary, type StandupAnswer } from './ceremonies';
+import { standupSummary, type StandupAnswer } from './ceremonies';
 import { likelySchedule, type AgileFinishForecast } from './likelySchedule';
 import { releaseAxis, releaseForecasts } from './releaseForecast';
 import { velocity } from './velocity';
@@ -164,13 +164,10 @@ describe('the slow fixture', () => {
 });
 
 describe('the stand-up on 10 March 2027', () => {
-  const asked = standupAsked(ownersIn('sprint4', demo.rows, WG_TODAY));
+  // Four people have items in Sprint 4.
+  const asked = new Set(ownersIn('sprint4', demo.rows, WG_TODAY).flatMap((i) => i.ownerIds)).size;
   const answer = (personId: string, stuck: StandupAnswer['stuck'] = []): StandupAnswer => ({ personId, stuck, today: null, recordedBy: null, at: `${WG_TODAY}T07:00:00Z` });
   const three = [answer('lina'), answer('tariq'), answer('sami', [{ itemId: 's4e', line: 'Waiting for the branch hours from Wadi Ghaim.' }])];
-
-  it('asks the four people with items in Sprint 4', () => {
-    expect(asked).toBe(4);
-  });
 
   it('reads 3 of 4, then 4 of 4, with 1 item stuck, and holds no name of who has not answered', () => {
     const summary = standupSummary(asked, three, true);

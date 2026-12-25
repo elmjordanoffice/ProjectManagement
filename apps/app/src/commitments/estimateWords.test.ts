@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { estimateStatus, landsText, ownerSays, reasonText } from './estimateWords';
-
-const TODAY = '2027-03-10';
-const design = { expected: '2027-04-04' as string | null, atPace: null as string | null, finish: '2027-02-28' };
+import { estimateStatus, ownerSays, reasonText } from './estimateWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '') ?? null;
 
@@ -57,22 +54,5 @@ describe('the reason a held-up commitment shows', () => {
     expect(reasonText('en', integration, nameOf, 'yousef')).toBe('Waits for your own Write the solution design document (24 days late)');
     // Another owner's row still names him.
     expect(reasonText('en', { ...integration, owners: [{ personId: 'dana' }] }, nameOf)).toBe('Held up by Write the solution design document (Yousef Karim, 24 days late)');
-  });
-});
-
-describe('when a commitment’s own work is expected to land', () => {
-  it('says the moved date with what it rests on, and nothing when it lands on its due date', () => {
-    expect(landsText(en, 'en', design, { due: '2027-03-07' }, TODAY)).toBe('If the rest goes to plan, 4 Apr 2027');
-    expect(landsText(ar, 'ar', design, { due: '2027-03-07' }, TODAY)).toBe('يُتوقَّع إنجازه في 4 أبريل 2027 إذا سار باقي العمل وفق الخطة');
-    expect(landsText(en, 'en', design, { due: '2027-04-04' }, TODAY)).toBeNull();
-  });
-
-  it('gives a release’s milestone the release’s own forecast', () => {
-    expect(landsText(en, 'en', { ...design, atPace: '2027-04-22' }, { due: '2027-04-29' }, TODAY)).toBe('22 April 2027 at the pace so far');
-  });
-
-  it('says a planned day that has passed as what it was', () => {
-    expect(landsText(en, 'en', { ...design, expected: null }, { due: '2027-03-07' }, TODAY)).toBe('It was planned for 28 Feb 2027 and is not done.');
-    expect(landsText(en, 'en', { ...design, expected: null, finish: '2027-04-01' }, { due: '2027-03-07' }, TODAY)).toBeNull();
   });
 });

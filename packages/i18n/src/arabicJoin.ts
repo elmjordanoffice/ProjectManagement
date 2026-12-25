@@ -60,7 +60,7 @@ export function setApart(text: string): string {
 
 /**
  * A long name quoted in an Arabic sentence, «⁨name⁩», with its marks moved inside its own direction,
- * ⁨«name»⁩, as `quotedName` writes a name that may wrap: an English name that runs onto a second line
+ * ⁨«name»⁩: an English name that runs onto a second line
  * then keeps «…» at its own two ends, rather than leaving one stranded in the middle of the Arabic
  * around it. A short name, kept on one line (`wholeName`), is left as it is.
  */
