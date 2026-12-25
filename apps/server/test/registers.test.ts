@@ -351,6 +351,10 @@ describe('stakeholders', () => {
       ['supportive', 'Layla Haddad'],
       ['neutral', 'Hana Aziz'],
     ]);
+    // The row says that there is more to read, and only where there is.
+    const { rows } = await api('layla').stakeholders.list.query({ projectId: P });
+    expect(rows.find((r) => r.id === khalid.id)!.assessment).toMatchObject({ attitude: 'supportive', earlier: true });
+    expect(rows.find((r) => r.person?.name === 'Salma Rahman')!.assessment).toMatchObject({ earlier: false });
     for (const who of ['yousef', 'omar', 'salma'] as const) {
       await expect(api(who).stakeholders.assess.mutate({ stakeholderId: khalid.id, attitude: 'opposed', engagementNow: null, engagementWanted: null, needs: null, approach: null })).rejects.toSatisfy(refused);
       await expect(api(who).stakeholders.assessments.query({ stakeholderId: khalid.id })).rejects.toSatisfy(refused);

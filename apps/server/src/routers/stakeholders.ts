@@ -23,7 +23,7 @@ type Row = {
   id: string; person_id: string | null; group_name: string | null; party_id: string; party_name: string; our_side: boolean; role: string | null;
   influence: Level | null; interest: Level | null; relationship_owner_id: string | null; state: RegisterState; origin: RegisterOrigin; why: string | null; version: number;
   a_id: string | null; attitude: Attitude | null; engagement_now: Level | null; engagement_wanted: Level | null; needs: string | null; approach: string | null;
-  assessed_by: string | null; assessed_at: Date | null;
+  assessed_by: string | null; assessed_at: Date | null; earlier: boolean;
 };
 
 /** Every row as the managers read it, with its newest assessment. */
@@ -32,7 +32,8 @@ async function managersRows(tx: Tx, projectId: string): Promise<Row[]> {
     await tx.execute<Row>(
       sql`select s.id, s.person_id, s.group_name, s.party_id, pa.name as party_name, pa.kind in ('internal', 'sponsor') as our_side, s.role, s.influence, s.interest,
                  s.relationship_owner_id, s.state, s.origin, s.why, s.version,
-                 a.id as a_id, a.attitude, a.engagement_now, a.engagement_wanted, a.needs, a.approach, u.name as assessed_by, a.assessed_at
+                 a.id as a_id, a.attitude, a.engagement_now, a.engagement_wanted, a.needs, a.approach, u.name as assessed_by, a.assessed_at,
+                 exists (select 1 from stakeholder_assessment e where e.stakeholder_id = s.id and e.id <> a.id) as earlier
           from stakeholder s
           join party pa on pa.id = s.party_id
           left join lateral (select * from stakeholder_assessment x where x.stakeholder_id = s.id order by x.assessed_at desc, x.id desc limit 1) a on true
@@ -111,6 +112,7 @@ export const stakeholdersRouter = router({
                 approach: s.approach,
                 assessedBy: s.assessed_by ?? '',
                 assessedOn: projectDayOf(clock, s.assessed_at),
+                earlier: s.earlier,
               }
             : null,
       });

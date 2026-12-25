@@ -29,6 +29,17 @@ const { 'stakeholders.list': rows, 'communication.items': items, 'gaps.list': ga
 const salma = rows.rows.find((r) => r.person?.name === 'Salma Rahman')!;
 const yousef = rows.rows.find((r) => r.person?.name === 'Yousef Karim')!;
 const report = items.items.find((i) => i.id === REPORT)!;
+/** How Salma stands was written down twice before. */
+const twice: Answers = {
+  'stakeholders.list': { ...rows, rows: rows.rows.map((r) => (r.id === salma.id ? { ...r, assessment: { ...r.assessment!, earlier: true } } : r)) },
+  'stakeholders.assessments': {
+    assessments: [
+      salma.assessment!,
+      { id: '01a2a6e6-0000-7000-8000-000000000022', attitude: 'neutral', engagementNow: 'low', engagementWanted: 'high', needs: 'What the portal does for the clinics, in one page.', approach: null, assessedBy: 'Hana Aziz', assessedOn: '2027-01-18' },
+      { id: '01a2a6e6-0000-7000-8000-000000000021', attitude: 'unknown', engagementNow: null, engagementWanted: null, needs: null, approach: 'She answers the phone before noon.', assessedBy: 'Layla Haddad', assessedOn: '2026-11-04' },
+    ],
+  } satisfies AppRouterOutputs['stakeholders']['assessments'],
+};
 
 /** Bayan is told nothing, and somebody has said that nothing is needed. */
 const gap = gaps.open.find((g) => g.target.kind === 'party' && g.target.id === BAYAN)!;
@@ -90,6 +101,7 @@ export default {
   correcting: page({ params: { entry: REPORT }, press: [/^Correct it$|^تصحيح$/] }),
   correctingBoth: page({ params: { entry: REPORT }, over: meanwhile() }),
   person: page({ params: { entry: salma.id } }),
+  personBefore: page({ params: { entry: salma.id }, over: twice, press: [/^What was written before$|^ما كُتب سابقًا$/] }),
   personUnplaced: page({ params: { entry: yousef.id } }),
   personSponsor: page({ who: 'omar', state: 'omar', params: { entry: salma.id } }),
   personDraft: page({ params: { entry: rows.drafts[0]!.id } }),

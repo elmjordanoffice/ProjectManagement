@@ -4,7 +4,7 @@ import { ATTITUDES, LEVELS, stakeholderQuarter, type Attitude, type Level } from
 import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Face } from '../drawings';
-import { Act, Acts, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
+import { Act, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
 import { toChoose } from '../lib/toChoose';
 import { httpStatus } from '../lib/trpc';
 import type { Item, StakeholderRow } from '../registers/data';
@@ -16,8 +16,9 @@ import { useCorrection } from '../registers/useCorrection';
 import { placeDraftOf, ratingsFrom, type PlaceDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
 import { partOf, personOf } from './People';
+import { Standing } from './Standing';
 import type { StakeActs, StakesRead } from './useStakes';
-import { lessEngaged, reaching } from './view';
+import { reaching } from './view';
 import { nameOf, oftenOf } from './words';
 
 interface Base {
@@ -71,54 +72,10 @@ export function OpenPerson({ of, read, w, acts, onClose, onPlace, onAssess, onAs
             <Words>{w.person.hearsNothing}</Words>
           )}
         </Said>
-        {read.manages && !draft ? <Stands of={of} read={read} w={w} onAssess={onAssess} /> : null}
+        {read.manages && !draft ? <Standing of={of} edits={read.edits} w={w} onAssess={onAssess} /> : null}
         {read.edits ? <Ways draft={draft} w={w} correct={draft ? w.correct : of.quarter ? w.person.replace : w.person.place} onCorrect={onPlace} onAside={onAside} /> : null}
       </View>
     </Panel>
-  );
-}
-
-/** How they stand, as a manager wrote it down. It is never drafted, and only the managers read it. */
-function Stands({ of, read, w, onAssess }: { of: StakeholderRow; read: StakesRead; w: StakeholderPageWords; onAssess: () => void }) {
-  const { m, c: colour } = useLook();
-  const c = m.registerPages.columns;
-  const a = of.assessment;
-  const level = (l: Level | null) => (l ? m.plans.levels[l] : null);
-  return (
-    <View style={{ gap: 14, borderTopWidth: 1, borderColor: colour.hair, paddingTop: 18 }}>
-      <View>
-        <Words as="name" heading={3}>
-          {w.person.stand}
-        </Words>
-        <Words as="note" tone="mute">
-          {w.managersOnly}
-        </Words>
-      </View>
-      {a ? (
-        <>
-          <Said label={c.attitude}>{m.registerPages.stakeholders.attitudes[a.attitude]}</Said>
-          {a.engagementNow || a.engagementWanted ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 14 }}>
-              <Said label={c.engagementNow}>{level(a.engagementNow)}</Said>
-              <Said label={c.engagementWanted}>{level(a.engagementWanted)}</Said>
-            </View>
-          ) : null}
-          {lessEngaged(of) ? <Words weight="600">{w.person.less}</Words> : null}
-          <Said label={c.needs}>{a.needs}</Said>
-          <Said label={c.approach}>{a.approach}</Said>
-          <Words as="note" tone="mute">
-            {w.writtenOf(a.assessedBy, a.assessedOn)}
-          </Words>
-        </>
-      ) : (
-        <Words tone="mute">{w.person.standNone}</Words>
-      )}
-      {read.edits ? (
-        <Acts>
-          <Act onPress={onAssess}>{a ? w.person.reassess : w.person.assess}</Act>
-        </Acts>
-      ) : null}
-    </View>
   );
 }
 
