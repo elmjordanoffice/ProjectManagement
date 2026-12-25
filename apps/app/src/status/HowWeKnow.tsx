@@ -4,6 +4,7 @@ import {
   budgetWords,
   chancesLine,
   chancesMethod,
+  finishSteps,
   flowReleaseForecastLines,
   flowRuleParagraph,
   forecastMethod,
@@ -113,6 +114,8 @@ function Dates({ forecast }: { forecast: ForecastView }) {
   const method = forecast.delivered ? null : forecastMethod(locale, forecast, forecast.calendar);
   const chances = forecast.delivered ? null : forecast.chances;
   const releases = !agile ? [] : agile.method === 'flow' ? flowReleaseForecastLines(locale, agile.releases.filter((r): r is typeof r & FlowReleaseForWords => 'flow' in r)) : releaseForecastLines(locale, agile.releases);
+  // With no pace to work from yet, what the days beside the releases are counted at.
+  const steps = agile && !method && forecast.case === 'range' && !forecast.delivered ? finishSteps(locale, { pace: null, agile }) : [];
   const line = chances ? chancesLine(locale, chances) : null;
   const each = (forecast.delivered ? [] : (forecast.releaseChances ?? [])).flatMap((rc) => {
     const release = agile?.releases.find((r) => r.releaseId === rc.releaseId);
@@ -134,7 +137,7 @@ function Dates({ forecast }: { forecast: ForecastView }) {
       ) : null}
       <Told title={m.reporting.forecast.method.title}>
         {method ? null : <Para>{forecastSentence(locale, forecast, 'other')}</Para>}
-        {releases.map((words) => (
+        {[...releases, ...steps].map((words) => (
           <Para key={words}>{words}</Para>
         ))}
         {method ? (

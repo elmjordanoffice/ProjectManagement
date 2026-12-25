@@ -154,6 +154,11 @@ export const reportingEn = {
       likely: 'At the pace so far: {likely}.',
       likelyBody:
         'Since the baseline was saved on {baselineDate}, the work free to go ahead got {done} done, of the {planned} the baseline planned by today: a pace of {pace}. At that pace, the {remaining} working days left take {needed}.',
+      /** On work in sprints or in a flow with steps of its own beside it, in place of `likelyBody`: the releases decide as well as the pace. */
+      likelyMixed:
+        'Since the baseline was saved on {baselineDate}, the step-by-step work free to go ahead got {done} done, of the {planned} the baseline planned by today: a pace of {pace}. Each step-by-step task left takes its days divided by the pace.',
+      releaseLikely: 'The work in each release lasts until that release is likely done.',
+      releasePlanned: 'Each release is counted on the day planned for it.',
       closing:
         'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, and work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.',
       basis: 'Worked out from the baseline saved on {baselineDate}, the Schedule as it is today, the progress recorded on each task, and the project calendar: {week}, {holidays}.',

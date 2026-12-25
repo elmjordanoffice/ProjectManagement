@@ -293,6 +293,21 @@ export interface ForecastForWords {
   done?: { on: string | null; days: number | null; accepted?: string } | null;
   /** While the key date's milestone is delivered and waits for its party: said in place of the dates (packages/domain `FinishForecast.delivered`). */
   delivered?: DeliveredForWords;
+  /** Work in sprints or in a flow, all of it or part: its releases decide the dates too, and `pace` is that of the work done step by step (packages/domain `AgileForecast`). */
+  agile?: AgileForWords | null;
+}
+
+export interface AgileForWords {
+  releases: readonly { case: string; flow?: unknown }[];
+  /** What can't be measured yet, so that the plan's own days stand for it. */
+  tooEarly: readonly ('releases' | 'pace')[];
+}
+
+/** Why what the dates of work in sprints or in a flow follow can't be measured yet, a sentence each. */
+export function earlyReasons(locale: Locale, of: AgileForWords): Partial<Record<'releases' | 'pace', string>> {
+  const w = all(locale).agile.status.tooEarly;
+  const said = { releases: of.releases.some((r) => r.flow) ? w.releasesFlow : w.releases, pace: w.pace };
+  return Object.fromEntries(of.tooEarly.map((what) => [what, said[what]]));
 }
 
 /** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
@@ -309,7 +324,7 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
     case 'no_baseline':
       return interpolate(reader === 'manager' ? w.noBaselineManagers : w.noBaselineOthers, { key: f.key ? own(locale, f.key.name) : w.theFinish, date: longDate(locale, f.earliest!) });
     case 'too_early':
-      return w.tooEarly;
+      return f.agile?.tooEarly.length ? Object.values(earlyReasons(locale, f.agile)).join(' ') : w.tooEarly;
     case 'too_slow':
       return w.tooSlow;
     case 'no_schedule':
@@ -372,6 +387,9 @@ export function likelyToMissLabel(locale: Locale): string {
   return words(locale).forecast.likelyToMiss;
 }
 
+/** The pace so far as it is written: "0.73". */
+export const paceText = (locale: Locale, pace: number): string => new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(pace);
+
 const weekdayName = (locale: Locale, weekday: number) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + weekday)));
 
 /**
@@ -392,19 +410,23 @@ export function forecastMethod(
   const ordered = [...sorted.filter((d) => d >= start), ...sorted.filter((d) => d < start)];
   const week = interpolate(m.week, { first: weekdayName(locale, ordered[0]!), last: weekdayName(locale, ordered.at(-1)!) });
   const holidays = calendar.holidays.length === 0 ? m.noHolidays : pluralise(locale, m.holidays, calendar.holidays.length);
+  const released = f.agile?.releases.some((r) => r.case !== 'delivered');
   return {
     title: m.title,
     earliest: interpolate(m.earliest, { earliest: longDate(locale, f.earliest!) }),
-    earliestBody: m.earliestBody,
+    earliestBody: released ? `${m.earliestBody} ${m.releasePlanned}` : m.earliestBody,
     likely: interpolate(m.likely, { likely: longDate(locale, f.likely!) }),
-    likelyBody: interpolate(m.likelyBody, {
-      baselineDate,
-      done: days(locale, f.pace.doneDays, 'daysOfWork'),
-      planned: days(locale, f.pace.plannedDays, 'daysOfWork'),
-      pace: new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(f.pace.value),
-      remaining: formatNumber(locale, f.remaining ?? 0),
-      needed: days(locale, f.needed ?? 0, 'workingDays'),
-    }),
+    likelyBody: [
+      interpolate(f.agile ? m.likelyMixed : m.likelyBody, {
+        baselineDate,
+        done: days(locale, f.pace.doneDays, 'daysOfWork'),
+        planned: days(locale, f.pace.plannedDays, 'daysOfWork'),
+        pace: paceText(locale, f.pace.value),
+        remaining: formatNumber(locale, f.remaining ?? 0),
+        needed: days(locale, f.needed ?? 0, 'workingDays'),
+      }),
+      ...(released ? [f.agile!.tooEarly.includes('releases') ? m.releasePlanned : m.releaseLikely] : []),
+    ].join(' '),
     closing: m.closing,
     basis: interpolate(m.basis, { baselineDate, week, holidays }),
   };
