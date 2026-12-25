@@ -51,6 +51,19 @@ export function keepTogether(text: string, yearApart = false): string {
     .replace(PART_OF_ANNEX, `$1${NBSP}`);
 }
 
+/** An email address or a web address, as far as it goes without a space or a mark around it. */
+const ADDRESSES = /(?:https?:\/\/|www\.)[^\s«»()\u2066-\u2069]+|[^\s@«»()\u2066-\u2069]+@[^\s@«»()\u2066-\u2069]+/g;
+
+/**
+ * A text in the parts that a line may end between: an address breaks after its dot, its @ or its slash, and nowhere else.
+ * A text with no address in it is one part.
+ */
+export function addressParts(text: string): string[] {
+  if (!/@|\/\/|www\./.test(text)) return [text];
+  const ends = [...text.matchAll(ADDRESSES)].flatMap(({ 0: address, index }) => [...address.matchAll(/[.@/](?=[^.@/])/g)].map((at) => index + at.index + 1));
+  return [0, ...ends].map((from, i) => text.slice(from, ends[i]));
+}
+
 const LATIN = 'A-Za-z\\u00C0-\\u024F';
 const ARABIC = '\\u0621-\\u065F\\u066E-\\u06D3\\u06FA-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFC';
 /** Words of one alphabet: a word holds a letter of it, and numbers or an "&" count only between two such words, so a date after a name stays the sentence's own. */

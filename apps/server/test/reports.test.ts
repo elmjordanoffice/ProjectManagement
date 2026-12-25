@@ -12,6 +12,7 @@ import { FrozenReportContent, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/d
 import { planId } from '../../../packages/db/seed/plan';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { audienceMayCarry } from '../src/exports/reportFields';
+import { MAX_CLAIMS } from '../src/worker';
 import { client as clientFor, code, message, signIn, toldAtWork, whileReading } from './helpers';
 import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living } from './living-setup';
 
@@ -398,28 +399,32 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     l.refusing.delete('draft_report');
   });
 
+  /** How Deputy's last run ended, as each of the managers is told. */
+  const ends = async (id: string) => [await get(id), await get(id, 'en', 'hana')].map((page) => page.ended);
+  const lastRun = async (id: string) => (await l.owner.query('select requested_by, status, error, input_key is not null as sent from assistant_action where subject_id = $1 order by created_at desc, id desc limit 1', [id])).rows[0];
+
   it('tells every manager that Deputy’s last try failed, whoever asked for it, until a later one succeeds', async () => {
-    const both = async (id: string) => [await get(id), await get(id, 'en', 'hana')].map((page) => page.draftFailed);
+    const [failed, written] = [{ en: 'failed' }, { en: 'written' }];
     const { id } = await create({ kind: 'client_progress' });
     // Nothing has failed while the first words are on their way.
-    expect(await get(id)).toMatchObject({ drafting: true, draftFailed: false });
+    expect(await get(id)).toMatchObject({ drafting: true, ended: {} });
     l.refusing.add('draft_report');
     try {
       await l.built.worker.drain();
     } finally {
       l.refusing.delete('draft_report');
     }
-    expect(await get(id)).toMatchObject({ drafting: false, draftFailed: true, words: { en: null } });
-    expect(await both(id)).toEqual([true, true]);
+    expect(await get(id)).toMatchObject({ drafting: false, words: { en: null } });
+    expect(await ends(id)).toEqual([failed, failed]);
     // Another report's failure is not this one's.
     const other = await create({ kind: 'client_progress' });
     await l.built.worker.drain();
-    expect(await both(other.id)).toEqual([false, false]);
-    expect(await both(id)).toEqual([true, true]);
+    expect(await ends(other.id)).toEqual([written, written]);
+    expect(await ends(id)).toEqual([failed, failed]);
     // Hana asks again and it goes through, which Layla reads too.
     expect(await l.api('hana').reports.draftWords.mutate({ id })).toEqual({ queued: true });
     await l.built.worker.drain();
-    expect(await both(id)).toEqual([false, false]);
+    expect(await ends(id)).toEqual([written, written]);
     expect((await get(id)).words.en).toMatchObject({ kept: 2, dropped: 1 });
   });
 
@@ -432,6 +437,7 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     const after = await get(id);
     expect(after.words.en).toMatchObject({ summary: { text: 'Hana wrote this herself.', origin: 'added', by: 'Hana Aziz' }, points: [{ text: 'Her point.', origin: 'added' }] });
     expect(after.words.ar).toMatchObject({ kept: 2, points: [{ origin: 'deputy' }, { origin: 'deputy' }] });
+    expect(await ends(id)).toEqual([{ en: 'theirs', ar: 'written' }, { en: 'theirs', ar: 'written' }]);
     // She asks for others with her own before her, and gets them.
     expect(await l.api('hana').reports.draftWords.mutate({ id })).toEqual({ queued: true });
     await l.built.worker.drain();
@@ -482,13 +488,98 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     // Nothing holds in either language: all stays, and both managers read that Deputy couldn't write them.
     const none = await again(() => false);
     expect(none.words).toEqual(stood);
-    expect([none.draftFailed, (await get(id, 'en', 'hana')).draftFailed]).toEqual([true, true]);
+    expect(await ends(id)).toEqual([{ en: 'failed', ar: 'failed' }, { en: 'failed', ar: 'failed' }]);
     expect(await last()).toEqual({ status: 'failed', error: 'nothing_kept', kept: 0, dropped: 2 });
     // One language holds: it is written, and the other stays.
     const one = await again((arabic) => !arabic);
     expect(one.words.en).toMatchObject({ summary: { text: 'The work goes on.', origin: 'deputy' }, points: [], kept: 1, dropped: 0 });
     expect(one.words.ar).toEqual(stood.ar);
     expect(await last()).toEqual({ status: 'succeeded', error: null, kept: 1, dropped: 1 });
+    expect(one.ended).toEqual({ en: 'written', ar: 'failed' });
+  });
+
+  it('no longer says that Deputy couldn’t write the words once a manager has written them since, for that language alone', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    l.refusing.add('draft_report');
+    try {
+      await l.built.worker.drain();
+    } finally {
+      l.refusing.delete('draft_report');
+    }
+    expect(await ends(id)).toEqual([{ en: 'failed', ar: 'failed' }, { en: 'failed', ar: 'failed' }]);
+    // Another change of the report writes no words.
+    await l.api('hana').reports.setBlocks.mutate({ id, version: (await get(id)).version, add: [], remove: ['coming_up'] });
+    expect((await get(id)).ended).toEqual({ en: 'failed', ar: 'failed' });
+    await l.api('hana').reports.editWords.mutate({ id, version: (await get(id)).version, language: 'en', summary: 'Hana wrote this herself.', points: [] });
+    expect(await ends(id)).toEqual([{ en: 'theirs', ar: 'failed' }, { en: 'theirs', ar: 'failed' }]);
+  });
+
+  it('records a run as failed whose asker manages the project no more, whether it waited or was at work, and the manager who is there reads so and can ask', async () => {
+    const hanaIs = (role: string) => l.owner.query('update project_member set role = $3 where project_id = $1 and user_id = $2', [P, DEMO.users.hana.id, role]);
+    const { id } = await create({ kind: 'client_progress' }, 'hana');
+    try {
+      await hanaIs('team');
+      await l.built.worker.drain();
+      expect(await get(id)).toMatchObject({ drafting: false, ended: { en: 'failed' }, words: { en: null } });
+      expect(await lastRun(id)).toEqual({ requested_by: DEMO.users.hana.id, status: 'failed', error: 'not_manager', sent: false });
+      // She leaves while Deputy is writing for her: what was sent is recorded too.
+      await hanaIs('co_manager');
+      expect(await l.api('hana').reports.draftWords.mutate({ id })).toEqual({ queued: true });
+      l.answering.set('draft_report', async () => {
+        await hanaIs('team');
+        return { summary: { text: 'The work goes on.', refs: ['E1'] }, points: [], slides: [] };
+      });
+      await l.built.worker.drain();
+      expect(await get(id)).toMatchObject({ drafting: false, ended: { en: 'failed' }, words: { en: null } });
+      expect(await lastRun(id)).toEqual({ requested_by: DEMO.users.hana.id, status: 'failed', error: 'not_manager', sent: true });
+    } finally {
+      l.answering.delete('draft_report');
+      await hanaIs('co_manager');
+    }
+    expect(await l.api('layla').reports.draftWords.mutate({ id })).toEqual({ queued: true });
+    await l.built.worker.drain();
+    expect(await ends(id)).toEqual([{ en: 'written' }, { en: 'written' }]);
+  });
+
+  it('is approved as it reads while Deputy is at work, and stays so; words that arrive first are never approved unread', async () => {
+    const { id } = await create({ kind: 'client_progress' });
+    const page = await get(id);
+    expect(page.drafting).toBe(true);
+    await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
+    expect(await get(id)).toMatchObject({ status: 'approved', drafting: false, ended: {} });
+    await l.built.worker.drain();
+    const approved = await get(id);
+    expect(approved).toMatchObject({ status: 'approved', approvalMatches: true, words: { en: null }, drafting: false, ended: {} });
+    expect(await lastRun(id)).toMatchObject({ status: 'failed', error: 'not_draft' });
+    // Opened again, it is a draft without them, of which that late run says nothing.
+    await l.api('layla').reports.reopen.mutate({ id, version: approved.version });
+    expect(await get(id)).toMatchObject({ status: 'draft', drafting: false, ended: {} });
+    // The other way round: Deputy's words come first, and Layla presses on the page from before them.
+    const before = await get(id);
+    await l.api('hana').reports.draftWords.mutate({ id });
+    await l.built.worker.drain();
+    await expect(l.api('layla').reports.approve.mutate({ id, version: before.version, includeOnPurpose: true })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    expect(await get(id)).toMatchObject({ status: 'draft', ended: { en: 'written' } });
+  });
+
+  it('takes a run up again whose process ended under it, and gives it up once that has happened time after time', async () => {
+    const died = (id: string, times: number) => l.owner.query("update job set status = 'running', attempts = $2, locked_until = now() - interval '1 second' where subject_id = $1", [id, times]);
+    const asked = () => l.calls.filter((task) => task === 'draft_report').length;
+    const once = await create({ kind: 'client_progress' });
+    await died(once.id, MAX_CLAIMS - 1);
+    await l.built.worker.drain();
+    expect(await ends(once.id)).toEqual([{ en: 'written' }, { en: 'written' }]);
+    const each = await create({ kind: 'client_progress' });
+    await died(each.id, MAX_CLAIMS);
+    const before = asked();
+    await l.built.worker.drain();
+    // It isn't run once more: it is marked, the managers read that there are no words, and either can ask again.
+    expect(asked()).toBe(before);
+    expect((await l.owner.query('select status, last_error from job where subject_id = $1', [each.id])).rows).toEqual([{ status: 'failed', last_error: 'internal' }]);
+    expect(await get(each.id)).toMatchObject({ drafting: false, ended: { en: 'failed' } });
+    expect(await l.api('hana').reports.draftWords.mutate({ id: each.id })).toEqual({ queued: true });
+    await l.built.worker.drain();
+    expect(await ends(each.id)).toEqual([{ en: 'written' }, { en: 'written' }]);
   });
 
   it('says to both managers that the words are being drafted, whoever asked, and drafts them once; the team is told nothing', async () => {
@@ -553,7 +644,7 @@ describe('who may do what, and the live view (sections 12.8 and 15)', { timeout:
     const shared = await l.api('yousef').reports.get.query({ projectId: P, id, locale: 'en' });
     expect(shared).toMatchObject({ view: 'shared', live: true, sentOn: '2027-03-10', today: '2027-03-10' });
     expect(shared).not.toHaveProperty('composedOn');
-    expect(shared).not.toHaveProperty('draftFailed');
+    expect(shared).not.toHaveProperty('ended');
     const live = await l.api('yousef').reports.live.query({ projectId: P, id, locale: 'ar' });
     expect(live.sentOn).toBe('2027-03-10');
     expect(live.laid.blocks.map((b) => b.key)).not.toContain('budget');
@@ -603,7 +694,19 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
     if (page.view !== 'manager') throw new Error('Expected the managers’ page');
     const owed = page.laid[0]!.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text);
-    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (B.3).']);
+    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).']);
+  });
+
+  it('names the clause a date comes from, in each language of the report', async () => {
+    await confirmProposed(l, 'layla', (await fact(l, 'obligation', 'written progress report')).id, { firstOn: '2027-03-11' });
+    const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'both', milestoneTaskId: null });
+    const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+    const owed = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, '')).filter((x) => /progress/.test(x)));
+    expect(owed).toEqual([
+      ['Send the Client a written progress report: due 11 March 2027 (Clause 6.2).', 'Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).'],
+      ['Send the Client a written progress report: الاستحقاق 11 مارس 2027 (البند 6.2).', 'Report progress to the steering committee: الاستحقاق 31 مارس 2027 (Annex B, B.3).'],
+    ]);
   });
 });
 

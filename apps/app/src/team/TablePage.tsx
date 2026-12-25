@@ -5,6 +5,7 @@ import { BackTo, FullTable, Lines, Loading, Menu, NotLoaded, Nothing, NotShared,
 import type { Column } from '../kit/parts/contract';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useTableSaid } from '../registers/useTableSaid';
+import { useShut } from '../state/goOn';
 import { DotsThreeIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
 import { useDuties, type DutiesRead } from './Duties';
@@ -73,7 +74,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
   const [exporting, setExporting] = useState(false);
   const [openKey, setOpen] = useState<string | null>(null);
   const open = openKey ? (of.duties.find((d) => d.key === openKey) ?? null) : null;
-  const close = () => setOpen(null);
+  const close = useShut(openKey, setOpen);
   const n = of.duties.length;
   const parts = (duty: Duty) => {
     const said = AS_READ.filter((l) => duty.parts[l].length).map((l) => interpolate('{part}: {who}', { part: w.partOf(l), who: duty.parts[l].map((p) => isolateName(locale, p.name)).join(locale === 'ar' ? '، ' : ', ') }));

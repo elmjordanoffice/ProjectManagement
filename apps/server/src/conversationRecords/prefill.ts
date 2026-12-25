@@ -56,6 +56,8 @@ export interface Source {
   editedOn: string | null;
   /** The mark of the words it rests on as they are now (`app.words_mark`), which recording, linking and proposing send back. */
   mark: string;
+  /** A mark of the message as last changed, another one once it is changed again. It is made of no words, and says neither who changed it nor when (docs/conversation.md section 10). */
+  messageMark: string;
   proposal: ({ id: string; kind: RecordKind; fields: unknown; needsTitle: boolean } & Dated) | null;
 }
 
@@ -80,8 +82,8 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
     restsOn = row.messages;
   }
   const mine = (
-    await tx.execute<{ edited_on: string | null; mark: string }>(
-      sql`select case when said_on is null then edited_on::text end as edited_on, app.words_mark(${sql.param(restsOn)}::uuid[]) as mark from message where id = ${messageId} and project_id = ${who.projectId}`,
+    await tx.execute<{ edited_on: string | null; mark: string; message_mark: string }>(
+      sql`select case when said_on is null then edited_on::text end as edited_on, app.words_mark(${sql.param(restsOn)}::uuid[]) as mark, encode(sha256(convert_to(id || ' ' || coalesce(extract(epoch from edited_at)::text, '-'), 'UTF8')), 'hex') as message_mark from message where id = ${messageId} and project_id = ${who.projectId}`,
     )
   ).rows[0];
   const [message] = mine ? await loadMessages(tx, who, [messageId!]) : [];
@@ -93,7 +95,7 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
     ? ((await tx.execute<{ id: string; name: string; side: PartyKind }>(sql`select pe.id, pe.name, pa.kind as side from person pe join party pa on pa.id = pe.party_id where pe.id = ${id}`)).rows[0] ?? null)
     : null;
   const speakerHere = speaker !== null && (await tx.execute<{ here: boolean }>(sql`select user_id is null or app.has_account(id) as here from person where id = ${speaker.id}`)).rows[0]!.here;
-  return { message, speaker, speakerHere, on: message.said?.on ?? message.onDay, editedOn: mine.edited_on, mark: mine.mark, proposal };
+  return { message, speaker, speakerHere, on: message.said?.on ?? message.onDay, editedOn: mine.edited_on, mark: mine.mark, messageMark: mine.message_mark, proposal };
 }
 
 /** A message's words as they may stand in a record: each task it names by its name, any other record left out. */
@@ -239,6 +241,8 @@ export interface Prefill extends Omit<Filled, 'saidLater'> {
   proposal: { id: string; kind: RecordKind; origin: CardOrigin } | null;
   /** Sent back with whatever is pressed: a message changed since is refused by name, `messageChanged`. */
   mark: string;
+  /** Another one once the message is changed: what was begun in the sheet before that says so. */
+  messageMark: string;
   /** What saving does for this reader: a team member proposes, a manager records. */
   does: 'record' | 'propose';
   /** The kinds this message can become. */
@@ -292,6 +296,7 @@ export async function prefill(tx: Tx, who: Reader, about: { messageId: string | 
     needsTitle: s.proposal?.kind === kind && s.proposal.needsTitle,
     proposal: s.proposal && { id: s.proposal.id, kind: s.proposal.kind, origin: s.proposal.origin },
     mark: s.mark,
+    messageMark: s.messageMark,
     does,
     kinds,
     speaker: s.speaker,

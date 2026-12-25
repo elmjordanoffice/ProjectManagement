@@ -19,6 +19,7 @@ import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { beforeName, indentOf, TimelineRow, type TimelineRowProps } from './TimelineRow';
 import { useFaces } from './type';
 import { usePulls } from './usePulls';
+import { crossing } from './way';
 import type { Saying, ScheduleRow } from './work';
 
 export interface TimelineHandle {
@@ -177,6 +178,10 @@ export function Timeline(p: TimelineProps) {
 
   const lane = p.lane ? Math.round(44 * k) : 0;
   const surface = useRef<SurfaceHandle>(null);
+  // The days are on their scale, and the surface stands where it opens.
+  useLayoutEffect(() => {
+    if (room) crossing.there();
+  }, [room]);
   useImperativeHandle(p.ref, () => ({
     show: (id) => surface.current?.show(id),
     toToday: () => surface.current?.slideTo(opensAt(ground, zoom)),

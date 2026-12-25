@@ -114,16 +114,11 @@ function Stands({ says, children }: { says: string; children: ReactNode }) {
   );
 }
 
-export function usePaperPanels({ seen, acts, open, onOpen, tell, attach }: { seen: ChangeSeen; acts: ChangeActs; open: PaperOpen; onOpen: (open: PaperOpen) => void; tell: Tell; attach: Attach | undefined }): ReactNode {
+export function usePaperPanels({ seen, acts, open, onClose, onDone: done, attach }: { seen: ChangeSeen; acts: ChangeActs; open: PaperOpen; onClose: () => void; onDone: Tell; attach: Attach | undefined }): ReactNode {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
   const { document, today } = seen.page;
   if (!document || !open) return null;
-  const onClose = () => onOpen(null);
-  const done = (words: string) => {
-    onClose();
-    tell(words);
-  };
   switch (open) {
     case 'write':
       return <WritePanel of={document} onSave={async (version, input) => (await acts.write(version, input), done(w.written))} onClose={onClose} />;

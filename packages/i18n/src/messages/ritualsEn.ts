@@ -45,6 +45,7 @@ export const ritualsEn = {
     from: 'From',
     noOne: 'No one named',
     feedbackAdded: 'The line is added.',
+    feedbackRemoved: 'The line is removed.',
     became: { noted: 'Noted', item: 'Added to the backlog', request: 'Became a change request' },
     madeItem: 'It is at the foot of the backlog.',
     madeRequest: 'It is a client request in Scope and quality → Changes.',

@@ -9,7 +9,7 @@ import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
-import { inFirstRow, lastWord, LEVELS, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
+import { begunStill, inFirstRow, isBegun, lastWord, LEVELS, NOT_BEGUN, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
 
 const DONE = 'done';
 /** The first weeks a day is chosen from, and as many again for a later one. */
@@ -249,9 +249,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const matter = ownMatter(visit.shown, c.taskId);
   const leave = useLeave(c);
 
-  // What wasn't chosen here follows the piece, and a day that has passed since is none to send.
-  const none = { on: null as string | null, level: null as Confidence | null, share: null as string | null, help: null as string | null };
-  const form = useForm('ownAnswer', c.taskId, none, { holds: (it) => !!(it.on ?? it.level ?? it.share ?? it.help?.trim()), brings: (was) => ({ ...was, on: was.on && was.on >= today ? was.on : null }) });
+  const form = useForm('ownAnswer', c.taskId, NOT_BEGUN, { holds: isBegun, brings: (was) => begunStill(was, today) });
   // A press that is kept by itself is nothing begun.
   const [pressed, setPressed] = useState<Confidence | null>(null);
   const { help } = form.written;

@@ -85,9 +85,13 @@ export async function runThumbnail(db: Db, files: FileStore, preview: PreviewDra
   return DONE;
 }
 
+/** Marks an export as failed, for whoever asked for it to read. */
+export async function failArchiveExport(db: Db, job: ClaimedJob, error: string): Promise<void> {
+  await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_archive_export(${job.subject_id}, null, null, null, null, ${error})`));
+}
+
 export async function runArchiveExport(db: Db, files: FileStore, tools: ArchiveTools, job: ClaimedJob, pinned: string | undefined): Promise<JobOutcome> {
-  const fail = (error: string) =>
-    withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_archive_export(${job.subject_id}, null, null, null, null, ${error})`));
+  const fail = (error: string) => failArchiveExport(db, job, error);
   try {
     const built = await buildArchiveExport(db, files, tools.pdf, tools.fetch, tools.secret, job, pinned, tools.maxExportBytes);
     if (!built) return DONE;

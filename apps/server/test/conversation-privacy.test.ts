@@ -160,7 +160,7 @@ describe('forty more messages by one person and none by another', () => {
     expect(await layla.remove.mutate({ messageId: newest.id })).toEqual({ how: 'manager' });
     const rows = (
       await p.owner.query<{ action: string; actor: string; subject: string; details: unknown; whole: string }>(
-        "select action, actor_user_id as actor, subject_id as subject, details, e::text as whole from audit_event e where action like 'conversation%' or subject_type = 'message' order by id",
+        "select action, actor_user_id as actor, subject_id as subject, details, e::text as whole from audit_event e where action like 'conversation%' or subject_type = 'message' order by at, cmin::text::bigint",
       )
     ).rows;
     const channel = (await layla.page.query({ projectId: P })).channel.id;

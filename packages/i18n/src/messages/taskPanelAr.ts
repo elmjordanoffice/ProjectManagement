@@ -355,7 +355,7 @@ export const taskPanelAr: typeof taskPanelEn = {
   },
   clause: { place: '{title}، الصفحة {page}', open: 'قراءته في المستند' },
   review: { title: 'مراجعتك الخاصة', note: 'خاص بك' },
-  gone: 'حُذفت هذه المهمة',
+  gone: 'لم تعد هذه المهمة في الخطة.',
   loading: 'فتح المهمة',
   failed: 'تعذّر تحميل المهمة',
   unread: 'تعذّر التحميل',

@@ -26,6 +26,7 @@ import { SaidBar } from '../schedule/Bars';
 import { mark } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
+import { useShut } from '../state/goOn';
 import { useInstant } from '../state/history';
 import { useSession } from '../state/session';
 import { CardStyle } from '../tasks/CardStyle';
@@ -146,7 +147,9 @@ function Desk({ data }: { data: Planned }) {
   const say = useSaid();
   const start = useSave();
   const [open, setOpen] = useState<'add' | 'sprints' | 'inside' | null>(null);
+  const shut = useShut(open, setOpen);
   const [giving, setGiving] = useState<readonly BacklogItem[] | null>(null);
+  const shutGiving = useShut(giving, setGiving);
   const manages = useManagesProject();
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   const [tall, setTall] = useState(0);
@@ -369,11 +372,11 @@ function Desk({ data }: { data: Planned }) {
       )}
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
-      {giving ? <GivePanel items={giving} projectId={projectId} w={w} onClose={() => setGiving(null)} /> : null}
-      {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={() => setOpen(null)} /> : null}
-      {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} lastEndsOn={data.addSprints.lastEndsOn} today={data.today} weekStart={data.addSprints.weekStart} onClose={() => setOpen(null)} /> : null}
+      {giving ? <GivePanel items={giving} projectId={projectId} w={w} onClose={shutGiving} /> : null}
+      {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={shut} /> : null}
+      {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} lastEndsOn={data.addSprints.lastEndsOn} today={data.today} weekStart={data.addSprints.weekStart} onClose={shut} /> : null}
       {open === 'inside' ? (
-        <Panel open onClose={() => setOpen(null)} title={w.of(p.inside, sprint)} sub={sum}>
+        <Panel open onClose={shut} title={w.of(p.inside, sprint)} sub={sum}>
           <View style={{ gap: 22 }}>
             <View role="list" aria-label={w.of(p.inside, sprint)}>
               {held.map(({ item, dashed: kept }) => (

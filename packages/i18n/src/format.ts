@@ -78,6 +78,12 @@ export function isolate(text: string): string {
   return `${ISOLATE_START}${text}${ISOLATE_END}`;
 }
 
+/**
+ * A sentence a person wrote, where it heads a page: without the full stop that ends it. A question mark or an ellipsis says
+ * something and stays, and wherever the words are quoted they stay as they were written.
+ */
+export const asHeading = (words: string): string => words.trim().replace(/(?<!\.)[.。۔]$/u, '');
+
 const STRONG_RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const STRONG_LTR = /[A-Za-z\u00C0-\u024F]/;
 

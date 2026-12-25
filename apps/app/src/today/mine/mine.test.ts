@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
-import { askedAbout, dateOf, heldBy, mineLead, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, waitsOfEach, type Work } from './mine';
+import { askedAbout, begunStill, dateOf, heldBy, isBegun, mineLead, NOT_BEGUN, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, waitsOfEach, type Begun, type Work } from './mine';
 
 const said = JSON.parse(readFileSync(new URL('../../../../e2e/sheet/answers/p1-mine.json', import.meta.url), 'utf8')) as { 'commitments.list': Work; 'matters.list': { matters: Matter[] } };
 const work = said['commitments.list'];
@@ -110,6 +110,21 @@ describe('what their work waits for', () => {
       ['Integrate with the hospital information system', ['UX design and clickable prototype', 'Solution design accepted']],
       ['Release for user acceptance testing', ['System testing']],
     ]);
+  });
+});
+
+describe('an answer that was begun and not sent', () => {
+  const begun: Begun = { on: '2027-03-14', level: null, share: '75', help: 'The list of interfaces' };
+
+  it('is offered with its day until that day has passed, and after it with everything but the day', () => {
+    expect(begunStill(begun, '2027-03-13')).toEqual(begun);
+    expect(begunStill(begun, '2027-03-14')).toEqual(begun);
+    expect(begunStill(begun, '2027-03-15')).toEqual({ ...begun, on: null });
+  });
+
+  it('is none once the day was all there was of it', () => {
+    const day = { ...NOT_BEGUN, on: '2027-03-14' };
+    expect([isBegun(day), isBegun(begunStill(day, '2027-03-15')), isBegun({ ...NOT_BEGUN, help: ' ' })]).toEqual([true, false, false]);
   });
 });
 

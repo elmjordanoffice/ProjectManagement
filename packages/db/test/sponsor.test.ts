@@ -226,6 +226,8 @@ const WRITES = new Set([
   'add_message_file', 'drop_message_file', 'let_file_go', 'set_message_thumbnail', 'sweep_conversation',
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
   'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
+  // The worker's own row of a run that ended without words, for a job that is running and its attempt alone (reading.test.ts, migration 0191).
+  'log_unwritten_words',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */

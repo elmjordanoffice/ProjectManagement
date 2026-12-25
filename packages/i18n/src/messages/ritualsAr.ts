@@ -52,6 +52,7 @@ export const ritualsAr: typeof ritualsEn = {
     from: 'من',
     noOne: 'دون تسمية أحد',
     feedbackAdded: 'أُضيفت الملاحظة.',
+    feedbackRemoved: 'حُذفت الملاحظة.',
     became: { noted: 'مدوَّنة', item: 'أُضيفت إلى قائمة العمل', request: 'صارت طلب تغيير' },
     madeItem: 'أُضيفت في آخر قائمة العمل.',
     madeRequest: 'أصبحت طلبًا من العميل في «النطاق والجودة»، ضمن التغييرات.',
