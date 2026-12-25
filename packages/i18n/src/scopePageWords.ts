@@ -133,6 +133,13 @@ export function deliverableStands(at: SlipReader, of: DeliverableStanding): stri
   return of.passed ? pluralise(locale, w.checks, of.checks, { passed: of.passed }) : w.criteria;
 }
 
+/** How a check went, the day it was looked at and by whom. One that nobody has looked at has neither. */
+export function checkSaid(at: SlipReader, of: { state: string; on: string | null; by: string | null }): string {
+  if (!of.on) return of.state;
+  const { checked, checkedBy } = scopePageWords(at.locale).one;
+  return interpolate(of.by ? checkedBy : checked, { state: of.state, day: slipDay(at, of.on), name: of.by ? isolateName(at.locale, of.by) : '' });
+}
+
 /** A share of the fee, as exact as the contract gives it: "20%", "12.5%". */
 export const feeShare = (locale: Locale, share: number): string => new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 2 }).format(share / 100);
 
