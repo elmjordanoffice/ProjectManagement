@@ -255,7 +255,7 @@ export const acceptanceRouter = router({
         acceptedStillOpen: rows.flatMap((r): AcceptedMilestone[] => {
           const { task_id: taskId, task_name: name, task_version: version, task_status: status, task_percent: percent } = r;
           const acceptedOn = r.accepted_on ?? r.deemed_on;
-          return r.task_met && status !== 'done' && acceptedOn ? [{ taskId, name, acceptedOn, deemed: r.accepted_on === null, version, recorded: { status, percent } }] : [];
+          return r.task_met && status !== 'done' && acceptedOn ? [{ taskId, name, acceptedOn, deemed: r.status === 'deemed', version, recorded: { status, percent } }] : [];
         }),
         toPrepare: await requestsToPrepare(tx, input.projectId),
       };
