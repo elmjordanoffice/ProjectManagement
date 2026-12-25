@@ -150,6 +150,7 @@ export const dayEn = {
     payment: plural({ one: 'payment request to prepare: {milestone}', other: 'payment requests to prepare: {milestone}' }),
     sum: plural({ one: 'sum to choose for a payment request: {milestone}', other: 'sums to choose for a payment request: {milestone}' }),
     drafts: plural({ one: 'draft to confirm', other: 'drafts to confirm' }),
+    stage: plural({ one: 'stage ready, so {stage} can start', other: 'stages ready, so {stage} can start' }),
     gaps: plural({ one: 'gap in the registers', other: 'gaps in the registers' }),
     lessons: plural({ one: 'lesson from an earlier project', other: 'lessons from an earlier project' }),
     rehearse: plural({ one: 'rehearsal of how this could fail', other: 'rehearsals of how this could fail' }),

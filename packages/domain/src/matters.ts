@@ -12,6 +12,7 @@
 import { blockedChains, canBeAsked, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
+import type { Stage } from './path';
 import type { SprintCard } from './sprintMoments';
 import {
   sprintMomentKey,
@@ -349,7 +350,11 @@ export function acrossMatters(projects: readonly { projectId: string; matters: r
 // ---------------------------------------------------------------------------------------------
 
 /** Undated work: shown with its number, and never one of the things that need the person. */
-export type LaterRow = Omit<WaitingRow, 'kind'> & { kind: WaitingRowKind | 'gaps' | 'lessons' | 'rehearse' | 'approach' };
+export type LaterRow = Omit<WaitingRow, 'kind'> & {
+  kind: WaitingRowKind | 'stage' | 'gaps' | 'lessons' | 'rehearse' | 'approach';
+  /** The stage that can start, now that nothing in the one before it is missing. */
+  stage?: Stage;
+};
 
 /** The rows of "Waiting for your decision" with no day on them. The rest are matters. */
 const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'payment', 'sum', 'drafts'];
@@ -358,12 +363,13 @@ const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 
  * "When you have time", for the managers. While facts wait to be checked, the reading's issues and
  * questions wait here too: they are asked once the facts they rest on are checked.
  */
-export function laterRows(counts: TodayCounts, more: { gaps: number; lessons: number; rehearse: boolean; approach: boolean }): LaterRow[] {
+export function laterRows(counts: TodayCounts, more: { gaps: number; lessons: number; rehearse: boolean; approach: boolean; stage: Stage | null }): LaterRow[] {
   const facts = (counts.reading?.proposed ?? 0) > 0;
   const rows: LaterRow[] = waitingRows(counts).filter((r) => LATER.includes(r.kind) || (facts && (r.kind === 'issues' || r.kind === 'questions')));
   const add = (kind: 'gaps' | 'lessons' | 'rehearse' | 'approach', count: number) => {
     if (count > 0) rows.push({ key: kind, kind, count });
   };
+  if (more.stage) rows.push({ key: 'stage', kind: 'stage', count: 1, stage: more.stage });
   add('approach', more.approach ? 1 : 0);
   add('gaps', more.gaps);
   add('lessons', more.lessons);

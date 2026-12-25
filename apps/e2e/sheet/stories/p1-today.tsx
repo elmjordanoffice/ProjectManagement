@@ -191,6 +191,8 @@ export default {
   /** The milestone that was just met has two sums in its clause, and the dark tile says so itself; another one's request stands in the list. */
   metSum: page({ ...good, 'matters.list': { ...(good['matters.list'] as Matters), later: [toAskFor('sum', 'Solution design accepted'), toAskFor('payment', 'Project kick-off'), ...SPARE] } }),
   idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), ...UNBEGUN, 'commitments.list': { ...work, commitments: [] } }),
+  /** Nothing of Starting up is missing, so the project manager can start Planning. */
+  stage: page(offering([{ key: 'stage', kind: 'stage', count: 1, stage: 'planning' }, ...SPARE.slice(1, 2)])),
   /** The rehearsal that is offered can be put away, in the tile and in the panel of all that can wait. */
   offered: page(offering(SPARE.slice(0, 2))),
   offeredMany: page(offering([...SPARE, { key: 'gaps', kind: 'gaps', count: 2 }, { key: 'drafts', kind: 'drafts', count: 7 }])),

@@ -14,6 +14,7 @@ import {
   laterRows,
   managerMatters,
   matterLeft,
+  readyToMove,
   todayCounts,
   weekOf,
   weekStartOf,
@@ -96,7 +97,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
   const raidLog = call.registers.entries({ projectId, view: 'raid' }).then((r) => r.entries);
   const [
     list, raid, questions, reading, decisions, changes, deliveries, dates, move, moments, { lines: due }, prompts, plans, outgoing, drafting, asked, week,
-    lessons, approach, gaps, rehearsal, warning, briefs,
+    lessons, approach, gaps, rehearsal, readiness, warning, briefs,
   ] = await Promise.all([
     call.commitments.list(input),
     raidLog,
@@ -122,6 +123,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     call.approach.get(input),
     call.gaps.list(input),
     call.rehearsal.offer(input),
+    pm ? call.readiness.get(input) : null,
     call.status.warning(input),
     call.briefs.list(input),
   ]);
@@ -159,6 +161,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     gaps: gaps.open.length,
     lessons: lessons.canManage ? lessons.offers.filter((o) => o.answer === null).length : 0,
     rehearse: rehearsal.offered,
+    stage: readiness?.visible && readiness.canMove ? readyToMove(readiness.lists, readiness.stage) : null,
     approach: !!approach.asks && !!approach.suggestion,
   });
 

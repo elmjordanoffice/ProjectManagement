@@ -319,12 +319,13 @@ describe('dated and undated rows', () => {
   });
 
   it('lead somewhere, each kind', () => {
-    const kinds: LaterRow['kind'][] = ['review', 'approve', 'dates', 'documents', 'drafts', 'issues', 'questions', 'approach', 'gaps', 'lessons', 'rehearse'];
+    const kinds: LaterRow['kind'][] = ['review', 'approve', 'dates', 'documents', 'drafts', 'issues', 'questions', 'approach', 'gaps', 'lessons', 'rehearse', 'stage'];
     for (const kind of kinds) {
       const row = laterThing({ key: kind, kind, count: 3 } as LaterRow, at('ar'));
       expect('href' in row && row.href, kind).toMatch(/^\/./);
       expect(row.words, kind).toMatch(/[\u0600-\u06FF]/);
     }
+    expect(laterThing({ key: 'stage', kind: 'stage', count: 1, stage: 'planning' }, at('en'))).toMatchObject({ words: 'stage ready, so Planning can start', href: '/report/stages' });
     expect(laterThing({ key: 's', kind: 'secondOpinion', plan: 'risk', count: 2 } as unknown as LaterRow, at('en'))).toMatchObject({ href: expect.stringContaining('/risk?focus=second-opinion') });
   });
 

@@ -253,12 +253,13 @@ describe('laterRows', () => {
   });
 
   it('holds what has no day, and leaves out what is a matter and the people to talk to', () => {
-    const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false });
-    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['sum', 1], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+    const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false, stage: 'planning' });
+    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['sum', 1], ['drafts', 3], ['stage', 1], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+    expect(rows.find((r) => r.kind === 'stage')).toMatchObject({ stage: 'planning' });
   });
 
   it('holds the reading’s issues and questions while the facts they rest on are not checked', () => {
-    expect(laterRows(counts(33), { gaps: 0, lessons: 0, rehearse: false, approach: false }).slice(0, 2).map((r) => r.kind)).toEqual(['issues', 'questions']);
+    expect(laterRows(counts(33), { gaps: 0, lessons: 0, rehearse: false, approach: false, stage: null }).slice(0, 2).map((r) => r.kind)).toEqual(['issues', 'questions']);
   });
 });
 

@@ -102,12 +102,13 @@ export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWor
     gaps: '/plan',
     lessons: `${PAGE_HREF.decisions}?view=from-others`,
     rehearse: '/plan/rehearsal',
+    stage: PAGE_HREF.stages,
   };
   const kind = row.kind as keyof DayWords['later'];
   return {
     id: row.key,
     count: row.count,
-    words: say.laterOf(kind, row.count, { plan: row.plan && m.planKindsInSentence[row.plan], milestone: row.milestone?.name }),
+    words: say.laterOf(kind, row.count, { plan: row.plan && m.planKindsInSentence[row.plan], milestone: row.milestone?.name, stage: row.stage && m.stages[row.stage] }),
     ...(row.milestone ? { task: row.milestone.taskId } : { href: row.kind === 'secondOpinion' ? `${PAGE_HREF.plans}/${row.plan}?focus=second-opinion` : (hrefs[row.kind] ?? '/plan') }),
     ...(row.kind === 'rehearse' ? { offered: true as const } : {}),
   };
