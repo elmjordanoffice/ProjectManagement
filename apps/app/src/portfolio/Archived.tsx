@@ -5,6 +5,7 @@ import { formatDate, headlines, interpolate, keepingLine, portfolioPageWords, to
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Coming, PageHead, Tile, TilePage, TrackBars, useLook, useTilesInFrame, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
+import { useShut } from '../state/goOn';
 import { ArchivedPanel } from './ArchivedPanel';
 import { Which } from './Which';
 
@@ -24,6 +25,7 @@ export function Archived() {
   const router = useRouter();
   const { data, error, refetch } = useQuery(useTRPC().retention.archived.queryOptions());
   const [open, setOpen] = useState<string | null>(null);
+  const shut = useShut(open, setOpen);
   const w = portfolioPageWords(locale);
   useTilesInFrame({ name: w.title });
   const views = <Which view="archived" acts={{ onView: (view) => router.setParams({ view: view === 'archived' ? view : undefined }), onFilter: () => {}, onAll: () => {} }} />;
@@ -68,7 +70,7 @@ export function Archived() {
           </Tile>
         ) : null}
       </TilePage>
-      {projects.map((row) => (row.id === open ? <ArchivedPanel key={row.id} row={row} list={data} onClose={() => setOpen(null)} onAgain={() => refetch()} /> : null))}
+      {projects.map((row) => (row.id === open ? <ArchivedPanel key={row.id} row={row} list={data} onClose={shut} onAgain={() => refetch()} /> : null))}
     </>
   );
 }

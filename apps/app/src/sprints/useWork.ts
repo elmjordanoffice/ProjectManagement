@@ -14,6 +14,7 @@ import { flowColumn, sprintColumn } from '../lib/instant/kinds/column';
 import { httpStatus } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { useSaid } from '../plan/said';
+import { useShut } from '../state/goOn';
 import { useInstant } from '../state/history';
 import { useSession } from '../state/session';
 import { STONE_OF } from '../task/Voices';
@@ -115,6 +116,7 @@ export function useWork(board: Board, { flow, unit, ages }: { flow: boolean; uni
   const say = useSaid();
   const gives = useManagesProject();
   const [open, setOpen] = useState<Open>(null);
+  const close = useShut(open, setOpen);
   const { columns } = board;
   const items = useMemo(() => columns.flatMap((c) => c.items), [columns]);
   const first = useMemo(() => {
@@ -159,7 +161,7 @@ export function useWork(board: Board, { flow, unit, ages }: { flow: boolean; uni
     put,
     open,
     setOpen,
-    close: () => setOpen(null),
+    close,
     itemOpen: params.item ?? null,
     openItem: (id: string | null) => router.setParams({ item: id ?? undefined }),
     waiting: items.filter(waitsForAnswer),

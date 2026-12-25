@@ -302,7 +302,7 @@ describe('a member who is on an archived project', () => {
         expect(member).toMatchObject({ role: 'manager', party_id: DEMO.partyUs, access_ended_at: null, user_id: named, ...(person ? { person_id: person } : {}) });
         expect(await people()).toBe(before + (person ? 0 : 1));
         expect(await q("select user_id from project_member where project_id = $1 and role = 'manager'", [P])).toEqual([{ user_id: named }]);
-        const lines = await q("select action, actor_user_id, details from audit_event where project_id = $1 and action in ('project_member.insert', 'project.restore') order by at desc, id desc limit 2", [P]);
+        const lines = await q("select action, actor_user_id, details from audit_event where project_id = $1 and action in ('project_member.insert', 'project.restore') order by at desc, cmin::text::bigint desc limit 2", [P]);
         expect(lines.map((r) => [r.action, r.actor_user_id, r.details]).sort()).toEqual([
           ['project.restore', U.maha.id, { guests: 0, named_manager: true, manager_joined: true }],
           ['project_member.insert', U.maha.id, { user_id: named, role: 'manager' }],

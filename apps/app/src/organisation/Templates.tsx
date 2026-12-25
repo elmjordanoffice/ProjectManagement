@@ -5,6 +5,7 @@ import { approachName, organisationPageWords, pluralise } from '@almodeer/i18n';
 import { Facts, Filter, Go, Nothing, Row, Rows, useLook } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { Section, Sections } from '../settings/Section';
+import { useShut } from '../state/goOn';
 import { Area, Read } from './Area';
 import { ReportTemplates } from './ReportTemplates';
 import { holdsLine, type Template } from './holds';
@@ -37,6 +38,7 @@ function ProjectTemplates() {
   const { templates: w } = organisationPageWords(locale);
   const read = useQuery(useTRPC().organisation.projectTemplates.queryOptions());
   const [open, setOpen] = useState<string | null>(null);
+  const shut = useShut(open, setOpen);
   return (
     <Read of={read}>
       {({ templates }) => {
@@ -55,7 +57,7 @@ function ProjectTemplates() {
                 </Section>
               ) : null}
             </Sections>
-            {chosen ? <TemplatePanel template={chosen} onClose={() => setOpen(null)} /> : null}
+            {chosen ? <TemplatePanel template={chosen} onClose={shut} /> : null}
           </>
         );
       }}

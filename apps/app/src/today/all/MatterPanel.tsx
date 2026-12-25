@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { Matter } from '@almodeer/domain';
-import { Act, Loading, NotLoaded, Panel, useLook } from '../../kit';
+import { taskPanelWords } from '@almodeer/i18n';
+import { useCommitments } from '../../commitments/data';
+import { Act, Awaited, Loading, NotLoaded, Panel, useGone, useLook } from '../../kit';
+import { useLooked } from '../../lib/looked';
 import { InProject } from '../../state/session';
 import { useSponsorHome } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
@@ -64,19 +67,26 @@ function Answered({ of, name, open, onClose }: OneOf & { of: Matter }) {
   }
   return (
     <Panel open={open} onClose={onClose} title={name} fills>
-      <View style={{ paddingTop: 8 }}>{of.kind === 'look_back' ? <LookBack of={of} /> : of.kind === 'own' || of.kind === 'asked' ? <OwnWork taskId={of.kind === 'own' ? of.commitment.taskId : of.taskId} onSent={onClose} /> : null}</View>
+      <View style={{ paddingTop: 8 }}>{of.kind === 'look_back' ? <LookBack of={of} /> : of.kind === 'own' || of.kind === 'asked' ? <OwnWork taskId={of.kind === 'own' ? of.commitment.taskId : of.taskId} onClose={onClose} /> : null}</View>
     </Panel>
   );
 }
 
-function OwnWork({ taskId, onSent }: { taskId: string; onSent: () => void }) {
+const COMING = [{ kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'button' }] as const;
+
+function OwnWork({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+  const { locale } = useLook();
   const { day } = useDayPage();
-  const { work, plan } = day;
+  const { plan } = day;
+  const work = useCommitments();
+  const c = work.data?.commitments.find((one) => one.taskId === taskId);
+  const looked = useLooked(taskId, work.data ? !!c : null, work);
+  useGone(looked === 'gone', taskPanelWords(locale, '').gone, onClose);
   const failed = [work, plan].find((read) => read.isError && !read.data);
   if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
-  const c = work.data?.commitments.find((one) => one.taskId === taskId);
-  if (!work.data || !day.calendar || !c) return <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'button' }]} />;
-  return <Question c={c} by={askerOf(work.data)} onSent={onSent} />;
+  if (!work.data || !c) return <Awaited looked={looked} reading={work} blocks={COMING} />;
+  if (!day.calendar) return <Loading blocks={COMING} />;
+  return <Question c={c} by={askerOf(work.data)} onSent={onClose} />;
 }
 
 function Decide({ of }: { of: Extract<Matter, { kind: 'decide' }> }) {

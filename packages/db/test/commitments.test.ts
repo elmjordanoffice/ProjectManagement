@@ -252,7 +252,7 @@ describe('taking an answer back', () => {
       const [row] = await checkIn(q, 'sdd', P.yousef, 'will_miss', null, 'Said in confidence.');
       await takeBack(q, row!.checkin_id);
       await actAs(q, U.maha.id);
-      expect((await q("select details from audit_event where action = 'commitment.take_back' order by at desc limit 1"))[0]!.details).toEqual({ task: planId('sdd'), person: P.yousef, recorded_for: false, draft: null });
+      expect((await q("select details from audit_event where action = 'commitment.take_back' order by at desc, cmin::text::bigint desc limit 1"))[0]!.details).toEqual({ task: planId('sdd'), person: P.yousef, recorded_for: false, draft: null });
     });
   });
 });
@@ -707,7 +707,7 @@ describe('the audit trail and live updates', () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       await checkIn(q, 'ux', P.dana, 'will_miss', null, 'The clinicians cannot meet until April.');
       await actAs(q, U.maha.id);
-      const row = (await q("select details from audit_event where action = 'commitment.check_in' order by at desc limit 1"))[0]!;
+      const row = (await q("select details from audit_event where action = 'commitment.check_in' order by at desc, cmin::text::bigint desc limit 1"))[0]!;
       expect(row.details).toEqual({ task: planId('ux'), person: P.dana, recorded_for: true, draft: null });
     });
   });

@@ -8,6 +8,7 @@ import { Act, Acts, Band, DatedRow, Facts, Go, Heading, LargeThing, Lines, Loadi
 import { costLines, own } from '../knowledge/words';
 import { ExportOf } from '../registers/log/ExportOf';
 import type { Entry } from '../registers/data';
+import { useShut } from '../state/goOn';
 import { PlusIcon } from '../ui/icons';
 import { ConfirmLesson, LessonAside, LessonForm, OpenLesson } from './LessonPanel';
 import { costOf, written } from './read';
@@ -43,6 +44,9 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
   const waiting = edits ? drafts : [];
   const says = waiting.length ? headlines.knowledge.toConfirm(at, { n: waiting.length }) : lessons.length ? headlines.knowledge.kept(at, { n: lessons.length }) : headlines.knowledge.none(at);
   const open = (id: string | undefined) => router.setParams({ entry: id });
+  const shut = useShut(panel, setPanel);
+  const shutAsked = useShut(pressed, setAsked);
+  const leave = useShut(entry ?? null, () => open(undefined));
   const add = () => setPanel('add');
   const some = lessons.length + waiting.length > 0;
   return (
@@ -106,11 +110,11 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
         <LargeThing says={says} level={1} />
       </Framed>
       <OpenLesson id={entry ?? null} read={read} w={w} acts={acts} onClose={() => open(undefined)} onAsk={(of, what) => setAsked({ of, what })} />
-      {panel === 'add' ? <LessonForm w={w} acts={acts} onClose={() => setPanel(null)} onDone={() => tell(w.added)} /> : null}
-      {asked?.what === 'correct' ? <LessonForm of={asked.of} w={w} acts={acts} onClose={() => setAsked(null)} onDone={() => tell(w.saved)} /> : null}
-      {asked?.what === 'confirm' ? <ConfirmLesson of={asked.of} w={w} acts={acts} onClose={() => setAsked(null)} /> : null}
-      {asked?.what === 'aside' ? <LessonAside of={asked.of} w={w} acts={acts} onClose={() => setAsked(null)} onDone={() => (tell(w.aside.done), entry === asked.of.id && open(undefined))} /> : null}
-      <ExportOf open={panel === 'export'} register="lessons" name={m.registerPages.names.lessons} onClose={() => setPanel(null)} />
+      {panel === 'add' ? <LessonForm w={w} acts={acts} onClose={shut} onDone={() => tell(w.added)} /> : null}
+      {asked?.what === 'correct' ? <LessonForm of={asked.of} w={w} acts={acts} onClose={shutAsked} onDone={() => tell(w.saved)} /> : null}
+      {asked?.what === 'confirm' ? <ConfirmLesson of={asked.of} w={w} acts={acts} onClose={shutAsked} /> : null}
+      {asked?.what === 'aside' ? <LessonAside of={asked.of} w={w} acts={acts} onClose={shutAsked} onDone={() => (tell(w.aside.done), entry === asked.of.id && leave())} /> : null}
+      <ExportOf open={panel === 'export'} register="lessons" name={m.registerPages.names.lessons} onClose={shut} />
     </>
   );
 }

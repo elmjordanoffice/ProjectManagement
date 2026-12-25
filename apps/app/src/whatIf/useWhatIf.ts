@@ -10,12 +10,13 @@ import { APPLIES_TO_SCHEDULE, calendarDaysBetween, changeDates, WHAT_IF_LIMITS, 
 import { changeShortName, madeWords, whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { useLanding, useTell } from '../kit/parts';
+import { useLooked } from '../lib/looked';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlanActions } from '../plan/actions';
 import { useGoOn, type GoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { nameOf, newChange } from './changes';
-import { useRefreshWhatIf, useServerResult, useWhatIfPlan, whatIfErrorText, type KeptChange, type MovedChange, type WhatIfDates } from './data';
+import { useRefreshWhatIf, useServerResult, useWhatIfDates, useWhatIfPlan, whatIfErrorText, type KeptChange, type MovedChange, type WhatIfDates } from './data';
 import { presetFrom, type PresetParams } from './preset';
 import { keepTries, nextKey, sameChanges, useTries, withDraft, withEdit, withHand, withMoved, withoutDraft, withRest, withSent, type Draft } from './store';
 import { changeRequestText, refusal } from './words';
@@ -106,7 +107,8 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   }, [dates, tries.edits, drafts, plan, locally, locale, w, short]);
 
   const chosen = view === 'side' ? null : scenario === undefined ? (options[0] ?? null) : arriving !== null ? (options.find((o) => o.state === 'fresh' && o.key === arriving) ?? null) : (options.find((o) => o.id === scenario) ?? null);
-  const missing = view === 'one' && scenario !== undefined && arriving === null && !chosen;
+  const reading = useWhatIfDates();
+  const looked = useLooked(view === 'one' && arriving === null ? (scenario ?? null) : null, !!chosen, reading);
 
   /* ---- which forecast ---- */
 
@@ -295,7 +297,9 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
     go,
     options,
     chosen,
-    missing,
+    /** How the one that its address names is looked for in what is kept. */
+    looked,
+    reading,
     see,
     hrefOf,
     base,

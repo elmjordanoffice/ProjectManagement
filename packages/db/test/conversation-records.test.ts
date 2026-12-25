@@ -423,7 +423,7 @@ describe('a record and its message', () => {
     await owner.as(U.layla.id, ORG, async (q) => {
       await q("select set_config('app.today', $1, true)", [DAY]);
       const { message, proposal } = await yousefsCard(q);
-      const audit = () => q('select action, subject_type, details from audit_event where project_id = $1 order by id', [P]);
+      const audit = () => q('select action, subject_type, details from audit_event where project_id = $1 order by at, cmin::text::bigint', [P]);
       const before = (await audit()).length;
       const [settled] = await q(...settle({ proposal }, 'commitment', planId('his'), true));
       expect(settled!.id).toBe(proposal);

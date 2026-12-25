@@ -113,7 +113,7 @@ describe('creating a project', () => {
       ['hana@sarab.example', 'co_manager'],
       ['reem@wadi-ghaim.example', 'client_rep'],
     ]);
-    const audit = await h.owner.query<{ action: string }>("select action from audit_event where project_id = $1 and action in ('project.create', 'person.add') order by at", [wadi]);
+    const audit = await h.owner.query<{ action: string }>("select action from audit_event where project_id = $1 and action in ('project.create', 'person.add') order by at, cmin::text::bigint", [wadi]);
     expect(audit.rows.map((r) => r.action)).toEqual(['project.create', 'person.add', 'person.add', 'person.add']);
   });
 

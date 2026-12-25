@@ -3,7 +3,7 @@
  * The sheet is the document's: nothing on it is reworded. The managers find each fact and each open point level with the
  * clause that it comes from. Whoever else may read the file reads it, and finds words in it.
  */
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
@@ -18,6 +18,7 @@ import { errorCode, useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useDocuments } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
+import { useShut, useTurn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { MagnifyingGlassIcon } from '../../ui/icons';
 import { isWeb } from '../../ui/web';
@@ -194,7 +195,9 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
   const finding = useFinding(document, goTo);
   const { parts } = finding;
   const [open, setOpen] = useState<{ passage: string; by: 'words' | 'step' } | null>(null);
+  const turn = useTurn(open, setOpen);
   const [sheet, setSheet] = useState<{ is: 'change' | 'leave'; fact: Fact } | null>(null);
+  const shutSheet = useShut(sheet, setSheet);
   const [hidden, setHidden] = useState(false);
   const [looking, setLooking] = useState(false);
   const [here, setHere] = useState<string | null>(null);
@@ -212,12 +215,9 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     return place ? [{ ...place, on: true }] : NO_HITS;
   }, [passage, quote, document.passages]);
 
-  const shut = useCallback(() => {
-    setOpen((was) => {
-      if (was) land(`line:${was.passage}`);
-      return null;
-    });
-  }, [land]);
+  const shut = () => {
+    if (turn(null) && open) land(`line:${open.passage}`);
+  };
   useEffect(() => {
     if (!isWeb || !open) return;
     const press = (e: KeyboardEvent) => {
@@ -226,20 +226,20 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     };
     window.addEventListener('keydown', press, true);
     return () => window.removeEventListener('keydown', press, true);
-  }, [open, shut]);
+  }, [open]);
 
   /** The fact a panel is open on, as it stands. */
   const factNow = (fact: Fact) => read.facts?.find((f) => f.id === fact.id) ?? fact;
   const checks = (p: Passage) => (beside.get(p.id)?.facts ?? []).some((f) => isOpen(f.fact));
   const settles = (p: Passage) => pointsHere({ beside: beside.get(p.id) ?? NOTHING_READ, answered }, p.id).some((x) => !x.settled);
-  /** The next clause that waits, after the one that is open. */
+  /** The next clause that waits, after the one that is open. Whoever has gone to another since stays there. */
   const step = (waits: (p: Passage) => boolean, from: string | null = open?.passage ?? null) => {
     const all = document.passages;
     const start = all.findIndex((p) => p.id === from) + 1;
     const next = [...all.slice(start), ...all.slice(0, start)].find((p) => p.id !== from && waits(p)) ?? all.find(waits);
     if (!next) return shut();
+    if (!turn({ passage: next.id, by: 'step' })) return;
     setHidden(false);
-    setOpen({ passage: next.id, by: 'step' });
     goTo(next.id);
     land(`card:${next.id}`);
   };
@@ -441,14 +441,14 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
           );
         })}
       </Paper>
-      {sheet?.is === 'change' ? <ChangeFact key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
-      {sheet?.is === 'leave' ? <LeaveOut key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
+      {sheet?.is === 'change' ? <ChangeFact key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={shutSheet} onDone={() => done(w.told.changed)} /> : null}
+      {sheet?.is === 'leave' ? <LeaveOut key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={shutSheet} onDone={() => done(w.told.leftOut)} /> : null}
     </ClauseSources>
   );
 
   function done(said: string) {
     tell(said);
-    setSheet(null);
+    shutSheet();
   }
 }
 

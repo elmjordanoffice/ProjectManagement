@@ -13,6 +13,7 @@ import { ExportPanel } from '../registers/ExportPanel';
 import type { ScopeViews } from '../registers/scope/ScopeFrame';
 import { ViewsBar } from '../registers/scope/ViewsBar';
 import { useSaid } from '../registers/useSaid';
+import { useTurn } from '../state/goOn';
 import { BenefitsLead } from './BenefitsLead';
 import { BenefitTile } from './BenefitTile';
 import { composeNext, leadOf, standingCounts, stoneOf } from './compose';
@@ -61,8 +62,9 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
   const others = lacking.filter(({ gap }) => !(lead?.is === 'gap' && lead.key === gap.key));
   const next = composeNext(benefits, today).filter((one) => !(lead?.is === 'due' && one.is === 'due' && one.benefit.id === lead.next.benefit.id));
   const waits = benefits.some(({ state, start }) => state === 'not_started' && start?.kind === 'go_live' && !start.undated);
-  const close = () => setOpen(null);
-  const done = (words: string, back?: () => Promise<unknown>) => (close(), tell(words, back));
+  const turn = useTurn(open, setOpen);
+  const close = () => turn(null);
+  const done = (words: string, back?: () => Promise<unknown>) => tell(words, back, !close());
   const record = (id: string, on: string) => setOpen({ is: 'record', id, for: on });
   // As it stands now: somebody else may change it while its words are written here.
   const changing = open?.is === 'change' ? (seen.drafts.find(({ id }) => id === open.entry.id) ?? open.entry) : null;
@@ -120,7 +122,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
           onSave={async (input, version) => {
             if (changing) {
               await acts.change(changing, input, version);
-              setOpen({ is: 'drafts' });
+              turn({ is: 'drafts' });
             } else done(interpolate(w.form.added, { label: (await acts.add(input)).label }));
           }}
           onClose={changing ? () => setOpen({ is: 'drafts' }) : close}
