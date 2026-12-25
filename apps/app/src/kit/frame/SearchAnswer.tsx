@@ -11,6 +11,7 @@ import { Act, Acts, Second } from '../parts/Buttons';
 import { useTell } from '../parts/tell';
 import { Target } from '../Target';
 import { Words } from '../Words';
+import { AnswerComes, underlined } from './AnswerComes';
 import type { SearchAnswerProps } from './contract';
 import { heardAs } from '../Heard';
 
@@ -18,7 +19,7 @@ const QUOTES = { en: ['“', '”'], ar: ['«', '»'] } as const;
 
 /** Deputy's answer, under the question in the field: its sentences large, each with the numbers of the records it rests on, then those records in their own words. */
 export function SearchAnswer({ reading, none, sentences, language, sources, judged, onJudge, onRemove, unsaved = false, notice }: SearchAnswerProps) {
-  const { c, layout, locale, m, scale } = useLook();
+  const { c, layout, locale, m, scale, still } = useLook();
   const w = frameWords(locale).search;
   const phone = layout === 'phone';
   const size = (phone ? 20 : 24) * (isWeb ? Math.min(scale, 1.6) : 1);
@@ -39,7 +40,7 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
   }, [tell, noted]);
   return (
     // Why there is no answer is in the app's own words, so it isn't said to be Deputy's.
-    <View role="region" aria-label={none ? w.outcome : m.ask.answerLabel} aria-busy={reading ? true : undefined} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
+    <AnswerComes when={reading ? null : came} still={still} role="region" aria-label={none ? w.outcome : m.ask.answerLabel} aria-busy={reading ? true : undefined} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
       {reading ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Spinner color={c.ink} label={null} />
@@ -116,18 +117,21 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
           </Words>
         </View>
       ) : null}
-    </View>
+    </AnswerComes>
   );
 }
 
-/** A sentence, with the part that is read at a glance darker than the rest. */
+/** A sentence, with the part that is read at a glance darker than the rest and a line under it. */
 function Answering({ words, answers }: SearchAnswerProps['sentences'][number]) {
+  const { c } = useLook();
   const at = answers ? words.indexOf(answers) : -1;
   if (!answers || at < 0) return words;
   return (
     <>
       {words.slice(0, at)}
-      <Words weight="600">{answers}</Words>
+      <Text {...underlined(c.accent)}>
+        <Words weight="600">{answers}</Words>
+      </Text>
       {words.slice(at + answers.length)}
     </>
   );

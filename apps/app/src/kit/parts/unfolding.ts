@@ -127,10 +127,11 @@ function between(all: Near, shut: Places, open: Places): Around {
     if (Math.abs(by) > 0.5 && seen(node, by + less)) moved.push({ node, by });
   }
   const [grounds, panes]: [Around['grounds'], Moved[]] = [[], []];
-  // A tile in the same row is as tall as the one that opens, and grows with it.
+  const layers = new Set(all.holds.flatMap(layersOf));
+  // A tile in the same row is as tall as the one that opens, and grows with it. So is a layer of the glass that holds it, which has its own way below.
   for (const [i, node] of all.beside.entries()) {
     const by = off(shut.ends[i]!, open.ends[i]!) - off(shut.stands[i]!, open.stands[i]!);
-    if (by > -0.5 || all.under.has(node)) continue;
+    if (by > -0.5 || all.under.has(node) || layers.has(node)) continue;
     const tile = tileOf(node);
     if (tile) grounds.push({ node: tile, by, round: painted(tile)! });
   }
