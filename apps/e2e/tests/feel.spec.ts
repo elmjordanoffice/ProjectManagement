@@ -393,6 +393,54 @@ test('Ctrl+Z on another page changes nothing out of sight: it says where the las
   await expect.poll(() => save.answered).toBe(2);
 });
 
+test('Undo pressed twice takes both changes back while the pages are still being read again, and what was read between them never comes over it', async ({ page }) => {
+  await openList(page);
+  const givenTo = async () => {
+    const { tasks } = await trpc<{ tasks: { name: string; assignees: { personId: string }[] }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+    return tasks.find(({ name }) => name === HANDBOOK)!.assignees.length;
+  };
+  const before = await givenTo();
+  await page.getByRole('main').getByRole('button', { name: HANDBOOK, exact: true }).click();
+  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it$/ }).click();
+  const who = page.getByRole('dialog', { name: 'Who does it' });
+  await who.getByRole('button', { name: /^Someone else/ }).click();
+  const doIt = who.getByRole('list', { name: 'Does it now' });
+  for (const name of ['Tariq Habib', 'Sami Odeh']) {
+    await who.getByRole('button', { name: `Give it to ${name}` }).click();
+    await expect(doIt.getByRole('button', { name: `Take ${name} off it` })).toBeVisible();
+  }
+  await expect.poll(givenTo).toBe(before + 2);
+  await landed(page);
+
+  // The server reads at once, and nothing of what it read arrives.
+  let arrive = () => {};
+  const arrives = new Promise<void>((resolve) => (arrive = resolve));
+  let read = 0;
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/') && !url.pathname.includes('plan.assign'),
+    async (route) => {
+      const response = await route.fetch();
+      if (route.request().url().includes('plan.get')) read += 1;
+      await arrives;
+      await route.fulfill({ response });
+    },
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(givenTo).toBe(before + 1);
+  await expect.poll(() => read).toBeGreaterThan(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(givenTo).toBe(before);
+  arrive();
+  await page.getByRole('main').getByRole('button', { name: HANDBOOK, exact: true }).click();
+  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it$/ }).click();
+  await expect(doIt.getByRole('listitem')).toHaveCount(before);
+  await page.waitForTimeout(1000);
+  await expect(doIt.getByRole('listitem')).toHaveCount(before);
+});
+
 test('the shortcuts work on an Arabic keyboard, whose keys type other letters', async ({ page }) => {
   await openList(page);
   const press = (key: string, code: string, shiftKey = false) =>
