@@ -111,6 +111,7 @@ const asides: Matter[] = [
   one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], reached: [], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], decisionId: null }),
   one('sponsor', 'sponsor:1', 'late', '2027-03-09', { decision: { decisionId: '1', question: 'Add a second developer to the integration for eight weeks.', decideBy: '2027-03-09' } }),
   one('request', 'request:1', 'open', '2027-03-20', { request: { changeId: '1', title: 'Add family accounts to the portal', assessBy: '2027-03-20' } }),
+  one('decision', 'decision:1', 'open', '2027-03-15', { decision: { decisionId: '2', question: 'Which hosting company runs the production environment?', decideBy: '2027-03-15' } }),
   one('entry', 'entry:1', 'late', '2027-03-04', { entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The client’s identity service may not be ready for the first release', dueOn: '2027-03-04' } }),
   ...only('look_back'),
 ];

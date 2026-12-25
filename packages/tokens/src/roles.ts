@@ -8,7 +8,7 @@ import type { GlassKind } from './glass';
 export interface Roles {
   /** The page. */
   paper: string;
-  /** A band that changes the subject, the list beside an open entry, and the ground of the phone's deck. */
+  /** A band that changes the subject, and the list beside an open entry. */
   quiet: string;
   /** A card to pick up, choose or answer; menus; Deputy. */
   raised: string;

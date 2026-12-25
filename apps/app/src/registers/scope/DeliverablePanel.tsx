@@ -1,17 +1,20 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { QUALITY_STATUSES, type QualityStatus } from '@almodeer/domain';
+import { QUALITY_STATUSES } from '@almodeer/domain';
 import { deliveredText, feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Stone } from '../../drawings';
-import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
+import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, NotSaved, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
 import { DayField } from '../../kit/parts/DayField';
 import { parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
+import { whyNot } from '../../money/why';
 import { clauseSource, quotedAt } from '../clauseAt';
 import { ClauseSources } from '../clauses';
 import type { StepKey } from '../compute';
 import type { Check } from '../data';
 import { Refused } from '../Refused';
+import { useWrittenOver } from '../Stands';
 import type { ScopeActs, ScopeDeliverable, ScopeSeen } from './contract';
 import { Opens } from './Opens';
 
@@ -185,9 +188,13 @@ export function RecordPanel({ check, today, acts, onClose, onDone }: { check: Ch
   const { locale, m } = useLook();
   const w = scopePageWords(locale).one;
   const d = m.registerPages.deliverables;
-  const [status, setStatus] = useState<QualityStatus>(check.status);
-  const [on, setOn] = useState(check.checkedOn ?? '');
-  const [note, setNote] = useState(check.evidenceNote ?? '');
+  const now = { status: check.status, on: check.checkedOn ?? '', note: check.evidenceNote ?? '' };
+  const form = useWrittenOver('checkResult', check.id, check.version, now, {
+    status: { label: m.registerPages.columns.status, said: d.checkStatuses[now.status] },
+    on: { label: w.on, said: now.on ? slipDay({ locale, today }, now.on) : null },
+    note: { label: w.evidence, said: now.note || null },
+  });
+  const { status, on, note } = form.draft;
   const { busy, error, save } = useSaving();
   const checked = status !== 'not_checked';
   const day = on.trim() ? parseDay(on) : null;
@@ -200,14 +207,18 @@ export function RecordPanel({ check, today, acts, onClose, onDone }: { check: Ch
       title={check.check}
       foot={
         <>
-          {error ? <Refused error={error} /> : null}
+          {error ? <NotSaved error={error} why={form.why ?? whyNot(m, error)} /> : null}
           <Go
             wide
             waiting={busy}
             notYet={wrong ? w.dayWrong : undefined}
             onPress={() =>
               save(async () => {
-                await acts.record(check, { status, on: checked ? day : null, evidence: note.trim() || null });
+                await acts.record({ ...check, version: form.version }, { status, on: checked ? day : null, evidence: note.trim() || null }).catch((why: unknown) => {
+                  form.failed(why);
+                  throw why;
+                });
+                form.done();
                 onDone();
               })
             }
@@ -219,9 +230,21 @@ export function RecordPanel({ check, today, acts, onClose, onDone }: { check: Ch
     >
       <View style={{ gap: 22 }}>
         <Words tone="mute">{isolateName(locale, check.subject)}</Words>
-        <Answers label={m.registerPages.columns.status} answers={QUALITY_STATUSES.map((id) => ({ id, words: d.checkStatuses[id] }))} chosen={status} onAnswer={setStatus} />
-        {checked ? <DayField label={w.on} value={on} onChange={setOn} /> : null}
-        <Field label={w.evidence} kind="lines" help={w.recordHelp} value={note} onChange={(words) => setNote(words.slice(0, 500))} />
+        <Brought of={form} changed={form.clashes.length > 0} />
+        <View>
+          <Answers label={m.registerPages.columns.status} answers={QUALITY_STATUSES.map((id) => ({ id, words: d.checkStatuses[id] }))} chosen={status} onAnswer={(id) => form.set({ status: id })} />
+          {form.under('status')}
+        </View>
+        {checked ? (
+          <View>
+            <DayField label={w.on} value={on} onChange={(typed) => form.set({ on: typed })} help={form.help('on')} />
+            {form.under('on', true)}
+          </View>
+        ) : null}
+        <View>
+          <Field label={w.evidence} kind="lines" help={form.help('note') ?? w.recordHelp} value={note} onChange={(words) => form.set({ note: words.slice(0, 500) })} />
+          {form.under('note', true)}
+        </View>
       </View>
     </Panel>
   );

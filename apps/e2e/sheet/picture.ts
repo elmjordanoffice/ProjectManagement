@@ -108,7 +108,7 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
     }
   }
   const reads = () => page.evaluate(() => {
-    // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
+    // Some words are past the edge on purpose: a table that slides, what is only measured, a mark
     // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing. And what is drawn
     // clear through is out of nobody's sight by its place: the other names of a phone's folded bar.
     const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));

@@ -1,4 +1,4 @@
-/** What the arrow keys do in a group that is one stop for the keyboard: a menu, choices, the cards of a deck. */
+/** What the arrow keys do in a group that is one stop for the keyboard: a menu, or choices. */
 
 /**
  * The place an arrow, Home or End moves to, round from the last to the first; null for any other key. The arrows that

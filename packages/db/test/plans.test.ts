@@ -529,7 +529,8 @@ describe('the audit trail', () => {
       await q("select app.set_stage($1, 'planning', $2)", [DEMO.project, v]);
       // The organisation's owner reads the audit trail.
       await actAs(q, U.faris.id);
-      const rows = await q("select action, details from audit_event where org_id = $1 and action ~ '^(plan|kickoff|readiness|project\\.stage)' order by at, id", [DEMO.org]);
+      // All in one transaction, so at one time: what was written first is told by its command, since two ids of one millisecond stand either way.
+      const rows = await q("select action, details from audit_event where org_id = $1 and action ~ '^(plan|kickoff|readiness|project\\.stage)' order by at, cmin::text::bigint", [DEMO.org]);
       expect(rows.map((r) => r.action)).toEqual([
         'plan.draft',
         'plan.edit',
