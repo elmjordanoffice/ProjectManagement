@@ -16,7 +16,7 @@ import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';
 import { UndoHistory, type KeptStep, type UndoStep } from '../lib/instant/undo';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
-import { refreshFromPlan } from '../plan/refresh';
+import { freshenFromPlan } from '../plan/refresh';
 import { useSaid } from '../plan/said';
 import { turnBack, typing } from '../schedule/keys';
 import { PAGES } from '../shell/nav';
@@ -83,6 +83,9 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
     /** Why a step couldn't be taken back or made again: `gone` where the record isn't as it was left. */
     const why = (error: unknown, gone: string) => (error instanceof UndoRefused ? error.message || gone : REFUSED.has(errorCode(error) ?? '') ? gone : saveErrorText({ m }, error));
 
+    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading. */
+    const reread = () => void freshenFromPlan(qc, trpc);
+
     const back = async (step: KeptStep) => {
       try {
         if (step.drawn) {
@@ -99,7 +102,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
         history.drop(step.id);
         say.error(why(error, m.plan.cannotUndo));
       }
-      await refreshFromPlan(qc, trpc);
+      reread();
     };
 
     const forth = async (step: KeptStep) => {
@@ -118,7 +121,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
         history.drop(step.id);
         say.error(why(error, m.plan.cannotRedo));
       }
-      await refreshFromPlan(qc, trpc);
+      reread();
     };
 
     /** Runs at once when it is drawn and nothing before it has still to land; otherwise in its turn. */

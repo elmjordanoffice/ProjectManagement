@@ -11,6 +11,7 @@ import { FrameTop, useInFrame, useScroller } from '../frame/FrameTop';
 import type { InFrame } from '../frame/contract';
 import { Keys } from '../frame/Keys';
 import { useKeptClear } from '../frame/room';
+import { stoneMark } from '../frame/stoneMark';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -125,7 +126,9 @@ function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
       {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': DEPUTY_KEYS })}
       style={({ hovered }) => [{ minHeight: 52, width, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 26, ...corner, backgroundColor: hovered && !line ? softHover : c.paper }, line ? edge(line) : null]}
     >
-      <DeputyStone size={22} />
+      <View {...stoneMark('home')}>
+        <DeputyStone size={22} />
+      </View>
       <Words tone="mute" style={{ flex: 1 }}>
         {tileWords(locale).ask}
       </Words>

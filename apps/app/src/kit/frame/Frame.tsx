@@ -18,6 +18,7 @@ import { Rail } from './Rail';
 import { PageInFrameContext, ToFrameContext, type PageInFrame, type ToFrame } from './room';
 import { Sidebar } from './Sidebar';
 import { SideLight } from './SideLight';
+import { StoneGoes } from './StoneGoes';
 import { TabBar } from './TabBar';
 import { TOP_BAR, VEIL } from './TopBar';
 import { useFolding } from './useFolding';
@@ -75,7 +76,7 @@ export function Frame(props: FrameProps) {
 
 function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: ToFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
-  const { layout, window, scale, dir, keyboard } = useLook();
+  const { layout, window, scale, dir, keyboard, still } = useLook();
   const phone = layout === 'phone';
   const bare = page?.alone === 'always' || (phone && !!page?.alone);
   const openers = useOpeners();
@@ -129,6 +130,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
               </ToFrameContext.Provider>
             </PageInFrameContext.Provider>
             {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
+            <StoneGoes open={!!(panel && facts.deputy)} phone={phone} still={still} />
             {panel && facts.deputy ? (
               <View {...domProps({ 'data-over': 'deputy' })} pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 30 }}>
                 {deputy}
