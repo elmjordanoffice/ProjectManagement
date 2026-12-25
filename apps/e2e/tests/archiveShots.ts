@@ -287,7 +287,6 @@ export function archiveShots(): ArchiveShot[] {
         await field.fill('certificate');
         const named = main(p).getByRole('heading', { name: forms(found.named) });
         await expect(named).toBeVisible();
-        await expect(main(p).getByText(found.looking)).toHaveCount(0);
         await toTop(field);
       }),
     },

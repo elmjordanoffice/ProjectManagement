@@ -294,6 +294,22 @@ describe('dated and undated rows', () => {
     expect(card({ ...task, milestone: false } as ComingUp, 'ar').note).toMatch(/[\u0600-\u06FF]/);
   });
 
+  it('says the days of a sprint, and of a release by its own name or its number, each opening its own page', () => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    const says = (row: ComingUp, locale: Locale = 'en') => {
+      const { record, words, note, opens } = comingRow(row, at(locale));
+      return [plain(record ?? words ?? ''), note, opens];
+    };
+    const review = { kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4 } as const;
+    const release = { kind: 'release', on: '2027-04-08', number: 1, name: '', milestoneId: null } as const;
+    expect(says(review)).toEqual(['Sprint 4 review', null, { href: '/run/sprint' }]);
+    expect(says({ ...review, moment: 'start', number: 5 })).toEqual(['Sprint 5 starts', null, { href: '/run/sprint' }]);
+    expect(says(release)).toEqual(['Release 1', 'Planned delivery', { href: '/plan/backlog/releases/1' }]);
+    expect(says({ ...release, name: 'Pick-up' })[0]).toBe('Pick-up');
+    expect(says({ ...release, undone: { amount: 36, unit: 'points' } })[1]).toBe('Planned delivery, 36 points not done');
+    expect([says(review, 'ar')[0], says({ ...review, moment: 'start', number: 5 }, 'ar')[0], says(release, 'ar').slice(0, 2)]).toEqual(['مراجعة الدورة 4', 'بدء الدورة 5', ['الإصدار 1', 'موعد التسليم المخطَّط']]);
+  });
+
   it('put no kind alone behind the button to the rest', () => {
     const five = ['issues', 'questions', 'drafts', 'gaps', 'lessons'];
     expect(kindsShown(five)).toEqual(five);
@@ -349,6 +365,13 @@ describe('a matter with no drawing of its own', () => {
         expect(aside.record, one.kind).toBeTruthy();
         expect(aside.acts, one.kind).toHaveLength(1);
       }
+  });
+
+  it('warns under a sprint’s moment of what may still be changed, and of nothing else', () => {
+    const noteOf = (card: object) => asideOf({ ...base, kind: 'sprint', sprint: 4, card } as AsideMatter, at('en')).note;
+    const review = { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' };
+    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: '9 points left', late: false }]);
+    expect(noteOf(review)).toEqual([]);
   });
 
   it('says a day in red only once it has passed', () => {

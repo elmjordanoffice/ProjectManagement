@@ -49,6 +49,9 @@ describe('a matter as a row', () => {
     expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts Go-live on 26 September']);
     expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?', 'Decided 24 February']);
     expect(said(review, 'ar')[0]).toBe('تنتهي الدورة 4 غدًا');
+    // What may still be changed before the moment comes stands first under it.
+    expect(said(matter('sprint', { card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } } }))).toEqual(['Sprint 4 ends tomorrow', '9 points left', 'Its review is still to record']);
+    expect(said(matter('sprint', { card: { kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 3 } }))[1]).toBe('3 of the first items have no estimate');
   });
 
   it('calls one’s own work and a decision asked of the reader by their own names', () => {

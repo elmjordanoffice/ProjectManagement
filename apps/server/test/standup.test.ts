@@ -166,6 +166,24 @@ describe('the stand-up of 10 March 2027', () => {
     expect((await api('lina').sprintMoments.today.query(P())).cards.map((c) => c.kind)).not.toContain('standup');
   });
 
+  it('has the days of the sprints and the releases come up for the managers and the team, and not where one of their cards says it', async () => {
+    const read = async (who: Who) => (await api(who).matters.list.query(P()));
+    const days = async (who: Who) => (await read(who)).comingUp.flatMap((r) => (r.kind === 'sprint' ? [[r.moment, r.number, r.on]] : r.kind === 'release' ? [['release', r.number, r.on]] : []));
+    expect(await days('lina')).toEqual([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]);
+    // Yousef leads the team, so both are cards of his; with nothing else in two weeks, the releases stand.
+    expect(await days('yousef')).toEqual([['release', 1, '2027-04-08'], ['release', 2, '2027-06-03']]);
+    expect((await days('layla')).filter(([kind]) => kind !== 'release')).toEqual([]);
+    // The sponsor and the client's product owner are given none of them.
+    for (const who of ['omar', 'reem'] as const) expect((await read(who)).comingUp, who).toEqual([]);
+    // Their cards warn while there is time: what isn't estimated of what Sprint 5 may take, and what is left of Sprint 4.
+    const cards = (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' ? [m.card] : []));
+    expect(cards).toEqual(expect.arrayContaining([{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } }]));
+    // Before the reminder there is no card, and the managers have the day.
+    t.day('2027-03-09');
+    expect(await days('layla')).toEqual(expect.arrayContaining([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]));
+    t.day('2027-03-10');
+  });
+
   it('makes the stuck item an issue: a draft when the team lead makes it, confirmed when a manager does', async () => {
     const stuckOf = async (who: Who, name: string) => {
       const answer = (await api(who).standup.summary.query(P())).answers.find((a) => a.name === name)!;

@@ -4,6 +4,7 @@ import type { Matter, TodayDigest } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useLook } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { useAskedOfMe } from '../../knowledge/data';
 import { useSession, type ProjectSummary } from '../../state/session';
 import { markStep, needsPreparing, stepsFor } from '../prepared';
 import { together } from './across';
@@ -33,6 +34,7 @@ export function useAllDay() {
   const lists = useQueries({ queries: held.projects.map(({ id }) => trpc.matters.list.queryOptions({ projectId: id })), combine: settledLists });
   const digests = useQueries({ queries: held.projects.map(({ id }) => trpc.today.project.queryOptions({ projectId: id })), combine: settledDigests });
   const archived = useQuery(trpc.today.archivedDue.queryOptions());
+  const toCheck = useAskedOfMe();
   usePrepareAll(held.projects);
   const matters = useMemo(() => (lists.data.some(Boolean) ? together(lists.data.flatMap((list) => (list ? [{ projectId: list.project.id, matters: list.matters }] : []))) : NONE), [lists.data]);
   const again = (projectId: string) => {
@@ -56,6 +58,8 @@ export function useAllDay() {
     /** What stands under the list. A project whose own list is missing says so in its row, and not here again. */
     quiet: { loading: digests.pending, error: digests.errors.find((error, i) => error && !lists.errors[i]) ?? null, again: () => void qc.refetchQueries(trpc.today.project.queryFilter()) },
     archived: archived.data ?? [],
+    /** What colleagues asked the reader to check in the Library, which is of no project. */
+    toCheck,
   };
 }
 

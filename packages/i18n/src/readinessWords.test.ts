@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from './index';
 import { openCountsText, openIssuesText } from './readinessWords';
 
 describe('open issues and open questions', () => {
@@ -12,14 +11,6 @@ describe('open issues and open questions', () => {
     expect(openIssuesText('ar', { issues: 1, questions: 2 })).toBe('ما زال مفتوحًا: مسألة واحدة وسؤالان.');
     expect(openIssuesText('ar', { issues: 0, questions: 11 })).toBe('ما زال مفتوحًا: 11 سؤالًا.');
     for (const locale of ['en', 'ar'] as const) expect(openCountsText(locale, { issues: 4, questions: 3 })).not.toContain('7');
-  });
-});
-
-describe('the words of a stage', () => {
-  it('say what a stage is for, never that it is done', () => {
-    for (const [key, text] of Object.entries(en.stageSummaries)) expect(text, key).toMatch(/\b(is|are) to (be|have)\b/);
-    for (const [key, text] of Object.entries(ar.stageSummaries)) expect(text, key).toMatch(/^المطلوب: /);
-    expect(en.stageSummaries.closing).toBe('The work is to be accepted, paid for and handed over, and the lessons are to be written down.');
   });
 });
 

@@ -12,7 +12,7 @@
  */
 import { z } from 'zod';
 import { sql } from '@almodeer/db';
-import { comingUpMoments, latestAnswers, sprintCards, sprintMoments, type SprintCard } from '@almodeer/domain';
+import { comingUpMoments, latestAnswers, sprintCards, sprintMoments, type SprintCard, type SprintDay } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
 import { activeSprint, caller, projectDay } from '../ceremonies/shared';
 import { burndownOf, forecastsOf } from '../sprintRecords/charts';
@@ -25,7 +25,7 @@ export const sprintMomentsRouter = router({
     ctx.run(async (tx) => {
       const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
-      const none = { cards: [] as SprintCard[], comingUp: [] as { kind: 'review' | 'planning' | 'release'; number: number; on: string; release: string }[], sprint: null as { number: number } | null };
+      const none = { cards: [] as SprintCard[], comingUp: [] as SprintDay[], sprint: null as { number: number } | null };
       const records = await readAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!records) {
         // A client's product owner reads no sprint: only the shared items waiting for their answer.
@@ -70,7 +70,14 @@ export const sprintMomentsRouter = router({
         { asked: standup?.expected ?? 0, answered: standup?.answered ?? 0, stuck: standup?.stuck_items ?? 0, waitingForAcceptance: waiting },
       );
       // "Coming up" is the managers' and the team's.
-      const comingUp = me.manages || me.readsTeamRecords ? comingUpMoments(moments).map((m) => ({ kind: m.kind as 'review' | 'planning' | 'release', number: m.number, on: m.on, release: m.kind === 'release' ? records.releases.find((r) => r.id === m.releaseId)!.name : '' })) : [];
+      const comingUp = me.manages || me.readsTeamRecords
+        ? comingUpMoments(moments).map((m): SprintDay => {
+            const release = m.releaseId ? records.releases.find((r) => r.id === m.releaseId)! : null;
+            return release
+              ? { kind: 'release', on: m.on, number: release.number, name: release.name, milestoneId: release.milestoneId, ...(m.warning?.key === 'release_left' ? { undone: { amount: m.warning.left, unit: m.warning.unit } } : {}) }
+              : { kind: 'sprint', on: m.on, moment: m.kind === 'review' ? 'review' : 'start', number: m.number };
+          })
+        : [];
       return { cards, comingUp, sprint: active ? { number: active.number } : null };
     }),
   ),

@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Matter, ProjectRole } from '@almodeer/domain';
-import { benefitDueLine, slipLateness, type AllDayWords } from '@almodeer/i18n';
+import { benefitDueLine, knowledgePageWords, slipLateness, termName, type AllDayWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Act, Acts, DatedRow, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, Tile, useGrows, useLook, Words } from '../../kit';
+import { itemHref } from '../../knowledge/place';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { InProject } from '../../state/session';
 import { SinceLines } from '../Panels';
@@ -41,7 +42,7 @@ export function Rest(rest: RestOf) {
   const parts: ((size: TileSize) => ReactNode)[] = quiet.loading
     ? []
     : [
-        ...(waits.length ? [(size: TileSize) => <Waits key="waits" of={waits} today={today} at={at} size={size} />] : []),
+        ...(waits.length || of.toCheck.length ? [(size: TileSize) => <Waits key="waits" of={waits} toCheck={of.toCheck} today={today} at={at} size={size} />] : []),
         ...(unheard.length ? [(size: TileSize) => <Unheard key="unheard" of={unheard} today={today} at={at} size={size} />] : []),
         ...(of.archived.length ? [(size: TileSize) => <Archived key="archived" size={size} {...rest} />] : []),
         ...(had ? [(size: TileSize) => <LessonTile key="lesson" digests={of.digests} at={at} size={size} />] : []),
@@ -86,12 +87,24 @@ function Few({ all, children }: { all: AllDayWords; children: readonly ReactNode
   );
 }
 
-/** The reader's own work that others wait on. How many wait is said and never who: nobody's name goes with them from one project to another. */
-function Waits({ of, today, at: { all, locale }, size }: Part<ReturnType<typeof waitedOn>[number]>) {
+/**
+ * What a colleague asked the reader to check in the Library, whose words stay in the organisation and on no project; then the
+ * reader's own work that others wait on. How many wait is said and never who: nobody's name goes with them from one project to another.
+ */
+function Waits({ of, toCheck, today, at: { all, locale, m, say }, size }: Part<ReturnType<typeof waitedOn>[number]> & Pick<AllDay, 'toCheck'>) {
   const opens = useOpens();
   return (
     <Tile size={size} name={all.waits.title}>
       <Few all={all}>
+        {toCheck.map((item) => (
+          <Row
+            key={item.id}
+            name={termName(locale, item)}
+            note={<Lines of={[say.fill(knowledgePageWords(locale).item.someAsked, { name: say.person(item.asked.by), date: say.date(item.asked.on) }), <Whose key="where">{m.knowledge.title}</Whose>]} />}
+            open={{ href: itemHref(item.id) }}
+            caret
+          />
+        ))}
         {of.map(({ project, of: c }) => (
           <DatedRow
             key={`${project.id} ${c.taskId}`}

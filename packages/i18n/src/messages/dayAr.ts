@@ -162,6 +162,8 @@ export const dayAr = {
     lookBack: 'حان النظر في نتيجته',
     status: '{status}، ما لم ترجع المواعيد',
     statusNote: 'الحالة التي سيراها الراعي',
+    sprint: { review: 'مراجعة الدورة {number}', start: 'بدء الدورة {number}' },
+    release: 'موعد التسليم المخطَّط',
   },
   foot: {
     people: 'تنبيهات عن الأشخاص',

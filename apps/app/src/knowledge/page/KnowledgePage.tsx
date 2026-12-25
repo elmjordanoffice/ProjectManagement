@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { headlines, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
 import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, Words, type Headline } from '../../kit';
@@ -14,7 +14,7 @@ import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { useLibrary, useOffers, useOrgLessons, useReadsKnowledge, type Library as Kept, type Offer, type OrgLessons } from '../data';
-import { KNOWLEDGE_HOME } from '../place';
+import { itemHref, KNOWLEDGE_HOME } from '../place';
 import { AddPanel } from './AddPanel';
 import { ItemPanel } from './ItemPanel';
 import { Library } from './Library';
@@ -60,7 +60,7 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   const [open, setOpen] = useState<Beside | null>(at === 'item' && params.id ? { is: 'item', id: params.id } : at === 'new' ? { is: 'add', kind: asked } : null);
   // A panel that its own address opened leads back to the page it stands beside.
   const shut = useShut(open, (to) => (at ? router.replace(KNOWLEDGE_HOME) : setOpen(to)));
-  const show = (id: string) => (at ? router.replace(`${KNOWLEDGE_HOME}/library/${id}`) : setOpen({ is: 'item', id }));
+  const show = (id: string) => (at ? router.replace(itemHref(id) as Href) : setOpen({ is: 'item', id }));
 
   // What is answered here stays where it stood until the page is left.
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
