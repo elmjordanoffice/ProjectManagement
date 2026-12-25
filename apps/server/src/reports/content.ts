@@ -13,6 +13,7 @@
  */
 import { z } from 'zod';
 import { ReportContentLogo, type Burndown, type CountUnit, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import type { AgileForWords } from '@almodeer/i18n';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
 /** The block keys of `app.report_block_keys()` this code composes. */
@@ -222,6 +223,8 @@ export type ContentBlock =
         done?: { on: string | null; days: number | null };
         /** Only while that milestone is delivered and waits for its party: the day, how many calendar days after its date, and whom it waits for. */
         delivered?: Delivered;
+        /** Only on work in sprints or in a flow that is too early to forecast: what can't be measured yet. */
+        agile?: AgileForWords;
       };
       note: { body: string; by: string; on: string } | null;
     }
