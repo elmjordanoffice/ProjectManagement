@@ -12,8 +12,8 @@ import { planHomeWords, whatIfPageWords } from '@almodeer/i18n';
 import { Offers } from '../drawings/slip';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, Filter, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
-import type { MenuWay } from '../kit/parts/contract';
+import { Act, Awaited, Filter, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
+import type { LoadingProps, MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
@@ -46,6 +46,10 @@ type Open =
   | { kind: 'rename' | 'delete'; option: Option }
   | null;
 
+/** The room that a change takes, while it is on its way. */
+const coming = (phone: boolean): LoadingProps['blocks'] =>
+  phone ? [{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 200 }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 150 }, { kind: 'title' }, { kind: 'rows', count: 6 }];
+
 export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   const { locale, layout, m } = useLook();
   const manages = useManagesProject();
@@ -63,7 +67,7 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
       {failed ? (
         <NotLoaded error={failed.error} onRetry={() => void Promise.all([dates.refetch(), plan.refetch()])} />
       ) : (
-        <Loading blocks={layout === 'phone' ? [{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 200 }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 150 }, { kind: 'title' }, { kind: 'rows', count: 6 }]} />
+        <Loading blocks={coming(layout === 'phone')} />
       )}
     </Workbench>
   );
@@ -94,13 +98,15 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       <SideBySide page={page} picked={picked} onPick={(option) => setTicked(option.key)} />
     ) : dates.finished && !chosen ? (
       <Said title={w.finished.title} body={w.finished.body} />
-    ) : page.missing ? (
+    ) : page.looked === 'gone' ? (
       <View style={{ gap: 6, paddingTop: 12 }}>
         <Words>{w.gone}</Words>
         <View style={{ flexDirection: 'row' }}>
           <Act href="/plan/what-if">{w.name}</Act>
         </View>
       </View>
+    ) : page.looked !== 'here' ? (
+      <Awaited looked={page.looked} reading={page.reading} blocks={coming(phone)} />
     ) : !chosen ? (
       <Start page={page} begin={begin} first={!some} />
     ) : (

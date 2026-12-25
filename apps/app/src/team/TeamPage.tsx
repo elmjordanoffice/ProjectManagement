@@ -76,7 +76,6 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
 
   const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + stillOn(p).filter((x) => !x.hasAccount).length, 0);
   const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + stillOn(p).length, 0) < 2;
-  const invitation = beside?.what === 'invitation' ? (read.invitations?.find((i) => i.id === beside.id) ?? null) : null;
   const tools = (leads: boolean) => (
     <Tools
       w={w}
@@ -121,7 +120,7 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
       {beside?.what === 'invite' ? (
         <InvitePanel parties={read.parties} start={beside.of} w={w} onClose={() => setBeside(null)} onMade={(id) => setBeside({ what: 'invitation', id })} />
       ) : null}
-      {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} of={invitation} read={read} w={w} onClose={() => setBeside(null)} /> : null}
+      {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={w} onClose={() => setBeside(null)} /> : null}
     </>
   );
 }
