@@ -51,6 +51,12 @@ const plan = project as unknown as { 'plan.get': Out['plan']['get'] } & Answers;
 const manager: Answers = { ...plan, 'commitments.list': (task as unknown as Answers)['commitments.list'], 'commitments.drafts': [], 'notHeard.askedForDate': [] };
 const [en, ar] = [tasksWords('en', plan['plan.get'].today), tasksWords('ar', plan['plan.get'].today)];
 const ADD = [bare(en.named(en.list.addTo, 'Design')), bare(ar.named(ar.list.addTo, 'Design'))] as const;
+/** A server that takes a new task only with the day that was typed for it. What else is read again once it is taken is refused at once, so the form's button isn't left waiting. */
+const takesTheDay: Answers = {
+  ...manager,
+  ...Object.fromEntries(['plans.list', 'briefs.list', 'drafting.state', 'registerPages.reach', 'reports.reach'].map((name) => [name, new Refused('NOT_FOUND', 404)])),
+  'plan.addTask': ({ deadline }: { deadline?: string }) => (deadline === '2027-03-30' ? { id: 'made', version: 1, removedLinks: 0 } : new Refused('INTERNAL_SERVER_ERROR')),
+};
 
 type Delivery = Extract<Matter, { kind: 'answer' }>['delivery'];
 /** The client's day, on which a delivery waits for them. While they write their answer it is taken back and delivered again. */
@@ -215,8 +221,7 @@ const stories: Stories = {
   message: served({ at: '/run/conversation', answers: meanwhile('removed') }, Conversation),
   messageChanged: served({ at: '/run/conversation', answers: meanwhile('changed') }, Conversation),
   delivery: served({ at: '/today', answers: deliveredAgain() }, Today),
-  // The server takes a new task only with the day that was typed for it.
-  taskDay: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': ({ deadline }: { deadline?: string }) => (deadline === '2027-03-30' ? { id: 'made' } : new Refused('INTERNAL_SERVER_ERROR')) } }, TasksScreen),
+  taskDay: served({ at: '/run/tasks', params: { view: 'list' }, answers: takesTheDay }, TasksScreen),
   newTask: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, TasksScreen),
 };
 
