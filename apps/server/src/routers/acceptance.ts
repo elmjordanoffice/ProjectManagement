@@ -218,7 +218,7 @@ export const acceptanceRouter = router({
           request_id: string | null; request_sequence: number | null; request_status: string | null;
         }>(
           sql`select a.id, a.task_id, t.name as task_name, t.status as task_status, t.percent_complete as task_percent, t.version as task_version,
-                     app.milestone_met(t.id) and not exists (select 1 from plan_task c where c.parent_id = t.id) as task_met, pa.name as party_name, a.round, a.status,
+                     t.id in (select m.task_id from app.accepted_milestones(${input.projectId}) m) and not exists (select 1 from plan_task c where c.parent_id = t.id) as task_met, pa.name as party_name, a.round, a.status,
                      a.delivered_on::text, a.review_rule_id, a.review_due::text, a.accepted_on::text, a.deemed_on::text, a.shared_at is not null as shared,
                      o.id as request_id, o.sequence as request_sequence, o.status::text as request_status
               from acceptance a
