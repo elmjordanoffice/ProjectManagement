@@ -14,6 +14,7 @@
  */
 import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
+import { hold } from './held.ts';
 import type { View } from './options.ts';
 import { shareOf } from './part.ts';
 import { openStory, steady, storyNames } from './picture.ts';
@@ -1889,6 +1890,34 @@ const checks: Check[] = [
       return (await tall()) === shut ? null : `it stays ${await tall()} tall`;
     },
   },
+  ...([false, true] as const).map(
+    (byMenu): Check => ({
+      name: byMenu ? 'a panel put away by a way of its own menu: both are on their way out, and the keyboard goes back to what opened the panel' : 'a panel that was still loading when it opened, put away as soon as it is there: the keyboard goes back to what opened it',
+      story: 'parts/comes',
+      width: 1440,
+      run: async (page, lang) => {
+        // What leaves stays for as long as the check looks.
+        await hold(page);
+        const opens = page.getByRole('button', { name: pick(lang, 'Open the guide', 'فتح الدليل'), exact: true });
+        await opens.press('Enter');
+        await page.getByRole('dialog', { name: pick(lang, 'Guide', 'دليل'), exact: true }).waitFor();
+        await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
+        await page.evaluate(() => window.dispatchEvent(new Event('it-comes')));
+        const panel = page.getByRole('dialog', { name: pick(lang, 'Hosting in the Kingdom', 'الاستضافة في المملكة') });
+        await panel.waitFor();
+        await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
+        if (byMenu) {
+          await panel.locator('[aria-haspopup=menu]').press('Enter');
+          await page.getByRole('menuitem', { name: pick(lang, 'Take it out', 'إزالته'), exact: true }).press('Enter');
+        } else await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'detached' });
+        const leaving = await page.locator('[data-leaving]').count();
+        if (!leaving) return 'nothing was on its way out, so nothing was tried';
+        await page.waitForTimeout(1500);
+        return (await opens.evaluate((el) => el === document.activeElement)) ? null : `with ${leaving} on their way out the keyboard is on ${(await focused(page)).tag} "${(await focused(page)).name.slice(0, 60)}"`;
+      },
+    }),
+  ),
   {
     name: 'a page that didn’t load, read again and lost again: the keyboard goes from the button that went to the words that say so',
     story: 'p4-archive/failed',

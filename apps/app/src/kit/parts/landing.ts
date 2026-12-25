@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { AccessibilityInfo, type TextInput, type View } from 'react-native';
 import { isWeb } from '../../ui/web';
+import { LEAVING } from '../frame/smooth';
 import type { TargetNode } from '../Target';
 import type { TextNode } from '../Words';
 import type { Land } from './contract';
@@ -27,6 +28,9 @@ const COMES = 600;
 
 const element = (node: unknown) => (isWeb ? (node as HTMLElement | null) : null);
 
+/** It is there for whoever goes to it. What the page has let go of is still seen while it leaves, and can't take the keyboard. */
+export const stands = (node: Element | null | undefined): boolean => !!node?.isConnected && !node.closest(`[${LEAVING}]`);
+
 /** The headings before a control, the nearest first. */
 export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
   const found = new Set<HTMLElement>();
@@ -38,7 +42,7 @@ export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
 }
 
 /** What the page is called: for what was open before the keyboard was anywhere on it. A page that didn't load has only the words that say so. */
-const firstHeading = () => document.querySelector<HTMLElement>('h1, [role="heading"]') ?? document.querySelector<HTMLElement>('main [role="alert"]');
+const firstHeading = () => ['h1, [role="heading"]', 'main [role="alert"]'].flatMap((what) => Array.from(document.querySelectorAll<HTMLElement>(what))).find(stands);
 
 /** Whether the keyboard has nowhere to be: what it stood on has gone. */
 function lost(): boolean {
@@ -96,7 +100,7 @@ function want(key: string | undefined, from: HTMLElement | null, asked: boolean)
 
 /** Nothing came with its key. While a page is read again it has no heading at all, so its first is waited for. */
 function fall(): void {
-  const heading = isWeb && lost() ? (wanted?.headings.find((h) => h.isConnected) ?? firstHeading()) : null;
+  const heading = isWeb && lost() ? (wanted?.headings.find(stands) ?? firstHeading()) : null;
   if (isWeb && lost() && !heading) {
     falling = setTimeout(fall, COMES);
     return;
@@ -131,7 +135,7 @@ export function landOver(node: Node | null): void {
   for (let part: Element | null = from; part && !over && !part.matches('main, [role="dialog"]'); part = part.parentElement)
     for (let near = part.previousElementSibling; near && !over; near = near.previousElementSibling) if (reachedIn(near)) over = near;
   setTimeout(() => {
-    const field = over?.isConnected ? reachedIn(over) : null;
+    const field = over && stands(over) ? reachedIn(over) : null;
     if (!field) return;
     wanted = null;
     clearTimeout(falling);
@@ -152,11 +156,11 @@ const keys = new WeakMap<object, string>();
 export function giveBack(from: HTMLElement | null, headings: HTMLElement[]): void {
   if (wanted?.asked) return void arrive();
   if (!lost()) return;
-  if (from?.isConnected) {
+  if (from && stands(from)) {
     putOn(from);
     return;
   }
-  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find((h) => h.isConnected) ?? firstHeading();
+  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find(stands) ?? firstHeading();
   if (now) putOn(now);
 }
 

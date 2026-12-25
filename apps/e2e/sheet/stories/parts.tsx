@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import { Face, Stone } from '@/drawings';
@@ -771,6 +771,40 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
   );
 }
 
+/** A record's panel, which first says that the record is on its way. What stands under More puts it away with the panel. */
+function Comes() {
+  const say = useSay();
+  const { locale } = useLook();
+  const [step, setStep] = useState<'shut' | 'asked' | 'here'>('shut');
+  useEffect(() => {
+    if (step !== 'asked') return;
+    const comes = () => setStep('here');
+    window.addEventListener('it-comes', comes);
+    return () => window.removeEventListener('it-comes', comes);
+  }, [step]);
+  const close = () => setStep('shut');
+  return (
+    <Brief name={say('Library', 'المكتبة')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
+      <Band ground="quiet">
+        <Heading>{say('Guides', 'الأدلة')}</Heading>
+        <Acts>
+          <Second onPress={() => setStep('asked')}>{say('Open the guide', 'فتح الدليل')}</Second>
+        </Acts>
+      </Band>
+      {step === 'asked' ? (
+        <Panel open onClose={close} title={say('Guide', 'دليل')}>
+          <Loading blocks={[{ kind: 'rows', count: 3 }]} />
+        </Panel>
+      ) : null}
+      {step === 'here' ? (
+        <Panel open onClose={close} title={say('Hosting in the Kingdom', 'الاستضافة في المملكة')} more={[[{ words: say('Take it out', 'إزالته'), onPress: close }]]}>
+          <Words>{say('Ask in the first month.', 'تُطلب في الشهر الأول.')}</Words>
+        </Panel>
+      ) : null}
+    </Brief>
+  );
+}
+
 function States() {
   const say = useSay();
   const { layout } = useLook();
@@ -863,6 +897,7 @@ export default {
   longlist: page(() => <UnderPanel of="long" />),
   message: page(() => <UnderPanel of="message" />),
   mailed: page(() => <UnderPanel of="mailed" />),
+  comes: page(() => <Comes />),
   states: States,
   older: page(() => (
     <ToastProvider>
