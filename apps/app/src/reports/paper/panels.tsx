@@ -12,13 +12,14 @@ import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSaid } from '../../plan/said';
 import { useWrittenOver } from '../../registers/Stands';
+import { useGoOn } from '../../state/goOn';
 import { useDid } from '../../state/history';
 import { templateLabel, templatesFor } from '../delivery/words';
 import type { LaidFigure, ManagedReport, ReportWords } from '../data';
 import { figureInputOf, readFigureInput, sourceTarget, type FigureUnit } from '../figures';
 import { useReportRefusal } from '../page/refusals';
 import { partName, useInOrOut } from './DraftNotes';
-import type { Change, ReportSteps } from './useReportSteps';
+import { putOf, type Change, type ReportSteps } from './useReportSteps';
 
 interface PanelOf {
   page: ManagedReport;
@@ -40,6 +41,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
   const tasks = useTaskSheet();
   const did = useDid();
   const say = useSaid();
+  const atPress = useGoOn();
   const unit = figure.unit as FigureUnit;
   const form = useWrittenOver('reportFigure', `${page.id} ${figure.key}`, page.version, { typed: figureInputOf(unit, figure.raw, page.digits) }, { typed: { label: w.other, said: figure.value } });
   const { typed } = form.draft;
@@ -48,7 +50,9 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
   const edits = page.actions.edit && figure.editable;
   const target = sourceTarget(figure.source as never);
   const { figure: change } = steps;
-  const put = (next: LaidFigure['raw'], said: string) =>
+  const { error } = change.of(figure.key);
+  const put = (next: LaidFigure['raw'], said: string) => {
+    const goOn = atPress();
     void change
       .mutateAsync(
         { key: figure.key, value: next, version: form.version },
@@ -57,11 +61,13 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
           onSuccess: () => {
             const before = figure.edited ? figure.raw : null;
             say.success(said, { label: m.plan.undo, run: did(said, () => steps.later.figure(figure.key, before), () => steps.later.figure(figure.key, next)) });
-            onClose();
+            // They may be back at the list of figures by then, or in another one.
+            goOn(onClose);
           },
         },
       )
       .then(form.done, () => undefined);
+  };
   return (
     <Panel
       open
@@ -77,7 +83,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
               </Second>
               {figure.edited ? <Act onPress={() => put(null, w.told.back)}>{w.back}</Act> : null}
             </Acts>
-            {change.error ? <NotSaved error={change.error} why={form.why ?? refused(change.error)} /> : null}
+            {error ? <NotSaved error={error} why={form.why ?? refused(error)} /> : null}
           </>
         ) : undefined
       }
@@ -228,11 +234,12 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
   const w = reportPaperWords(locale).add;
   const refused = useReportRefusal();
   const put = useInOrOut(steps);
-  const [pressed, setPressed] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<{ id: string; put: string } | null>(null);
+  const failed = pressed && steps.set.of(pressed.put).error;
   const reason = page.flagged.reason;
   const left = (key: string) => page.removed.find((r) => r.key === key)?.by;
   const add = (id: string, change: Change, name: string, adds = true) => {
-    setPressed(id);
+    setPressed({ id, put: putOf(change, adds) });
     put(change, name, adds, onClose);
   };
   const aside = reason ? (reason === 'internal' ? w.aside : reportPaperWords(locale).note.aside[reason]) : null;
@@ -246,7 +253,7 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
   ];
   const full = groups.filter((g) => g.rows.length);
   return (
-    <Panel open onClose={onClose} title={w.title} sub={page.audience === 'client' ? w.client : w.ours} foot={steps.set.error ? <NotSaved error={steps.set.error} why={refused(steps.set.error)} /> : undefined}>
+    <Panel open onClose={onClose} title={w.title} sub={page.audience === 'client' ? w.client : w.ours} foot={failed ? <NotSaved error={failed} why={refused(failed)} /> : undefined}>
       <View style={{ gap: 28 }}>
         {full.length ? null : <Words tone="mute">{w.none}</Words>}
         {full.map((g) => (
@@ -255,7 +262,7 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
               {g.title}
             </Words>
             {g.note ? <Quiet>{g.note}</Quiet> : null}
-            <View aria-busy={steps.set.isPending && g.rows.some((r) => r.id === pressed)} style={{ marginTop: 6 }}>
+            <View aria-busy={steps.set.isPending && g.rows.some((r) => r.id === pressed?.id)} style={{ marginTop: 6 }}>
               <Rows label={g.title}>
                 {g.rows.map((r) => (
                   <Row key={r.id} name={r.name} note={r.note} open={{ onPress: () => add(r.id, r.change, r.said, r.adds ?? true) }} />

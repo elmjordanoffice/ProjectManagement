@@ -1945,6 +1945,25 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'one record after another: a lesson that couldn’t be set aside says so in its own panel, and the next one’s says nothing of it',
+    story: 'p3-decisions/lessonsLost',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Set the lesson aside?', 'استبعاد الدرس؟') });
+      const [first, second] = ['The client’s reviewers were on leave', 'The test data came a week'];
+      const open = async (lesson: string) => {
+        await page.getByRole('main').getByRole('button', { name: `${pick(lang, 'Not this one', 'ليس هذا')}: ${lesson}` }).click();
+        await panel.getByText(lesson).waitFor();
+      };
+      await open(first!);
+      await panel.getByRole('button', { name: pick(lang, 'Set it aside', 'استبعاده'), exact: true }).click();
+      await panel.getByRole('alert').waitFor({ timeout: 4000 });
+      await page.keyboard.press('Escape');
+      await open(second!);
+      return (await panel.getByRole('alert').count()) ? `the panel of the second says: ${await panel.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
     name: 'an owner who wasn’t saved: with its panel shut since, a message says so, and Try again sends it again',
     story: 'p3-risks/ownerLost',
     width: 1440,

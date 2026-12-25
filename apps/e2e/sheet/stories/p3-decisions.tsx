@@ -84,6 +84,8 @@ export default {
   runLookBack: run({ list: more, params: { view: 'lookback' } }),
   lessons: plan({ params: LESSONS, over: kept }),
   lessonsDrafted: plan({ params: LESSONS, over: drafted }),
+  /** Two drafts, and nothing that is done with them is kept. */
+  lessonsLost: plan({ params: LESSONS, over: { 'registers.entries': { ...lessons, drafts: [draft, { ...draft, id: '01a2a6e6-0000-7000-8000-000000000002', title: 'The test data came a week after the test plan.' }] }, 'registers.setAside': new Refused('INTERNAL_SERVER_ERROR') } }),
   lessonsNone: plan({ params: LESSONS }),
   lesson: plan({ params: { ...LESSONS, entry: first!.id }, over: kept }),
   lessonDraft: plan({ params: { ...LESSONS, entry: draft.id }, over: drafted }),
