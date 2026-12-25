@@ -68,12 +68,15 @@ export default {
   noContract: page(portal, { 'projects.documents': [], 'contractPage.missing': [], 'archive.items': { ...portal['archive.items'], items: portal['archive.items'].items.filter((i) => i.type === 'plan') } }),
   finished: page(lab),
   finishedList: page(lab, {}, { list: 'all' }),
+  /** The newest first, a heading over each month. */
+  finishedNewest: page(lab, {}, { order: 'new' }),
   outgoing: covering(page(lab, {}, { view: 'outgoing' }), FOLDED),
   /** Nothing is left to add before it is archived. */
   full: page(lab, closed),
   archived: page(lab, { ...closed, ...as(lab, { archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }), 'archive.items': { ...lab['archive.items'], archived: true } }),
   many: page(lab, many),
   manyList: page(lab, many, { list: 'all' }),
+  manyNewest: page(lab, many, { order: 'new' }),
   /** The client's own representative reads what was shared with her. */
   client: page(lab, { ...as(lab, { myRole: 'client_rep' }), ...roles.salma.lab }),
   team: page(portal, { ...as(portal, { myRole: 'team' }), ...roles.yousef.portal }),

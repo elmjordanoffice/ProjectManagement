@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { messages } from '@almodeer/i18n';
 import type { ArchiveItem } from '../archive/data';
-import { heldOf, inOrder, isNarrowed, named, narrowed, plainCover, shelvesOf, sorted, waysToNarrow, WHOLE } from './held';
+import { heldOf, inOrder, isNarrowed, monthsOf, named, narrowed, plainCover, shelvesOf, sorted, upTo, waysToNarrow, WHOLE } from './held';
 
 const item = (over: Partial<ArchiveItem>): ArchiveItem => ({
   type: 'file', id: 'f', title: 'Hosting approval letter', subKind: 'correspondence', label: null, stage: 'executing', lifecycle: 'received', datedOn: '2026-05-24', addedOn: '2026-05-24', version: 1, versions: 1,
@@ -56,6 +56,24 @@ describe('the shelves', () => {
     expect(shelvesOf(files, 'kind', true).map((s) => s.id)).toEqual(['agreed', 'out', 'plans']);
   });
   it('say of every stage what it holds, nothing included', () => expect(shelvesOf(files, 'stage').map((s) => s.files.length)).toEqual([1, 0, 4, 0]));
+  it('are the months too, the newest first, each file in its own and what waits first in it', () => {
+    const more = [...files, held({ id: 'waitsToo', type: 'outgoing', subKind: 'report', waits: true, datedOn: '2026-05-02', lifecycle: 'draft' }), held({ id: 'lastYear', datedOn: '2025-05-30' })];
+    expect(monthsOf(more).map((m) => [m.month, ...m.files.map((f) => f.id)])).toEqual([
+      ['2026-06', 'new'],
+      ['2026-05', 'waitsToo', 'guide'],
+      ['2026-03', 'plan'],
+      ['2026-01', 'old'],
+      ['2025-05', 'lastYear'],
+      ['2025-01', 'waits'],
+    ]);
+  });
+  it('aren’t cut in a month for less than a line of files', () => {
+    const month = (n: number) => ({ files: Array.from({ length: n }, (_, k) => held({ id: String(k) })) });
+    expect(upTo([month(10), month(4), month(9)], 12, 4)).toBe(14);
+    expect(upTo([month(10), month(2), month(9)], 12, 4)).toBe(12);
+    expect(upTo([month(40)], 12, 4)).toBe(12);
+    expect(upTo([month(3)], 12, 4)).toBe(3);
+  });
   it('know what was approved and hasn’t gone', () => expect(files.filter((f) => f.toGo).map((f) => f.id)).toEqual(['waits']));
   it('call a report and a pack given, as their buttons do, and a letter or a request sent', () => {
     const sent = (['report', 'closure_pack', 'payment_request', 'word_request', 'change_request'] as const).map((subKind) => held({ id: subKind, type: 'outgoing', subKind, label: '1', lifecycle: 'sent' }));

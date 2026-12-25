@@ -2,6 +2,7 @@
  * What the Documents page says of a project's files (docs/ui/pages/paper.md section 8). What each file is, its state and
  * its day come from the server's own index; this only words them, and says one state in one way.
  */
+import { budgetMonth } from './budgetPageWords';
 import { clauseLabel } from './clauseLabel';
 import { contractPaperWords } from './contractPaperWords';
 import { formatDate, interpolate, isolate, LOCALES, pluralise, type Locale } from './format';
@@ -27,6 +28,9 @@ export function fileOnLines(at: SlipReader, state: FileState, on: string, brief 
   const w = documentsPageWords(at.locale);
   return state === 'on_task' || state === 'in_conversation' ? [w.state[state]] : [w.state[state], slipDay(at, on, brief)];
 }
+
+/** The heading over the files of a month: "March", and "December 2026" where it is another year. `month` is "2026-12". */
+export const fileMonth = ({ locale, today }: SlipReader, month: string): string => budgetMonth(locale, month, today);
 
 export interface ReadForWords {
   status: 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';

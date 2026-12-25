@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentsPageWords, fileOn, fileOnLines, missingLine, namesItsDay, plansLine, readingOf, saysLine } from './documentsPageWords';
+import { documentsPageWords, fileMonth, fileOn, fileOnLines, missingLine, namesItsDay, plansLine, readingOf, saysLine } from './documentsPageWords';
 
 const plain = (text: string) => text.replace(/[\u2066-\u2069\u200f\u200e]/g, '').replace(/\u00a0/g, ' ');
 const en = { locale: 'en' as const, today: '2027-03-10' };
@@ -11,6 +11,10 @@ describe('a file’s state', () => {
     expect(plain(fileOn(en, 'signed', '2026-10-22'))).toBe('Signed 22 October 2026');
     expect(plain(fileOn(ar, 'approved', '2027-03-01'))).toBe('معتمد في 1 مارس');
     expect(fileOnLines(en, 'on_task', '2026-11-03')).toEqual(['On a task']);
+  });
+  it('stands under its month, with the year only when it isn’t this one', () => {
+    expect([fileMonth(en, '2027-03'), fileMonth(en, '2026-12')]).toEqual(['March', 'December 2026']);
+    expect([fileMonth(ar, '2027-03'), fileMonth(ar, '2026-12')]).toEqual(['مارس', 'ديسمبر 2026']);
   });
   it('needs no day where the name ends in it, in either language', () => {
     expect(namesItsDay('Client progress report, 10 March 2027', '2027-03-10')).toBe(true);

@@ -116,6 +116,20 @@ export function shelvesOf(files: readonly Held[], by: 'kind' | 'stage', narrow =
   return SHELVES[narrow ? 'narrow' : 'wide'].map((id) => ({ id, files: all.filter((f) => f.shelf === id) })).filter((s) => s.files.length);
 }
 
+/** The files by the month they are of, the newest month first; in each, what waits first and then the newest. `month` is "2027-02". */
+export function monthsOf(files: readonly Held[]): { month: string; files: Held[] }[] {
+  const all = inOrder(files);
+  const months = [...new Set(all.map((f) => f.on.slice(0, 7)))].sort().reverse();
+  return months.map((month) => ({ month, files: all.filter((f) => f.on.startsWith(month)) }));
+}
+
+/** How many files are shown at first: `most`, and the rest of their last month where that is no more than a line. */
+export function upTo(months: readonly { files: readonly Held[] }[], most: number, line: number): number {
+  let end = 0;
+  for (const { files } of months) if (end < most) end += files.length;
+  return end - most > line ? most : end;
+}
+
 export interface Narrowing {
   state: FileState | null;
   tag: string | null;

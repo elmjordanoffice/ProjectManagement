@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_KINDS } from '@almodeer/domain';
-import { documentsPageWords, fileOn, fileOnLines, formatNumber, interpolate, namesItsDay, plansLine, pluralise } from '@almodeer/i18n';
+import { documentsPageWords, fileMonth, fileOn, fileOnLines, formatNumber, interpolate, namesItsDay, plansLine, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Heading, Lands, useLook, usePage, useRest, Words, type Press } from '../kit';
 import { Cover, Filed, FiledRow, fit } from '../kit/sheet';
-import { inOrder, shelvesOf, type Held, type Shelf } from './held';
+import { inOrder, monthsOf, shelvesOf, upTo, type Held, type Shelf } from './held';
 import type { Shelved } from './useShelf';
 
 export interface OnShelf {
@@ -73,50 +73,71 @@ export function Files({ of, open, files }: OnShelf & { files: readonly Held[] })
 /** How many of a kind stand on its shelf before the rest are a press away. */
 const MOST = 6;
 
-/** By what they are, or by stage. Small groups share a line, each as wide as its files. */
+/** Groups under each other, or beside each other where they are small. */
+function Groups({ children }: { children: ReactNode }) {
+  const { layout } = useLook();
+  const { rows } = useLine();
+  return <View style={{ flexDirection: rows ? 'column' : 'row', flexWrap: rows ? 'nowrap' : 'wrap', columnGap: LINE, rowGap: layout === 'phone' ? 36 : 44 }}>{children}</View>;
+}
+
+/** The files of one kind, stage or month, with how many there are. A small group is as wide as its files. */
+function Group({ of, open, name, count, files, end }: OnShelf & { name: string; count: number; files: readonly Held[]; end?: ReactNode }) {
+  const { locale } = useLook();
+  const { rows, n, width } = useLine();
+  return (
+    <View role="region" aria-label={name} style={{ width: rows || count > MOST ? '100%' : across(Math.max(2, files.length), n, width) }}>
+      <View style={{ marginBottom: rows ? 4 : 14 }}>
+        <Heading size="name" end={end}>
+          {name}
+          {count ? (
+            <Words weight="500" tone="mute">
+              {'  '}
+              {formatNumber(locale, count)}
+            </Words>
+          ) : null}
+        </Heading>
+      </View>
+      {files.length ? (
+        <Files of={of} open={open} files={files} />
+      ) : (
+        <Words as="note" tone="mute">
+          {documentsPageWords(locale).nothing}
+        </Words>
+      )}
+    </View>
+  );
+}
+
+/** By what they are, or by stage. */
 export function Shelves({ of, open, files, by, onAll }: OnShelf & { files: readonly Held[]; by: 'kind' | 'stage'; onAll: (id: Shelf | string) => void }) {
   const { layout, locale } = useLook();
-  const { rows, n, width } = useLine();
+  const { rows, n } = useLine();
   const w = documentsPageWords(locale);
-  const phone = layout === 'phone';
   const names: Record<string, string> = by === 'kind' ? w.kinds : w.stages;
   return (
-    <View style={{ flexDirection: rows ? 'column' : 'row', flexWrap: rows ? 'nowrap' : 'wrap', columnGap: LINE, rowGap: phone ? 36 : 44 }}>
+    <Groups>
       {shelvesOf(files, by, layout === 'tablet').map(({ id, files: all }) => {
         const shown = all.length > MOST ? all.slice(0, rows ? 3 : Math.max(3, n)) : all;
+        const every = interpolate(w.all, { count: formatNumber(locale, all.length) });
         return (
-          <View key={id} role="region" aria-label={names[id]} style={{ width: rows || all.length > MOST ? '100%' : across(Math.max(2, shown.length), n, width) }}>
-            <View style={{ marginBottom: rows ? 4 : 14 }}>
-              <Heading
-                size="name"
-                end={
-                  all.length > shown.length ? (
-                    <Act small landing={`all:${id}`} onPress={() => onAll(id)} said={`${interpolate(w.all, { count: formatNumber(locale, all.length) })}: ${names[id]}`}>
-                      {interpolate(w.all, { count: formatNumber(locale, all.length) })}
-                    </Act>
-                  ) : undefined
-                }
-              >
-                {names[id]!}
-                {all.length ? (
-                  <Words weight="500" tone="mute">
-                    {'  '}
-                    {formatNumber(locale, all.length)}
-                  </Words>
-                ) : null}
-              </Heading>
-            </View>
-            {shown.length ? (
-              <Files of={of} open={open} files={shown} />
-            ) : (
-              <Words as="note" tone="mute">
-                {w.nothing}
-              </Words>
-            )}
-          </View>
+          <Group
+            key={id}
+            of={of}
+            open={open}
+            name={names[id]!}
+            count={all.length}
+            files={shown}
+            end={
+              all.length > shown.length ? (
+                <Act small landing={`all:${id}`} onPress={() => onAll(id)} said={`${every}: ${names[id]}`}>
+                  {every}
+                </Act>
+              ) : undefined
+            }
+          />
         );
       })}
-    </View>
+    </Groups>
   );
 }
 
@@ -178,18 +199,27 @@ export function SmallShelf({ of, open, files, manages }: OnShelf & { files: read
     </View>
   );
 }
-/** The newest first, a few lines and then the rest. */
+
+/** The newest first, month by month: a few lines, and then the rest. */
 export function Newest({ of, open, files, all, onAll }: OnShelf & { files: readonly Held[]; all: boolean; onAll: () => void }) {
   const { locale } = useLook();
   const { rows, n } = useLine();
   const w = documentsPageWords(locale);
-  const most = rows ? 12 : n * 3;
-  const sorted = inOrder(files);
+  const months = monthsOf(files);
+  const sorted = months.flatMap((m) => m.files);
+  const most = upTo(months, rows ? 12 : n * 3, rows ? 4 : n);
   const shown = all || sorted.length <= most + 1 ? sorted : sorted.slice(0, most);
   const rest = useRest();
   return (
-    <View style={{ gap: 24 }}>
-      <Files of={of} open={open} files={shown} />
+    <View style={{ gap: 28 }}>
+      <Groups>
+        {months
+          .map((m) => ({ ...m, here: m.files.filter((f) => shown.includes(f)) }))
+          .filter((m) => m.here.length)
+          .map((m) => (
+            <Group key={m.month} of={of} open={open} name={fileMonth({ locale, today: of.today }, m.month)} count={m.files.length} files={m.here} />
+          ))}
+      </Groups>
       {shown.length < sorted.length ? (
         <Acts>
           <Act onPress={() => rest(`file:${sorted[shown.length]!.id}`, onAll)}>{pluralise(locale, w.rest, sorted.length - shown.length)}</Act>
