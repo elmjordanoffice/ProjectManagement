@@ -12,6 +12,7 @@
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
+import { cards } from './cards.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
 import { morning } from './morning.ts';
@@ -570,7 +571,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar, ...morning];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar, ...morning, ...cards];
 
 async function main() {
   const asked = process.argv.slice(2);
