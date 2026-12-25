@@ -798,8 +798,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('hana').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' })).rejects.toSatisfy((e) => message(e) === 'notAllowed');
     // The milestone's own page and its share in the contract say what it waits for, with both sums; nothing asks for the day it happened.
     const sums = { percent: 30, percentage: '144000000', amount: '100000000', currency: 'SAR', digits: 2 };
-    const unrequested = async (who: string) => (await l.api(who).acceptance.forTask.query({ taskId: planId('m6') })).delivery!.unrequested;
-    const share = async (who: string) => (await l.api(who).contractPage.view.query({ projectId: P })).shares.find((s) => s.trigger.includes('Go-live'))!;
+    const unrequested = async (who: 'hana' | 'layla') => (await l.api(who).acceptance.forTask.query({ taskId: planId('m6') })).delivery!.unrequested;
+    const share = async (who: 'hana' | 'layla') => (await l.api(who).contractPage.view.query({ projectId: P })).shares.find((s) => s.trigger.includes('Go-live'))!;
     expect(await unrequested('hana')).toEqual({ acceptanceId: m6.id, cancelled: null, problem: 'choose_method', choice: sums });
     expect(await share('layla')).toMatchObject({ request: null, delivery: { unrequested: { acceptanceId: m6.id, problem: 'choose_method', choice: sums } } });
     const composed = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' });

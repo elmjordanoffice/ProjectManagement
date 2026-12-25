@@ -94,8 +94,8 @@ async function insteadOf(tx: Tx, row: OutgoingRow, facts: readonly LiveFact[], i
   ).rows[0];
   if (request) return { request, delivery: null, event: null };
   const delivery = row.acceptance_id ? await unrequested(tx, row.acceptance_id, facts, isManager) : null;
-  const again = !row.acceptance_id && row.trigger_on !== null && fact?.item.kind === 'payment_term' && !(await instalmentClaimed(tx, row.project_id, fact.link, null));
-  return { request: null, delivery, event: again ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '' } : null };
+  const byDay = !row.acceptance_id && row.trigger_on !== null && fact && !(await instalmentClaimed(tx, row.project_id, fact.link, null));
+  return { request: null, delivery, event: byDay && fact.item.kind === 'payment_term' ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '' } : null };
 }
 
 /** The due date, computed from the invoice receipt, the payment period and the project's calendar. */
