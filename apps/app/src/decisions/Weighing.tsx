@@ -6,6 +6,7 @@ import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Field, Go, Panel, useEnded, useLook, useTell, Words } from '../kit';
 import { ByDeputy } from '../registers/log/Part';
+import { useTurn } from '../state/goOn';
 import { Refused } from './parts';
 import type { DecisionActs, DecisionRead } from './useDecision';
 
@@ -15,6 +16,7 @@ const MOST = 8;
 export function Weighing({ read, acts, w }: { read: DecisionRead; acts: DecisionActs; w: DecisionPageWords }) {
   const { locale, m } = useLook();
   const [writing, setWriting] = useState(false);
+  const turn = useTurn(writing, setWriting);
   const { decision, deputy, options, ask, canManage } = read.of;
   const wrote = options.filter((o) => o.origin === 'deputy').length;
   useEnded(!!deputy?.running, deputy?.failed ? w.deputy.failed : deputyDoneWords(locale).options(wrote));
@@ -68,7 +70,7 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
           {[keptDroppedText(locale, deputy.kept, deputy.dropped ?? 0), m.money.decisions.deputyNever, ...(deputy.handWritten ? [m.drafting.handWritten] : [])].map((x) => x.replace(/[.]$/, '')).join('. ')}.
         </Words>
       ) : null}
-      {writing ? <OptionPanel id={read.of.decision.id} acts={acts} w={w} onClose={() => setWriting(false)} /> : null}
+      {writing ? <OptionPanel id={read.of.decision.id} acts={acts} w={w} onClose={() => turn(false)} /> : null}
     </View>
   );
 }

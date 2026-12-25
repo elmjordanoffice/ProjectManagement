@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 import { taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, presetLook, said, signInAs, trpc } from './helpers';
-import { lateReading, type LateReading } from './late-reading';
+import { lateReading, leave, type LateReading } from './late-reading';
 
 /**
  * A task opens in its panel from anywhere, though the list it was pressed in and the plan it is read from are asked for apart
@@ -74,7 +74,7 @@ for (const { on, size } of VIEWS) {
         await opened(page).getByRole('button', { name: 'Close' }).click();
         await expect(opened(page)).toHaveCount(0);
         await takeAway(page.request);
-        await page.context().close();
+        await leave(page);
       });
     }
 
@@ -87,7 +87,7 @@ for (const { on, size } of VIEWS) {
       await expect(opened(page)).toContainText(USERS.yousef.name);
       await expect(said(page, w.gone)).toHaveCount(0);
       await takeAway(page.request);
-      await page.context().close();
+      await leave(page);
     });
 
     test('without a line, or when the plan can’t be read, a task isn’t gone: its panel says that it didn’t load, and opens it once it can', async ({ browser }) => {
@@ -109,14 +109,30 @@ for (const { on, size } of VIEWS) {
       await expect(again).toBeVisible();
       await expect(unread).toContainText('Check your connection and try again.');
       await page.context().setOffline(false);
-      // The plan is asked for again as the line comes back, and fails once more: now the person asks.
-      await expect(unread).toContainText('Try again in a moment.');
+      // The plan is asked for again as the line comes back, and fails once more: now the person asks. The panel says so once it
+      // has; before the plan is on its way it says for an instant to try again, which is no failure yet.
+      await expect(unread).toContainText('Something went wrong on our side. Try again in a moment.');
       plan.now();
       await again.click();
       await expect(opened(page)).toContainText(USERS.yousef.name);
       await expect(said(page, w.gone)).toHaveCount(0);
       await takeAway(page.request);
-      await page.context().close();
+      await leave(page);
+    });
+
+    test('a task that was pressed without a line opens by itself once the line is back', async ({ browser }) => {
+      const { page, plan } = await before(browser, size);
+      await page.goto('/run/commitments?view=list');
+      await expect(row(page)).toBeVisible();
+      await page.context().setOffline(true);
+      await row(page).click();
+      await expect(page.getByRole('dialog', { name: w.failed })).toContainText('Check your connection and try again.');
+      plan.now();
+      await page.context().setOffline(false);
+      await expect(opened(page)).toContainText(USERS.yousef.name);
+      await expect(said(page, w.gone)).toHaveCount(0);
+      await takeAway(page.request);
+      await leave(page);
     });
 
     test('a task that somebody else deletes closes its panel and says why, and one that a person deletes in it needs no word more', async ({ browser }) => {
@@ -135,7 +151,7 @@ for (const { on, size } of VIEWS) {
       await expect.poll(async () => (await planNow(page.request)).tasks.some((t) => t.name === TASK)).toBe(false);
       await expect(page.getByRole('button', { name: /^Undo/ }).first()).toBeVisible();
       await expect(said(page, w.gone)).toHaveCount(0);
-      await page.context().close();
+      await leave(page);
     });
   });
 }
@@ -153,5 +169,5 @@ test('a link to a task that was deleted and one to a task that never was say the
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   }
-  await page.context().close();
+  await leave(page);
 });

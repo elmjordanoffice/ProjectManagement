@@ -34,7 +34,7 @@ export function Forms({ over, onClose }: { over: Over | null; onClose: () => voi
     <>
       {over === 'standup' ? <StandupPanel onClose={onClose} /> : null}
       {over === 'accept' ? <AcceptPanel onClose={onClose} /> : null}
-      {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet benefitId={over.value} onClose={onClose} /> : null}
+      {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet key={over.value} benefitId={over.value} onClose={onClose} /> : null}
     </>
   );
 }
@@ -49,7 +49,7 @@ export function Panels() {
       <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
       {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
-      {writes ? <WritePanel question={writes} /> : null}
+      {writes ? <WritePanel key={writes.key} question={writes} /> : null}
       {over === 'coming' ? <ComingPanel /> : null}
       {over === 'spare' ? <SparePanel /> : null}
       {over === 'private' ? <PrivatePanel /> : null}

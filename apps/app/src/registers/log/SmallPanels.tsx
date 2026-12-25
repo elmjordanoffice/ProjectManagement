@@ -30,15 +30,18 @@ export function GivePanel({ e, page, w, changes, onClose }: Small & { e: Entry |
   if (!e) return null;
   const checks = lacksWho(e) === 'verifier';
   const people = toChoose(checks ? peopleOf(page.parties) : ownersOf(page.parties));
-  const failed = changes.correct.variables?.of.id === e.id ? changes.correct.error : null;
+  const own = changes.correct.variables?.of.id === e.id;
+  const failed = own ? changes.correct.error : null;
   const give = (id: string, name: string) => {
-    if (changes.correct.isPending) return;
-    changes.correct.mutate(checks ? { of: e, fields: { whoCanConfirm: id } } : { of: e, entry: { ownerPersonId: id } }, {
-      onSuccess: () => {
+    // One of this entry's is on its way. Another entry's holds nobody up, and what became of each is said.
+    if (own && changes.correct.isPending) return;
+    void changes.correct.mutateAsync(checks ? { of: e, fields: { whoCanConfirm: id } } : { of: e, entry: { ownerPersonId: id } }).then(
+      () => {
         onClose();
         tell(interpolate(checks ? w.checkerGiven : w.ownerGiven, { name: w.person(name) }));
       },
-    });
+      () => undefined,
+    );
   };
   return (
     <Panel open onClose={onClose} title={checks ? w.whoChecks : w.whoOwns}>

@@ -26,7 +26,7 @@ import { SaidBar } from '../schedule/Bars';
 import { mark } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
-import { useShut } from '../state/goOn';
+import { useShut, useTurn } from '../state/goOn';
 import { useInstant } from '../state/history';
 import { useSession } from '../state/session';
 import { CardStyle } from '../tasks/CardStyle';
@@ -76,6 +76,7 @@ export default function PlanningScreen() {
 function NoneLaid({ data, w }: { data: PlanningPage; w: SprintPageWords }) {
   const { m } = useLook();
   const [adding, setAdding] = useState(false);
+  const turn = useTurn(adding, setAdding);
   const router = useRouter();
   const p = w.planning;
   const add = data.addSprints;
@@ -88,7 +89,7 @@ function NoneLaid({ data, w }: { data: PlanningPage; w: SprintPageWords }) {
         {add ? <Words tone="mute">{nextSprintLine(m.agilePlan.addSprints, add.lastEndsOn, data.today, w.day)}</Words> : null}
       </View>
       <View style={{ flexDirection: 'row' }}>{add ? <Go onPress={() => setAdding(true)}>{p.none.add}</Go> : <Second onPress={() => router.push('/plan/backlog' as Href)}>{w.toBacklog}</Second>}</View>
-      {adding && add ? <AddSprintsSheet weeks={add.weeks} lastEndsOn={add.lastEndsOn} today={data.today} weekStart={add.weekStart} onClose={() => setAdding(false)} /> : null}
+      {adding && add ? <AddSprintsSheet weeks={add.weeks} lastEndsOn={add.lastEndsOn} today={data.today} weekStart={add.weekStart} onClose={() => turn(false)} /> : null}
     </View>
   );
 }
@@ -372,7 +373,7 @@ function Desk({ data }: { data: Planned }) {
       )}
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
-      {giving ? <GivePanel items={giving} projectId={projectId} w={w} onClose={shutGiving} /> : null}
+      {giving ? <GivePanel key={giving.map((item) => item.id).join()} items={giving} projectId={projectId} w={w} onClose={shutGiving} /> : null}
       {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={shut} /> : null}
       {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} lastEndsOn={data.addSprints.lastEndsOn} today={data.today} weekStart={data.addSprints.weekStart} onClose={shut} /> : null}
       {open === 'inside' ? (
