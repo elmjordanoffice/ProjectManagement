@@ -23,6 +23,8 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useDocuments, usePeople, useProject, useReadableContract } from '../screens/hooks';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
+import { AddPanel } from '../team/AddPanel';
+import { RenamePanel } from '../team/CorrectPanel';
 import { useAbout, Way } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
@@ -92,7 +94,7 @@ function Theirs() {
   return <Shown party={party} read={read} missing={missing.invitations} w={w} from={project.data.startsOn ?? null} heard={heard} call={call.data ?? null} owed={{ data: owed.data, tasks: plan.data.tasks }} />;
 }
 
-type Beside = { what: 'list' } | { what: 'letter' } | { what: 'invite'; of: Member } | { what: 'invitation'; id: string };
+type Beside = { what: 'list' | 'letter' | 'add' | 'rename' } | { what: 'invite'; of: Member } | { what: 'invitation'; id: string };
 
 interface ShownProps {
   party: Party;
@@ -116,6 +118,9 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
   const task = useTaskSheet();
   const [beside, setBeside] = useState<Beside | null>(null);
   const close = useShut(beside, setBeside);
+  // The client's name is one of the project's own details, which its project manager alone changes.
+  const project = useProject();
+  const renames = read.edits && (party.kind !== 'client' || !!project.data?.can.editDetails);
   const cw = useMemo(() => commitmentPageWords(locale, today), [locale, today]);
   // Our own lateness is said against the plan alone: whose word it was, and what they think of it, isn't for this page.
   const { between, pieces } = useMemo(() => {
@@ -155,7 +160,17 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
         <Band ground="quiet">
           <Cols apart={44}>
             <Col of={7} narrow={7} air={manages}>
-              <People party={party} read={read} missing={missing} w={w} tw={tw} onInvite={(of) => setBeside({ what: 'invite', of })} onInvitation={(id) => setBeside({ what: 'invitation', id })} />
+              <People
+                party={party}
+                read={read}
+                missing={missing}
+                w={w}
+                tw={tw}
+                onInvite={(of) => setBeside({ what: 'invite', of })}
+                onInvitation={(id) => setBeside({ what: 'invitation', id })}
+                {...(read.edits ? { onAdd: () => setBeside({ what: 'add' }) } : null)}
+                {...(renames ? { onRename: () => setBeside({ what: 'rename' }) } : null)}
+              />
             </Col>
             {manages ? (
               <Col of={5} narrow={5}>
@@ -166,7 +181,9 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
         </Band>
       </Framed>
       <ListPanel open={beside?.what === 'list'} onClose={close} title={party.name} groups={listed(pieces, w, (due) => slipDue({ locale, today }, due, true), task.open)} />
-      {beside?.what === 'invite' ? <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'invite' ? <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} adds={read.edits} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'add' ? <AddPanel key={party.id} parties={read.parties} from={party} w={tw} onClose={close} onInvited={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'rename' ? <RenamePanel key={party.id} party={party} w={tw} onClose={close} /> : null}
       {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={tw} onClose={close} /> : null}
     </>
   );
@@ -260,7 +277,16 @@ function Asking({ call, name, wide, open, onOpen, onClose }: { call: CallBrief; 
   );
 }
 
-function People({ party, read, missing, w, tw, onInvite, onInvitation }: Pick<ShownProps, 'party' | 'read' | 'missing'> & { w: PartyPageWords; tw: TeamPageWords; onInvite: (of: Member) => void; onInvitation: (id: string) => void }) {
+interface PeopleProps extends Pick<ShownProps, 'party' | 'read' | 'missing' | 'w'> {
+  tw: TeamPageWords;
+  onInvite: (of: Member) => void;
+  onInvitation: (id: string) => void;
+  /** For whoever changes who is on the project. */
+  onAdd?: () => void;
+  onRename?: () => void;
+}
+
+function People({ party, read, missing, w, tw, onInvite, onInvitation, onAdd, onRename }: PeopleProps) {
   const person = usePersonSheet();
   const about = useAbout(read, tw);
   const people = inOrder(party.people);
@@ -286,6 +312,22 @@ function People({ party, read, missing, w, tw, onInvite, onInvitation }: Pick<Sh
       )}
       {/* Whether they can sign in stands beside each name, and that alone is what didn't come. */}
       {missing && people.some((one) => !one.hasAccount) ? <InvitationGone error={missing.error} onRetry={missing.retry} /> : null}
+      {onAdd || onRename ? (
+        <View style={{ marginTop: 14 }}>
+          <Acts>
+            {onAdd ? (
+              <Act small said={tw.addFromOf(party.name)} onPress={onAdd}>
+                {tw.adding.title}
+              </Act>
+            ) : null}
+            {onRename ? (
+              <Act small said={tw.renameOfOf(party.name)} onPress={onRename}>
+                {tw.correcting.rename}
+              </Act>
+            ) : null}
+          </Acts>
+        </View>
+      ) : null}
     </View>
   );
 }

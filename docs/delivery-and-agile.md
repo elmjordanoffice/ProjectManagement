@@ -266,7 +266,11 @@ The contract reading suggests how the work should run, with two sentences of why
 
 - **Our party** is created with the organisation's name, kind `internal`, as the seed's Sarab Systems is.
 - **The client's party** is created from step 2's client name, kind `client`. The reading fills the name when it finds the contract's parties, marked "From the contract", as the details are.
-- **People** come from step 3. Each is a `person` on the project, with a role title and email where given, and a `project_member` once they accept an invitation, as now. Other parties (a vendor) are added on Plan → Team and roles afterwards, as now.
+- **People** come from step 3. Each is a `person` on the project, with a role title and email where given, and a `project_member` once they accept an invitation, as now.
+- **Once the project is running,** a manager or a co-manager adds people on Plan → Team and roles, with "Add someone" «إضافة شخص» (migration 0193, `team.add`). Only the name and the side they come from are asked. The last side is "Another company", which brings a vendor or a partner onto the project with them. Whoever won't sign in is on the project all the same, and what they say is written down for them. Whoever will is invited in the same step, by the same rules as any invitation (`canInviteToProject`): they can be given work before they accept, and accepting finds them by their address.
+- **Undo** right after adding takes the person away again, and the company that came with them, as long as neither has been given anything on the project, nobody has the invitation's link and nobody else has come from there. Otherwise it says which of these it is.
+- **Corrections.** The same people correct a person's name, role title and email, and a company's name; the client's name is the project manager's alone, as in Project settings. Whoever has an account keeps the name and address of the account. A changed address withdraws the open invitation to the old one, and a new invitation is made: moving it instead would let a co-manager send somewhere else what only the project manager may offer.
+- **An owner or administrator who doesn't run the project** adds nobody. They invite somebody by their address, and once that person accepts, they are on the project (migration 0192).
 - **Stakeholder rows** follow from the people once the registers are started (step 3b), as on any project.
 
 ### 4.6 After creation: the contract's milestones into the Schedule

@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import { Linking, View } from 'react-native';
+import { managesOrganisation } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, AtEnd, Band, Col, Cols, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
+import { ORG_PAGE_HREF } from '../organisation/pages';
 import { rolesOf } from '../people/roleLine';
+import { useSession } from '../state/session';
 import { faceOf, mailTo, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
 import { inOrder, invitationOf, stillOn, strangers, type Invitation, type Member, type Party } from './view';
 import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
@@ -13,6 +16,8 @@ export interface CrewActs {
   person: (id: string) => void;
   invite: (person: Member) => void;
   invitation: (of: Invitation) => void;
+  /** Puts a company's name right. */
+  rename: (party: Party) => void;
   task: (id: string) => void;
 }
 
@@ -29,14 +34,29 @@ const PARTS = [5, 5, 2].map((of) => `${(of / 12) * 100}%` as const);
 /** What somebody's part is, and whether they can sign in: ours to know, never a guest's, and nothing where it isn't known whether they were invited. Whoever was removed is said to be gone, until they are invited again. */
 export function useAbout(read: TeamRead, w: TeamPageWords) {
   const { m } = useLook();
+  const owns = managesOrganisation(useSession().orgRole);
   return (person: Member, part: string | null = null): ReactNode => {
     const roles = rolesOf(m, person);
     const sent = invitationOf(person, read.invitations);
     const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
     const shut = person.hasAccount || sent === undefined || (read.guest && person.onProject) ? null : sent ? stateOf(sent, w) : none;
-    return <Lines of={[roles.length ? <Facts key="roles" of={roles} /> : null, part, shut]} />;
+    return <Lines of={[roles.length ? <Facts key="roles" of={roles} /> : null, part, ...(sent ? [shut] : (guestSays(person, owns, w) ?? [shut]))]} />;
   };
 }
+
+/** Of a guest of the organisation who was put on our own side, where none may be: how it stands, and the way to put it right, which is an owner's or an administrator's. */
+export const guestSays = (person: Member, owns: boolean, w: TeamPageWords): string[] | null =>
+  !person.guestOnOurs ? null : person.hasAccount ? [w.guests.still, ...(owns ? [] : [w.guests.ask])] : [w.guests.ended, owns ? w.guests.invite : w.guests.ask];
+
+/** Where an owner or an administrator makes a guest who is still on our side a member: among the organisation's people, by inviting them there. */
+export const Make = ({ of, w }: { of: Member; w: TeamPageWords }) => (
+  <Act small href={ORG_PAGE_HREF.members} said={w.makeOfOf(of.name)}>
+    {w.guests.make}
+  </Act>
+);
+
+/** Whether inviting somebody would let them in: a manager's invitation leaves a guest one, and none comes onto our side. */
+export const invitable = (person: Member, owns: boolean): boolean => owns || !person.guestOnOurs;
 
 /** How an invitation stands: its link was handed on, or it is only ready. */
 export const stateOf = (of: Invitation, w: TeamPageWords): string => (of.handedOn ? w.invitedOf(dayOf(of.handedOn), dayOf(new Date())) : w.link.notSent);
@@ -45,6 +65,7 @@ export const dayOf = (at: Date): string => `${at.getFullYear()}-${String(at.getM
 
 /** What can be done about somebody: write to them, invite them, or look at their invitation. */
 export function Way({ of, read, w, acts }: Pick<CrewProps, 'read' | 'w'> & { acts: Pick<CrewActs, 'invite' | 'invitation'>; of: Member }) {
+  const owns = managesOrganisation(useSession().orgRole);
   if (of.email === read.me)
     return (
       <Words as="note" tone="mute">
@@ -52,7 +73,8 @@ export function Way({ of, read, w, acts }: Pick<CrewProps, 'read' | 'w'> & { act
       </Words>
     );
   const sent = invitationOf(of, read.invitations);
-  if (read.invites && !of.hasAccount && sent !== undefined)
+  if (of.guestOnOurs && of.hasAccount && owns) return <Make of={of} w={w} />;
+  if (read.invites && !of.hasAccount && sent !== undefined && (sent || invitable(of, owns)))
     return (
       <Act small landing={`person:${of.id}`} said={sent ? w.openOfOf(of.name) : w.inviteOf(of.name)} onPress={() => (sent ? acts.invitation(sent) : acts.invite(of))}>
         {sent ? w.link.open : w.invite}
@@ -173,6 +195,13 @@ function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
         <Words as="note" tone="mute" style={{ marginTop: 16 }}>
           {w.weeks.foot}
         </Words>
+      ) : null}
+      {read.edits ? (
+        <View style={{ marginTop: 14, alignItems: 'flex-start' }}>
+          <Act small said={w.renameOfOf(party.name)} onPress={() => acts.rename(party)}>
+            {w.correcting.rename}
+          </Act>
+        </View>
       ) : null}
     </View>
   );
