@@ -17,6 +17,7 @@ import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
+import { ItemPanel } from '../shell/parts';
 import { recordedProgress } from '../plan/data';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
@@ -27,6 +28,7 @@ import { DatesFold } from './Dates';
 import { DonePart } from './DonePart';
 import { Fills, Follows, reach } from './Fills';
 import { useGiveDate } from './GiveDate';
+import { useInBacklog } from './inBacklog';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
 import { NotesFold } from './Notes';
 import { AddLink, OrderFold, useLinkForm } from './Order';
@@ -49,12 +51,14 @@ const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked } = useTask(taskId, { see: onSee, close: onClose });
+  const { plan, w, page, looked: inPlan } = useTask(taskId, { see: onSee, close: onClose });
+  const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
+  if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
   if (!page)
     return (
       <AwaitedPanel
         looked={looked}
-        reading={plan}
+        reading={reading}
         title={looked === 'unread' ? w.failed : w.loading}
         gone={w.gone}
         blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]}

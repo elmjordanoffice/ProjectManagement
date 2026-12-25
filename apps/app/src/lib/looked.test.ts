@@ -1,7 +1,7 @@
 import { onlineManager, QueryCache, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lookedFor, lookFor, together, type Look, type Looked, type Reading } from './looked';
+import { lookedFor, lookedInBoth, lookFor, together, type Look, type Looked, type Reading } from './looked';
 import { staysRead } from './reread';
 
 const EARLIER = { dataUpdatedAt: 1_000, isError: false, isFetching: false, isPaused: false };
@@ -217,5 +217,24 @@ describe('looking for it in what a page has read', () => {
     await p.after(TAKES + 10);
     expect(p.told).toEqual(['here', 'gone', 'here']);
     p.stop();
+  });
+});
+
+describe('a record that may be in either of two places', () => {
+  const refused = (code: string, httpStatus: number, message: string) => new TRPCClientError(message, { result: { error: { code: -32000, message, data: { code, httpStatus } } } } as never);
+  const nowhere = { error: refused('NOT_FOUND', 404, 'notFound'), isFetching: false };
+
+  it('is gone only when the second says that it isn’t there either', () => {
+    expect(lookedInBoth('gone', { error: null, isFetching: true })).toBe('coming');
+    expect(lookedInBoth('gone', nowhere)).toBe('gone');
+  });
+
+  it('may still be there while the second can’t be read, for want of a line or because the reading failed', () => {
+    expect(lookedInBoth('gone', { error: null, isFetching: false })).toBe('unread');
+    expect(lookedInBoth('gone', { error: refused('INTERNAL_SERVER_ERROR', 500, 'internal'), isFetching: false })).toBe('unread');
+  });
+
+  it('is as the first has it until that says that it isn’t there', () => {
+    for (const looked of ['here', 'coming', 'unread'] as const) expect(lookedInBoth(looked, nowhere)).toBe(looked);
   });
 });
