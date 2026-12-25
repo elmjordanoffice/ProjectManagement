@@ -1250,6 +1250,22 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a new task: a date that was typed goes with the task when the form’s own button is pressed straight after it',
+    story: 'typed/taskDay',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true }).first().click();
+      await panel.getByRole('textbox', { name: pick(lang, 'Task name', 'اسم المهمة') }).fill('Agree the icons');
+      await panel.getByRole('button', { name: /Type a date|كتابة موعد/ }).click();
+      await panel.getByRole('group').filter({ has: panel.getByRole('slider') }).last().getByRole('textbox').fill('2027-03-30');
+      await panel.getByRole('button', { name: pick(lang, 'Add task', 'إضافة المهمة'), exact: true }).click();
+      const refused = page.getByText(pick(lang, 'That did not save. Try again.', 'لم يُحفظ ذلك. حاول مرة أخرى.')).first();
+      const said = await Promise.race([panel.waitFor({ state: 'hidden' }).then(() => null), refused.waitFor().then(() => 'the task went without the day that was typed')]);
+      return said;
+    },
+  },
+  {
     name: 'my stand-up: what was typed is back when the panel is opened again, says so, and can be cleared and had back',
     story: 'typed/standup',
     width: 1440,

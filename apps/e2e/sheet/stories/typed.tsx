@@ -215,6 +215,8 @@ const stories: Stories = {
   message: served({ at: '/run/conversation', answers: meanwhile('removed') }, Conversation),
   messageChanged: served({ at: '/run/conversation', answers: meanwhile('changed') }, Conversation),
   delivery: served({ at: '/today', answers: deliveredAgain() }, Today),
+  // The server takes a new task only with the day that was typed for it.
+  taskDay: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': ({ deadline }: { deadline?: string }) => (deadline === '2027-03-30' ? { id: 'made' } : new Refused('INTERNAL_SERVER_ERROR')) } }, TasksScreen),
   newTask: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, TasksScreen),
 };
 
