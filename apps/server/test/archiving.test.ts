@@ -69,6 +69,10 @@ describe('archiving and restoring', () => {
     const before = await snapshots();
     const project = await p.api('hana').projects.get.query({ projectId: P() });
     expect(project.archived).toEqual({ on: '2027-03-10', by: 'Hana Aziz' });
+    // So its manager is offered no change to the plan, to the project's details or to how the work runs.
+    expect(project.can.editDetails).toBe(false);
+    expect((await p.api('hana').plan.get.query({ projectId: P() })).canEdit).toBe(false);
+    expect(Object.values((await p.api('hana').approach.get.query({ projectId: P() })).can)).not.toContain(true);
     // Every write is refused at the database, whoever makes it.
     const letter = await p.api('hana').archive.file.query({ id: p.qlr.files.hosting });
     expect(message(await p.api('hana').archive.setTags.mutate({ id: letter.id, version: letter.version, tags: ['x'] }).catch((e) => e))).toBe('projectArchived');
