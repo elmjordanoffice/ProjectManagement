@@ -1310,7 +1310,7 @@ const checks: Check[] = [
       await page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true }).first().click();
       await panel.getByRole('textbox', { name: pick(lang, 'Task name', 'اسم المهمة') }).fill('Agree the icons');
       await panel.getByRole('button', { name: /Type a date|كتابة موعد/ }).click();
-      await panel.getByRole('group').filter({ has: panel.getByRole('slider') }).last().getByRole('textbox').fill('2027-03-30');
+      await panel.getByRole('group').filter({ has: page.getByRole('slider') }).last().getByRole('textbox').fill('2027-03-30');
       await panel.getByRole('button', { name: pick(lang, 'Add task', 'إضافة المهمة'), exact: true }).click();
       const refused = page.getByText(pick(lang, 'That did not save. Try again.', 'لم يُحفظ ذلك. حاول مرة أخرى.')).first();
       const said = await Promise.race([panel.waitFor({ state: 'hidden' }).then(() => null), refused.waitFor().then(() => 'the task went without the day that was typed')]);
