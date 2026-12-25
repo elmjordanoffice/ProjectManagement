@@ -1,6 +1,5 @@
 import { benefitState, duePeriods, measuredValues, startingValue, type BenefitFacts, type BenefitMeasure, type BenefitValue, type BenefitVerdictKey } from '@almodeer/domain';
-import type { Entry } from '../../registers/data';
-import type { BenefitItem, BenefitPage, ImportsData } from '../data';
+import type { BenefitItem, BenefitPage } from '../data';
 import type { Answerer, BenefitRow } from '../contract';
 
 /** The lab results app's benefits after go-live, worked out as the server works them out: for the tests, and to look at their pages. */
@@ -117,8 +116,6 @@ export const PRINTS: BenefitGiven = {
 };
 export const THREE = [CALLS, SOONER, PRINTS].map((one) => benefit(one));
 
-export const IMPORTS: ImportsData = [{ id: 'i1', fileName: 'qlr-benefit-values.xlsx', read: 4, kept: 2, on: '2027-03-04', by: 'Hana Aziz', undone: null }];
-
 const RECORDED: Record<string, { on: string; by: string }> = {
   '2026-09-30': { on: '2026-10-21', by: 'Omar Saleh' },
   '2026-11-30': { on: '2026-12-03', by: 'Omar Saleh' },
@@ -157,29 +154,4 @@ export function historyOf(of: BenefitGiven): History {
     ? [{ type: 'verdict' as const, id: `${of.id}-verdict`, at: `${of.verdict.on}T10:00:00.000Z`, verdict: of.verdict.verdict, reason: of.verdict.reason, facts: { for: of.values?.at(-1)?.[0], value: of.values?.at(-1)?.[1], target: String(of.measure?.targetValue ?? '') } as Extract<History[number], { type: 'verdict' }>['facts'], on: of.verdict.on, by: 'Hana Aziz' }]
     : [];
   return [...(of.before ? [value('starting', of.before, 0)] : []), ...(of.values ?? []).map((one, i) => value('value', one, i)), ...verdict].sort((a, b) => b.at.localeCompare(a.at));
-}
-
-/** Its record in the register. */
-export function entryOf(of: BenefitGiven, over: Partial<Entry> = {}): Entry {
-  const row = benefit(of);
-  return {
-    id: of.id,
-    kind: 'benefit',
-    number: Number(of.id.slice(1)),
-    label: of.id,
-    title: of.title,
-    description: null,
-    owner: row.owner,
-    named: [],
-    status: 'planned',
-    state: 'confirmed',
-    origin: 'manager',
-    why: null,
-    sharing: row.sharing,
-    version: 2,
-    fields: { ...row.words, targetDate: row.targetDate, ...row.measure },
-    refs: [],
-    tags: [],
-    ...over,
-  } as unknown as Entry;
 }

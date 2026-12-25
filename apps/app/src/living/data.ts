@@ -6,12 +6,10 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import type { DayProblem } from '../lib/dates';
 import { freshen } from '../lib/freshen';
 import { oneAtATime } from '../lib/inflight';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
-import type { useTheme } from '../theme/ThemeProvider';
 import { stepRan } from '../today/prepared';
 
 export type DatesView = AppRouterOutputs['dates']['view'];
@@ -21,8 +19,6 @@ export type ContractSetup = AppRouterOutputs['contract']['setup'];
 export type ContractProposal = AppRouterOutputs['contract']['propose'];
 export type ForTask = AppRouterOutputs['acceptance']['forTask'];
 export type Delivery = NonNullable<ForTask['delivery']>;
-export type WaitingDelivery = AppRouterOutputs['acceptance']['waiting'][number];
-export type OutgoingRow = AppRouterOutputs['outgoing']['list'][number];
 export type OutgoingPage = AppRouterOutputs['outgoing']['get'];
 export type ManagerPage = Extract<OutgoingPage, { view: 'manager' }>;
 export type DeputyAction = AppRouterOutputs['deputy']['actions']['actions'][number];
@@ -111,14 +107,4 @@ export function usePrepareOnOpen(): void {
       })
       .catch(() => undefined);
   }, [projectId, userId, manages, client, qc, trpc]);
-}
-
-/**
- * Why an entered day cannot be saved, said under its field. An empty field keeps Save off without a
- * message, and a day the field cannot read is already said by the field itself.
- */
-export function dayProblemText(t: ReturnType<typeof useTheme>, problem: DayProblem | null, early?: string): string | null {
-  if (problem === 'future') return t.m.contractErrors.dateInFuture;
-  if (problem === 'early') return early ?? null;
-  return null;
 }

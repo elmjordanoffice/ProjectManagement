@@ -126,7 +126,7 @@ Each line was composed under the role the person holds on its project, so it ope
 - **A line of a project where the person is sponsor** opens that project's home, `/sponsor?project={id}`, or its question in a panel.
 - **A row of Your projects** opens that project's Today, in the role held there, and sets Today's scope to it, as the switcher does.
 - **The people prompts** open only on their own project's Today: the row opens it with the prompts' panel, as the button does there.
-- An end-to-end test opens every line and row of every seeded person (gate item 6), so a line can never lead to a page its role is not offered (`pagesFor` in `navOrder.ts`).
+- An end-to-end test opens every line and row of every seeded person (gate item 6), so a line can never lead to a page its role is not offered (`spacesFor` in `navOrder.ts`).
 
 On iOS, from the store release gate, opening a line on a project where the person's role is offered a different set of spaces rebuilds the native tabs, as moving to such a project does now (`docs/design-system.md` section 8.3).
 

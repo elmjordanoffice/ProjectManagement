@@ -20,9 +20,6 @@ export const ORG_PAGE_HREF: Record<OrgPage, string> = {
   settings: '/organisation/settings',
 };
 
-/** Step 3c's report templates, which moved into Templates: its Reports view. */
-export const REPORT_TEMPLATES_HREF = `${ORG_PAGE_HREF.templates}?view=reports`;
-
 /** The pages an organisation role is offered. */
 export function organisationPages(role: OrgRole): OrgPage[] {
   if (role === 'owner' || role === 'admin') return [...ORG_PAGES];
