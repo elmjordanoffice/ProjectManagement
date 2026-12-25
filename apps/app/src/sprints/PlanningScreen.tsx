@@ -333,7 +333,7 @@ function Desk({ data }: { data: Planned }) {
       {lies ? (
         <View ref={setArea}>
           <View {...mark({ column: 'in' })} style={[{ backgroundColor: c.paper, paddingBottom: 12 }, scale < 1.6 ? web({ position: 'sticky', top: phone ? under : 0, zIndex: 6 }) : null]}>
-            <LyingBox {...box} chosen={w.fill(p.chosen, { n: w.n(guide.chosen) })} onPress={() => setOpen('inside')} />
+            <LyingBox {...box} chosen={w.fill(p.chosen, { n: w.n(guide.chosen) })} counted={!!below} onPress={() => setOpen('inside')} />
             {notes}
           </View>
           {goal}
