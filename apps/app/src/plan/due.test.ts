@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import type { PlanTask } from './data';
-import { agreedDate, dueParts, landingPatch, taskDates } from './due';
-import { weekStart } from './format';
+import { dueParts, landingPatch } from './due';
 
 const words = en.tasks;
 
@@ -11,13 +9,6 @@ const TODAY = '2027-03-10';
 
 describe('"Due" is the agreed date and "planned" is the plan’s', () => {
   const said = (parts: ReturnType<typeof dueParts>) => parts.map((p) => (typeof p === 'object' && p ? p.text : p));
-
-  it('the agreed date is the one rule’s due date, and nothing where only the plan gives one', () => {
-    expect(agreedDate({ due: '2027-03-07', dueSource: 'deadline' })).toBe('2027-03-07');
-    expect(agreedDate({ due: '2027-02-28', dueSource: 'baseline' })).toBe('2027-02-28');
-    expect(agreedDate({ due: '2027-02-28', dueSource: 'plan' })).toBeNull();
-    expect(agreedDate({ due: null, dueSource: null })).toBeNull();
-  });
 
   it('shows both on one line when they differ, with the planned date in red only when it is later', () => {
     expect(dueParts('en', words, { due: '2027-04-18', planned: '2027-04-25', today: TODAY, overdue: false })).toEqual([
@@ -42,8 +33,6 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
     expect(plain(dueParts('en', words, release))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates', 'planned 17 Jun']);
     expect(plain(dueParts('ar', ar.tasks, release))[0]).toBe('الاستحقاق 15 يونيو أو 22 يونيو؛ وفي العقد موعدان');
     expect(plain(dueParts('en', words, { ...release, other: null }))[0]).toBe('Due 15 Jun');
-    const row = { id: 't', due: '2027-06-15', dueSource: 'deadline', deadlines: [{ date: '2027-06-15', source: 'Clause 4.3' }, { date: '2027-06-22', source: 'Annex B, M4' }], finish: '2027-06-15', status: 'not_started', late: false, doneOn: null };
-    expect(plain(taskDates('en', en, { today: TODAY, keyDate: null }, row as unknown as PlanTask))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates']);
   });
 
   it('says a planned day that has passed with the work undone as what it was, never as if it were coming', () => {
@@ -93,14 +82,5 @@ describe('using the owner’s expected date in the plan', () => {
     expect(landingPatch(calendar, { milestone: false, percentComplete: 60, start: '2027-03-14', duration: 5 }, '2027-03-18')).toEqual({ duration: 5 });
     // Friday 19 March is not a working day: the work ends on Thursday 18 March.
     expect(landingPatch(calendar, { milestone: false, percentComplete: 60, start: '2027-03-14', duration: 5 }, '2027-03-19')).toEqual({ duration: 5 });
-  });
-});
-
-describe('the week a prompt is put off for', () => {
-  it('is the week from Sunday to Saturday, so it comes back the next Sunday', () => {
-    expect(weekStart('2027-03-10')).toBe('2027-03-07');
-    expect(weekStart('2027-03-07')).toBe('2027-03-07');
-    expect(weekStart('2027-03-13')).toBe('2027-03-07');
-    expect(weekStart('2027-03-14')).toBe('2027-03-14');
   });
 });

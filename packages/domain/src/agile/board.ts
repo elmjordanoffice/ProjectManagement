@@ -59,16 +59,6 @@ export function moveAsks(target: Pick<BoardColumn, 'limit'>, countBefore: number
   return target.limit !== null && countBefore >= target.limit;
 }
 
-/** What moving an item to a column sets on its task, as the Tasks board does: the column's category as its status, 100% in done and 0% in not started. */
-export function moveSets(category: ColumnCategory, percentComplete: number): { status: ColumnCategory; percentComplete: number } {
-  return { status: category, percentComplete: category === 'done' ? 100 : category === 'not_started' ? 0 : percentComplete };
-}
-
-/** Where a returned item goes (section 8.2): the first column whose category is `in_progress`. */
-export function returnColumn(columns: readonly BoardColumn[]): BoardColumn | null {
-  return columns.find((c) => c.category === 'in_progress') ?? null;
-}
-
 /** The column the phone's board opens on (section 9.3): the first `in_progress` column holding anything, otherwise the first column. */
 export function openingColumn(columns: readonly BoardColumn[], counts: ReadonlyMap<string, number>): BoardColumn | null {
   return columns.find((c) => c.category === 'in_progress' && (counts.get(c.id) ?? 0) > 0) ?? columns[0] ?? null;
@@ -78,10 +68,4 @@ export function openingColumn(columns: readonly BoardColumn[], counts: ReadonlyM
 export function columnsToMoveTo(columns: readonly BoardColumn[], removing: string): BoardColumn[] {
   const gone = columns.find((c) => c.id === removing);
   return gone ? columns.filter((c) => c.id !== removing && c.category === gone.category) : [];
-}
-
-/** The board's columns over their limit, for the resources ring (section 17.4); null when no column has a limit. */
-export function columnsOverLimit(columns: readonly BoardColumn[], counts: ReadonlyMap<string, number>): { id: string; name: string; count: number; limit: number }[] | null {
-  if (!columns.some((c) => c.limit !== null)) return null;
-  return columns.filter((c) => limitState(counts.get(c.id) ?? 0, c.limit) === 'over').map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id) ?? 0, limit: c.limit! }));
 }

@@ -79,7 +79,6 @@ export const WhatIfChange = z.discriminatedUnion('kind', [
 ]);
 export type WhatIfChange = z.infer<typeof WhatIfChange>;
 export type WhatIfChangeKind = WhatIfChange['kind'];
-export const WHAT_IF_CHANGE_KINDS = ['duration', 'start', 'dependency', 'assumption', 'duty', 'overlap', 'daysOff', 'weekdays', 'defer', 'cost'] as const satisfies readonly WhatIfChangeKind[];
 
 export const WhatIfChanges = z.array(WhatIfChange).max(WHAT_IF_LIMITS.changes);
 
@@ -796,19 +795,4 @@ export function compareFacts(results: readonly { id: string; result: WhatIfResul
     if (!keepsMost || late < keepsMost.late) keepsMost = { id: rid, late };
   }
   return { first, keepsMost };
-}
-
-/** Whether a scenario holds a change that never applies to the Schedule: a change of scope or a typed cost. */
-export function needsOwnRoute(changes: readonly WhatIfChange[]): { scope: boolean; cost: boolean } {
-  return { scope: changes.some((c) => c.kind === 'defer'), cost: changes.some((c) => c.kind === 'cost') };
-}
-
-/** The tasks a scenario's Schedule edits name, for the refusal when one changed since it was worked out. */
-export function touchedTasks(edits: Pick<ScheduleEdits, 'tasks' | 'links'>, links: readonly { id: string; successorId: string }[]): string[] {
-  const out = new Set(edits.tasks.map((t) => t.taskId));
-  for (const e of edits.links) {
-    const l = links.find((x) => x.id === e.linkId);
-    if (l) out.add(l.successorId);
-  }
-  return [...out];
 }

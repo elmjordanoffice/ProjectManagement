@@ -18,18 +18,12 @@ import {
   type ReportQueryDraft,
 } from './reportCatalogue';
 import {
-  allowedFigures,
   BLOCK_RULES,
-  entryInclusion,
-  flagReason,
-  offeredBlocks,
   REPORT_BLOCKS,
   REPORT_KIND_INFO,
   REPORT_KINDS,
   reportAudience,
   customBlockRule,
-  reportHolds,
-  shareRefusals,
 } from './reports';
 import { dueOf } from './trouble';
 import { planId, SEED_IDS, seedProject } from './test/seedProject';
@@ -223,7 +217,6 @@ describe('the six ready-made reports', () => {
     expect(reportAudience('steering_pack', { ruleAudiencePartyIsClient: true })).toBe('client');
     expect(reportAudience('milestone_closure', { milestoneOwedToParty: true })).toBe('client');
     expect(reportAudience('milestone_closure')).toBe('sponsor');
-    expect(offeredBlocks('client_progress', 'team')).toEqual([]);
   });
 
   it('give each audience each block as section 12.3 sets: client, sponsor, team', () => {
@@ -253,47 +246,6 @@ describe('the six ready-made reports', () => {
     expect(Object.values(REPORT_KIND_INFO).flatMap((k) => k.blocks).every((b) => REPORT_BLOCKS.includes(b))).toBe(true);
   });
 
-  it('hold what the project manager needs in a weekly status for the sponsor only, and never the budget for the team', () => {
-    expect(offeredBlocks('weekly_status', 'sponsor').map((b) => b.block)).toContain('pm_needs');
-    expect(offeredBlocks('weekly_status', 'team').map((b) => b.block)).not.toContain('pm_needs');
-    expect(offeredBlocks('monthly', 'team').map((b) => b.block)).not.toContain('budget');
-    expect(offeredBlocks('monthly', 'sponsor').map((b) => b.block)).toContain('budget');
-    // The client progress report offers no expected date (journey C1).
-    expect(offeredBlocks('client_progress', 'client').map((b) => b.block)).not.toContain('milestones_expected');
-  });
-
-  it('carries figures each audience may read; budget figures never reach the team, even on purpose', () => {
-    expect(allowedFigures('monthly', 'sponsor')).toContain('budget.forecast');
-    expect(allowedFigures('monthly', 'team', ['budget'])).not.toContain('budget.forecast');
-    // A pack for the client leaves out the status, forecast and budget unless included on purpose.
-    expect(allowedFigures('steering_pack', 'client')).not.toContain('status.word');
-    expect(allowedFigures('steering_pack', 'client', ['status_forecast', 'budget'])).toEqual(expect.arrayContaining(['status.word', 'budget.forecast']));
-  });
-
-  it('flags entries for the audience: risks safe to share, decisions from minutes with the party, their own dates', () => {
-    expect(entryInclusion('risks_issues', 'client', { safe: true }, 'qamar')).toBe('in');
-    expect(entryInclusion('risks_issues', 'client', { safe: false }, 'qamar')).toBe('flagged');
-    expect(entryInclusion('risks_issues', 'team', { safe: false }, null)).toBe('flagged');
-    expect(entryInclusion('risks_issues', 'sponsor', { safe: false }, null)).toBe('in');
-    expect(entryInclusion('decisions', 'client', { fromMinutesWith: ['qamar'] }, 'qamar')).toBe('in');
-    expect(entryInclusion('decisions', 'client', {}, 'qamar')).toBe('flagged');
-    expect(entryInclusion('change_requests', 'client', { partyId: 'bayan' }, 'qamar')).toBe('never');
-    expect(entryInclusion('coming_up', 'client', { partyId: 'qamar' }, 'qamar')).toBe('in');
-    expect(entryInclusion('pm_needs', 'client', {}, 'qamar')).toBe('never');
-    expect([flagReason('client'), flagReason('team'), flagReason('sponsor')]).toEqual(['internal', 'not_whole_team', null]);
-  });
-
-  it('refuses the team and observer ticks while the monthly report holds budget figures or change requests (section 1, item 3)', () => {
-    const blocks = offeredBlocks('monthly', 'sponsor').map((b) => b.block);
-    const holds = reportHolds(blocks, { internalEntries: false, statusAmounts: false });
-    expect(shareRefusals('team', holds)).toEqual(['budget', 'decisions', 'payments', 'changes']);
-    expect(shareRefusals('observer', holds)).toEqual(['budget', 'changes']);
-    expect(shareRefusals('sponsor', holds)).toEqual([]);
-    const plain = { internalEntries: false, statusAmounts: false };
-    expect(shareRefusals('team', reportHolds(['heading', 'summary', 'milestones', 'work', 'coming_up'], plain))).toEqual([]);
-    expect(shareRefusals('observer', reportHolds(['risks_issues', 'pm_needs'], { internalEntries: true, statusAmounts: false }))).toEqual(['internal_entries', 'pm_needs']);
-  });
-
   it('gives a saved custom report added as a block the strictest rule of its measures’ blocks (section 12.3)', () => {
     for (const m of ['tasks_late', 'tasks_overdue'] as const) expect(['client', 'sponsor', 'team'].map((a) => customBlockRule([m], a as 'client'))).toEqual(['flagged', 'in', 'in']);
     for (const m of ['milestones_missed', 'milestones_overdue'] as const) expect(['client', 'sponsor', 'team'].map((a) => customBlockRule([m], a as 'client'))).toEqual(['in', 'in', 'in']);
@@ -303,18 +255,5 @@ describe('the six ready-made reports', () => {
     expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['commitments_at_risk'], a as 'client'))).toEqual(['never', 'never', 'never']);
     expect(customBlockRule(['milestones_missed', 'risks_open'], 'team')).toBe('flagged');
     expect(customBlockRule(['milestones_missed', 'change_requests'], 'team')).toBe('never');
-    // What it counts keeps the team and observers from reading it, as the block of the same records would.
-    const holds = reportHolds(['heading'], { internalEntries: false, statusAmounts: false, customMeasures: ['risks_open', 'amount_paid', 'change_requests'] });
-    expect(shareRefusals('team', holds)).toEqual(['budget', 'internal_entries', 'payments', 'changes']);
-    expect(shareRefusals('observer', holds)).toEqual(['budget', 'internal_entries', 'changes']);
-  });
-
-  it('counts any amount a report holds as budget figures: the amounts its status names, and a payment’s', () => {
-    const status = reportHolds(['heading', 'status_forecast', 'milestones'], { internalEntries: false, statusAmounts: true });
-    expect(shareRefusals('team', status)).toEqual(['budget']);
-    expect(shareRefusals('observer', status)).toEqual(['budget']);
-    expect(shareRefusals('team', reportHolds(['heading', 'status_forecast'], { internalEntries: false, statusAmounts: false }))).toEqual([]);
-    expect(shareRefusals('observer', reportHolds(['heading', 'payments'], { internalEntries: false, statusAmounts: false }))).toEqual(['budget']);
-    expect(shareRefusals('observer', reportHolds(['heading', 'change_requests'], { internalEntries: false, statusAmounts: false }))).toEqual(['changes']);
   });
 });

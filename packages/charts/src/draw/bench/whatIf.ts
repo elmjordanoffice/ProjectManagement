@@ -1,4 +1,4 @@
-import { cornersPath, diamond, spanBar } from '../marks';
+import { diamond, spanBar } from '../marks';
 import { across, box, dashes, dayScale, down, type DayScale, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';
 import { ganttAxis } from './gantt';
@@ -306,6 +306,3 @@ export function laneHead({ width, small, sizeOf }: Pick<WorkRoom, 'width' | 'sma
     ],
   };
 }
-
-/** The four corners alone, for a list's own mark of a date that is only tried. */
-export const triedMark = (r: number): Shape => ({ d: cornersPath(r + 1, r + 1, r), line: 'ink', width: 1.9 });

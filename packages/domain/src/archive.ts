@@ -105,37 +105,3 @@ export function filesOrder<T extends Pick<ArchiveItem, 'waits' | 'datedOn' | 'ad
       Number(b.waits) - Number(a.waits) || b.datedOn.localeCompare(a.datedOn) || b.addedOn.localeCompare(a.addedOn) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
   );
 }
-
-export type ArchiveGrouping = 'kind' | 'stage' | 'month';
-
-/** Groups items so each appears exactly once: by kind in the index's order, by stage in the project's order, by month newest first. */
-export function groupItems<T extends Pick<ArchiveItem, 'type' | 'stage' | 'datedOn'>>(items: T[], by: ArchiveGrouping): { key: string; items: T[] }[] {
-  const keyOf = (i: T) => (by === 'kind' ? groupKindOf[i.type] : by === 'stage' ? i.stage : i.datedOn.slice(0, 7));
-  const groups = new Map<string, T[]>();
-  for (const i of items) {
-    const k = keyOf(i);
-    groups.set(k, [...(groups.get(k) ?? []), i]);
-  }
-  const order =
-    by === 'kind'
-      ? [...ARCHIVE_GROUP_KINDS]
-      : by === 'stage'
-        ? (['initiating', 'planning', 'executing', 'closing'] as string[])
-        : [...groups.keys()].sort((a, b) => b.localeCompare(a));
-  return order.filter((k) => groups.has(k)).map((k) => ({ key: k, items: groups.get(k)! }));
-}
-
-/** Whether an item matches the Files view's filters: a tag, a lifecycle, who added it, and words. */
-export function matchesFilters(
-  item: { tags: string[]; lifecycle: string; addedBy: string | null; searchable: string },
-  f: { tag?: string | null; lifecycle?: string | null; addedBy?: string | null; words?: string | null },
-): boolean {
-  if (f.tag && !item.tags.some((t) => foldTag(t) === foldTag(f.tag!))) return false;
-  if (f.lifecycle && item.lifecycle !== f.lifecycle) return false;
-  if (f.addedBy && item.addedBy !== f.addedBy) return false;
-  if (f.words) {
-    const hay = foldText(item.searchable);
-    if (!f.words.split(/\s+/).filter(Boolean).every((w) => hay.includes(foldTag(w)))) return false;
-  }
-  return true;
-}

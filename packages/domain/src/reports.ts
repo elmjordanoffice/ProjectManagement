@@ -50,8 +50,6 @@ export type ReportBlock = (typeof REPORT_BLOCKS)[number];
 
 /** The blocks of work in sprints, held only by the reports of a project with sprints. */
 export const AGILE_REPORT_BLOCKS = ['sprints', 'releases', 'velocity'] as const satisfies readonly ReportBlock[];
-export type AgileReportBlock = (typeof AGILE_REPORT_BLOCKS)[number];
-const isAgileBlock = (block: ReportBlock): block is AgileReportBlock => (AGILE_REPORT_BLOCKS as readonly ReportBlock[]).includes(block);
 
 /**
  * How an audience gets a block by default:
@@ -156,55 +154,6 @@ export function reportAudience(kind: ReportKind, context: { ruleAudiencePartyIsC
 }
 
 /**
- * The blocks a report of a kind offers its audience, each with how the audience gets it; blocks never
- * offered are left out, and so are the blocks of work in sprints unless the project works in sprints.
- */
-export function offeredBlocks(kind: ReportKind, audience: ReportAudience, sprints = false): { block: ReportBlock; rule: Exclude<BlockRule, 'never'> }[] {
-  if (!REPORT_KIND_INFO[kind].audiences.includes(audience)) return [];
-  // So the weekly status holds what the project manager needs only for a sponsor audience, and no report holds the budget for the team.
-  return REPORT_KIND_INFO[kind].blocks
-    .filter((block) => sprints || !isAgileBlock(block))
-    .map((block) => ({ block, rule: BLOCK_RULES[block][audience] }))
-    .filter((b): b is { block: ReportBlock; rule: Exclude<BlockRule, 'never'> } => b.rule !== 'never');
-}
-
-/** An entry a block may hold: a register entry, a decision, a change request, a payment, a date, a backlog item, a release. */
-export interface BlockEntry {
-  /** A register entry marked safe to share outside. */
-  safe?: boolean;
-  /** The party it concerns: owed to, sent to, delivered to, or due from; for a release, the party its milestone is owed to. */
-  partyId?: string | null;
-  /** For a backlog item: the parties it is shared with. */
-  sharedWith?: readonly string[];
-  /** For a decision: the parties of the meetings whose minutes it came from. */
-  fromMinutesWith?: readonly string[];
-}
-
-/** Whether an entry is in a block for an audience by default, flagged if added, or never offered. */
-export function entryInclusion(block: ReportBlock, audience: ReportAudience, entry: BlockEntry, party: string | null): 'in' | 'flagged' | 'never' {
-  const rule = BLOCK_RULES[block][audience];
-  switch (rule) {
-    case 'yes':
-      return 'in';
-    case 'flagged':
-      return 'flagged';
-    case 'never':
-      return 'never';
-    case 'safe_only':
-      return entry.safe ? 'in' : 'flagged';
-    case 'own_party':
-      return party !== null && entry.partyId === party ? 'in' : 'never';
-    case 'minutes_party':
-      return party !== null && (entry.fromMinutesWith ?? []).includes(party) ? 'in' : 'flagged';
-    case 'sent_to_party':
-    case 'party_releases':
-      return party !== null && entry.partyId === party ? 'in' : 'never';
-    case 'shared_items':
-      return party !== null && (entry.sharedWith ?? []).includes(party) ? 'in' : 'never';
-  }
-}
-
-/**
  * The block whose audience rule each measure of the custom report catalogue follows when a saved
  * custom report is added to a report as a block (section 12.3). The confidence count is in no report:
  * it counts check-ins, which every report's audience reads only in part or not at all.
@@ -260,82 +209,4 @@ export function customBlockRule(measures: readonly Measure[], audience: ReportAu
   return rules.includes('never') ? 'never' : rules.includes('flagged') ? 'flagged' : 'in';
 }
 
-/** Why a flagged item is flagged for its audience; the sponsor reads everything a report can hold. */
-export function flagReason(audience: ReportAudience): 'internal' | 'not_whole_team' | null {
-  return audience === 'client' ? 'internal' : audience === 'team' ? 'not_whole_team' : null;
-}
-
-/** The figures each block carries, as the template fields name them (section 12.6). */
-export const BLOCK_FIGURES: Readonly<Partial<Record<ReportBlock, readonly string[]>>> = {
-  status_forecast: ['status.word', 'status.since', 'status.sentence', 'status.updated', 'status.note', 'forecast.likely', 'forecast.earliest', 'forecast.contract_date', 'forecast.method'],
-  budget: ['budget.total', 'budget.spent', 'budget.work_done', 'budget.forecast', 'budget.as_budgeted', 'budget.costs_to'],
-  milestones: ['milestone.name', 'milestone.deliverables', 'milestone.baseline_date', 'milestone.contract_date', 'milestone.source', 'milestone.done_on', 'milestone.acceptance', 'milestone.payment'],
-};
-
-/**
- * The figures a report may carry for its audience: those of the blocks it offers by default, and of
- * flagged blocks the project manager included on purpose. Budget figures never reach the team, even
- * on purpose.
- */
-export function allowedFigures(kind: ReportKind, audience: ReportAudience, includedOnPurpose: readonly ReportBlock[] = []): string[] {
-  return offeredBlocks(kind, audience)
-    .filter((b) => b.rule !== 'flagged' || includedOnPurpose.includes(b.block))
-    .flatMap((b) => BLOCK_FIGURES[b.block] ?? []);
-}
-
-/** What a report holds, for the sharing ticks of "Mark as sent". */
-export interface ReportHolds {
-  /** Budget figures: any amount of money it holds, the budget's, a payment's, or one its status names. */
-  budget: boolean;
-  /** Register entries not marked safe to share outside. */
-  internalEntries: boolean;
-  decisions: boolean;
-  payments: boolean;
-  /** Change requests, which are the managers' (docs/architecture.md section 4.1). */
-  changes: boolean;
-  /** What the project manager needs from the sponsor. */
-  pmNeeds: boolean;
-}
-
 export type ShareRefusal = 'budget' | 'internal_entries' | 'decisions' | 'payments' | 'changes' | 'pm_needs';
-
-/**
- * What a report holds, from its blocks, whether any register entry in it is internal, whether its
- * status names an amount (the cost reasons in a report for the sponsor), and the measures of the
- * saved custom reports it holds as a block. The budget and payments blocks hold amounts of their own,
- * and a custom report holds what its measures count: amounts, register entries (a count takes in
- * those not marked safe to share outside), decisions or change requests.
- */
-export function reportHolds(blocks: readonly ReportBlock[], held: { internalEntries: boolean; statusAmounts: boolean; customMeasures?: readonly Measure[] }): ReportHolds {
-  const has = (b: ReportBlock) => blocks.includes(b);
-  const custom = (held.customMeasures ?? []).map((m) => MEASURE_BLOCK[m]);
-  const counts = (b: ReportBlock) => has(b) || custom.includes(b);
-  return {
-    budget: counts('budget') || counts('payments') || held.statusAmounts,
-    internalEntries: held.internalEntries || custom.includes('risks_issues'),
-    decisions: counts('decisions'),
-    payments: counts('payments'),
-    changes: counts('change_requests'),
-    pmNeeds: has('pm_needs'),
-  };
-}
-
-/**
- * Why a role cannot be ticked to read a sent report in the app (section 12.5), the first reason
- * first; empty when it can. The team is refused while the report holds budget figures (any amount),
- * register entries not marked safe to share outside, decisions, payments, change requests, or what
- * the project manager needs from the sponsor; observers while it holds budget figures, such entries,
- * change requests, or what the project manager needs. The sponsor reads everything a report can hold.
- * `app.mark_outgoing_sent` refuses the same ticks.
- */
-export function shareRefusals(role: 'team' | 'observer' | 'sponsor', holds: ReportHolds): ShareRefusal[] {
-  if (role === 'sponsor') return [];
-  const out: ShareRefusal[] = [];
-  if (holds.budget) out.push('budget');
-  if (holds.internalEntries) out.push('internal_entries');
-  if (role === 'team' && holds.decisions) out.push('decisions');
-  if (role === 'team' && holds.payments) out.push('payments');
-  if (holds.changes) out.push('changes');
-  if (holds.pmNeeds) out.push('pm_needs');
-  return out;
-}

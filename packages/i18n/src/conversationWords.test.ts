@@ -1,43 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { channelReadersLine, conversationRefusal, mentionsLine, removedMessageLine, repliesPhrase, saidElsewhereLine, saidElsewhereName } from './conversationWords';
+import { conversationRefusal, removedMessageLine, saidElsewhereName } from './conversationWords';
 import { isolate } from './format';
 import { ar, en } from './index';
 
-const [LAYLA, HANA, YOUSEF] = ['Layla Haddad', 'Hana Aziz', 'Yousef Karim'];
+const HANA = 'Hana Aziz';
 
 describe('the conversation’s words', () => {
-  it('say who reads the channel, and Deputy only when it does', () => {
-    expect(channelReadersLine('en', [LAYLA!, HANA!, YOUSEF!], true)).toBe('Read by Layla Haddad, Hana Aziz and Yousef Karim. Deputy reads it too and suggests commitments and decisions.');
-    expect(channelReadersLine('en', [LAYLA!, HANA!], false)).toBe('Read by Layla Haddad and Hana Aziz.');
-    // «و» stands apart before Latin letters, and joins an Arabic name.
-    expect(channelReadersLine('ar', [LAYLA!, HANA!, YOUSEF!], true)).toBe(
-      `يقرؤها: ${isolate(LAYLA!)} و ${isolate(HANA!)} و ${isolate(YOUSEF!)}. ويقرؤها النائب أيضًا ويقترح الالتزامات والقرارات.`,
-    );
-    expect(channelReadersLine('ar', [LAYLA!, 'هناء عزيز'], false)).toBe(`يقرؤها: ${isolate(LAYLA!)} و${isolate('هناء عزيز')}.`);
-  });
-
   it('say who said words added by hand, where and when, and who added them, so they never look like the person’s own post', () => {
-    const said = { name: 'Sami Odeh', where: 'teams', on: '2027-03-08', by: HANA! } as const;
-    expect(saidElsewhereLine('en', said)).toBe('Sami Odeh, in Teams on 8 March 2027 · added by Hana Aziz');
-    expect(saidElsewhereLine('en', { ...said, where: 'phone' })).toBe('Sami Odeh, by phone on 8 March 2027 · added by Hana Aziz');
-    expect(saidElsewhereLine('ar', said)).toBe(`${isolate('Sami Odeh')}، عبر Teams في 8 مارس 2027 · الإضافة: ${isolate(HANA!)}`);
+    const said = { name: 'Sami Odeh', where: 'teams', on: '2027-03-08', by: HANA } as const;
     expect(saidElsewhereName('en', said)).toBe('Added by Hana Aziz, said by Sami Odeh');
-    expect(saidElsewhereName('ar', said)).toBe(`الإضافة: ${isolate(HANA!)}، والكلام لـ ${isolate('Sami Odeh')}`);
-    // Someone nobody names any more is said so, never left as a gap.
-    expect(saidElsewhereLine('en', { ...said, name: null })).toBe('Someone who has left, in Teams on 8 March 2027 · added by Hana Aziz');
-  });
-
-  it('count replies and the reader’s own mentions with every Arabic plural form', () => {
-    expect([1, 2, 5].map((n) => repliesPhrase('en', n))).toEqual(['1 reply', '2 replies', '5 replies']);
-    expect([0, 1, 2, 3, 12, 100].map((n) => repliesPhrase('ar', n))).toEqual(['لا ردود', 'رد واحد', 'ردّان', '3 ردود', '12 ردًا', '100 رد']);
-    expect([1, 4].map((n) => mentionsLine('en', n))).toEqual(['1 message mentions you.', '4 messages mention you.']);
-    expect([1, 2, 3, 12, 100].map((n) => mentionsLine('ar', n))).toEqual([
-      'رسالة واحدة فيها إشارة إليك.',
-      'رسالتان فيهما إشارة إليك.',
-      '3 رسائل فيها إشارة إليك.',
-      '12 رسالة فيها إشارة إليك.',
-      '100 رسالة فيها إشارة إليك.',
-    ]);
+    expect(saidElsewhereName('ar', said)).toBe(`الإضافة: ${isolate(HANA)}، والكلام لـ ${isolate('Sami Odeh')}`);
   });
 
   it('leave a removed message its place, and name the project manager alone when they removed it', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadinessItem } from '@almodeer/domain';
 import { ar, en } from '@almodeer/i18n';
-import { readyToMove, wayOf } from './readinessNext';
+import { wayOf } from './readinessNext';
 
 const item = (extra: Partial<ReadinessItem>) => ({ key: 'k', status: 'missing', plan: null, ...extra }) as ReadinessItem;
 
@@ -24,20 +24,5 @@ describe('where each readiness item is settled', () => {
     expect(wayOf(en, item({ status: 'ready', plan: 'charter', reason: 'purpose_stated' }))).toBeNull();
     expect(wayOf(en, item({ reason: 'needs_your_mark' }))).toBeNull();
     expect(wayOf(en, item({ reason: 'no_payments_yet' }))).toBeNull();
-  });
-});
-
-describe('whether the stage is ready to move on', () => {
-  const lists = (...statuses: ReadinessItem['status'][]) => [{ stage: 'initiating', items: statuses.map((status) => item({ status })) }];
-
-  it('names the next stage once every item is ready or does not apply', () => {
-    expect(readyToMove(lists('ready', 'not_applicable'), 'initiating')).toBe('planning');
-    expect(readyToMove(lists('ready', 'missing'), 'initiating')).toBeNull();
-  });
-
-  it('is null while the list is unknown or empty, and after the last stage', () => {
-    expect(readyToMove(undefined, 'initiating')).toBeNull();
-    expect(readyToMove(lists(), 'initiating')).toBeNull();
-    expect(readyToMove([{ stage: 'closing', items: [item({ status: 'ready' })] }], 'closing')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber, isoOfDay } from '../../time';
 import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
-import { layCascade, layMoves, pathAt, seenAt, wayOf, type CascadeData, type CascadeLaid, type CascadeRow, type Moving, type Shape } from '../index';
+import { layCascade, pathAt, seenAt, wayOf, type CascadeData, type CascadeLaid, type CascadeRow, type Moving, type Shape } from '../index';
 
 const d = dayNumber;
 /** What is drawn at `p`, 0 being the plan as it is and 1 the change. */
@@ -202,44 +202,5 @@ describe('marks that travel', () => {
   it('fade, or are swapped where they turn', () => {
     expect([0, 0.25, 1].map((p) => seenAt([0, 1], undefined, p))).toEqual([0, 0.25, 1]);
     expect([0.4, 0.6].map((p) => seenAt([1, 0], 0.5, p))).toEqual([1, 0]);
-  });
-});
-
-describe('work that moves', () => {
-  const rows = [
-    { id: 'interviews', planned: ['2027-01-24', '2027-02-04'], moves: ['2027-03-10', '2027-03-21'] },
-    { id: 'document', planned: ['2027-01-31', '2027-02-14'], moves: ['2027-03-10', '2027-03-24'] },
-    { id: 'signed', planned: ['2027-02-18', '2027-02-18'], moves: ['2027-03-25', '2027-03-25'], milestone: true },
-    { id: 'booking', planned: ['2027-03-01', '2027-04-11'], moves: ['2027-04-05', '2027-05-16'] },
-  ].map((r) => ({ id: r.id, planned: [d(r.planned[0]!), d(r.planned[1]!)] as const, moves: [d(r.moves[0]!), d(r.moves[1]!)] as const, milestone: r.milestone ?? false }));
-  const say = (key: string): Said => (key.startsWith('month') || key === 'today' ? words(1064)(key) : key === 'more' ? '16 more tasks' : 'Integrate with the hospital information system and its test environments');
-
-  it.each([[1064, 1], [520, 1], [440, 1], [350, 1], [700, 2], [350, 2]])('keeps its words apart and clear of its marks at %i and text %i', (width, scale) => {
-    const { laid, room } = settle(width, scale, say, (r) => layMoves(r, { today: TODAY, rows, monthName }));
-    const all = setWords(laid.places, room);
-    expect(outside(all, width, laid.height)).toEqual([]);
-    expect(overlapping(all)).toEqual([]);
-    expect(crossed(all, laid.over, 3)).toEqual([]);
-    expect(broken(laid.places, say, room)).toEqual([]);
-    expect(crossed(all.filter((w) => !w.key.startsWith('month')), laid.under)).toEqual([]);
-  });
-
-  it('draws the new place in outline and as long as its days', () => {
-    const { laid } = settle(1064, 1, say, (r) => layMoves(r, { today: TODAY, rows, monthName }));
-    const bars = laid.over.filter((s) => s.width === 1.5 && !s.dash && s.line === 'ink').map((s) => span(s.d));
-    expect(bars).toHaveLength(3);
-    const per = bars.map(([a, b], i) => (b - a + 1.5) / [12, 15, 42][i]!);
-    expect(per[0]).toBeCloseTo(per[2]!, 1);
-    expect(per[1]).toBeCloseTo(per[2]!, 1);
-    // Moved work starts today or later.
-    const today = pieces(laid.under.find((s) => s.line === 'today')!.d)[0]![0];
-    expect(bars[0]![0]).toBeGreaterThanOrEqual(today);
-  });
-
-  it('names a row over its own bar on a phone, nearer to it than to the one above', () => {
-    const { laid, room } = settle(350, 1, say, (r) => layMoves(r, { today: TODAY, rows: rows.filter((x) => !x.milestone), monthName }));
-    const names = setWords(laid.places.filter((p) => p.key.startsWith('name')), room);
-    const bars = laid.over.filter((s) => s.width === 1.5 && !s.dash).map((s) => pieces(s.d).flatMap(([, a, , b]) => [a, b]));
-    names.slice(1).forEach((name, i) => expect(Math.min(...bars[i + 1]!) - name.bottom).toBeLessThan(name.top - Math.max(...bars[i]!)));
   });
 });

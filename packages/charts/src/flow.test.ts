@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowRoles, layoutFlowOverTime, layoutItemAge } from './flow';
-import { flowDaysShown, flowOverTimeSvg, itemAgeSvg } from './svgFlow';
+import { flowDaysShown, flowRoles, layoutFlowOverTime } from './flow';
 
 const COLUMNS = [
   { id: 'todo', category: 'not_started' as const },
@@ -84,46 +83,5 @@ describe('flow over time (section 14.2, decision E60)', () => {
     const today = days.at(-1)!.day;
     expect([390, 820, 1440].map((w) => flowDaysShown(days, today, w).length)).toEqual([10, 20, 40]);
     expect(flowDaysShown(days, today, 1440, days[30]!.day).length).toBe(10);
-    const words = { column: (id: string, n: number) => `${id} ${n}`, day: (d: string) => d.slice(8), today: 'Today' };
-    const a = flowOverTimeSvg({ columns: COLUMNS, days, today, width: 390, words, title: 'Flow', dir: 'ltr' });
-    const b = flowOverTimeSvg({ columns: COLUMNS, days, today, width: 390, words, title: 'Flow', dir: 'ltr' });
-    expect(a.svg).toBe(b.svg);
-    expect(a.svg).not.toMatch(/<path/);
-    expect(a.svg).toContain('done 39');
-    // Today: the blue today line and its word under the last bar.
-    expect(a.svg).toContain('>Today</text>');
-    expect(a.svg.match(/stroke="#0066CC"/g)).toHaveLength(1);
-  });
-});
-
-describe('item age (section 14.3)', () => {
-  it('draws one bar per item, oldest first, the part past the 85 of 100 line in amber', () => {
-    const l = layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }, { id: 'b', days: 4, olderThanMost: false }], line: 8, width: 400, drawing: 'desktop', valueWidth: 100 });
-    expect(l.rows.map((r) => r.id)).toEqual(['a', 'b']);
-    // The bars take the width less the room the widest label needs at their end: 400 − 104 = 296 for 12 working days.
-    const { ink, amber } = l.rows[0]!;
-    expect([ink.x, ink.width, amber!.x, amber!.width]).toEqual([0, 197.33, 197.33, 98.67]);
-    expect(l.rows[1]!.amber).toBeNull();
-    expect(l.line!.x).toBe(197.33);
-    const rtl = layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 8, width: 400, drawing: 'desktop', valueWidth: 100, dir: 'rtl' });
-    expect([rtl.rows[0]!.ink.x, rtl.rows[0]!.amber!.x, rtl.line!.x]).toEqual([202.67, 104, 202.67]);
-    expect(rtl.rows[0]!.label.anchor).toBe('end');
-    // The line's label sits at the line, and the words it passes behind sit on a halo of the card's colour.
-    const svg = itemAgeSvg({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 8, width: 400, words: { name: () => 'Check insurance cover', value: () => '12 working days · In progress', older: 'Older than most', line: '85 of 100: 8 working days or less' }, title: 'Age', dir: 'ltr' });
-    expect(svg.svg).toMatch(/<line [^>]*\/><text [^>]*paint-order="stroke"[^>]*>Check insurance cover</);
-    // It runs from the line in the reading direction, where it fits.
-    expect(svg.svg).toMatch(/<text x="92" y="11" [^>]*text-anchor="start"[^>]*>85 of 100: 8 working days or less</);
-    // Near the far end, it runs back from the line.
-    const far = layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 11, width: 400, drawing: 'desktop', valueWidth: 100, lineLabelWidth: 180 });
-    expect(far.line!.anchor).toBe('end');
-    expect(layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 2, width: 400, drawing: 'desktop', valueWidth: 100, lineLabelWidth: 180, dir: 'rtl' }).line!.anchor).toBe('end');
-  });
-
-  it('draws no line before ten items have finished', () => {
-    const l = layoutItemAge({ items: [{ id: 'a', days: 3, olderThanMost: false }], line: null, width: 390, drawing: 'phone' });
-    expect([l.line, l.thickness]).toEqual([null, 12]);
-    const svg = itemAgeSvg({ items: [{ id: 'a', days: 3, olderThanMost: false }], line: null, width: 390, words: { name: () => 'Load the clinic list', value: () => '3 working days · In progress', older: 'Older than most', line: null }, title: 'Age', dir: 'ltr' });
-    expect(svg.svg).toContain('Load the clinic list');
-    expect(svg.svg).not.toContain('Older than most');
   });
 });

@@ -6,7 +6,7 @@
  * names and other words written in English keep their own direction.
  */
 import { detachWaw } from './arabicJoin';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { keptDroppedText } from './keptWords';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -68,12 +68,6 @@ export function suggestionWords(locale: Locale, s: { approach: ApproachWord; kep
   };
 }
 
-/** The navigation words an approach adds (section 3): the sub-pages and their views. */
-export function agileNavWords(locale: Locale): { pages: typeof en.agile.pages; backlogViews: typeof en.agile.backlogViews; sprintViews: typeof en.agile.sprintViews } {
-  const w = words(locale);
-  return { pages: w.pages, backlogViews: w.backlogViews, sprintViews: w.sprintViews };
-}
-
 /** "Sprint 4", «الدورة 4». */
 export function sprintName(locale: Locale, n: number): string {
   return interpolate(words(locale).sprint.name, { number: number(locale, n) });
@@ -120,11 +114,6 @@ export function doneOfText(locale: Locale, unit: CountUnitWord, done: number, sc
   return interpolate(words(locale).backlog.doneOf, { done: number(locale, done), scope: amountPhrase(locale, unit, scope, 'of') });
 }
 
-/** "Estimated 5 points by the team": an estimate is the team's. */
-export function estimatedText(locale: Locale, points: number): string {
-  return interpolate(words(locale).backlog.estimatedPoints, { points: countPhrase(locale, 'points', points, 'of') });
-}
-
 // ---------------------------------------------------------------------------------------------
 // The burndown
 // ---------------------------------------------------------------------------------------------
@@ -165,15 +154,6 @@ export function burndownTitle(locale: Locale, b: BurndownForWords, endsOn: strin
     case 'closed':
       return interpolate(t.closed, { number: number(locale, b.number), done: number(locale, b.done ?? 0), scope: amountPhrase(locale, b.unit, b.scope ?? 0, 'of') });
   }
-}
-
-/** The line under the title: "A straight line from the start would leave 3.8 by now. 2 points were added after the start." Null when not running. */
-export function burndownUnderLine(locale: Locale, b: BurndownForWords): string | null {
-  if (b.ideal === null) return null;
-  const w = words(locale).burndown;
-  const first = interpolate(w.straightLine, { ideal: number(locale, b.ideal) });
-  if (b.addedTotal === 0) return first;
-  return `${first} ${pluralise(locale, w.addedAfter, b.addedTotal, { added: amountPhrase(locale, b.unit, b.addedTotal) })}`;
 }
 
 /** "+2 added 3 Mar", beside an addition's step. */
@@ -320,29 +300,9 @@ export function releaseLeftText(locale: Locale, left: { notDone: number; waiting
   return part ? interpolate(w.one, { part }) : null;
 }
 
-/** "3 unfinished items from Sprint 4, 9 points, may come over when it closes." */
-export function comingOverText(locale: Locale, c: { from: number; items: number; unit: CountUnitWord; amount: number }): string {
-  const w = words(locale).sprint;
-  const params = { number: number(locale, c.from) };
-  return c.unit === 'points' ? pluralise(locale, w.comingOverPoints, c.items, { ...params, points: amountPhrase(locale, 'points', c.amount, 'of') }) : pluralise(locale, w.comingOver, c.items, params);
-}
-
 // ---------------------------------------------------------------------------------------------
 // The board
 // ---------------------------------------------------------------------------------------------
-
-/** A column's header beside its name: "Over its limit: 4 of 3", "At its limit: 3 of 3", "2 of 3"; null with no limit. */
-export function columnLimitText(locale: Locale, count: number, limit: number | null): string | null {
-  if (limit === null) return null;
-  const l = words(locale).board.limit;
-  const state = count > limit ? 'over' : count === limit ? 'at' : 'under';
-  return interpolate(l[state], { count: number(locale, count), limit: number(locale, limit) });
-}
-
-/** The question asked once when an item moves into a full column: "In review already holds 3, its limit. Move it anyway?" */
-export function moveQuestion(locale: Locale, column: string, limit: number): string {
-  return interpolate(words(locale).board.ask, { column: own(locale, column), limit: locale === 'ar' ? countPhrase(locale, 'items', limit, 'of') : number(locale, limit) });
-}
 
 /** A default column's name, by its key. */
 export function defaultColumnName(locale: Locale, key: 'to_do' | 'in_progress' | 'in_review' | 'done'): string {
@@ -402,11 +362,6 @@ export function reviewSentenceText(locale: Locale, r: ReviewForWords): string {
   return r.returned === 0 ? interpolate(w.noneReturned, { ...base, accepted }) : interpolate(w.answered, { ...base, accepted, returned: countPhrase(locale, 'items', r.returned) });
 }
 
-/** "2 helped, 1 held us back, 1 to try.": counts, never a score. */
-export function retroSentenceText(locale: Locale, counts: { helped: number; held_back: number; try: number }): string {
-  return interpolate(words(locale).retro.sentence, { helped: number(locale, counts.helped), heldBack: number(locale, counts.held_back), try: number(locale, counts.try) });
-}
-
 /** "4 items wait for your acceptance." */
 export function waitingForAcceptanceText(locale: Locale, count: number): string {
   return pluralise(locale, words(locale).acceptance.waiting, count);
@@ -448,35 +403,6 @@ export function sprintCardText(locale: Locale, card: SprintCardForWords): string
   }
 }
 
-/** A moment's warning (packages/domain `MomentWarning`), with its options' words. */
-export type MomentWarningForWords =
-  | { key: 'planning_unestimated'; number: number; on: string; unestimated: number; options: readonly ('estimate' | 'plan_without')[] }
-  | { key: 'review_left'; number: number; on: string; left: number; unit: CountUnitWord; options: readonly ('move_now' | 'at_close')[] }
-  | { key: 'close_overdue'; number: number; on: string; options: readonly 'close'[] }
-  | { key: 'release_left'; release: string; on: string; left: number; unit: CountUnitWord; options: readonly 'deliver_sheet'[] };
-
-export function momentWarningText(locale: Locale, w: MomentWarningForWords): { text: string; options: string[] } {
-  const m = words(locale).moments;
-  const options = w.options.map((o) => m.options[o]);
-  switch (w.key) {
-    case 'planning_unestimated':
-      return { text: pluralise(locale, m.warnings.planning, w.unestimated, { number: number(locale, w.number), date: longDate(locale, w.on) }), options };
-    case 'review_left':
-      return { text: interpolate(m.warnings.review, { number: number(locale, w.number), date: longDate(locale, w.on), left: amountPhrase(locale, w.unit, w.left) }), options };
-    case 'close_overdue':
-      return { text: interpolate(m.warnings.close, { number: number(locale, w.number), date: longDate(locale, w.on) }), options };
-    case 'release_left':
-      return { text: pluralise(locale, m.warnings.release, w.left, { release: own(locale, w.release), date: longDate(locale, w.on), left: amountPhrase(locale, w.unit, w.left) }), options };
-  }
-}
-
-/** A "Coming up" line: "Sprint 4 review · 11 Mar 2027". */
-export function comingUpText(locale: Locale, m: { kind: 'review' | 'planning'; number: number; on: string } | { kind: 'release'; release: string; on: string }): string {
-  const c = words(locale).moments.comingUp;
-  const date = formatDate(locale, m.on, 'medium');
-  return m.kind === 'release' ? interpolate(c.release, { release: own(locale, m.release), date }) : interpolate(c[m.kind], { number: number(locale, m.number), date });
-}
-
 // ---------------------------------------------------------------------------------------------
 // The status rule, the forecast and the sponsor's home
 // ---------------------------------------------------------------------------------------------
@@ -494,37 +420,9 @@ export function releaseForecastLines(locale: Locale, releases: readonly ReleaseF
     .map((r) => interpolate(words(locale).status.releaseLine, { release: own(locale, releaseNameOf(locale, r)), likely: longDate(locale, r.likely!), average: amountPhrase(locale, r.unit, r.perSprint!, 'of') }));
 }
 
-/** On a Mixed project, in place of step 3c's "At the pace so far" sentence. */
-export function mixedPaceLine(locale: Locale, pace: number): string {
-  return interpolate(words(locale).status.mixedPace, { pace: new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(pace) });
-}
-
-/** "Too early to forecast." with each reason the forecast gives (packages/domain `AgileForecast.tooEarly`). */
-export function tooEarlyLines(locale: Locale, reasons: readonly ('releases' | 'pace')[]): { title: string; reasons: string[] } {
-  const t = words(locale).status.tooEarly;
-  return { title: t.title, reasons: reasons.map((r) => t[r]) };
-}
-
-/** Block 2 of the sponsor's home for a milestone a release delivers: "First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr". */
-export function releaseMilestoneLine(locale: Locale, m: { milestone: string; release: string; unit: CountUnitWord; done: number; scope: number; likely: string | null; due: string }): string {
-  return interpolate(words(locale).status.releaseMilestone, {
-    milestone: own(locale, m.milestone),
-    release: own(locale, m.release),
-    done: number(locale, m.done),
-    scope: amountPhrase(locale, m.unit, m.scope, 'of'),
-    likely: m.likely ? shortDate(locale, m.likely) : '',
-    due: shortDate(locale, m.due),
-  });
-}
-
 // ---------------------------------------------------------------------------------------------
 // Reports, "Since you last looked" and readiness
 // ---------------------------------------------------------------------------------------------
-
-/** An agile block's name in a report, and why a flagged part is flagged for a client. */
-export function agileBlockWords(locale: Locale): { blocks: typeof en.agile.reports.blocks; flagged: typeof en.agile.reports.flagged } {
-  return words(locale).reports;
-}
 
 /** The parts of a "Since you last looked" line of work in sprints its words read (packages/domain `AGILE_SINCE_KINDS`), one of `SinceLineForWords`. */
 export type AgileSinceLineForWords =
@@ -572,11 +470,6 @@ export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords)
     case 'rule_changed':
       return interpolate(s.ruleChanged, { date: longDate(locale, line.on), version: number(locale, line.version) });
   }
-}
-
-/** An agile readiness key's name. */
-export function agileReadinessName(locale: Locale, key: keyof typeof en.agile.readiness.keys): string {
-  return words(locale).readiness.keys[key];
 }
 
 /** An agile readiness item's reason (packages/domain `AgileReadinessItem`). */

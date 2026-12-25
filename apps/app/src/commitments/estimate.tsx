@@ -9,9 +9,9 @@ import type { Delivered } from '@almodeer/domain';
 import { inProgressSince, type Locale, type Messages } from '@almodeer/i18n';
 import { dueParts, type DetailPart } from '../plan/due';
 
-export { canCheckIn, estimateStatus, ownerSays, type Estimate } from './estimateWords';
+export { estimateStatus, ownerSays, type Estimate } from './estimateWords';
 
-export { landsText, reasonText, troubleFlag, type Reasoned } from './estimateWords';
+export { reasonText, type Reasoned } from './estimateWords';
 
 /**
  * "Due 18 Apr · planned 25 Apr": the agreed date and, when it differs, the plan's, as `dueParts` says

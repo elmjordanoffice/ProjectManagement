@@ -136,11 +136,6 @@ export function announcements(held: Held): { whole: Said[]; lines: Said[] } {
 /** Photos shown with no thumbnail yet, which the next answer is asked to bring. */
 export const undrawn = (held: Held): string[] => everyMessage(held).flatMap((m) => m.files.flatMap((f) => (f.kind === 'photo' && f.thumbnail === null ? [f.id] : []))).slice(0, 100);
 
-/** Where a message is among what is held, by the message at the top of its thread. */
-export function threadOf(held: Pick<Held, 'messages'>, id: string): string | null {
-  return held.messages.find((m) => m.id === id || m.replies.shown.some((r) => r.id === id))?.id ?? null;
-}
-
 /** Cards beside the messages they came from: each level with its own, and lower only where the one above needs the room. */
 export function levels(cards: readonly { id: string; at: number; height: number }[], gap: number): { tops: Record<string, number>; foot: number } {
   const tops: Record<string, number> = {};

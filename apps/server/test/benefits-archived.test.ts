@@ -6,7 +6,6 @@
  * included, and the benefit's measure stays as it was. Hana's Today reads the one value due to her.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { archivedDueLine } from '@almodeer/i18n';
 import { playBenefits, type BenefitIds } from '../scripts/benefits';
 import { code, message } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
@@ -80,7 +79,6 @@ describe('benefits after archiving (gate item 20)', () => {
     const due = await p.api('hana').benefits.due.query({ projectId: ids.project });
     expect(due.archivedOn).toBe('2027-04-02');
     expect(due.lines.map((l) => [l.label, l.period])).toEqual([['B3', '2027-03-31']]);
-    expect(archivedDueLine('en', due.archivedOn!, due.lines.length)).toBe('This project was archived on 2 April 2027. 1 benefit value is due.');
     // Omar recorded B1's: nothing is due to him. Salma's access ended with archiving.
     expect((await p.api('omar').benefits.due.query({ projectId: ids.project })).lines).toEqual([]);
     expect((await p.api('salma').benefits.list.query({ projectId: ids.project })).benefits).toEqual([]);

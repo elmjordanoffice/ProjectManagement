@@ -1,13 +1,10 @@
 /** The drawings of people and work: the chain, the cascade, the wait, work that moves, spans of days, the ruler and the rating. */
 export type { WorkPlace, WorkRoom } from './room';
 export * from './cascade';
-export * from './chain';
 export * from './lastWord';
-export * from './lates';
 export * from './months';
 export * from './finishes';
 export * from './given';
-export * from './moves';
 export * from './rating';
 export * from './ruler';
 export * from './sides';

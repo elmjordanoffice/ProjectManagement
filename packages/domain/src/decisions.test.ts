@@ -5,7 +5,6 @@ import {
   changeRequestGaps,
   changesSince,
   changeStatus,
-  codeOptionIds,
   decisionCounts,
   decisionMarks,
   decisionsInOrder,
@@ -52,12 +51,6 @@ describe('the change log', () => {
   it('a change request needs the change and its effect on scope, dates and fee before approval', () => {
     expect(changeRequestGaps({ change: 'Train 60.', effects: { scope: ' ', dates: 'None', fee: '' } })).toEqual(['scope', 'fee']);
     expect(changeRequestGaps({ change: 'Train 60.', effects: { scope: 'Twenty more trainers.', dates: 'None.', fee: 'SAR 40,000.00' } })).toEqual([]);
-  });
-
-  it('gives a request its three options and a slip its three, and a general decision none', () => {
-    expect(codeOptionIds('request')).toEqual(['in_scope', 'change', 'ask_client']);
-    expect(codeOptionIds('slip')).toEqual(['move_date', 'change_plan', 'accept_slip']);
-    expect(codeOptionIds('general')).toEqual([]);
   });
 });
 
