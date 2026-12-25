@@ -165,6 +165,9 @@ const flowing: Answers = {
   'flow.startRetrospective': { number: 2 },
 };
 
+/** The contract's date for go-live, and where the pace lands it ten weeks from today. */
+const overdue = (date: string): Status => landing('2027-03-10', { contract: { ...said['status.read'].forecast!.contract!, date }, earliest: '2027-05-06', likely: '2027-05-20', latest: '2027-05-20' });
+
 /** The two late tasks, with what is known of the first of them. */
 const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
 
@@ -178,6 +181,9 @@ export default {
   given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
   waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),
   good: page(good),
+  /** Go-live's date in the contract is over, last week and today: the word for today stands clear of the late days it is among. */
+  past: page({ ...living(matters), 'status.read': overdue('2027-03-04') }),
+  dueToday: page({ ...living(matters), 'status.read': overdue('2027-03-10') }),
   clear: page(on('2027-04-18', quiet)),
   /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */
   spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
