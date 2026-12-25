@@ -914,6 +914,33 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'typed again: what was begun from a message stays when the message is changed, and that it reads differently is said until it is recorded',
+    story: 'typed/messageChanged',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Check and add…', 'مراجعة وإضافة…') }).first().click();
+      const field = panel.getByRole('textbox').last();
+      const otherwise = panel.getByText(pick(lang, 'The message was changed after you began this. It stands above as it reads now.', 'تغيّرت الرسالة بعد بدء هذا، ونصها أعلاه كما هو الآن.'));
+      const now = panel.getByText('Hana agreed to it for the pilot clinic only.');
+      const words = 'The clinicians asked for it twice';
+      await open();
+      await field.fill(words);
+      if (await otherwise.count()) return 'a message that nobody changed is said to be changed';
+      await panel.getByRole('button', { name: pick(lang, 'Add to the decision log', 'إضافة إلى سجل القرارات') }).click();
+      await otherwise.waitFor();
+      await now.waitFor();
+      if ((await field.inputValue()) !== words) return `once the message was changed, it holds "${await field.inputValue()}"`;
+      await field.pressSequentially('.');
+      if (!(await otherwise.count())) return 'one more letter, and the change isn’t said any more';
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open();
+      await otherwise.waitFor();
+      return (await now.count()) && (await field.inputValue()) === `${words}.` ? null : `opened again, it holds "${await field.inputValue()}"`;
+    },
+  },
+  {
     name: 'typed again: a new check and what a check found are back when they are opened again, and a colleague’s result stands under one’s own',
     story: 'typed/check',
     width: 1440,
@@ -982,6 +1009,80 @@ const checks: Check[] = [
       await said.waitFor();
       const holds = `${await team.getAttribute('aria-pressed')} | ${await day.inputValue()} | ${await called.inputValue()}`;
       return holds === 'true | 24 March 2027 | The rehearsal' ? null : `opened again, it holds "${holds}"`;
+    },
+  },
+  {
+    name: 'typed again: a contract date begun for a task is back when it is opened again, and what a colleague gave it meanwhile stands under it until it is saved again',
+    story: 'typed/contractDate',
+    width: 1440,
+    run: async (page, lang) => {
+      const row = page.getByRole('button', { name: pick(lang, /^Contract date: /, /^موعد العقد: /) });
+      const [day, clause] = [page.getByRole('slider', { name: pick(lang, 'Contract date', 'موعد العقد') }), page.getByRole('textbox', { name: pick(lang, 'Where the contract sets it', 'موضعه في العقد') })];
+      const [said, save] = [page.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.')), page.getByRole('button', { name: pick(lang, /^Save \d/, /^حفظ \d/) })];
+      const holds = async () => `${await day.getAttribute('aria-valuetext')} | ${await clause.inputValue()}`;
+      const again = async () => {
+        await row.click();
+        await clause.waitFor({ state: 'hidden' });
+        await row.click();
+        await clause.waitFor();
+      };
+      await page.getByRole('button', { name: pick(lang, /^Dates\. /, /^المواعيد\. /) }).last().click();
+      await row.click();
+      const none = await holds();
+      await day.focus();
+      await page.keyboard.press('ArrowRight');
+      await clause.fill('Clause 9.1');
+      const mine = await holds();
+      if (mine.split(' | ')[0] === none.split(' | ')[0]) return 'the arrow chose no day';
+      await again();
+      await said.waitFor();
+      if ((await holds()) !== mine) return `opened again, it holds "${await holds()}" in place of "${mine}"`;
+      await save.click();
+      await page.getByText('Clause 4.4 of the annex').first().waitFor();
+      if ((await holds()) !== mine) return `once it was refused, it holds "${await holds()}"`;
+      // While the plan is read again the button waits, and a press on it does nothing.
+      await save.and(page.locator(':not([aria-busy])')).click();
+      await clause.waitFor({ state: 'hidden' });
+      await row.click();
+      await clause.waitFor();
+      return (await holds()) === mine && !(await said.count()) ? null : `once it is saved, it holds "${await holds()}"${(await said.count()) ? ' and says that it isn’t' : ''}`;
+    },
+  },
+  {
+    name: 'typed again: the day of a contract event, and what an unreadable paper is kept as, are back after they were refused, each in its own panel',
+    story: 'typed/contractPanels',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
+      const open = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      const again = async (name: string) => {
+        await panel.getByRole('alert').waitFor();
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+        await open(name);
+        await said.waitFor();
+      };
+      const [event, paper] = [pick(lang, 'Prepare', 'جهّز'), pick(lang, 'Keep the scan in the archive', 'حفظ النسخة الممسوحة ضوئيًا في الأرشيف')];
+      const [day, note] = [panel.getByRole('textbox', { name: pick(lang, 'It happened on', 'وقع في') }), panel.getByRole('textbox', { name: pick(lang, 'What happened', 'ما حدث') })];
+      await open(event);
+      await day.fill('9/3/2027');
+      await note.fill('Both sides signed in Riyadh');
+      await panel.getByRole('button', { name: event, exact: true }).click();
+      await again(event);
+      const held = `${await day.inputValue()} | ${await note.inputValue()}`;
+      if (!/2027/.test(held) || !held.endsWith('| Both sides signed in Riyadh')) return `the event holds "${held}"`;
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+
+      const [letter, words] = [panel.getByRole('radio', { name: pick(lang, 'Correspondence', 'مراسلات') }), panel.getByRole('textbox', { name: pick(lang, 'Description', 'الوصف') })];
+      await open(paper);
+      if (await said.count()) return 'the paper’s panel says that something was written in it';
+      await letter.click();
+      await words.fill('The letter of award');
+      await panel.getByRole('button', { name: pick(lang, 'Keep in the archive', 'حفظه في الأرشيف') }).click();
+      await again(paper);
+      return (await letter.getAttribute('aria-checked')) === 'true' && (await words.inputValue()) === 'The letter of award' ? null : `the paper holds "${await words.inputValue()}"`;
     },
   },
   {
@@ -1065,6 +1166,32 @@ const checks: Check[] = [
       if ((await focused(page)).tag === 'TEXTAREA') return 'the keyboard went into the field by itself';
       const left = await page.evaluate((words) => Object.keys(localStorage).filter((key) => localStorage.getItem(key)!.includes(words)), words);
       return left.length ? `the device holds it, in ${left.join(', ')}` : null;
+    },
+  },
+  {
+    name: 'typed again: an answer begun on My day a week ago is back with its words and without its day, which has passed',
+    story: 'typed/ownAnswer',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Say when it will be done', 'تحديد موعد إنجازها') }).click();
+      const days = panel.getByRole('radiogroup', { name: pick(lang, 'The day it will be done', 'يوم الإنجاز') });
+      const chosen = days.getByRole('radio', { checked: true });
+      const field = panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي قد يساعد؟') });
+      const words = 'The list of interfaces from the hospital';
+      await open();
+      if (await chosen.count()) return 'a day is chosen before anybody chose one';
+      await days.getByRole('radio').nth(1).click();
+      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await field.fill(words);
+      if ((await chosen.count()) !== 1) return 'the day that was chosen isn’t';
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await page.evaluate(() => new Promise<void>((detail) => dispatchEvent(new CustomEvent('weekpasses', { detail }))));
+      await open();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It hasn’t been sent yet.', 'هذا ما كتبته من قبل، ولم يُرسل بعد.')).waitFor();
+      if ((await field.inputValue()) !== words) return `a week later, it holds "${await field.inputValue()}"`;
+      return (await chosen.count()) ? 'a day that has passed is offered again' : null;
     },
   },
   {
