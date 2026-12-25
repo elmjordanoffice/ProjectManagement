@@ -211,6 +211,7 @@ export const contractPageAr: typeof contractPageEn = {
     openTask: 'فتحه في الجدول الزمني',
     openRequest: 'فتح طلب الدفعة',
     prepare: 'إعداد طلب الدفعة',
+    onceAccepted: 'يُعدّ عند قبول التسليم',
     needsSetup: 'يلزم تأكيد المعلومات الأربع أولًا، فعليها يُبنى طلب الدفعة.',
     undo: 'تراجع',
     stopHint: 'تخرج مواعيده من التقويم ويتوقف تذكيره، ويبقى ما سُجّل في سجلّه.',

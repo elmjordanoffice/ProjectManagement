@@ -24,7 +24,8 @@ export type SourceFile = AppRouterOutputs['projects']['documents'][number];
 /** What the page says first: the one thing the project's files need, or that they need nothing. */
 export type Asks =
   | { is: 'none' }
-  | { is: 'open'; n: number }
+  /** `sent`: how many more stand in the conversation, or that all of them do. */
+  | { is: 'open'; n: number; sent: number | 'all' }
   | { is: 'contract' }
   | { is: 'missing'; files: readonly MissingFile[] }
   | { is: 'unread'; files: readonly Held[] }
@@ -34,7 +35,10 @@ export type Asks =
   | { is: 'here' };
 
 export interface Shelved {
+  /** What the archive holds, which is what is counted. */
   files: Held[];
+  /** The files sent in the project's conversation, for whoever reads it. One that was kept in the archive is among `files` alone. */
+  talk: Held[];
   /** The contract and what came with it, the contract first. */
   sources: { file: Held; of: SourceFile }[];
   asks: Asks;
@@ -87,6 +91,7 @@ export function useShelf() {
     if (lacks && (!check.data || !packs.data)) return null;
     const words = covers.data.covers as Record<string, FirstWords | undefined>;
     const files = items.data.items.map((i) => heldOf(locale, m, i, words[i.id]));
+    const talk = items.data.conversationFiles.map((i) => heldOf(locale, m, i));
     const sourceOf = new Map(documents.data.map((d) => [d.id, d]));
     const sources = files
       .flatMap((file) => (file.item.type === 'source' && sourceOf.has(file.id) ? [{ file, of: sourceOf.get(file.id)! }] : []))
@@ -103,10 +108,11 @@ export function useShelf() {
     const toRead = running || waiting ? [] : unread;
     // Everything else here rests on what the contract says, so it is read before anyone looks for what it names.
     const contractFirst = reads && toRead.some((f) => sourceOf.get(f.id)?.kind === 'contract');
-    const asks: Asks = !files.length
+    const shared = files.filter((f) => f.shared).length;
+    const asks: Asks = !files.length && !talk.length
       ? { is: 'none' }
       : !manages
-        ? { is: 'open', n: files.filter((f) => f.shared).length }
+        ? { is: 'open', ...(shared || !talk.length ? { n: shared, sent: talk.length } : { n: talk.length, sent: 'all' }) }
         : !documents.data.some((d) => d.kind === 'contract')
           ? { is: 'contract' }
           : unsigned
@@ -126,6 +132,7 @@ export function useShelf() {
     const signer = questions.data?.for;
     return {
       files,
+      talk,
       sources,
       asks,
       missing: named,

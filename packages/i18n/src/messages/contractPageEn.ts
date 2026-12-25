@@ -189,6 +189,7 @@ export const contractPageEn = {
     openTask: 'Open it in the Schedule',
     openRequest: 'Open the payment request',
     prepare: 'Prepare the payment request',
+    onceAccepted: 'Drafted once the delivery is accepted',
     needsSetup: 'Confirm the four facts first. A payment request rests on them.',
     undo: 'Undo',
     stopHint: 'Its dates leave the calendar and its reminder stops. What was marked stays in its history.',

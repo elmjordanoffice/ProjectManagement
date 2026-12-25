@@ -23,7 +23,7 @@ import { expectUpdated, requireManager, requireProjectManager } from '../access'
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
 import { clauseOf, currentFacts, factById, linkFrom, projectCalendar, readRules, todayOf, toDueRule, type LiveFact } from '../living/load';
-import { composeFromAcceptance, instalmentClaimed, type ComposeOutcome } from '../living/payments';
+import { composeFromAcceptance, instalmentClaimed, unrequested, type ComposeOutcome } from '../living/payments';
 import { refreshLinks, reviewEndNow } from '../living/prepare';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -167,6 +167,8 @@ export const acceptanceRouter = router({
           instalment: pay ? { fact: pay, state: resolveFactLink(pay, facts).state } : null,
           silence: silence?.fact ? { state: silence.state, clause: clauseOf(silence.fact), quotes: silenceQuotes } : null,
           request: request ?? null,
+          /** Accepted, with a payment that nothing asks for. */
+          unrequested: await unrequested(tx, a.id, facts, isProjectManager),
           actions: acceptanceActions(
             {
               status: a.status,

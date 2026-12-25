@@ -102,6 +102,7 @@ export function ArchivePanel({ of, onClose }: { of: ArchiveCheck; onClose: () =>
       <View style={{ gap: 8 }}>
         <Words>{w.readOnly}</Words>
         <Words>{w.ours}</Words>
+        {of.talked ? <Words>{w.messagesStay}</Words> : null}
         {of.guests.length ? null : <Words>{w.none}</Words>}
         {of.invitations ? <Words>{pluralise(locale, w.invitations, of.invitations)}</Words> : null}
       </View>

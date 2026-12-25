@@ -46,6 +46,15 @@ export default {
   many: page(many),
   /** A milestone delivered and waiting for its party is neither late nor done. */
   delivered: page({ ...closed, ...confirmed, ...delivered }),
+  /** A share that a delivery releases: accepted with its request cancelled, the next one still with the client. */
+  released: page({
+    ...closed,
+    ...confirmed,
+    'contractPage.view': {
+      ...view,
+      shares: view.shares.map((s, i) => (i === 1 ? { ...s, delivery: { unrequested: { acceptanceId: 'a1', cancelled: 1, problem: null, choice: null } } } : i === 2 ? { ...s, delivery: { unrequested: null } } : s)),
+    },
+  }),
   none: page({ 'projects.documents': [], 'reading.state': noneRead }),
   /** Nobody has read it, and it speaks with its own dates. */
   unread: page({ 'reading.state': noneRead }),

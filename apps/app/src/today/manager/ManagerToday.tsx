@@ -9,6 +9,7 @@ import { usePrepareRegisters } from '../../registers/data';
 import { useReadableContract } from '../../screens/hooks';
 import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
+import { Morning } from '../morning/Morning';
 import { TodaySources } from '../TodaySources';
 import { AsideTile } from '../AsideParts';
 import { dateJustMet } from '../chain';
@@ -48,6 +49,7 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   if (!day.list) return <NoDay name={m.nav.spaces.today} read={day.read} />;
   return (
     <DayProvider key={projectId} day={day} asked={asked}>
+      <Morning opens={asked !== null} />
       <TheDay />
       <Panels />
     </DayProvider>
