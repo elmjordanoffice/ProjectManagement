@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate, isolate } from './format';
-import { keepTogether, scriptRuns } from './lines';
+import { addressParts, keepTogether, scriptRuns } from './lines';
 
 /** Where a line may still part, shown as a bar. */
 const parts = (text: string) => keepTogether(text).split(' ').join('|').replaceAll('\u00A0', ' ').replaceAll('\u2060', '~');
+
+describe('an address at the end of a line', () => {
+  it('parts after its dot, its @ or its slash, and never inside a word of it', () => {
+    expect(addressParts('Write to omar.saleh@sarab.example.')).toEqual(['Write to omar.', 'saleh@', 'sarab.', 'example.']);
+    expect(addressParts('أُرسلت إلى omar@sarab.example، اليوم')).toEqual(['أُرسلت إلى omar@', 'sarab.', 'example، اليوم']);
+    expect(addressParts('https://app.example/invite/01a2')).toEqual(['https://', 'app.', 'example/', 'invite/', '01a2']);
+  });
+
+  it('leaves every other text whole', () => {
+    for (const text of ['Clause 6.2, 15/9/2027', 'and/or', 'He said “@ home”', '']) expect(addressParts(text)).toEqual([text]);
+  });
+});
 
 describe('what never parts at the end of a line', () => {
   it('holds a day, its month and its year, as the dates are written', () => {

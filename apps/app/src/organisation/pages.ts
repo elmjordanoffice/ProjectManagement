@@ -34,3 +34,9 @@ export function organisationPages(role: OrgRole): OrgPage[] {
 export function orgPageOf(pathname: string): OrgPage | null {
   return ORG_PAGES.find((p) => pathname === ORG_PAGE_HREF[p]) ?? null;
 }
+
+/** The page the area's own address leads on to at once: the first, where the sidebar has them. A phone shows the list there, unless Projects is all there is. */
+export function organisationLeadsTo(role: OrgRole, phone: boolean): OrgPage | null {
+  const pages = organisationPages(role);
+  return phone && pages.some((page) => page !== 'projects') ? null : (pages[0] ?? null);
+}

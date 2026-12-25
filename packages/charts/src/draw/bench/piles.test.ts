@@ -34,10 +34,35 @@ describe('work in flow over time', () => {
     }
   });
 
+  it('keeps names that take several lines off each other and off the days, and grows where they need more than the bars do', () => {
+    for (const tallest of [84, 126, 220]) {
+      const heights: Record<string, number> = { 'pile:todo': 42, 'pile:doing': tallest, 'pile:done': 42 };
+      const own: WorkRoom = { ...room(280), scale: 2, note: 42, small: 36, sizeOf: (key) => ({ width: 120, height: heights[key] ?? 36 }) };
+      const laid = layPiles(own, data, 260);
+      const days = laid.places.find((p) => p.key === 'today')!.y;
+      const names = laid.places.filter((p) => p.key.startsWith('pile:')).sort((a, b) => a.y - b.y);
+      expect(names[0]!.y).toBeGreaterThanOrEqual(0);
+      names.forEach((p, i) => expect(p.y + heights[p.key]!).toBeLessThanOrEqual((names[i + 1]?.y ?? days) + 0.01));
+    }
+  });
+
   it('shows the last weeks alone on a phone', () => {
     const [phone, desktop] = [layPiles(room(340), data, 300), layPiles(room(1100), data, 360)];
     expect(phone.days.length).toBeLessThan(desktop.days.length);
     expect(phone.days.at(-1)).toBe(desktop.days.at(-1));
+  });
+
+  it('names the days inside the drawing at large text, Today first, and none over another', () => {
+    const large = { ...room(280), scale: 2, note: 42, small: 36, sizeOf: () => ({ width: 100, height: 36 }) };
+    for (const own of [large, room(340), room(1100)]) {
+      const named = layPiles(own, data, 360).places.filter((p) => !p.key.startsWith('pile:'));
+      expect(named.map((p) => p.key)).toContain('today');
+      const half = own.sizeOf('today')!.width / 2;
+      const at = named.map((p) => p.s).sort((a, b) => a - b);
+      expect(at[0]).toBeGreaterThanOrEqual(half);
+      expect(at.at(-1)).toBeLessThanOrEqual(own.width - half);
+      for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThan(2 * half);
+    }
   });
 
   it('is empty before anything was in flow, and still stands', () => {

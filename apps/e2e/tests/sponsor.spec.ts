@@ -434,7 +434,10 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
     await layla.getByRole('link', { name: `Open ${area}`, exact: true }).click();
   };
   await openArea('Finance');
-  await expect(layla.getByTestId('health-budget')).toContainText(/SAR\s+308,654\s+over/);
+  await expect(layla.getByTestId('health-budget')).toBeVisible();
+  // By how much the budget is overrun is said once: with the measures.
+  await expect(layla.getByRole('main').getByRole('list', { name: 'The measures', exact: true })).toContainText(/SAR\s+308,654\s+over/);
+  await expect(layla.getByRole('main').getByText(/308,654/)).toHaveCount(1);
   await expect(layla.getByRole('link', { name: /^Open Budget/ })).toHaveAttribute('href', /\/plan\/budget$/);
   await openArea('Governance');
   await expect(heading(layla, 'Governance')).toBeVisible();

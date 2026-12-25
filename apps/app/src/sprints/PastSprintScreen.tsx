@@ -70,7 +70,7 @@ function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof use
           </Words>
         ) : null}
       </View>
-      {burndown && burndown.case !== 'not_started' && burndown.case !== 'no_items' ? <LeftDrawing b={burndown} w={w} today={today} endsOn={sprint.endsOn} scale={{ most, height }} /> : null}
+      {burndown && burndown.case !== 'not_started' && burndown.case !== 'no_items' ? <LeftDrawing b={burndown} w={w} today={today} endsOn={sprint.endsOn} scale={{ most, height }} told={stands !== null} /> : null}
       {sprint.state === 'closed' ? <Records data={{ today, sprint, ...rituals }} w={w} always /> : null}
       {groups.length ? (
         groups.map(({ key, title, items }) => (

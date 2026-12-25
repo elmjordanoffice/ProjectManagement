@@ -91,11 +91,12 @@ function Way({ data }: { data: ForTask }) {
   const [due] = dates;
   const rule = data.rules.find((r) => r.id === (d ? d.reviewRuleId : data.presetRuleId));
   const share = useMutation({ mutationFn: () => client.acceptance.share.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: () => (tell(w.fill(p.asked, { party: w.record(party) })), refresh()) });
-  // The first delivery goes whole; one made again gives way to the one before it.
+  // The first delivery goes whole; one made again gives way to the one before it. What goes, and so what is said of it, is kept from
+  // the press: the page may be read again before the answer comes, and then shows no delivery, or the one before.
   const undo = useMutation({
-    mutationFn: async (): Promise<unknown> => (d!.actions.remove ? client.acceptance.remove.mutate({ id: d!.id, version: d!.version }) : client.acceptance.takeBack.mutate({ id: d!.id, version: d!.version, what: 'delivery' })),
+    mutationFn: async ({ what, ...one }: { id: string; version: number; what: 'remove' | 'delivery' }): Promise<unknown> => (what === 'remove' ? client.acceptance.remove.mutate(one) : client.acceptance.takeBack.mutate({ ...one, what })),
     meta: { saysWhy: true },
-    onSuccess: () => (hush(), tell(p.back[d!.actions.remove ? 'remove' : 'delivery'].told), refresh()),
+    onSuccess: (_, { what }) => (hush(), tell(p.back[what].told), refresh()),
   });
   const [justGiven] = useState(() => new Set<string>());
   const given = d ? `${d.id} ${d.round}` : '';
@@ -204,7 +205,7 @@ function Way({ data }: { data: ForTask }) {
       note: deliveredNote(),
       end:
         (d?.actions.remove || d?.actions.takeBack === 'delivery') && justGiven.has(given) ? (
-          <Act small onPress={() => undo.mutate()} waiting={undo.isPending}>
+          <Act small onPress={() => undo.mutate({ id: d.id, version: d.version, what: d.actions.remove ? 'remove' : 'delivery' })} waiting={undo.isPending}>
             {w.schedule.undo}
           </Act>
         ) : undefined,

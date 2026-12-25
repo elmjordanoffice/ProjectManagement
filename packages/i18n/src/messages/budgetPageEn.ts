@@ -27,7 +27,7 @@ export const budgetPageEn = {
   tiles: {
     /** Under the lead tile's sum: "SAR 308,654 over the budget if costs carry on as they have so far". */
     over: 'over the budget if costs carry on as they have so far',
-    extraIn: 'The extra so far is all in {line}. It cost {spent}, for work worth {worth}.',
+    extraIn: 'The extra so far is all in {line}. It cost {more} more than its work is worth.',
     open: 'Open the {line} line',
     /** Where the line's name is too long for a button. */
     openLine: 'Open that line',
@@ -45,12 +45,12 @@ export const budgetPageEn = {
     costsByLine: 'Spent on each line',
     final: 'Final cost',
     ifSo: 'If costs carry on as they have so far',
+    /** The same, where the lead tile has said it in full. */
+    atPace: 'At the pace so far',
     openForecast: 'Open the forecast',
-    overBudget: '{amount} over the budget',
     inside: '{amount} inside the budget',
     onBudget: 'On the budget',
     unspent: 'Nothing is spent yet',
-    spent: ' spent',
     budget: 'Budget ',
     work: 'Work done and money spent',
     workDone: 'of the work is done',
@@ -58,6 +58,10 @@ export const budgetPageEn = {
     done: 'Work done',
     spentRow: 'Spent',
     worth: 'worth {amount}',
+    /** What is spent, against what the work over it is worth. */
+    worthMore: '{amount} more than that',
+    worthLess: '{amount} less than that',
+    worthSame: 'the same',
     linesUnder: 'What is spent of each, {unit}. {rest} is left in all.',
     linesOver: 'What is spent of each, {unit}. {over} over in all.',
     ofPlanned: '{spent} of {planned}',
