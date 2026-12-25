@@ -1,7 +1,8 @@
 /**
  * A stored file goes once nothing can bring it back, and never before (docs/architecture.md section 3.15): a deleted task's, one
  * uploaded for something that was never made, and none that an Undo, an archived project, an export or another record still
- * needs. All of it on both kinds of storage, a disk and a bucket.
+ * needs. What nothing here knows of stays, until an operator who asked is told of it and says so. All of it on both kinds of
+ * storage, a disk and a bucket.
  */
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -21,6 +22,7 @@ import { LocalEncryptedStore, type ServerFileStore } from '../src/files';
 import { ObjectStore } from '../src/objectStore';
 import { S3 } from '../src/s3';
 import { takeOut } from '../src/takeOut';
+import { unusedFiles } from '../src/unusedFiles';
 import { baseEnv, client, code, signIn } from './helpers';
 import { ObjectStandIn } from './objectStandIn';
 
@@ -282,6 +284,39 @@ describe.each(kinds)('stored files %s', (_where, open) => {
     failing.mockRestore();
     expect(await sweepAfter(HOUR)).toBe(2);
     for (const key of keys) expect(await store.has(key)).toBe(false);
+  });
+
+  describe('what nothing here knows of', () => {
+    const command = (remove: boolean, in_: number) => unusedFiles(createDb(pools.app), store, remove, Date.now() + in_);
+
+    it('stays, however long, until an operator who was told says so', async () => {
+      const [unknown, one] = [await put('from before'), await taskWithFile()];
+      expect(await sweepAfter(52 * WEEK)).toBe(0);
+      expect(await store.has(unknown)).toBe(true);
+      // Stored a moment ago, it may be an upload under way.
+      expect(await command(true, HOUR)).toEqual({ words: '2 files stored, and each is in use, or was stored within the last day.', refused: false });
+      const { words: told } = await command(false, 2 * DAY);
+      expect(told).toMatch(/^Stored more than a day ago and named by nothing in this database: 1 of 2 files, 1 KB\. None was removed\.\n.*unused-files remove$/);
+      expect(await store.has(unknown)).toBe(true);
+      expect(await command(true, 2 * DAY)).toEqual({ words: '1 file, 1 KB, removed.', refused: false });
+      expect([await store.has(unknown), await store.has(one.key)]).toEqual([false, true]);
+    });
+
+    it('stays when any of it is of an organisation this database doesn’t hold: another copy uses the same place', async () => {
+      const ours = await put('perhaps another copy’s too');
+      const theirs = (await store.put(uuidv7(), words('surely another copy’s'))).key;
+      const [told, asked] = [await command(false, 2 * DAY), await command(true, 2 * DAY)];
+      expect([told.refused, asked.refused]).toEqual([false, true]);
+      for (const { words: said } of [told, asked]) expect(said).toMatch(/^Another copy of Almodeer keeps its files here too\. .*: 1 of 2\. None was removed/);
+      expect([await store.has(ours), await store.has(theirs)]).toEqual([true, true]);
+    });
+
+    it('is asked about outside any request, and by nobody who is signed in', async () => {
+      await run('begin');
+      await run("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await expect(run('select * from app.unheld_file_keys($1)', [[]])).rejects.toThrow('only an operator looks over the stored files');
+      await run('rollback');
+    });
   });
 
   it('are logged by their number, never by name', async () => {

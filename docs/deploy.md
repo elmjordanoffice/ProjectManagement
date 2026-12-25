@@ -80,7 +80,7 @@ What each step is called on AWS stands below.
 
 1. **Build the image** on a computer with Docker, in the repository's folder, and put it in the host's registry, its store of images: `docker build --tag <registry>/almodeer .`, then `docker push <registry>/almodeer`. If your computer's processor is of another kind than the host's, add `--platform linux/amd64` for x86 or `--platform linux/arm64` for ARM.
 2. **Create the database**, PostgreSQL 16, named `almodeer`, that only your containers can reach. Name its owner `almodeer_owner`, with a password of letters and digits alone, since it becomes part of an address.
-3. **Create a bucket** for the files, closed to the public, with its versions kept.
+3. **Create a bucket** for the files, closed to the public, with its versions kept. No two copies of Almodeer ever share one.
 4. **Write down the settings**. What holds a key or a password goes in the host's place for secrets. Each `<random>` is a new `openssl rand -hex 32`.
 
    For the server and the worker:
@@ -186,6 +186,8 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 ## Moving
 
 - **Files from a disk to object storage.** Add the bucket's settings from B, with `FILE_STORAGE=disk` for now. Run the image once with the command `copy-files disk s3` and the disk still mounted, while people work: on one machine, `docker compose run --rm app copy-files disk s3`. Then set `FILE_STORAGE=s3`, start the server again, and run the copy once more for what came in between. `copy-files s3 disk` goes the other way.
+- **A copy to try something on.** Start it from a backup with a database, a bucket or folder, and an address of its own, and copy the files into its bucket or folder first. Never point it at the files of the real one: what is deleted in the copy is deleted from the files it was given, and the real one then can't open them.
+- **Files that nothing needs any more** go by themselves. Those that this copy's database doesn't know of stay, since they may be another copy's. `unused-files` says how many there are and how large: on one machine, `docker compose run --rm app unused-files`. `unused-files remove` takes them out, and that can't be undone.
 - **To another host.** Back up here, restore there, with the same `FILE_ENCRYPTION_KEY`. Then point the address at the new host.
 
 ## What was tried, and what was not
