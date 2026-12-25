@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 import { taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, presetLook, said, signInAs, trpc } from './helpers';
+import { lateReading, type LateReading } from './late-reading';
 
 /**
  * A task opens in its panel from anywhere, though the list it was pressed in and the plan it is read from are asked for apart
@@ -32,60 +33,18 @@ async function takeAway(request: APIRequestContext): Promise<void> {
   if (tasks.length) await trpc(request, 'plan.deleteTasks', { projectId: DEMO.project, tasks }, 'mutation');
 }
 
-interface PlanHere {
-  /** The page's next readings of the plan bring it as it read it last. `once`: the first does, and those after it wait. */
-  older: (once?: 'once') => void;
-  hold: () => void;
-  fail: () => void;
-  /** What waits is answered, and from here on as the server has it. */
-  now: () => void;
-}
-
-/** What this page is told when it asks for the plan. What is asked for in the same request is answered as usual, and comes with it. */
-async function planOn(page: Page): Promise<PlanHere> {
-  let last: unknown;
-  let stands: 'older' | 'failed' | 'now' = 'now';
-  let once = false;
-  let held = Promise.resolve();
-  let go = () => undefined as void;
-  const asks = (url: URL) => decodeURIComponent(url.pathname).split('/trpc/')[1]?.split(',') ?? [];
-  const hold = () => void (held = new Promise((resolve) => (go = resolve)));
-  await page.route(
-    (url) => asks(url).includes('plan.get'),
-    async (route) => {
-      await held;
-      const as = stands;
-      if (once) {
-        once = false;
-        hold();
-      }
-      const response = await route.fetch();
-      const body = (await response.json()) as unknown[];
-      const at = asks(new URL(route.request().url())).indexOf('plan.get');
-      if (as === 'now') last = body[at];
-      const failed = { error: { json: { message: 'internal', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'plan.get' } } } };
-      await route.fulfill({ response, json: as === 'now' ? body : body.with(at, as === 'older' ? last : failed) });
-    },
-  );
-  const turn = (to: typeof stands) => () => ((stands = to), go());
-  const older: PlanHere['older'] = (first) => {
-    stands = 'older';
-    once = first === 'once';
-  };
-  return { older, hold, fail: turn('failed'), now: turn('now') };
-}
-
 const opened = (page: Page): Locator => page.getByRole('dialog', { name: TASK });
 const opening = (page: Page): Locator => page.getByRole('dialog', { name: w.loading });
 const row = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: new RegExp(TASK) }).first();
 
 /** Layla, whose page has read the plan before the task is added to it. */
-async function before(browser: Browser, size: { width: number; height: number }): Promise<{ page: Page; plan: PlanHere; id: string }> {
+async function before(browser: Browser, size: { width: number; height: number }): Promise<{ page: Page; plan: LateReading; id: string }> {
   const page = await (await browser.newContext({ viewport: size, hasTouch: size.width < 700, reducedMotion: 'reduce' })).newPage();
   await presetLook(page, 'en', 'light');
-  const plan = await planOn(page);
+  const plan = await lateReading(page, 'plan.get');
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(page.getByRole('main').getByText('Write the solution design document').first()).toBeVisible();
+  await plan.kept();
   plan.older();
   return { page, plan, id: await add(page.request) };
 }
@@ -121,7 +80,7 @@ for (const { on, size } of VIEWS) {
 
     test('a task that was added after the plan was read opens from a link to it', async ({ browser }) => {
       const { page, plan, id } = await before(browser, size);
-      plan.older('once');
+      plan.hold();
       await page.goto(`/run/tasks?task=${id}`);
       await expect(opening(page)).toBeVisible();
       plan.now();
