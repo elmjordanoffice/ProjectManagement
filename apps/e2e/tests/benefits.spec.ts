@@ -41,6 +41,7 @@ const stands = (page: Page, said: string | RegExp) => page.getByRole('main').get
  *   of QLR, April 2027 not ended) and again (each value already recorded, nothing new).
  * - M5: on 2 April 2027, Omar's home asks for B1's March value and Hana's Today for B3's; recording clears each.
  * - M6: the pages pass axe in Arabic and dark; the import's example month reads 2027-02, as it is typed.
+ * - M7: two people change how B1 is measured at once: the second is told what stands before theirs takes its place.
  */
 // In order, one worker; a journey that fails does not hold back those after it, which start from the fixtures as played.
 test.describe.configure({ mode: 'default' });
@@ -272,6 +273,29 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
   } finally {
     await moveDay(setup.request, '2027-03-10');
   }
+});
+
+test('M7: how a benefit is measured is changed by two people at once: whoever keeps it second is told what stands, and nothing is written over unseen', async ({ browser }) => {
+  const page = await open(browser, 'hana', `/plan/scope/benefits/${ids.B1}`);
+  type Measured = { benefit: { version: number; measure: { targetValue: number; valuesFrom: string } } };
+  const read = async () => (await trpc<Measured>(page.request, 'benefits.get', { id: ids.B1 }, 'query')).benefit;
+  const { measure: before } = await read();
+  const set = async (change: object) => trpc(page.request, 'benefits.setMeasure', { id: ids.B1, version: (await read()).version, change }, 'mutation');
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'How it is measured' });
+  await sheet.getByRole('textbox', { name: 'The target, as a figure' }).fill('1600');
+  // From another window the target is changed first, and where the values come from with it.
+  await set({ targetValue: 1400, valuesFrom: 'The clinics’ own count' });
+  await sheet.getByRole('button', { name: 'Keep it' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('Someone changed “The target, as a figure” while you were writing.');
+  await expect(sheet.getByText('Now: 1,400')).toBeVisible();
+  await expect(sheet.getByRole('textbox', { name: 'Where the figures come from' })).toHaveValue('The clinics’ own count');
+  expect((await read()).measure).toMatchObject({ targetValue: 1400 });
+  await sheet.getByRole('button', { name: 'Keep it' }).click();
+  await expect(sheet).toHaveCount(0);
+  expect((await read()).measure).toMatchObject({ targetValue: 1600, valuesFrom: 'The clinics’ own count' });
+  await set({ targetValue: before.targetValue, valuesFrom: before.valuesFrom });
+  await page.context().close();
 });
 
 test('M6: the pages pass axe in Arabic and dark, on a phone and a desktop; the import’s example month reads as it is typed', async ({ browser }) => {

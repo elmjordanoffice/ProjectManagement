@@ -18,6 +18,8 @@ export const DRAFTS = {
   /** A task's own. */
   comment: inProject,
   taskName: inProject,
+  /** The short form of a new task: its name, its phase, who does it and when it is due. */
+  newTask: inProject,
   taskNote: inProject,
   /** What was said about anything else, under its record. */
   thread: inProject,
@@ -31,8 +33,12 @@ export const DRAFTS = {
   draftWords: inProject,
   request: inProject,
   requestReason: inProject,
+  /** The words of a change request's own paper. */
+  changePaper: inProject,
   excuse: inProject,
   agreedChange: inProject,
+  /** What a benefit is, and how it is measured: by the benefit and which of the two. */
+  benefit: inProject,
   benefitReason: inProject,
   /** A value of a benefit that is being recorded or corrected. */
   benefitValue: inProject,
@@ -56,6 +62,8 @@ export const DRAFTS = {
   /** The sponsor's answer to what they were asked, on their Today and on the decision's page. */
   sponsorAnswer: inProject,
   clientAnswer: inProject,
+  /** The client's answer to a delivery, on their Today: accepted or not, and the words that go with it. */
+  deliveryAnswer: inProject,
   factChange: inProject,
   factAside: inProject,
   contractTerms: inProject,
@@ -65,6 +73,10 @@ export const DRAFTS = {
   reportFigure: inProject,
   savedReport: inProject,
   reportQuery: inProject,
+  /** When the reports of one line of the communication plan are due. */
+  reportDays: inProject,
+  /** What is written on a paper that goes out: by the paper and what of it. */
+  paper: inProject,
   /** What is said of a file: by the file and what of it. */
   file: inProject,
   budgetLine: inProject,

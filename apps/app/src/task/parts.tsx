@@ -14,7 +14,7 @@ import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
 import { isWeb, web } from '../ui/web';
 import { giveRoom } from './hand';
-import { useTaskPage, type FoldId } from './useTask';
+import { useTaskPage, type FoldId, type TaskSaid } from './useTask';
 import type { FaceSide } from './view';
 
 /** Letters this large take a row's end under its name. */
@@ -125,21 +125,33 @@ export function Comes({ children }: { children: ReactNode }) {
 }
 
 /**
- * What the last change made in this part did, or why it wasn't made. Whoever has gone on to something else meanwhile stays
- * there: nothing moves under their hand for what they did before, unless it wasn't made.
+ * What the last change made in this part did, or why it wasn't made: one line, or one for each of several comments that were
+ * removed. Whoever has gone on to something else meanwhile stays there: nothing moves under their hand for what they did
+ * before, unless it wasn't made. Each line goes by when it was itself asked for.
  */
 export function Said({ at }: { at: string }) {
-  const { w, said, saidAt, goneOn } = useTaskPage();
+  const { saids, saidAt } = useTaskPage();
+  if (saidAt !== at) return null;
+  return (
+    <>
+      {saids.map((said, i) => (
+        <SaidOnce key={said.of ? `${said.of} ${said.words}` : i} at={at} said={said} />
+      ))}
+      {saids.some((said) => said.tone !== 'error') ? <Saving /> : null}
+    </>
+  );
+}
+
+function SaidOnce({ at, said: here }: { at: string; said: TaskSaid }) {
+  const { w, goneOn } = useTaskPage();
   const tell = useTell();
-  const here = said && saidAt === at ? said : null;
   const node = useRef<ComponentRef<typeof View>>(null);
   const stays = useRef(false);
   useLayoutEffect(() => {
-    stays.current = !!here && here.tone !== 'error' && goneOn();
+    stays.current = here.tone !== 'error' && goneOn(here.askedAt);
     if (stays.current && node.current && isWeb) giveRoom(node.current as unknown as HTMLElement);
   }, [here]);
   useEffect(() => {
-    if (!here) return;
     if (here.tone === 'success') tell(here.words);
     if (stays.current) return;
     // It is seen wherever it stands in the panel, once what was pressed has given way to it.
@@ -148,11 +160,9 @@ export function Said({ at }: { at: string }) {
     }, 60);
     return () => clearTimeout(wait);
   }, [here, tell]);
-  if (!here) return null;
   return here.tone !== 'error' ? (
     <View ref={node} style={[{ marginTop: 6 }, CLEAR]}>
       {here.tone === 'asked' ? <LastElsewhere words={here.words} undo={here.undo} /> : <Done words={here.words} undo={here.undo} landing={at} />}
-      <Saving />
     </View>
   ) : (
     <View ref={node} role="alert" style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }, CLEAR]}>

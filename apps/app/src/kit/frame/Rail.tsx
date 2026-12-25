@@ -100,10 +100,10 @@ function Tool({ icon, label, keys, directional, popup, expanded, onPress, ref }:
       {...domProps({ 'aria-haspopup': popup, 'aria-keyshortcuts': keys })}
       style={({ hovered }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
     >
-      {({ hovered, focused }) => (
+      {({ named }) => (
         <>
           <Icon icon={icon} size={22} directional={directional} color={c.ink} />
-          <Tooltip label={label} shortcut={keys} show={hovered || focused} />
+          <Tooltip label={label} shortcut={keys} show={named} />
         </>
       )}
     </Target>

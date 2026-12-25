@@ -677,7 +677,9 @@ export class PdfRenderer {
       const page = await context.newPage();
       await page.route('**/*', (route) => route.abort());
       await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, { waitUntil: 'load' });
-      return await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
+      const take = () => page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
+      // On a busy server the browser now and then gives a picture up, and gives it when it is asked again.
+      return await take().catch(take);
     } finally {
       await context.close();
     }
@@ -690,13 +692,16 @@ export class PdfRenderer {
   }
 }
 
-/** Fills each visual's PNG fallback, so Word embeds it beside its SVG. */
+/**
+ * Fills each visual's PNG fallback, so Word embeds it beside its SVG. One after the other: a long report asked for all of
+ * them at once, and the browser gave some up.
+ */
 export async function withPngs(doc: ExportDoc, pdf: PdfRenderer): Promise<ExportDoc> {
-  const sections = await Promise.all(
-    doc.sections.map(async (section) => ({
-      ...section,
-      blocks: await Promise.all(section.blocks.map(async (b) => (b.type === 'visual' && !b.png ? { ...b, png: new Uint8Array(await pdf.png(b.svg, b.width, b.height)) } : b))),
-    })),
-  );
+  const sections: ExportDoc['sections'][number][] = [];
+  for (const section of doc.sections) {
+    const blocks: (typeof section.blocks)[number][] = [];
+    for (const b of section.blocks) blocks.push(b.type === 'visual' && !b.png ? { ...b, png: new Uint8Array(await pdf.png(b.svg, b.width, b.height)) } : b);
+    sections.push({ ...section, blocks });
+  }
   return { ...doc, sections };
 }

@@ -344,6 +344,8 @@ export interface FieldProps {
   onLeave?: () => void;
   /** One line that wraps where it is longer than the field is wide, and is still left with Enter. */
   grows?: boolean;
+  /** Enter saves what is there while the field stays open: the keyboard stays in it, and what is typed on goes after it. */
+  typesOn?: boolean;
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */

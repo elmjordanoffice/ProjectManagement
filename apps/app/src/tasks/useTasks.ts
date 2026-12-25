@@ -171,9 +171,9 @@ export function useTasks(snapshot: PlanSnapshot) {
   /** Adds a piece at the end of a phase, by its name alone. */
   const [adding, setAdding] = useState<string | null>(null);
   const add = useCallback(
-    async (phaseId: string, name: string) => {
+    async (phaseId: string, name: string, refused?: (error: unknown) => void) => {
       // A project under way gets its new work from today, rather than on its first day and late at once.
-      const id = await actions.addTask({ name, parentId: phaseId === 'none' ? null : phaseId, ...(snapshot.projectStart < today ? { start: today } : {}) });
+      const id = await actions.addTask({ name, parentId: phaseId === 'none' ? null : phaseId, ...(snapshot.projectStart < today ? { start: today } : {}) }, refused);
       if (id) tell(w.named(w.list.added, name));
       return !!id;
     },

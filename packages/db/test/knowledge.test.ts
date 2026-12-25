@@ -394,6 +394,49 @@ describe('the Library (knowledge_item, section 15)', () => {
     });
   });
 
+  it('is still changed, retired and handed on by an owner or admin once its keeper has left, and nobody is asked about it until then', async () => {
+    await app.as(U.lina.id, DEMO.org, async (q) => {
+      const be = (u: { id: string }) => q("select set_config('app.user_id', $1, true)", [u.id]);
+      const left = async () => {
+        await q('savepoint attempt');
+        const why = await q('select app.ask_keeper($1, true)', [QLR.guide]).then(() => null, (e: Error) => e.message);
+        await q('rollback to savepoint attempt');
+        return why;
+      };
+      await q('select app.ask_keeper($1, true)', [QLR.guide]);
+      await be(U.maha);
+      await q('select app.remove_member($1)', [U.hana.id]);
+      // Right as it stands, changed and out of the Library: each is written, and none of it hands the item on.
+      for (const change of ["review_on = '2028-03-10', last_checked_on = '2027-03-10'", "body = 'Ask for the environment in the first month.'", "status = 'retired'"]) {
+        await q('savepoint attempt');
+        expect([change, await q(`update knowledge_item set ${change}, updated_by = app.user_id() where id = $1 returning keeper_id, version, check_asked_by`, [QLR.guide])]).toEqual([
+          change, [{ keeper_id: U.hana.id, version: 2, check_asked_by: null }],
+        ]);
+        await q('rollback to savepoint attempt');
+      }
+      // The ask from while she was here can be taken back, but nobody asks her any more.
+      await be(U.lina);
+      await q('select app.ask_keeper($1, false)', [QLR.guide]);
+      expect(await left()).toBe('keeperLeft');
+      await be(U.maha);
+      expect(await left()).toBe('keeperLeft');
+      expect(await refusal(q, "insert into knowledge_item (id, org_id, kind, title, body, keeper_id, created_by, updated_by) values (app.uuidv7(), $1, 'guide', 'G', 'B', $2, $3, $3)", [DEMO.org, U.hana.id, U.maha.id])).not.toBeNull();
+      await q('update knowledge_item set keeper_id = $2, updated_by = app.user_id() where id = $1', [QLR.guide, U.yousef.id]);
+      expect(await refusal(q, 'update knowledge_item set keeper_id = $2, updated_by = app.user_id() where id = $1', [QLR.guide, U.hana.id])).toBe('23514');
+      expect(await left()).toBeNull();
+    });
+  });
+
+  it('hands on the ask that stood when its keeper left', async () => {
+    await app.as(U.lina.id, DEMO.org, async (q) => {
+      await q('select app.ask_keeper($1, true)', [QLR.guide]);
+      await q("select set_config('app.user_id', $1, true)", [U.maha.id]);
+      await q('select app.remove_member($1)', [U.hana.id]);
+      await q('update knowledge_item set keeper_id = $2, updated_by = app.user_id() where id = $1', [QLR.guide, U.yousef.id]);
+      expect(await q('select keeper_id, check_asked_by from knowledge_item where id = $1', [QLR.guide])).toEqual([{ keeper_id: U.yousef.id, check_asked_by: U.lina.id }]);
+    });
+  });
+
   it('checks each kind’s fields and body', async () => {
     await app.as(U.lina.id, DEMO.org, async (q) => {
       const add = (kind: string, body: string, fields: object) =>

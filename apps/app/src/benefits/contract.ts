@@ -77,7 +77,8 @@ export interface RecordActs {
 export interface BenefitsActs extends RecordActs {
   did: Keep;
   add: (input: BenefitInput) => Promise<{ id: string; label: string }>;
-  change: (entry: Entry, input: BenefitInput) => Promise<void>;
+  /** Its words, over the version it was written on; what they stand among stays as `entry` has it. */
+  change: (entry: Entry, input: BenefitInput, version: number) => Promise<void>;
   confirm: (drafts: readonly Entry[]) => Promise<void>;
   setAside: (entry: Pick<Entry, 'id' | 'version'>, why: string | null) => Promise<void>;
   /** It is fine that the benefit lacks what the page asks about. */

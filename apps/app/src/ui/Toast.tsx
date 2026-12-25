@@ -12,6 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
 import { CheckIcon, WarningIcon } from './icons';
 import { Press } from './Press';
+import { standing } from './standing';
 import { Text } from './Text';
 import { domProps } from './web';
 
@@ -39,7 +40,7 @@ const NONE: ToastItem[] = [];
 /** A page's own words for a save, said this soon after the notice that no answer came, are about the same save. */
 const SAME_SAVE_MS = 1000;
 
-/** Short confirmations in a polite live region. Each stays at least five seconds, and as long as the pointer or the keyboard is on it. */
+/** Short confirmations in a polite live region, three at once at most (`standing`). Each stays at least five seconds unless a fourth takes its room, and as long as the pointer or the keyboard is on it. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -47,7 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const next = useRef(1);
   const add = useCallback((item: Omit<ToastItem, 'id'>) => {
     const id = next.current++;
-    setItems((list) => [...list.filter((i) => i.message !== item.message).slice(-2), { ...item, id }]);
+    setItems((list) => standing(list, { ...item, id }));
   }, []);
   const words = useRef(t);
   words.current = t;

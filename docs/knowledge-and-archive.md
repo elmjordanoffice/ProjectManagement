@@ -329,7 +329,7 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 
 ### 10.5 Restoring
 
-"Restore the project" «استعادة المشروع», on an archived project, for its project manager; and for an owner or admin, from Organisation → Projects, who names a project manager as when creating a project, and is not added to it. A reason is required. The sheet lists the guests whose access ended at archiving, none ticked; only those ticked are brought back, and an invitation withdrawn at archiving is sent anew. `app.restore_project` records a `restored` event. The project returns to Closing, writes are allowed, the status rule runs again on next read, and the history keeps every archiving and restoring.
+"Restore the project" «استعادة المشروع», on an archived project, for its project manager; and for an owner or admin, from Organisation → Projects, who names a project manager as when creating a project, and is not added to it. Where nobody of our side is left on the project, they choose any member of the organisation who is no guest, themselves included, and whoever is chosen joins it as its manager in the same act, with a line of their own in the audit trail (migration 0190). A reason is required. The sheet lists the guests whose access ended at archiving, none ticked; only those ticked are brought back, and an invitation withdrawn at archiving is sent anew. `app.restore_project` records a `restored` event. The project returns to Closing, writes are allowed, the status rule runs again on next read, and the history keeps every archiving and restoring.
 
 ### 10.6 Keeping and deleting archived projects
 
@@ -444,6 +444,7 @@ Knowledge → Library «المكتبة» holds what an organisation knows that i
 | **Template file** «ملف قالب» | A file to download and reuse, such as a handover certificate form, which Almodeer does not fill | Its description and Download |
 
 - **Every member reads and adds.** An item's author is its keeper «المسؤول عنه» until they hand it on; the keeper and the organisation's owners and admins edit and retire it. Guests never read the Library.
+- **A keeper who left the organisation** stays named on the item. Nobody can be asked about it then (`keeperLeft`): its panel says that nobody keeps it up to date, and offers an owner or admin to hand it on, where it offers a member to ask. They can still say it is right, change it and retire it. An ask from before the keeper left goes to whoever it is handed on to (migration 0190).
 - **Sources.** An item can link to project records, passages or files (`knowledge_link`); a link shows its target only to those who may read it, and "You are not on this project" to everyone else, as a lesson's does.
 - **Kept true.** Each guide, contact and client question has a review date, a year after it is saved by default; once it passes, the item reads "Due for a check" «حان موعد التحقق منه» to everyone, and the keeper's "For you" lists it. The item's page then says "Due for a check since {date}" «حان موعد التحقق منه منذ {date}»; before that, "Review on {date}" «موعد المراجعة: {date}». "Still right" «لا يزال صحيحًا» moves the date on a year. The form says that a date left empty is a year from now, and how many files it lists out of those the writer reads.
 - **Project templates and report templates** stay in Organisation → Templates and the New project page, where they are filled; the Library's "Template files" view links there for those who may use them, so there is one place for each kind of template.
@@ -615,7 +616,7 @@ The tables, columns and functions in full are `docs/architecture.md` section 3.1
 | `archive_export` | Who asked, language, state, file, SHA-256, size, items, made at, expires at (seven days) |
 | `project_tombstone` | What a deleted project was, and who asked |
 
-Functions: `app.archive_items`, `app.add_archive_file`, `app.add_file_version`, `app.set_lifecycle`, `app.set_file_tags`, `app.set_file_sharing`, `app.keep_task_file`, `app.attach_signed_copy`, `app.archive_checks`, `app.archive_project`, `app.restore_project`, `app.refuse_when_archived` (the trigger), `app.search_everywhere`, `app.set_keep_archived`, `app.request_project_deletion`, `app.cancel_project_deletion`, `app.projects_to_delete` and `app.delete_project` (the worker's connection only); `app.project_role` ignores memberships whose access ended. Jobs: `read_archive_text`, `make_thumbnail`, `export_archive`.
+Functions: `app.archive_items`, `app.add_archive_file`, `app.add_file_version`, `app.set_lifecycle`, `app.set_file_tags`, `app.set_file_sharing`, `app.keep_task_file`, `app.attach_signed_copy`, `app.archive_checks`, `app.archive_project`, `app.restore_project`, `app.restore_managers` (whom an owner or admin may name), `app.refuse_when_archived` (the trigger), `app.search_everywhere`, `app.set_keep_archived`, `app.request_project_deletion`, `app.cancel_project_deletion`, `app.projects_to_delete` and `app.delete_project` (the worker's connection only); `app.project_role` ignores memberships whose access ended. Jobs: `read_archive_text`, `make_thumbnail`, `export_archive`.
 
 **3h-b**, one migration (`…_3h_knowledge.sql`):
 

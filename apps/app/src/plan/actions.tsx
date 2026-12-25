@@ -21,13 +21,14 @@
  */
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { interpolate, pluralise, type Messages } from '@almodeer/i18n';
 import { progress as progressKind } from '../lib/instant/kinds/progress';
 import { taskDates } from '../lib/instant/kinds/taskDates';
 import { taskName } from '../lib/instant/kinds/taskName';
 import { useChanges } from '../lib/instant/Provider';
 import type { Ref, UndoStep } from '../lib/instant/undo';
 import { vibrate } from '../kit/vibrate';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { UndoRefused, useInstant, useSteps } from '../state/history';
 import { useSession } from '../state/session';
@@ -85,16 +86,20 @@ export interface PlanActions {
    * made meanwhile is not overwritten. The person's own changes since are not counted against it.
    */
   updateTask: (task: PlanTask, patch: TaskPatch) => Promise<Saved | null>;
-  addTask: (input: {
-    name: string;
-    afterTaskId?: string | null;
-    parentId?: string | null;
-    milestone?: boolean;
-    /** The quick add on a phone: starts no earlier than this day, with this agreed date and these people, in one change. */
-    start?: string;
-    deadline?: string;
-    assignees?: Assignee[];
-  }) => Promise<string | null>;
+  /** `refused` hears why it wasn't added, for a page that says it beside the name as well. */
+  addTask: (
+    input: {
+      name: string;
+      afterTaskId?: string | null;
+      parentId?: string | null;
+      milestone?: boolean;
+      /** The quick add on a phone: starts no earlier than this day, with this agreed date and these people, in one change. */
+      start?: string;
+      deadline?: string;
+      assignees?: Assignee[];
+    },
+    refused?: (error: unknown) => void,
+  ) => Promise<string | null>;
   /** Deletes tasks, each with what is under it, in one change; says so in a toast with Undo. */
   deleteTasks: (tasks: PlanTask[]) => Promise<boolean>;
   /** Outline changes act on every task given, each moving with what is under it, as one change. */
@@ -165,6 +170,15 @@ const KNOWN = new Set([
   'cannotMoveUp', 'cannotMoveDown', 'duplicate', 'notAllowed', 'paymentRequested',
 ]);
 
+/** Why a change of the plan wasn't kept: the refusals that have words of their own, and otherwise whether it left this device at all. */
+const whyNot = (m: Messages, error: unknown): string => {
+  const code = errorCode(error);
+  return code && KNOWN.has(code) ? m.plan.errors[code as keyof Messages['plan']['errors']] : saveErrorText({ m }, error);
+};
+
+/** How long the reading after a refusal is waited for. */
+const READ_AGAIN_MS = 2_000;
+
 /** What a scenario touches that changed since it was worked out, and who changed it (app.apply_scenario; whatIf.applyToSchedule). */
 export interface ScenarioChanged {
   taskId: string | null;
@@ -208,6 +222,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   // The task sheet also opens from screens that don't follow the plan live, such as the Overview,
   // whose next step must not keep asking for a milestone the person has just marked done.
   const refresh = useCallback(() => refreshFromPlan(qc, trpc), [qc, trpc]);
+  /** After a refusal. With no connection a reading only ends when it is back, and what was refused is given back before that. */
+  const readAgain = useCallback(() => Promise.race([refresh(), new Promise((done) => setTimeout(done, READ_AGAIN_MS))]), [refresh]);
 
   /**
    * Runs a change, then fetches the plan again; on refusal says why in words and shows the latest
@@ -215,20 +231,19 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
    * works at once rather than only after the plan has been fetched again.
    */
   const attempt = useCallback(
-    async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    async <T,>(fn: () => Promise<T>, refused?: (error: unknown) => void): Promise<T | null> => {
       try {
         const result = await fn();
         await refresh();
         return result;
       } catch (error) {
-        const code = errorCode(error);
-        const errors = t.m.plan.errors;
-        toast.error(code && KNOWN.has(code) ? errors[code as keyof typeof errors] : errors.generic);
-        await refresh();
+        toast.error(whyNot(t.m, error));
+        refused?.(error);
+        await readAgain();
         return null;
       }
     },
-    [refresh, t, toast],
+    [readAgain, refresh, t, toast],
   );
 
   const actions = useMemo<PlanActions>(() => {
@@ -390,12 +405,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           break;
         }
       }
-      if (failed !== null) {
-        const code = errorCode(failed);
-        const errors = t.m.plan.errors;
-        toast.error(code && KNOWN.has(code) ? errors[code as keyof typeof errors] : errors.generic);
-      }
-      await refresh();
+      if (failed !== null) toast.error(whyNot(t.m, failed));
+      await (failed === null ? refresh() : readAgain());
       if (removed > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, removed));
       else if (exact && done.length > 0)
         keep(
@@ -436,7 +447,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         return done ? saved(done.id) : null;
       },
 
-      addTask: async (input) => {
+      addTask: async (input, refused) => {
         const result = await attempt(async () => {
           const added = await client.plan.addTask.mutate({ projectId, ...input });
           // Undoing keeps the task aside for a day, so a redo brings back the same task with what was added to it since.
@@ -454,7 +465,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
             },
           });
           return added;
-        });
+        }, refused);
         if (!result) return null;
         if (result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, result.removedLinks));
         return result.id;
@@ -837,7 +848,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       undo,
       redo,
     };
-  }, [attempt, client, instant, keep, own, people, predecessors, projectId, redo, refresh, latest, shownAt, t, toast, undo, undoOf]);
+  }, [attempt, client, instant, keep, own, people, predecessors, projectId, readAgain, redo, refresh, latest, shownAt, t, toast, undo, undoOf]);
 
   return <Ctx.Provider value={actions}>{children}</Ctx.Provider>;
 }

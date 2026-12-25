@@ -91,7 +91,7 @@ function TheDay() {
   // Their review can't start yet: a day for it is given beside the days the contract allows, or beside what they last said.
   const give = ours && !asks.includes(ours) ? ours : null;
   const told = give && !between.terms.some((t) => t.term === 'answer' && t.days !== null) && lastWord(between, give) !== null;
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), Number(dark) + Number(deliveries !== null || asking || told) + Number(next !== null));
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), Number(dark) + Number(deliveries !== null || asking || told) + Number(next !== null), today);
   const rights = between.terms.length > 0;
   const needs = next !== null && next.needs > 0;
   // What they last said is a line, too little to stand beside the dark tile: who to ask stands there, and the line under both.

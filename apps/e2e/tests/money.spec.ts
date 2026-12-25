@@ -466,11 +466,12 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(main.getByText(/Deputy never recommends an option/)).toBeVisible();
   await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
 
-  // Open, it has its own part on Today with the day it is needed by, and stands in Run → Decisions, each opening its page.
+  // Open, it is in sight on Today with the day it is needed by, and stands in Run → Decisions, each opening its page. Its day is
+  // five days off, so it has a tile of its own, or is the card in front where more needs Layla than the page has tiles for.
   await page.goto('/today');
-  const toMake = tile(page, 'A decision to make').filter({ hasText: HOSTING });
+  const toMake = main.getByTestId(/^tile/).filter({ hasText: HOSTING }).filter({ hasText: 'A decision to make' });
   await expect(toMake).toContainText('Decide by 15 March');
-  await toMake.getByRole('link', { name: 'Open the decision', exact: true }).click();
+  await toMake.getByRole('link', { name: 'Open the decision', exact: true }).or(toMake.getByRole('button', { name: 'Open the decision', exact: true })).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   await page.goto('/run/decisions');
   await expectPage(page, 'Decisions');
@@ -571,8 +572,10 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await switchTo(page, 'layla', `/run/decisions/${slipId}`);
   await option(page, /^Move the date/).click();
   await main.getByRole('textbox', { name: 'Why?' }).fill('The interface specification of the hospital information system is two weeks late.');
-  await record.click();
-  await expect(main.getByText('Write the new date first.')).toBeVisible();
+  // The button waits for the date and says so beside it, to the eye and to a screen reader.
+  await expect(record).toBeDisabled();
+  await expect(record).toHaveAccessibleDescription('Write the new date first.');
+  await expect(main.getByText('Write the new date first.', { exact: true })).toBeVisible();
   await chooseDay(main, 'The new date', '2027-05-14');
   await record.click();
   await expect(main.getByText(/^Decided on 10\sMarch$/)).toBeVisible();

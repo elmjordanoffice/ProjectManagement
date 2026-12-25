@@ -1,4 +1,5 @@
 import type { Matter } from '@almodeer/domain';
+import { pressing } from './leading';
 
 /** As many kinds of undated work as the tile shows; the rest are behind its button. */
 const KINDS = 4;
@@ -23,15 +24,19 @@ const DRAWN: readonly Matter['kind'][] = ['chain', 'late', 'replan'];
 
 /**
  * What needs the person after the lead and the client's questions, a tile each, in the list's order. What there is no
- * room for stands in one tile together.
+ * room for stands in one tile together, in the list's order too. A decision or a request to answer within the week goes
+ * before both, so its day is in sight.
  */
-export function firstGroup(rest: readonly Matter[], taken: number): FirstGroup {
-  const room = FIRST - taken;
+export function firstGroup(rest: readonly Matter[], taken: number, today: string): FirstGroup {
+  // The pile always has its place, whatever stands before it.
+  const room = Math.max(1, FIRST - taken);
   if (rest.length <= room) return { own: [...rest], stacked: [] };
   const drawn = rest.filter((m) => DRAWN.includes(m.kind)).slice(0, room - 1);
-  const others = rest.filter((m) => !drawn.includes(m));
-  const own = new Set([...drawn, ...others.slice(0, room - 1 - drawn.length)]);
-  return { own: rest.filter((m) => own.has(m)), stacked: rest.filter((m) => !own.has(m)) };
+  const soon = pressing(rest, today);
+  const others = [...soon, ...rest.filter((m) => !drawn.includes(m) && !soon.includes(m))];
+  const beside = room - 1 - drawn.length;
+  const own = new Set([...drawn, ...others.slice(0, beside)]);
+  return { own: rest.filter((m) => own.has(m)), stacked: others.slice(beside) };
 }
 
 interface Calm {

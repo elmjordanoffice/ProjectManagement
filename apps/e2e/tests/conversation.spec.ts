@@ -241,7 +241,21 @@ test('older messages that can’t be read say so where they were asked for, and 
   }
   const layla = await open(browser, 'layla', '/run/conversation');
   const log = layla.getByRole('log');
+  const line = log.getByText('New', { exact: true });
+  // It opens where they left off, at the first message of somebody else that this page hasn't shown them, whatever they wrote from elsewhere since.
+  await expect(message(layla, 'Test environment check 1.').first()).toBeInViewport();
+  await expect(line).toBeInViewport();
+  await expect(message(layla, 'Test environment check 16.').last()).not.toBeInViewport();
+  // Writing here goes to the newest, so everything over it has been shown to them, and the next visit opens there with nothing new.
+  const shown = layla.waitForResponse((r) => r.url().includes('conversation.keepPlace') && r.ok());
+  await box(layla).fill('That is all of them.');
+  await box(layla).press('Enter');
+  await expect(message(layla, 'That is all of them.')).toBeInViewport();
+  await shown;
+  await layla.reload();
+  await expect(message(layla, 'That is all of them.')).toBeInViewport();
   await expect(message(layla, 'Test environment check 16.').last()).toBeInViewport();
+  await expect(line).toHaveCount(0);
   await expect(promised(layla)).toHaveCount(0);
 
   const pages = await answerTo(layla, 'conversation.page');

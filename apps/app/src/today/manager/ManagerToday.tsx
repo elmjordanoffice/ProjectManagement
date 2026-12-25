@@ -75,7 +75,7 @@ function TheDay() {
   const taken = Number(lead !== null) + Number(questions !== undefined);
   const announced = useMarks()?.announcements ?? [];
   const besides = Number(retrospective !== null) + Number(announced.length > 0);
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => matter !== leading && matter !== questions), taken + besides);
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => matter !== leading && matter !== questions), taken + besides, today);
   const first = taken + own.length + Number(stacked.length > 0);
   // A project's first days have nothing that comes or waits yet, and say nothing of it.
   const begun = lead?.kind !== 'facts' && lead?.kind !== 'contract';

@@ -49,6 +49,24 @@ interface Line {
   height: number;
 }
 
+/**
+ * A long list doesn't draw the rows far from the window (`content-visibility: auto`): each keeps the room it is likely to
+ * take, and its words are laid out in it all the same where they are asked for, a line too many over the row after it. Nobody
+ * sees that, as a row has its own height by the time it is in sight. So every such row, in whatever list, is read as it is
+ * then: at the height its words take, still held in its own box.
+ */
+async function inSight(page: Page): Promise<void> {
+  const far = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => getComputedStyle(el).contentVisibility === 'auto');
+    for (const { style } of rows) {
+      style.contentVisibility = 'visible';
+      style.contain = 'layout style paint';
+    }
+    return rows.length;
+  });
+  if (far) await atRest(page);
+}
+
 /** Every line of words there is to see. What is only measured, and what has not come in yet, isn't there. */
 function lines(page: Page): Promise<Line[]> {
   return page.evaluate(() => {
@@ -150,6 +168,7 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
         view: `${story} ${width} ${lang} ${text}%`,
         read: async () => {
           const page = await open(width, text);
+          await inSight(page);
           const [all, cut] = [await lines(page), await cutShort(page)];
           await page.close();
           return all.length || WORDLESS.has(story) ? [...cut, ...meeting(all)] : ['no words were found'];

@@ -81,25 +81,24 @@ function Behind({ title, ...bars }: Omit<WaitBarsProps, 'label'> & { title: stri
   const { w, rows, onOpen } = bars;
   if (rows.length === 0) return null;
   const phone = layout === 'phone';
+  const list = (
+    <Rows label={title}>
+      {rows.map((c) => (
+        <PieceRow key={c.id} w={w} c={c} onOpen={onOpen} />
+      ))}
+    </Rows>
+  );
   return (
     <>
       <Words as={phone ? 'name' : 'body'} weight="600" heading={2} style={{ marginTop: phone ? 30 : 28, marginBottom: 4 }}>
         {title}
       </Words>
-      {phone ? (
-        <Rows label={title}>
-          {rows.map((c) => (
-            <PieceRow key={c.id} w={w} c={c} onOpen={onOpen} />
-          ))}
-        </Rows>
-      ) : (
-        <WaitBars label={title} {...bars} />
-      )}
+      {phone ? list : <WaitBars label={title} {...bars} list={list} />}
     </>
   );
 }
 
-/** One piece in a phone's list: its face, its name and how it stands. */
+/** One piece in a list: its face, its name and how it stands. */
 export function PieceRow({ w, c, onOpen }: { w: CommitmentPageWords; c: Piece; onOpen: (id: string) => void }) {
   const p = c.owners[0];
   return <Row face={<Face size="small" side={p?.side ?? 'none'} {...(p ? { initials: p.initials } : null)} />} name={c.name} plain note={<Say of={standing(w, c, { brief: true })} />} open={{ onPress: () => onOpen(c.id) }} landing={`row:${c.id}`} />;
