@@ -86,7 +86,7 @@ function termsSaid(locale: Locale, { today, dates, shares }: TermsProps): string
 /**
  * What was signed, on one line: the contract's dates over it and the fee under it, each share joined to the date that
  * releases it (docs/ui/pages/roles.md section 17). With no room for the names beside each other the bar stands alone,
- * and its shares are named in rows under it, each with its day.
+ * and its shares are named in rows under it, each with its day; where the contract gives no share, its dates are the rows.
  */
 export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
   const key = JSON.stringify([props.today, props.dates, props.shares]);
@@ -212,58 +212,94 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   );
 }
 
-/** The bar alone, and its shares in rows under it: the share, what releases it, and the day that does. */
+/** The bar alone, and its shares in rows under it: the share, what releases it, and the day that does. With no share the dates themselves are the rows. */
 function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: OnDate | undefined }) {
-  const { locale, scale } = useLook();
+  const { locale } = useLook();
   const facts = factsOf(of);
   const w = contractPageWords(locale).dates;
   const line = useSourceLine();
+  const dayOf = (date: TermsDate) => <Words style={date.proven ? line : null}>{slipDue({ locale, today: of.today }, date.due, true)}</Words>;
+  const lateness = (late: number) => (
+    <Words weight="600" tone="lateInk">
+      {slipLateness(locale, late)}
+    </Words>
+  );
+  if (!of.shares.length) {
+    return (
+      <View role="list" style={{ rowGap: 12 }}>
+        {of.dates.map((date) => {
+          const late = lateOf(date, of.today);
+          const stands = late > 0 ? lateness(late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : null;
+          return (
+            <OneRow key={date.id} first={dayOf(date)} over={onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })} words={date.name}>
+              {stands ? (
+                <Words as="note" tone="mute">
+                  {stands}
+                </Words>
+              ) : null}
+            </OneRow>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View style={{ rowGap: 16 }}>
-      {of.shares.length ? <Drawing said={said} draw={({ width }) => ({ height: 32, under: <Shapes of={feeBar(facts, width, 1, 30).shapes} />, labels: [] })} /> : null}
+      <Drawing said={said} draw={({ width }) => ({ height: 32, under: <Shapes of={feeBar(facts, width, 1, 30).shapes} />, labels: [] })} />
       <View role="list" style={{ rowGap: 12 }}>
         {of.shares.map((share, i) => {
           const date = of.dates.find((d) => d.id === share.date) ?? null;
           const met = share.met ?? date?.met ?? false;
           const late = date && !met ? lateOf(date, of.today) : 0;
           return (
-            <View key={share.id} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}>
-              <Words weight="600" figures piece style={{ flexShrink: 0, minWidth: 52 * scale }}>
-                {ofHundred(locale, facts.shares[i]!.part)}
-              </Words>
-              {/* Under the share where its longest word has no room beside it. */}
-              <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 * scale, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
-                <Words style={{ flexShrink: 1 }}>{share.trigger}</Words>
-                {met ? (
+            <OneRow key={share.id} first={ofHundred(locale, facts.shares[i]!.part)} words={share.trigger}>
+              {met ? (
+                <Words as="note" tone="mute">
+                  {share.after ?? date?.after ?? w.done}
+                </Words>
+              ) : date ? (
+                <View style={{ flexShrink: 1 }}>
                   <Words as="note" tone="mute">
-                    {share.after ?? date?.after ?? w.done}
+                    {dayOf(date)}
+                    {late > 0 ? (
+                      <>
+                        {' · '}
+                        {lateness(late)}
+                      </>
+                    ) : date.delivered ? (
+                      ` · ${w.delivered}`
+                    ) : null}
                   </Words>
-                ) : date ? (
-                  <View style={{ flexShrink: 1 }}>
-                    <Words as="note" tone="mute">
-                      <Words style={date.proven ? line : null}>{slipDue({ locale, today: of.today }, date.due, true)}</Words>
-                      {late > 0 ? (
-                        <>
-                          {' · '}
-                          <Words weight="600" tone="lateInk">
-                            {slipLateness(locale, late)}
-                          </Words>
-                        </>
-                      ) : date.delivered ? (
-                        ` · ${w.delivered}`
-                      ) : null}
-                    </Words>
-                    {onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })}
-                  </View>
-                ) : (
-                  <Words as="note" tone="mute">
-                    {share.after ?? w.noDate}
-                  </Words>
-                )}
-              </View>
-            </View>
+                  {onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })}
+                </View>
+              ) : (
+                <Words as="note" tone="mute">
+                  {share.after ?? w.noDate}
+                </Words>
+              )}
+            </OneRow>
           );
         })}
+      </View>
+    </View>
+  );
+}
+
+/** One row of it: the share or the day it begins with, its words, and how it stands at their end. */
+function OneRow({ first, over, words, children }: { first: ReactNode; /** What is pressed over what it begins with. */ over?: ReactNode; words: string; children: ReactNode }) {
+  const { scale } = useLook();
+  return (
+    <View role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}>
+      <View style={{ flexShrink: 0, minWidth: 52 * scale }}>
+        <Words weight="600" figures piece>
+          {first}
+        </Words>
+        {over}
+      </View>
+      {/* Under what it begins with, where its longest word has no room beside it. */}
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 * scale, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
+        <Words style={{ flexShrink: 1 }}>{words}</Words>
+        {children}
       </View>
     </View>
   );
