@@ -18,6 +18,14 @@ const meanwhile = (change: Parameters<typeof with_>[0]): Answers => {
   };
 };
 const slowly = onceAsked(({ version }: { version: number }) => ({ version: version + 1 }));
+/** Two entries without an owner: the first one given isn't kept, for `why`, and the ones after it are. Each answers once it is asked to. */
+const firstFails = (why: Refused): Answers => {
+  let failed = false;
+  return {
+    'registers.entries': () => with_((e) => (e.label === 'R3' ? { owner: null, version: e.version + (failed && why.status === 409 ? 1 : 0) } : e.label === 'R4' ? { owner: null } : {})),
+    'registers.change': onceAsked(({ version }: { version: number }) => (failed ? { version: version + 1 } : ((failed = true), why))),
+  };
+};
 const hana = { id: said['projects.people'].parties.flatMap((p) => p.people).find((p) => p.name === 'Hana Aziz')!.id, name: 'Hana Aziz', onProject: true };
 
 export default {
@@ -40,6 +48,8 @@ export default {
   /** It has no owner, and the server answers once it is asked to; then the same with two of them. */
   slowOwner: at('R3', { 'registers.entries': with_((e) => (e.label === 'R3' ? { owner: null } : {})), 'registers.change': slowly }),
   slowOwners: at('R3', { 'registers.entries': with_((e) => (e.label === 'R3' || e.label === 'R4' ? { owner: null } : {})), 'registers.change': slowly }),
+  ownerRefused: at('R3', firstFails(new Refused('changedElsewhere', 409))),
+  ownerLost: at('R3', firstFails(new Refused('INTERNAL_SERVER_ERROR'))),
   none: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false } }),
   drafting: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
   /** This server has nobody to draft with. */
