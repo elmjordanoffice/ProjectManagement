@@ -12,7 +12,7 @@ import { errorCode, useTRPCClient } from '../lib/trpc';
 import { PaperMore } from '../kit/sheet';
 import { useWrittenOver } from '../registers/Stands';
 import { CUSTOM_PAGE } from '../reports/page/hrefs';
-import { useGoOn } from '../state/goOn';
+import { useGoOn, useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useOpened, useRefreshSaved, type OpenedReport } from './data';
 import { Refusal, ResultView } from './ResultView';
@@ -23,6 +23,7 @@ export default function SavedReportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const opened = useOpened(id ?? '');
   const [open, setOpen] = useState<'rename' | 'remove' | null>(null);
+  const shut = useShut(open, setOpen);
   // Once it is removed there is nothing here to stay for, whether or not the panel that asked still stands.
   const atPress = useGoOn();
   const back = { words: c.back, href: CUSTOM_PAGE };
@@ -61,8 +62,8 @@ export default function SavedReportScreen() {
       >
         {report.query ? <ResultView outcome={run} query={report.query} /> : <Refusal refusals={[]} outdated />}
       </TilePage>
-      {open === 'rename' ? <Rename of={report} onClose={() => setOpen(null)} /> : null}
-      {open === 'remove' ? <Remove of={report} atPress={atPress} onClose={() => setOpen(null)} /> : null}
+      {open === 'rename' ? <Rename of={report} onClose={shut} /> : null}
+      {open === 'remove' ? <Remove of={report} atPress={atPress} onClose={shut} /> : null}
     </>
   );
 }

@@ -21,6 +21,7 @@ import { useDay, type Said } from '../rituals/useDay';
 import { registerHref } from '../registers/registerHref';
 import { useSaid } from '../plan/said';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { useShut } from '../state/goOn';
 import { LEVEL } from '../tasks/pieces';
 import { STONE_OF } from '../task/Voices';
 import { initialsOf } from '../ui';
@@ -55,6 +56,7 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
   const records = summary.data?.canRecord ?? false;
   const team = useQuery(trpc.standup.team.queryOptions({ projectId }, { enabled: !!projectId && records }));
   const [writing, setWriting] = useState<StandupTeamView['people'][number] | null>(null);
+  const shut = useShut(writing, setWriting);
   if (summary.isError) return <NotLoaded error={summary.error} onRetry={() => void summary.refetch()} />;
   if (!summary.data || mine.isPending || (records && team.isPending)) return <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: phone ? 3 : 4 }]} />;
   const s = summary.data;
@@ -108,7 +110,7 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
       ) : null}
       {s.answers.length ? <Given page={page} answers={s.answers} canIssue={records} /> : null}
       <AcceptBox page={page} />
-      {writing ? <WritePanel page={page} person={writing} today={told(writing.id)} sprintId={sprintId} onClose={() => setWriting(null)} /> : null}
+      {writing ? <WritePanel page={page} person={writing} today={told(writing.id)} sprintId={sprintId} onClose={shut} /> : null}
     </View>
   );
 }
@@ -640,6 +642,7 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
   const { w, voices } = page;
   const { c } = useLook();
   const [issue, setIssue] = useState<{ answerId: string; taskId: string; name: string } | null>(null);
+  const shut = useShut(issue, setIssue);
   return (
     <Part title={w.standup.answers}>
       {answers.map((a, i) => (
@@ -683,7 +686,7 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
           </View>
         </View>
       ))}
-      {issue ? <IssuePanel page={page} at={issue} onClose={() => setIssue(null)} /> : null}
+      {issue ? <IssuePanel page={page} at={issue} onClose={shut} /> : null}
     </Part>
   );
 }

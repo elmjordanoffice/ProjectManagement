@@ -18,6 +18,7 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
 import { usePlanLive } from '../plan/data';
+import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
 import { ContractDates, Counts, Headline } from './Answer';
@@ -75,7 +76,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   const { layout } = useLook();
   const phone = layout === 'phone';
   const [open, setOpen] = useState<Open>(null);
-  const close = () => setOpen(null);
+  const close = useShut(open, setOpen);
   // Side by side, the bar moves the one that is ticked: the first shown until another is.
   const [ticked, setTicked] = useState<string | null>(null);
   const pickable = page.shown.filter((o) => o.state !== 'moved');
