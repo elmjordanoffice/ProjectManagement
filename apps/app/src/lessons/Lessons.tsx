@@ -111,9 +111,9 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
       </Framed>
       <OpenLesson id={entry ?? null} read={read} w={w} acts={acts} onClose={() => open(undefined)} onAsk={(of, what) => setAsked({ of, what })} />
       {panel === 'add' ? <LessonForm w={w} acts={acts} onClose={shut} onDone={() => tell(w.added)} /> : null}
-      {asked?.what === 'correct' ? <LessonForm of={asked.of} w={w} acts={acts} onClose={shutAsked} onDone={() => tell(w.saved)} /> : null}
-      {asked?.what === 'confirm' ? <ConfirmLesson of={asked.of} w={w} acts={acts} onClose={shutAsked} /> : null}
-      {asked?.what === 'aside' ? <LessonAside of={asked.of} w={w} acts={acts} onClose={shutAsked} onDone={() => (tell(w.aside.done), entry === asked.of.id && leave())} /> : null}
+      {asked?.what === 'correct' ? <LessonForm key={asked.of.id} of={asked.of} w={w} acts={acts} onClose={shutAsked} onDone={() => tell(w.saved)} /> : null}
+      {asked?.what === 'confirm' ? <ConfirmLesson key={asked.of.id} of={asked.of} w={w} acts={acts} onClose={shutAsked} /> : null}
+      {asked?.what === 'aside' ? <LessonAside key={asked.of.id} of={asked.of} w={w} acts={acts} onClose={shutAsked} onDone={() => (tell(w.aside.done), entry === asked.of.id && leave())} /> : null}
       <ExportOf open={panel === 'export'} register="lessons" name={m.registerPages.names.lessons} onClose={shut} />
     </>
   );

@@ -358,7 +358,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       {open?.is === 'cancel' ? <CancelPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'signed' ? <SignedPanel id={pack.id} name={name} onDone={() => void steps.refresh().then(shut)} onClose={shut} /> : null}
       {/* The pack reads from the records that the copy is here now. */}
-      {open?.is === 'copy' ? <SignedPanel id={open.item.id} name={shortName(locale, open.item)} onDone={() => steps.fresh.mutate(undefined, { onSettled: shut })} onClose={shut} /> : null}
+      {open?.is === 'copy' ? <SignedPanel key={open.item.id} id={open.item.id} name={shortName(locale, open.item)} onDone={() => steps.fresh.mutate(undefined, { onSettled: shut })} onClose={shut} /> : null}
     </>
   );
 }

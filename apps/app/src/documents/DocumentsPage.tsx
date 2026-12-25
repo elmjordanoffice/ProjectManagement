@@ -86,7 +86,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     return { onPress: () => (manages ? setOpen({ is: 'keep', file: f }) : task.open(taskId)) };
   };
 
-  const panel = open?.is === 'add' ? <AddPanel adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} deputy={data.canRead} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
+  const panel = open?.is === 'add' ? <AddPanel key={open.adding.is === 'named' ? open.adding.file : open.adding.is} adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} deputy={data.canRead} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
 
   if (asks.is === 'none') {
     return (
@@ -152,10 +152,10 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
       ) : null}
 
       {panel}
-      {open?.is === 'signed' && asks.is === 'unsigned' ? <SignedPanel id={asks.file.id} name={asks.code} onDone={shut} onClose={shut} /> : null}
+      {open?.is === 'signed' && asks.is === 'unsigned' ? <SignedPanel key={asks.file.id} id={asks.file.id} name={asks.code} onDone={shut} onClose={shut} /> : null}
       {open?.is === 'why' ? <WhyPanel onDone={shut} onClose={shut} /> : null}
       {open?.is === 'export' ? <ExportAll onClose={shut} /> : null}
-      {open?.is === 'keep' ? <KeepTaskFile file={open.file} tags={data.tags} onTask={() => (shut(), task.open(open.file.taskId!))} onClose={shut} /> : null}
+      {open?.is === 'keep' ? <KeepTaskFile key={open.file.id} file={open.file} tags={data.tags} onTask={() => (shut(), task.open(open.file.taskId!))} onClose={shut} /> : null}
     </Brief>
   );
 }
