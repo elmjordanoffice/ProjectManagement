@@ -26,7 +26,7 @@ import { CommentFoot } from './Comment';
 import { ConversationFold } from './Conversation';
 import { DatesFold } from './Dates';
 import { DonePart } from './DonePart';
-import { Fills, Follows, reach } from './Fills';
+import { Fills, Follows } from './Fills';
 import { useGiveDate } from './GiveDate';
 import { useInBacklog } from './inBacklog';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
@@ -187,11 +187,9 @@ function Parts() {
       <Path />
       {lead === 'question' && !done ? null : <UnsentAnswers />}
       {done ? (
-        <View {...reach('next')}>
-          <Block gap={18}>
-            <DonePart />
-          </Block>
-        </View>
+        <Block gap={18}>
+          <DonePart />
+        </Block>
       ) : (
         <LeadPart />
       )}

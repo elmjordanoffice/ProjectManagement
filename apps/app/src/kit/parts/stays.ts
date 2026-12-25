@@ -17,6 +17,10 @@ export function useStays(): Map<string, unknown> {
 
 /** After this long what comes back stays where it is, so that it can't move under a finger. */
 export const COMES = 500;
+/** And after this long at the latest, where a slow device hasn't drawn yet what it comes back to. */
+export const AT_LAST = 3000;
+/** That many frames are drawn in `COMES` where nothing is slow. */
+export const FRAMES = 30;
 
 const HAND = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 

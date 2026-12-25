@@ -11,6 +11,7 @@ import type { Lead } from './leading';
 import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
 import { useMarks, useTalkRows } from '../Talk';
+import { useToCheck } from '../toCheck';
 import { canStart, underWay } from './ready';
 import { cardOf, comingRow, laterThing, withPutAway, type SpareRow } from './rows';
 
@@ -52,12 +53,13 @@ export function ComingPanel() {
   );
 }
 
-/** What can wait: from the conversation first, since somebody asks there, then the undated work of the plan. */
+/** What can wait: from the conversation and from Knowledge first, since somebody asks there, then the undated work of the plan. */
 export function useSpare(): SpareRow[] {
   const { m } = useLook();
   const { day, say, visit } = useDayPage();
   const said = useTalkRows(useMarks());
-  return [...said, ...withPutAway(day.list!.later ?? [], visit.stands(OFFER)).map((row) => laterThing(row, { m, say }))];
+  const toCheck = useToCheck();
+  return [...said, ...(toCheck ? [toCheck] : []), ...withPutAway(day.list!.later ?? [], visit.stands(OFFER)).map((row) => laterThing(row, { m, say }))];
 }
 
 /** The rehearsal's offer, by the name its press is kept under. */

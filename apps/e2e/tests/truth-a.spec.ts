@@ -391,7 +391,7 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
       // Nothing on the page is late and nothing asks for a date; what comes after their piece, our milestone, is named with the contract's date.
       const all = page.getByRole('main');
       await expect(all.getByText(m.commitments.overdue, { exact: true })).toHaveCount(0);
-      await expect(all, `${locale} ${size}`).not.toContainText(m.commitments.whenLand);
+      await expect(all, `${locale} ${size}`).not.toContainText(commitmentPageWords(locale, '2027-03-10').say);
       const promised = interpolate(m.commitments.linkDue, { name: 'Solution design accepted', date: locale === 'en' ? '7 Mar' : '7 مارس' });
       await expect(owes).toContainText(unmarked(interpolate(m.commitments.linkWaitsForThis, { items: promised })));
       for (const name of [PROTOTYPE, DESIGN]) await expect(all, `${locale} ${size}`).not.toContainText(name);
