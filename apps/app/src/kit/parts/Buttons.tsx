@@ -13,6 +13,7 @@ import type { Press, Way } from '../hand';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { useInTile, type Tiled } from '../tiles/look';
+import { ways } from '../ways';
 import { Words, type TextNode } from '../Words';
 import type { ActProps, DoneProps, GoProps, SecondProps } from './contract';
 import { usePlace } from './landing';
@@ -35,8 +36,9 @@ const hold = (by: 1 | -1) => {
   held += by;
   for (const changed of watching) changed();
 };
-/** One that goes with its panel is seen for as long as the panel is. The page's own comes back after that, and never where the page has gone too. */
+/** One that goes with its panel is seen for as long as the panel is. The page's own comes back after that, and never where the page is going too. */
 const GOES = Math.max(moves.panel.closes, moves.sheet.closes) * 1000;
+const goes = () => void setTimeout(() => ways.arrived(() => hold(-1)), GOES);
 
 const nothing = () => undefined;
 
@@ -51,7 +53,7 @@ export function Go({ notYet, ...rest }: GoProps) {
   useEffect(() => {
     if (!inPanel || !orange) return;
     hold(1);
-    return () => void setTimeout(hold, GOES, -1);
+    return goes;
   }, [inPanel, orange]);
   return <Button {...rest} notYet={notYet} look={notYet ? 'off' : other && !inPanel ? 'line' : 'go'} />;
 }
