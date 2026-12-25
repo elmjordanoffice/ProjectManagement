@@ -5,13 +5,14 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
+import { useLook } from '../kit/look';
 import { ways } from '../kit/ways';
 import { getPart, type PartLost } from '../lib/part';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { isWeb } from '../ui/web';
 import { isBeside } from './beside';
-import { Fetched } from './fetched';
+import { Fetched, leadsOn } from './fetched';
 import { pageAt, PAGES } from './pages';
 
 const fetched = new Fetched((page) => getPart(PAGES[page]!.code));
@@ -57,9 +58,6 @@ export function useHeading(): string {
   return next ?? pathname;
 }
 
-/** The app's own address, which leads each person to their first page once their projects are known. */
-const FIRST = '/';
-
 /** This long after a page has opened, the ones likely next are fetched, one at a time. */
 export const STILL = 1000;
 
@@ -74,6 +72,7 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
   const projectId = project?.id;
   const pathname = usePathname();
   const asked = useGlobalSearchParams();
+  const phone = useLook().layout === 'phone';
 
   useEffect(() => {
     ways.beside = (href) => isBeside(href, pathname, asked);
@@ -92,7 +91,7 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
 
   // There, or somewhere else, which may be the same page read another way.
   const read = Object.entries(asked).join('&');
-  useEffect(() => fetched.arrive(pageAt(pathname), pathname === FIRST), [pathname, read]);
+  useEffect(() => fetched.arrive(pageAt(pathname), leadsOn(pathname, orgRole, phone)), [pathname, read]);
 
   const next = likely.join();
   useEffect(() => {
