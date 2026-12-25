@@ -2,7 +2,7 @@ import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
+import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -263,6 +263,60 @@ test('a full table is found again as it was left, once a decision was opened fro
   await expect(table.locator('[data-row]').last()).toBeFocused();
   // It was pressed with a pointer, so the keyboard waits there without a ring.
   await expect(table.locator('[data-row]').last()).toHaveCSS('outline-style', 'none');
+});
+
+// It needs nothing of the tests before it, so it stands ahead of those that one failure stops.
+test('two managers set the days of one report at once: the second is told what the first set, what she didn’t touch follows it, and nothing is written over unseen', async ({ browser }) => {
+  const [layla, hana] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
+  await switchTo(layla, 'layla', null);
+  await switchTo(hana, 'hana', null);
+  // No report has its days while the contract's two rhythms stand open.
+  await setIssue(layla.request, CONTRACT_ISSUES.rhythms, 'resolved', 'Every two weeks, and the committee reads the same report.');
+  const what = 'A note on delivery to the client';
+  const { parties } = await trpc<{ parties: { id: string; kind: string }[] }>(hana.request, 'projects.people', { projectId: DEMO.project }, 'query');
+  const client = parties.find((p) => p.kind === 'client')!.id;
+  const item = { what, audiencePartyId: client, audienceGroup: null, purpose: null, frequency: 'Every two weeks', channel: null, ownerPersonId: null, namedPersonIds: [], kind: 'report', language: null, obligationFactId: null, sharing: 'internal' };
+  await trpc(hana.request, 'communication.add', { projectId: DEMO.project, item }, 'mutation');
+  const { items } = await trpc<{ items: { id: string; version: number; what: string }[] }>(hana.request, 'communication.items', { projectId: DEMO.project }, 'query');
+  const { id: itemId } = items.find((one) => one.what === what)!;
+  type Rule = { id: string; itemId: string | null; version: number; every: { n: number; unit: string }; firstOn: string; remindDays: number };
+  const rule = async () => (await trpc<{ rules: Rule[] }>(hana.request, 'reports.rules', { projectId: DEMO.project }, 'query')).rules.find((one) => one.itemId === itemId);
+
+  await layla.goto('/report/reports');
+  await layla.getByRole('button', { name: new RegExp(`^Set the days of: .*${what}`) }).click();
+  const days = layla.getByRole('dialog', { name: 'The days of this report' });
+  await days.getByRole('textbox', { name: 'The first one' }).fill('24 March 2027');
+  // Hana sets them first, from her own window.
+  await trpc(hana.request, 'reports.schedule', { itemId, version: null, kind: 'client_progress', audiencePartyId: client, language: 'en', templateId: null, every: { n: 1, unit: 'months' }, firstOn: '2027-03-31', remindDays: 3 }, 'mutation');
+  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
+  await expect(days.getByRole('alert')).toContainText('Someone changed “The first one” while you were writing.');
+  await expect(days.getByText(/Now: .*31\sMarch/)).toBeVisible();
+  await expect(days.getByText('Every month', { exact: true })).toBeVisible();
+  expect(await rule()).toMatchObject({ every: { n: 1, unit: 'months' }, firstOn: '2027-03-31', remindDays: 3 });
+  // Knowing it, Layla keeps her own first day, and the rest stays as Hana has it.
+  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
+  await expect(days).toHaveCount(0);
+  const kept = (await rule())!;
+  expect(kept).toMatchObject({ every: { n: 1, unit: 'months' }, firstOn: '2027-03-24', remindDays: 3 });
+
+  // Hana stops them and sets others while Layla changes them: the others are what stands now, and a second press saves over them.
+  await layla.getByRole('button', { name: new RegExp(`^Change the days of: .*${what}`) }).click();
+  await days.getByRole('textbox', { name: 'The first one' }).fill('26 March 2027');
+  await trpc(hana.request, 'reports.stopSchedule', { id: kept.id, version: kept.version }, 'mutation');
+  await trpc(hana.request, 'reports.schedule', { itemId, version: null, kind: 'client_progress', audiencePartyId: client, language: 'en', templateId: null, every: { n: 3, unit: 'weeks' }, firstOn: '2027-04-07', remindDays: 4 }, 'mutation');
+  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
+  await expect(days.getByRole('alert')).toContainText('Someone changed “The first one” while you were writing.');
+  await expect(days.getByText(/Now: .*7\sApril/)).toBeVisible();
+  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
+  await expect(days).toHaveCount(0);
+  const last = (await rule())!;
+  expect(last).toMatchObject({ every: { n: 3, unit: 'weeks' }, firstOn: '2027-03-26', remindDays: 4 });
+
+  // The plan as it was, for the tests after this one.
+  await trpc(hana.request, 'reports.stopSchedule', { id: last.id, version: last.version }, 'mutation');
+  const now = (await trpc<{ items: { id: string; version: number }[] }>(hana.request, 'communication.items', { projectId: DEMO.project }, 'query')).items.find((one) => one.id === itemId)!;
+  await trpc(hana.request, 'registers.setAside', { table: 'communication_item', id: itemId, version: now.version, reason: 'Only for this test' }, 'mutation');
+  await Promise.all([layla, hana].map((page) => page.context().close()));
 });
 
 /** How many entries the list holds and how many need attention, in its own line. */
@@ -624,57 +678,6 @@ test('Undo after giving a deliverable another milestone puts the one it had back
   await panel.getByRole('button', { name: 'Change', exact: true }).click();
   await panel.getByRole('button', { name: 'Take the link off' }).click();
   await expect(page.getByRole('main').getByText('The link is off', { exact: true })).toBeVisible();
-});
-
-test('two managers set the days of one report at once: the second is told what the first set, what she didn’t touch follows it, and nothing is written over unseen', async ({ browser }) => {
-  const [layla, hana] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
-  await switchTo(layla, 'layla', null);
-  await switchTo(hana, 'hana', null);
-  const what = 'A note on delivery to the client';
-  const { parties } = await trpc<{ parties: { id: string; kind: string }[] }>(hana.request, 'projects.people', { projectId: DEMO.project }, 'query');
-  const client = parties.find((p) => p.kind === 'client')!.id;
-  const item = { what, audiencePartyId: client, audienceGroup: null, purpose: null, frequency: 'Every two weeks', channel: null, ownerPersonId: null, namedPersonIds: [], kind: 'report', language: null, obligationFactId: null, sharing: 'internal' };
-  await trpc(hana.request, 'communication.add', { projectId: DEMO.project, item }, 'mutation');
-  const { items } = await trpc<{ items: { id: string; version: number; what: string }[] }>(hana.request, 'communication.items', { projectId: DEMO.project }, 'query');
-  const { id: itemId } = items.find((one) => one.what === what)!;
-  type Rule = { id: string; itemId: string | null; version: number; every: { n: number; unit: string }; firstOn: string; remindDays: number };
-  const rule = async () => (await trpc<{ rules: Rule[] }>(hana.request, 'reports.rules', { projectId: DEMO.project }, 'query')).rules.find((one) => one.itemId === itemId);
-
-  await layla.goto('/report/reports');
-  await layla.getByRole('button', { name: new RegExp(`^Set the days of: .*${what}`) }).click();
-  const days = layla.getByRole('dialog', { name: 'The days of this report' });
-  await days.getByRole('textbox', { name: 'The first one' }).fill('24 March 2027');
-  // Hana sets them first, from her own window.
-  await trpc(hana.request, 'reports.schedule', { itemId, version: null, kind: 'client_progress', audiencePartyId: client, language: 'en', templateId: null, every: { n: 1, unit: 'months' }, firstOn: '2027-03-31', remindDays: 3 }, 'mutation');
-  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
-  await expect(days.getByRole('alert')).toContainText('Someone changed “The first one” while you were writing.');
-  await expect(days.getByText(/Now: .*31\sMarch/)).toBeVisible();
-  await expect(days.getByText('Every month', { exact: true })).toBeVisible();
-  expect(await rule()).toMatchObject({ every: { n: 1, unit: 'months' }, firstOn: '2027-03-31', remindDays: 3 });
-  // Knowing it, Layla keeps her own first day, and the rest stays as Hana has it.
-  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
-  await expect(days).toHaveCount(0);
-  const kept = (await rule())!;
-  expect(kept).toMatchObject({ every: { n: 1, unit: 'months' }, firstOn: '2027-03-24', remindDays: 3 });
-
-  // Hana stops them and sets others while Layla changes them: the others are what stands now, and a second press saves over them.
-  await layla.getByRole('button', { name: new RegExp(`^Change the days of: .*${what}`) }).click();
-  await days.getByRole('textbox', { name: 'The first one' }).fill('26 March 2027');
-  await trpc(hana.request, 'reports.stopSchedule', { id: kept.id, version: kept.version }, 'mutation');
-  await trpc(hana.request, 'reports.schedule', { itemId, version: null, kind: 'client_progress', audiencePartyId: client, language: 'en', templateId: null, every: { n: 3, unit: 'weeks' }, firstOn: '2027-04-07', remindDays: 4 }, 'mutation');
-  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
-  await expect(days.getByRole('alert')).toContainText('Someone changed “The first one” while you were writing.');
-  await expect(days.getByText(/Now: .*7\sApril/)).toBeVisible();
-  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
-  await expect(days).toHaveCount(0);
-  const last = (await rule())!;
-  expect(last).toMatchObject({ every: { n: 3, unit: 'weeks' }, firstOn: '2027-03-26', remindDays: 4 });
-
-  // The plan as it was, for the tests after this one.
-  await trpc(hana.request, 'reports.stopSchedule', { id: last.id, version: last.version }, 'mutation');
-  const now = (await trpc<{ items: { id: string; version: number }[] }>(hana.request, 'communication.items', { projectId: DEMO.project }, 'query')).items.find((one) => one.id === itemId)!;
-  await trpc(hana.request, 'registers.setAside', { table: 'communication_item', id: itemId, version: now.version, reason: 'Only for this test' }, 'mutation');
-  await Promise.all([layla, hana].map((page) => page.context().close()));
 });
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {
