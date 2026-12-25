@@ -5,12 +5,16 @@ import { TRPCClientError } from '@trpc/client';
 import type { Matter } from '@almodeer/domain';
 import { sprintPageWords, tasksWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { EventPanel } from '@/contract/EventPanel';
+import { KeepInstead } from '@/contract/paper/KeepInstead';
 import { Go, useLook, Workbench } from '@/kit';
 import { useTRPC } from '@/lib/trpc';
+import { useTaskSheet } from '@/plan/TaskSheet';
 import { composeScope } from '@/registers/scope/compose';
 import type { ScopeActs } from '@/registers/scope/contract';
 import { ScopeView } from '@/registers/scope/ScopeView';
 import { check, reads } from '@/registers/scope/test/qamar';
+import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import BacklogScreen from '@/sprints/BacklogScreen';
 import { StandupPanel } from '@/sprints/StandupView';
 import TasksScreen from '@/tasks/TasksScreen';
@@ -26,7 +30,7 @@ import project from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
 import task from '../answers/task.json';
 import { bare, Pressed } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { keeping, Refused, served, type Answers } from '../served';
 import type { Stories } from '../story';
 import { manager as manages, whole } from './frame';
 import { ACTS } from './p5-scope';
@@ -124,6 +128,47 @@ function CheckAgain() {
   return <ScopeView seen={seen} acts={{ ...ACTS, record }} views={{ offered: ['deliverables'], view: 'deliverables', onView: () => {} }} tableHref="/plan/scope" opens={{ is: 'one', id: 'design' }} />;
 }
 
+const DESIGN = { ...plan['plan.get'].tasks.find((t) => t.name === 'Write the solution design document')!, deadline: '2027-03-20', deadlineSource: 'Clause 4.2' };
+/** A task's contract date, whose clause a colleague changes just before the first change of it here arrives. */
+function dated(): Answers {
+  const { deadline, deadlineSource, version } = DESIGN;
+  const kept = keeping({ deadline, deadlineSource, version }, { deadlineSource: 'Clause 4.4 of the annex' });
+  return {
+    ...manager,
+    'plan.busy': (task as unknown as Answers)['plan.busy'],
+    'tasks.activity': { items: [], files: [] },
+    // A change is done once whatever hangs on the plan has been read again.
+    'plans.list': layla['plans.list'],
+    'briefs.list': layla['briefs.list'],
+    'drafting.state': { visible: false },
+    'plan.get': () => ({ ...plan['plan.get'], tasks: plan['plan.get'].tasks.map((t) => (t.id === DESIGN.id ? { ...t, ...kept.now(), deadlines: [{ date: kept.now().deadline, source: kept.now().deadlineSource }] } : t)) }),
+    'plan.updateTask': ({ version, taskId: _, ...patch }: { version: number; taskId: string }) => {
+      const done = kept.change(version, patch);
+      return done instanceof Refused ? done : { version: kept.now().version };
+    },
+  };
+}
+function TaskOpen() {
+  const sheet = useTaskSheet();
+  useEffect(() => sheet.open(DESIGN.id), []);
+  return <ScheduleScreen />;
+}
+
+/** The panels that take a contract event's day, and what an unreadable paper is kept as, each opened by its button. */
+function ContractPanels() {
+  const { m } = useLook();
+  const [open, setOpen] = useState<'event' | 'paper' | null>(null);
+  const close = () => setOpen(null);
+  return (
+    <Workbench name={m.payment.prepare}>
+      <Go onPress={() => setOpen('event')}>{m.payment.prepare}</Go>
+      <Go onPress={() => setOpen('paper')}>{m.archive.keep.insteadTitle}</Go>
+      {open === 'event' ? <EventPanel factId="share" label="Signature" today={plan['plan.get'].today} onClose={close} /> : null}
+      {open === 'paper' ? <KeepInstead id="paper" version={1} onClose={close} /> : null}
+    </Workbench>
+  );
+}
+
 let day = plan['plan.get'].today;
 /** Yousef's day, in which a week passes when the page is told so. */
 function WeekPasses() {
@@ -157,6 +202,8 @@ const stories: Stories = {
   newItem: served({ at: '/plan/backlog', answers: refusedOnce() }, BacklogScreen),
   template: served({ at: '/settings/project', answers: { ...(settings.qamar as unknown as Answers), 'projects.saveAsTemplate': new Refused('INTERNAL_SERVER_ERROR') } }, ProjectRoute),
   ownAnswer: served({ at: '/today', answers: { ...(yousef as unknown as Answers), 'matters.list': () => ({ ...(yousef as unknown as { 'matters.list': object })['matters.list'], today: day }), 'commitments.expectLanding': new Refused('INTERNAL_SERVER_ERROR') } }, WeekPasses),
+  contractDate: served({ at: '/plan/schedule', answers: dated() }, TaskOpen),
+  contractPanels: served({ at: '/plan/contract', answers: { ...manager, 'payments.fromEvent': new Refused('INTERNAL_SERVER_ERROR'), 'archive.keepRefusedSource': new Refused('INTERNAL_SERVER_ERROR') } }, ContractPanels),
   check: whole({ facts: manages(() => ({ here: { space: 'plan', page: 'scope' } })), behind: <CheckAgain /> }),
   meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
   standup: served({ at: '/today', params: {}, answers: lina }, StandupAgain),

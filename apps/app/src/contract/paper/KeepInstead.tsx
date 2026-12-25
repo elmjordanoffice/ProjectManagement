@@ -1,10 +1,11 @@
 /** A scan can't be read, but it can be kept: it is stored and shown in the archive, and found by what someone says it is. */
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { MAX_DESCRIPTION } from '@almodeer/domain';
 import { contractPaperWords } from '@almodeer/i18n';
 import { useArchiveRefresh } from '../../archive/data';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Acts, Choices, Field, Go, NotSaved, Panel, useLook, useTell, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 
@@ -17,12 +18,13 @@ export function KeepInstead({ id, version, onClose }: { id: string; version: num
   const refresh = useArchiveRefresh();
   const w = m.archive.keep;
   const add = m.archive.add;
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('other');
-  const [description, setDescription] = useState('');
+  const form = useForm('keptInstead', id, { kind: 'other' as (typeof KINDS)[number], description: '' });
+  const { kind, description } = form.written;
   const said = description.trim();
   const keep = useMutation(
     trpc.archive.keepRefusedSource.mutationOptions({
       onSuccess: async () => {
+        form.letGo();
         await refresh();
         tell(w.keptInstead);
         onClose();
@@ -50,13 +52,14 @@ export function KeepInstead({ id, version, onClose }: { id: string; version: num
         <Words as="note" tone="mute">
           {w.insteadNote}
         </Words>
+        <Brought of={form} />
         <View style={{ gap: 8 }}>
           <Words as="note" weight="600">
             {add.kind}
           </Words>
-          <Choices label={add.kind} choices={KINDS.map((k) => ({ id: k, words: m.archive.fileKinds[k] }))} chosen={kind} onChoose={setKind} />
+          <Choices label={add.kind} choices={KINDS.map((k) => ({ id: k, words: m.archive.fileKinds[k] }))} chosen={kind} onChoose={(id) => form.set({ kind: id })} />
         </View>
-        <Field label={add.description} help={add.descriptionHint} kind="lines" value={description} onChange={(text) => setDescription(text.slice(0, MAX_DESCRIPTION))} />
+        <Field label={add.description} help={add.descriptionHint} kind="lines" value={description} onChange={(text) => form.set({ description: text.slice(0, MAX_DESCRIPTION) })} />
       </View>
     </Panel>
   );
