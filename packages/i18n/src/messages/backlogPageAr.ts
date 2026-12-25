@@ -88,7 +88,7 @@ export const backlogPageAr: typeof backlogPageEn = {
     today: 'اليوم',
     outline: 'المفرَّغ: ما بقي بالوتيرة الحالية.',
     how: 'كيف حُسب هذا',
-    facts: { milestone: 'المَعلَم', due: 'الاستحقاق', planned: 'المخطَّط', owed: 'مستحق لـ', done: 'المنجز', left: 'ما زال مفتوحًا', delivered: 'التسليم' },
+    facts: { milestone: 'المَعلَم', due: 'الاستحقاق', planned: 'المخطَّط', owed: 'مستحق لـ', done: 'المنجز', left: 'ما زال مفتوحًا', delivered: 'سُلِّم في' },
     noDay: 'بلا موعد بعد',
     epics: 'ما فيه',
     noEpic: 'خارج المحاور',

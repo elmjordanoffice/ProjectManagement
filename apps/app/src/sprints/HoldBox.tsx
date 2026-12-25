@@ -149,8 +149,11 @@ export function HoldBox({ tablet, onOut, ...box }: BoxProps & { tablet: boolean;
   );
 }
 
-/** A phone's: it lies under the page's name while the backlog goes by, and a press anywhere on it opens what is in it. */
-export function LyingBox({ chosen, onPress, ...box }: BoxProps & { chosen: string; onPress: () => void }) {
+/**
+ * A phone's: it lies under the page's name while the backlog goes by, and a press anywhere on it opens what is in it.
+ * `counted`: how much is chosen stands in the bar at the foot already, so here it is only heard.
+ */
+export function LyingBox({ chosen, counted, onPress, ...box }: BoxProps & { chosen: string; counted: boolean; onPress: () => void }) {
   const { held, room, w } = box;
   const roomOf = useWorkRoom();
   const data = useMemo(() => dataOf(box), [box]);
@@ -165,15 +168,23 @@ export function LyingBox({ chosen, onPress, ...box }: BoxProps & { chosen: strin
               {room}
             </Words>
           ) : null}
-          <Words as="note" tone="mute" piece>
-            {chosen}
-          </Words>
+          {counted ? null : (
+            <Words as="note" tone="mute" piece>
+              {chosen}
+            </Words>
+          )}
         </View>
         <Drawing
           said={said}
           draw={(space) => {
             const laid = layLying(roomOf(space), data);
-            return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words).map((label) => (label.key.startsWith('size:') ? { ...label, bare: true } : label)) };
+            const shares = new Map(laid.places.map(({ key, share }) => [key, share]));
+            const labels = placed(laid.places, words).map((label) => {
+              if (!label.key.startsWith('size:')) return label;
+              const share = shares.get(label.key);
+              return { ...label, bare: true, words: share ? <View style={{ transform: [{ scale: share }] }}>{label.words}</View> : label.words };
+            });
+            return { height: laid.height, under: <Shapes of={laid.shapes} />, labels };
           }}
         />
       </View>

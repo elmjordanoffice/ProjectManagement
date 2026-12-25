@@ -109,9 +109,12 @@ export function layHold(room: WorkRoom, data: HoldData, step: number): HoldLayou
 export interface LyingLayout {
   height: number;
   shapes: Shape[];
-  /** `average`, and `size:<key>` for an item with room for its figure. */
-  places: WorkPlace[];
+  /** `average`, and `size:<key>` for an item with room for its figure. `share`: how large the figure may stand in a narrow one, of its own size. */
+  places: (WorkPlace & { share?: number })[];
 }
+
+/** An item's figure is in letters of 14, and none is ever smaller than 13. */
+const FIGURE = { of: 14, least: 13 };
 
 /** The same box lying down, for a phone: it stays under the page's name while the backlog goes by. */
 export function layLying(room: WorkRoom, { items, average, past }: HoldData): LyingLayout {
@@ -123,14 +126,17 @@ export function layLying(room: WorkRoom, { items, average, past }: HoldData): Ly
   const tall = Math.max(30, small + 10);
   const foot = top + tall + 9;
   const shapes: Shape[] = [{ d: `M${width - 1} ${top}H13a12 12 0 0 0 -12 12V${foot - 12}a12 12 0 0 0 12 12H${width - 1}`, line: 'ink', width: WALL, round: true }];
-  const places: WorkPlace[] = [];
+  const places: LyingLayout['places'] = [];
   let x = 5;
   for (const { key, size, dashed } of items) {
     if (!size) continue;
     const w = Math.max(3, size * unit - 4);
     shapes.push({ d: box(x + 0.75, top + 5.25, w - 1.5, tall - 1.5, Math.min(8, w / 2)), line: dashed ? 'planned' : 'ink', width: 1.5, ...(dashed ? { dash: '4 4' } : { fill: 'raised' }) });
     const words = room.sizeOf(`size:${key}`)?.width ?? 9;
-    if (words + 4 <= w) places.push({ key: `size:${key}`, s: x + w / 2, y: top + 4.5 + tall / 2, w: w, a: 'mid', mid: true, silent: true });
+    // One point is as wide as ever when the letters are twice as large, so its figure grows as far as it lets it. The
+    // figure is measured in more room than the box has, or a wide one would seem to fit.
+    const share = words + 4 <= w ? 1 : (w - 2) / words;
+    if (share === 1 || share * FIGURE.of * room.scale >= FIGURE.least) places.push({ key: `size:${key}`, s: x + w / 2, y: top + 4.5 + tall / 2, w: Math.max(w, small * 4), a: 'mid', mid: true, silent: true, ...(share < 1 ? { share } : {}) });
     x += size * unit;
   }
   if (average !== null) {
