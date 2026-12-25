@@ -1964,6 +1964,37 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'one part after another: the line of a request that couldn’t be saved says so at the line, and the note that is written next says nothing of it',
+    story: 'p4-outgoing/lost',
+    width: 1440,
+    run: async (page, lang) => {
+      const line = page.getByRole('dialog', { name: pick(lang, 'Change its line in Documents', 'تغيير سطره في المستندات') });
+      await page.getByRole('button', { name: pick(lang, 'More', 'المزيد'), exact: true }).click();
+      await page.getByRole('menuitem', { name: pick(lang, 'Change its line in Documents', 'تغيير سطره في المستندات') }).click();
+      await line.getByRole('textbox').fill('The design, accepted in February');
+      await line.getByRole('button', { name: pick(lang, 'Save the line', 'حفظ السطر'), exact: true }).click();
+      await line.getByRole('alert').waitFor({ timeout: 4000 });
+      await page.keyboard.press('Escape');
+      await line.waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: pick(lang, 'Add a note', 'إضافة ملاحظة'), exact: true }).click();
+      await page.getByRole('textbox', { name: pick(lang, 'A note to the client', 'ملاحظة إلى العميل') }).waitFor();
+      return (await page.getByRole('alert').count()) ? `beside the note stands: ${await page.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
+    name: 'one paper after another: the slides that couldn’t be asked for say so on their own page, and the first email’s says nothing of it',
+    story: 'p4-kickoff/lost',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      await main.getByRole('button', { name: pick(lang, 'Only the slides', 'الشرائح فقط'), exact: true }).click();
+      await main.getByRole('alert').waitFor({ timeout: 4000 });
+      await main.getByRole('group', { name: pick(lang, 'Which paper', 'أي الورقتين') }).getByRole('button', { name: pick(lang, 'First email', 'أول رسالة'), exact: true }).click();
+      await main.getByRole('button', { name: pick(lang, 'Only the email', 'الرسالة فقط'), exact: true }).waitFor();
+      return (await main.getByRole('alert').count()) ? `the page of the email says: ${await main.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
     name: 'an owner who wasn’t saved: with its panel shut since, a message says so, and Try again sends it again',
     story: 'p3-risks/ownerLost',
     width: 1440,
