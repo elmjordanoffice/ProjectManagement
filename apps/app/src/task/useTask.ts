@@ -154,7 +154,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const looked = useLooked(taskId, rows && rows.has(taskId), plan);
 
   const row = rows?.get(taskId);
-  if (!snapshot || !calendar || !task || !row) return { plan, w, page: null, ...looked } as const;
+  if (!snapshot || !rows || !calendar || !task || !row) return { plan, w, page: null, ...looked } as const;
   const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
@@ -232,7 +232,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
       letGo();
     },
   };
-  return { plan, w, page, gone: false } as const;
+  return { plan, w, page, ...looked } as const;
 }
 
 export type { Commitment };
