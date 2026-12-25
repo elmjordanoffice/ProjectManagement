@@ -60,7 +60,7 @@ Type these on the machine as root, which `sudo -i` makes you.
 1. Rent a machine with Ubuntu 24.04, at least 2 processors, 4 GB of memory and 40 GB of disk (estimates). On AWS that is an EC2 machine of the type `t3.medium`, with an *Elastic IP*, so that its number stays the same.
 2. Where you bought your address, add an `A` record for it with the machine's IP number. In the machine's firewall, on AWS its *security group*, open ports 80 and 443 to everyone, and port 22, your own way in, to yourself alone.
 3. Install [Docker Engine](https://docs.docker.com/engine/install/ubuntu/). `docker compose version` answers once it is there.
-4. Get the code: `git clone <the repository's address> almodeer`, then `cd almodeer/deploy`. The address is behind *Code* on the repository's page on GitHub.
+4. Get the code: `git clone --depth 1 <the repository's address> almodeer`, then `cd almodeer/deploy`. The address is behind *Code* on the repository's page on GitHub. It brings about 1 GB, nearly all of it pictures of the design, which the image leaves out; without `--depth 1` it is more than twice that.
 5. Make the settings: `./make-settings.sh pm.example.com you@example.com`. It writes them to `.env` in that folder and makes every secret. The email is the one that may open the first account.
 6. Fill in the sign-in provider: `nano .env`, between the single quotes. For Deputy, fill in its two lines too (`docs/settings.md`). **Then keep a copy away from the machine:** `cat .env` shows it, for your password manager. Without its `FILE_ENCRYPTION_KEY`, nobody can read the uploaded files again.
 7. Start: `docker compose up --detach --build --wait`. It builds the image, which takes a while, and comes back when Almodeer is ready. A build that ends with *Killed* ran out of memory: take a larger machine.
@@ -138,7 +138,22 @@ create role almodeer_app login password '<app password>';
 create role almodeer_auth login password '<auth password>';
 ```
 
-**Back up** both halves, the database first and the files after it: the host's automatic backups, or `pg_dump --format custom` with the owner's address, and a copy of the bucket in another place.
+**Back up** both halves, the database first and the files after it: the host's automatic backups, or the first two lines below, and a copy of the bucket in another place. Guard them: the database is not encrypted in its backup.
+
+The lines need PostgreSQL's own programs, of the database's version or a later one, on a machine that reaches the database. `<owner address>` is step 5's `DATABASE_OWNER_URL`, and the file in the first line holds what `DATABASE_CA_CERT` does.
+
+```sh
+export PGSSLROOTCERT=<the certificate authority's file>
+pg_dump --format custom "<owner address>" > almodeer.dump
+```
+
+**Restore** into an empty database and an empty bucket, so that what you have stays as it is until the restored copy is seen to work. A backup the host made itself comes back as a new database with its users in it, so begin at the third step.
+
+1. Make both, as in steps 2 and 3, and the two users, with the two `create role` lines above. The backup's rights name them, so nothing is restored without them.
+2. Put the database back: `pg_restore --exit-on-error --single-transaction --dbname "<the new owner address>" < almodeer.dump`.
+3. Copy the files into the new bucket, each under the name it had.
+4. Run `prepare` on the new database, as in step 5. A backup of an older version is brought up to date here.
+5. Stop the old servers and the old worker. Start new ones on the new database and bucket, with everything else as it was, above all `FILE_ENCRYPTION_KEY`.
 
 ### On AWS
 
@@ -179,6 +194,7 @@ On 24 December 2026:
 
 - **Tried, and kept as tests** (`pnpm walk`, which continuous integration runs on every change, on x86 and ARM processors): the real image in production mode, from an empty database, as in B, as in A, backed up, destroyed and restored, and as one container whose files then move to object storage.
 - **Tried once:** the uploaded files on two S3-compatible servers, Versity's gateway and SeaweedFS.
+- **Tried once by hand, on 25 December 2026:** way B from an empty database, with stand-ins for the sign-in provider, the bucket and the load balancer. A first person signed in, named the organisation, made a project from a contract, planned it, invited a second person, downloaded a report and archived a project. Both servers and the worker were restarted, and the copy was then backed up and restored as above. Every row and the contract's file came back the same.
 - **Not tried:** any real host, AWS and Render included, so nobody has followed these steps on one; a build on a machine as small as in A; Amazon S3, and a role as its key; any real sign-in provider; a certificate for a real address; how many people one server carries.
 - **Not there yet:** a phone app for a copy of your own.
 - **Not read:** most pages of AWS, Google, Render, Docker and Caddy could not be opened. What is said of them comes from search results, documentation on GitHub and memory, so a button may have another name by now.
