@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en, troubleLabel } from '@almodeer/i18n';
-import { rowState, stateTone, stateWord, todayState } from './todayState';
+import { rowState, todayState } from './todayState';
 
 const TODAY = '2027-03-10';
 /** Under way over today, on its plan. */
@@ -17,63 +16,44 @@ const task = {
   behind: false,
 };
 const notStarted = { ...task, status: 'not_started' as const, percentComplete: 0, progress: 'behind' as const, behind: true };
-const word = (t: typeof task) => stateWord(en, t, TODAY);
+const state = (t: typeof task) => rowState(t, TODAY);
 
-describe('the one state a row says', () => {
+describe('the one state a row has', () => {
   it('reads waiting first: a task past its planned start with a late task before it waits, and nobody should have started it', () => {
     const held = { ...notStarted, waiting: true, behind: false };
-    expect(rowState(held, TODAY)).toBe('waiting');
-    expect(word(held)).toBe('Waiting');
-    expect(stateTone(held, TODAY)).toBe('grey');
+    expect(state(held)).toBe('waiting');
     expect(todayState(held, TODAY)).toBeNull();
     // Its planned finish has passed too, though not its due date: it still only waits.
-    expect(word({ ...held, finish: '2027-03-05', progress: 'late' })).toBe('Waiting');
-  });
-
-  it('says a late piece that also waits is both, in red, as it counts among the late', () => {
-    const both = { ...notStarted, waiting: true, late: true, behind: false };
-    expect(word(both)).toBe('Late · Waiting');
-    expect(stateWord(ar, both, TODAY)).toBe('فات موعدها · تنتظر');
-    expect(stateTone(both, TODAY)).toBe('red');
+    expect(state({ ...held, finish: '2027-03-05', progress: 'late' })).toBe('waiting');
   });
 
   it('says that a milestone waiting for its party is delivered, whatever its planned day, and washes no row for it', () => {
     const m2 = { ...task, milestone: true, start: '2027-02-28', finish: '2027-02-28', delivered: { on: '2027-03-05', daysAfter: 0, to: 'client' as const } };
-    expect([word(m2), stateWord(ar, m2, TODAY), stateTone(m2, TODAY), todayState(m2, TODAY)]).toEqual(['Delivered', 'سُلِّم', 'grey', null]);
+    expect([state(m2), todayState(m2, TODAY)]).toEqual(['delivered', null]);
     // Sent back, it is late again.
-    expect(word({ ...m2, delivered: null, late: true } as typeof task)).toBe('Late');
+    expect(state({ ...m2, delivered: null, late: true } as typeof task)).toBe('late');
   });
 
   it('calls work late by its due date, and work past only the day it was planned for says so', () => {
-    expect(word({ ...task, late: true })).toBe('Late');
-    expect(word({ ...task, finish: '2027-03-09', progress: 'late', behind: true })).toBe('Past its planned day');
-    expect(stateTone({ ...task, finish: '2027-03-09', progress: 'late', behind: true }, TODAY)).toBe('amber');
+    expect(state({ ...task, late: true })).toBe('late');
+    expect(state({ ...task, finish: '2027-03-09', progress: 'late', behind: true })).toBe('pastPlannedDay');
   });
 
   it('says work that nothing holds up should have started once its planned start has passed, and starts today on the day', () => {
-    expect(word(notStarted)).toBe('Should have started');
-    expect(word({ ...notStarted, start: TODAY, behind: false, progress: 'on_track' })).toBe('Starts today');
-    expect(word({ ...notStarted, start: '2027-03-11', behind: false, progress: 'not_started' })).toBe('Not started');
+    expect(state(notStarted)).toBe('shouldHaveStarted');
+    expect(state({ ...notStarted, start: TODAY, behind: false, progress: 'on_track' })).toBe('startsToday');
+    expect(state({ ...notStarted, start: '2027-03-11', behind: false, progress: 'not_started' })).toBe('not_started');
     // 0% against 1%, or a status alone, is the line between the two.
-    expect(word({ ...notStarted, percentComplete: 1, status: 'in_progress' })).toBe('Behind');
-    expect(word({ ...notStarted, status: 'in_progress', behind: false })).toBe('On track');
+    expect(state({ ...notStarted, percentComplete: 1, status: 'in_progress' })).toBe('behind');
+    expect(state({ ...notStarted, status: 'in_progress', behind: false })).toBe('on_track');
   });
 
-  it('gives a phase the word its pieces have: behind only when one of them is, waiting when they all wait', () => {
+  it('gives a phase the state its pieces have: behind only when one of them is, waiting when they all wait', () => {
     const phase = { ...task, summary: true, status: 'not_started' as const, percentComplete: 0, progress: 'behind' as const };
-    expect(word({ ...phase, waiting: true })).toBe('Waiting');
-    expect(word({ ...phase, behind: true })).toBe('Behind');
-    expect(word({ ...phase, late: true, behind: true })).toBe('Late');
-    expect(word({ ...phase, progress: 'not_started', start: '2027-04-01', finish: '2027-05-01' })).toBe('Not started');
-  });
-
-  it('uses the shared words, and Arabic ones that agree with a task', () => {
-    expect([en.plan.rowState.waiting, en.plan.rowState.pastPlannedDay, en.plan.rowState.shouldHaveStarted]).toEqual([
-      troubleLabel('en', 'waiting'),
-      troubleLabel('en', 'pastPlannedDay'),
-      troubleLabel('en', 'shouldHaveStarted'),
-    ]);
-    expect(stateWord(ar, notStarted, TODAY)).toBe('كان ينبغي أن تبدأ');
+    expect(state({ ...phase, waiting: true })).toBe('waiting');
+    expect(state({ ...phase, behind: true })).toBe('behind');
+    expect(state({ ...phase, late: true, behind: true })).toBe('late');
+    expect(state({ ...phase, progress: 'not_started', start: '2027-04-01', finish: '2027-05-01' })).toBe('not_started');
   });
 });
 
@@ -101,7 +81,7 @@ describe('what a row is doing today', () => {
   it('marks a milestone due today and not done, and no other milestone', () => {
     const milestone = { ...task, status: 'not_started' as const, percentComplete: 0, milestone: true, start: TODAY, finish: TODAY };
     expect(todayState(milestone, TODAY)).toBe('dueToday');
-    expect(word(milestone)).toBe('Due today');
+    expect(state(milestone)).toBe('dueToday');
     expect(todayState({ ...milestone, status: 'done', percentComplete: 100, progress: 'done' }, TODAY)).toBeNull();
     expect(todayState({ ...milestone, start: '2027-03-12', finish: '2027-03-12', progress: 'not_started' }, TODAY)).toBeNull();
     expect(todayState({ ...milestone, start: '2027-03-08', finish: '2027-03-08', late: true }, TODAY)).toBeNull();

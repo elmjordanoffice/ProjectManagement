@@ -15,8 +15,6 @@
  * sign. Phases, work already done, late work and work that waits carry none.
  */
 import type { PlanTask } from './data';
-import { interpolate, type Messages } from '@almodeer/i18n';
-import { PROGRESS_TONE } from '../ui/statusColours';
 
 export type TodayState = 'underway' | 'startsToday' | 'shouldHaveStarted' | 'dueToday';
 
@@ -42,30 +40,4 @@ export function todayState(task: Stated, today: string): TodayState | null {
   if (state === 'shouldHaveStarted' || state === 'startsToday' || state === 'dueToday') return state;
   if (task.summary || task.milestone || (state !== 'behind' && state !== 'on_track')) return null;
   return task.start <= today && task.finish >= today ? 'underway' : null;
-}
-
-/** The word a row says for its state. A late piece that also waits says both: it counts among the late, and its owner cannot start it. */
-export function stateWord(m: Messages, task: Stated, today: string): string {
-  const state = rowState(task, today);
-  switch (state) {
-    case 'waiting':
-      return task.late ? interpolate(m.visuals.withWord, { text: m.plan.progress.late, word: m.plan.rowState.waiting }) : m.plan.rowState.waiting;
-    case 'delivered':
-    case 'pastPlannedDay':
-    case 'shouldHaveStarted':
-      return m.plan.rowState[state];
-    case 'startsToday':
-    case 'dueToday':
-      return m.plan.todayState[state];
-    default:
-      return m.plan.progress[state];
-  }
-}
-
-/** The colour beside that word: red for late work, amber for work behind, past its planned day or not started when it should have been, grey for work that waits, a milestone delivered among it. */
-export function stateTone(task: Stated, today: string): (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE] {
-  const state = rowState(task, today);
-  if (task.late && state !== 'done') return PROGRESS_TONE.late;
-  if (state === 'waiting' || state === 'delivered' || state === 'startsToday' || state === 'dueToday') return PROGRESS_TONE.not_started;
-  return state === 'pastPlannedDay' || state === 'shouldHaveStarted' ? PROGRESS_TONE.behind : PROGRESS_TONE[state];
 }
