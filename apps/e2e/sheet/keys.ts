@@ -1830,6 +1830,64 @@ const checks: Check[] = [
       return null;
     },
   },
+  ...(['name', 'kind'] as const).map(
+    (what): Check => ({
+      name: `a late file: the ${what} that somebody gives it while it is still being read stays, with the keyboard, and is what is sent`,
+      story: 'p4-documents/here',
+      width: 1440,
+      run: async (page, lang) => {
+        const panel = page.getByRole('dialog', { name: pick(lang, 'Add a file', 'إضافة ملف') });
+        const name = panel.getByRole('textbox', { name: pick(lang, 'Its name', 'الاسم'), exact: true });
+        await page.evaluate(() => {
+          // The app hears of the file only once the check says so, as with a large one, or on a phone that copies it first.
+          window.addEventListener(
+            'change',
+            (e) => {
+              const input = e.target as HTMLInputElement;
+              if (input.type !== 'file' || input.dataset.there) return;
+              e.stopImmediatePropagation();
+              window.addEventListener('answer', () => ((input.dataset.there = 'yes'), input.dispatchEvent(new Event('change'))), { once: true });
+            },
+            true,
+          );
+          window.fetch = async (_to, asked) => {
+            Object.assign(window, { sent: Object.fromEntries([...(asked!.body as FormData)].map(([key, value]) => [key, typeof value === 'string' ? value : value.name])) });
+            return new Response('{"id":"00000000-0000-4000-8000-000000000001"}');
+          };
+        });
+        await page.getByRole('button', { name: pick(lang, 'Add a file', 'إضافة ملف'), exact: true }).first().click();
+        const chooser = page.waitForEvent('filechooser');
+        await panel.getByRole('button', { name: pick(lang, 'Choose the file, or drop it here', 'اختيار الملف أو إفلاته هنا') }).click();
+        const file = what === 'name' ? { name: 'en-04-marketing-1.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } : { name: 'floor_2.png', mimeType: 'image/png' };
+        await (await chooser).setFiles({ ...file, buffer: Buffer.from('A file') });
+        const there = async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event('answer')));
+          await panel.getByRole('button', { name: pick(lang, 'Change it', 'تغييره'), exact: true }).waitFor();
+          await page.waitForTimeout(400);
+        };
+        const [half, rest] = pick(lang, ['Marketing', ' services agreement'], ['اتفاقية', ' خدمات التسويق']);
+        if (what === 'name') {
+          await panel.getByRole('radio', { name: pick(lang, 'Read it', 'قراءته'), exact: true }).click();
+          await name.fill(half!);
+          await there();
+          if ((await name.inputValue()) !== half) return `"${half}" was typed, and once the file is there it is called "${await name.inputValue()}"`;
+          await page.keyboard.type(rest!);
+          if ((await name.inputValue()) !== `${half}${rest}`) return `what is typed after that goes to ${(await focused(page)).tag} "${(await focused(page)).name}"`;
+        } else {
+          await panel.getByRole('radio', { name: pick(lang, 'Only keep it', 'حفظه فقط'), exact: true }).click();
+          await panel.getByRole('button', { name: pick(lang, 'What it is', 'النوع') }).click();
+          await page.getByRole('menuitemradio', { name: pick(lang, 'Drawing', 'مخطط'), exact: true }).click();
+          await there();
+          await panel.getByRole('textbox', { name: pick(lang, 'In a few words, what is it?', 'ما هذا الملف، بكلمات قليلة؟') }).fill(pick(lang, 'The second floor', 'الطابق الثاني'));
+        }
+        await panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).click();
+        const sent = (await (await page.waitForFunction(() => (window as unknown as { sent?: Record<string, string> }).sent)).jsonValue())!;
+        const [title, kind] = what === 'name' ? [`${half}${rest}`, 'annex'] : ['floor 2', 'drawing'];
+        if (sent.title !== title || sent.kind !== kind || sent.file !== file.name) return `what is sent is ${JSON.stringify(sent)}`;
+        return what === 'kind' && sent.lifecycle !== 'draft' ? `a drawing is sent as ${sent.lifecycle}` : null;
+      },
+    }),
+  ),
   {
     name: 'a late answer: a guide that was added opens for whoever waits where they pressed, and for whoever has closed the panel it is said, with the way to it',
     story: 'p4-knowledge/addSlow',

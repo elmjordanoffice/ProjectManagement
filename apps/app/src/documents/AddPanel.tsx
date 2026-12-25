@@ -16,6 +16,7 @@ import { useTRPC } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
+import { isPicture, isWriting, nameFrom, withFile } from './picked';
 import { tagsOf, tagWaits } from './tags';
 
 /** What is being added: the contract, a file it names, or something else, which may be known to be a meeting's minutes. */
@@ -28,9 +29,7 @@ export interface Added {
 
 const MOST = 50 * 1024 * 1024;
 const WORDED = /\.(pdf|docx)$/i;
-const PICTURE = /\.(png|jpe?g|heic)$/i;
 const READ_KINDS = DOCUMENT_KINDS.filter((k): k is Exclude<DocumentKind, 'answer' | 'contract'> => k !== 'answer' && k !== 'contract');
-const nameFrom = (file: string) => (file.split(/[\\/]/).pop() ?? file).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_\s]+/g, ' ').trim().slice(0, 200);
 
 /** A file that a browser let go on the page, as the chooser gives it. */
 export const dropped = (file: File): PickedFile => ({ name: file.name, size: file.size, file, uri: '', mimeType: file.type || null });
@@ -82,17 +81,15 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const readable = !file || WORDED.test(file.name);
   // Only words can be read, so a picture is kept whatever was chosen.
   const reads = adding.is === 'contract' || (readable && read === 'yes');
-  const picture = !!file && PICTURE.test(file.name);
+  const picture = !!file && isPicture(file.name);
   const needsWords = !reads && (picture || !!refused?.needsWords);
 
   const take = (picked: PickedFile | null) => {
     if (!picked) return;
     setFile(picked);
     setRefused(picked.size !== null && picked.size > MOST ? { words: m.upload.tooLarge } : null);
-    const next = nameFrom(picked.name);
-    // A name somebody typed is never replaced by a file's.
-    form.put({ named: next, ...(!name.trim() || name === form.of.named ? { title: next } : {}), ...(PICTURE.test(picked.name) ? { kind: 'photo', lifecycle: 'received' } : {}) });
-    land('chosen');
+    form.change((now) => withFile(now, picked.name));
+    if (!isWriting()) land('chosen');
   };
   const choose = () => void pickDocument(adding.is === 'contract' ? undefined : ARCHIVE_TYPES).then(take);
 
