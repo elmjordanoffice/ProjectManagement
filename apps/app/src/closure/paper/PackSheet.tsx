@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { clauseLabel, closurePaperWords, formatDate, formatNumber, formatPercent, interpolate, isolateName, messages, packItemGiven, personName, pluralise, sumWords, type Locale } from '@almodeer/i18n';
 import { Diamond } from '../../drawings/marks';
 import { LateDays } from '../../drawings/terms';
-import { Noted, Part, Target, useLook, Words, type LineNote, type PartNote, type Press } from '../../kit';
+import { Noted, Part, Target, useLook, usePlace, Words, type LineNote, type PartNote, type Press, type TargetNode } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { Cover, coverHeight, Filed, FiledRow, fit, Letterhead, SheetFoot, SheetTitle, type Spots } from '../../kit/sheet';
 import { TEXT_ROOM } from '../../kit/sheet/room';
@@ -247,7 +247,7 @@ function Handed({ of, covers, language, file, noteOf, spot }: { of: readonly She
               <View style={{ flex: 1, minWidth: 0 }}>
                 <FiledRow cover={() => <Cover of={cover} width={SMALL} peek />} name={name} record notes={notes} waits={held.waits} to={held.to} />
               </View>
-              {held.leave ? <Tick name={name} onPress={held.leave} /> : null}
+              {held.leave ? <Tick id={item.id} name={name} onPress={held.leave} /> : null}
             </View>
           </Noted>
         ))}
@@ -265,7 +265,7 @@ function Handed({ of, covers, language, file, noteOf, spot }: { of: readonly She
                 <Filed cover={() => <Cover of={cover} width={width} peek />} name={name} record notes={notes} waits={held.waits} to={held.to} width={width} />
                 {held.leave ? (
                   <View style={{ position: 'absolute', top: 0, start: 0 }}>
-                    <Tick name={name} onPress={held.leave} over={{ width, height: coverHeight(width, true), side: cover.language === language ? 'end' : 'start' }} />
+                    <Tick id={item.id} name={name} onPress={held.leave} over={{ width, height: coverHeight(width, true), side: cover.language === language ? 'end' : 'start' }} />
                   </View>
                 ) : null}
               </View>
@@ -278,15 +278,17 @@ function Handed({ of, covers, language, file, noteOf, spot }: { of: readonly She
 }
 
 /** A file that goes with the pack. Pressed, it stays out. Over a page the whole page is pressed. */
-function Tick({ name, onPress, over }: { name: string; onPress: () => void; over?: { width: number; height: number; /** Clear of the page's first words, which start on the other side. */ side: 'start' | 'end' } }) {
+function Tick({ id, name, onPress, over }: { id: string; name: string; onPress: () => void; over?: { width: number; height: number; /** Clear of the page's first words, which start on the other side. */ side: 'start' | 'end' } }) {
   const { c } = useLook();
+  // It goes with its file, and the keyboard goes to the heading before it.
+  const node = usePlace<TargetNode>(`tick:${id}`);
   const mark = (
     <View style={{ width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center', ...(over ? { position: 'absolute', top: -9, ...(over.side === 'end' ? { end: -9 } : { start: -9 }) } : null) }}>
       <Icon icon={CheckIcon} size={14} weight="bold" color={c.paper} />
     </View>
   );
   return (
-    <Target to={{ onPress }} role="checkbox" aria-checked aria-label={name} style={over ? { width: over.width, height: over.height } : { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Target ref={node} to={{ onPress }} role="checkbox" aria-checked aria-label={name} style={over ? { width: over.width, height: over.height } : { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
       {mark}
     </Target>
   );

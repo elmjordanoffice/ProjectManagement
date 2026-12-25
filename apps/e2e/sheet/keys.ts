@@ -1654,6 +1654,23 @@ const checks: Check[] = [
       return (await tall()) === shut ? null : `it stays ${await tall()} tall`;
     },
   },
+  ...([1440, 390] as const).map(
+    (width): Check => ({
+      name: `a file left out of the pack at ${width}: the keyboard goes to the heading before it, and never to the top of the page`,
+      story: 'p4-pack/course',
+      width,
+      run: async (page) => {
+        const tick = page.getByRole('main').getByRole('checkbox').first();
+        const file = (await tick.getAttribute('aria-label'))!;
+        await tick.press('Space');
+        await page.getByRole('main').getByRole('checkbox', { name: file, exact: true }).waitFor({ state: 'detached' });
+        return page
+          .waitForFunction(() => document.activeElement?.matches('main h1, main h2, main h3, main [role=heading]'), undefined, { timeout: 2000 })
+          .then(() => null)
+          .catch(async () => `after "${file}" went the keyboard is on "${(await focused(page)).name.slice(0, 60)}"`);
+      },
+    }),
+  ),
   {
     name: 'search: what an answer says is told, and none of its buttons',
     story: 'frame/search-answer',
