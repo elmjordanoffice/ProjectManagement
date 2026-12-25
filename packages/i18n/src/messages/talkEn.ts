@@ -154,4 +154,6 @@ export const talkEn = {
   files: { title: 'Files and pinned messages', openIt: 'Open it in full', save: 'Download', goTo: 'Go to the message', link: 'Its address in Teams', saveLink: 'Save the link', dropLink: 'Take the link off' },
   find: { title: 'Find in the conversation', start: 'Type a word from a message or a file’s name.', inFile: 'In the file {name}' },
   remove: { do: 'Remove it', keep: 'Leave it' },
+  /** On a record's own page: the messages that name it, and taking the words it was made from off it. */
+  onRecord: { names: 'Messages that name it', takeThem: 'Take them off', keepThem: 'Keep them', taken: 'The words are off this record' },
 };

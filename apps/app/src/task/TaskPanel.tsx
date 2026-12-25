@@ -22,6 +22,7 @@ import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
 import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
+import { ConversationFold } from './Conversation';
 import { DatesFold } from './Dates';
 import { DonePart } from './DonePart';
 import { useGiveDate } from './GiveDate';
@@ -203,15 +204,21 @@ function Folds() {
   const { task, lead, mine } = useTaskPage();
   // What a client's milestone, and one's own work, hold up is folded with the rest; for late work of someone else's it stands open.
   const waits = !task.late || lead === 'path' || !!mine;
+  const talk = (
+    <>
+      <Voices />
+      <ConversationFold key={task.id} />
+    </>
+  );
   return (
     <View style={{ marginTop: 26 }}>
       {waits ? <WaitsFold /> : null}
       <ReviewRow />
-      {lead === 'path' ? null : <Voices />}
+      {lead === 'path' ? null : talk}
       <SprintsFold />
       <DatesFold />
       <OrderFold />
-      {lead === 'path' ? <Voices /> : null}
+      {lead === 'path' ? talk : null}
       <NotesFold />
     </View>
   );

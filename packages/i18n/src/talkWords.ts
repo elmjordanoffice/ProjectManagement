@@ -3,7 +3,7 @@
  * counts, days and names put into them. A time is the project's. Nothing here counts anyone's messages.
  */
 import { conversationRefusal, type SaidPlace } from './conversationWords';
-import { conversationRecordRefusal, type RecordKindWord } from './conversationRecordWords';
+import { conversationRecordRefusal, fromChannelLine, type RecordKindWord } from './conversationRecordWords';
 import { dayWords } from './dayWords';
 import { interpolate, intlTag, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
@@ -27,6 +27,28 @@ export function todayTalkWords(locale: Locale, today: string) {
     gotIt: conversation.announcement.gotIt,
   };
 }
+
+/** What a record's own page says of the team channel, to whoever reads both. */
+export function saidOfWords(locale: Locale, today: string) {
+  const { onRecord } = locale === 'ar' ? talkAr : talkEn;
+  const { conversation, conversationRecords } = locale === 'ar' ? ar : en;
+  const { date, comma } = dayWords(locale, today);
+  return {
+    ...conversationRecords.from,
+    ...onRecord,
+    title: conversation.mentions.inConversation,
+    unread: conversation.states.failed,
+    closed: conversation.message.closedRecord,
+    asked: conversationRecords.waiting.asked,
+    reason: conversationRecords.waiting.reason,
+    from: (on: string) => fromChannelLine(locale, on),
+    /** The same in a few words, for a fold that isn't open. */
+    fromShort: (on: string) => interpolate(conversationRecords.from.line, { date: date(on) }),
+    by: (name: string | null, on: string) => `${personName(locale, name ?? conversation.message.formerPerson)}${comma}${date(on)}`,
+  };
+}
+
+export type SaidOfWords = ReturnType<typeof saidOfWords>;
 
 export function talkWords(locale: Locale, today: string, timeZone: string) {
   const w: typeof talkEn = locale === 'ar' ? talkAr : talkEn;

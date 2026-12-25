@@ -231,6 +231,46 @@ test('CV6: Hana adds what Sami said by phone, finds a message by a word, and rea
   await arabic.context().close();
 });
 
+test('what the conversation says of a record stands on the record’s own page for who reads both, and its words lead back to the message', async ({ browser }) => {
+  const layla = await open(browser, 'layla', '/run/commitments?view=list');
+  // The promise CV3 put into the plan names the day it was said, and shows the words it was made from to the managers.
+  await layla.getByRole('main').getByRole('listitem').filter({ hasText: 'Send the interface list' }).getByRole('button').first().click();
+  const made = layla.getByRole('dialog', { name: 'Send the interface list' });
+  await made.getByRole('button', { name: 'In the conversation. From the team channel · 8 March' }).click();
+  await expect(made).toContainText('The words it was made from');
+  await expect(made).toContainText(PROMISE);
+  await expectAccessible(layla);
+  await made.getByRole('link', { name: 'From the team channel · 8 March 2027' }).click();
+  await expect(layla).toHaveURL(/\/run\/conversation\?message=/);
+  await expect(promised(layla)).toBeInViewport();
+  await expect(layla.getByRole('dialog')).toHaveCount(0);
+
+  // A task that was only named says who named it, with their words.
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(layla.request, 'plan.get', { projectId: DEMO.project }, 'query');
+  const named = tasks.find((t) => t.name === 'Set up development and test environments')!.id;
+  await layla.goto(`/run/tasks?task=${named}`);
+  const task = layla.getByRole('dialog', { name: 'Set up development and test environments' });
+  await task.getByRole('button', { name: /^In the conversation\. .?Layla Haddad.?, 9\sMarch$/ }).click();
+  await task.getByRole('link', { name: /This is what holds messaging up: Set up development and test environments/ }).click();
+  await expect(message(layla, 'This is what holds messaging up')).toBeInViewport();
+
+  // Yousef's own risk, linked to Sami's words, says so to Yousef, and nothing at all to the sponsor, who reads it too.
+  const { entries } = await trpc<{ entries: { id: string; title: string }[] }>(layla.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query');
+  const risk = entries.find((e) => e.title === 'The production environment is late because hosting is not approved.')!;
+  const { messages } = await trpc<{ messages: { id: string; words: string | null }[] }>(layla.request, 'conversation.page', { projectId: DEMO.project }, 'query');
+  const messageId = messages.find((m) => m.words?.startsWith('If the test environments are not open'))!.id;
+  const { mark } = await trpc<{ mark: string }>(layla.request, 'conversationRecords.prefill', { projectId: DEMO.project, messageId, kind: 'risk' }, 'query');
+  await trpc(layla.request, 'conversationRecords.link', { projectId: DEMO.project, messageId, kind: 'risk', recordId: risk.id, pressId: randomUUID(), mark }, 'mutation');
+  await layla.context().close();
+  for (const who of ['yousef', 'omar'] as const) {
+    const page = await open(browser, who, `/plan/risks?entry=${risk.id}`);
+    await expect(page.getByRole('main')).toContainText(risk.title);
+    await expect(page.getByRole('main').getByRole('link', { name: 'From the team channel · 8 March 2027' })).toHaveCount(who === 'omar' ? 0 : 1);
+    if (who === 'omar') await expect(page.getByRole('main')).not.toContainText(/conversation|team channel|test environments are not open/i);
+    await page.context().close();
+  }
+});
+
 test('older messages that can’t be read say so where they were asked for, and the same button then reads them without a word of them read out', async ({ browser }) => {
   // One person sends at most twenty in a minute, and a page holds fifty.
   for (const who of ['yousef', 'hana', 'layla'] as const) {

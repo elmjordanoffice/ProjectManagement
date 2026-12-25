@@ -151,7 +151,7 @@ The conversation is a page of Run «التنفيذ», which answers "How is the 
 | **Open a channel with a client or vendor**, as a sheet | `/run/conversation/open` | 3g-b1 | Project manager |
 | **Direct messages** | `/run/conversation/direct/[thread]` | 3g-b2 | The two people |
 | **Today**: an announcement as the first tile; "1 message mentions you" and "2 things said and not recorded yet" for the managers under "When you have time", and for the team, with their own words alone, in a tile "In the conversation" | `/today` | 3g-a | Each person's own |
-| **A task's, decision's, entry's or document's page**: "From the team channel" and "In the conversation" | As they are | 3g-a | Readers of both |
+| **A record's own page**: "From the team channel" and "In the conversation", as one part: a fold of a task's panel, a section of a decision's, a register entry's, a lesson's, a client request's and a kept file's page, and a way in the menu of a page that is a sheet of paper (the contract, an outgoing document, a report) | As they are | 3g-a | Readers of both |
 | **Plan → Documents**: a file's kind "In the conversation" | `/plan/documents` | 3g-a | The channel's readers |
 | **Search**: a group "Conversation" «المحادثة» | The search sheet | 3g-a | The channel's readers |
 
@@ -344,7 +344,7 @@ The managers' waiting cards are one row of Today's "When you have time", "2 thin
 ### 6.4 The link, and the words it keeps
 
 (Decision E149.)
-- **Both ways.** `record_link` gains the message as an end: message, `became`, record. The message shows what it became; the record's page shows "From the team channel · 8 March 2027".
+- **Both ways.** `record_link` gains the message as an end: message, `became`, record. The message shows what it became; the record's page shows "From the team channel · 8 March 2027". Its page also lists the five latest messages that name it, without the ones it came from, each opening the message (`apps/app/src/conversation/SaidOf.tsx`).
 - **Shown only to those who read both** (`docs/architecture.md` section 4.1, "A link shows only with what it refers to"). The sponsor, who reads every confirmed risk and not the team channel, sees a risk with nothing to say where it came from. No export, report or outgoing document says it either.
 - **The words it was made from** are kept with the settled proposal (`message_proposal.quotes`), as they stood, with who said them, the day, and which records they named. If the message is edited to name another task, the record goes on showing the one it was made from. A record that the reader may not open, or that is gone, is shown as one that cannot be opened. The managers read them on the record's page, so a commitment questioned in May can be checked against what was said in March, even after the message was edited. Of a message under a card of Deputy's, only the sentences it quoted are kept. What else the message says is nobody's to keep, and goes when its writer edits or removes it. A record made from a message by hand keeps the message, as the sheet showed it. A manager can take them off the record: what the card was filled with goes with them, so undoing the record brings none of it back; the record stays, with its own title.
 

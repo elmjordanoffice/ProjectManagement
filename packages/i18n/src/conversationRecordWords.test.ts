@@ -3,6 +3,7 @@ import {
   addButton,
   cardButton,
   conversationRecordRefusal,
+  fromChannelLine,
   removingRecordLine,
   saidLaterLine,
   speakerAgreedLine,
@@ -50,6 +51,10 @@ describe('the words for what is said and becomes a record', () => {
       'This became a decision: When do the clinicians see it? The decision stays, and the project’s managers keep the words it was made from.',
     );
     expect(removingRecordLine('ar', { kind: 'risk', title: 'تأخر الربط' })).toBe(`أصبحت هذه الرسالة خطرًا: ${isolate('تأخر الربط')}. يبقى الخطر، ويحتفظ مديرو المشروع بالكلمات التي جاء منها.`);
+  });
+
+  it('say on a record’s own page where it came from, and which day', () => {
+    expect([fromChannelLine('en', '2027-03-08'), fromChannelLine('ar', '2027-03-08')]).toEqual(['From the team channel · 8 March 2027', 'من قناة الفريق · 8 مارس 2027']);
   });
 
   it('give a refusal its words, and leave any other code to the common words', () => {

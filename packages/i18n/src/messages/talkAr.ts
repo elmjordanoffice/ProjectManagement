@@ -158,4 +158,5 @@ export const talkAr: typeof talkEn = {
   files: { title: 'الملفات والرسائل المثبَّتة', openIt: 'فتحها كاملة', save: 'تنزيل', goTo: 'الانتقال إلى الرسالة', link: 'العنوان في Teams', saveLink: 'حفظ الرابط', dropLink: 'إزالة الرابط' },
   find: { title: 'البحث في المحادثة', start: 'كلمة من رسالة أو من اسم ملف.', inFile: 'في الملف {name}' },
   remove: { do: 'إزالتها', keep: 'إبقاؤها' },
+  onRecord: { names: 'رسائل ورد فيها هذا السجل', takeThem: 'إزالتها', keepThem: 'إبقاؤها', taken: 'أُزيلت الكلمات عن هذا السجل' },
 };

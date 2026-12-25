@@ -7,6 +7,7 @@ import type { ArchiveFile } from '../../archive/data';
 import { packName } from '../../closure/paper/facts';
 import { Stone } from '../../drawings';
 import { Act, Acts, Row, Rows, useLook, Words, type Press } from '../../kit';
+import { SaidOf, useSaidOf } from '../../conversation/SaidOf';
 import type { Seer } from './seers';
 import { SeerFace } from './SeerFace';
 
@@ -207,6 +208,7 @@ export function About({ f, seers, noSeers, today, two, onChange, onTask }: { f: 
     ...(signedCopyOf ? [{ key: signedCopyOf.id, name: interpolate(w.signed, { paper: isolate(signedCopyOf.label) }), note: '', open: { href: `/plan/documents/outgoing/${signedCopyOf.id}` } }] : []),
     ...(fromTask ? [{ key: fromTask.id, name: fromTask.name, record: true, note: w.task, open: { onPress: () => onTask(fromTask.id) } }] : []),
   ];
+  const talk = useSaidOf({ type: 'source_document', id: f.id });
   const on = (what: Changing) => (onChange ? () => onChange(what) : null);
   const parts = [
     seers ? (
@@ -218,6 +220,11 @@ export function About({ f, seers, noSeers, today, two, onChange, onTask }: { f: 
     ) : null,
     <WhatItIs key="what" f={f} today={today} onWords={on('words')} onTags={on('tags')} />,
     used.length ? <WhereUsed key="used" of={used} /> : null,
+    talk ? (
+      <Known key="talk" title={talk.w.title}>
+        <SaidOf of={talk} />
+      </Known>
+    ) : null,
     <HowItCame key="came" f={f} today={today} onVersion={newest ? on('version') : null} />,
   ].filter((p) => p !== null);
   if (!two) return <View style={{ rowGap: 32 }}>{parts}</View>;
