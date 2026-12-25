@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
 import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
 
@@ -80,7 +81,12 @@ async function switchTo(page: Page, who: keyof typeof USERS, to: string | null) 
 async function expectBudget(page: Page, { final, stands }: typeof BUDGET) {
   await expect(heading(page, 'Budget')).toBeVisible();
   await expect(page.getByText(final, { exact: true })).toBeVisible();
-  await expect(page.getByText(stands, { exact: true })).toBeVisible();
+  // What goes over the budget is the heading of the page's first tile, and nothing says it again. What stays inside it is a line under the final cost.
+  const [sum, ...words] = stands.split(' ');
+  if (stands.endsWith('over the budget')) {
+    await expect(page.getByRole('heading', { level: 2, name: new RegExp(`${sum}\\s*${words.join(' ')}`) })).toBeVisible();
+    await expect(page.getByRole('main').getByText(sum!)).toHaveCount(1);
+  } else await expect(page.getByText(stands, { exact: true })).toBeVisible();
 }
 
 /** The page behind the final cost: the same in its first line, where the extra is, and the whole of it drawn. Then back to Budget. */
@@ -265,8 +271,8 @@ async function readRequest(page: Page, id: string): Promise<ChangePage> {
   return get();
 }
 
-/** The request itself, which its page is headed by. */
-const requested = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: drawn(words), exact: true });
+/** The request itself, which its page is headed by, without its full stop. */
+const requested = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: drawn(asHeading(words)), exact: true });
 /** How far it has come, in the line under it. */
 const stands = (page: Page, words: string) => page.getByRole('main').getByText(words, { exact: true });
 
