@@ -80,7 +80,12 @@ async function switchTo(page: Page, who: keyof typeof USERS, to: string | null) 
 async function expectBudget(page: Page, { final, stands }: typeof BUDGET) {
   await expect(heading(page, 'Budget')).toBeVisible();
   await expect(page.getByText(final, { exact: true })).toBeVisible();
-  await expect(page.getByText(stands, { exact: true })).toBeVisible();
+  // What goes over the budget is the heading of the page's first tile, and nothing says it again. What stays inside it is a line under the final cost.
+  const [sum, ...words] = stands.split(' ');
+  if (stands.endsWith('over the budget')) {
+    await expect(page.getByRole('heading', { level: 2, name: new RegExp(`${sum}\\s*${words.join(' ')}`) })).toBeVisible();
+    await expect(page.getByRole('main').getByText(sum!)).toHaveCount(1);
+  } else await expect(page.getByText(stands, { exact: true })).toBeVisible();
 }
 
 /** The page behind the final cost: the same in its first line, where the extra is, and the whole of it drawn. Then back to Budget. */
