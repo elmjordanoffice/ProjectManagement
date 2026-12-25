@@ -701,7 +701,8 @@ describe('the owner without a project role and an observer (step 3b)', () => {
         expect([user, await seen()]).toEqual([
           user,
           {
-            project: 1, party: 3, person: 11, project_member: manager.project_member,
+            // The eleven people of the seed, and the observer, who came by an invitation.
+            project: 1, party: 3, person: 12, project_member: manager.project_member,
             plan_task: 0, commitment_checkin: 0, plan_version: 0, register_entry: 0, budget_line: 0, cost_entry: 0, decision: 0,
           },
         ]);
