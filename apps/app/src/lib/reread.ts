@@ -12,7 +12,7 @@ export function rereadAfterConflict(qc: QueryClient, error: unknown): Promise<vo
 }
 
 /** The server heard the question and said no: the record is gone, or it is no longer theirs to read. */
-function refused(error: unknown): boolean {
+export function refused(error: unknown): boolean {
   const status = httpStatus(error);
   return status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }

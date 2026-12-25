@@ -406,25 +406,48 @@ test('a failed check of who is signed in leaves whoever is at work where they ar
   await expect(box).toHaveAttribute('data-same');
 });
 
-test('when the line goes as the app is opened, the same person gets the pages this device kept', async ({ page }) => {
+test('when the line goes as the app is opened, the same person gets the pages this device kept, also after a check of who is signed in that got no answer', async ({ page }) => {
+  await page.clock.install();
   await signInAs(page, USERS.layla.email, '/today');
   const today = leads(page, /^\d+ commitments wait on two late tasks$/);
   await expect(today).toBeVisible();
-  await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"me","get"');
-  // The files of the app came, and the server hasn't said yet who is signed in.
-  const asked: Route[] = [];
-  await page.route(WHO, (route) => void asked.push(route));
-  await page.goto('/today');
-  await expect.poll(() => asked.length).toBeGreaterThan(0);
-  await expect(projectButton(page, 'Qamar patient portal')).toHaveCount(0);
-  await page.context().setOffline(true);
-  await expect(today).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toBeVisible();
-  // The line is back, and it is still them.
+  // The copy is written up to a second after an answer came. What it holds here is from after this moment.
+  const written = async () => {
+    const now = await page.evaluate(() => Date.now());
+    await expect.poll(async () => ((JSON.parse((await keptCopy(page)) || '{}') as { json?: { timestamp: number } }).json?.timestamp ?? 0) > now, { timeout: 10_000 }).toBe(true);
+  };
+  const comesBack = async () => {
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  };
+  /** The files of the app came, and then the line goes, before the server has said who is signed in. */
+  const opened = async () => {
+    const asked: Route[] = [];
+    await page.route(WHO, (route) => void asked.push(route));
+    await page.goto('/today');
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await expect(projectButton(page, 'Qamar patient portal')).toHaveCount(0);
+    await page.context().setOffline(true);
+    await expect(today).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toBeVisible();
+    // The line is back, and it is still them.
+    await page.unroute(WHO);
+    await page.context().setOffline(false);
+    await Promise.all(asked.map((route) => route.continue()));
+    await expect(today).toBeVisible();
+  };
+  await comesBack();
+  await written();
+  await opened();
+
+  let asked = 0;
+  await page.route(WHO, (route) => ((asked += 1), fails(503)(route)));
+  await comesBack();
+  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
+  await written();
+  expect(await keptCopy(page)).toContain('"me","get"');
   await page.unroute(WHO);
-  await page.context().setOffline(false);
-  await Promise.all(asked.map((route) => route.continue()));
-  await expect(today).toBeVisible();
+  await opened();
 });
 
 test('someone with only an invitation waiting can change the language or sign out instead of accepting', async ({ page, browser }) => {
