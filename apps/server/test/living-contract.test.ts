@@ -782,7 +782,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(all.unansweredInTime).toBe(1);
     const open = tasks.filter((t) => t.status !== 'done' && ['accepted', 'deemed'].includes(all.deliveries.find((d) => d.id === t.id)!.status)).map((t) => t.task_id);
     expect(all.acceptedStillOpen.map((t) => t.taskId).sort()).toEqual(open.sort());
-    // The kick-off counts as accepted since the client was silent, which is said of it.
+    // The end of the acceptance testing counts as accepted since the client was silent, which is said of it.
     expect(all.acceptedStillOpen).toContainEqual(expect.objectContaining({ taskId: planId('m5'), acceptedOn: '2027-03-01', deemed: true }));
     for (const who of NON_MANAGERS) await expect(l.api(who).acceptance.forProject.query({ projectId: P }), who).rejects.toSatisfy(refused);
   });
