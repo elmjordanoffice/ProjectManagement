@@ -89,6 +89,8 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   const some = options.length > 0;
   // Without a task there is no date to move, and the contract's own would be read as the plan's.
   const nothing = !plan.schedule.tasks.length && !plan.agile;
+  // With nothing in it, the group of tools would stand in the phone's bar as an empty capsule.
+  const tries = !dates.finished && !nothing;
   const tryOut = () => setOpen({ kind: 'try', adding: false });
   const listed = layout === 'desktop' && view === 'one' && some;
   const editable = chosen && chosen.state !== 'moved' ? chosen : null;
@@ -143,16 +145,18 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
         ) : undefined
       }
       end={
-        <>
-          {acted ? <MoreMenu page={page} option={acted} setOpen={setOpen} /> : null}
-          {dates.finished || nothing ? null : phone ? (
-            <Tool icon={PlusIcon} label={w.try} onPress={tryOut} />
-          ) : (
-            <View style={{ marginStart: 10 }}>
-              <Second onPress={tryOut}>{w.try}</Second>
-            </View>
-          )}
-        </>
+        acted || tries ? (
+          <>
+            {acted ? <MoreMenu page={page} option={acted} setOpen={setOpen} /> : null}
+            {!tries ? null : phone ? (
+              <Tool icon={PlusIcon} label={w.try} onPress={tryOut} />
+            ) : (
+              <View style={{ marginStart: 10 }}>
+                <Second onPress={tryOut}>{w.try}</Second>
+              </View>
+            )}
+          </>
+        ) : undefined
       }
       foot={
         acted ? (
