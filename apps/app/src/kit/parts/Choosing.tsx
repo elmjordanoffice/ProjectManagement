@@ -220,7 +220,8 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
         .filter((kind) => kind.count !== 0 || kind.id === chosen)
         .map(({ id, words, count, late }) => {
           const on = id === chosen;
-          const number = count === undefined ? null : `${small ? '\u2002' : ' '}${formatNumber(locale, count)}`;
+          // It never stands alone on a line of its own.
+          const number = count === undefined ? null : `${small ? '\u00a0\u00a0' : '\u00a0'}${formatNumber(locale, count)}`;
           return (
             <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: pad }}>
               {({ hovered }) => {
