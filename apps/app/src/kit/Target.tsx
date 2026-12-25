@@ -3,8 +3,10 @@ import { Pressable, type GestureResponderEvent, type PressableProps, type Pressa
 import { corner, movement } from '@almodeer/tokens';
 import { isWeb, web } from '../ui/web';
 import { bySpace } from './bySpace';
+import { acted, pressIn } from '../lib/fromPanel';
 import { useFollow } from './follow';
 import type { Press } from './hand';
+import { InPanel } from './inPanel';
 import { useLook } from './look';
 import { pressed } from './pressed';
 import { useNow } from './useNow';
@@ -56,6 +58,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const follow = useFollow();
   const link = to.href !== undefined;
   const byArrows = useContext(ByArrows);
+  const panel = useContext(InPanel);
   const node = useRef<TargetNode>(null);
   const own = useId();
   const lit = useSyncExternalStore(pressed.listen, () => pressed.lit(own), () => false);
@@ -85,7 +88,10 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
       if (!off && forBrowser(e)) return;
       e.preventDefault();
     } else if (off) lacks?.();
-    if (!off) follow(to);
+    if (off) return;
+    acted();
+    if (panel) pressIn(panel, () => follow(to));
+    else follow(to);
   });
   return (
     <Pressable

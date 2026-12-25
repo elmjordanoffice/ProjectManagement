@@ -4,6 +4,7 @@ import type { PersistedClient, Persister } from '@tanstack/react-query-persist-c
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { forgetDrafts } from '../drafts/store';
+import { ends, failed, kept, sentBy, unseen, type PressIn } from './fromPanel';
 import { onChangeEnded } from './heard';
 import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept';
 import { kv } from './kv';
@@ -23,17 +24,25 @@ export function onSaveUnanswered(tell: (error: unknown) => void): () => void {
 
 /**
  * For a request that saves nothing, such as the link to a file: when no answer comes, the page says in its
- * own words what did not happen, and nobody is told to look whether something was saved.
+ * own words what did not happen, and nobody is told to look whether something was saved. Whoever has closed the panel that
+ * they asked in is told nothing.
  */
-export const asksForFile = { saysWhy: true } as const;
+export const asksForFile = { saysWhy: true, savesNothing: true } as const;
 
 /** How long a read that failed is left alone by what is drawn from it. "Try again" asks at once. */
 const SETTLES_MS = 5_000;
+
+/** The press in a panel that sent a change. */
+const presses = new WeakMap<object, PressIn>();
 
 export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: staysRead }),
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
+      const press = presses.get(mutation) ?? null;
+      ends(press);
+      // Once its panel has gone it is told by name, below.
+      if (press && unseen(press)) return;
       if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
     },
     // A file that is sent has no name of the server's, and is not heard below.
@@ -57,6 +66,17 @@ export const queryClient: QueryClient = new QueryClient({
       retryOnMount: (query) => Date.now() - query.state.errorUpdatedAt >= SETTLES_MS,
     },
   },
+});
+
+queryClient.getMutationCache().subscribe((news) => {
+  if (news.type === 'added') {
+    const press = sentBy();
+    if (press && !news.mutation.meta?.savesNothing) presses.set(news.mutation, press);
+  }
+  if (news.type !== 'updated') return;
+  const press = presses.get(news.mutation) ?? null;
+  if (news.action.type === 'error') failed(press, news.action.error);
+  if (news.action.type === 'success') kept(press);
 });
 
 /**

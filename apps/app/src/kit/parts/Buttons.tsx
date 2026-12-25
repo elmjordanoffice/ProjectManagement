@@ -9,6 +9,7 @@ import { Spinner } from '../../ui/Spinner';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press, Way } from '../hand';
+import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { useInTile, type Tiled } from '../tiles/look';
@@ -18,9 +19,6 @@ import { usePlace } from './landing';
 
 /** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too, and at a row's `end` they end where the row does. */
 const Beside = createContext<boolean | 'centred' | 'end'>(false);
-
-/** Whether these parts stand in the panel. */
-export const InPanel = createContext(false);
 
 /** The orange actions in the panel. While there is one, the page's own stands back as an outline, so there are never two. */
 let held = 0;

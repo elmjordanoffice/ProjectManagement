@@ -5,7 +5,7 @@ import type { Reader } from '../answers/p3Decisions';
 import { finished } from '../answers/p3Risks';
 import { BAYAN, DATED, of, reads, REPORT, type State } from '../answers/p3Stakeholders';
 import { usePressed } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 
 type Items = AppRouterOutputs['communication']['items'];
 type Rows = AppRouterOutputs['stakeholders']['list'];
@@ -68,6 +68,12 @@ const meanwhile = (): Answers => {
   };
 };
 
+/** Each answer to setting something aside waits to be let through: it is refused once, and then taken. */
+const refusedOnce = (): Answers => {
+  let asked = 0;
+  return { 'registers.setAside': onceAsked(() => ((asked += 1) === 1 ? new Refused('INTERNAL_SERVER_ERROR') : {})) };
+};
+
 export default {
   started: page(),
   dated: page({ over: DATED }),
@@ -98,6 +104,7 @@ export default {
   adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
   assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
   aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),
+  asideLate: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/], over: refusedOnce() }),
   table: table(),
   tableMessages: table({ params: { view: 'messages' }, over: DATED }),
   tableSponsor: table({ who: 'omar', state: 'omar' }),
