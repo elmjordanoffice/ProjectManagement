@@ -14,6 +14,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
+import { tabBar } from './tabBar.ts';
 import { openStory, steady } from './picture.ts';
 
 interface Box {
@@ -568,7 +569,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar];
 
 async function main() {
   const asked = process.argv.slice(2);
@@ -580,7 +581,7 @@ async function main() {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
         count += 1;
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: check.text ?? 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, sharp: false });
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);

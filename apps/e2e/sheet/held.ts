@@ -9,6 +9,8 @@ export interface Check {
   width: number;
   height?: number;
   still?: boolean;
+  /** The reader's text size, in per cent. */
+  text?: number;
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }

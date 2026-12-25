@@ -11,10 +11,16 @@ function Both() {
   walksTo({ '/today': '/today', '/today/all': '/today', '/plan': '/plan/schedule' });
   return usePathname() === '/today' ? <Today /> : <Schedule />;
 }
+/** Today, whichever of the four spaces the person says they are in: it is the bar under it that is looked at. */
+function Anywhere() {
+  walksTo({ '/today': '/today', '/plan': '/plan', '/run': '/run', '/report': '/report' });
+  return <Today />;
+}
 const answers = { ...(plan as Answers), ...(today as Answers), 'ask.offered': { offered: true } };
 
 const stories: Stories = {
   crossing: served({ at: '/today', answers }, Both),
+  tabs: served({ at: '/today', answers }, Anywhere),
 };
 
 export default stories;
