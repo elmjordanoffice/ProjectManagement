@@ -342,8 +342,8 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
           <Talk target={{ projectId: page.projectId, subjectType: 'report', subjectId: page.id, readers: { kind: 'report', ...page.commentReaders } }} />
         </Panel>
       ) : null}
-      {figure ? <FigurePanel page={page} steps={steps} figure={figure} onClose={shut} /> : null}
-      {block ? <FiguresPanel page={page} steps={steps} name={block.heading} figures={block.figures} onClose={shut} /> : null}
+      {figure ? <FigurePanel key={figure.key} page={page} steps={steps} figure={figure} onClose={shut} /> : null}
+      {block ? <FiguresPanel key={block.key} page={page} steps={steps} name={block.heading} figures={block.figures} onClose={shut} /> : null}
     </>
   );
 }

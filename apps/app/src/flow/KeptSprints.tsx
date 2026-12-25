@@ -111,7 +111,7 @@ export function KeptSprints() {
       ) : (
         <Loading blocks={[{ kind: 'rows', count: 3 }]} />
       )}
-      {open ? <RecordPanel sprint={open} onClose={() => setOpen(null)} /> : null}
+      {open ? <RecordPanel key={open.id} sprint={open} onClose={() => setOpen(null)} /> : null}
     </View>
   );
 }

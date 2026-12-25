@@ -1,6 +1,6 @@
 import { RisksPage } from '@/registers/log/RisksPage';
 import { as, draft, entries, finished, idOf, nothing, project, said, with_ } from '../answers/p3Risks';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 
 const page = (params?: Record<string, string>, over: Answers = {}) => served({ at: '/plan/risks', params, answers: { ...said, ...over } }, RisksPage);
 const at = (label: string, over?: Answers) => page({ entry: idOf(label) }, over);
@@ -17,6 +17,7 @@ const meanwhile = (change: Parameters<typeof with_>[0]): Answers => {
     'registers.change': ({ version }: { version: number }) => (arrived ? { version: version + 1 } : ((arrived = true), new Refused('changedElsewhere', 409))),
   };
 };
+const slowly = onceAsked(({ version }: { version: number }) => ({ version: version + 1 }));
 const hana = { id: said['projects.people'].parties.flatMap((p) => p.people).find((p) => p.name === 'Hana Aziz')!.id, name: 'Hana Aziz', onProject: true };
 
 export default {
@@ -36,14 +37,9 @@ export default {
   /** Someone else changes it while it is corrected in its panel: what we do about it, and who watches it; or only who watches it and who may see it. */
   meanwhile: at('R3', meanwhile((e) => ({ fields: { ...e.fields, response: 'Ask the client’s sponsor for the approval in writing, and hold the order for the environment until it comes.' } as typeof e.fields, owner: hana }))),
   besides: at('R3', meanwhile(() => ({ owner: hana, sharing: 'external_safe' }))),
-  /** It has no owner, and the server is slow to take one. */
-  slowOwner: at('R3', {
-    'registers.entries': with_((e) => (e.label === 'R3' ? { owner: null } : {})),
-    'registers.change': async ({ version }: { version: number }) => {
-      await new Promise((done) => setTimeout(done, 2000));
-      return { version: version + 1 };
-    },
-  }),
+  /** It has no owner, and the server answers once it is asked to; then the same with two of them. */
+  slowOwner: at('R3', { 'registers.entries': with_((e) => (e.label === 'R3' ? { owner: null } : {})), 'registers.change': slowly }),
+  slowOwners: at('R3', { 'registers.entries': with_((e) => (e.label === 'R3' || e.label === 'R4' ? { owner: null } : {})), 'registers.change': slowly }),
   none: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false } }),
   drafting: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
   /** This server has nobody to draft with. */

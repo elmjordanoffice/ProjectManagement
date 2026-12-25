@@ -13,6 +13,7 @@ import { useSaid } from '../plan/said';
 import { LOGO_FILE_TYPES, useRefreshDelivery } from '../reports/delivery/data';
 import { Section, Sections } from '../settings/Section';
 import { useKeeping } from '../settings/useKeeping';
+import { useTurn } from '../state/goOn';
 import { Area, Read } from './Area';
 import { useAreaRefresh } from './data';
 import { RefusedFile, useUpload } from './Upload';
@@ -127,6 +128,7 @@ function LogoOf({ logo, organisation }: { logo: Logo; organisation: string }) {
   const say = useSaid();
   const refresh = useRefreshDelivery();
   const [removing, setRemoving] = useState(false);
+  const turn = useTurn(removing, setRemoving);
   const { busy, refused, upload } = useUpload('logo', LOGO_FILE_TYPES);
   const share = logo ? Math.min(48 / logo.height, 240 / logo.width, 1) : 1;
   const choose = () =>
@@ -151,7 +153,7 @@ function LogoOf({ logo, organisation }: { logo: Logo; organisation: string }) {
         <Act onPress={busy ? () => undefined : choose}>{logo ? old.replace : old.upload}</Act>
         {logo ? <Act onPress={() => setRemoving(true)}>{old.remove}</Act> : null}
       </Acts>
-      {removing ? <RemoveLogo onClose={() => setRemoving(false)} /> : null}
+      {removing ? <RemoveLogo onClose={() => turn(false)} /> : null}
     </View>
   );
 }

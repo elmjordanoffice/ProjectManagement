@@ -2,7 +2,7 @@ import { ArchivePage } from '@/archive/check/ArchivePage';
 import { check, project, type Check } from '../answers/files';
 import { as } from '../answers/reports';
 import { usePressed } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 
 const NONE: readonly RegExp[] = [];
 const answers = (over: Answers, press = NONE) =>
@@ -52,6 +52,8 @@ export default {
   one: page({}),
   several: page({ ...several, packs, links }),
   six: page(six),
+  /** The server takes an answer once it is asked to. */
+  slow: page(several, { 'archive.dismissCheck': onceAsked(() => ({})) }),
   signed: page(summary(six.lines.map((l) => (l.check === 'acceptance_missing' ? line(l.check, 'in_place') : l)))),
   kept: page({ ...kept, packLinks: [] }),
   /** What ends with it is said before it is archived: the guests' access, and the invitations nobody has answered. */

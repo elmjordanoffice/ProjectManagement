@@ -128,10 +128,11 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
           onClose={changing ? () => setOpen({ is: 'drafts' }) : close}
         />
       ) : null}
-      {open?.is === 'drafts' ? <DraftsPanel drafts={drafts} only={open.only} acts={acts} onChange={(entry) => setOpen({ is: 'change', entry })} onClose={close} onDone={done} /> : null}
-      {open?.is === 'record' && recorded ? <RecordPanel benefit={recorded} today={today} of={{ correcting: false, kind: 'value', for: open.for }} onSave={(input) => acts.record(recorded, input)} onClose={close} onDone={done} /> : null}
+      {open?.is === 'drafts' ? <DraftsPanel key={open.only ?? 'all'} drafts={drafts} only={open.only} acts={acts} onChange={(entry) => setOpen({ is: 'change', entry })} onClose={close} onDone={done} /> : null}
+      {open?.is === 'record' && recorded ? <RecordPanel key={`${recorded.id} ${open.for}`} benefit={recorded} today={today} of={{ correcting: false, kind: 'value', for: open.for }} onSave={(input) => acts.record(recorded, input)} onClose={close} onDone={done} /> : null}
       {open?.is === 'excuse' ? (
         <WhyPanel
+          key={open.gap.key}
           of={open.gap.key}
           title={w.gaps.fineTitle}
           name={benefitName(benefitOf(benefits, open.gap)?.title ?? '')}

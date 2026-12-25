@@ -340,9 +340,9 @@ function Over({ opened: { what, kind }, onClose }: { opened: { what: Opened; kin
     case 'find':
       return <Find onClose={onClose} to={to} />;
     case 'photo':
-      return <Photo file={what.file} onClose={onClose} />;
+      return <Photo key={what.file.id} file={what.file} onClose={onClose} />;
     case 'remove':
-      return <Remove said={what.said} onClose={onClose} />;
+      return <Remove key={what.said.id} said={what.said} onClose={onClose} />;
   }
 }
 

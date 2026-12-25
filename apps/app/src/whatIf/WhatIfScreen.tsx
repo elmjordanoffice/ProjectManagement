@@ -180,6 +180,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       )}
       {open?.kind === 'try' ? (
         <TryPanel
+          key={String(open.adding)}
           page={page}
           adding={open.adding}
           onClose={close}
@@ -194,8 +195,8 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       {open?.kind === 'late' ? <LatePanel page={page} onClose={close} /> : null}
       {open?.kind === 'tasks' ? <TasksPanel page={page} onClose={close} /> : null}
       {open?.kind === 'money' ? <MoneyPanel page={page} onClose={close} /> : null}
-      {open?.kind === 'rename' ? <RenamePanel page={page} option={open.option} onClose={close} /> : null}
-      {open?.kind === 'delete' ? <DeletePanel page={page} option={open.option} onClose={close} /> : null}
+      {open?.kind === 'rename' ? <RenamePanel key={open.option.id} page={page} option={open.option} onClose={close} /> : null}
+      {open?.kind === 'delete' ? <DeletePanel key={open.option.id} page={page} option={open.option} onClose={close} /> : null}
     </Workbench>
   );
 }
