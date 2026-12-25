@@ -2,6 +2,7 @@
  * What the Documents page says of a project's files (docs/ui/pages/paper.md section 8). What each file is, its state and
  * its day come from the server's own index; this only words them, and says one state in one way.
  */
+import { budgetMonth } from './budgetPageWords';
 import { clauseLabel } from './clauseLabel';
 import { contractPaperWords } from './contractPaperWords';
 import { formatDate, interpolate, isolate, LOCALES, pluralise, type Locale } from './format';
@@ -16,17 +17,20 @@ export type FileState = Exclude<keyof typeof documentsPageEn.state, 'toSend' | '
 /** Whether a file's name ends in that day already, in either language: "Client progress report, 10 March 2027". Then its state is said without it. */
 export const namesItsDay = (name: string, on: string): boolean => LOCALES.some((locale) => name.replace(/\s/g, ' ').endsWith(formatDate(locale, on, 'long').replace(/\s/g, ' ')));
 
-/** What happened to a file and when: "Signed 22 October 2026". A file on a task or in the conversation has no day of its own. */
+/** What happened to a file and when: "Signed 22 October 2026". A file on a task has no day of its own. */
 export function fileOn(at: SlipReader, state: FileState, on: string, brief = false): string {
   const w = documentsPageWords(at.locale);
-  return state === 'on_task' || state === 'in_conversation' ? w.state[state] : interpolate(w.on[state], { date: slipDay(at, on, brief) });
+  return state === 'on_task' ? w.state[state] : interpolate(w.on[state], { date: slipDay(at, on, brief) });
 }
 
 /** The same on two lines, for a narrow place under a page: the state, and its day. */
 export function fileOnLines(at: SlipReader, state: FileState, on: string, brief = false): readonly string[] {
   const w = documentsPageWords(at.locale);
-  return state === 'on_task' || state === 'in_conversation' ? [w.state[state]] : [w.state[state], slipDay(at, on, brief)];
+  return state === 'on_task' ? [w.state[state]] : [w.state[state], slipDay(at, on, brief)];
 }
+
+/** The heading over the files of a month: "March", and "December 2026" where it is another year. `month` is "2026-12". */
+export const fileMonth = ({ locale, today }: SlipReader, month: string): string => budgetMonth(locale, month, today);
 
 export interface ReadForWords {
   status: 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';

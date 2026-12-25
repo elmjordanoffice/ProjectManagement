@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { usePersonSheet } from '@/people/PersonSheet';
 import TablePage from '@/team/TablePage';
 import { TeamPage } from '@/team/TeamPage';
-import { deliverables, gaps, invitationFor, letters, nobodyYet, people, personOf, reads, type Reader } from '../answers/p3Team';
+import { administrator, deliverables, gaps, guestOnOurs, invitationFor, letters, nobodyYet, people, personOf, reads, type Reader } from '../answers/p3Team';
 import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
@@ -71,6 +71,12 @@ const drafts: Answers = { ...nobodyYet, 'matrix.letters': { ...letters.layla, le
 /** A letter on something that is no longer in the contract: it is read, and can't be opened. */
 const gone: Answers = { 'matrix.letters': { ...letters.layla, letters: letters.layla.letters.map((l) => (l.subject === 'Training materials' ? { ...l, subjectKey: 'deliverable:gone', subject: 'Printed user guides' } : l)) } };
 const training = /^Training materials/;
+/** Sami worked with us as a guest of the organisation until that ended, and Yousef still does. */
+const shutOut = guestOnOurs('Sami Odeh', { projectRole: null });
+const stands = guestOnOurs('Yousef Karim', {});
+const ANOTHER = /^Another company|^شركة أخرى/;
+const SIGNS = /^Yes$|^نعم$/;
+const correct = (name: string) => new RegExp(`^(Correct|تصحيح بيانات) \\u2068?${name.replace(' ', '\\s')}\\u2069?$`);
 
 export default {
   manager: page(),
@@ -94,8 +100,23 @@ export default {
   personWaits: page({ person: 'Dana Yassin', over: { 'invitations.list': undefined } }),
   personFailed: page({ person: 'Dana Yassin', over: partly }),
 
-  inviting: page({ params: { invite: '1' } }),
-  invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/] }),
+  personShutOut: page({ person: 'Sami Odeh', over: shutOut }),
+  personShutOutAdmin: page({ person: 'Sami Odeh', over: { ...administrator, ...shutOut } }),
+  personGuest: page({ person: 'Yousef Karim', over: stands }),
+  personGuestAdmin: page({ person: 'Yousef Karim', over: { ...administrator, ...stands } }),
+
+  adding: page({ params: { invite: '1' } }),
+  addingMissing: page({ params: { invite: '1' }, press: [/^Add them$|^إضافته$/] }),
+  addingCompany: page({ params: { invite: '1' }, press: [ANOTHER] }),
+  addingInvited: page({ params: { invite: '1' }, press: [/^Sarab Systems/, SIGNS] }),
+  addingCompanyInvited: page({ params: { invite: '1' }, press: [ANOTHER, SIGNS] }),
+  correcting: page({ person: 'Dana Yassin', press: [correct('Dana Yassin')], over: waiting }),
+  correctingOwn: page({ person: 'Yousef Karim', press: [correct('Yousef Karim')] }),
+  renaming: page({ press: [/^Change the name: |^تغيير الاسم: /] }),
+
+  administrator: page({ over: administrator }),
+  inviting: page({ params: { invite: '1' }, over: administrator }),
+  invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/], over: administrator }),
   invitingDana: page({ press: [/^Invite \u2068?Dana\sYassin\u2069?$|^دعوة \u2068?Dana\sYassin\u2069?$/] }),
   link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^رابط دعوة \u2068?Dana\sYassin\u2069?$/] }),
 

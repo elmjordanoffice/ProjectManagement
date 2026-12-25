@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { headlines, interpolate, scopePageWords, slipDay } from '@almodeer/i18n';
-import { Act, Heading, Lines, Row, Rows, useLook } from '../../kit';
+import { checkSaid, headlines, scopePageWords } from '@almodeer/i18n';
+import { Act, Heading, Row, Rows, useLook } from '../../kit';
 import { checksBySubject } from '../compute';
 import type { Check } from '../data';
 import { ExportPanel, type ExportPanelProps } from '../ExportPanel';
@@ -26,7 +26,7 @@ export function ReaderChecks({ checks, today, views, exportLink }: { checks: rea
                 <Heading size="name">{group.subject}</Heading>
                 <Rows label={group.subject}>
                   {group.checks.map((check) => (
-                    <Row key={check.id} plain name={check.check} note={<Lines of={[check.checkedOn ? interpolate(w.one.checked, { state: state(check), day: slipDay({ locale, today }, check.checkedOn) }) : state(check)]} />} />
+                    <Row key={check.id} plain name={check.check} note={checkSaid({ locale, today }, { state: state(check), on: check.checkedOn, by: check.checkedBy })} />
                   ))}
                 </Rows>
               </View>

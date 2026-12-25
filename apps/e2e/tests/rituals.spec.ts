@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { USERS, drawn, expectAccessible, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
 import { listed, spaced } from './agile-pages';
+import { within } from './shot-page';
 import { onProject } from './new-projects';
 import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -79,6 +80,11 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   const finish = layla.getByTestId('health-finish');
   await expect(finish).toContainText(/Release\s+1\s+is\s+likely\s+done\s+by\s+22\s+April,\s+at\s+the\s+average\s+of\s+the\s+last\s+three\s+sprints:\s+16\s+points/);
   await expect(finish).toContainText(/15\s+July/);
+  // The tasks done step by step beside the sprints go at a pace of their own.
+  await expect(finish).toContainText(within('The step-by-step work has kept to its plan so far, so each of its tasks left takes the days planned for it.'));
+  await layla.getByRole('button', { name: 'What both dates rest on' }).click();
+  await expect(layla.getByTestId('forecast-method')).toContainText(within('a pace of 1.00. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.'));
+  await layla.keyboard.press('Escape');
   // Done per sprint and the release's own drawing, with how its forecast is worked out in plain words, stand on Backlog and on the release.
   await layla.goto('/plan/backlog?view=releases');
   await expect(layla.getByTestId('velocity').getByRole('img', { name: spaced('The last three sprints finished 13, 18 and 17 points: 16 on average.') })).toBeVisible();

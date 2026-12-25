@@ -6,7 +6,7 @@
  *   node sheet/words.ts --large         every page there is, or the stories named, at twice the text alone
  *   node sheet/words.ts --part=1/4      one part of what it would read, for machines that share it
  *
- * No word may lie on another, and none may be cut by the box it stands in. And a window that was pulled wide and narrow in quick steps must show what one opened at that
+ * No word may lie on another, none may be cut by the box it stands in, and none of a heading may be broken inside itself. And a window that was pulled wide and narrow in quick steps must show what one opened at that
  * width shows: a drawing measures its own words, and one measured on the way must not stay. The run fails where either is not so.
  */
 import { fileURLToPath } from 'node:url';
@@ -137,6 +137,28 @@ function cutShort(page: Page): Promise<string[]> {
   });
 }
 
+/** Words of a heading that are broken inside themselves, as "Commitment" and an "s" under it: there the heading had no room for its longest word. */
+function broken(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const drawn = (el: Element | null): boolean => !el || (!el.matches('[inert], [data-gauge], [style*="clip-path"]') && getComputedStyle(el).opacity !== '0' && drawn(el.parentElement));
+    const found = new Set<string>();
+    const range = document.createRange();
+    for (const heading of document.querySelectorAll('h1, h2, h3, h4, [role=heading]')) {
+      if (!drawn(heading)) continue;
+      const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        for (const { index, 0: word } of (node.textContent ?? '').matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          const lines = new Set([...range.getClientRects()].filter(({ width }) => width > 1).map(({ top }) => Math.round(top)));
+          if (lines.size > 1) found.add(`"${word}" is broken in "${heading.textContent!.trim().slice(0, 60)}"`);
+        }
+      }
+    }
+    return [...found];
+  });
+}
+
 const shared = (a: number, b: number, c: number, d: number) => Math.min(a + b, c + d) - Math.max(a, c);
 
 /** How much of their heights two lines share. What moves with a line meets the whole of it; anything else only what is seen of it, as a line half under a head covers nothing there. */
@@ -171,9 +193,9 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
         read: async () => {
           const page = await open(width, text);
           await inSight(page);
-          const [all, cut] = [await lines(page), await cutShort(page)];
+          const [all, wrong] = [await lines(page), [...(await cutShort(page)), ...(await broken(page))]];
           await page.close();
-          return all.length || WORDLESS.has(story) ? [...cut, ...meeting(all)] : ['no words were found'];
+          return all.length || WORDLESS.has(story) ? [...wrong, ...meeting(all)] : ['no words were found'];
         },
       })),
     );

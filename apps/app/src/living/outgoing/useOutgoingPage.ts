@@ -9,7 +9,7 @@ import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
-import { useRefreshLiving, type ManagerPage } from '../data';
+import { useRefreshLiving, type ManagerPage, type PaymentProblem } from '../data';
 
 export function usePaperOut(id: string) {
   const trpc = useTRPC();
@@ -43,20 +43,26 @@ type Edit = Parameters<Client['outgoing']['edit']['mutate']>[0]['patch'];
 export type Shared = Parameters<Client['outgoing']['markSent']['mutate']>[0]['share'][number];
 
 /** The contract doesn't give such a request any more. The message is the name of why. */
-class NotGiven extends Error {}
+export class NotGiven extends Error {}
+
+/** Why a request couldn't be drafted or changed, in a person's words. */
+export function useWhyNot() {
+  const { m } = useLook();
+  const refusal = useRefusal();
+  return (error: unknown) => (error instanceof NotGiven ? m.payment.problems[error.message as keyof typeof m.payment.problems] : refusal(error));
+}
 
 /** What can be done with the paper. Each step is read back from the server before it is done. */
 export function useSteps(page: ManagerPage) {
-  const { m } = useLook();
   const client = useTRPCClient();
   const qc = useQueryClient();
   const trpc = useTRPC();
   const living = useRefreshLiving();
-  const refusal = useRefusal();
+  const why = useWhyNot();
   const at = { id: page.id, version: page.version };
   // Documents shows the same paper with its state, and its first page.
   const refresh = () => Promise.all([living(), qc.invalidateQueries(trpc.shelf.pathFilter()), qc.invalidateQueries(trpc.archive.pathFilter())]);
-  const composed = async (r: { ok: true } | { ok: false; problem: keyof typeof m.payment.problems }) => {
+  const composed = async (r: { ok: true } | { ok: false; problem: PaymentProblem }) => {
     if (!r.ok) throw new NotGiven(r.problem);
     await refresh();
   };
@@ -73,7 +79,7 @@ export function useSteps(page: ManagerPage) {
     /** Its words, to copy. */
     text: useMutation({ mutationFn: async (language: Locale) => (await client.outgoing.text.mutate({ id: page.id, language })).text, meta: { saysWhy: true } }),
     link: (of: { format: 'docx' | 'pdf'; language: Locale }) => client.outgoing.exportLink.mutate({ id: page.id, ...of }),
-    why: (error: unknown) => (error instanceof NotGiven ? m.payment.problems[error.message as keyof typeof m.payment.problems] : refusal(error)),
+    why,
   };
 }
 export type Steps = ReturnType<typeof useSteps>;

@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import type { ScrollView } from 'react-native';
+import type { ScrollView, ViewStyle } from 'react-native';
 import type { TileSize, TileTone } from '@almodeer/tokens';
 import type { Day, Did, Person, Press, Span, Way } from '../hand';
 import type { ActProps, DoneProps } from '../parts/contract';
@@ -108,6 +108,8 @@ export interface LateRow {
   note?: string;
   /** What is known of it since: "Expected 24 Mar", "Asked yesterday". */
   since?: string;
+  /** They were asked for a date today: a tick stands on their face. The words of the tile's foot say so. */
+  asked?: boolean;
   open?: Press;
 }
 
@@ -121,6 +123,18 @@ export interface LeadFootProps {
   done?: DoneProps | null;
   /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
   apart?: { note: string; act?: ActProps & { waiting?: boolean } };
+}
+
+/** The tile's foot as it is drawn otherwise once something was done (`Settles.web.tsx`). */
+export interface SettlesProps {
+  /** What stands in it, in a word: another word, and everything in it finds its way to its new place. */
+  when: string;
+  still: boolean;
+  /** The one action's colour, which its drops have as well. */
+  colour: string;
+  rtl: boolean;
+  style: ViewStyle;
+  children: ReactNode;
 }
 
 /** `TileActs`: a tile's own actions at its foot: a `Second`, and a `Third` to put it off. */
@@ -144,6 +158,8 @@ export interface StackCard {
   /** On the front card, under its words: "Needed by 15 March, in 5 days", or the clauses it rests on. */
   note?: ReactNode;
   answers: readonly { id: string; words: string }[];
+  /** The answer that was pressed, while it is on its way: it is lit where it stands. */
+  chosen?: string | null;
 }
 export interface CardStackProps {
   cards: readonly StackCard[];
@@ -152,6 +168,30 @@ export interface CardStackProps {
   did?: Did | null;
   /** What stands there once every card has been answered. */
   none: string;
+}
+
+/** A stack whose cards find their way to where they stand once it is drawn otherwise (`Deals.web.tsx`). */
+export interface DealsProps {
+  /** Which cards stand where, in a word: another word, and they move. */
+  when: string;
+  /** Every card there is, also those that aren't seen. */
+  cards: readonly string[];
+  still: boolean;
+  /** The answer that was pressed last, and the colours it is lit in while its card goes. */
+  pressed: { card: string; answer: string; ground: string; ink: string } | null;
+  /** Brings the next card to the front, as a press on it does. None where there is no other. */
+  onNext: (() => void) | null;
+  /** A thumb has taken the front card along, so what lies under it is seen; or it has let go. */
+  onLift: (lifted: boolean) => void;
+  style: ViewStyle;
+  children: ReactNode;
+}
+export interface FrontPlaceProps {
+  id: string;
+  still: boolean;
+  /** It can be taken along by a thumb. */
+  lifts: boolean;
+  children: ReactNode;
 }
 
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */

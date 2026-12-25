@@ -96,7 +96,8 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     );
   }
 
-  const others = data.files.filter((f) => f.shelf !== 'plans' && !data.sources.some((s) => s.file === f));
+  const files = [...data.files, ...data.talk];
+  const others = files.filter((f) => f.shelf !== 'plans' && !data.sources.some((s) => s.file === f));
   const small = others.length <= SMALL && data.sources.length + gaps.length <= BESIDE;
   const contracts = data.sources.map((s) => s.file);
   const pages: readonly Held[] = asks.is === 'unsigned' ? [asks.file] : asks.is === 'unread' ? asks.files.slice(0, BESIDE) : small ? contracts : asks.is === 'missing' ? contracts.slice(0, 2) : [];
@@ -137,17 +138,17 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   ) : null;
 
   // Whoever is shown two files under the large thing and no more needs no shelf to look on.
-  const rest = sees || !small || data.files.some((f) => !contracts.includes(f));
+  const rest = sees || !small || files.some((f) => !contracts.includes(f));
 
   return (
     <Brief
       name={name}
       end={phone ? undefined : more}
-      top={<Said data={data} manages={manages} sees={sees} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} />}
+      top={<Said data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} />}
     >
       {rest ? (
         <Band ground="quiet">
-          <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} open={opens} files={data.files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={takeAll} />
+          <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} open={opens} files={files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={takeAll} />
         </Band>
       ) : null}
 
@@ -161,10 +162,9 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
 }
 
 /** What the page says first, the files it is about, and what can be done about them. */
-function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
+function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   data: Shelved;
   manages: boolean;
-  sees: boolean;
   added: Added | null;
   pages: readonly Held[];
   gaps: readonly Gap[];
@@ -193,7 +193,7 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
   const arrived = added ? interpolate(added.read ? w.line.arrived : w.line.arrivedKept, { file: isolate(added.name) }) : null;
   const line = {
     none: null,
-    open: sees ? null : w.line.open,
+    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : w.line.open,
     contract: w.line.noContract,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
     unread: data.canRead ? w.line.unread : m.reading.notConfigured,

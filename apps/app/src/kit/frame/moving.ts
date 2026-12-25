@@ -4,7 +4,7 @@
  * that listened, and what it took away is shown again, out of reach, until it has left. So whoever opened it has nothing to do.
  */
 import { movement } from '@almodeer/tokens';
-import { answers, framesOf, isFirst, isSecond, lasts, LEAVING, moves, springAt, strengthAt, type Asked, type Going, type Growth } from './smooth';
+import { answers, countOf, framesOf, isMeant, isUnseen, lasts, LEAVING, moves, springAt, strengthAt, type Asked, type Going, type Growth } from './smooth';
 
 /** Under a sheet's own foot, so its shadow leaves the window with it. */
 const SHADOW = 24;
@@ -53,6 +53,11 @@ interface Run {
   clock: Animation | null;
 }
 
+function refuse(e: Event): void {
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 /** What stands in each place, or is just leaving it. */
 const places = new Map<string, Moving>();
 
@@ -78,6 +83,12 @@ export class Moving {
   private stood: DOMRect | null = null;
   /** Another took its place. While nothing has been drawn since, what was in this one passes into what is in that one. */
   private after: { at: 'once' | 'later'; tall: number } | null = null;
+  /** When what is in it had first been on the screen. */
+  private drawn: number | null = null;
+  /** How often the keyboard was moved in it. It moves it once itself; after that somebody who knows it by heart is ahead of the page. */
+  private moved = 0;
+
+  readonly wasDrawn = (): number | null => this.drawn;
 
   /** The glass, the words and the rim of the pane that moves. */
   readonly holds = (layers: Element[]): void => {
@@ -95,6 +106,10 @@ export class Moving {
     this.above = [];
     for (let node = o.box.parentElement; node; node = node.parentElement) this.above.push(node);
     o.box.addEventListener('scroll', this.scrolls, { capture: true, passive: true });
+    for (const part of [o.box, o.dims]) part?.addEventListener('click', this.presses as EventListener, { capture: true });
+    o.box.addEventListener('keydown', this.keys, { capture: true });
+    o.box.addEventListener('focusin', this.comes);
+    this.draws();
     const before = places.get(o.place);
     places.set(o.place, this);
     const now = before && before !== this ? before.handsOver(this.o) : null;
@@ -105,7 +120,6 @@ export class Moving {
       this.whenDone(() => this.stop());
       return;
     }
-    for (const part of [o.box, o.dims]) part?.addEventListener('click', this.second as EventListener, { capture: true });
     this.goes(1, now?.going ?? { way: 0, speed: 0 }, now?.strength ?? 0);
   }
 
@@ -254,10 +268,31 @@ export class Moving {
     for (const [place, one] of places) if (one === this) places.delete(place);
   }
 
-  private readonly second = (e: MouseEvent): void => {
-    if (!isSecond(this.o?.asked ?? null, { x: e.clientX, y: e.clientY, time: e.timeStamp }, isFirst(e))) return;
-    e.preventDefault();
-    e.stopPropagation();
+  /** The first of these frames is about to be drawn, and by the second it has been on the screen. Its own movement tells its start only some frames later. */
+  private draws(): void {
+    const { o } = this;
+    [this.drawn, this.moved] = [null, 0];
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (this.o === o) this.drawn ??= performance.now();
+      }),
+    );
+  }
+
+  private readonly comes = (): void => {
+    this.moved += 1;
+  };
+
+  private readonly presses = (e: MouseEvent): void => {
+    // A key's press comes as a click too, and has no count.
+    if (this.moved > 1 && e.detail === 0) return;
+    if (!isMeant(this.o?.asked ?? null, this.drawn, { x: e.clientX, y: e.clientY, time: e.timeStamp }, countOf(e))) refuse(e);
+  };
+
+  private readonly keys = (e: KeyboardEvent): void => {
+    // Words can be typed before their field is seen, and Enter after them is meant.
+    if (e.key !== 'Enter' && e.key !== ' ') this.moved = 2;
+    else if (this.moved < 2 && isUnseen(this.drawn, e.timeStamp)) refuse(e);
   };
 
   private readonly scrolls = (e: Event): void => {

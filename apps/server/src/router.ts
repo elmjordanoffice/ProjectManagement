@@ -3,6 +3,7 @@ import { router } from './trpc';
 import { meRouter } from './routers/me';
 import { projectsRouter } from './routers/projects';
 import { invitationsRouter } from './routers/invitations';
+import { teamRouter } from './routers/team';
 import { readingRouter } from './routers/reading';
 import { planRouter } from './routers/plan';
 import { tasksRouter } from './routers/tasks';
@@ -76,6 +77,7 @@ export const appRouter = router({
   me: meRouter,
   projects: projectsRouter,
   invitations: invitationsRouter,
+  team: teamRouter,
   reading: readingRouter,
   plan: planRouter,
   tasks: tasksRouter,

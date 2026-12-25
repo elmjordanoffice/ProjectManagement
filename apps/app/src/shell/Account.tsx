@@ -4,13 +4,15 @@ import { AccountMenu, useLook } from '../kit';
 import { useSession } from '../state/session';
 import { useUnsent } from '../task/waiting';
 import { useTheme } from '../theme/ThemeProvider';
+import { useTurns } from '../theme/useTurns';
 import { initialsOf } from '../ui';
 import { EnvelopeSimpleIcon, GearSixIcon } from '../ui/icons';
 import { useInvited } from './useFrameFacts';
 
 export function Account({ onClose }: { onClose: () => void }) {
   const { locale, m } = useLook();
-  const { appearancePref, setAppearancePref, setLocale } = useTheme();
+  const { appearancePref } = useTheme();
+  const { setAppearancePref, setLocale } = useTurns();
   const { me, signOut } = useSession();
   const invited = useInvited();
   const unsent = useUnsent(me.user.id);

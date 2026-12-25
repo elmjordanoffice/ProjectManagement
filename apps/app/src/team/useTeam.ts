@@ -12,6 +12,7 @@ import { useLook } from '../kit';
 import { useChangeOf } from '../lib/changeOf';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { refreshFromPlan } from '../plan/refresh';
 import { useRefreshRegisters } from '../registers/data';
 import { sideOf } from '../registers/log/who';
 import { usePeople, useProject } from '../screens/hooks';
@@ -155,6 +156,21 @@ export function useDutyActs() {
   };
 }
 export type DutyActs = ReturnType<typeof useDutyActs>;
+
+/** What a manager changes of who is on the project. Each says beside its own button why it wasn't kept. */
+export function useCrewActs() {
+  const client = useTRPCClient();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const says = { meta: { saysWhy: true } } as const;
+  const then = <T,>(done: T) => refreshFromPlan(qc, trpc).then(() => done);
+  return {
+    add: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['add']) => client.team.add.mutate(of).then(then) }),
+    takeBack: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['takeBack']) => client.team.takeBack.mutate(of).then(then) }),
+    correct: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correct']) => client.team.correct.mutate(of).then(then) }),
+    rename: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correctCompany']) => client.team.correctCompany.mutate(of).then(then) }),
+  };
+}
 
 /** Making an invitation, saying that its link was handed on, and withdrawing it. */
 export function useInviteActs() {

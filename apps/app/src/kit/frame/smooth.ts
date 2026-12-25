@@ -57,16 +57,21 @@ export const TAKES = 130;
 /** A finger's width, in points, and how far a mouse slips in a shaking hand. */
 const SPOT = 44;
 const SLIP = 8;
+
+/** How a browser counts a press of the mouse: the second half of a double click is counted two. Not every browser counts a finger's, and a key's has no count. */
+export type Counted = 'alone' | 'half' | null;
+export const countOf = ({ pointerType, detail }: { pointerType?: unknown; detail?: unknown }): Counted => (pointerType !== 'mouse' ? null : detail === 1 ? 'alone' : 'half');
+
+/** Nobody can mean a press on what has not been on the screen. `drawn` is when it first had been, and null until then. */
+export const isUnseen = (drawn: number | null, time: number): boolean => drawn === null || time < drawn;
+/** Whether a press comes as soon as the second half of a double one: a click's comes that soon after the first, and a finger's that soon after there was something to see. */
+export const isSoon = (asked: number, drawn: number, time: number, count: Counted): boolean => time - (count ? asked : drawn) < TAKES;
 /**
- * Whether the browser counts a press of the mouse as the first of its kind: a double click's second half is counted two. Not
- * every browser counts a finger's, and nothing is said of it.
- */
-export const isFirst = ({ pointerType, detail }: { pointerType?: unknown; detail?: unknown }) => pointerType === 'mouse' && detail === 1;
-/**
- * Whether a press is only the second half of a double press on what opened the box: then it does nothing in there. One that is
+ * Whether a press is meant for what is in the box. The second half of a double press on what opened it isn't. One that is
  * counted as the first of its kind is a press of its own, unless the hand has only slipped a little.
  */
-export const isSecond = (asked: Asked | null, one: Asked, first = false) => asked !== null && one.time - asked.time < TAKES && Math.hypot(one.x - asked.x, one.y - asked.y) < (first ? SLIP : SPOT);
+export const isMeant = (asked: Asked | null, drawn: number | null, one: Asked, count: Counted): boolean =>
+  drawn !== null && one.time >= drawn && !(asked && isSoon(asked.time, drawn, one.time, count) && Math.hypot(one.x - asked.x, one.y - asked.y) < (count === 'alone' ? SLIP : SPOT));
 
 /** Where something is on its way, and how fast it goes, in ways a second. */
 export interface Going {

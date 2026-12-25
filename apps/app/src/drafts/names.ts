@@ -42,6 +42,10 @@ export const DRAFTS = {
   lesson: inProject,
   plannedMessage: inProject,
   stakeholder: inProject,
+  /** Somebody who is being added, by the side they come from where the page has said it; and what is corrected of a person or a company. */
+  newPerson: inProject,
+  person: inProject,
+  company: inProject,
   draftWords: inProject,
   request: inProject,
   requestReason: inProject,

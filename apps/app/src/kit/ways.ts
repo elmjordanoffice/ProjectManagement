@@ -8,6 +8,8 @@ interface Ways {
   go: (href: string, leave: (ready: boolean) => void) => void;
   /** Whether it is the page that is open, with something else asked of it: it is opened as a page of its own, which the way back returns from. */
   beside: (href: string) => boolean;
+  /** Calls back once nobody is on the way to another page: at once, or when they are there. */
+  arrived: (then: () => void) => void;
 }
 
 /** What is done for a link before and while it is pressed. Whoever knows the pages says so (`shell/ahead.ts`); by itself a link only leads there. */
@@ -15,6 +17,7 @@ export const ways: Ways = {
   near: () => undefined,
   go: (_, leave) => leave(false),
   beside: () => false,
+  arrived: (then) => then(),
 };
 
 /** A pointer that stays this long on a link means it, and one that crosses it doesn't; the keyboard passes over more of them. */

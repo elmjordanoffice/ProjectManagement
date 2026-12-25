@@ -5,15 +5,19 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import { dayNumber } from '@almodeer/charts';
 import { alsoReads, interpolate, outgoingPageWords, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useCopy, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
+import { EventPanel } from '../../contract/EventPanel';
 import { PayTerm } from '../../drawings';
 import { usePlace } from '../../kit/parts/landing';
 import { PAGE_HREF } from '../../shell/nav';
+import { useSession } from '../../state/session';
 import type { ManagerPage } from '../data';
 import { DayPanel, SentPanel, type HowSent } from './DayPanels';
 import { ForClient } from './ForClient';
+import { Unrequested } from './Unrequested';
 import type { SignedCopy, Steps } from './useOutgoingPage';
 
 interface GivenProps {
@@ -98,7 +102,7 @@ export function Given(props: GivenProps) {
   if (page.status === 'cancelled')
     return (
       <Block first title={w.cancelled.title}>
-        <Note>{w.cancelled.body}</Note>
+        <Instead page={page} manager={manager} readOnly={readOnly} />
       </Block>
     );
   if (isStale(page))
@@ -120,6 +124,39 @@ export function Given(props: GivenProps) {
       {/* "Reopen" is in the page's menu. */}
       {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={steps.why(steps.reopen.error)} /> : null}
       {page.status === 'approved' ? <ToGive {...props} manager={manager} /> : <Has {...props} />}
+    </>
+  );
+}
+
+/** What stands in the place of a cancelled request, or the way to a new one. */
+function Instead({ page, manager, readOnly }: Pick<GivenProps, 'page' | 'manager' | 'readOnly'>) {
+  const { locale } = useLook();
+  const { cancelled, none } = outgoingPageWords(locale);
+  const router = useRouter();
+  const { projectRole } = useSession();
+  // A day given by hand is given again with what was written then, and stays open for its answer.
+  const [event, setEvent] = useState<NonNullable<NonNullable<ManagerPage['instead']>['event']> | null>(null);
+  const isManager = projectRole === 'manager';
+  const at = (id: string) => `${PAGE_HREF.documents}/outgoing/${id}`;
+  const { request, delivery, event: day } = page.instead ?? { request: null, delivery: null, event: null };
+  const number = { number: String(request?.sequence ?? '') };
+  return (
+    <>
+      <Note>{request ? interpolate(cancelled.replaced, number) : cancelled.body}</Note>
+      <View style={{ marginTop: 14 }}>
+        {request ? (
+          <Acts>
+            <Act href={at(request.id)}>{interpolate(cancelled.open, number)}</Act>
+          </Acts>
+        ) : delivery ? (
+          <Unrequested of={delivery} isManager={isManager} manager={manager} onDrafted={(id) => id && router.push(at(id) as Href)} />
+        ) : day && isManager && !readOnly ? (
+          <Acts>
+            <Second onPress={() => setEvent(day)}>{none.again}</Second>
+          </Acts>
+        ) : null}
+      </View>
+      {event ? <EventPanel key={event.factId} factId={event.factId} label={event.trigger} was={{ on: event.on, note: event.note }} today={page.today} onClose={() => setEvent(null)} /> : null}
     </>
   );
 }

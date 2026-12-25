@@ -50,7 +50,7 @@ export function OthersTile({ matters, size }: { matters: readonly Matter[]; size
   const card = useCard();
   const [last, setLast] = useState<string | null>(null);
   const left = matters.filter((matter) => !visit.of(matter.key).did);
-  const cards = left.map(card);
+  const cards = left.map((matter) => ({ ...card(matter), chosen: visit.of(matter.key).busy ? 'later' : null }));
   const failed = matters.map((matter) => visit.of(matter.key).error).find(Boolean);
   return (
     <Tile size={size} name={say.othersNeed(Math.max(left.length, 1))}>

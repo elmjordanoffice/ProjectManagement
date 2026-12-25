@@ -26,7 +26,7 @@ const RULES = [ON_A_LATIN_NAME, OFF_ITS_FIGURE, OFF_ITS_WORD, LATIN_MARKS];
 
 /** Where a comma put between two things is a style's own, by the name it is given to or by what it holds. */
 const STYLE = /shadow|background|transform|transition/i;
-const DRAWN = /gradient\(|cubic-bezier\(/;
+const DRAWN = /gradient\(|cubic-bezier\(|translate\(|scale\(/;
 /** What asks which language a line is in. */
 const ASKS = /'ar'|'en'|\brtl\b|^ar$/;
 

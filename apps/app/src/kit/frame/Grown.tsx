@@ -7,7 +7,7 @@ import { pressed } from '../pressed';
 import type { TargetNode } from '../Target';
 import { StrengthContext } from './growth';
 import type { Thrown } from './moving';
-import { answers, isSecond, moves, towards, type Growth } from './smooth';
+import { answers, isMeant, moves, towards, type Growth } from './smooth';
 
 export interface GrownProps extends Omit<ViewProps, 'style' | 'ref'> {
   how: Growth;
@@ -42,13 +42,16 @@ export function Grown({ how, place: _place, corner, middle, dims, ready = true, 
   const far = (tall || window.height) + 24;
   const { opens } = moves[how];
   const soon = useRef(how === 'sheet' ? answers(opens, far) : opens);
+  // The system sends a press to what is on the screen, so before it is there, nothing in it is pressed.
+  const drawn = useRef<number | null>(null);
   useEffect(() => {
     if (!ready) return;
+    drawn.current = performance.now();
     way.set(still ? withTiming(1, { duration: movement.reducedFade, reduceMotion: ReduceMotion.Never }) : withSpring(1, { duration: soon.current * 1000, dampingRatio: 1, reduceMotion: ReduceMotion.Never }));
-    return how === 'message' ? undefined : pressed.hold();
+    return how === 'message' ? undefined : pressed.hold(() => drawn.current);
   }, [way, ready, still, how]);
   const [asked] = useState(() => pressed.asked());
-  const second = ({ nativeEvent: at }: GestureResponderEvent) => isSecond(asked, { x: at.pageX, y: at.pageY, time: performance.now() });
+  const second = ({ nativeEvent: at }: GestureResponderEvent) => !isMeant(asked, drawn.current, { x: at.pageX, y: at.pageY, time: performance.now() }, null);
   const [from] = useState(() => towards(how, middle ? pressed.at() : null, middle ?? { x: 0, y: 0 }, rtl));
   const { full, scale } = moves[how];
   const goes = how === 'message' ? FadeOutDown.duration(moves.message.closes * 1000) : undefined;
