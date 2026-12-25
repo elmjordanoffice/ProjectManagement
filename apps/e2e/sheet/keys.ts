@@ -1889,6 +1889,71 @@ const checks: Check[] = [
       return (await tall()) === shut ? null : `it stays ${await tall()} tall`;
     },
   },
+  {
+    name: 'a page that didn’t load, read again and lost again: the keyboard goes from the button that went to the words that say so',
+    story: 'p4-archive/failed',
+    width: 1440,
+    run: async (page, lang) => {
+      const again = page.getByRole('main').getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة') });
+      const node = await again.elementHandle();
+      await again.press('Enter');
+      await page.waitForFunction((el) => !el!.isConnected, node);
+      await again.waitFor();
+      return page
+        .waitForFunction(() => document.activeElement?.matches('main [role=alert]'), undefined, { timeout: 3000 })
+        .then(() => null)
+        .catch(async () => `the keyboard is on "${(await focused(page)).name.slice(0, 60)}"`);
+    },
+  },
+  {
+    name: 'a page that didn’t load, read again with the pointer and lost again: no ring is drawn around the words that say so',
+    story: 'p4-archive/failed',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة') }).click();
+      await page.waitForFunction(() => document.activeElement?.matches('main [role=alert]'), undefined, { timeout: 3000 });
+      const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
+      return ring === 'none' ? null : `its ring is ${ring}`;
+    },
+  },
+  {
+    name: 'a file left out of the pack with the pointer while its heading is out of sight: the page stays where it is',
+    story: 'p4-pack/course',
+    width: 1440,
+    run: async (page) => {
+      const tick = page.getByRole('main').getByRole('checkbox').last();
+      const file = (await tick.getAttribute('aria-label'))!;
+      // Under the bar that stays at the top.
+      await tick.evaluate((el) => ((el.style.scrollMarginTop = '110px'), el.scrollIntoView({ block: 'start' })));
+      const top = (what: string) => page.evaluate((sel) => document.querySelector(sel)!.getBoundingClientRect().top, what);
+      const before = await top('main h1');
+      await tick.click();
+      await page.getByRole('main').getByRole('checkbox', { name: file, exact: true }).waitFor({ state: 'detached' });
+      await page.waitForFunction(() => document.activeElement?.matches('main h1, main h2, main h3, main [role=heading]'), undefined, { timeout: 3000 });
+      const at = await standsAt(page);
+      if (at === null || at >= 0) return `the heading is in sight, ${at} from the top`;
+      const after = await top('main h1');
+      return after === before ? null : `the page moved by ${Math.round(after - before)}`;
+    },
+  },
+  {
+    name: 'a file left out of the pack, and a field gone to before the keyboard has landed: the keyboard stays in the field',
+    story: 'p4-pack/course',
+    width: 1440,
+    run: async (page, lang) => {
+      const tick = page.getByRole('main').getByRole('checkbox').first();
+      const file = (await tick.getAttribute('aria-label'))!;
+      const change = page.getByRole('main').getByRole('button', { name: pick(lang, 'Change it', 'تعديلها'), exact: true });
+      await tick.press('Space');
+      await page.getByRole('main').getByRole('checkbox', { name: file, exact: true }).waitFor({ state: 'detached' });
+      await change.click();
+      const field = page.getByRole('dialog').getByRole('textbox').first();
+      await field.fill('Everything you accepted is here');
+      await page.waitForTimeout(1500);
+      if (!(await field.evaluate((el) => el === document.activeElement))) return `the keyboard went to "${(await focused(page)).name.slice(0, 60)}"`;
+      return (await field.inputValue()) === 'Everything you accepted is here' ? null : 'the field lost what was written';
+    },
+  },
   ...([1440, 390] as const).map(
     (width): Check => ({
       name: `a file left out of the pack at ${width}: the keyboard goes to the heading before it, and never to the top of the page`,

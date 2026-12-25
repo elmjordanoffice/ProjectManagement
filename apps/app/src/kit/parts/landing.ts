@@ -19,8 +19,8 @@ const places = new Map<string, Node[]>();
 /** Those that are landed on at the first thing in them that can be pressed or typed in. */
 const holders = new WeakSet<object>();
 const REACHED = 'a[href], button, input, textarea, select, [tabindex="0"]';
-/** Where the keyboard is on its way to, and the headings it falls back to, the nearest first. */
-let wanted: { key: string | undefined; headings: HTMLElement[]; asked: boolean } | null = null;
+/** Where the keyboard is on its way to, what it was on, and the headings it falls back to, the nearest first. */
+let wanted: { key: string | undefined; from: HTMLElement | null; headings: HTMLElement[]; asked: boolean } | null = null;
 let falling: ReturnType<typeof setTimeout> | undefined;
 /** How long something may take to come in the place of what went, such as an answer the server keeps. */
 const COMES = 600;
@@ -37,8 +37,8 @@ export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
   return [...found];
 }
 
-/** What the page is called: for what was open before the keyboard was anywhere on it. */
-const firstHeading = () => document.querySelector<HTMLElement>('h1, [role="heading"]');
+/** What the page is called: for what was open before the keyboard was anywhere on it. A page that didn't load has only the words that say so. */
+const firstHeading = () => document.querySelector<HTMLElement>('h1, [role="heading"]') ?? document.querySelector<HTMLElement>('main [role="alert"]');
 
 /** Whether the keyboard has nowhere to be: what it stood on has gone. */
 function lost(): boolean {
@@ -89,15 +89,20 @@ function arrive(): boolean {
 }
 
 function want(key: string | undefined, from: HTMLElement | null, asked: boolean): void {
-  wanted = { key, headings: headingsBefore(from), asked };
+  wanted = { key, from, headings: headingsBefore(from), asked };
   clearTimeout(falling);
-  falling = setTimeout(() => {
-    const { headings = [] } = wanted ?? {};
-    wanted = null;
-    if (!isWeb || !lost()) return;
-    const heading = headings.find((h) => h.isConnected) ?? firstHeading();
-    if (heading) putOn(heading);
-  }, COMES);
+  falling = setTimeout(fall, COMES);
+}
+
+/** Nothing came with its key. While a page is read again it has no heading at all, so its first is waited for. */
+function fall(): void {
+  const heading = isWeb && lost() ? (wanted?.headings.find((h) => h.isConnected) ?? firstHeading()) : null;
+  if (isWeb && lost() && !heading) {
+    falling = setTimeout(fall, COMES);
+    return;
+  }
+  wanted = null;
+  if (heading) putOn(heading);
 }
 
 /** Moves the keyboard to what has a key, as soon as the page has drawn it. */
@@ -132,6 +137,12 @@ export function landOver(node: Node | null): void {
     clearTimeout(falling);
     putOn(field);
   }, 0);
+}
+
+/** For whatever is pressed and has no key: when it goes while the keyboard is on it, the keyboard goes to the nearest heading before it. */
+export function gone(node: Node | null): void {
+  const from = element(node);
+  if (from?.contains(document.activeElement) && !wanted?.asked && wanted?.from !== from) want(undefined, from, false);
 }
 
 /** The key of a control, for whoever kept hold of it after it was gone. */
