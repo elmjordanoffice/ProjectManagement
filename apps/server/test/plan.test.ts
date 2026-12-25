@@ -271,6 +271,23 @@ describe('editing the plan', () => {
     expect((await plan(api)).projectFinish).toBe('2027-09-26');
   });
 
+  it('counts the tasks that took other days with one, without the phases over them', async () => {
+    const api = await as('layla');
+    const before = await plan(api);
+    const review = await taskIn(api, 'review');
+    const { version, moved } = await api.plan.updateTask.mutate({ taskId: review.id, version: review.version, duration: 13 });
+    const was = new Map(before.tasks.map((t) => [t.id, t]));
+    const others = (await plan(api)).tasks.filter((t) => t.id !== review.id && (t.start !== was.get(t.id)!.start || t.finish !== was.get(t.id)!.finish));
+    expect(others.some((t) => t.summary)).toBe(true);
+    expect(moved).toBe(others.filter((t) => !t.summary).length);
+    expect(moved).toBeGreaterThan(3);
+    // Another name moves nothing, and the way back moves as many again.
+    const named = await api.plan.updateTask.mutate({ taskId: review.id, version, name: review.name });
+    expect(named.moved).toBe(0);
+    expect((await api.plan.updateTask.mutate({ taskId: review.id, version: named.version, duration: review.duration })).moved).toBe(moved);
+    expect((await plan(api)).tasks.map((t) => [t.id, t.start, t.finish])).toEqual(before.tasks.map((t) => [t.id, t.start, t.finish]));
+  });
+
   it('refuses a change made against an old version, and a change from someone who cannot edit', async () => {
     const api = await as('layla');
     const ux = await taskIn(api, 'ux');
