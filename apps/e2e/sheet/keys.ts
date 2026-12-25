@@ -1995,6 +1995,50 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'an owner who wasn’t saved: from another page, the message names the entry, and Try again leads back to it',
+    story: 'p3-risks/ownerAway',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const give = main.getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first();
+      const who = page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') });
+      await listen(page);
+      await give.click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      await page.keyboard.press('Escape');
+      await main.getByRole('link', { name: pick(lang, 'Full table', 'الجدول الكامل'), exact: true }).click();
+      await main.getByRole('table').first().waitFor();
+      await answers(page);
+      await page.getByText(pick(lang, /hosting is not approved.*was to watch it\. Someone else changed it first/, /hosting is not approved.*إسناد متابعته إلى .*غيّر شخص آخر/)).waitFor({ timeout: 4000 });
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      await give.click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      return answered(page, pick(lang, 'watches it now', 'المتابعة الآن لدى'));
+    },
+  },
+  {
+    name: 'an owner who wasn’t saved: on a phone the message stands on the screen, and Try again opens the panel as the entry stands now',
+    story: 'p3-risks/ownerRefused',
+    width: 390,
+    run: async (page, lang) => {
+      const who = page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') });
+      const again = page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true });
+      await listen(page);
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first().click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      await page.keyboard.press('Escape');
+      await who.waitFor({ state: 'detached' });
+      await answers(page);
+      await page.getByText(pick(lang, 'was to watch it', 'كان المطلوب إسناد متابعته')).waitFor({ timeout: 4000 });
+      const at = await again.boundingBox();
+      if (!at || at.x < 0 || at.x + at.width > 390) return `"Try again" stands at ${JSON.stringify(at)}`;
+      await again.click();
+      await who.getByRole('alert').filter({ hasText: pick(lang, 'Someone changed this entry a moment ago', 'غيّر شخص آخر هذا البند قبل لحظات') }).waitFor({ timeout: 4000 });
+      await who.getByRole('listitem').getByRole('button').first().click();
+      return answered(page, pick(lang, 'watches it now', 'المتابعة الآن لدى'));
+    },
+  },
+  {
     name: 'an owner who wasn’t saved: with its panel shut since, a message says so, and Try again sends it again',
     story: 'p3-risks/ownerLost',
     width: 1440,
