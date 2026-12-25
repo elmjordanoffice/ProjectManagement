@@ -1739,14 +1739,15 @@ interface Patience {
 const QUICK: Patience = { every: 200, least: 400, most: 3000 };
 const SLOW: Patience = { every: 500, least: 2500, most: 8000, waits: true };
 
-/** The page once it stands still after a press. */
+/** The page once it stands still after a press, with nothing on its way out: on a busy machine a menu's words can stay for a second while it goes. */
 async function settled(page: Page, before: string, { every, least, most, waits = false }: Patience): Promise<string> {
   const start = Date.now();
   for (let was = ''; ; ) {
     await page.waitForTimeout(every);
     const now = await seen(page);
+    const goes = await page.locator('[data-leaving]').count();
     const past = Date.now() - start;
-    if (past >= most || (past >= least && now === was && !(waits && now === before))) return now;
+    if (past >= most || (past >= least && now === was && !goes && !(waits && now === before))) return now;
     was = now;
   }
 }
