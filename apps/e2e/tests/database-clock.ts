@@ -2,7 +2,8 @@
  * Moves of the clock that no screen makes, written through the database as its owner: a person's last
  * look, to start their "Since you last looked" afresh or as if they last looked earlier (journey C12),
  * and a live link's age, as if the days it was made for had passed (journey C5), as the server's own
- * tests move them; and Deputy held still at its work. Everything else the journeys do goes through the app's screens and routes.
+ * tests move them; a colleague more on a project that runs already, whom New project alone adds; and
+ * Deputy held still at its work. Everything else the journeys do goes through the app's screens and routes.
  *
  * Run as the table owner of the end-to-end database, the one the global setup seeds; `pg` is the
  * database package's own.
@@ -127,5 +128,16 @@ export function onTheProject(email: string, is: boolean): Promise<void> {
   return run(async (q) => {
     const moved = await q(`update project_member set access_ended_at = case when $3 then null else now() end where project_id = $1 and user_id = (select id from app_user where email = $2)`, [DEMO.project, email, is]);
     if (moved.rowCount !== 1) throw new Error(`${email} was never on the project`);
+  });
+}
+
+/** Somebody more on our side of the demo project, with no account and no work yet. Their id. */
+export function newColleague(name: string): Promise<string> {
+  return run(async (q) => {
+    const { rows } = await q(
+      "insert into person (id, org_id, project_id, party_id, name) select app.uuidv7(), org_id, project_id, id, $2 from party where project_id = $1 and kind = 'internal' order by created_at limit 1 returning id",
+      [DEMO.project, name],
+    );
+    return rows[0]!.id as string;
   });
 }

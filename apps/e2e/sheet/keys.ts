@@ -2012,8 +2012,41 @@ function changed(before: string, now: string): string {
   return [came && `brought "${came}"`, went && `took away "${went}"`].filter(Boolean).join(' and ') || 'changed the order of things';
 }
 
+/** The first line in which two ends differ, for the one who looks into it. The first says where the press led, the second where the keyboard is. */
+function parts(enter: string, space: string): string {
+  const [one, other] = [enter.split('\n'), space.split('\n')];
+  const at = one.findIndex((line, i) => line !== other[i]);
+  const i = at < 0 ? one.length : at;
+  const says = (lines: string[]) => (i < lines.length ? `"${lines[i]!.trim().slice(0, 80)}"` : 'nothing more');
+  return `${i === 0 ? 'it leads' : i === 1 ? 'the keyboard is' : `line ${i + 1} is`} ${says(one)} after Enter and ${says(other)} after Space`;
+}
+
+/** How long a press is given: the page is read every so often until two readings in a row are the same, after so long at least and at most. */
+interface Patience {
+  every: number;
+  least: number;
+  most: number;
+  /** Until the end, the page as it was before the press is no answer: it may be slow to show one. */
+  waits?: boolean;
+}
+const QUICK: Patience = { every: 200, least: 400, most: 3000 };
+const SLOW: Patience = { every: 500, least: 2500, most: 8000, waits: true };
+
+/** The page once it stands still after a press, with nothing on its way out: on a busy machine a menu's words can stay for a second while it goes. */
+async function settled(page: Page, before: string, { every, least, most, waits = false }: Patience): Promise<string> {
+  const start = Date.now();
+  for (let was = ''; ; ) {
+    await page.waitForTimeout(every);
+    const now = await seen(page);
+    const goes = await page.locator('[data-leaving]').count();
+    const past = Date.now() - start;
+    if (past >= most || (past >= least && now === was && !goes && !(waits && now === before))) return now;
+    was = now;
+  }
+}
+
 /** Enter and Space on one of each kind in a story, each on a page nothing was done to yet: they do the same, and neither breaks. */
-async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>, wait = 400): Promise<string[]> {
+async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>, patience = QUICK): Promise<string[]> {
   const faults: string[] = [];
   const broke: string[] = [];
   const fresh = async () => {
@@ -2033,8 +2066,7 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
         const before = await seen(page);
         const called = await page.evaluate(() => `"${(document.activeElement!.getAttribute('aria-label') ?? (document.activeElement as HTMLElement).innerText).replace(/\s+/g, ' ').slice(0, 60)}"`);
         await page.keyboard.press(key);
-        await page.waitForTimeout(wait);
-        const now = await seen(page);
+        const now = await settled(page, before, patience);
         after.push(now);
         did.push(`${key} on ${called} ${changed(before, now)}`);
         if (now !== before) does.add(`${key} on a ${kind}`);
@@ -2045,7 +2077,7 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
         await page.close();
         page = await fresh();
       }
-      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things: ${did.join('; ')}`);
+      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things: ${did.join('; ')}. They part where ${parts(after[0]!, after[1]!)}`);
     }
   } finally {
     await page.close();
@@ -2096,10 +2128,10 @@ async function main() {
       const next = async () => {
         for (let one = all.shift(); one; one = all.shift()) {
           const { story, width } = one;
-          const press = (wait?: number) => pressedIn(() => opens(one), does, holds, wait).catch((error: Error) => [error.message.split('\n')[0]!]);
+          const press = (patience: Patience) => pressedIn(() => opens(one), does, holds, patience).catch((error: Error) => [error.message.split('\n')[0]!]);
           // On a busy machine one of the two can be slow to show, so what is wrong is tried once more with more time.
-          const first = await press();
-          const wrong = first.length ? await press(2500) : [];
+          const first = await press(QUICK);
+          const wrong = first.length ? await press(SLOW) : [];
           if (first.length && !wrong.length) slow.push(`${story} at ${width}: ${first[0]}`);
           done(wrong.map((words) => `pressed: ${story} at ${width}: ${words}`));
         }

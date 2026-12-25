@@ -7,7 +7,7 @@ vi.mock('../ui/web', () => ({
     return on.isWeb;
   },
 }));
-import { whenOf, whereOf } from './where';
+import { isAlone, whenOf, whereOf } from './where';
 
 const press = (e: object) => e as unknown as GestureResponderEvent;
 const row = { getBoundingClientRect: () => ({ x: 100, y: 40, width: 200, height: 44 }) };
@@ -35,5 +35,13 @@ describe('where and when something was pressed', () => {
     expect(whereOf(press({ nativeEvent: { pageX: 5, pageY: 6 } }))).toEqual({ x: 5, y: 6 });
     expect(whereOf(press({ nativeEvent: {} }))).toBeNull();
     expect(whenOf(press({ nativeEvent: {} }))).toBeGreaterThan(0);
+  });
+
+  it('is a press of its own where the browser counts a mouse’s as the first, and a half of two is told by its time everywhere else', () => {
+    const by = (of: object) => isAlone(press({ nativeEvent: { clientX: 12, clientY: 34, timeStamp: 1500, ...of }, currentTarget: row }));
+    expect([by({ pointerType: 'mouse', detail: 1 }), by({ pointerType: 'mouse', detail: 2 }), by({ pointerType: 'touch', detail: 1 }), by({ detail: 1 })]).toEqual([true, false, false, false]);
+    expect(isAlone(press({ key: 'Enter', timeStamp: 1500, target: row }))).toBe(false);
+    on.isWeb = false;
+    expect(by({ pointerType: 'mouse', detail: 1 })).toBe(false);
   });
 });

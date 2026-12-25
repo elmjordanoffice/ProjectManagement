@@ -9,7 +9,7 @@ import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept
 import { kv } from './kv';
 import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
-import { rereadAfterConflict, rereadMatters, staysRead } from './reread';
+import { isAccount, refused, rereadAfterConflict, rereadMatters, staysRead } from './reread';
 import { tab } from './tab';
 import { httpStatus, setRequestOrg } from './trpc';
 
@@ -104,10 +104,12 @@ const storage = kv.available
  * Every tab writes the same copy, so it names the organisation of the answers in it, taken when
  * they are (a write comes up to a second later). Reading it back tells the tab whose answers it
  * starts with. It names their account too: one that isn't the account this device keeps pages for is thrown away unread.
+ * What is kept is what the server said last. That it was asked again in vain is for the page that asked, not for the next opening.
  */
 export const persister: Persister | null = storage && {
   persistClient: (client) => {
-    const kept: KeptCopy = { ...client, org: answersOrg, user: holder };
+    const queries = client.clientState.queries.map((q) => (q.state.error ? { ...q, state: { ...q.state, status: 'success' as const, error: null } } : q));
+    const kept: KeptCopy = { ...client, clientState: { ...client.clientState, queries }, org: answersOrg, user: holder };
     return storage.persistClient(kept);
   },
   restoreClient: async () => {
@@ -136,10 +138,16 @@ const byWords = ({ queryKey: [root] }: Query) => Array.isArray(root) && ASKED_BY
 /** An answer that is let go as soon as its place is closed, such as a message as it is turned into a record, isn't for reading later either. */
 const forNow = (query: Query) => query.gcTime === 0;
 
+/**
+ * The server's last answer. Who is signed in is an answer too where it was asked again in vain, though the page that asks hears
+ * of a failure (`staysRead`): without the account, none of the pages kept beside it would open. A refusal says that it is nobody.
+ */
+const answered = ({ state: { status, data, error }, queryKey }: Query) => status === 'success' || (data !== undefined && isAccount({ queryKey }) && !refused(error));
+
 /** Only project answers are kept for offline reading. A question to the server names its router first in its key. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
-  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query) && !forNow(query);
+  return answered(query) && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query) && !forNow(query);
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -206,8 +214,6 @@ export async function clearLocalData({ signedOut = false } = {}): Promise<boolea
   if (held) leaveNow();
   return held;
 }
-
-const isAccount = (q: Query) => JSON.stringify(q.queryKey[0]) === JSON.stringify(['me', 'get']);
 
 /**
  * Makes this tab's requests act in an organisation. Answers are kept under keys that do not name

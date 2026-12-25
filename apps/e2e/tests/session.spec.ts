@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 import { WADI_CONTRACT_PATH } from './new-projects';
 import { DEMO, USERS, expectPage, heading, leads, openFromSidebar, openPrivate, presetLook, projectButton, searchField, signInAs, trpc } from './helpers';
 
@@ -32,6 +32,12 @@ async function personInTwoOrganisations(browser: Browser, email: string): Promis
   await trpc(page.request, 'invitations.accept', { id }, 'mutation');
   await ctx.close();
 }
+
+/** The question of who is signed in, by itself or in one request with others. */
+const WHO = /\/trpc\/[^?]*me\.get/;
+/** A link that names no invitation. */
+const NO_INVITATION = '/invite/01a2309e-0000-7000-8000-00000000dead';
+const fails = (status: number) => (route: Route) => route.fulfill({ status, contentType: 'text/plain', body: 'Service unavailable' });
 
 /** The offline copy the app keeps in IndexedDB (apps/app/src/lib/kv.ts), as text. */
 function keptCopy(page: Page): Promise<string> {
@@ -129,6 +135,35 @@ test('someone who joins a company from their personal organisation lands in it, 
   await page.goto('/report/stages');
   await expectPage(page, 'Stages');
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('an invitation to a second project of an organisation this tab is in already opens that project, and not the one that stood open', async ({ page, browser }) => {
+  // Somebody with projects of their own asks one person to two of them.
+  const context = await browser.newContext();
+  const host = await context.newPage();
+  await signInAs(host, 'rana.saleh@example.test', null);
+  const { organisations } = await trpc<{ organisations: { id: string }[] }>(host.request, 'me.get', undefined, 'query');
+  const org = organisations[0]!.id;
+  const email = 'sami.odeh@example.test';
+  const askedTo = async (name: string, code: string) => {
+    const plain = { client: null, ourParty: null, startsOn: null, finishesOn: null, template: 'mixed', approach: 'later', managerId: null, clientPart: 'our_side', people: [], language: 'en' };
+    const { projectId } = await trpc<{ projectId: string }>(host.request, 'newProject.create', { name, code, ...plain }, 'mutation', org);
+    const { link } = await trpc<{ link: string }>(host.request, 'invitations.create', { email, orgRole: 'member', projectId, projectRole: 'team' }, 'mutation', org);
+    return new URL(link).pathname;
+  };
+  const join = async (link: string) => {
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Join the project' }).click();
+    await expect(page).not.toHaveURL(/invite/);
+    // Today can be that of all their projects; a page of the plan names the one that is open.
+    await page.goto('/plan/schedule');
+  };
+  await signInAs(page, email, null);
+  await join(await askedTo('Harbour gates', 'HBG'));
+  await expect(projectButton(page, 'Harbour gates')).toBeVisible();
+  await join(await askedTo('Pharmacy kiosks', 'PHK'));
+  await expect(projectButton(page, 'Pharmacy kiosks')).toBeVisible();
+  await context.close();
 });
 
 test('on a phone, the project’s name in the bar switches organisation, by pointer or keyboard', async ({ page, browser }) => {
@@ -315,18 +350,119 @@ test('a failed check of who is signed in never falls back to what was kept for t
   });
   // The co-manager signs in on the same browser while the server cannot say who is signed in.
   await page.context().clearCookies();
-  await page.route(/\/trpc\/[^?]*me\.get/, (route) => route.fulfill({ status: 503, contentType: 'text/plain', body: 'Service unavailable' }));
+  await page.route(WHO, fails(503));
   await signInAs(page, USERS.hana.email, '/today');
   await expect(page.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
 
+  // Nor does an invitation's link say, in the name of whoever was here before, that it opens nothing.
+  await page.goto(NO_INVITATION);
+  await expect(page.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Layla Haddad')).toHaveCount(0);
+  await page.goto('/today');
+  await expect(page.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
+
   // Once the server answers, the co-manager sees their own Today.
-  await page.unroute(/\/trpc\/[^?]*me\.get/);
+  await page.unroute(WHO);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
+
+  // The same person opens the app again while the server fails: it says so of their own pages too, and of a link.
+  await page.route(WHO, fails(500));
+  await page.goto('/today');
+  await expect(page.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /Hana Aziz/ })).toHaveCount(0);
+  await page.goto(NO_INVITATION);
+  await expect(page.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
+  await page.unroute(WHO);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(heading(page, /^This invitation\s+can’t be opened$/)).toBeVisible();
+});
+
+test('a failed check of who is signed in leaves whoever is at work where they are, with what they typed', async ({ page }) => {
+  await page.clock.install();
+  await signInAs(page, USERS.layla.email, '/run/conversation');
+  const box = page.getByRole('combobox', { name: 'Write to the team' });
+  await box.fill('Dana has the files');
+  // This very box, and not one that is drawn again with the words that were kept.
+  await box.evaluate((el) => el.setAttribute('data-same', ''));
+  const comesBack = async () => {
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  };
+  let asked = 0;
+  await page.route(WHO, (route) => ((asked += 1), fails(503)(route)));
+  await comesBack();
+  // It is asked three times before it has failed.
+  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
+  await page.unroute(WHO);
+  const read = page.waitForResponse((r) => WHO.test(r.url()) && r.ok());
+  await comesBack();
+  await read;
+  await expect(box).toHaveValue('Dana has the files');
+  await expect(box).toHaveAttribute('data-same');
+});
+
+test('when the line goes as the app is opened, the same person gets the pages this device kept, also after a check of who is signed in that got no answer', async ({ page }) => {
+  // What the question of who is signed in gets is decided in the page. A route would keep the browser from using the files of the
+  // app that it has already, and without a line it has nothing else.
+  type Window = { asked: number; held: (() => void)[] };
+  const who = (gets: 'answer' | 'failure' | 'nothing') => page.evaluate((now) => sessionStorage.setItem('who', now), gets);
+  const asked = () => page.evaluate(() => (window as unknown as Window).asked);
+  await page.addInitScript(() => {
+    const w = window as unknown as Window;
+    const { fetch } = window;
+    w.asked = 0;
+    w.held = [];
+    window.fetch = async (...of) => {
+      const gets = String(of[0]).includes('me.get') ? sessionStorage.getItem('who') : null;
+      if (gets === 'failure' || gets === 'nothing') w.asked += 1;
+      if (gets === 'failure') return new Response('Service unavailable', { status: 503 });
+      if (gets === 'nothing') await new Promise<void>((go) => w.held.push(go));
+      return fetch(...of);
+    };
+  });
+  await page.clock.install();
+  await signInAs(page, USERS.layla.email, '/today');
+  const today = leads(page, /^\d+ commitments wait on two late tasks$/);
+  await expect(today).toBeVisible();
+  const comesBack = async () => {
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  };
+  /** What the copy says of who is signed in: how often a check of it had failed when it was written. */
+  const inCopy = async () => {
+    const text = await keptCopy(page);
+    const { json } = (text ? JSON.parse(text) : {}) as { json?: { clientState: { queries: { queryKey: [string[]]; state: { status: string; errorUpdateCount: number } }[] } } };
+    const of = (name: string) => json?.clientState.queries.find(({ queryKey: [path] }) => path.join('.') === name)?.state;
+    return { today: !!of('matters.list') && !!of('projects.list'), who: of('me.get')?.status, failed: of('me.get')?.errorUpdateCount };
+  };
+  /** The files of the app came, and then the line goes, before the server has said who is signed in. */
+  const opened = async () => {
+    await who('nothing');
+    await page.goto('/today');
+    await expect.poll(asked).toBeGreaterThan(0);
+    await expect(projectButton(page, 'Qamar patient portal')).toHaveCount(0);
+    await page.context().setOffline(true);
+    await expect(today).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toBeVisible();
+    // The line is back, and it is still them.
+    await who('answer');
+    await page.context().setOffline(false);
+    await page.evaluate(() => (window as unknown as Window).held.forEach((go) => go()));
+    await expect(today).toBeVisible();
+  };
+  await expect.poll(inCopy, { timeout: 10_000 }).toEqual({ today: true, who: 'success', failed: 0 });
+  await opened();
+
+  await who('failure');
+  await comesBack();
+  // It is asked three times before it has failed, and the copy is written up to a second later.
+  await expect.poll(inCopy, { timeout: 20_000 }).toEqual({ today: true, who: 'success', failed: 1 });
+  await opened();
 });
 
 test('someone with only an invitation waiting can change the language or sign out instead of accepting', async ({ page, browser }) => {

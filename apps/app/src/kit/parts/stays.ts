@@ -1,5 +1,6 @@
 import { usePathname } from 'expo-router';
 import { useMemo } from 'react';
+import { isWeb } from '../../ui/web';
 
 /**
  * What the open page keeps of itself for the way back. Whoever keeps the places of a visit says where
@@ -12,4 +13,18 @@ export function useStays(): Map<string, unknown> {
   const kept = stays.of(usePathname());
   const own = useMemo(() => new Map<string, unknown>(), []);
   return kept ?? own;
+}
+
+/** After this long what comes back stays where it is, so that it can't move under a finger. */
+export const COMES = 500;
+
+const HAND = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+/** Says that the person has a hand on the page: from then on what is put back where it was stays where it is. Gives back the way to stop listening. */
+export function onHand(then: () => void): () => void {
+  if (!isWeb) return () => undefined;
+  for (const what of HAND) window.addEventListener(what, then, { capture: true, passive: true });
+  return () => {
+    for (const what of HAND) window.removeEventListener(what, then, true);
+  };
 }

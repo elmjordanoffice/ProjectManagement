@@ -1,7 +1,7 @@
 import { onlineManager, QueryCache, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lookedFor, lookFor, type Look, type Looked } from './looked';
+import { lookedFor, lookFor, together, type Look, type Looked, type Reading } from './looked';
 import { staysRead } from './reread';
 
 const EARLIER = { dataUpdatedAt: 1_000, isError: false, isFetching: false, isPaused: false };
@@ -37,6 +37,12 @@ describe('a record that is asked for', () => {
     expect(lookedFor({ ...first, seen: true }, false, FETCHING)).toBe('gone');
   });
 
+  it('that only had to be opened isn’t looked for any more once it was here', () => {
+    expect(lookedFor({ ...first, seen: true }, false, EARLIER, true)).toBe('here');
+    expect(lookedFor(first, false, EARLIER, true)).toBe('again');
+    expect(lookedFor(asked, false, { ...EARLIER, dataUpdatedAt: 2_400 }, true)).toBe('gone');
+  });
+
   it('is unread, and never gone, while no answer is on its way', () => {
     expect(lookedFor(asked, false, EARLIER)).toBe('unread');
     expect(lookedFor(asked, false, { ...EARLIER, isPaused: true })).toBe('unread');
@@ -59,6 +65,32 @@ describe('a record that is asked for', () => {
     expect(other).toEqual({ of: 'two', seen: false, asked: null });
     expect(lookFor('one', false, other)).toEqual(first);
     expect(lookFor(null, false, other)).toEqual({ of: null, seen: false, asked: null });
+  });
+});
+
+describe('one that may be in either of two readings', () => {
+  const reading = (more: Partial<Reading> = {}): Reading => ({ ...EARLIER, error: null, failureReason: null, refetch: () => Promise.resolve(), ...more });
+  const newer = { dataUpdatedAt: 2_400 };
+
+  it('is gone only once both have been read again', () => {
+    expect(lookedFor(asked, false, together(reading(newer), reading({ isFetching: true })))).toBe('coming');
+    expect(lookedFor(asked, false, together(reading({ isFetching: true }), reading(newer)))).toBe('coming');
+    expect(lookedFor(asked, false, together(reading(newer), reading(newer)))).toBe('gone');
+  });
+
+  it('is unread where one of them didn’t come, which says why', () => {
+    const why = new Error('no answer');
+    const both = together(reading(newer), reading({ failureReason: why }));
+    expect(lookedFor(asked, false, both)).toBe('unread');
+    expect([both.error, both.failureReason]).toEqual([null, why]);
+    expect(lookedFor(first, null, together(reading(), reading({ isError: true, error: why })))).toBe('unread');
+    expect(lookedFor(first, null, together(reading({ isPaused: true }), reading()))).toBe('unread');
+  });
+
+  it('is asked for in both', async () => {
+    const asks = [vi.fn(() => Promise.resolve()), vi.fn(() => Promise.resolve())];
+    await together(...asks.map((refetch) => reading({ refetch }))).refetch();
+    for (const ask of asks) expect(ask).toHaveBeenCalledTimes(1);
   });
 });
 

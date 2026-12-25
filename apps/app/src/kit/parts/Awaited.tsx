@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Looked } from '../../lib/looked';
+import type { Looked, Reading } from '../../lib/looked';
 import { useToast } from '../../ui/Toast';
 import type { LoadingProps } from './contract';
 import { Panel } from './Panel';
@@ -8,10 +8,10 @@ import { Loading, NotLoaded } from './States';
 interface AwaitedProps extends LoadingProps {
   looked: Looked;
   /** What it is looked for in. */
-  reading: { error: unknown; failureReason: unknown; refetch: () => Promise<unknown> };
+  reading: Pick<Reading, 'error' | 'failureReason' | 'refetch'>;
 }
 
-/** In the place of a record that isn't at hand (lib/looked.ts): it is on its way, or no answer came. A page that keeps what it has isn't told of an error, only why the last try failed. */
+/** In the place of a record that isn't at hand (lib/looked.ts): it is on its way, or no answer came. */
 export function Awaited({ looked, reading, blocks }: AwaitedProps) {
   return looked === 'unread' ? <NotLoaded error={reading.error ?? reading.failureReason} onRetry={() => void reading.refetch()} /> : <Loading blocks={blocks} />;
 }

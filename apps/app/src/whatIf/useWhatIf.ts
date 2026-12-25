@@ -17,7 +17,7 @@ import { useGoOn, type GoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { nameOf, newChange } from './changes';
 import { useRefreshWhatIf, useServerResult, useWhatIfDates, useWhatIfPlan, whatIfErrorText, type KeptChange, type MovedChange, type WhatIfDates } from './data';
-import { presetFrom, type PresetParams } from './preset';
+import { planHas, presetFrom, type PresetParams } from './preset';
 import { keepTries, nextKey, sameChanges, useTries, withDraft, withEdit, withHand, withMoved, withoutDraft, withRest, withSent, type Draft } from './store';
 import { changeRequestText, refusal } from './words';
 
@@ -107,8 +107,10 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   }, [dates, tries.edits, drafts, plan, locally, locale, w, short]);
 
   const chosen = view === 'side' ? null : scenario === undefined ? (options[0] ?? null) : arriving !== null ? (options.find((o) => o.state === 'fresh' && o.key === arriving) ?? null) : (options.find((o) => o.id === scenario) ?? null);
-  const reading = useWhatIfDates();
-  const looked = useLooked(view === 'one' && arriving === null ? (scenario ?? null) : null, !!chosen, reading);
+  // One that is kept is looked for in what is kept, and what a new one is about in the plan.
+  const [inKept, inPlan] = [useWhatIfDates(), useWhatIfPlan()];
+  const reading = arriving === null ? inKept : inPlan;
+  const looked = useLooked(view === 'one' ? (arriving ?? scenario ?? null) : null, !!chosen || (arriving !== null && planHas(params, plan)), reading);
 
   /* ---- which forecast ---- */
 
@@ -297,8 +299,9 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
     go,
     options,
     chosen,
-    /** How the one that its address names is looked for in what is kept. */
+    /** How the one that its address names is looked for, in what is kept or, for a new one, in the plan it is about. */
     looked,
+    arriving: arriving !== null,
     reading,
     see,
     hrefOf,

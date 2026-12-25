@@ -2,9 +2,10 @@ import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { commitmentPageWords, interpolate } from '@almodeer/i18n';
-import { Loading, Nothing, NotLoaded, useInFrame, useLook, useTell, Workbench } from '../../kit';
+import { commitmentPageWords, interpolate, teamPageWords } from '@almodeer/i18n';
+import { Awaited, Loading, Nothing, NotLoaded, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
+import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
 import { useTRPC } from '../../lib/trpc';
 import { usePersonSheet } from '../../people/PersonSheet';
@@ -115,8 +116,13 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
   const dated = projectRole === 'sponsor';
   const w = commitmentPageWords(locale, data.today);
   const pieces = useMemo(() => piecesOf(data, plan.tasks, { manages, dated }), [data, plan.tasks, manages, dated]);
-  const view: CommitmentsTab = isOf(VIEWS, params.view) ? params.view : params.show || params.work ? 'list' : 'people';
-  const who = params.who && pieces.people.has(params.who) ? params.who : (pieces.cast[0] ?? null);
+  const asked: CommitmentsTab = isOf(VIEWS, params.view) ? params.view : params.show || params.work ? 'list' : 'people';
+  // Whoever is asked for is shown or nobody is: somebody else's promises would be read as theirs.
+  const named = asked === 'people' ? (params.who ?? null) : null;
+  const reading = useCommitments();
+  const looked = useLooked(named, !!named && pieces.people.has(named), reading);
+  const view = looked === 'gone' ? 'list' : asked;
+  const who = looked !== 'here' ? null : (named ?? pieces.cast[0] ?? null);
   const task = useTaskSheet();
   const person = usePersonSheet();
   const saving = useExport();
@@ -152,6 +158,8 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       view={view}
       onView={(next) => set({ view: next })}
       who={who}
+      awaited={looked === 'coming' || looked === 'unread' ? <Awaited looked={looked} reading={reading} blocks={[{ kind: 'drawing', height: 420 }]} /> : null}
+      gone={looked === 'gone' ? teamPageWords(locale, data.today).person.gone : null}
       onWho={(id) => set({ view: 'people', who: id })}
       show={shownFrom(params)}
       onShow={(show) => router.setParams({ view: 'list', show, status: undefined })}

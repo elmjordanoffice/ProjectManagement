@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { GanttReading } from '@almodeer/charts';
-import { interpolate, scheduleWords, type SayPart } from '@almodeer/i18n';
+import { interpolate, scheduleWords, taskPanelWords, type SayPart } from '@almodeer/i18n';
 import { useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { withDates } from '../lib/instant/kinds/taskDates';
+import { useLooked } from '../lib/looked';
 import { useTRPC } from '../lib/trpc';
 import { useKept } from '../lib/useKept';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from '../plan/actions';
@@ -236,7 +237,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
   const [editing, setEditing] = useState<CellAt | null>(null);
   // The row, the links into it and the rows' numbers as they were when the cell was opened, so that what someone else
   // changed meanwhile isn't written over.
-  const { dataUpdatedAt } = usePlan();
+  const plan = usePlan();
+  const { dataUpdatedAt } = plan;
   const began = useRef<{ task: PlanTask; edit: PredecessorsEdit } | null>(null);
   const edit = useCallback(
     (at: CellAt | null) => {
@@ -332,12 +334,17 @@ export function useSchedule(snapshot: PlanSnapshot) {
   const [named, setNamed] = useState<string | null>(null);
   const justChanged = useChanged(snapshot);
   const changed = useMemo<ReadonlySet<string>>(() => (named && current === named ? new Set([...justChanged, named]) : justChanged), [justChanged, named, current]);
+  const looked = useLooked(params.row ?? null, snapshot.tasks.some((x) => x.id === params.row), plan);
   useEffect(() => {
     const id = params.row;
-    if (!id) return;
+    // One that isn't in the plan at hand is gone to once it has come.
+    if (!id || looked === 'coming' || looked === 'unread') return;
     router.setParams({ row: undefined });
     const task = snapshot.tasks.find((x) => x.id === id);
-    if (!task) return;
+    if (!task) {
+      say.error(taskPanelWords(locale, today).gone);
+      return;
+    }
     if (!order.includes(id)) {
       // Whatever hides it gives way: the filter, or the phases folded over it.
       setFilterTo('all');
@@ -349,7 +356,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     setReturnTo(id);
     setAtRow(id);
     setNamed(id);
-  }, [params.row, router, snapshot.tasks, order, finished, setFilterTo]);
+  }, [params.row, looked, router, snapshot.tasks, order, finished, setFilterTo, say, locale, today]);
 
   const lane = useMemo<Lane | null>(() => {
     const sprints = laneSprints(snapshot);
