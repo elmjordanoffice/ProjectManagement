@@ -2,7 +2,7 @@
  * Moves of the clock that no screen makes, written through the database as its owner: a person's last
  * look, to start their "Since you last looked" afresh or as if they last looked earlier (journey C12),
  * and a live link's age, as if the days it was made for had passed (journey C5), as the server's own
- * tests move them. Everything else the journeys do goes through the app's screens and routes.
+ * tests move them; and Deputy held still at its work. Everything else the journeys do goes through the app's screens and routes.
  *
  * Run as the table owner of the end-to-end database, the one the global setup seeds; `pg` is the
  * database package's own.
@@ -96,5 +96,36 @@ export function approvedDaysAgo(outgoingId: string, days: number): Promise<void>
 export function dependencyRaisedOn(title: string, day: string, projectId: string = DEMO.project): Promise<void> {
   return run(async (q) => {
     await q(`update register_entry set raised_on = $3 where project_id = $1 and kind = 'dependency' and title = $2 and last_reviewed_on is null and raised_on > $3`, [projectId, title, day]);
+  });
+}
+
+/**
+ * Deputy's writing of the words that open a report, held still. The end-to-end server answers for it from hand-written
+ * words within a moment of being asked, and a person meets it while it takes its time: whatever is asked for from here on waits
+ * its turn until `deputyGoesOn`, and the app reads it meanwhile as Deputy at work. The table's owner sets this up for the
+ * end-to-end database alone.
+ */
+export function deputyWaits(): Promise<void> {
+  return run(async (q) => {
+    await q(`create or replace function public.e2e_waits() returns trigger language plpgsql as $$ begin new.run_after := now() + interval '1 day'; return new; end $$`);
+    await q('drop trigger if exists e2e_waits on public.job');
+    await q(`create trigger e2e_waits before insert on public.job for each row when (new.kind = 'draft_report') execute function public.e2e_waits()`);
+  });
+}
+
+/** Lets Deputy write what waits, and whatever it is asked for later. */
+export function deputyGoesOn(): Promise<void> {
+  return run(async (q) => {
+    await q('drop trigger if exists e2e_waits on public.job');
+    await q('drop function if exists public.e2e_waits()');
+    await q(`update public.job set run_after = now() where kind = 'draft_report' and status = 'queued'`);
+  });
+}
+
+/** Takes a person off the project, or puts them back on it as they were. Only leaving the organisation does it in the app, and from that there is no way back. */
+export function onTheProject(email: string, is: boolean): Promise<void> {
+  return run(async (q) => {
+    const moved = await q(`update project_member set access_ended_at = case when $3 then null else now() end where project_id = $1 and user_id = (select id from app_user where email = $2)`, [DEMO.project, email, is]);
+    if (moved.rowCount !== 1) throw new Error(`${email} was never on the project`);
   });
 }

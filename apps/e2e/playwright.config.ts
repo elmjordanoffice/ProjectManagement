@@ -55,6 +55,8 @@ export default defineConfig({
     // same name, since it marks a milestone done that the report journeys read as late.
     { name: 'reports', testMatch: /\/reports\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'reports', testMatch: /\/report-files\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Last, what a manager does while Deputy is still writing (report-writing.spec.ts): it archives the project and restores it.
+    { name: 'reports', testMatch: /\/report-writing\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the
