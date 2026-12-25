@@ -97,8 +97,8 @@ const inSprints: Plan = {
 
 /** A row of each kind that today asks something of, beside late work, work that waits, what is done and the phases. */
 const on = plan.today;
-const free = { waiting: false, waitingOn: [], late: false, canStartOn: null, predecessors: '' } as const;
-const finished = { ...free, status: 'done', progress: 'done', percentComplete: 100, expected: null, left: null } as const;
+const free = { waiting: false, waitingOn: [], late: false, canStartOn: null, predecessors: '' };
+const finished = { ...free, status: 'done' as const, progress: 'done' as const, percentComplete: 100, expected: null, left: null };
 const KINDS: Record<string, Partial<Plan['tasks'][number]>> = {
   'Write the solution design document': { ...finished, actualFinishOn: '2027-02-14', doneOn: '2027-02-14' },
   'Client review of the design': { ...finished, actualFinishOn: '2027-02-28', doneOn: '2027-02-28' },

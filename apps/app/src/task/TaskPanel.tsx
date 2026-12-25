@@ -23,6 +23,7 @@ import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIc
 import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
 import { DatesFold } from './Dates';
+import { GonePanel } from './Deleted';
 import { DonePart } from './DonePart';
 import { useGiveDate } from './GiveDate';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
@@ -47,7 +48,8 @@ const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked } = useTask(taskId, { see: onSee, close: onClose });
+  const { plan, w, page, looked, said, change } = useTask(taskId, { see: onSee, close: onClose });
+  if (!page && looked === 'gone' && plan.data) return <GonePanel taskId={taskId} snapshot={plan.data} w={w} said={said} change={change} onClose={onClose} />;
   if (!page)
     return (
       <AwaitedPanel

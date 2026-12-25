@@ -563,6 +563,8 @@ export const en = {
       other: 'The {count} tasks under it go too, with all their links, assignments and comments.',
     }),
     deleted: '{name} deleted.',
+    broughtBack: '{name} is back in the plan.',
+    broughtBackMany: plural({ one: '1 task is back in the plan.', other: '{count} tasks are back in the plan.' }),
     deletedMany: plural({ one: '1 task deleted.', other: '{count} tasks deleted.' }),
     bulk: {
       chosen: plural({ one: '1 task chosen', other: '{count} tasks chosen' }),

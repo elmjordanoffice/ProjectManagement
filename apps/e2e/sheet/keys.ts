@@ -369,13 +369,13 @@ const checks: Check[] = [
         run: async (page, lang) => {
           const rows = await washesOf(page);
           const plain = story === 'kindsChosen' ? CHOSEN_ROWS : [];
-          for (const [name, [wash, ...words]] of Object.entries(TODAYS)) {
+          for (const [name, [wash, en, ar]] of Object.entries(TODAYS)) {
             const row = rows[name];
             if (!row) return `"${name}" isn’t there`;
             const due = plain.includes(name) ? null : wash;
             if (row.wash !== due) return `"${name}" has ${row.wash ?? 'no wash'} and not ${due ?? 'the ground of a chosen row'}`;
             // By date a phone says it in the title over them.
-            if (!(width === 390 && story === 'kinds') && !row.said.includes(pick(lang, ...words))) return `"${name}" says "${row.said}"`;
+            if (!(width === 390 && story === 'kinds') && !row.said.includes(pick(lang, en, ar))) return `"${name}" says "${row.said}"`;
           }
           const others = Object.entries(rows).filter(([name, { wash }]) => !(name in TODAYS) && wash);
           if (others.length) return `these have a wash as well: ${others.map(([name]) => name).join(', ')}`;
@@ -846,6 +846,52 @@ const checks: Check[] = [
       const back = asWritten((await focused(page)).name);
       if (back !== pick(lang, 'A question to decide', 'سؤال للبتّ فيه')) return `the keyboard is on "${back}" once the panel is shut`;
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
+    },
+  },
+  {
+    name: 'a link to a deleted task: it is named, with who deleted it and when, and the one who did brings it back into its own panel with Enter',
+    story: 'p2-task/deleted',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const back = panel.getByRole('button', { name: pick(lang, 'Bring it back', 'استرجاعها'), exact: true });
+      await back.waitFor({ timeout: 5000 }).catch(() => undefined);
+      const said = asWritten(await panel.innerText());
+      for (const words of [pick(lang, 'This task was deleted', 'حُذفت هذه المهمة'), 'Write the solution design document', pick(lang, 'You deleted it today at ', 'حذفتها اليوم في ')]) if (!said.includes(words)) return `"${words}" isn’t in the panel: ${said}`;
+      await listen(page);
+      await back.press('Enter');
+      const owner = panel.getByRole('button', { name: 'Yousef Karim' }).first();
+      await owner.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (!(await owner.isVisible())) return `the task’s own panel doesn’t come: ${asWritten(await panel.innerText())}`;
+      await page.waitForTimeout(700);
+      if (!asWritten(await heard(page)).includes(pick(lang, 'is back in the plan', 'إلى الخطة'))) return `it told "${asWritten(await heard(page))}"`;
+      return (await panel.evaluate((el) => el.contains(document.activeElement))) ? null : `the keyboard is on "${(await focused(page)).name}" once the task is back`;
+    },
+  },
+  {
+    name: 'a link to a deleted task: anybody else who works in the plan reads who deleted it, and has nothing to press for it',
+    story: 'p2-task/deletedBy',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'This task was deleted', 'حُذفت هذه المهمة') });
+      await panel.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (!(await panel.isVisible())) return 'the panel isn’t there';
+      const said = asWritten(await panel.innerText());
+      for (const words of ['Write the solution design document', 'Layla Haddad', pick(lang, 'yesterday at ', 'أمس في ')]) if (!said.includes(words)) return `"${words}" isn’t in the panel: ${said}`;
+      const more = await panel.getByRole('button', { name: pick(lang, 'Bring it back', 'استرجاعها') }).count();
+      return more ? 'it can be brought back by somebody who didn’t delete it' : null;
+    },
+  },
+  {
+    name: 'a link to a deleted task: to a reader whom the server tells nothing it is only gone, and the panel closes with that word',
+    story: 'p2-task/deletedUntold',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+      if (await page.getByRole('dialog').count()) return 'the panel stays open';
+      const said = asWritten(await page.locator('body').innerText());
+      if (said.includes('Write the solution design document')) return 'the page names what was deleted';
+      return said.includes(pick(lang, 'This task isn’t in the plan any more.', 'لم تعد هذه المهمة في الخطة.')) ? null : 'nothing says that it is gone';
     },
   },
   {

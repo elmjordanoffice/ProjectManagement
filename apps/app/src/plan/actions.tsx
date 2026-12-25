@@ -102,6 +102,8 @@ export interface PlanActions {
   ) => Promise<string | null>;
   /** Deletes tasks, each with what is under it, in one change; says so in a toast with Undo. */
   deleteTasks: (tasks: PlanTask[]) => Promise<boolean>;
+  /** Brings back what a deletion of the reader's own took away less than a day ago, found by the link of a task in it; says so with Undo. */
+  bringBack: (trashId: string, name: string) => Promise<boolean>;
   /** Outline changes act on every task given, each moving with what is under it, as one change. */
   indent: (tasks: PlanTask[]) => Promise<boolean>;
   outdent: (tasks: PlanTask[]) => Promise<boolean>;
@@ -487,6 +489,22 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         if (!done) return false;
         const { result, id } = done;
         say(tasks.length === 1 && result.deleted === 1 ? interpolate(t.m.plan.deleted, { name: tasks[0]!.name }) : pluralise(t.locale, t.m.plan.deletedMany, result.deleted), id);
+        return true;
+      },
+
+      bringBack: async (trashId, name) => {
+        const done = await sent(
+          () => client.plan.restoreTasks.mutate({ trashId }),
+          (result) =>
+            manyStep(
+              result,
+              async (now) => client.plan.deleteTasks.mutate({ projectId, tasks: now.tasks }),
+              async (now) => client.plan.restoreTasks.mutate({ trashId: now.trashId }),
+            ),
+        );
+        if (!done) return false;
+        const { result, id } = done;
+        say(result.tasks.length === 1 ? interpolate(t.m.plan.broughtBack, { name }) : pluralise(t.locale, t.m.plan.broughtBackMany, result.tasks.length), id);
         return true;
       },
 
