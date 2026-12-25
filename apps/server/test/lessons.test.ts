@@ -314,7 +314,7 @@ describe('the Library (section 15)', () => {
     expect((await api('yousef').knowledge.askKeeper.mutate({ id: before.id, on: true })).asked).toEqual({ ...ask, byMe: false });
     await expect(api('yousef').knowledge.askKeeper.mutate({ id: before.id, on: false })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
     expect((await item('hana', before.id)).version).toBe(before.version);
-    expect(await api('hana').knowledge.askedOfMe.query()).toEqual([{ id: before.id, kind: 'guide', title: before.title, version: before.version, asked: { ...ask, byMe: false } }]);
+    expect(await api('hana').knowledge.askedOfMe.query()).toEqual([{ id: before.id, kind: 'guide', title: before.title, fields: null, version: before.version, asked: { ...ask, byMe: false } }]);
     for (const who of ['lina', 'yousef', 'maha', 'salma'] as const) expect([who, await api(who).knowledge.askedOfMe.query()]).toEqual([who, []]);
 
     // Taken back, asked again and answered.

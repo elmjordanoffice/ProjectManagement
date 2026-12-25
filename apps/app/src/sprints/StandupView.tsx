@@ -327,9 +327,10 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
   // Words for being stuck that somebody else's came before stay in their field, under theirs, to be saved over them or left.
   const again = !!kept && stuck;
   const asksHelp = chosen === 'stuck' ? !kept || again : (chosen === 'at_risk' || chosen === 'will_miss') && (!note || rowWaits(row)) && !level.isPending;
+  /** What an earlier press failed with is over once another one is made. */
+  const over = () => [level, back, save].forEach((one) => one.isError && one.reset());
   const press = (id: (typeof WORDS)[number]) => {
-    back.reset();
-    save.reset();
+    over();
     if (id === 'stuck') {
       setPressed(null);
       if (!kept) keep({ said: 'stuck' });
@@ -344,6 +345,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
   const send = () => {
     const words = help.trim();
     if (!words) return;
+    over();
     if (chosen === 'stuck')
       return save.mutate({
         who,
@@ -375,7 +377,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
         {told}
       </Words>
       {(given || kept) && !again ? (
-        <Act small waiting={back.isPending} leaves onPress={() => back.mutate()}>
+        <Act small waiting={back.isPending} leaves onPress={() => (over(), back.mutate())}>
           {w.schedule.undo}
         </Act>
       ) : null}
@@ -434,6 +436,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
                   <Act
                     small
                     onPress={() => {
+                      over();
                       setPressed('will_miss');
                       keep({ said: 'will_miss' });
                       level.mutate({ confidence: 'will_miss', note: null });

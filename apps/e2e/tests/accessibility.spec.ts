@@ -812,7 +812,7 @@ for (const locale of ['en', 'ar'] as const) {
           await check(page);
         }
         await page.goto('/run/commitments?view=list');
-        await expect(heading(page, m.commitments.title)).toBeVisible();
+        await expect(heading(page, m.nav.commitments)).toBeVisible();
         await shownBy(page).click();
         await settled(page.getByRole('dialog', { name: m.feel.showing }));
         await check(page);
@@ -929,9 +929,9 @@ const MONEY_SCREENS: { path: string; title: (m: typeof en) => string | RegExp }[
   { path: '/plan/budget?view=table', title: (m) => (m === ar ? 'سبعة بنود' : 'Seven lines') },
   { path: '/plan/scope', title: (m) => (m === ar ? DELIVERED.ar : DELIVERED.en) },
   { path: '/plan/scope?view=changes', title: (m) => (m === ar ? /طلب|تغيير/ : /request|change/i) },
-  { path: '/plan/decisions', title: (m) => m.money.nav.decisionLog },
-  { path: '/run/decisions', title: (m) => m.money.decisions.runTitle },
-  { path: '/run/decisions?view=lookback', title: (m) => m.money.decisions.runTitle },
+  { path: '/plan/decisions', title: (m) => m.registerPages.pages.decisions },
+  { path: '/run/decisions', title: (m) => m.money.nav.decisions },
+  { path: '/run/decisions?view=lookback', title: (m) => m.money.nav.decisions },
 ];
 const FINANCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/finance-costs.xlsx');
 /** An open decision with two options of the manager's own; written down once. */

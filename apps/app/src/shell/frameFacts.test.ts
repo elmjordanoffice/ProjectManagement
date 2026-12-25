@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Finish } from '@almodeer/domain';
-import { aroundOf, countedOf, goLiveOf, hereOf, stateStone } from './frameFacts';
+import { aroundOf, countedOf, goLiveOf, hereOf, spacesOf, stateStone } from './frameFacts';
 import { PAGE_HREF, type Section } from './navOrder';
 
 const spaces = [
@@ -10,6 +10,22 @@ const spaces = [
   { id: 'report', groups: [[{ id: 'stages' }]] },
 ];
 const here = (pathname: string) => hereOf(pathname, spaces);
+
+describe('which spaces the frame offers', () => {
+  const offered = (over: Partial<Parameters<typeof spacesOf<string>>[0]> = {}) => spacesOf({ inOrganisation: false, loading: false, none: false, organisation: ['projects', 'organisation'], own: ['today', 'plan'], ...over });
+
+  it('takes the project’s, and the organisation’s in its own area', () => {
+    expect(offered()).toEqual(['today', 'plan']);
+    expect(offered({ inOrganisation: true })).toEqual(['projects', 'organisation']);
+    expect(offered({ loading: true })).toEqual([]);
+  });
+
+  it('offers whoever has no project the organisation’s, where they have any of it', () => {
+    expect(offered({ none: true })).toEqual(['projects', 'organisation']);
+    expect(offered({ none: true, organisation: [] })).toEqual(['today', 'plan']);
+    expect(offered({ none: true, loading: true })).toEqual([]);
+  });
+});
 
 describe('where the frame says a person is', () => {
   it('marks a space on its own page, and a page under it on that page', () => {

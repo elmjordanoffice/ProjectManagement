@@ -4,6 +4,7 @@ import type { Stage } from '@almodeer/domain';
 import { formatNumber, interpolate, pluralise, stagesPageWords, startWithOpen } from '@almodeer/i18n';
 import { FigureLine, NotSaved, Second, Tile, TileActs, useLook, Words, type Press } from '../kit';
 import { useSaving } from '../lib/useSaving';
+import { ARCHIVE } from '../shell/navOrder';
 import { aheadOf, countOf, itemsOf, moveFrom } from './compose';
 import type { Shown, StagesActs, StagesSeen } from './contract';
 import { whyNotDone } from './why';
@@ -24,8 +25,6 @@ export interface Onward {
   /** What the last move did, with its way back. */
   said: ReactNode;
 }
-
-const ARCHIVE = '/report/stages/archive';
 
 export function useOnward({ seen, shown, acts, said, onMoved }: { seen: StagesSeen; shown: Shown; acts: StagesActs; said: ReactNode; onMoved: (to: Stage, back: () => Promise<unknown>) => void }): Onward {
   const { locale, m } = useLook();

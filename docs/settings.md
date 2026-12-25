@@ -52,8 +52,8 @@ Files are encrypted before they are stored, wherever that is.
 | `FILE_ENCRYPTION_SECRET` | At least 32 random characters the key is worked out from, for a host that makes secrets itself. | Instead of the key | |
 | `FILE_SIGNING_SECRET` | Signs the download links, which work for five minutes. `openssl rand -hex 32` | Yes | The server does not start. |
 | `FILE_STORAGE` | `disk`, a folder on a disk that lasts, or `s3`, storage that speaks the S3 interface. | With a bucket | `disk`. With `S3_BUCKET` set, the server does not start until this says which. |
-| `FILE_STORAGE_DIR` | The folder. In the image it is `/var/data/files`: mount a disk that lasts at `/var/data`. | No | The image's own |
-| `S3_BUCKET` | The bucket's name. | With `s3` | The server does not start. |
+| `FILE_STORAGE_DIR` | The folder, for this copy alone. In the image it is `/var/data/files`: mount a disk that lasts at `/var/data`. | No | The image's own |
+| `S3_BUCKET` | The bucket's name. Two copies never share a bucket, unless each has its own `S3_PREFIX`. | With `s3` | The server does not start. |
 | `S3_REGION` | The bucket's region. A store without regions says what to put here, often `auto` or `us-east-1`. | With `s3` | `AWS_REGION`, which AWS sets in a container. |
 | `S3_ENDPOINT` | The store's address, when it is not AWS, such as `https://storage.example.com`. | Not on AWS | AWS |
 | `S3_PATH_STYLE` | `1` to name the bucket in the path, `0` to name it in the host. | No | In the path for every store but AWS. |

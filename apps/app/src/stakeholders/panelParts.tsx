@@ -53,10 +53,11 @@ export function Asks({ label, help, error, under, children }: { label: string; h
 export function Confirms({ of, w, acts }: { of: Kept; w: StakeholderPageWords; acts: StakeActs }) {
   const tell = useTell();
   const { confirm } = acts;
+  const { isPending, error } = confirm.of(of.id);
   return (
     <View style={{ gap: 10 }}>
-      <Refused error={confirm.error} w={w} />
-      <Go wide waiting={confirm.isPending} onPress={() => confirm.mutate(of, { onSuccess: () => tell(w.confirmed) })}>
+      <Refused error={error} w={w} />
+      <Go wide waiting={isPending} onPress={() => confirm.mutate(of, { onSuccess: () => tell(w.confirmed) })}>
         {w.confirm}
       </Go>
     </View>

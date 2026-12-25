@@ -103,8 +103,8 @@ export const projectsRouter = router({
         version: r.version,
         // The project's own date, in its time zone: the same day the plan judges progress against.
         today: todayIn(r.time_zone, ctx.config.ALMODEER_TODAY),
-        // The project's details are the project manager's alone; the working days are the plan's (manage).
-        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm },
+        // The project's details are the project manager's alone, until it is archived; the working days are the plan's (manage).
+        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm && !r.archived_on },
         // How the work runs as it reads now, and what decides the sub-pages it adds for this person
         // (docs/delivery-and-agile.md sections 3.3 and 3.4): until it is chosen the project reads as Step by step.
         approachChoice: approachOf({ approach: r.approach, chosenAt: r.chosen_at ? new Date(r.chosen_at).toISOString() : null, cadence: r.cadence }),

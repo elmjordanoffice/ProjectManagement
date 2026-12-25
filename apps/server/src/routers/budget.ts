@@ -146,10 +146,11 @@ export const budgetRouter = router({
   /** Undoes a finance import as one change: the import goes, and every cost it brought with it. */
   undoImport: orgProcedure.input(z.object({ id: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const row = (await tx.execute<{ project_id: string }>(sql`select project_id from cost_import where id = ${input.id}`)).rows[0];
+      const row = (await tx.execute<{ project_id: string; file_key: string }>(sql`select project_id, file_key from cost_import where id = ${input.id}`)).rows[0];
       if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, row.project_id);
       await tx.execute(sql`delete from cost_import where id = ${input.id}`);
+      await tx.execute(sql`select app.let_file_go(${row.file_key})`);
       return { ok: true as const };
     }),
   ),

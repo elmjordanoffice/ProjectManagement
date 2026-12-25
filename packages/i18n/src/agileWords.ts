@@ -372,12 +372,18 @@ export function waitingForAcceptanceText(locale: Locale, count: number): string 
 // ---------------------------------------------------------------------------------------------
 
 /** A Today card of the sprint (packages/domain `SprintCard`). */
+/** What isn't done, in the unit it is counted in. */
+export interface UndoneForWords {
+  amount: number;
+  unit: CountUnitWord;
+}
+
 export type SprintCardForWords =
   | { kind: 'choose_approach' }
   | { kind: 'standup' }
   | { kind: 'standup_summary'; asked: number; answered: number; stuck: number }
-  | { kind: 'plan_sprint'; number: number; on: string }
-  | { kind: 'review_and_retrospective'; number: number; on: string }
+  | { kind: 'plan_sprint'; number: number; on: string; unestimated?: number }
+  | { kind: 'review_and_retrospective'; number: number; on: string; undone?: UndoneForWords }
   | { kind: 'close_sprint'; number: number }
   | { kind: 'items_to_accept'; count: number };
 
@@ -402,6 +408,17 @@ export function sprintCardText(locale: Locale, card: SprintCardForWords): string
       return waitingForAcceptanceText(locale, card.count);
   }
 }
+
+/** What may still be changed before the moment comes, to stand beside its card: the first items with no estimate, or what is left of the sprint. Null where nothing is. */
+export function sprintCardWarning(locale: Locale, card: SprintCardForWords): string | null {
+  const w = words(locale).moments.warnings;
+  if (card.kind === 'plan_sprint') return card.unestimated ? pluralise(locale, w.planning, card.unestimated) : null;
+  if (card.kind === 'review_and_retrospective') return card.undone ? interpolate(w.review, { left: amountPhrase(locale, card.undone.unit, card.undone.amount) }) : null;
+  return null;
+}
+
+/** "36 points not done", beside a release's planned date once it is near. */
+export const releaseNotDoneText = (locale: Locale, { amount, unit }: UndoneForWords): string => interpolate(words(locale).moments.warnings.release, { left: amountPhrase(locale, unit, amount) });
 
 // ---------------------------------------------------------------------------------------------
 // The status rule, the forecast and the sponsor's home

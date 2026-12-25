@@ -148,6 +148,8 @@ export const scopePageAr: typeof scopePageEn = {
     checks: 'الفحوص',
     noChecks: 'لا فحص بعد',
     checked: '{state}، {day}',
+    checkedBy: '{state} في {day}، بحسب {name}',
+    lastBy: 'آخر تسجيل باسم {name}',
     acceptedHow: '{day}، {how}',
     answerBy: 'موعد ردهم {day}',
     evidence: 'ما يُثبته',
@@ -189,6 +191,8 @@ export const scopePageAr: typeof scopePageEn = {
     reading: 'يقرأ النائب العقد الآن. ويصل كل مُخرَج إلى هنا بعد مراجعتك لما وُجد فيه.',
     failed: 'توقفت قراءة العقد قبل أن تكتمل، فلا يُعرف بعد ما نسلّمه.',
     read: 'قُرئ العقد، وليس فيه مُخرَج يُدرج هنا.',
+    alone: 'يسرد النائب المُخرَجات من العقد، وهو غير مُعدّ هنا. وإلى حين إعداده، يوضع العمل في الجدول الزمني.',
+    aloneGo: 'فتح الجدول الزمني',
     archived: 'أُرشف هذا المشروع قبل أن تُسرد مُخرَجاته.',
   },
   reader: {
