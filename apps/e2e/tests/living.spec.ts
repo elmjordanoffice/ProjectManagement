@@ -1281,18 +1281,29 @@ test('a payment request that was cancelled is made again where the project manag
   const given = await trpc<{ id: string; version: number }>(page.request, 'acceptance.deliver', { taskId: milestone.id, deliveredOn: '2027-03-01', reviewRuleId: null, payFactId: term.id }, 'mutation');
   await trpc(page.request, 'acceptance.record', { id: given.id, version: given.version, answer: { kind: 'accepted', on: '2027-03-04', evidence: 'letter', note: null } }, 'mutation');
 
-  // The co-manager reads on the milestone who chooses, and the project manager chooses there.
+  // Today names the milestone for the project manager alone. The co-manager reads on it who chooses.
+  type Later = { later: { kind: string }[] };
+  const waitsForSum = async () => (await trpc<Later>(page.request, 'matters.list', { projectId: DEMO.project }, 'query')).later.filter((r) => r.kind === 'sum').length;
   await switchTo(page, 'hana', null);
   let panel = await openMilestone(page, GO_LIVE);
   await expect(panel.getByText('The contract gives two sums')).toBeVisible();
   await expect(panel.getByText('The project manager chooses')).toBeVisible();
   await expect(panel.getByRole('button', { name: /^The sum in the clause/ })).toHaveCount(0);
-  await switchTo(page, 'layla', null);
-  panel = await openMilestone(page, GO_LIVE);
+  expect(await waitsForSum()).toBe(0);
+  await switchTo(page, 'layla', '/today');
+  expect(await waitsForSum()).toBe(1);
+  // It opens the milestone from the list of what can wait, or from the whole of it where the tile hasn't room for every kind.
+  const waits = page.getByRole('button', { name: new RegExp(`sum to choose for a payment request: ${GO_LIVE}$`) });
+  const every = tile(page, 'When you have time').getByRole('button', { name: /^See all \d+/ });
+  await expect(waits.or(every).first()).toBeVisible();
+  if (!(await waits.isVisible())) await every.click();
+  await waits.click();
+  panel = panelOf(page, GO_LIVE);
   const sums = (inside: Page | Locator) => inside.getByRole('group', { name: 'Which one does the request ask for?' });
   await expect(sums(panel)).toContainText('Asks for SAR 1,440,000');
   await sums(panel).getByRole('button', { name: /^The sum in the clause/ }).click();
   await expect(way(panel, 'Invoiced')).toContainText('Payment request 4, draft');
+  expect(await waitsForSum()).toBe(0);
   await panel.getByRole('button', { name: 'Open the payment request' }).click();
   await expect(heading(page, 'Payment request 4')).toBeVisible();
   await expect(page.getByText('SAR 1,000,000.00').first()).toBeVisible();

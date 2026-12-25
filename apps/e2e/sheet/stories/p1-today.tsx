@@ -89,6 +89,9 @@ const quiet = {
 
 const SPARE: Matters['later'] = [{ key: 'approach', kind: 'approach', count: 1 }, { key: 'second-charter', kind: 'secondOpinion', count: 3, plan: 'charter' }, { key: 'lessons', kind: 'lessons', count: 5 }];
 
+/** Accepted milestones whose payment request waits for the project manager: they choose the sum, or something is missing in the contract. */
+const toAskFor = (kind: 'sum' | 'payment', name: string): Matters['later'][number] => ({ key: `payment-${named(name).taskId}`, kind, count: 1, milestone: { taskId: named(name).taskId, name } });
+
 const KINDS = { scope: 4, deliverable: 5, acceptance_criterion: 2, milestone: 7, payment_term: 6, penalty: 1, obligation: 8 };
 /** Before any work: a budget and a contract date, and no forecast of either. */
 const UNBEGUN: Answers = { 'status.read': landing('2027-01-11', { case: 'too_early', earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_costs', spentMinor: 0n, atRateMinor: null } } };
@@ -158,6 +161,9 @@ export default {
   clear: page(on('2027-04-18', quiet)),
   /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */
   spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
+  sums: page(on('2027-04-18', { ...quiet, later: [toAskFor('payment', 'Integration complete'), toAskFor('sum', 'Solution design accepted'), ...SPARE] })),
+  /** The milestone that was just met has two sums in its clause, and the dark tile says so itself; another one's request stands in the list. */
+  metSum: page({ ...good, 'matters.list': { ...(good['matters.list'] as Matters), later: [toAskFor('sum', 'Solution design accepted'), toAskFor('payment', 'Project kick-off'), ...SPARE] } }),
   idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), ...UNBEGUN, 'commitments.list': { ...work, commitments: [] } }),
   new: page(fresh),
   /** The contract read while two pieces of work are late: the facts to check stand among the other matters. */

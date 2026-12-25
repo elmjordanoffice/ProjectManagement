@@ -23,7 +23,7 @@ function sources(over: Partial<TodayCountSources> = {}): TodayCountSources {
     commitments: { commitments: [] },
     dates: { groups: { needs_a_date: [] } },
     outgoing: [],
-    deliveries: { unansweredInTime: 0, deliveries: [] },
+    deliveries: { unansweredInTime: 0, deliveries: [], toPrepare: [] },
     decisions: { today: TODAY, decisions: [] },
     changes: { log: [] },
     drafting: {
@@ -36,6 +36,9 @@ function sources(over: Partial<TodayCountSources> = {}): TodayCountSources {
     ...over,
   };
 }
+
+/** An accepted milestone whose clause gives two sums. */
+const TWO_SUMS = { taskId: 'g', name: 'Go-live', sum: true };
 
 const plan = (kind: 'charter' | 'scope' | 'schedule' | 'risks', review: { status: string | null; stale: boolean; open: number } | null, run: string | null = null) => ({
   kind,
@@ -68,7 +71,7 @@ describe('todayCounts: the one rule behind "Waiting for your decision" (E138)', 
         commitments: { commitments: [{ kept: false, confidence: 'will_miss' }, { kept: true, confidence: 'will_miss' }, { kept: false, confidence: 'sure' }] },
         dates: { groups: { needs_a_date: [1, 2] } },
         outgoing: [{ status: 'draft' }, { status: 'sent' }],
-        deliveries: { unansweredInTime: 1, deliveries: [{ reviewState: 'open', task: { id: 'a' } }, { reviewState: 'ended', task: { id: 'b' } }] },
+        deliveries: { unansweredInTime: 1, deliveries: [{ reviewState: 'open', task: { id: 'a' } }, { reviewState: 'ended', task: { id: 'b' } }], toPrepare: [TWO_SUMS] },
         decisions: {
           today: TODAY,
           decisions: [
@@ -96,7 +99,7 @@ describe('todayCounts: the one rule behind "Waiting for your decision" (E138)', 
       // The scope was never reviewed; the risks are still being drafted.
       toReview: ['scope'],
       toApprove: 1,
-      contract: { datesToSet: 2, draftDocuments: 1, unanswered: 1, unansweredTask: 'b' },
+      contract: { datesToSet: 2, draftDocuments: 1, unanswered: 1, unansweredTask: 'b', toPrepare: [TWO_SUMS] },
       money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1, slips: ['d3'] },
       registers: { drafts: 4, draftsIn: 'risk', pastDate: 3, pastDateIn: null },
       willMiss: 1,
@@ -104,12 +107,12 @@ describe('todayCounts: the one rule behind "Waiting for your decision" (E138)', 
     } satisfies TodayCounts);
   });
 
-  it('gives a co-manager no documents, silent reviews or prompts, and no place for drafts with proposals waiting', () => {
+  it('gives a co-manager no documents, payment requests, silent reviews or prompts, and no place for drafts with proposals waiting', () => {
     const counts = todayCounts(
       sources({
         pm: false,
         outgoing: [{ status: 'draft' }],
-        deliveries: { unansweredInTime: 1, deliveries: [{ reviewState: 'ended', task: { id: 'b' } }] },
+        deliveries: { unansweredInTime: 1, deliveries: [{ reviewState: 'ended', task: { id: 'b' } }], toPrepare: [TWO_SUMS] },
         drafting: {
           visible: true,
           drafts: { risk: 1, assumption: 0, issue: 0, dependency: 0, lesson: 0, benefit: 0, stakeholder: 0, letter: 0, message: 0, check: 0 },
@@ -119,7 +122,7 @@ describe('todayCounts: the one rule behind "Waiting for your decision" (E138)', 
         prompts: 3,
       }),
     )!;
-    expect(counts.contract).toEqual({ datesToSet: 0, draftDocuments: 0, unanswered: 0, unansweredTask: null });
+    expect(counts.contract).toEqual({ datesToSet: 0, draftDocuments: 0, unanswered: 0, unansweredTask: null, toPrepare: [] });
     expect(counts.people).toBe(0);
     expect(counts.registers).toEqual({ drafts: 2, draftsIn: null, pastDate: 2, pastDateIn: 'dependency' });
   });
@@ -140,7 +143,7 @@ describe('waitingRows', () => {
     ],
     toReview: ['schedule'],
     toApprove: 1,
-    contract: { datesToSet: 1, draftDocuments: 1, unanswered: 1, unansweredTask: 't' },
+    contract: { datesToSet: 1, draftDocuments: 1, unanswered: 1, unansweredTask: 't', toPrepare: [TWO_SUMS, { taskId: 'c', name: 'Handover', sum: false }] },
     money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1, slips: [] },
     registers: { drafts: 1, draftsIn: null, pastDate: 1, pastDateIn: null },
     willMiss: 1,
@@ -158,6 +161,8 @@ describe('waitingRows', () => {
       'approve',
       'dates',
       'documents',
+      'payment-g',
+      'payment-c',
       'unanswered',
       'requests',
       'decide',
@@ -171,7 +176,14 @@ describe('waitingRows', () => {
 
   it('shows the project manager’s own rows to no one else, and no row that counts nothing', () => {
     const co = waitingRows({ ...all, pm: false, contract: { ...all.contract, datesToSet: 0 } }).map((r) => r.key);
-    expect(co.filter((k) => ['documents', 'unanswered', 'decide', 'people', 'dates'].includes(k))).toEqual([]);
+    expect(co.filter((k) => ['documents', 'payment-g', 'payment-c', 'unanswered', 'decide', 'people', 'dates'].includes(k))).toEqual([]);
+  });
+
+  it('names the milestone a payment request waits for, and whether a sum is to be chosen', () => {
+    expect(waitingRows(all).filter((r) => r.milestone)).toEqual([
+      { key: 'payment-g', kind: 'sum', count: 1, milestone: { taskId: 'g', name: 'Go-live' } },
+      { key: 'payment-c', kind: 'payment', count: 1, milestone: { taskId: 'c', name: 'Handover' } },
+    ]);
   });
 });
 
