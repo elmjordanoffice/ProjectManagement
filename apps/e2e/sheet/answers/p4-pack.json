@@ -948,7 +948,7 @@
   "letter": {
    "deputy": true,
    "drafting": false,
-   "failed": false
+   "ended": {}
   },
   "actions": {
    "edit": true,
@@ -2740,7 +2740,7 @@
   "letter": {
    "deputy": true,
    "drafting": false,
-   "failed": false
+   "ended": {}
   },
   "actions": {
    "edit": false,
@@ -4756,7 +4756,7 @@
   "letter": {
    "deputy": true,
    "drafting": false,
-   "failed": false
+   "ended": {}
   },
   "actions": {
    "edit": false,
@@ -6700,7 +6700,7 @@
   "letter": {
    "deputy": true,
    "drafting": false,
-   "failed": false
+   "ended": {}
   },
   "actions": {
    "edit": false,

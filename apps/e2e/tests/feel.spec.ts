@@ -1053,6 +1053,15 @@ test.describe('the first thing to do on a phone', () => {
       await expect(one).toBeChecked();
       expect(Math.abs((await footOf(send)) - at)).toBeLessThanOrEqual(1);
     }
+    // Put away without being sent, the day is there when the question is opened again, until the person clears it.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await say.click();
+    const last = sheet.getByRole('radio', { name: 'Tuesday, 16 March 2027' });
+    await expect(last).toBeChecked();
+    await sheet.getByRole('button', { name: 'Clear it', exact: true }).click();
+    await expect(sheet.getByText('What you wrote is cleared.')).toBeVisible();
+    await expect(last).not.toBeChecked();
   });
 
   test('comes into view when an answer opens it, and the keyboard stays on the answer', async ({ page }) => {
@@ -1421,6 +1430,50 @@ test.describe('a page that is there before it is asked for', () => {
     await expect(page).toHaveURL(/\/run$/);
     await expect(page.getByRole('main').getByRole('link', { name: 'Open Commitments', exact: true })).toBeVisible();
     await expect(shape).toHaveCount(0);
+  });
+});
+
+test.describe('the way between Today and the Schedule', () => {
+  /** The most ticks that flew over the page at once since this was last asked. */
+  async function flown(page: Page) {
+    const most = await page.evaluateHandle(() => {
+      const seen = { ticks: 0 };
+      new MutationObserver((all) => {
+        for (const { addedNodes } of all) for (const node of addedNodes) if (node instanceof HTMLElement && node.style.position === 'fixed' && node.hasAttribute('data-leaving')) seen.ticks = Math.max(seen.ticks, node.children.length);
+      }).observe(document.body, { childList: true, subtree: true });
+      return seen;
+    });
+    return () => most.evaluate((seen) => [seen.ticks, (seen.ticks = 0)][0]!);
+  }
+
+  test('is gone by the late days the first time too: the Schedule is fetched before it is asked for, and a press that comes sooner leaves Today once it is there', async ({ page }) => {
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    const code: string[] = [];
+    await page.route(/\/schedule-[0-9a-f]+\.js/, async (route) => {
+      code.push(route.request().url());
+      await slow;
+      await route.continue();
+    });
+    await signInAs(page, USERS.layla.email, '/today');
+    await onToday(page);
+    await expect.poll(() => code.length, { timeout: 15_000 }).toBe(1);
+    const ticks = await flown(page);
+    await page.getByRole('main').getByRole('button', { name: /solution design document/ }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Show it in the Schedule' }).click();
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/today$/);
+    come();
+    await expect(page).toHaveURL(/\/plan\/schedule/);
+    await expect(heading(page, 'Schedule')).toBeVisible();
+    await expect.poll(ticks).toBeGreaterThan(20);
+    await page.waitForTimeout(1000);
+    await expect(page.locator('[data-leaving]')).toHaveCount(0);
+    await page.getByRole('navigation').getByRole('link', { name: /^Today/ }).first().click();
+    await onToday(page);
+    await expect.poll(ticks).toBeGreaterThan(20);
+    expect(code.length).toBe(1);
   });
 });
 

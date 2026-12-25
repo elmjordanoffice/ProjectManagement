@@ -10,7 +10,7 @@
  * back. What stands under a fold moves out of the way and back, from exactly where it stood to exactly where it stays.
  * With less motion there is one short fade. A button that is still being answered moves nothing. The run fails where any of it is not so.
  */
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
@@ -89,6 +89,7 @@ interface Opens {
   shut?: (page: Page, lang: Lang) => Promise<void>;
 }
 
+const middle = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }) => ({ x: x + width / 2, y: y + height / 2 });
 const escape = (page: Page) => page.keyboard.press('Escape');
 const boxes: Record<string, Opens> = {
   'a panel beside the page': { story: 'frame/today', width: 1440, button: () => '[aria-keyshortcuts="Meta+J Control+J"]' },
@@ -208,32 +209,107 @@ const calm: Check[] = Object.entries(boxes).map(([name, of]) => ({
   },
 }));
 
+/**
+ * Two presses that come as soon after each other as a hand or a script makes them. The page's own clock goes on more slowly
+ * meanwhile, so a busy machine presses as quickly as a quiet one; where it still took too long, `says` starts it over.
+ */
+const SOON = 120;
+const SLOWER = 6;
+async function soon(page: Page, presses: () => Promise<unknown>, says: (came: boolean) => Promise<string | null | undefined>): Promise<string | null> {
+  await page.evaluate((slower) => {
+    const when: number[] = [];
+    Object.assign(window, { when });
+    const start = performance.now();
+    const slowed = (at: number) => start + (at - start) / slower;
+    const now = performance.now.bind(performance);
+    const stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp')!.get!;
+    performance.now = () => slowed(now());
+    Object.defineProperty(Event.prototype, 'timeStamp', { get: function (this: Event) { return slowed(stamp.call(this) as number); } });
+    addEventListener('mouseup', (e) => when.push(e.timeStamp), true);
+  }, SLOWER);
+  for (let i = 0; i < 40; i += 1) {
+    await presses();
+    const between = await page.evaluate(() => (window as unknown as { when: number[] }).when.splice(0).reduce((a, b) => b - a));
+    await settle(page);
+    const wrong = await says(between < SOON);
+    if (wrong !== undefined) return wrong;
+    await settle(page);
+  }
+  return `the machine never pressed twice within ${SOON} milliseconds`;
+}
+
 const twice: Check[] = Object.entries(boxes).map(([name, of]) => ({
   name: `${name} stays open after a double press`,
   ...of,
   run: async (page, lang) => {
     await ready(page, of);
-    const at = (await page.locator(of.button(lang)).first().boundingBox())!;
-    await page.evaluate(() => {
-      const when: number[] = [];
-      Object.assign(window, { when });
-      addEventListener('mouseup', (e) => when.push(e.timeStamp), true);
-    });
-    // The machine may be too busy for two presses to come as soon after each other as a hand makes them.
-    for (let i = 0; i < 40; i += 1) {
-      const half = (wait: number) => page.waitForTimeout(wait).then(() => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2));
-      await Promise.all([half(0), half(60)]);
-      const between = await page.evaluate(() => (window as unknown as { when: number[] }).when.splice(0).reduce((a, b) => b - a));
-      await settle(page);
+    const at = middle((await page.locator(of.button(lang)).first().boundingBox())!);
+    const both = () => page.mouse.dblclick(at.x, at.y, { delay: 30 });
+    return soon(page, both, async (came) => {
       const now = await box(page);
       const open = now !== null && !now.leaving && strength(now) === 1;
-      if (between < 120) return open ? null : 'the second half of the press closed it';
+      if (came) return open ? null : 'the second half of the press closed it';
       if (open) await (of.shut ?? escape)(page, lang);
-      await settle(page);
-    }
-    return 'the machine never pressed twice within 120 milliseconds';
+      return undefined;
+    });
   },
 }));
+
+/** What opens each of these stands where something in it can be pressed. */
+const over: [string, Pick<Check, 'story' | 'width' | 'height'>, (lang: Lang) => string, (page: Page, lang: Lang) => Locator, string][] = [
+  ['a sheet on a phone', { story: 'p1-sponsor/decide', width: 390, height: 844 }, (lang) => pick(lang, 'How we know', 'كيف عرفنا ذلك'), (page, lang) => page.getByRole('button', { name: pick(lang, 'How this status is set', 'كيف تُحدَّد هذه الحالة') }), 'aria-expanded'],
+  ['a panel over the page', { story: 'p4-pack/approved', width: 1440 }, (lang) => pick(lang, 'Download', 'تنزيل'), (page) => page.getByRole('radio').last(), 'aria-checked'],
+];
+/** How far from there it is pressed, in points, what the browser counts it as, and whether that is a press of its own or the second half of a double one. */
+const counted = [
+  { far: 12, count: 1, takes: true, as: 'takes the first press in it, however soon it comes' },
+  { far: 12, count: 2, takes: false, as: 'takes no second half of a double press' },
+  { far: 4, count: 1, takes: false, as: 'takes no second half of a double press by a hand that shakes' },
+  { far: 12, count: 0, takes: false, as: 'takes no second half of a double press by a finger' },
+];
+const atOnce: Check[] = over.flatMap(([name, story, opener, inside, says]) =>
+  counted.map(({ far, count, takes, as }) => ({
+    name: `${name} ${as}`,
+    ...story,
+    still: true,
+    touch: true,
+    run: async (page: Page, lang: Lang) => {
+      await hold(page);
+      const button = page.getByRole('button', { name: opener(lang), exact: true }).first();
+      // It may stand below the window, and be brought up as it is pressed.
+      await button.click();
+      const from = middle((await button.boundingBox())!);
+      await settle(page);
+      const control = inside(page, lang);
+      const its = (await control.boundingBox())!;
+      const [x, y] = [middle(its).x - from.x, middle(its).y - from.y];
+      const to = { x: from.x + (x * far) / Math.hypot(x, y), y: from.y + (y * far) / Math.hypot(x, y) };
+      if (to.x < its.x || to.x > its.x + its.width || to.y < its.y || to.y > its.y + its.height) return `nothing can be pressed ${far} points from what opened it`;
+      await escape(page);
+      await settle(page);
+      const press = async ({ x, y }: typeof to, clickCount: number) => {
+        if (!count) return page.touchscreen.tap(x, y);
+        await page.mouse.move(x, y);
+        await page.mouse.down({ clickCount });
+        await page.mouse.up({ clickCount });
+      };
+      return soon(
+        page,
+        async () => {
+          await press(from, 1);
+          await page.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="dialog"]'), to);
+          await press(to, count);
+        },
+        async (came) => {
+          const did = (await control.getAttribute(says)) === 'true';
+          if (came) return did === takes ? null : did ? 'it does what it says' : 'it does nothing';
+          await escape(page);
+          return undefined;
+        },
+      );
+    },
+  })),
+);
 
 const another: Check = {
   name: 'a panel takes the place of another',
@@ -255,7 +331,7 @@ const sheet = boxes['a sheet on a phone']!;
 /** The middle of the short line at the top of a sheet. */
 const handle = async (page: Page) => {
   const at = (await page.locator('[role="dialog"] button, [role="dialog"] [role="button"]').first().boundingBox())!;
-  return { x: at.x + at.width / 2, y: at.y + 10 };
+  return { x: middle(at).x, y: at.y + 10 };
 };
 
 const thrown: Check = {
@@ -568,7 +644,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...atOnce, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments];
 
 async function main() {
   const asked = process.argv.slice(2);
@@ -580,7 +656,7 @@ async function main() {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
         count += 1;
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);

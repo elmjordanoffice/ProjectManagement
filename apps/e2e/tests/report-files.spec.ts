@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { interpolate, isolate, isolateName, reportPaperWords } from '@almodeer/i18n';
+import { interpolate, isolate, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
@@ -366,7 +366,8 @@ test.describe('C5: the live link', () => {
       await expect(co.getByText(/^Done on 10\sMarch\s2027\.$/).first()).toBeVisible();
       await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)/)).toHaveCount(0);
       // Going back leads to the copy that was given.
-      await co.getByRole('link', { name: 'Back to the copy' }).click();
+      // The page's own way back, the arrow before its name, leads there as well; this is the one in words.
+      await co.getByRole('link', { name: 'Back to the copy' }).filter({ hasText: 'Back to the copy' }).click();
       await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/).first()).toBeVisible();
     } finally {
       await hana.close();
@@ -383,7 +384,10 @@ test.describe('C5: the live link', () => {
         await reader.goto(`/r/${ids.token}`);
         const w = reportPaperWords(look.locale).open;
         await expect(reader.getByRole('heading', { level: 1 })).toHaveText(w.gone);
-        await expect(reader.getByText(interpolate(w.goneAsk, { organisation: isolateName(look.locale, 'Sarab Systems') }))).toBeVisible();
+        const asks = reader.getByText(interpolate(w.goneAsk, { organisation: 'Sarab Systems' }));
+        await expect(asks).toBeVisible();
+        // An English name in an Arabic sentence is kept apart by an element of its own, without marks among its letters.
+        if (look.locale === 'ar') await expect(asks.locator('[dir="ltr"]')).toHaveText('Sarab Systems');
         await expect(reader.getByText(ids.clientTitle!)).toHaveCount(0);
         await expectAccessible(reader);
       } finally {

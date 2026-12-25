@@ -2304,7 +2304,7 @@ describe('the audit trail', () => {
 
       await actAs(q, U.faris.id);
       const rows = (await q(
-        "select action, subject_type, details from audit_event where subject_type in ('contract_setup', 'due_rule', 'due_mark', 'acceptance', 'outgoing') order by at, id",
+        "select action, subject_type, details from audit_event where subject_type in ('contract_setup', 'due_rule', 'due_mark', 'acceptance', 'outgoing') order by at, cmin::text::bigint",
       )) as { action: string; subject_type: string; details: Record<string, unknown> }[];
       expect(new Set(rows.map((r) => r.action))).toEqual(
         new Set([

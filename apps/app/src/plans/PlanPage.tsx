@@ -15,6 +15,7 @@ import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { ExportPanel } from '../registers/ExportPanel';
 import { registerHref } from '../registers/registerHref';
 import { PAGE_HREF } from '../shell/nav';
+import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { DownloadSimpleIcon } from '../ui/icons';
 import { aboutPlan } from './About';
@@ -160,7 +161,8 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
   const { review } = page;
   useEnded(desk.drafting, page.draftRun?.status === 'failed' ? w.failed.title : done.plan, kind);
   useEnded(isRunning(review?.status), review?.status === 'failed' ? interpolate(w.opinion.failed, { why: runErrorText(m, review.errorCode) }) : [done.checked, review?.open ? pluralise(locale, w.parts.left, review.open) : review?.total ? w.opinion.settled : w.opinion.sound].join('. '), kind);
-  const shut = () => setOpen(null);
+  const turn = useTurn(open, setOpen);
+  const shut = () => turn(null);
   const parts = useMemo(() => partsOf(kind, content), [kind, content]);
   const answers = page.canManage && version.status === 'draft' && version.isCurrent && !desk.closed && !desk.drafting;
   const moved = answers && editable && page.scheduleOutOfDate;
@@ -199,7 +201,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
     setOpening(true);
     try {
       // What is approved is what stands here now, so what was typed is kept first.
-      if (await desk.flush()) setOpen({ is: 'approve', of: { versionId: version.id, rowVersion: desk.rowVersion() } });
+      if (await desk.flush()) turn({ is: 'approve', of: { versionId: version.id, rowVersion: desk.rowVersion() } });
       else tell(w.unsaved);
     } finally {
       setOpening(false);
@@ -325,8 +327,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
           why={why}
           onClose={shut}
           onDone={() => {
-            shut();
-            land(`note:${open.card.id}`);
+            if (shut()) land(`note:${open.card.id}`);
           }}
         />
       ) : null}

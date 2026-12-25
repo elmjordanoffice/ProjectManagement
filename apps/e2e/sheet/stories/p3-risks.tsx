@@ -36,6 +36,14 @@ export default {
   /** Someone else changes it while it is corrected in its panel: what we do about it, and who watches it; or only who watches it and who may see it. */
   meanwhile: at('R3', meanwhile((e) => ({ fields: { ...e.fields, response: 'Ask the client’s sponsor for the approval in writing, and hold the order for the environment until it comes.' } as typeof e.fields, owner: hana }))),
   besides: at('R3', meanwhile(() => ({ owner: hana, sharing: 'external_safe' }))),
+  /** It has no owner, and the server is slow to take one. */
+  slowOwner: at('R3', {
+    'registers.entries': with_((e) => (e.label === 'R3' ? { owner: null } : {})),
+    'registers.change': async ({ version }: { version: number }) => {
+      await new Promise((done) => setTimeout(done, 2000));
+      return { version: version + 1 };
+    },
+  }),
   none: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false } }),
   drafting: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
   /** This server has nobody to draft with. */

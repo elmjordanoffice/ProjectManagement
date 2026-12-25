@@ -376,7 +376,7 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     expect(history.canManage).toBe(false);
     expect(history.links[0]).toMatchObject({ madeBy: 'Layla Haddad', madeOn: TODAY, expiresOn: '2027-03-17', state: 'live', opens: 2, lastOpenedOn: TODAY });
     // Opens are audited with ids only.
-    const audits = (await run("select details from audit_event where action = 'report_link.open' order by at, id")).rows.map((r) => r.details);
+    const audits = (await run("select details from audit_event where action = 'report_link.open' order by at, cmin::text::bigint")).rows.map((r) => r.details);
     expect(audits.at(-1)).toEqual({ report: REPORT_FILES.client });
   });
 

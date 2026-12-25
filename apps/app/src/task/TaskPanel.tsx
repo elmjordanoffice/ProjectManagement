@@ -3,7 +3,7 @@
  * thing to do about it, and the rest folded under it. What is filled in, a day or an answer, takes the panel's place
  * for as long as it is filled in, with a way back.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Brought } from '../drafts/Brought';
@@ -11,14 +11,13 @@ import { Stone } from '../drawings/marks';
 import { usePrivateReviews } from '../foresight/data';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
-import { Field, Go, Loading, NotLoaded, Panel } from '../kit/parts';
+import { AwaitedPanel, Field, Go, Panel } from '../kit/parts';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { recordedProgress } from '../plan/data';
-import { useToast } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
 import { Clauses } from './clause';
@@ -48,20 +47,17 @@ const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, gone, unread } = useTask(taskId, { see: onSee, close: onClose });
-  const { error: tell } = useToast();
-  // There is nothing to show. A panel that only went would look like a press that did nothing, so it says why.
-  useEffect(() => {
-    if (!gone) return;
-    tell(w.gone);
-    onClose();
-  }, [gone, tell, w, onClose]);
-  if (gone) return null;
+  const { plan, w, page, looked } = useTask(taskId, { see: onSee, close: onClose });
   if (!page)
     return (
-      <Panel open onClose={onClose} title={unread ? w.failed : w.loading}>
-        {unread ? <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]} />}
-      </Panel>
+      <AwaitedPanel
+        looked={looked}
+        reading={plan}
+        title={looked === 'unread' ? w.failed : w.loading}
+        gone={w.gone}
+        blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]}
+        onClose={onClose}
+      />
     );
   return (
     <TaskPageProvider value={page}>
@@ -262,7 +258,6 @@ function ReviewRow() {
 function useMore() {
   const { w, m, task, snapshot, canEdit, readOnly, owners, acceptance, go, close, progress } = useTaskPage();
   const actions = usePlanActions();
-  const router = useRouter();
   const can = canUpdateProgress(snapshot, task) && !readOnly;
   const now = recordedProgress(task).status;
   const inside = snapshot.tasks.filter((t) => t.wbs.startsWith(`${task.wbs}.`)).length;
@@ -282,14 +277,7 @@ function useMore() {
       ...(task.summary ? [] : [{ words: canEdit ? (owners.length ? q.assign : q.who) : w.who.title, icon: UserPlusIcon, onPress: () => go({ at: 'who' as const }) }]),
       ...(acceptance?.data && !delivery && !readOnly ? [{ words: q.deliver, icon: PackageIcon, onPress: () => go({ at: 'deliver' as const }) }] : []),
       ...(delivery?.actions.remove || delivery?.actions.takeBack ? [{ words: w.path.back[delivery.actions.takeBack ?? 'remove'].words, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
-      {
-        words: q.show,
-        icon: CalendarBlankIcon,
-        onPress: () => {
-          close();
-          router.push({ pathname: '/plan/schedule', params: { row: task.id } });
-        },
-      },
+      { words: q.show, icon: CalendarBlankIcon, href: `/plan/schedule?row=${task.id}`, before: close },
     ],
     canEdit
       ? [

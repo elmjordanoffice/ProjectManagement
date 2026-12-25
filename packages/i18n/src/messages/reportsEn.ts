@@ -46,6 +46,7 @@ export const reportsEn = {
     changedElsewhere: 'Someone else changed this report. Look at it again.',
     notAllowed: 'This isn’t yours to do.',
     notFound: 'This report is not available.',
+    projectArchived: 'This project is archived. Nothing in it changes until it is restored.',
     badValue: 'That value doesn’t fit this figure.',
     generic: 'That didn’t work. Try again.',
   },

@@ -8,6 +8,8 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { formatMoneyMinor, interpolate, isolate, ofHundred } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, DayField, Done, Field, Go, NotSaved, Panel, useLook, useTell, Words } from '../kit';
 import { enteredDay } from '../lib/dates';
 import { useTRPCClient } from '../lib/trpc';
@@ -29,8 +31,8 @@ export function EventPanel({ factId, label, today, onClose }: { factId: string; 
   const refusal = useRefusal();
   const tell = useTell();
   const { project } = useSession();
-  const [on, setOn] = useState('');
-  const [note, setNote] = useState('');
+  const form = useForm('contractEvent', factId, { on: '', note: '' });
+  const { on, note } = form.written;
   const [method, setMethod] = useState<Method | null>(null);
   const [problem, setProblem] = useState<PaymentProblem | null>(null);
   const [choice, setChoice] = useState<MethodChoice | null>(null);
@@ -44,6 +46,7 @@ export function EventPanel({ factId, label, today, onClose }: { factId: string; 
         setChoice(outcome.choice ?? null);
         return;
       }
+      form.letGo();
       tell(p.prepared);
       setMade(outcome.id);
       await refresh();
@@ -83,8 +86,9 @@ export function EventPanel({ factId, label, today, onClose }: { factId: string; 
       ) : (
         <View style={{ gap: 20 }}>
           <Words tone="mute">{p.prepareBody}</Words>
-          <DayField label={p.happenedOn} value={on} onChange={setOn} error={!day.ok && day.problem === 'future' ? m.contractErrors.dateInFuture : null} />
-          <Field label={p.note} kind="lines" value={note} onChange={(words) => setNote(words.slice(0, 500))} />
+          <Brought of={form} />
+          <DayField label={p.happenedOn} value={on} onChange={(typed) => form.set({ on: typed })} error={!day.ok && day.problem === 'future' ? m.contractErrors.dateInFuture : null} />
+          <Field label={p.note} kind="lines" value={note} onChange={(words) => form.set({ note: words.slice(0, 500) })} />
           {problem ? (
             <View role="alert">
               <Words weight="600">{p.problems[problem]}</Words>

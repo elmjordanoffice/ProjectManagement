@@ -204,7 +204,7 @@ describe('who reads it', () => {
       expect(await q('select id from not_heard_answer')).toEqual([{ id: asked }]);
       // The organisation's audit log keeps who took back what, since the row that said it is gone.
       await actAs(q, U.maha.id);
-      expect(await q("select actor_user_id, subject_id, details from audit_event where action = 'not_heard.take_back' order by id")).toEqual(
+      expect(await q("select actor_user_id, subject_id, details from audit_event where action = 'not_heard.take_back' order by at, cmin::text::bigint")).toEqual(
         [first, second].map((id) => ({ actor_user_id: U.layla.id, subject_id: id, details: { line: key, answer: 'heard' } })),
       );
     });
@@ -230,7 +230,7 @@ describe('who reads it', () => {
       await actAs(q, U.hana.id);
       await expect(back(one, late)).rejects.toThrow(/only its author/);
       await actAs(q, U.maha.id);
-      expect(await q("select subject_id, details from audit_event where action = 'not_heard.take_back' order by id")).toEqual([
+      expect(await q("select subject_id, details from audit_event where action = 'not_heard.take_back' order by at, cmin::text::bigint")).toEqual([
         { subject_id: one, details: { line: line('sdd'), answer: 'heard' } },
         { subject_id: other, details: { line: line('ux'), answer: 'heard' } },
       ]);

@@ -7,10 +7,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
-import { daysLate, formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, slipLateness, type Locale } from '@almodeer/i18n';
+import { daysLate, deputyDoneWords, formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, slipLateness, type Locale } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
+import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
 import { errorCode } from '../../lib/trpc';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
@@ -218,7 +219,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   const noteOf = useDraftNotes({ page, laid, steps, settling, onWords: () => setOpen({ is: 'words' }), onAdd: () => setOpen({ is: 'add' }), onOut: (change, part) => inOrOut(change, part, false) });
   const figures = figuresOf(laid);
   const date = (day: string) => slipDay({ locale, today: page.today }, day);
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
 
   const link = async (days = 30): Promise<boolean> => {
     if (made && open?.is !== 'links') return copyIt(made.url);
@@ -356,7 +357,7 @@ function Beside({ page, approves, failed }: { page: ManagedReport; approves: boo
   const lines = [w.yours, page.composedOn < page.today ? interpolate(w.from, { date: date(page.composedOn) }) : null, page.occursOn ? interpolate(page.occursOn < page.today ? w.due.was : w.due.on, { date: date(page.occursOn) }) : null].filter(Boolean);
   return (
     <View style={{ gap: 8 }}>
-      {approves ? <SendsNothing /> : null}
+      {approves ? <SendsNothing writing={page.drafting ? deputyDoneWords(locale).report.approve : null} /> : null}
       <Words as="note" tone="mute">
         {lines.join(' ')}
       </Words>
@@ -377,7 +378,6 @@ function Approve({ page, steps: { approve }, waits, manager, readOnly, onSettle 
     <ApproveGo
       waits={page.actions.approve ? null : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}
       settle={waits.length ? { words: pluralise(locale, w.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
-      writing={page.drafting ? words.note.writing : null}
       words={w}
       approve={approve}
       why={refused}
