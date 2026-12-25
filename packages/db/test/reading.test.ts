@@ -345,6 +345,43 @@ describe('the job queue', () => {
     }
   });
 
+  it('a run for a report’s words that ended without them is written down once, whoever asked for it, and only for the worker that holds it', async () => {
+    const id = '01a2309f-0000-7000-8000-0000000000b5';
+    const refused = async (q: Query, sql: string, params: unknown[]) => {
+      await q('savepoint attempt');
+      const why = await q(sql, params).then(() => null, (e: Error) => e.message);
+      await q('rollback to savepoint attempt');
+      return why;
+    };
+    const write = 'select app.log_unwritten_words($1, $2, $3)';
+    const row = JSON.stringify({ error: 'not_manager', model: null, promptVersion: 'a-prompt', inputKey: null, usage: null });
+    const key = 'a'.repeat(64);
+    await owner.as(null, null, async (q) => {
+      const [report] = await q(
+        "insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'report', 'A report', 'en', '{\"kind\": \"report\"}', $3) returning id, project_id",
+        [DEMO.org, DEMO.project, U.layla.id],
+      );
+      // Yousef is no manager: he can't read a draft, and could write no row about one.
+      await q("insert into job (id, org_id, kind, subject_id, requested_by, status, attempts, payload) values ($1, $2, 'draft_report', $3, $4, 'running', 2, $5)", [id, DEMO.org, report!.id, U.yousef.id, JSON.stringify({ words: { en: key } })]);
+      expect(await refused(q, write, [id, 1, row])).toBe('job not found');
+      // Nobody writes one for themselves, a manager neither: only the worker acts for nobody.
+      await actAs(q, U.layla.id);
+      expect(await refused(q, write, [id, 2, row])).toBe('job not found');
+      await actAs(q, '');
+      await q(write, [id, 2, row]);
+      await q(write, [id, 2, row]);
+      const written = 'select project_id, task, subject_type, subject_id, requested_by, status, error, kept, input_tokens, proposal from assistant_action where job_id = $1';
+      expect(await q(written, [id])).toEqual([
+        { project_id: report!.project_id, task: 'draft_report', subject_type: 'outgoing', subject_id: report!.id, requested_by: U.yousef.id, status: 'failed', error: 'not_manager', kept: 0, input_tokens: 0, proposal: { en: { asked: key } } },
+      ]);
+      // Neither for a job that has ended, nor for another kind.
+      await q("update job set status = 'done' where id = $1", [id]);
+      expect(await refused(q, write, [id, 2, row])).toBe('job not found');
+      await q("update job set status = 'running', kind = 'read_documents' where id = $1", [id]);
+      expect(await refused(q, write, [id, 2, row])).toBe('job not found');
+    });
+  });
+
   it('a person can queue work only in their own name, and the sign-in role cannot touch the queue', async () => {
     const queue = (user: string) => `insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), '${DEMO.org}', 'parse_document', '${DEMO.docContract}', '${user}')`;
     await app.as(U.layla.id, DEMO.org, (q) => q(queue(U.layla.id)));
