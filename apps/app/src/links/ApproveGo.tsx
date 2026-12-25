@@ -8,25 +8,30 @@ interface ApproveGoProps {
   waits: string | null;
   /** What must be settled first: how much of it, and the way to the first. */
   settle: { words: string; to: Press } | null;
-  /** Said beside it while Deputy still writes: what would be approved isn't there to read yet. */
-  writing: string | null;
   words: { approve: string; approving: string };
   approve: { isPending: boolean; error: unknown };
   why: (error: unknown) => string | undefined;
   onApprove: () => void;
 }
 
-/** What approving does, said before it is pressed to whoever may: under the button on a wide window, and over the sheet on a phone, whose button floats. */
-export function SendsNothing() {
+/**
+ * What approving does, said before it is pressed to whoever may: under the button on a wide window, and over the sheet on a phone,
+ * whose button floats. `writing`: what is approved while Deputy is still at work on it.
+ */
+export function SendsNothing({ writing }: { writing?: string | null }) {
+  const { before } = reportPaperWords(useLook().locale).go;
   return (
-    <Words as="note" tone="mute">
-      {reportPaperWords(useLook().locale).go.before}
-    </Words>
+    <>
+      {writing ? <Words as="note">{writing}</Words> : null}
+      <Words as="note" tone="mute">
+        {before}
+      </Words>
+    </>
   );
 }
 
 /** The one action of a draft: what must be settled first, one after the other, and then approving it. */
-export function ApproveGo({ waits, settle, writing, words, approve, why, onApprove }: ApproveGoProps) {
+export function ApproveGo({ waits, settle, words, approve, why, onApprove }: ApproveGoProps) {
   const wide = useLook().layout === 'phone';
   if (waits) {
     const said = (
@@ -46,7 +51,7 @@ export function ApproveGo({ waits, settle, writing, words, approve, why, onAppro
   return (
     <View style={wide ? { rowGap: 10 } : { flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
       {failed && wide ? <OnFoot message>{failed}</OnFoot> : failed}
-      <Go wide={wide} landing="approve" waiting={approve.isPending} notYet={writing} onPress={onApprove}>
+      <Go wide={wide} landing="approve" waiting={approve.isPending} onPress={onApprove}>
         {approve.isPending ? words.approving : words.approve}
       </Go>
     </View>

@@ -39,7 +39,7 @@ import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
-import { draftFailed, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
+import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { draftNotes } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
 import { deputyLines, layoutReport, outsideCopy, withoutLeftOut, type LaidReport } from '../reports/layout';
@@ -76,10 +76,15 @@ async function isProjectManager(tx: Tx, projectId: string): Promise<boolean> {
   return (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok ?? false;
 }
 
-/** A report the caller manages, in a project, and a draft when the step changes it. */
+async function archived(tx: Tx, projectId: string): Promise<boolean> {
+  return (await tx.execute<{ yes: boolean }>(sql`select app.project_archived(${projectId}) as yes`)).rows[0]?.yes ?? false;
+}
+
+/** A draft the caller manages, in a project that isn't archived: a step that changes it. */
 async function draftOf(tx: Tx, id: string): Promise<ReportRow> {
   const report = await mustReadReport(tx, id);
   await requireManager(tx, report.project_id);
+  if (await archived(tx, report.project_id)) throw bad('projectArchived');
   if (report.status !== 'draft') throw bad('notDraft');
   return report;
 }
@@ -431,6 +436,7 @@ export const reportsRouter = router({
       const c = report.content;
       const languages = c.language === 'both' ? (['en', 'ar'] as const) : ([c.language] as const);
       const draft = report.status === 'draft';
+      const changes = draft && !(await archived(tx, report.project_id));
       const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
       const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale) : [] };
@@ -483,9 +489,10 @@ export const reportsRouter = router({
         laid,
         notes,
         words: wordsView(c, laid, linesKeys),
-        drafting,
-        // Deputy's last try at its words failed, so they are as they were.
-        draftFailed: draft && (await draftFailed(tx, report.id)),
+        // Approved or archived while Deputy was at work, it stays as it is: nothing is on its way to it any more.
+        drafting: changes && drafting,
+        /** How Deputy's last run for its words ended, in each of its languages. */
+        ended: changes ? await draftEnded(tx, report) : {},
         deputy: ctx.ai().available,
         flagged: { blocks: flagged.blocks, entries: flagged.entries, reason: flagOf(c.audience) },
         includedOnPurpose: c.includedOnPurpose,
