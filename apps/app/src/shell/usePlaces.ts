@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Compone
 import type { ScrollView } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { PUT } from '../kit/frame/folding';
-import { stays } from '../kit/parts/stays';
+import { COMES, onHand, stays } from '../kit/parts/stays';
 import { cameFrom } from '../kit/parts/wayBack';
 import { onLeft } from '../lib/query';
 import { isWeb } from '../ui/web';
@@ -17,11 +17,10 @@ onLeft(() => places.forget());
 cameFrom.there = (href) => isWeb && places.cameFrom(href);
 stays.of = (path) => places.at(path).own;
 
-/** After this long a page that comes back stays where it is, so that it can't move under a finger. */
-const COMES = 500;
 /** A page that has stood still for this many frames has all its rows above the place. */
 const STANDS = 3;
 
+const WRITES = 'input, textarea, [contenteditable="true"]';
 const main = () => document.getElementById('main');
 const lost = () => document.activeElement === document.body || document.activeElement === main();
 
@@ -42,11 +41,10 @@ function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () =>
   let still = 0;
   let last = -1;
   let put: HTMLElement | null = null;
-  const inHand = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
   const stop = () => {
     cancelAnimationFrame(frame);
     put?.removeAttribute(PUT);
-    for (const what of inHand) window.removeEventListener(what, stop, true);
+    away();
     over();
   };
   const step = () => {
@@ -70,9 +68,10 @@ function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () =>
       return;
     }
     stop();
-    if (lost()) (row ?? main())?.focus({ preventScroll: true });
+    // A field shows that it can be written in whoever comes to it, and on a tablet brings up the keys: nobody asked for that by coming back.
+    if (lost()) (row && !row.matches(WRITES) ? row : main())?.focus({ preventScroll: true });
   };
-  for (const what of inHand) window.addEventListener(what, stop, { capture: true, passive: true });
+  const away = onHand(stop);
   step();
   return stop;
 }
