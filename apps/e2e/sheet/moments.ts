@@ -24,7 +24,8 @@ const crossing = (page: Page): Promise<Crossing> =>
     const strong = (node: Element) => Number(getComputedStyle(node).opacity);
     const all = [...document.querySelectorAll<HTMLElement>('[data-leaving]')];
     const flies = all.find((node) => node.style.position === 'fixed');
-    const gone = all.find((node) => node !== flies);
+    // The page that goes stands beside the one that comes. The dark place of a phone's tab bar is on its way meanwhile too, and isn't a page.
+    const gone = all.find((node) => node !== flies && node.parentElement === document.querySelector('#main')!.parentElement);
     return {
       comes: strong(document.querySelector('#main')!),
       goes: gone ? strong(gone) : null,
