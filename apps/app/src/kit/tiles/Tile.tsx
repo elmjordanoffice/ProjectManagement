@@ -57,7 +57,7 @@ export function GroupHeading({ children, end }: { children: string; end?: ReactN
 }
 
 /** One tile of a page. Its name is its heading, and the round arrow at its corner opens the page that holds the rest. */
-export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
+export function Tile({ tone = 'plain', size = 'half', own = false, ...rest }: TileProps) {
   const { scale } = useLook();
   const { space } = useTiled();
   const grid = useContext(GridContext);
@@ -68,7 +68,7 @@ export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
   // One that has a row to itself is wider than its share.
   const { width, ...measured } = useRealWidth(share);
   return (
-    <View {...measured} style={{ flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
+    <View {...measured} style={{ flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least, alignSelf: own ? 'flex-start' : undefined }}>
       <OnTile tone={tone}>
         <Inside {...rest} tone={tone} width={width} columns={grid.columns} />
       </OnTile>
@@ -76,7 +76,7 @@ export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
   );
 }
 
-function Inside({ name, record, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size'> & { width: number; columns: TileColumns }) {
+function Inside({ name, record, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size' | 'own'> & { width: number; columns: TileColumns }) {
   const { appearance, plain, rtl, scale } = useLook();
   const { space, line } = useTiled();
   const lead = tone === 'lead';

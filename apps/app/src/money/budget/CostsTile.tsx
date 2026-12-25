@@ -20,7 +20,7 @@ export function useBehind(seen: BudgetSeen): string | null {
 const MONTHS = 3;
 
 /** What is spent so far with its last months, and the two ways costs come in. */
-export function CostsTile({ seen, open, enters, href, told }: { seen: BudgetSeen; open: (what: BudgetOpen) => void; /** The lead tile hasn't got the two ways already. */ enters: boolean; href: string; told: ReactNode }) {
+export function CostsTile({ seen, open, enters, own, href, told }: { seen: BudgetSeen; open: (what: BudgetOpen) => void; /** The lead tile hasn't got the two ways already. */ enters: boolean; /** It stands beside many lines. */ own: boolean; href: string; told: ReactNode }) {
   const { locale, m } = useLook();
   const { page, today, readOnly } = seen;
   const { costs: w, tiles } = budgetPageWords(locale);
@@ -30,7 +30,7 @@ export function CostsTile({ seen, open, enters, href, told }: { seen: BudgetSeen
   const shown = months.slice(0, MONTHS);
   const most = Math.max(1, ...shown.map((month) => Number(month.totalMinor)));
   return (
-    <Tile size="beside" name={tiles.costs} under={behind && enters ? interpolate(tiles.behind, { months: behind }) : undefined} open={shown.length ? { href, words: tiles.costsAll } : undefined}>
+    <Tile size="beside" own={own} name={tiles.costs} under={behind && enters ? interpolate(tiles.behind, { months: behind }) : undefined} open={shown.length ? { href, words: tiles.costsAll } : undefined}>
       {shown.length ? (
         <>
           <Figure size="sum" value={table(page.spentMinor)} unit={moneyUnit(locale, page.currency)} />
