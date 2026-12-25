@@ -287,7 +287,8 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           onContentSizeChange={comes}
           onScroll={({ nativeEvent: { contentOffset: { x, y } } }) => {
             moved.set(Math.abs(x));
-            if (!coming.current) leaves({ x, y });
+            // The last of a scroll is told a moment after it, and reads nought once a row was pressed meanwhile and the table is gone.
+            if (!coming.current && roller.current) leaves({ x, y });
           }}
           scrollEventThrottle={16}
         >
