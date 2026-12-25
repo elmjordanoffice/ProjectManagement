@@ -63,7 +63,8 @@ export function layDues(room: WorkRoom, { today, rows, nameWidth }: DuesData): D
   // On a phone what the days rest on has a line of its own, over today's.
   const based = rows.some(({ likely }) => likely !== null);
   const head = based && !beside ? size('basis', 160).height + 4 : 0;
-  const top = head + small * 2 + 6;
+  // Beside the line it has the names' width, and with large letters stands on two lines there.
+  const top = Math.max(head + small * 2 + 6, based && beside ? small + size('basis', 160).height + 5 : 0);
 
   /** Words at a mark: at its middle, kept in the drawing and on the mark's own side of today. */
   const put = (key: string, x: number, y: number, or: number): void => {

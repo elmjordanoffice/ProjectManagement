@@ -175,6 +175,22 @@ describe('what each sprint finished', () => {
     }
   });
 
+  it('takes the whole width, whatever that is: the average’s words end at its edge', () => {
+    const says = (key: string) => [{ text: key === 'average' ? '16 on average' : key.startsWith('name:') ? `Sprint ${key.slice(5)}` : key === 'planned:2' ? '20 planned' : '16', size: 13, line: 18 }];
+    let before = 0;
+    for (const width of [356, 460, 700, 1040]) {
+      const { laid, room: set } = settle(width, 1, says, (room) => layPast(room, past, 16, scale));
+      const { right } = setWords(laid.places, set).find(({ key }) => key === 'average')!;
+      expect(right).toBeCloseTo(width, 0);
+      const [first, , last] = laid.bars;
+      expect(first!.x).toBe(0);
+      expect(first!.w).toBeGreaterThanOrEqual(before);
+      expect(first!.w).toBeLessThanOrEqual(84);
+      expect(last!.x + last!.w).toBeLessThan(right - set.sizeOf('average')!.width);
+      before = first!.w;
+    }
+  });
+
   it('draws what it doesn’t know as not there', () => {
     const laid = layPast(room(356), [{ planned: null, done: 6 }, { planned: 4, done: 0 }], null, scale);
     expect(laid.shapes.filter((s) => s.fill === 'ink')).toHaveLength(1);
