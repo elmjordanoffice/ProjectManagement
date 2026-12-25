@@ -2,7 +2,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { KnowledgePage } from '@/knowledge/page/KnowledgePage';
 import { keepers, knowledge, lessons, library, offers, type Detail, type Item, type Lesson, type Offer } from '../answers/knowledge';
 import { as } from '../answers/reports';
-import { Refused, served, type Answers } from '../served';
+import { letGo, Refused, served, type Answers } from '../served';
 
 type Place = { params?: Record<string, string>; at?: 'item' | 'new' };
 const page = (over: Answers = {}, { params, at }: Place = {}) => served({ at: '/knowledge', params, answers: { ...knowledge, ...over } }, () => <KnowledgePage at={at} />);
@@ -48,7 +48,7 @@ const slow = (): Answers => {
     ...given(),
     ...answers,
     'knowledge.save': async () => {
-      await new Promise((done) => setTimeout(done, 2000));
+      await letGo();
       return { id: place.params!.id, version: 1 };
     },
   };

@@ -1,6 +1,6 @@
 import { RisksPage } from '@/registers/log/RisksPage';
 import { as, draft, entries, finished, idOf, nothing, project, said, with_ } from '../answers/p3Risks';
-import { Refused, served, type Answers } from '../served';
+import { letGo, Refused, served, type Answers } from '../served';
 
 const page = (params?: Record<string, string>, over: Answers = {}) => served({ at: '/plan/risks', params, answers: { ...said, ...over } }, RisksPage);
 const at = (label: string, over?: Answers) => page({ entry: idOf(label) }, over);
@@ -40,7 +40,7 @@ export default {
   slowOwner: at('R3', {
     'registers.entries': with_((e) => (e.label === 'R3' ? { owner: null } : {})),
     'registers.change': async ({ version }: { version: number }) => {
-      await new Promise((done) => setTimeout(done, 2000));
+      await letGo();
       return { version: version + 1 };
     },
   }),

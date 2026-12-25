@@ -53,6 +53,15 @@ const listen = (page: Page) =>
   });
 const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard.join(' | '));
 
+/** The answer that a story's server holds back comes now (`letGo` in served.tsx). */
+const answers = async (page: Page) => {
+  await page.locator('html[data-held]').waitFor({ state: 'attached' });
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.held;
+    window.dispatchEvent(new Event('answer'));
+  });
+};
+
 /** Words as they were written, without the marks that keep a name in one piece. */
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
@@ -1758,7 +1767,8 @@ const checks: Check[] = [
       const words = pick(lang, 'The client approved the hosting', 'وافق العميل على الاستضافة');
       await why.fill(words);
       const given = pick(lang, 'watches it now', 'المتابعة الآن لدى');
-      if ((await heard(page)).includes(given)) return 'the answer came before the second panel was open';
+      if ((await heard(page)).includes(given)) return 'it was said before the answer came';
+      await answers(page);
       for (let tries = 0; tries < 40 && !(await heard(page)).includes(given); tries += 1) await page.waitForTimeout(100);
       if (!(await heard(page)).includes(given)) return `what was saved isn’t said: ${await heard(page)}`;
       await page.waitForTimeout(700);
@@ -1776,18 +1786,20 @@ const checks: Check[] = [
       const [title, body] = [pick(lang, 'Hosting in the Kingdom', 'الاستضافة في المملكة'), pick(lang, 'Ask in the first month.', 'تُطلب في الشهر الأول.')];
       const add = async () => {
         await page.getByRole('main').getByRole('button', { name: pick(lang, 'Add to the Library', 'إضافة إلى المكتبة'), exact: true }).click();
-        await panel.getByRole('button', { name: pick(lang, 'How we do something', 'كيف نعمل شيئًا') }).click();
+        await panel.getByRole('listitem').filter({ hasText: pick(lang, 'How we do something', 'كيف نعمل شيئًا') }).getByRole('button').click();
         await panel.getByRole('textbox', { name: pick(lang, 'Title', 'العنوان') }).fill(title);
         await panel.getByRole('textbox', { name: lang === 'ar' ? /^كيف نعمل ذلك/ : /^How we do it/ }).fill(body);
         await panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).click();
       };
       await add();
+      await answers(page);
       await panel.getByRole('button', { name: pick(lang, 'Change it', 'تعديله'), exact: true }).waitFor();
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
       await add();
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
+      await answers(page);
       const way = page.getByRole('button', { name: pick(lang, 'Open', 'فتح'), exact: true });
       await way.waitFor();
       if (await panel.count()) return 'it opened for somebody who had closed the panel';

@@ -29,6 +29,13 @@ export class Refused {
   ) {}
 }
 
+/** A slow server: its answer waits until the check lets it go (`answers` in keys.ts), however long the press before it took. */
+export const letGo = () =>
+  new Promise<void>((done) => {
+    document.documentElement.dataset.held = '';
+    window.addEventListener('answer', () => done(), { once: true });
+  });
+
 /** A record as the server keeps it: it takes a change at the version it stands at and no other. `theirs` is what a colleague changes in it just before the person's first change arrives. */
 export function keeping<D extends object>(first: D & { version: number }, theirs?: Partial<D>) {
   let [now, coming] = [first, theirs];
