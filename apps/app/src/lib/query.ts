@@ -9,7 +9,7 @@ import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept
 import { kv } from './kv';
 import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
-import { rereadAfterConflict, rereadMatters, staysRead } from './reread';
+import { isAccount, rereadAfterConflict, rereadMatters, staysRead } from './reread';
 import { tab } from './tab';
 import { httpStatus, setRequestOrg } from './trpc';
 
@@ -206,8 +206,6 @@ export async function clearLocalData({ signedOut = false } = {}): Promise<boolea
   if (held) leaveNow();
   return held;
 }
-
-const isAccount = (q: Query) => JSON.stringify(q.queryKey[0]) === JSON.stringify(['me', 'get']);
 
 /**
  * Makes this tab's requests act in an organisation. Answers are kept under keys that do not name
