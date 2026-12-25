@@ -242,7 +242,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
 
 test('a full table is found again as it was left, once a decision was opened from it', async ({ page }) => {
   // So low that the last row is out of sight at the top of the table.
-  await page.setViewportSize({ width: 1280, height: 340 });
+  await page.setViewportSize({ width: 1280, height: 320 });
   await signInAs(page, USERS.layla.email, '/plan/decisions/table');
   const table = page.getByRole('table', { name: 'Full table' });
   const first = table.getByRole('columnheader').first();

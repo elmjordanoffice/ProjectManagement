@@ -2,9 +2,10 @@
  * What is said in the place of a part of the app that a browser has to fetch and doesn't have: it is slow to come, it can't be
  * reached, or a new version has taken its place. Each says which, with a way on, so nobody looks at an empty page or sheet.
  */
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useUnstableGlobalHref } from 'expo-router';
+import { onlineManager } from '@tanstack/react-query';
 import { Act, Acts } from '../kit/parts/Buttons';
 import { Loading, NotLoaded } from '../kit/parts/States';
 import { useLook } from '../kit/look';
@@ -61,7 +62,7 @@ export function PartComing({ children = <Loading blocks={BLOCKS} /> }: { childre
 /** A part that didn't come. For a new version the app loads again by itself, at `address` where that opens what was pressed. */
 export function PartMissing({ lost, address, onRetry }: { lost: PartLost; address?: string; onRetry: () => void }) {
   const { m } = useLook();
-  const gone = lost.why === 'gone';
+  const [gone, line] = [lost.why === 'gone', lost.why === 'line'];
   const [stays, setStays] = useState(false);
   useEffect(() => {
     if (!gone) return;
@@ -76,6 +77,12 @@ export function PartMissing({ lost, address, onRetry }: { lost: PartLost; addres
       here = false;
     };
   }, [gone, address]);
+  // What the line kept back is asked for again by itself once the line is there, as every answer of the server is.
+  const again = useRef(onRetry);
+  useLayoutEffect(() => {
+    again.current = onRetry;
+  });
+  useEffect(() => (line ? onlineManager.subscribe((online) => void (online && again.current())) : undefined), [line]);
   const body = useBodyWith(m.feel.newVersionBody);
   if (!gone) return <NotLoaded error={lost} onRetry={onRetry} />;
   if (!stays) return <Loading blocks={BLOCKS} />;

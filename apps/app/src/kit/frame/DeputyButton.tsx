@@ -16,6 +16,7 @@ import { heardAs } from '../Heard';
 import { Keys } from './Keys';
 import { useOpener } from './openers';
 import { TAB_BAR } from './room';
+import { stoneMark } from './stoneMark';
 
 export const DEPUTY_KEYS = 'Meta+J Control+J';
 
@@ -81,7 +82,7 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       }
     >
       {row ? <Edge /> : null}
-      <View>
+      <View {...stoneMark('home')}>
         <DeputyStone size={row ? 18 : form === 'dock' ? 28 : 24} />
       </View>
       {row ? (
