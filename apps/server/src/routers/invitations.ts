@@ -1,14 +1,8 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import {
-  canInviteToProject,
-  invitationExpiry,
-  invitationInput,
-  uuidv7,
-  type OrgRole,
-  type ProjectRole,
-} from '@almodeer/domain';
+import { invitationInput, type OrgRole, type ProjectRole } from '@almodeer/domain';
+import { invite } from '../team/invite';
 import { authedProcedure, orgProcedure, router } from '../trpc';
 
 export const invitationsRouter = router({
@@ -55,34 +49,15 @@ export const invitationsRouter = router({
    */
   create: orgProcedure.input(invitationInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      if (!input.projectId || !input.projectRole) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectAndRoleTogether' });
-      }
-      const myRole = (
-        await tx.execute<{ role: ProjectRole | null }>(sql`select app.project_role(${input.projectId}) as role`)
-      ).rows[0]?.role ?? null;
-      if (!canInviteToProject({ orgRole: ctx.orgRole, projectRole: myRole }, input.projectRole)) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-      }
-      const member = await tx.execute(sql`select 1 from project_member pm join app_user u on u.id = pm.user_id
-                                           where pm.project_id = ${input.projectId} and u.email = ${input.email} and pm.access_ended_at is null`);
-      if (member.rows.length > 0) throw new TRPCError({ code: 'CONFLICT', message: 'alreadyMember' });
-      const open = await tx.execute(sql`select 1 from invitation where project_id = ${input.projectId} and email = ${input.email}
-                                         and accepted_at is null and revoked_at is null and expires_at > now()`);
-      if (open.rows.length > 0) throw new TRPCError({ code: 'CONFLICT', message: 'alreadyInvited' });
-      // Only an owner or administrator raises a guest to member (migration 0020). Anyone else's invitation leaves
-      // them a guest, who joins from a named party and never on our side by default (migration 0141).
-      if (!input.partyId && ctx.orgRole !== 'owner' && ctx.orgRole !== 'admin') {
-        const guest = await tx.execute(sql`select 1 from membership m join app_user u on u.id = m.user_id
-                                            where m.org_id = app.org_id() and m.role = 'guest' and u.email = ${input.email}`);
-        if (guest.rows.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'guestNeedsParty' });
-      }
-
-      const id = uuidv7();
-      await tx.execute(sql`insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
-        values (${id}, app.org_id(), ${input.email}, ${input.orgRole}, ${input.projectId}, ${input.projectRole},
-                ${input.partyId ?? null}, app.user_id(), ${invitationExpiry().toISOString()})`);
-      return { id, link: `${ctx.config.APP_ORIGIN}/invite/${id}` };
+      const { projectId, projectRole, personId, ...rest } = input;
+      if (!projectId || !projectRole) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectAndRoleTogether' });
+      if (!personId) return invite(tx, ctx, { ...rest, projectId, projectRole });
+      const named = (await tx.execute<{ party_id: string }>(sql`select party_id from person where id = ${personId} and project_id = ${projectId}`)).rows[0];
+      if (!named) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      if (rest.partyId && rest.partyId !== named.party_id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+      const made = await invite(tx, ctx, { ...rest, projectId, projectRole, partyId: named.party_id });
+      await tx.execute(sql`select app.address_person(${personId}, ${rest.email})`);
+      return made;
     }),
   ),
 

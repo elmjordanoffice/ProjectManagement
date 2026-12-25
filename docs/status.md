@@ -861,7 +861,7 @@ Page names here are as they were then; they were renamed on 6 December (Project 
   - Path: the four stages and what should be ready at each;
   - People: everyone, by party;
   - Sources: the contract and its annex, read clause by clause.
-- Invite someone to the project. What they then see depends on their role: a client representative sees only what is shared with the client; a vendor representative sees only what is shared with their company.
+- Add someone to the project, and invite them if they will sign in. What they then see depends on their role: a client representative sees only what is shared with the client; a vendor representative sees only what is shared with their company.
 - Find anything with ⌘K or Ctrl+K.
 
 **What proves it works.**

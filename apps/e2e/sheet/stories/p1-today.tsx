@@ -171,6 +171,8 @@ export default {
   /** What was said in the conversation and isn't recorded is among what can wait. */
   said: page({ ...living(matters), 'conversation.marks': { channelId: 'c', mentions: { count: 1, first: 'm' }, announcements: [], fresh: true, waiting: 2 } }),
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
+  /** An answer that the server refuses. */
+  refused: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
   asides: page(living({ ...matters, matters: asides })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),

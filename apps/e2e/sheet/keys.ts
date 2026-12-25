@@ -1441,6 +1441,42 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'who does what: a way back that fails is said under its row while the row is folded, and goes once it went through',
+    story: 'p3-team/dutiesWaived',
+    width: 1440,
+    run: async (page, lang) => {
+      const row = page.getByRole('listitem').filter({ hasText: 'Training materials' });
+      const undo = row.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true });
+      const failed = page.getByRole('alert');
+      const seen = async (what: Locator) => what.waitFor().then(() => true, () => false);
+      await undo.click();
+      if (!(await seen(row.getByRole('alert')))) return 'nothing at the row says that it failed';
+      if ((await failed.count()) !== 1) return `it is said ${await failed.count()} times`;
+      await undo.click();
+      if (!(await seen(row.getByRole('button', { name: pick(lang, 'Choose who answers for', 'اختيار المسؤول عن') })))) return 'nobody is asked for again';
+      return (await failed.count()) ? 'the failure still stands' : null;
+    },
+  },
+  {
+    name: 'contract: what one promise failed with goes once another one’s date is taken back',
+    story: 'p4-contract/undating',
+    width: 1440,
+    run: async (page, lang) => {
+      const use = page.getByRole('button', { name: new RegExp(pick(lang, '^Use this day: ', '^اعتماد هذا الموعد: ')) });
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true });
+      const failed = page.getByRole('main').getByRole('alert');
+      const before = await use.count();
+      await use.first().click();
+      await undo.waitFor();
+      await use.first().click();
+      await failed.waitFor();
+      await undo.click();
+      await undo.waitFor({ state: 'detached' });
+      if ((await use.count()) !== before) return `${await use.count()} of ${before} can be used again`;
+      return (await failed.count()) ? 'the failure still stands' : null;
+    },
+  },
+  {
     name: 'table: a row that opens nothing is gone past with the arrows and is no button',
     story: 'p3-team/tableGone',
     width: 1440,

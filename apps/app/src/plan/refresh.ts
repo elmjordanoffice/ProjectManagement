@@ -9,7 +9,7 @@ import type { useTRPC } from '../lib/trpc';
  * Fetches again everything read from the plan: the plan and the workload; the pages of work in
  * sprints; the commitments, people prompts and meeting briefs composed from it on every read; and the contract dates, deliveries,
  * payment requests and Deputy's log, because dates follow plan tasks, deliveries are recorded on
- * milestones, and the Overview's next step asks for an accepted milestone to be marked done.
+ * milestones, and the Overview's next step asks for an accepted milestone to be marked done; and the project's people.
  */
 export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
   return Promise.all([
@@ -51,6 +51,9 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.retrospective.pathFilter()),
     qc.invalidateQueries(trpc.agileCharts.pathFilter()),
     qc.invalidateQueries(trpc.sprintMoments.pathFilter()),
+    // Who is on the project, and who was invited: somebody added, corrected, taken back or joined by now.
+    qc.invalidateQueries(trpc.projects.people.pathFilter()),
+    qc.invalidateQueries(trpc.invitations.pathFilter()),
     // A conversion is announced on it too: how the work runs, and so the pages the project offers, changes with it.
     qc.invalidateQueries(trpc.projects.get.pathFilter()),
     qc.invalidateQueries(trpc.approach.pathFilter()),

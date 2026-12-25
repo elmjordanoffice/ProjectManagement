@@ -40,6 +40,13 @@ describe('a change on the server, announced on the plan’s channel', () => {
     await refreshFromPlan(qc, trpc);
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
+
+  it('reads again who is on the project and who was invited, so somebody added by a colleague can be given work at once', async () => {
+    const keys: QueryKey[] = [trpc.projects.people.queryKey({ projectId }), trpc.invitations.list.queryKey({ projectId })];
+    for (const key of keys) qc.setQueryData(key, { kept: true });
+    await refreshFromPlan(qc, trpc);
+    for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
+  });
 });
 
 describe('what needs the person, whose number stands in the frame', () => {
