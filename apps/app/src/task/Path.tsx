@@ -6,10 +6,11 @@ import type { StoneState } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useTell } from '../kit/parts';
+import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useLanding, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type ForTask } from '../living/data';
+import { Unrequested } from '../living/outgoing/Unrequested';
 import { amountWords } from '../living/words';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { Clause } from './clause';
@@ -95,6 +96,7 @@ function Way({ data }: { data: ForTask }) {
   const why = useLivingWhy();
   const router = useRouter();
   const tell = useTell();
+  const land = useLanding();
   const p = w.path;
   const d = data.delivery;
   const party = data.task.partyName ?? '';
@@ -194,13 +196,14 @@ function Way({ data }: { data: ForTask }) {
   const invoicedNote = () => {
     if (!d) return data.paymentTerms.length ? p.notYet : p.noPayment;
     if (!d.instalment) return p.noPayment;
+    const request = d.request ?? (typeof d.unrequested?.cancelled === 'number' ? { sequence: d.unrequested.cancelled, status: 'cancelled' } : null);
     return (
       <>
         {isolate(d.instalment.fact.label)} <Clause clause={term?.clause ?? null} quotes={term?.quotes} />
-        {d.request ? (
+        {request ? (
           <>
             {'\n'}
-            <Words tone="ink">{w.fill(p.request, { number: w.number(d.request.sequence), status: (m.outgoing.statuses[d.request.status as keyof typeof m.outgoing.statuses] ?? d.request.status).toLocaleLowerCase('en') })}</Words>
+            <Words tone="ink">{w.fill(p.request, { number: w.number(request.sequence), status: (m.outgoing.statuses[request.status as keyof typeof m.outgoing.statuses] ?? request.status).toLocaleLowerCase('en') })}</Words>
           </>
         ) : null}
       </>
@@ -254,7 +257,7 @@ function Way({ data }: { data: ForTask }) {
           ) : null}
         </View>
       ) : null}
-      {d?.instalment?.state === 'changed' ? (
+      {d?.instalment?.state === 'changed' && d.unrequested?.problem !== 'instalment_changed' ? (
         <Words as="note" weight="600" style={{ marginTop: 10 }}>
           {p.changed}
         </Words>
@@ -315,6 +318,7 @@ function Way({ data }: { data: ForTask }) {
           ) : open ? (
             <Acts>
               <Act
+                landing="request"
                 onPress={() => {
                   close();
                   router.push(`/plan/documents/outgoing/${open.id}` as Href);
@@ -329,6 +333,7 @@ function Way({ data }: { data: ForTask }) {
               {p.frozen}
             </Words>
           ) : null}
+          {d?.unrequested ? <Unrequested of={d.unrequested} isManager={data.isProjectManager} onDrafted={() => land('request')} /> : null}
         </Block>
       </View>
     </View>

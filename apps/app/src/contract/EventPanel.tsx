@@ -22,7 +22,16 @@ import { useRefreshContract } from './useContract';
 type Method = 'percentage' | 'amount';
 type MethodChoice = Omit<NonNullable<ManagerPage['methodChoice']>, 'chosen'>;
 
-export function EventPanel({ factId, label, today, onClose }: { factId: string; label: string; today: string; onClose: () => void }) {
+interface EventPanelProps {
+  factId: string;
+  label: string;
+  /** What was given for the request that was cancelled, where a new one takes its place. */
+  was?: { on: string; note: string };
+  today: string;
+  onClose: () => void;
+}
+
+export function EventPanel({ factId, label, was, today, onClose }: EventPanelProps) {
   const { m, locale } = useLook();
   const p = m.payment;
   const client = useTRPCClient();
@@ -31,7 +40,7 @@ export function EventPanel({ factId, label, today, onClose }: { factId: string; 
   const refusal = useRefusal();
   const tell = useTell();
   const { project } = useSession();
-  const form = useForm('contractEvent', factId, { on: '', note: '' });
+  const form = useForm('contractEvent', factId, was ?? { on: '', note: '' });
   const { on, note } = form.written;
   const [method, setMethod] = useState<Method | null>(null);
   const [problem, setProblem] = useState<PaymentProblem | null>(null);

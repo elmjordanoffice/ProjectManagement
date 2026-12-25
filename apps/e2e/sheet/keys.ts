@@ -60,6 +60,12 @@ const answers = async (page: Page) => {
   await page.evaluate(() => window.dispatchEvent(new Event('answer')));
 };
 
+/** The menu that a key has just opened holds the keyboard and has been on the screen. Until then a key does nothing in it, since nobody can mean it. */
+const menuOnScreen = async (page: Page): Promise<void> => {
+  await page.waitForFunction(() => document.activeElement?.closest('[role="menu"]'));
+  await page.evaluate(() => new Promise<void>((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))));
+};
+
 /** Words as they were written, without the marks that keep a name in one piece. */
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
@@ -731,6 +737,7 @@ const checks: Check[] = [
       const before = asWritten(await list.innerText());
       await list.getByRole('button', { name: mine }).focus();
       await page.keyboard.press('Enter');
+      await menuOnScreen(page);
       await page.getByRole('menuitem', { name: pick(lang, 'Remove', 'حذف'), exact: true }).press('Enter');
       await undo.waitFor();
       if ((await list.innerText()).includes(mine)) return 'the note is still there';
@@ -825,6 +832,7 @@ const checks: Check[] = [
       const before = asWritten(await list.innerText());
       await list.getByRole('button', { name: pick(lang, 'What to do with this comment', 'خيارات هذا التعليق') }).focus();
       await page.keyboard.press('Enter');
+      await menuOnScreen(page);
       await page.getByRole('menuitem', { name: pick(lang, 'Delete it', 'حذفه') }).press('Enter');
       // The page's head has an Undo of its own, there from the start: this one comes in the panel.
       const undo = page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Undo', 'تراجع') });

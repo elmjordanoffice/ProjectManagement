@@ -9,6 +9,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { clauseOf, loadDue, type LiveFact } from '../living/load';
+import { unrequested } from '../living/payments';
 import { orgProcedure, router } from '../trpc';
 import { isPaymentPeriod, preview, proposalFor } from './dates';
 
@@ -50,7 +51,7 @@ export const contractPageRouter = router({
 
       // A delivery the managers recorded says itself which share it releases; before that, the contract's words do.
       const released = new Map(
-        (await tx.execute<{ key: string; task_id: string }>(sql`select pay_fact_key as key, task_id from acceptance where project_id = ${input.projectId} and pay_fact_key is not null`)).rows.map((r) => [r.key, r.task_id]),
+        (await tx.execute<{ key: string; id: string; task_id: string }>(sql`select pay_fact_key as key, id, task_id from acceptance where project_id = ${input.projectId} and pay_fact_key is not null`)).rows.map((r) => [r.key, r]),
       );
       const requests = (
         await tx.execute<{ id: string; key: string; status: 'draft' | 'approved' | 'sent'; paid: boolean; event_on: string | null }>(
@@ -58,25 +59,29 @@ export const contractPageRouter = router({
               where project_id = ${input.projectId} and kind = 'payment_request' and status <> 'cancelled' order by sequence`,
         )
       ).rows;
-      const shares = due.facts
-        .filter((f) => f.kind === 'payment_term' && !isPaymentPeriod(f))
-        .map((f) => {
-          const { trigger, percentage, amount, currency } = fieldsOf<'payment_term'>(f);
-          const task = milestones.find((t) => t.id === released.get(f.key)) ?? releasingMilestone(trigger, milestones);
-          const request = requests.find((r) => r.key === f.key);
-          return {
-            id: f.id,
-            trigger,
-            clause: clauseOf(f),
-            percentage,
-            amount,
-            currency,
-            taskId: task?.id ?? null,
-            // The day a manager gave the event when they asked for this share: the signature has no milestone of its own.
-            happenedOn: request?.event_on ?? null,
-            request: request ? { id: request.id, status: request.status, paid: request.paid } : null,
-          };
+      const isProjectManager = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${input.projectId}) as ok`)).rows[0]?.ok ?? false;
+      const shares = [];
+      for (const f of due.facts) {
+        if (f.kind !== 'payment_term' || isPaymentPeriod(f)) continue;
+        const { trigger, percentage, amount, currency } = fieldsOf<'payment_term'>(f);
+        const delivery = released.get(f.key);
+        const task = milestones.find((t) => t.id === delivery?.task_id) ?? releasingMilestone(trigger, milestones);
+        const request = requests.find((r) => r.key === f.key);
+        shares.push({
+          id: f.id,
+          trigger,
+          clause: clauseOf(f),
+          percentage,
+          amount,
+          currency,
+          taskId: task?.id ?? null,
+          // The day a manager gave the event when they asked for this share: the signature has no milestone of its own.
+          happenedOn: request?.event_on ?? null,
+          request: request ? { id: request.id, status: request.status, paid: request.paid } : null,
+          /** A recorded delivery releases it, so its request comes from there and from no day given by hand. */
+          delivery: delivery ? { unrequested: await unrequested(tx, delivery.id, due.facts, isProjectManager) } : null,
         });
+      }
 
       const penalties = due.facts
         .filter((f) => f.kind === 'penalty')

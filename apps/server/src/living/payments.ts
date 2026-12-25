@@ -255,38 +255,84 @@ const insertRequest = (
     returning id`);
 
 /**
+ * What the payment request for an accepted delivery would say as things stand now; null where there is nothing to request: it is
+ * not accepted, or no instalment was picked for it. `instalment` is the fact its link stands for.
+ */
+async function draftFor(tx: Tx, a: AcceptanceRow | undefined, instalment: LiveFact | null, facts: readonly LiveFact[], method?: 'percentage' | 'amount') {
+  if (!a || !linkFrom(a, 'pay') || !isAccepted(a.status)) return null;
+  if (!instalment) return { ok: false as const, problem: 'instalment_changed' as const, choice: null };
+  if (await instalmentClaimed(tx, a.project_id, instalment.link, a.id)) return { ok: false as const, problem: 'duplicate' as const, choice: null };
+  const setup = await readSetup(tx, a.project_id);
+  const composed = await compose(tx, facts, setup, instalment, await acceptanceTrigger(tx, a), { method, note: '' });
+  if (!composed.ok) return { ...composed, choice: composed.problem === 'choose_method' ? choiceOf(setup, instalment) : null };
+  return { ok: true as const, content: composed.content, toPartyId: setup!.client_party_id };
+}
+
+/** A delivery's own link to its instalment follows the fact it finds, so the approval finds the two in agreement. */
+async function followInstalment(tx: Tx, a: AcceptanceRow, instalment: LiveFact): Promise<void> {
+  const stored = linkFrom(a, 'pay')!;
+  if (stored.id === instalment.id && stored.hash === instalment.hash) return;
+  await tx.execute(sql`update acceptance set pay_fact_id = ${instalment.link.id}, pay_fact_key = ${instalment.link.key},
+                         pay_fact_hash = ${instalment.link.hash}, pay_fact_label = ${instalment.link.label}, updated_at = now(), version = version + 1
+                       where id = ${a.id}`);
+}
+
+/**
  * The payment request for an accepted delivery, composed as a draft. Two people composing at once
  * leave one: the second insert meets the first on outgoing_acceptance_idx and does nothing.
+ *
+ * `byHand`: the project manager asks for it, and will read it before it is approved. As with "Compose again", a term that was
+ * corrected since the delivery then counts as it stands now; without them it waits.
  */
 export async function composeFromAcceptance(
   tx: Tx,
   acceptanceId: string,
   facts: readonly LiveFact[],
-  method?: 'percentage' | 'amount',
+  { method, byHand = false }: { method?: 'percentage' | 'amount' | undefined; byHand?: boolean } = {},
 ): Promise<ComposeOutcome> {
   const a = await readAcceptance(tx, acceptanceId);
-  // Nothing to request: not accepted, or no instalment was picked for this delivery.
   const link = a ? linkFrom(a, 'pay') : null;
-  if (!a || !link || !isAccepted(a.status)) return { ok: true, id: null };
-  const instalment = exactly(link, facts);
-  if (!instalment) return { ok: false, problem: 'instalment_changed' };
-  if (await instalmentClaimed(tx, a.project_id, instalment.link, a.id)) return { ok: false, problem: 'duplicate' };
-  const setup = await readSetup(tx, a.project_id);
-  const composed = await compose(tx, facts, setup, instalment, await acceptanceTrigger(tx, a), { method, note: '' });
-  if (!composed.ok) return composed;
+  const instalment = byHand && link ? resolveFactLink(link, facts).fact : exactly(link, facts);
+  const composed = await draftFor(tx, a, instalment, facts, method);
+  if (!composed) return { ok: true, id: null };
+  if (!composed.ok) return { ok: false, problem: composed.problem };
+  await followInstalment(tx, a!, instalment!);
   const inserted = await insertRequest(tx, {
-    projectId: a.project_id,
-    title: a.task_name.slice(0, 300),
+    projectId: a!.project_id,
+    title: a!.task_name.slice(0, 300),
     language: await myLanguage(tx),
-    toPartyId: setup!.client_party_id,
-    acceptanceId: a.id,
-    trigger: instalment.link,
+    toPartyId: composed.toPartyId,
+    acceptanceId: a!.id,
+    trigger: instalment!.link,
     triggerOn: null,
     triggerNote: null,
     content: composed.content,
     methodChoice: method ?? null,
   });
   return { ok: true, id: inserted.rows[0]?.id ?? null };
+}
+
+/** An accepted delivery whose instalment nothing asks for: why, and what may be done about it. */
+export interface Unrequested {
+  acceptanceId: string;
+  /** The number of the last request, where the project manager cancelled it. No other takes its place until they ask for one. */
+  cancelled: number | null;
+  problem: PaymentProblem | null;
+  /** Where the instalment's percentage and amount disagree, what the project manager chooses between. */
+  choice: MethodChoice | null;
+}
+
+/** Why an accepted delivery has no payment request; null while it has one, or there is nothing to request. */
+export async function unrequested(tx: Tx, acceptanceId: string, facts: readonly LiveFact[], isProjectManager: boolean): Promise<Unrequested | null> {
+  const a = await readAcceptance(tx, acceptanceId);
+  const link = a ? linkFrom(a, 'pay') : null;
+  if (!link) return null;
+  const requests = (await tx.execute<{ sequence: number; status: string }>(sql`select sequence, status from outgoing where acceptance_id = ${acceptanceId} order by sequence desc`)).rows;
+  if (requests.some((r) => r.status !== 'cancelled')) return null;
+  const { state, fact } = resolveFactLink(link, facts);
+  const composed = await draftFor(tx, a, isProjectManager || state === 'current' ? fact : null, facts);
+  if (!composed) return null;
+  return { acceptanceId, cancelled: requests[0]?.sequence ?? null, ...(composed.ok ? { problem: null, choice: null } : { problem: composed.problem, choice: composed.choice }) };
 }
 
 /**
@@ -359,7 +405,6 @@ export async function methodChoiceFor(
  * A draft composed again from the data as it stands now: "Compose again", or the project manager's
  * choice between a percentage and an amount. A fact corrected since keeps its place, so the draft
  * picks up the correction and its links are current again; a fact that is gone cannot be claimed.
- * The delivery's own link to its instalment follows, so the approval finds them in agreement.
  *
  * Only a choice the project manager made carries over. A method code worked out, because the term
  * gave one figure or both came to the same amount, is worked out again, so a percentage and an
@@ -381,11 +426,7 @@ export async function recompose(
     if (!a || !instalment || !isAccepted(a.status)) return { ok: false, problem: 'instalment_changed' };
     const composed = await compose(tx, facts, setup, instalment, await acceptanceTrigger(tx, a), { method, note });
     if (!composed.ok) return composed;
-    if (stored!.id !== instalment.id || stored!.hash !== instalment.hash) {
-      await tx.execute(sql`update acceptance set pay_fact_id = ${instalment.link.id}, pay_fact_key = ${instalment.link.key},
-                             pay_fact_hash = ${instalment.link.hash}, pay_fact_label = ${instalment.link.label}, updated_at = now(), version = version + 1
-                           where id = ${a.id}`);
-    }
+    await followInstalment(tx, a, instalment);
     return { ok: true, content: composed.content, trigger: instalment.link };
   }
   const instalment = resolveFactLink(linkFrom(row, 'trigger')!, facts).fact;
