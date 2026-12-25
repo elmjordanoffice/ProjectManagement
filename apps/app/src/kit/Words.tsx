@@ -1,6 +1,6 @@
-import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { Children, createContext, createElement, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
-import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
+import { addressParts, isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
@@ -95,6 +95,12 @@ const VERY_LARGE = 1.6;
 
 const held = ({ layout, scale }: Pick<Look, 'layout' | 'scale'>, text: string) => keepTogether(text, layout === 'phone' && scale >= VERY_LARGE);
 
+/** With the places where a line may end inside an address. A page would break it anywhere; what is copied from it stays whole. */
+function withBreaks(text: string): ReactNode {
+  const parts = onWeb ? addressParts(text) : [text];
+  return parts.length === 1 ? text : parts.flatMap((part, i) => (i ? [createElement('wbr', { key: i }), part] : [part]));
+}
+
 /** The words themselves, each run in its own letters. */
 function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
   const look = useLook();
@@ -107,10 +113,10 @@ function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
         run.apart ? (
           <Text key={i} {...domProps({ dir: run.script === 'ar' ? 'rtl' : 'ltr', lang: run.script })} style={{ fontFamily: look.letters(as, { weight, script: run.script }).fontFamily }}>
             {/* A browser keeps an element with its own direction apart; the apps need the marks. */}
-            {onWeb ? run.text : isolate(run.text)}
+            {onWeb ? withBreaks(run.text) : isolate(run.text)}
           </Text>
         ) : (
-          run.text
+          withBreaks(run.text)
         ),
       );
     });
@@ -183,7 +189,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
           style,
         ]}
       >
-        {name === null || parts ? runs(children) : cut.is === null ? held(look, name) : <CutName shown={cut.is.shown} whole={name} />}
+        {name === null || parts ? runs(children) : cut.is === null ? withBreaks(held(look, name)) : <CutName shown={cut.is.shown} whole={name} />}
       </Text>
     </InWords.Provider>
   );
