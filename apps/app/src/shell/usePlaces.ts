@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Compone
 import type { ScrollView } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { PUT } from '../kit/frame/folding';
-import { COMES, onHand, stays } from '../kit/parts/stays';
+import { AT_LAST, COMES, FRAMES, onHand, stays } from '../kit/parts/stays';
 import { cameFrom } from '../kit/parts/wayBack';
 import { onLeft } from '../lib/query';
 import { isWeb } from '../ui/web';
@@ -36,7 +36,13 @@ const found = ({ find, nth }: Pressed) => main()?.querySelectorAll<HTMLElement>(
 
 /** Brings a page to where it was left, before it is painted where what it shows is kept on the device. A finger, a wheel or a key ends it. */
 function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () => void): () => void {
-  const ends = performance.now() + COMES;
+  const began = performance.now();
+  // A slow device draws few frames in that time, so it gets as many as a fast one, within reason.
+  const late = () => {
+    const took = performance.now() - began;
+    return took >= AT_LAST || (took >= COMES && steps >= FRAMES);
+  };
+  let steps = 0;
   let frame = 0;
   let still = 0;
   let last = -1;
@@ -63,7 +69,8 @@ function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () =>
       // A table that fills its page has put itself where it was: only the row is waited for. A page that was scrolled is still to come.
       still = (row || !pressed) && y === 0 ? still + 1 : 0;
     }
-    if (still < STANDS && performance.now() < ends) {
+    steps++;
+    if (still < STANDS && !late()) {
       frame = requestAnimationFrame(step);
       return;
     }

@@ -16,7 +16,7 @@ import { columnWidths, EDGE, movedOn } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
-import { COMES, onHand, useStays } from './stays';
+import { AT_LAST, COMES, onHand, useStays } from './stays';
 import type { At } from './tableKeys';
 import { useTell } from './tell';
 import { cellKey, useRefused, type Refusal } from './useRefused';
@@ -121,19 +121,26 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const roller = useRef<ComponentRef<typeof ScrollView>>(null);
   // Its rows and the room it has get their true heights only as the page is laid out, so for a moment each new height puts it where it was again, unless a hand is on the page.
   const coming = useRef(true);
+  const stands = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const standsIn = useCallback((after: number) => {
+    if (stands.current) clearTimeout(stands.current);
+    stands.current = setTimeout(() => (coming.current = false), after);
+  }, []);
   const comes = useCallback(() => {
     const node = isWeb ? (roller.current?.getScrollableNode() as unknown as HTMLElement | undefined) : undefined;
     if (!node || !coming.current) return;
     const { x, y } = left.current;
     [node.scrollLeft, node.scrollTop] = [x, y];
-  }, []);
+    // The moment counts from when it stands there: a slow device may take longer than that to give the rows their heights.
+    if (Math.abs(node.scrollTop - y) < 1) standsIn(COMES);
+  }, [standsIn]);
   useLayoutEffect(comes, [comes, room]);
   useEffect(() => onHand(() => (coming.current = false)), []);
+  // It may never stand there again, with fewer rows than it had.
   useEffect(() => {
-    if (room === null) return;
-    const stands = setTimeout(() => (coming.current = false), COMES);
-    return () => clearTimeout(stands);
-  }, [room]);
+    if (room !== null && !stands.current) standsIn(AT_LAST);
+  }, [room, standsIn]);
+  useEffect(() => () => void (stands.current && clearTimeout(stands.current)), []);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);

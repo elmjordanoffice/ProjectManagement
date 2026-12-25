@@ -643,7 +643,8 @@ const SIGNATURE = { label: 'Signature', on: '2027-01-10', note: 'The agreement w
 
 type Instalment = DatesState['instalments'][number];
 const instalment = async (request: APIRequestContext, label: string): Promise<Instalment> => (await datesState(request)).instalments.find((i) => i.fact.label === label)!;
-const liveRequest = (i: Instalment) => i.requests.find((r) => r.status !== 'cancelled');
+/** None before the contract is confirmed, which is where a run of one file starts. */
+const liveRequest = (i: Instalment | undefined) => i?.requests.find((r) => r.status !== 'cancelled');
 
 /**
  * The first half of journey J2 through the API: the solution design delivered on 10 March 2027 under

@@ -1028,7 +1028,8 @@ test('whoever joins is one of the project’s people at once: every task’s car
   await expect(page.getByRole('button', { name: 'List', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Workload', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Workload', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText(USERS.yousef.name).first()).toBeVisible();
+  // A team member sees the weeks of their own, and theirs are empty.
+  await expect(page.getByRole('heading', { name: 'No planned work in these weeks' })).toBeVisible();
   // Mine has nothing of theirs, and doesn't say that they aren't on the team.
   await page.getByRole('button', { name: 'Mine', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mine', exact: true })).toHaveAttribute('aria-pressed', 'true');
