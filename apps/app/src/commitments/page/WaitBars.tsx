@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, estimateTextWidth, isoOfDay, layWaiting, type WaitingData } from '@almodeer/charts';
 import { formatDate, interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { Drawing, Shapes } from '../../drawings';
-import { Target, useLook, Words, type Day } from '../../kit';
+import { Target, useLook, usePage, Words, type Day } from '../../kit';
 import { heardAs } from '../../kit/Heard';
 import { web } from '../../ui/web';
 import { Say } from './Say';
@@ -22,9 +22,15 @@ export interface WaitBarsProps {
   onOpen: (id: string) => void;
 }
 
+interface Drawn extends WaitBarsProps {
+  /** The same rows as a list, for where the days have too little room for what is said beside their bars, as in large letters. */
+  list: ReactNode;
+}
+
 /** What waits behind a late piece, a row for each on one line of days, with an elbow from each to what can't start without it. */
-export function WaitBars({ w, label, today, contract, rows, from, links, onOpen }: WaitBarsProps) {
+export function WaitBars({ w, label, today, contract, rows, from, links, onOpen, list }: Drawn) {
   const { c, layout, locale, scale } = useLook();
+  const page = usePage();
   const tablet = layout === 'tablet';
   const [head, row, pane] = [48 * scale, (tablet ? 48 : 36) * scale, (tablet ? 262 : 340) * Math.min(scale, 1.4)];
   const told = useMemo(
@@ -57,6 +63,7 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen 
     links: links.flatMap((l): WaitingData['links'][number][] => (!inside.has(l.to) ? [] : inside.has(l.from) ? [l] : from.includes(l.from) ? [{ ...l, from: null }] : [])),
     monthWidth: (day: number) => estimateTextWidth(formatDate(locale, isoOfDay(day), 'month'), 13 * scale),
   };
+  if (layWaiting({ width: page.width - pane, head, row }, data).crowded) return list;
   const contractSaid = contract ? interpolate(w.inContract, { date: w.day(contract) }) : '';
   return (
     <View role="group" aria-label={label} style={{ flexDirection: 'row' }}>

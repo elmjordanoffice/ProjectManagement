@@ -125,12 +125,12 @@ function CornerArrow({ way }: { way: Way }) {
   const { words, said, ...to } = way;
   return (
     <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignItems: 'center', justifyContent: 'center' }}>
-      {({ hovered, pointed, focused }) => (
+      {({ hovered, focused, named }) => (
         <>
           <View style={[{ width: ROUND, height: ROUND, borderRadius: ROUND / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null, focused ? edge(c.focus, 3) : null]}>
             <Icon icon={ArrowUpRightIcon} weight="bold" directional size={15} color={c.ink} />
           </View>
-          <Tooltip label={words} show={pointed || focused} />
+          <Tooltip label={words} show={named} />
         </>
       )}
     </Target>

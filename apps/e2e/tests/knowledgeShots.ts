@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { dayWords, headlines, interpolate, knowledgePageWords, lessonPageWords, pluralise, riskPageWords, type HeadlineSaid } from '@almodeer/i18n';
 import { confirmRegisters, DEMO, startRegisters, tile, trpc, USERS, whole } from './helpers';
 import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
@@ -252,7 +252,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       },
     },
     {
-      // With whatever else on Today has no day: how many lessons were offered, and the way to them. Four kinds stand on the tile, and all of them behind its button.
+      // With whatever else on Today has no day: how many lessons were offered, and the way to them. Where more kinds wait than the tile holds, they are behind its button.
       name: 'today-lesson-offer',
       signedIn: true,
       as: 'layla',
@@ -263,9 +263,13 @@ export function knowledgeShots(): KnowledgeShot[] {
         const { m, locale } = wordsOf(ar);
         const say = dayWords(locale, DAY);
         await todayReady(p, ar);
-        await tile(p, say.parts.spare).getByRole('button', { name: anyCount(say.seeAll) }).click();
-        const all = p.getByRole('dialog', { name: say.parts.spare });
-        await expect(all.getByRole('link', { name: anyCount((n) => `${n} ${pluralise(locale, m.day.later.lessons, n)}`) })).toBeVisible();
+        const lessons = (of: Locator) => of.getByRole('link', { name: anyCount((n) => `${n} ${pluralise(locale, m.day.later.lessons, n)}`) });
+        const spare = tile(p, say.parts.spare);
+        const all = spare.getByRole('button', { name: anyCount(say.seeAll) });
+        await expect(lessons(spare).or(all).first()).toBeVisible();
+        if (await lessons(spare).isVisible()) return toTop(spare);
+        await all.click();
+        await expect(lessons(p.getByRole('dialog', { name: say.parts.spare }))).toBeVisible();
       },
     },
     {

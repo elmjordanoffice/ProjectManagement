@@ -34,7 +34,7 @@ export interface StakesRead {
   clauseOf: (item: Item) => string | null;
   /** The duty of the contract that it answers. */
   dutyOf: (item: Item) => string | null;
-  /** The days it goes out on were set here. */
+  /** It has its days, set here or given by the contract. */
   dated: (item: Item) => boolean;
   /** The last day each party outside our own gave any word; null for whoever isn't told. */
   heard: ReadonlyMap<string, string | null> | null;
@@ -93,7 +93,7 @@ export function useStakes(): { read: StakesRead | null; error: unknown; retry: (
         return clause ? clauseLabel(locale, clause) : null;
       },
       dutyOf: (item) => known[item.id]?.obligationFactId ?? null,
-      dated: (item) => ruleOf.has(item.id),
+      dated: (item) => ruleOf.has(item.id) || !!known[item.id]?.nextOn,
       heard: words.data ? new Map(words.data.parties.map((p) => [p.id, p.on])) : null,
       twoRhythms: asksRhythm(questions.data),
       duties: duties.map((d) => ({ id: d.factId, words: d.label, clause: d.clause })),

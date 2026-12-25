@@ -70,26 +70,23 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
       bubble.style.left = `${left}px`;
       bubble.style.top = `${below ? anchor.bottom + GAP : anchor.top - GAP - size.height}px`;
     };
+    // Drawn or still on its way: a button that is pressed at once must not say its name over what it opened.
     const hide = () => {
+      clearTimeout(timer);
       bubble?.remove();
       bubble = null;
     };
-    // Pressing the button, a key that acts on it, or scrolling puts the label away until the next hover or focus. A press
-    // that comes before the label keeps it away too, so that it doesn't come over what the press opened.
-    const away = () => {
-      clearTimeout(timer);
-      hide();
-    };
+    // Pressing the button, a key that acts on it, or scrolling puts the label away until the next hover or focus.
     const onKey = (e: KeyboardEvent) => {
-      if (!['Shift', 'Alt', 'Control', 'Meta', 'Tab'].includes(e.key)) away();
+      if (!['Shift', 'Alt', 'Control', 'Meta', 'Tab'].includes(e.key)) hide();
     };
     const timer = setTimeout(draw, host.matches(':focus-visible') ? 0 : HOVER_DELAY_MS);
-    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('pointerdown', hide, true);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', hide, true);
     return () => {
-      away();
-      window.removeEventListener('pointerdown', away, true);
+      hide();
+      window.removeEventListener('pointerdown', hide, true);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('scroll', hide, true);
     };

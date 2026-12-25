@@ -58,4 +58,9 @@ describe('what waits behind a late piece', () => {
     expect(laid.rows.every((r) => r.words !== null)).toBe(true);
     expect(laid.rows.some((r) => r.words!.say === 1)).toBe(true);
   });
+
+  it('says that it is crowded where a row’s shortest words would lie over its own bar', () => {
+    const crowded = (least: number, width: number) => layWaiting({ ...room, width }, { ...data, rows: data.rows.map((r) => ({ ...r, says: [least] })) }).crowded;
+    expect([crowded(90, 750), crowded(90, 330), crowded(280, 750), crowded(280, 330)]).toEqual([false, false, false, true]);
+  });
 });

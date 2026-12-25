@@ -93,10 +93,10 @@ export function EmptySeat({ item, w, onGive }: { item: Pick<BoardItem, 'id' | 'n
   return (
     <View style={{ zIndex: 2, margin: -room }}>
       <Target ref={place} to={{ onPress: onGive }} aria-label={`${w.give.go}: ${item.name}`} style={{ padding: room }}>
-        {({ hovered, pointed, focused }) => (
+        {({ hovered, named }) => (
           <>
             {circle(hovered ? c.ink : c.control, true)}
-            <Tooltip label={w.give.go} show={pointed || focused} />
+            <Tooltip label={w.give.go} show={named} />
           </>
         )}
       </Target>

@@ -168,10 +168,10 @@ function Tools({ opened, onOpen, onFold }: Pick<SidebarProps, 'opened' | 'onOpen
         <Keys of={SEARCH_KEYS} />
       </Target>
       <Target to={{ onPress: onFold }} aria-label={m.shell.collapseSidebar} aria-expanded {...domProps({ 'aria-keyshortcuts': FOLD_KEYS })} style={{ width: height, height, alignItems: 'center', justifyContent: 'center' }}>
-        {({ hovered, pointed, focused }) => (
+        {({ hovered, named }) => (
           <>
             <Icon icon={SidebarSimpleIcon} directional color={hovered ? c.ink : c.mute} />
-            <Tooltip label={m.shell.collapseSidebar} shortcut={FOLD_KEYS} show={pointed || focused} />
+            <Tooltip label={m.shell.collapseSidebar} shortcut={FOLD_KEYS} show={named} />
           </>
         )}
       </Target>

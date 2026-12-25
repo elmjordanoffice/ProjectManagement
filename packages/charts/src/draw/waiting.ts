@@ -45,6 +45,8 @@ export interface WaitingLaid {
   contractAt: number | null;
   /** Each row's middle, and where its words stand: the say'th of them, held at `s`. Null where none fits. */
   rows: { id: string; y: number; words: { say: number; s: number; w: number; a: 'start' | 'end' } | null }[];
+  /** Some row's shortest words have no room on either side of its bar and lie over it: the rows are better said as a list. */
+  crowded: boolean;
 }
 
 const CLEAR = 9;
@@ -70,6 +72,7 @@ export function layWaiting({ width, head, row }: { width: number; /** The room o
   if (due !== null) over.push({ d: down(due, head, foot), line: 'ink', width: marks.line.contract });
   over.push({ d: down(now, head, foot), line: 'today', width: 2 });
 
+  let crowded = false;
   const at = new Map<string, { x1: number; x2: number; y: number; stone: boolean }>();
   const laid = rows.map((r, i) => {
     const y = head + i * row + row / 2;
@@ -112,7 +115,11 @@ export function layWaiting({ width, head, row }: { width: number; /** The room o
     });
     // Its state is never left out: at worst the shortest words cross a line, on a ground of their own.
     const least = r.says.at(-1);
-    if (!words && least !== undefined) words = right + CLEAR + least <= width ? { say: r.says.length - 1, s: right + CLEAR, w: least, a: 'start' } : { say: r.says.length - 1, s: Math.max(least, left - CLEAR), w: least, a: 'end' };
+    if (!words && least !== undefined) {
+      const after = right + CLEAR + least <= width;
+      words = { say: r.says.length - 1, w: least, ...(after ? { s: right + CLEAR, a: 'start' } : { s: Math.max(least, left - CLEAR), a: 'end' }) };
+      crowded ||= !after && least > left - CLEAR;
+    }
     return { id: r.id, y, words };
   });
 
@@ -137,5 +144,5 @@ export function layWaiting({ width, head, row }: { width: number; /** The room o
     }
     under.push({ d: path, line: 'planned', width: 1.5 }, { d: arrow, line: 'planned', width: 1.5, round: true });
   }
-  return { height: foot, under, over, months: months.map(({ day, x, w }) => ({ day, s: x + 5, w })), todayAt: now, contractAt: due, rows: laid };
+  return { height: foot, under, over, months: months.map(({ day, x, w }) => ({ day, s: x + 5, w })), todayAt: now, contractAt: due, rows: laid, crowded };
 }

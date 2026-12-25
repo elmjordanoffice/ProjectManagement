@@ -333,7 +333,10 @@ export function closureShots(): ClosureShot[] {
         const { m } = wordsOf(ar);
         await whole(p, m.nav.stages);
         await main(p).getByRole('link', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
-        await handover(() => main(p).getByText(like(asLine(m.closure.card.noParty))))(p, ar);
+        // The page is Closing's then, and no longer that of all the stages.
+        const said = main(p).getByRole('list', { name: m.stages.closing, exact: true }).getByText(like(asLine(m.closure.card.noParty)));
+        await expect(said).toBeVisible();
+        await toTop(said);
       },
     },
     // Pack 1, a draft with the go-live photo picked and flagged; its task files, a newer version, a pack with nothing in it; loading; in error.
