@@ -15,7 +15,7 @@ import { stepsFrom, withPhases } from './carry';
 import { DateBubble, type Told } from './DateBubble';
 import { Hand } from './hand';
 import { HandStyle } from './HandStyle';
-import { drawRow, groundOf, opensAt, paneOf, type Drawn, type Zoom } from './layout';
+import { drawRow, groundOf, opensAt, paneOf, rangeOf, toldOf, type Drawn, type Zoom } from './layout';
 import { chooses, mark, useFinger, useRowPresses } from './mark';
 import { canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
@@ -134,10 +134,14 @@ export function Timeline(p: TimelineProps) {
     return [Math.min(...days), Math.max(...days)] as const;
   }, [every, p.lane]);
   const [first, last] = span;
-  const ground = useMemo(
-    () => groundOf([first, last], dayNumber(today), contract, Math.max(320, Math.floor(room - pane)), zoom, (day) => faces.wide(nameOfDay(day), 'small', '400')),
-    [first, last, today, contract, room, pane, zoom, faces, nameOfDay],
+  // What begins in the later half always has room for its words before it.
+  const told = useMemo(
+    () => every.flatMap((row) => (row.work.from > (first + last) / 2 ? [] : (toldOf(row, { reading, today: dayNumber(today), faces, sayings: p.sayings }) ?? []))),
+    [every, first, last, reading, today, faces, p.sayings],
   );
+  const days = Math.max(320, Math.floor(room - pane));
+  const [from, to] = rangeOf([first, last], dayNumber(today), contract, days, zoom, told);
+  const ground = useMemo(() => groundOf([from, to], dayNumber(today), contract, days, zoom, (day) => faces.wide(nameOfDay(day), 'small', '400')), [from, to, today, contract, days, zoom, faces, nameOfDay]);
 
   const lane = p.lane ? Math.round(44 * k) : 0;
   const { links } = p;
