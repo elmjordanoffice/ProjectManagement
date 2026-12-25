@@ -4,7 +4,7 @@
  * three projects as they are played, with the day pinned to Wednesday 10 March 2027.
  */
 import { decisionCounts, waitingRows, type TodayDigest } from '@almodeer/domain';
-import { columnCount, contractDateText, expectedText, finishedSentence, finishLine, milestonesTitle, registerLines, sinceLineText } from '@almodeer/i18n';
+import { columnCount, contractDateText, expectedText, finishedSentence, finishLine, registerLines, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_DB } from '../../../packages/db/test/harness';
 import { rewriteTimes } from '../scripts/story-days';
@@ -215,10 +215,9 @@ describe('when something is expected', () => {
 
   it('is said to the sponsor with what each date rests on, in both languages', async () => {
     const { milestones } = await p.api('omar').sponsor.home.query({ projectId: p.ids.qpp });
-    expect(milestonesTitle('en', milestones)).toContain('if the rest goes to plan');
-    expect(milestonesTitle('ar', milestones)).toContain('إذا سار باقي العمل وفق الخطة');
     const key = milestones.find((m) => m.key)!;
     expect(expectedText('en', key)).toBe('26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far');
+    expect(expectedText('ar', key)).toContain('إذا سار باقي العمل وفق الخطة');
     expect(JSON.stringify(milestones)).not.toContain('2027-08-22');
   });
 });

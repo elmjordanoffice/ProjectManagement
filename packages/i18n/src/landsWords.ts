@@ -102,5 +102,3 @@ export function landsWords(locale: Locale, today: string) {
     named: (name: string, said: readonly string[]) => `${isolateName(locale, name)}: ${said.filter(Boolean).join(slipWords(locale).comma)}`,
   };
 }
-
-export type LandsWords = ReturnType<typeof landsWords>;
