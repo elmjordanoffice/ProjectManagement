@@ -6,10 +6,11 @@ import { bySpace } from './bySpace';
 import { useFollow } from './follow';
 import type { Press } from './hand';
 import { useLook } from './look';
+import { gone } from './parts/landing';
 import { pressed } from './pressed';
 import { useNow } from './useNow';
 import { both, useNear } from './ways';
-import { isAlone, whenOf, whereOf } from './where';
+import { countedAs, whenOf, whereOf } from './where';
 
 export interface TargetState {
   pressed: boolean;
@@ -60,6 +61,10 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const own = useId();
   const lit = useSyncExternalStore(pressed.listen, () => pressed.lit(own), () => false);
   useImperativeHandle(ref, () => node.current as TargetNode);
+  useLayoutEffect(() => {
+    const it = node.current;
+    return () => gone(it);
+  }, []);
   // On the web a Pressable says only its own `disabled`, and a disabled button can't be reached by the keyboard. So the
   // state is written here.
   useEffect(() => {
@@ -79,7 +84,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     return { pressed: s.pressed && !off, hovered: over || (lit && !off), focused, named: (over || focused) && !lit };
   };
   const press = useNow((e: GestureResponderEvent) => {
-    if (!isAlone(e) && pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
+    if (pressed.twice(own, whenOf(e), rest, countedAs(e))) return e.preventDefault();
     pressed.note(own, node.current, whereOf(e), rest);
     if (link) {
       if (!off && forBrowser(e)) return;

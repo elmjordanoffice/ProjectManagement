@@ -301,7 +301,7 @@ Almodeer prepares work **when the manager or co-manager opens the project**, as 
 
 It does three things in 3a:
 1. refreshes each rule's links to facts after a new reading;
-2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do. A request the project manager cancelled is not composed again on opening: cancelling is their decision, and they compose it again by hand when they want it;
+2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do. A request the project manager cancelled is not composed again on opening: cancelling is their decision, and they draft a new one when they want it (section 6.4);
 3. nothing else. Reminders, review windows and due dates are computed when read.
 
 3b adds two more:
@@ -361,7 +361,7 @@ An acceptance is frozen once its payment request is approved.
 | Signature | One block, for our organisation |
 
 - **The amount** is computed in whole halalas with exact integer arithmetic: 480,000,000 halalas × 20% = 96,000,000 halalas. A percentage is kept to four decimal places, and rounding is half up to the smallest unit. A rounded amount says so.
-- **A fixed amount** in the contract's currency is used as stated. When a term gives a percentage and an amount that disagree, both are shown and the project manager chooses which the request uses.
+- **A fixed amount** in the contract's currency is used as stated. When a term gives a percentage and an amount that disagree, both are shown with the sum each would ask for, and the project manager chooses. No request is drafted until then, and the co-manager reads whose choice it is.
 - **VAT** is shown as the contract states it. No VAT figure is computed.
 - **The due date.** Clause 8.3 runs from the client's receipt of a valid invoice. So the date counts from the day the project manager records that Qamar received the invoice. It uses calendar days unless the quote says working days. A non-working day is flagged, not moved.
 - **The draft says plainly:** "This is a payment request, not a tax invoice. Issue the invoice from your finance system."
@@ -374,6 +374,10 @@ The signature, Go-live and end-of-warranty instalments have no acceptance. The p
 ### 6.4 Lifecycle
 
 Draft → approved → sent (with the invoice receipt date, now or later) → paid on a date. Or cancelled.
+
+**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits.
+
+**A cancelled request for a day given by hand** is made again from its own page, with the day and the note as they were given, or from its share in Contract. Once another request stands for the same share, the cancelled one says so and leads to it. A share that a recorded delivery releases is no longer asked for by hand.
 
 **Rejected:**
 - Deputy drafting payment paperwork. It is all figures and quotes.

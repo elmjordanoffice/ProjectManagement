@@ -138,7 +138,7 @@ describe('how a piece stands, in words', () => {
   });
 
   it('gives the number in a count its weight, in both languages', () => {
-    expect(counted(en.behindIt(19))).toEqual([{ words: '19', strong: true }, { words: ' wait behind it' }]);
+    expect(counted(en.behindIt(19))).toEqual([{ words: '19', strong: true }, { words: ' wait on it' }]);
     expect(counted(ar.behindIt(19)).find((bit) => bit.strong)?.words).toBe('19');
     expect(counted('Nothing waits')).toEqual([{ words: 'Nothing waits' }]);
   });

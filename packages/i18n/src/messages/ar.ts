@@ -579,8 +579,6 @@ export const ar: Messages = {
     milestone: 'مَعلَم',
     summary: 'مهمة تجميعية',
     rowLabel: 'الصف {row}، {name}',
-    todayState: { underway: 'قيد التنفيذ اليوم', startsToday: 'تبدأ اليوم', dueToday: 'مستحق اليوم' },
-    rowState: { waiting: 'تنتظر', pastPlannedDay: 'فات يومها المخطط له', shouldHaveStarted: 'كان ينبغي أن تبدأ', delivered: 'سُلِّم' },
     expand: 'عرض المهام تحت «{name}»',
     collapse: 'إخفاء المهام تحت «{name}»',
     timeline: 'المخطط الزمني',
@@ -589,7 +587,6 @@ export const ar: Messages = {
     noSlack: 'لا فائض زمني: على المسار الحرج',
     deadline: 'الموعد النهائي {date}',
     deadlineMissed: 'تفوت موعدها النهائي في {date}',
-    progress: { not_started: 'لم تبدأ', on_track: 'في موعدها', behind: 'متأخرة عن وتيرتها', late: 'فات موعدها', done: 'منجزة' },
     linkTypes: { FS: 'نهاية إلى بداية', SS: 'بداية إلى بداية', FF: 'نهاية إلى نهاية', SF: 'بداية إلى نهاية' },
     linkTypeHints: {
       FS: 'تبدأ بعد انتهاء المهمة السابقة',
@@ -2465,7 +2462,6 @@ export const ar: Messages = {
   visuals: {
     today: 'اليوم',
     late: 'فات موعده',
-    withWord: '{text} · {word}',
     riskMap: {
       incomplete: 'غير مكتمل',
       overdue: 'فات موعده',

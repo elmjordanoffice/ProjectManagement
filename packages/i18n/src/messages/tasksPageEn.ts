@@ -54,7 +54,7 @@ export const tasksPageEn = {
     can: 'Can start',
     more: p('{count} more', '{count} more'),
     fewer: 'Show fewer',
-    wait: p('{count} waits behind it', '{count} wait behind it'),
+    wait: p('{count} waits on it', '{count} wait on it'),
     show: p('Show {count}', 'Show {count}'),
     showDone: 'Show',
     hide: 'Hide them',

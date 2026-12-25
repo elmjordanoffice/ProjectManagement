@@ -103,6 +103,10 @@ const delivery = (over: Partial<Delivery>): ForTask => ({
     ...over,
   } as Delivery,
 });
+const unasked = (over: Partial<NonNullable<Delivery['unrequested']>>, isProjectManager = true) => {
+  const accepted = delivery({ status: 'accepted', acceptedOn: '2027-03-09', evidence: 'letter', deliveredOn: '2027-03-01', actions: NONE_YET, unrequested: { acceptanceId: 'delivery', cancelled: null, problem: null, choice: null, ...over } });
+  return { 'acceptance.forTask': { ...accepted, isProjectManager }, 'payments.fromAcceptance': { ok: true, id: 'request' } };
+};
 /** With both its tasks done, nothing is left before it. */
 const clear = commitments({ id: ACCEPTED, with: { heldUp: false, heldUpBy: [] } });
 /** Delivered today, and waiting for the client: its plan and its commitment as the server then gives them (E168). */
@@ -176,6 +180,31 @@ const task = (id: string, { by = manager, over = {}, press = [] }: { by?: Answer
     </Opened>
   ));
 
+/** The client's answer is recorded in the panel, and the milestone is met by it. */
+const accepting = (): Answers => {
+  let accepted = false;
+  const met = { ...given['plan.get'], tasks: given['plan.get'].tasks.map((t) => (t.id === ACCEPTED ? { ...t, status: 'done' as const, percentComplete: 100, recorded: { status: 'not_started' as const, percent: 0 }, delivered: null, doneOn: TODAY } : t)) };
+  return {
+    'plan.get': () => (accepted ? met : given['plan.get']),
+    'commitments.list': given['commitments.list'],
+    'acceptance.forTask': () =>
+      accepted ? delivery({ status: 'accepted', acceptedOn: TODAY, evidence: 'letter', actions: { ...NONE_YET, takeBack: 'answer' }, request: { id: 'request', sequence: 2, status: 'draft' } as Delivery['request'] }) : delivery({}),
+    'acceptance.record': () => ((accepted = true), { payment: { ok: true, id: 'request' } }),
+  };
+};
+/** One that is promised to nobody else, and is marked as met by hand. */
+const marking = (): Answers => {
+  const own = (t: (typeof plan)['tasks'][number]) => ({ ...t, owedToPartyId: null, waitingOn: [], delivered: null, late: false, deadlineMissed: false, deadline: null, deadlines: [] });
+  let now = { ...plan, tasks: plan.tasks.map((t) => (t.id === ACCEPTED ? own(t) : t)) };
+  return {
+    'plan.get': () => now,
+    'tasks.updateProgress': ({ status }: { status: 'done' | 'not_started' }) => {
+      now = { ...now, tasks: now.tasks.map((t) => (t.id === ACCEPTED ? { ...t, status, percentComplete: status === 'done' ? 100 : 0, version: t.version + 1, doneOn: status === 'done' ? TODAY : null } : t)) };
+      return { version: now.tasks.find((t) => t.id === ACCEPTED)!.version };
+    },
+  };
+};
+
 const FOLDS = [its((w) => w.said.title), its((w) => w.dates.title), its((w) => w.order.title), its((w) => w.notes.title)];
 const MORE: Press = ['More', 'المزيد'];
 const landed = { 'commitments.list': commitments({ id: DESIGN, owner: { expectedOn: '2027-03-17', confidence: 'will_miss', checkedOn: TODAY, stale: false } }), 'tasks.activity': activity(DESIGN, today({ confidence: 'will_miss', expectedOn: '2027-03-17' })) };
@@ -213,8 +242,15 @@ const stories: Stories = {
       'commitments.list': clear,
     },
   }),
+  /** Accepted, and nothing asks for its payment: the clause gives two sums, the project manager cancelled the request, or it can't be drafted. */
+  acceptedSums: task(ACCEPTED, { over: { ...unasked({ problem: 'choose_method', choice: { percent: 20, percentage: '96000000', amount: '90000000', digits: 2, currency: 'SAR' } }), 'commitments.list': clear } }),
+  acceptedSumsRead: task(ACCEPTED, { over: { ...unasked({ problem: 'choose_method', choice: { percent: 20, percentage: '96000000', amount: '90000000', digits: 2, currency: 'SAR' } }, false), 'commitments.list': clear } }),
+  acceptedCancelled: task(ACCEPTED, { over: { ...unasked({ cancelled: 2 }), 'commitments.list': clear } }),
+  acceptedNoFee: task(ACCEPTED, { over: { ...unasked({ problem: 'no_fee' }), 'commitments.list': clear } }),
   deliver: task(ACCEPTED, { over: { 'acceptance.forTask': owed }, press: [its((w) => w.more.deliver)] }),
   answer: task(ACCEPTED, { over: { ...given, 'acceptance.forTask': delivery({}) }, press: [its((w) => w.path.record), its((w) => w.path.form.kinds.accepted)] }),
+  meets: task(ACCEPTED, { over: accepting(), press: [its((w) => w.path.record), its((w) => w.path.form.kinds.accepted)] }),
+  marks: task(ACCEPTED, { over: marking() }),
   mine: task(INTEGRATE, { by: own }),
   risk: task(INTEGRATE, { by: own, over: risk }),
   notSaved: task(INTEGRATE, { by: own, over: { 'commitments.checkIn': new Refused('INTERNAL_SERVER_ERROR') }, press: [its((w) => w.question.levels.at_risk.words)] }),

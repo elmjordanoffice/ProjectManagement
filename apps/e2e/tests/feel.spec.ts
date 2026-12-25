@@ -1350,12 +1350,19 @@ test.describe('a page that is there before it is asked for', () => {
     const code = asked(page, CODE);
     const answers = asked(page, /budget\.page/);
     const { row, over, off } = await atPlan(page);
+    // The page's own clock is held, so a pointer rests for as long as is said here, however slow the machine is.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 10_000);
     await over();
-    await page.waitForTimeout(20);
+    await page.clock.runFor(60);
     await off();
+    await page.clock.runFor(1000);
     await page.waitForTimeout(300);
     expect([code.length, answers.length]).toEqual([0, 0]);
     await over();
+    await page.clock.runFor(70);
+    await expect.poll(() => code.length).toBe(1);
+    await page.clock.resume();
     await expect.poll(() => [code.length, answers.length]).toEqual([1, 1]);
     await page.waitForTimeout(1000);
     // Every frame from the press on, whether there is anything on the page.
@@ -1452,6 +1459,37 @@ test.describe('the way between Today and the Schedule', () => {
     return () => most.evaluate((seen) => [seen.ticks, (seen.ticks = 0)][0]!);
   }
 
+  /** The late task is open over Today, with its menu, and what shows it in the Schedule. */
+  async function openedLate(page: Page) {
+    await page.getByRole('main').getByRole('button', { name: /solution design document/ }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'More', exact: true }).click();
+    return page.getByRole('menuitem', { name: 'Show it in the Schedule' });
+  }
+
+  test('takes the panel along, and Today’s orange button doesn’t come back on the way out', async ({ page }) => {
+    const code = page.waitForRequest(/\/schedule-[0-9a-f]+\.js/);
+    await signInAs(page, USERS.layla.email, '/today');
+    await onToday(page);
+    await (await code).response();
+    // The orange has light in it. A button that stands back is one plain colour.
+    const lit = () => [...document.querySelectorAll('#main [role="button"], #main button')].some((node) => /^Ask .* for a date/.test(node.textContent ?? '') && getComputedStyle(node).backgroundImage !== 'none');
+    expect(await page.evaluate(lit)).toBe(true);
+    const show = await openedLate(page);
+    await expect.poll(() => page.evaluate(lit)).toBe(false);
+    await page.evaluate(`(() => {
+      const [lit, seen] = [${lit}, { back: false }];
+      const look = () => {
+        seen.back ||= lit();
+        requestAnimationFrame(look);
+      };
+      look();
+      Object.assign(window, { seen });
+    })()`);
+    await show.click();
+    await expect(heading(page, 'Schedule')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { seen: { back: boolean } }).seen.back)).toBe(false);
+  });
+
   test('is gone by the late days the first time too: the Schedule is fetched before it is asked for, and a press that comes sooner leaves Today once it is there', async ({ page }) => {
     let come = () => {};
     const slow = new Promise<void>((resolve) => (come = resolve));
@@ -1465,9 +1503,7 @@ test.describe('the way between Today and the Schedule', () => {
     await onToday(page);
     await expect.poll(() => code.length, { timeout: 15_000 }).toBe(1);
     const ticks = await flown(page);
-    await page.getByRole('main').getByRole('button', { name: /solution design document/ }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Show it in the Schedule' }).click();
+    await (await openedLate(page)).click();
     await page.waitForTimeout(500);
     await expect(page).toHaveURL(/\/today$/);
     come();

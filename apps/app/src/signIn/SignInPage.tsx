@@ -9,7 +9,7 @@ import { LargeThing } from '../kit/parts/LargeThing';
 import { Loading, NotLoaded } from '../kit/parts/States';
 import { Words } from '../kit/Words';
 import { Logo } from '../shell/Logo';
-import { useTheme } from '../theme/ThemeProvider';
+import { useTurns } from '../theme/useTurns';
 import { domProps, useDocumentTitle, web } from '../ui/web';
 import { Development } from './Development';
 import { Example } from './Example';
@@ -117,7 +117,7 @@ function NoWayIn({ asking, onAgain }: { asking: boolean; onAgain: () => void }) 
 /** Whose page it is, and the other language: nobody who isn't in yet has settings to change it in. */
 function Top() {
   const { layout, locale } = useLook();
-  const { setLocale } = useTheme();
+  const { setLocale } = useTurns();
   const other = locale === 'ar' ? 'en' : 'ar';
   return (
     <View role="banner" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20, minHeight: 44 }}>

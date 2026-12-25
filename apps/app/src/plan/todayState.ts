@@ -9,10 +9,16 @@
  * its party (E168), which asks nothing more of anyone here. Then late, by the due date; then work past
  * only its planned day; then what today asks of it. The schedule engine's own reading of progress is
  * used only for work on none of these.
+ *
+ * Today, the project's own day that the today line marks (docs/plan-and-tasks.md, "Today in the
+ * Schedule"), is also a light wash across the row, said in words too, so the colour is never the only
+ * sign. Phases, work already done, late work and work that waits carry none.
  */
 import type { PlanTask } from './data';
 
-export type RowState = 'done' | 'delivered' | 'waiting' | 'late' | 'pastPlannedDay' | 'behind' | 'on_track' | 'not_started' | 'startsToday' | 'shouldHaveStarted' | 'dueToday';
+export type TodayState = 'underway' | 'startsToday' | 'shouldHaveStarted' | 'dueToday';
+
+export type RowState = 'done' | 'delivered' | 'waiting' | 'late' | 'pastPlannedDay' | 'behind' | 'on_track' | 'not_started' | Exclude<TodayState, 'underway'>;
 
 type Stated = Pick<PlanTask, 'start' | 'finish' | 'status' | 'percentComplete' | 'summary' | 'milestone' | 'progress' | 'late' | 'waiting' | 'behind'> & Partial<Pick<PlanTask, 'delivered'>>;
 
@@ -27,4 +33,11 @@ export function rowState(task: Stated, today: string): RowState {
   if (!task.milestone && task.percentComplete === 0 && task.status !== 'in_progress' && task.start <= today) return task.start < today ? 'shouldHaveStarted' : 'startsToday';
   if (task.behind) return 'behind';
   return task.progress === 'not_started' ? 'not_started' : 'on_track';
+}
+
+export function todayState(task: Stated, today: string): TodayState | null {
+  const state = rowState(task, today);
+  if (state === 'shouldHaveStarted' || state === 'startsToday' || state === 'dueToday') return state;
+  if (task.summary || task.milestone || (state !== 'behind' && state !== 'on_track')) return null;
+  return task.start <= today && task.finish >= today ? 'underway' : null;
 }

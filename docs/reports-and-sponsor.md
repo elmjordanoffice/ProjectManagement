@@ -742,9 +742,9 @@ The sponsor has no edit control anywhere. Row-level security gives the sponsor n
 
 ### 11.4 Several projects
 
-A sponsor of two or more projects opens on a short list «مشاريعك», worst first (`docs/design-system.md` section 14.4): Off track, then At risk, then On track; then the nearest contract finish date; then the name.
+A sponsor of two or more projects opens on Today over all of them (`docs/one-today.md`): what needs them on any project first, then where each project is heading, worst first (`docs/design-system.md` section 14.4): Off track, then At risk, then On track; then the nearest contract finish date; then the name.
 
-Each row shows the project's colour dot and name, its status word and stone with "since", "Likely {date}, at the pace so far · contract {date}" «المتوقَّع {date} بالوتيرة الحالية · العقد {date}» (with no pace measured, "If the rest goes to plan, {date}" «إذا سار باقي العمل وفق الخطة: {date}», which is not called likely; with no date to give, "Too early to say when it will finish" «من السابق لأوانه تحديد موعد الانتهاء»; once finished, the day alone), "{n} things need you" «ما ينتظرك: {n أمر}» when any, and "Last changed". A row opens that project's six blocks. A sponsor of one project opens on its blocks directly.
+As built since 24 December 2026, the projects stand on one calendar («مشروعاك», "Your two projects"): each row is led by the project's name, with its status word and stone, its likely finish and its contract date, and whether something changed there since the last visit. A project has no colour of its own (`docs/design-system.md` section 3.5). The list as first designed gave each row the project's name, its status word and stone with "since", "Likely {date}, at the pace so far · contract {date}" «المتوقَّع {date} بالوتيرة الحالية · العقد {date}» (with no pace measured, "If the rest goes to plan, {date}" «إذا سار باقي العمل وفق الخطة: {date}», which is not called likely; with no date to give, "Too early to say when it will finish" «من السابق لأوانه تحديد موعد الانتهاء»; once finished, the day alone), "{n} things need you" «ما ينتظرك: {n أمر}» when any, and "Last changed". A row opens that project's six blocks. A sponsor of one project opens on its blocks directly.
 
 ### 11.5 Phone first
 

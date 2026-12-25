@@ -61,7 +61,7 @@ describe('the two languages', () => {
 
   it('count one, two, three and eleven right in Arabic', () => {
     expect([1, 2, 3, 11].map((n) => bare(ar.count(ar.load.over, n)))).toEqual(['يوم واحد فوق الطاقة', 'يومان فوق الطاقة', '3 أيام فوق الطاقة', '11 يومًا فوق الطاقة']);
-    expect([1, 2, 19].map((n) => bare(ar.count(ar.board.wait, n)))).toEqual(['ينتظرها التزام واحد', 'ينتظرها التزامان', 'ينتظرها 19 التزامًا']);
+    expect([1, 2, 19].map((n) => bare(ar.count(ar.board.wait, n)))).toEqual(['التزام واحد بانتظارها', 'التزامان بانتظارها', '19 التزامًا بانتظارها']);
   });
 
   it('name someone and how many others', () => {
