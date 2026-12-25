@@ -69,7 +69,7 @@ describe('the path of late work', () => {
 const matter = (kind: Matter['kind'], over: Partial<Matter> = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], count: 5, ...over }) as Matter;
 
 describe('what Today leads with', () => {
-  const lead = (matters: Matter[], hasContract: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract });
+  const lead = (matters: Matter[], hasContract: boolean | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
   const met = { taskId: 'accepted', name: 'accepted', early: 7, late: [], then: [], waiting: 0 };
 
   it('takes the first that is true', () => {
@@ -81,13 +81,21 @@ describe('what Today leads with', () => {
     expect(lead([matter('look_back', { on: '2027-03-12' }), matter('request', { key: 'later', on: '2027-03-16' }), matter('decision', { key: 'sooner', on: '2027-03-11' })])).toEqual({ kind: 'aside', key: 'sooner' });
     expect(lead([matter('decision', { on: '2027-03-25' })])).toBeNull();
     expect(lead([matter('facts')])).toEqual({ kind: 'facts', key: 'facts', count: 5 });
-    expect(leadOf({ matters: [matter('look_back')], today: TODAY, met, hasContract: true })).toEqual({ kind: 'met', met });
+    expect(leadOf({ matters: [matter('look_back')], today: TODAY, met, hasContract: true, hasPlan: true })).toEqual({ kind: 'met', met });
     expect(lead([])).toBeNull();
   });
 
   it('never takes a contract it has not read yet for none', () => {
     expect(lead([], null)).toBeNull();
     expect(lead([], false)).toEqual({ kind: 'contract' });
+  });
+
+  it('leads to the Schedule while nothing is planned, once the contract is here', () => {
+    expect(lead([], true, false)).toEqual({ kind: 'plan' });
+    expect(lead([], true, null)).toBeNull();
+    expect(lead([], null, false)).toBeNull();
+    expect(lead([], false, false)).toEqual({ kind: 'contract' });
+    expect(lead([matter('facts')], true, false)).toMatchObject({ kind: 'facts' });
   });
 });
 
