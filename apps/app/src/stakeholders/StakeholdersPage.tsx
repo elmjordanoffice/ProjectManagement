@@ -175,14 +175,15 @@ function Loaded({ read }: { read: StakesRead }) {
       {looked === 'here' ? null : (
         <AwaitedPanel looked={looked} reading={reading} title={m.registerPages.pages.stakeholders} gone={m.common.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={() => open(undefined)} />
       )}
+      {/* Each opens over the person or the message it is of, so its key says what it is as well. */}
       {beside?.what === 'plan' ? <MessageForm key={`to ${beside.to}`} of={null} to={beside.to} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.message.planned)} /> : null}
-      {beside?.what === 'message' ? <MessageForm key={beside.of.id} of={messageNow(beside.of)} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'message' ? <MessageForm key={`message ${beside.of.id}`} of={messageNow(beside.of)} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
       {beside?.what === 'add' ? <PersonForm of={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.person.added)} /> : null}
-      {beside?.what === 'place' ? <PersonForm key={beside.of.id} of={personNow(beside.of)} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
-      {beside?.what === 'stand' ? <StandForm key={beside.of.id} of={personNow(beside.of)} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
+      {beside?.what === 'place' ? <PersonForm key={`place ${beside.of.id}`} of={personNow(beside.of)} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'stand' ? <StandForm key={`stand ${beside.of.id}`} of={personNow(beside.of)} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
       {beside?.what === 'aside' ? (
         <AsidePanel
-          key={beside.of.id}
+          key={`aside ${beside.of.id}`}
           of={{ table: beside.table, id: beside.of.id, version: live<{ id: string; version: number }>(beside.of, [...people, ...drafts.people, ...messages, ...drafts.messages]).version }}
           name={beside.name}
           w={w}
@@ -195,7 +196,7 @@ function Loaded({ read }: { read: StakesRead }) {
           }}
         />
       ) : null}
-      {beside?.what === 'days' ? <ScheduleRowSheet key={beside.of.id} row={beside.of} onClose={close} /> : null}
+      {beside?.what === 'days' ? <ScheduleRowSheet key={`days ${beside.of.id}`} row={beside.of} onClose={close} /> : null}
       <ExportOf open={beside?.what === 'export'} register="stakeholders" name={m.registerPages.names.stakeholders} onClose={close} />
     </>
   );
