@@ -197,7 +197,8 @@ export const knowledgeRouter = router({
               where k.keeper_id = app.user_id() and k.check_asked_at is not null and k.status = 'published' order by k.check_asked_at, k.id`,
         )
       ).rows;
-      return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, version: r.version, asked: asked(r, ctx.config.ALMODEER_TODAY, ctx.userId)! }));
+      // A term is called by its own name in the reader's language, so both of its names go with it.
+      return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, fields: r.kind === 'term' ? r.fields : null, version: r.version, asked: asked(r, ctx.config.ALMODEER_TODAY, ctx.userId)! }));
     }),
   ),
 

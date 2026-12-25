@@ -19,6 +19,7 @@ import { stoodOf } from '../sponsor/sponsor';
 import { StatusTile, useStanding } from '../sponsor/Standing';
 import { GoLiveTile, Waits } from '../Stands';
 import { goLiveOf } from '../standing';
+import { useToCheckWay } from '../toCheck';
 
 /** What someone who follows the project may read of it, each part waiting or failing by itself. */
 function useFollowed(projectId: string) {
@@ -70,7 +71,7 @@ function TheDay({ reads }: { reads: Followed }) {
   const stands = goLive ? 'half' : 'full';
   const date = say.day(today);
   const head = { on: today, line: layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date), onAsk: useAsk() };
-  const foot = [useSinceWay(), { words: words.stageIs(m.stages[reads.project.data!.phase]), ...go({ href: '/report/stages' }) }, ...useOutWays()];
+  const foot = [useToCheckWay(), useSinceWay(), { words: words.stageIs(m.stages[reads.project.data!.phase]), ...go({ href: '/report/stages' }) }, ...useOutWays()];
   return (
     <>
       <TilePage head={status ? <StandsHead {...head} status={status} /> : <DateHead {...head} reads={reads} />}>

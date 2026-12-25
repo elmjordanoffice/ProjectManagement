@@ -1942,6 +1942,19 @@ const checks: Check[] = [
       return /^\/knowledge\/library\/.+/.test(went) ? null : `the way led to "${went}"`;
     },
   },
+  // Whoever is asked to check what they keep in Knowledge finds it on the page they start the day on, whichever that is.
+  ...['p1-today/check', 'p1-mine/check', 'p1-all/check', 'p1-sponsor/check', 'p1-observer/check', 'p1-observer/startsCheck'].map((story) => ({
+    name: `asked to check it: ${story} says so and opens the item asked about longest`,
+    story,
+    width: 390,
+    run: async (page: Page, lang: Lang) => {
+      const line = page.getByRole('link', { name: pick(lang, /to check in Knowledge|^Getting a hosting environment/, /بانتظار مراجعتك في المعرفة|^Getting a hosting environment/) });
+      if ((await line.count()) !== 1) return `${await line.count()} lines say so`;
+      await line.click();
+      const went = await page.evaluate(() => document.documentElement.dataset.went ?? '');
+      return went === '/knowledge/library/k1' ? null : `it led to "${went}"`;
+    },
+  })),
   {
     name: 'archive: where a check names six papers, the action leads to their list and not into the first of them, and each opens from there',
     story: 'p4-archive/six',

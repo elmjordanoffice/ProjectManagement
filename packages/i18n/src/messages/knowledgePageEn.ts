@@ -167,6 +167,13 @@ export const knowledgePageEn = {
     saved: 'Saved',
   },
 
+  /** What colleagues asked the reader to check, on the reader's own Today. */
+  onToday: {
+    /** After its own number. */
+    waits: plural({ one: 'thing to check in Knowledge: “{item}”', other: 'things to check in Knowledge' }),
+    foot: plural({ one: 'Something to check in Knowledge: “{item}”', other: '{count} things to check in Knowledge' }),
+  },
+
   lesson: {
     name: 'Lesson',
     beside: 'From {project}, {date}',

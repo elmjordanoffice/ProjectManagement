@@ -11,6 +11,7 @@ import type { Lead } from './leading';
 import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
 import { useMarks, useTalkRows } from '../Talk';
+import { useToCheck } from '../toCheck';
 import { canStart, underWay } from './ready';
 import { cardOf, comingRow, laterThing } from './rows';
 
@@ -52,12 +53,13 @@ export function ComingPanel() {
   );
 }
 
-/** What can wait: from the conversation first, since somebody asks there, then the undated work of the plan. */
+/** What can wait: from the conversation and from Knowledge first, since somebody asks there, then the undated work of the plan. */
 export function useSpare() {
   const { m } = useLook();
   const { day, say } = useDayPage();
   const said = useTalkRows(useMarks());
-  return [...said, ...(day.list!.later ?? []).map((row) => laterThing(row, { m, say }))];
+  const toCheck = useToCheck();
+  return [...said, ...(toCheck ? [toCheck] : []), ...(day.list!.later ?? []).map((row) => laterThing(row, { m, say }))];
 }
 
 /** Work with no date: how many of each kind, and the way in. */

@@ -179,6 +179,7 @@ What needs the person is one list, `matters.list`, which the server composes for
 | The same | A decision addressed to them; a value due on a benefit they own | The sponsor; a benefit's owner |
 | The same | A delivery that waits for their answer; what their side owes and can give now | A client's or vendor's representative |
 | Others wait on you | The person's own work that others wait on, with how many and never who. What stands in the list already isn't said twice | Everyone on our side |
+| The same | What a colleague asked the person to check in Knowledge, with who asked and when. It is of no project, so nothing goes from one project to another with it (`docs/knowledge-and-archive.md` section 15) | Whoever keeps the item |
 | Not heard yet | Whom nothing was heard from, needed soonest first | Managers |
 | Due on an archived project | Values due (section 5.7) | The benefit's owner, or its managers |
 | From an earlier project | One lesson that may fit, with its three answers | Managers |

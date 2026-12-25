@@ -23,6 +23,7 @@ import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Part
 import { spoken } from '../says';
 import { CostTile, GoLiveTile, Stands, Waits, type Standing } from '../Stands';
 import { costOf, goLiveOf } from '../standing';
+import { useToCheckWay } from '../toCheck';
 import { AnswerTile, AskFirst, DecideTile, useDecisions, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
 import { otherDates, valueDue, type DecideMatter, type ValueMatter } from './sponsor';
@@ -121,7 +122,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const news = useNews(read);
   const others = read ? [] : held.projects.filter((p) => p.id !== projectId);
   const since = useSinceWay();
-  const ways = [news.length ? null : since, useStandupWay(), ...useOutWays(false)];
+  const ways = [useToCheckWay(), news.length ? null : since, useStandupWay(), ...useOutWays(false)];
   const half: TileSize = risks.length && news.length ? 'half' : 'full';
   const date = words.day(today);
   const line = layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);

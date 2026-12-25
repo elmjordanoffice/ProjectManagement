@@ -6,6 +6,7 @@ import Today from '../../../app/app/(app)/today/index';
 import conversation from '../answers/p1-conversation.json';
 import captured from '../answers/p1-mine.json';
 import { Refused, served, type Answers } from '../served';
+import { toCheck } from '../answers/toCheck';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Commitments = AppRouterOutputs['commitments']['list'];
@@ -106,6 +107,9 @@ export default {
   late: page(living()),
   /** Something was announced to the team, a message names them, and one of their own may be a commitment. */
   said: page({ ...living(), ...talk }),
+  /** A colleague asked them to check what they keep in Knowledge, with the conversation's own and alone. */
+  check: page({ ...living(), ...talk, ...toCheck(1) }),
+  checkAlone: page({ ...living(), ...toCheck(2) }),
   delivered: day([own], handed(['Solution design accepted'])),
   own: day([], as((c) => (c.name === DOC || c.due < '2027-03-01' || (mine(c) && !c.milestone && c.name !== HANDBOOK) ? { kept: true, overdue: false, doneOn: '2027-02-14' } : mine(c) && c.milestone ? { delivered: { on: '2027-03-10', daysAfter: 0, to: 'client' as const }, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : { overdue: false, heldUp: false }))),
   asked: page(living({ ...matters, matters: [{ ...own, askedBy: 'Layla Haddad', askedOn: matters.today }] })),
