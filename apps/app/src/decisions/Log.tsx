@@ -19,7 +19,7 @@ import { initialsOf } from '../ui/initials';
 import { Framed } from './LogPage';
 import { useDecisionWords } from './parts';
 import { decisionHref, type DecisionsSpace } from './place';
-import { aheadOf, dayOf, groupOf, groupsOf, logHeadline, SHOWS, showFrom, type Shown } from './view';
+import { aheadOf, dayOf, groupOf, groupsOf, logHeadline, replacedOf, SHOWS, showFrom, type Shown } from './view';
 
 /** How many decisions one list holds before the ways to see part of it are offered. */
 const MANY = 8;
@@ -148,12 +148,15 @@ function Decided({ group, log, space, w }: { group: Group; log: DecisionLog; spa
 
 /** Whose it is while it is open; what was chosen, and what came of it, once it is decided. */
 function noteOf(d: DecisionItem, log: DecisionLog, w: DecisionPageWords, locale: Locale): ReactNode {
+  const { after, before } = replacedOf(d, log.decisions);
+  const instead = before?.decidedOn ? w.inPlaceOf(before.decidedOn) : null;
   if (d.status === 'open') {
     const whose = d.askedOf && !d.askedOf.me ? w.whoseWith(d.askedOf.name) : d.askedOf?.me || log.canDecide ? w.whose.you : w.whose.manager;
-    return d.askedOf ? whose : <Facts of={[whose, w.optionsOf(d.options)]} />;
+    const facts = d.askedOf ? whose : <Facts of={[whose, w.optionsOf(d.options)]} />;
+    return instead ? <Lines of={[facts, instead]} /> : facts;
   }
-  const then = d.outcome ? w.turned[d.outcome] : !d.toLookBack && d.lookBackOn ? w.lookOnOf(d.lookBackOn) : null;
-  return <Lines of={[d.chosen ? w.choseOf(optionLabel(locale, d.chosen)) : null, then]} />;
+  const then = after ? w.replaced[after] : d.outcome ? w.turned[d.outcome] : !d.toLookBack && d.lookBackOn ? w.lookOnOf(d.lookBackOn) : null;
+  return <Lines of={[d.chosen ? w.choseOf(optionLabel(locale, d.chosen)) : null, instead, then]} />;
 }
 
 /** Who holds it, or that its date has passed. */

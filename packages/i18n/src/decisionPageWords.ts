@@ -28,6 +28,7 @@ const words = {
     chose: 'Chosen: {option}',
     turned: { as_expected: 'It turned out as expected', better: 'It turned out better', worse: 'It turned out worse', mixed: 'It turned out mixed' },
     lookOn: 'Look back on it on {date}',
+    replaced: { later: 'A later decision took its place', again: 'It is being decided again', inPlaceOf: 'In place of the decision of {date}', state: 'No longer stands' },
     question: 'A question to decide',
     decision: 'A decision',
     looked: 'A decision, looked back on',
@@ -161,6 +162,7 @@ const words = {
     chose: 'الخيار المتّخذ: {option}',
     turned: { as_expected: 'جاءت النتيجة كما كان متوقعًا', better: 'جاءت النتيجة أفضل من المتوقع', worse: 'جاءت النتيجة أسوأ من المتوقع', mixed: 'كانت النتيجة متفاوتة' },
     lookOn: 'موعد مراجعته {date}',
+    replaced: { later: 'حلّ محلّه قرار لاحق', again: 'يُعاد البتّ فيه', inPlaceOf: 'بدلًا من قرار {date}', state: 'لم يعد قائمًا' },
     question: 'سؤال للبتّ فيه',
     decision: 'قرار',
     looked: 'مراجعة قرار',
@@ -291,6 +293,7 @@ export function decisionPageWords(locale: Locale, today: string) {
     readyFor: (name: string) => interpolate(w.whose.ready, { name: called(name) }),
     choseOf: (option: string) => interpolate(w.chose, { option: isolateName(locale, option.replace(/[.،]$/, '')) }),
     lookOnOf: (on: string) => interpolate(w.lookOn, { date: day(on) }),
+    inPlaceOf: (on: string) => interpolate(w.replaced.inPlaceOf, { date: day(on) }),
     /** Whose question it is, and since when. */
     sinceOf: (by: { me: boolean; name: string | null }, on: string) => (by.me ? interpolate(w.yoursSince, { date: day(on) }) : by.name ? interpolate(w.since, { name: personName(locale, by.name), date: day(on) }) : interpolate(w.sinceAny, { date: day(on) })),
     asksYouOf: (name: string | null, on: string) => (name ? interpolate(w.asksYou, { name: personName(locale, name), date: day(on) }) : interpolate(w.sinceAny, { date: day(on) })),
