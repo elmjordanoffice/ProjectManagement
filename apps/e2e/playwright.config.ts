@@ -55,6 +55,8 @@ export default defineConfig({
     // same name, since it marks a milestone done that the report journeys read as late.
     { name: 'reports', testMatch: /\/reports\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'reports', testMatch: /\/report-files\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Last, what a manager does while Deputy is still writing (report-writing.spec.ts): it archives the project and restores it.
+    { name: 'reports', testMatch: /\/report-writing\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the
@@ -136,8 +138,8 @@ export default defineConfig({
     { name: 'conversation', testMatch: /\/conversation\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // How the app feels in the hand (docs/architecture.md section 7), and what somebody typed, on the demo as seeded: `playwright test --project=feel`.
     { name: 'feel', testMatch: /\/(feel|letters|typed)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
-    // Then how a task opens while the plan is still on its way (opened-task.spec.ts), on a database the file makes afresh.
-    { name: 'feel', testMatch: /\/opened-task\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Then how a task, and any other record, opens while what it is read from is still on its way, on a database each file makes afresh.
+    { name: 'feel', testMatch: /\/opened-(task|records)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

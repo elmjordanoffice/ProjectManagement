@@ -1,8 +1,7 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
-import type { PlanLink } from './data';
 import { dayNumber, isoOf } from './scale';
 
 export { parseDay } from '../lib/dates';
@@ -75,13 +74,6 @@ export function day(locale: Locale, iso: string, style: 'short' | 'medium' | 'da
   return formatDate(locale, `${iso}T00:00:00Z`, style);
 }
 
-/** The Sunday that starts the week a date falls in, so something put off "this week" comes back the next. */
-export function weekStart(iso: string): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
-  return d.toISOString().slice(0, 10);
-}
-
 /**
  * "10 Mar, 14:05": a comment or a change dated on the project's own day, with its time on the person's own
  * clock, so a project whose day is set apart from the calendar dates its changes as its other days.
@@ -102,38 +94,12 @@ export function days(locale: Locale, m: Messages, count: number): string {
   return pluralise(locale, m.plan.days, count);
 }
 
-/** "Finish to start, wait 2 days" for a link, or "Finish to start, 2 days early" for a lead (a negative lag). */
-export function linkLabel(locale: Locale, m: Messages, link: Pick<PlanLink, 'type' | 'lag' | 'lagUnit'>): string {
-  const type = m.plan.linkTypes[link.type];
-  if (link.lag === 0) return type;
-  // The wording carries the direction, so the amount is always positive.
-  const size = Math.abs(link.lag);
-  const amount = link.lagUnit === '%' ? formatPercent(locale, size / 100) : pluralise(locale, m.plan.days, size);
-  return interpolate(link.lag > 0 ? m.plan.linkWait : m.plan.linkLead, { type, amount });
-}
-
-/** "3FS+2d" style for one link, as the predecessors column writes it. */
-export function linkCode(row: number, link: Pick<PlanLink, 'type' | 'lag' | 'lagUnit'>): string {
-  const type = link.type === 'FS' && link.lag === 0 ? '' : link.type;
-  const lag = link.lag === 0 ? '' : `${link.lag > 0 ? '+' : ''}${link.lag}${link.lagUnit === '%' ? '%' : 'd'}`;
-  return `${row}${type}${lag}`;
-}
-
 // Names and lists are written one way on a page and in a file (packages/i18n/src/names.ts).
 export { isolateName as isolate, joinList, names, personName } from '@almodeer/i18n';
 
 /** A task or commitment named inside a sentence: quoted «…» and isolated on an Arabic page, as it is in English. */
 export function taskName(locale: Locale, name: string): string {
   return locale === 'ar' ? `«${FSI}${name}${PDI}»` : name;
-}
-
-/**
- * An item's name quoted in an Arabic line where it may wrap, such as Today's next commitment: the marks
- * «…» sit inside the name's own direction, so an English name that runs onto a second line keeps them at
- * its ends, as the stand-up's question does. The template leaves the marks to it. In English, the name as it is.
- */
-export function quotedName(locale: Locale, name: string): string {
-  return locale === 'ar' ? `${FSI}«${name}»${PDI}` : name;
 }
 
 /** Task names in a sentence: «A» و«B» in Arabic, "A and B" in English; `or` for a choice between them. */

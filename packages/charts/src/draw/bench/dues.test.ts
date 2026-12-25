@@ -39,6 +39,14 @@ describe('releases on one line of time', () => {
     for (const { s } of laid.places.filter(({ key }) => key.startsWith('month:'))) expect(lines.every(([x]) => x! < s || x! > s + 30)).toBe(true);
   });
 
+  it('keeps what the days rest on over the first name, on two lines too', () => {
+    const large: WorkRoom = { ...room(1100), scale: 1.5, small: 27, sizeOf: (key) => (key === 'basis' ? { width: 180, height: 54 } : key.startsWith('name:') ? { width: 180, height: 96 } : { width: 200, height: 27 }) };
+    const laid = layDues(large, { today, rows: [one, two], nameWidth: () => 45 });
+    const [basis, name] = [place(laid, 'basis'), place(laid, 'name:one')];
+    expect(basis.y + 54).toBeLessThanOrEqual(laid.rows[0]!.y);
+    expect(basis.y + 54).toBeLessThan(name.y - 48);
+  });
+
   it('is red only past the day it is due', () => {
     expect(late(lay(1100, [one, two]))).toEqual([]);
     expect(late(lay(1100, [{ ...one, likely: one.due }]))).toEqual([]);

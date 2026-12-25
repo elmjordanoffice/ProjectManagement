@@ -852,6 +852,8 @@ describe('sprints and the board (sections 7 and 9)', () => {
       await q("select app.cancel_sprint($1, $2, 'The goal no longer makes sense.', $3)", [S.s4, await version(q, 'sprint', S.s4), TODAY]);
       expect(await count(q, 'select count(*) as n from plan_task where sprint_id = $1', [S.s4])).toBe(0);
       expect((await q('select state from sprint where id = $1', [S.s4]))[0]!.state).toBe('cancelled');
+      // A cancelled sprint takes no days (decision E50), so another may have them.
+      expect(await q('insert into sprint (id, org_id, project_id, starts_on, ends_on) select app.uuidv7(), org_id, project_id, starts_on, ends_on from sprint where id = $1 returning state', [S.s4])).toEqual([{ state: 'planned' }]);
     });
   });
 

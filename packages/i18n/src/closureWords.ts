@@ -68,22 +68,6 @@ export function packSentence(locale: Locale, p: PackSentenceInput): string {
   }
 }
 
-/** The party's own representative's sentence for a sent pack: who handed it over, and by when to answer. */
-export function packToPartySentence(locale: Locale, p: { org: string; sentOn: string; answerBy: string }): string {
-  return interpolate(words(locale).sentence.toParty, { org: apart(locale, p.org), date: longDate(locale, p.sentOn), due: longDate(locale, p.answerBy) });
-}
-
-/**
- * The packs' list answers what each party receives: "1 closure pack: sent to Qamar Health Cluster, no answer yet."
- * `shared`: the reader is sent only the packs shared with them, so an empty list says that and no more.
- */
-export function packsSummary(locale: Locale, packs: readonly { state: keyof ReturnType<typeof words>['list']['states']; party: string }[], shared = false): string {
-  const w = words(locale).list;
-  if (packs.length === 0) return shared ? w.noneShared : pluralise(locale, w.sentence, 0);
-  const states = packs.map((p) => interpolate(w.states[p.state], { party: apart(locale, p.party) }));
-  return interpolate(w.summary, { packs: pluralise(locale, w.counted, packs.length), states: states.join(locale === 'ar' ? '؛ ' : '; ') });
-}
-
 /** Code's own covering letter (section 11.1), used when Deputy is off and as the pack's first letter. */
 export function codeLetter(locale: Locale, p: { party: string; org: string; agreement: string | null; answerBy: string }): string {
   const w = words(locale).letter;
@@ -91,22 +75,9 @@ export function codeLetter(locale: Locale, p: { party: string; org: string; agre
   return p.agreement ? interpolate(w.code, { ...params, agreement: apart(locale, p.agreement) }) : interpolate(w.codeNoAgreement, params);
 }
 
-/** The archive check's line for a pack sent with no answer (section 4.9). */
-export function packAwaitingLine(locale: Locale, p: { number: number; party: string; sentOn: string }): string {
-  return interpolate(words(locale).archive.awaiting, { k: formatNumber(locale, p.number), party: apart(locale, p.party), date: longDate(locale, p.sentOn) });
-}
-
 /** The refusal when an item changed since approval, naming it (section 4.4): a description's own full stop ends its part. */
 export function itemChangedLine(locale: Locale, item: string): string {
   return interpolate(words(locale).errors.itemChanged, { item: apart(locale, item.replace(/[.。]\s*$/, '')) });
-}
-
-/** A pack link's line in the history (section 4.6): who made it, when it expires, and how often it was opened. */
-export function packLinkLine(locale: Locale, l: { by: string; madeOn: string; expiresOn: string; opens: number; lastOpenedOn: string | null }): string {
-  const w = words(locale).link;
-  const params = { name: apart(locale, l.by), date: longDate(locale, l.madeOn), expires: longDate(locale, l.expiresOn) };
-  if (l.opens === 0 || !l.lastOpenedOn) return interpolate(w.historyUnopened, params);
-  return interpolate(w.history, { ...params, opens: closurePhrase(locale, 'opens', l.opens), last: longDate(locale, l.lastOpenedOn) });
 }
 
 /** Closing's handover met from a pack: "Closure pack accepted on {date} · {party}" (section 4.8). */

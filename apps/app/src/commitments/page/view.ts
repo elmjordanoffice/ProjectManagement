@@ -233,7 +233,7 @@ export interface Bit {
   strong?: boolean;
 }
 
-/** "19 wait behind it", the number standing out. */
+/** "19 wait on it", the number standing out. */
 export function counted(words: string): Bit[] {
   const [, before = '', number, after = ''] = /^(\D*)(\d+)(.*)$/.exec(words) ?? [];
   return number ? [{ words: before }, { words: number, strong: true }, { words: after }].filter((bit) => bit.words) : [{ words }];

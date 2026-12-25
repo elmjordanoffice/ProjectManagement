@@ -31,21 +31,6 @@ export function risksSentence(w: RegisterWords, c: { total: number; attention: n
   return c.attention === 0 ? r.none : pluralise(w.locale, r.sentence, c.attention);
 }
 
-/** Over a map that draws every open risk (Today's card): how many are open, then how many of those need attention. */
-export function openRisksSentence(w: RegisterWords, c: { total: number; open: number; attention: number }): string {
-  const r = w.m.registerPages.risks;
-  if (c.total === 0) return r.empty;
-  if (c.open === 0) return r.open.none;
-  if (c.open === 1) return c.attention > 0 ? r.open.oneAttention : r.open.one;
-  const words = r.open.attention;
-  const said = () => {
-    if (c.attention === 0) return c.open === 2 ? words.noneOfTwo : words.none;
-    if (c.open === 2) return pluralise(w.locale, words.ofTwo, c.attention);
-    return c.attention === c.open ? words.all : pluralise(w.locale, words.ofMore, c.attention);
-  };
-  return interpolate(r.open.line, { open: pluralise(w.locale, r.open.many, c.open), attention: said() });
-}
-
 /** Risks and issues → RAID log: "{n} entries need attention." */
 export function raidSentence(w: RegisterWords, c: { total: number; attention: number }): string {
   const r = w.m.registerPages.raid;

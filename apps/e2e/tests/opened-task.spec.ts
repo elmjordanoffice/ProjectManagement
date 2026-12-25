@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 import { taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, presetLook, said, signInAs, trpc } from './helpers';
+import { lateReading, leave, type LateReading } from './late-reading';
 
 /**
  * A task opens in its panel from anywhere, though the list it was pressed in and the plan it is read from are asked for apart
@@ -32,60 +33,18 @@ async function takeAway(request: APIRequestContext): Promise<void> {
   if (tasks.length) await trpc(request, 'plan.deleteTasks', { projectId: DEMO.project, tasks }, 'mutation');
 }
 
-interface PlanHere {
-  /** The page's next readings of the plan bring it as it read it last. `once`: the first does, and those after it wait. */
-  older: (once?: 'once') => void;
-  hold: () => void;
-  fail: () => void;
-  /** What waits is answered, and from here on as the server has it. */
-  now: () => void;
-}
-
-/** What this page is told when it asks for the plan. What is asked for in the same request is answered as usual, and comes with it. */
-async function planOn(page: Page): Promise<PlanHere> {
-  let last: unknown;
-  let stands: 'older' | 'failed' | 'now' = 'now';
-  let once = false;
-  let held = Promise.resolve();
-  let go = () => undefined as void;
-  const asks = (url: URL) => decodeURIComponent(url.pathname).split('/trpc/')[1]?.split(',') ?? [];
-  const hold = () => void (held = new Promise((resolve) => (go = resolve)));
-  await page.route(
-    (url) => asks(url).includes('plan.get'),
-    async (route) => {
-      await held;
-      const as = stands;
-      if (once) {
-        once = false;
-        hold();
-      }
-      const response = await route.fetch();
-      const body = (await response.json()) as unknown[];
-      const at = asks(new URL(route.request().url())).indexOf('plan.get');
-      if (as === 'now') last = body[at];
-      const failed = { error: { json: { message: 'internal', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'plan.get' } } } };
-      await route.fulfill({ response, json: as === 'now' ? body : body.with(at, as === 'older' ? last : failed) });
-    },
-  );
-  const turn = (to: typeof stands) => () => ((stands = to), go());
-  const older: PlanHere['older'] = (first) => {
-    stands = 'older';
-    once = first === 'once';
-  };
-  return { older, hold, fail: turn('failed'), now: turn('now') };
-}
-
 const opened = (page: Page): Locator => page.getByRole('dialog', { name: TASK });
 const opening = (page: Page): Locator => page.getByRole('dialog', { name: w.loading });
 const row = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: new RegExp(TASK) }).first();
 
 /** Layla, whose page has read the plan before the task is added to it. */
-async function before(browser: Browser, size: { width: number; height: number }): Promise<{ page: Page; plan: PlanHere; id: string }> {
+async function before(browser: Browser, size: { width: number; height: number }): Promise<{ page: Page; plan: LateReading; id: string }> {
   const page = await (await browser.newContext({ viewport: size, hasTouch: size.width < 700, reducedMotion: 'reduce' })).newPage();
   await presetLook(page, 'en', 'light');
-  const plan = await planOn(page);
+  const plan = await lateReading(page, 'plan.get');
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(page.getByRole('main').getByText('Write the solution design document').first()).toBeVisible();
+  await plan.kept();
   plan.older();
   return { page, plan, id: await add(page.request) };
 }
@@ -115,20 +74,20 @@ for (const { on, size } of VIEWS) {
         await opened(page).getByRole('button', { name: 'Close' }).click();
         await expect(opened(page)).toHaveCount(0);
         await takeAway(page.request);
-        await page.context().close();
+        await leave(page);
       });
     }
 
     test('a task that was added after the plan was read opens from a link to it', async ({ browser }) => {
       const { page, plan, id } = await before(browser, size);
-      plan.older('once');
+      plan.hold();
       await page.goto(`/run/tasks?task=${id}`);
       await expect(opening(page)).toBeVisible();
       plan.now();
       await expect(opened(page)).toContainText(USERS.yousef.name);
       await expect(said(page, w.gone)).toHaveCount(0);
       await takeAway(page.request);
-      await page.context().close();
+      await leave(page);
     });
 
     test('without a line, or when the plan can’t be read, a task isn’t gone: its panel says that it didn’t load, and opens it once it can', async ({ browser }) => {
@@ -150,14 +109,30 @@ for (const { on, size } of VIEWS) {
       await expect(again).toBeVisible();
       await expect(unread).toContainText('Check your connection and try again.');
       await page.context().setOffline(false);
-      // The plan is asked for again as the line comes back, and fails once more: now the person asks.
-      await expect(unread).toContainText('Try again in a moment.');
+      // The plan is asked for again as the line comes back, and fails once more: now the person asks. The panel says so once it
+      // has; before the plan is on its way it says for an instant to try again, which is no failure yet.
+      await expect(unread).toContainText('Something went wrong on our side. Try again in a moment.');
       plan.now();
       await again.click();
       await expect(opened(page)).toContainText(USERS.yousef.name);
       await expect(said(page, w.gone)).toHaveCount(0);
       await takeAway(page.request);
-      await page.context().close();
+      await leave(page);
+    });
+
+    test('a task that was pressed without a line opens by itself once the line is back', async ({ browser }) => {
+      const { page, plan } = await before(browser, size);
+      await page.goto('/run/commitments?view=list');
+      await expect(row(page)).toBeVisible();
+      await page.context().setOffline(true);
+      await row(page).click();
+      await expect(page.getByRole('dialog', { name: w.failed })).toContainText('Check your connection and try again.');
+      plan.now();
+      await page.context().setOffline(false);
+      await expect(opened(page)).toContainText(USERS.yousef.name);
+      await expect(said(page, w.gone)).toHaveCount(0);
+      await takeAway(page.request);
+      await leave(page);
     });
 
     test('a task that somebody else deletes closes its panel and says why, and one that a person deletes in it needs no word more', async ({ browser }) => {
@@ -176,7 +151,7 @@ for (const { on, size } of VIEWS) {
       await expect.poll(async () => (await planNow(page.request)).tasks.some((t) => t.name === TASK)).toBe(false);
       await expect(page.getByRole('button', { name: /^Undo/ }).first()).toBeVisible();
       await expect(said(page, w.gone)).toHaveCount(0);
-      await page.context().close();
+      await leave(page);
     });
   });
 }
@@ -194,5 +169,5 @@ test('a link to a task that was deleted and one to a task that never was say the
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   }
-  await page.context().close();
+  await leave(page);
 });

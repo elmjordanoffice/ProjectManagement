@@ -136,16 +136,6 @@ export interface MessageFacts {
   announcement: { until: string; ended: boolean } | null;
 }
 
-/** The person whose words a message holds: the one it quotes, else the one who wrote it (section 5.6). */
-export function speakerOf(m: Pick<MessageFacts, 'authorPersonId' | 'said'>): string | null {
-  return m.said ? m.said.personId : m.authorPersonId;
-}
-
-/** The day the words were said, from which a date named in them is counted (section 6.5). */
-export function saidOnDay(m: Pick<MessageFacts, 'onDay' | 'said'>): string {
-  return m.said ? m.said.on : m.onDay;
-}
-
 /** The person reading, as the rules below know them. */
 export interface ChannelReader extends ChannelPerson {
   userId: string;
@@ -181,11 +171,6 @@ export function firstNew(messages: readonly Pick<MessageFacts, 'id' | 'number' |
 /** An announcement's last day when none is given: a week after the day it is made. */
 export function announcementLastDay(from: string): string {
   return addCalendarDays(from, CONVERSATION_LIMITS.announcementDays);
-}
-
-/** Whether a day can be an announcement's last: from the day it is made to fourteen days after. */
-export function isAnnouncementLastDay(until: string, from: string): boolean {
-  return until >= from && until <= addCalendarDays(from, CONVERSATION_LIMITS.announcementDaysAtMost);
 }
 
 /** Whether an announcement still stands: its last day is not past, and it was neither ended nor removed. */

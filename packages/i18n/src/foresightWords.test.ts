@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actualLines, chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
+import { chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -176,17 +176,3 @@ describe('the project the outside view is read on', () => {
   });
 });
 
-describe('a task\'s actual dates (section 4)', () => {
-  it('shows them, or says the Schedule\'s dates stand', () => {
-    const unbroken = (lines: string[]) => lines.map((l) => l.replace(/\u00a0/g, ' '));
-    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }))).toEqual(['Started 24 January 2027', 'Finished 4 February 2027']);
-    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }, 'medium'))).toEqual(['Started 24 Jan 2027', 'Finished 4 Feb 2027']);
-    expect(unbroken(actualLines('en', { actualStartOn: null, actualFinishOn: null, percentComplete: 100, keptFrom: '2027-03-10' }))).toEqual(['Actual dates are kept from 10 March 2027; this one shows its Schedule dates.']);
-    // Under the label «الفعلي», each part says only what it is: «البدء» and «الانتهاء».
-    const ar = actualLines('ar', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' });
-    expect(unbroken(ar)).toEqual(['البدء 24 يناير 2027', 'الانتهاء 4 فبراير 2027']);
-    expect(ar.join(' · ')).not.toContain('الفعلي');
-    // A part is kept on one line, its word with its date: no plain space inside it.
-    expect(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toBe('Started\u00a024\u00a0January\u00a02027');
-  });
-});

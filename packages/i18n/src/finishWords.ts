@@ -48,10 +48,6 @@ export interface DeliveredForWords {
 /** A date's label: "Contract date", "If the rest goes to plan", "At the pace so far", "Finished". */
 export const finishBasis = (locale: Locale, basis: keyof typeof finishEn.basis): string => words(locale).basis[basis];
 
-/** A date with its label: "At the pace so far: 8 December 2027". */
-export const finishDateLabel = (locale: Locale, basis: keyof typeof finishEn.basis, date: string, length: DateLength = 'long'): string =>
-  interpolate(words(locale).labelled, { label: finishBasis(locale, basis), date: dateOf(locale, date, length) });
-
 /** Why there is no date, or none at the pace so far. */
 export const noDateText = (locale: Locale, reason: keyof typeof finishEn.noDate): string => words(locale).noDate[reason];
 
@@ -176,7 +172,3 @@ export function dueDayText(locale: Locale, due: string, other: string | null | u
   const [a, b] = [due, other].sort() as [string, string];
   return interpolate(words(locale).twoDays, { first: dateOf(locale, a, firstOfTwo(a, b, length)), second: dateOf(locale, b, length) });
 }
-
-/** How many contract dates are already missed, are expected to be, or were met after their day: never one count for two of them. */
-export const missedCountText = (locale: Locale, which: 'missed' | 'expected' | 'metLate', count: number): string =>
-  pluralise(locale, words(locale)[which === 'expected' ? 'expectedMissed' : which], count);

@@ -56,31 +56,6 @@ export interface ChainProps {
   onList: () => void;
 }
 
-/** A thing past its date, as `Lates` draws it. */
-export interface PastDue {
-  id: string;
-  name: string;
-  /** Whose it is; the first of them, where it is several people's. */
-  who: Person | null;
-  /** What stands under its name: whose it is, its date, how much is done. */
-  facts: readonly string[];
-  due: Day;
-  /** What would move it, in words; `mine` where it can be asked for, and doesn't wait for something else. */
-  moves: { words: string; mine: boolean } | null;
-  open: Press;
-}
-
-/** `Lates`: everything past its date against one line for today. In the order of what each holds up, never of its days. */
-export interface LatesProps {
-  today: Day;
-  /** What its rows are, for a screen reader. */
-  label: string;
-  /** The rows, and headings over those that follow. */
-  rows: readonly (PastDue | { head: string; words: string })[];
-  /** Opens the list, from the line that says how many rows were left out. */
-  onList: () => void;
-}
-
 /** `Months`: every commitment as a stone in its month. */
 export interface MonthsProps {
   today: Day;

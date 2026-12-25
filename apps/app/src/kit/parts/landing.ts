@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { AccessibilityInfo, type TextInput, type View } from 'react-native';
 import { isWeb } from '../../ui/web';
+import { LEAVING } from '../frame/smooth';
 import type { TargetNode } from '../Target';
 import type { TextNode } from '../Words';
 import type { Land } from './contract';
@@ -19,13 +20,16 @@ const places = new Map<string, Node[]>();
 /** Those that are landed on at the first thing in them that can be pressed or typed in. */
 const holders = new WeakSet<object>();
 const REACHED = 'a[href], button, input, textarea, select, [tabindex="0"]';
-/** Where the keyboard is on its way to, and the headings it falls back to, the nearest first. */
-let wanted: { key: string | undefined; headings: HTMLElement[]; asked: boolean } | null = null;
+/** Where the keyboard is on its way to, what it was on, and the headings it falls back to, the nearest first. */
+let wanted: { key: string | undefined; from: HTMLElement | null; headings: HTMLElement[]; asked: boolean } | null = null;
 let falling: ReturnType<typeof setTimeout> | undefined;
 /** How long something may take to come in the place of what went, such as an answer the server keeps. */
 const COMES = 600;
 
 const element = (node: unknown) => (isWeb ? (node as HTMLElement | null) : null);
+
+/** It is there for whoever goes to it. What the page has let go of is still seen while it leaves, and can't take the keyboard. */
+export const stands = (node: Element | null | undefined): boolean => !!node?.isConnected && !node.closest(`[${LEAVING}]`);
 
 /** The headings before a control, the nearest first. */
 export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
@@ -37,8 +41,8 @@ export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
   return [...found];
 }
 
-/** What the page is called: for what was open before the keyboard was anywhere on it. */
-const firstHeading = () => document.querySelector<HTMLElement>('h1, [role="heading"]');
+/** What the page is called: for what was open before the keyboard was anywhere on it. A page that didn't load has only the words that say so. */
+const firstHeading = () => ['h1, [role="heading"]', 'main [role="alert"]'].flatMap((what) => Array.from(document.querySelectorAll<HTMLElement>(what))).find(stands);
 
 /** Whether the keyboard has nowhere to be: what it stood on has gone. */
 function lost(): boolean {
@@ -89,15 +93,20 @@ function arrive(): boolean {
 }
 
 function want(key: string | undefined, from: HTMLElement | null, asked: boolean): void {
-  wanted = { key, headings: headingsBefore(from), asked };
+  wanted = { key, from, headings: headingsBefore(from), asked };
   clearTimeout(falling);
-  falling = setTimeout(() => {
-    const { headings = [] } = wanted ?? {};
-    wanted = null;
-    if (!isWeb || !lost()) return;
-    const heading = headings.find((h) => h.isConnected) ?? firstHeading();
-    if (heading) putOn(heading);
-  }, COMES);
+  falling = setTimeout(fall, COMES);
+}
+
+/** Nothing came with its key. While a page is read again it has no heading at all, so its first is waited for. */
+function fall(): void {
+  const heading = isWeb && lost() ? (wanted?.headings.find(stands) ?? firstHeading()) : null;
+  if (isWeb && lost() && !heading) {
+    falling = setTimeout(fall, COMES);
+    return;
+  }
+  wanted = null;
+  if (heading) putOn(heading);
 }
 
 /** Moves the keyboard to what has a key, as soon as the page has drawn it. */
@@ -126,12 +135,18 @@ export function landOver(node: Node | null): void {
   for (let part: Element | null = from; part && !over && !part.matches('main, [role="dialog"]'); part = part.parentElement)
     for (let near = part.previousElementSibling; near && !over; near = near.previousElementSibling) if (reachedIn(near)) over = near;
   setTimeout(() => {
-    const field = over?.isConnected ? reachedIn(over) : null;
+    const field = over && stands(over) ? reachedIn(over) : null;
     if (!field) return;
     wanted = null;
     clearTimeout(falling);
     putOn(field);
   }, 0);
+}
+
+/** For whatever is pressed and has no key: when it goes while the keyboard is on it, the keyboard goes to the nearest heading before it. */
+export function gone(node: Node | null): void {
+  const from = element(node);
+  if (from?.contains(document.activeElement) && !wanted?.asked && wanted?.from !== from) want(undefined, from, false);
 }
 
 /** The key of a control, for whoever kept hold of it after it was gone. */
@@ -141,11 +156,11 @@ const keys = new WeakMap<object, string>();
 export function giveBack(from: HTMLElement | null, headings: HTMLElement[]): void {
   if (wanted?.asked) return void arrive();
   if (!lost()) return;
-  if (from?.isConnected) {
+  if (from && stands(from)) {
     putOn(from);
     return;
   }
-  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find((h) => h.isConnected) ?? firstHeading();
+  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find(stands) ?? firstHeading();
   if (now) putOn(now);
 }
 

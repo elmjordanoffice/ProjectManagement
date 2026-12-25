@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget } from './figures';
+import { amountInput, figureInputOf, readFigureInput, sourceTarget } from './figures';
 
 describe('a figure a manager changes by hand (section 12.4)', () => {
   it('reads a date, an amount and a count for their units', () => {
@@ -42,25 +42,5 @@ describe('where a figure’s source opens (section 12.3)', () => {
     expect(sourceTarget({ measure: 'register_entry', entryId: 'e1' })).toEqual({ kind: 'href', href: '/plan/risks?entry=e1' });
     expect(sourceTarget({ measure: 'payment_request', outgoingId: 'o1' })).toEqual({ kind: 'href', href: '/plan/documents/outgoing/o1' });
     expect(sourceTarget(null)).toBeNull();
-  });
-});
-
-describe('the approval dialog’s list of flagged items (section 12.5)', () => {
-  it('names each flagged block by its heading and each flagged entry by its line, once', () => {
-    const blocks = [
-      { key: 'status', heading: 'Status and finish forecast', lines: [{ recordId: null, text: 'At risk, since 8 March 2027.', flagged: false }] },
-      {
-        key: 'risks',
-        heading: 'Top risks',
-        lines: [
-          { recordId: 'safe', text: 'Scope disputes because Annex A is missing.', flagged: false },
-          { recordId: 'penalty', text: 'A late go-live triggers the delay penalty.', flagged: true },
-        ],
-      },
-    ];
-    expect(flaggedList(blocks, { blocks: ['status'], entries: ['penalty'] })).toEqual([
-      { id: 'status', text: 'Status and finish forecast' },
-      { id: 'penalty', text: 'A late go-live triggers the delay penalty.' },
-    ]);
   });
 });

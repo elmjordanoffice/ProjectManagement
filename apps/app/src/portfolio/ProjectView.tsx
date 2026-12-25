@@ -23,7 +23,7 @@ import {
 import { Finishes } from '../drawings';
 import { CountStones, Figure, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Second, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words, type PartState, type Person } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
-import { initialsOf } from '../ui/Bits';
+import { initialsOf } from '../ui/initials';
 import { EndsList } from '../today/Ends';
 import { endOf, lateWork, needsAttention, openThings, projectHeadline } from './compose';
 import type { PortfolioProject } from './data';

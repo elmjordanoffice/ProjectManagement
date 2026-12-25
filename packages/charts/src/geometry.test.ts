@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { curve, estimateTextWidth, mirrorSpan, mirrorX, polyline, round } from './geometry';
 import { barRadius, drawingFor } from './sizes';
-import { dayNumber, isoOfDay, minutesOf, monthStarts } from './time';
+import { dayNumber, isoOfDay, monthStarts } from './time';
 
 describe('drawings and sizes', () => {
   it('picks the drawing by the width the visual is given, not the window', () => {
@@ -54,10 +54,5 @@ describe('dates', () => {
   it('lists the month starts after a date, across a year end', () => {
     expect(monthStarts(dayNumber('2026-11-15'), dayNumber('2027-02-01')).map(isoOfDay)).toEqual(['2026-12-01', '2027-01-01', '2027-02-01']);
     expect(monthStarts(dayNumber('2027-01-01'), dayNumber('2027-01-20'))).toEqual([]);
-  });
-
-  it('reads times of day', () => {
-    expect(minutesOf('09:30')).toBe(570);
-    expect(minutesOf('00:00')).toBe(0);
   });
 });

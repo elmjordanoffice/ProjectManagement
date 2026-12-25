@@ -66,4 +66,3 @@ export function useItemSteps(item: LibraryItem) {
   const download = useMutation({ meta: { ...asksForFile, saysWhy: true }, mutationFn: () => knowledge.fileLink.mutate({ id: item.id }), onSuccess: ({ url }) => void Linking.openURL(`${API_URL}${url}`) });
   return { stillRight, askKeeper, handOn, retire, change, download };
 }
-export type ItemSteps = ReturnType<typeof useItemSteps>;

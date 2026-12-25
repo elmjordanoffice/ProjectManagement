@@ -2,7 +2,7 @@
  * What readiness leads to (UX-25): the page that settles each item not ready yet, and whether the
  * current stage is ready for the project to move on. Shared by Stages and Today, so they always agree.
  */
-import { STAGES, type PlanKind, type ReadinessItem, type ReadinessReason, type Stage } from '@almodeer/domain';
+import { type PlanKind, type ReadinessItem, type ReadinessReason } from '@almodeer/domain';
 import { interpolate, type Messages } from '@almodeer/i18n';
 
 export interface CheckWay {
@@ -64,14 +64,3 @@ export function wayOf(m: Messages, item: Pick<ReadinessItem, 'status' | 'reason'
 }
 
 const planWay = (m: Messages, plan: PlanKind) => interpolate(m.stagesView.ways.plan, { plan: m.planKindsInSentence[plan] });
-
-/**
- * The stage the project can move to now: every item of the current stage is ready or does not
- * apply, and a stage follows it. Null otherwise, including while the list is unknown.
- */
-export function readyToMove(lists: readonly { stage: string; items: readonly ReadinessItem[] }[] | undefined, current: Stage): Stage | null {
-  const next = STAGES[STAGES.indexOf(current) + 1];
-  const items = lists?.find((l) => l.stage === current)?.items ?? [];
-  if (!next || items.length === 0) return null;
-  return items.every((i) => i.status !== 'missing') ? next : null;
-}

@@ -101,7 +101,7 @@ function Today({ long = false, done = false }: { long?: boolean; done?: boolean 
               { id: 'prototype', who: DANA, name: 'UX design and clickable prototype', days: 28, late: say('28 days late', 'متأخرة 28 يومًا'), open: press },
             ]}
           />
-          <LeadFoot behind={{ people: [SALMA, LAYLA], more: 17, words: say('Waiting behind them: Salma’s review, your acceptance and 17 more.', 'ينتظرهما: مراجعة العميل، وقبولك، و17 التزامًا آخر.') }}>
+          <LeadFoot behind={{ people: [SALMA, LAYLA], more: 17, words: say('Waiting on them: Salma’s review, your acceptance and 17 more.', 'بانتظارهما: مراجعة العميل، وقبولك، و17 التزامًا آخر.') }}>
             <Go arrow {...press}>
               {say('Ask both for a date', 'سؤالهما عن موعد الإنجاز')}
             </Go>

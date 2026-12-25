@@ -13,6 +13,7 @@ import { usePlan } from '../../plan/data';
 import { useProject } from '../../screens/hooks';
 import { DeputyStone } from '../../ui';
 import { untilHere } from '../../ui/untilHere';
+import { useTurn } from '../../state/goOn';
 import { Held, Section, Sections } from '../Section';
 import type { Project } from './data';
 import { Dates } from './Dates';
@@ -57,6 +58,7 @@ function Template({ project }: { project: Project }) {
   const { template: w } = settingsPageWords(locale);
   // The organisation's page of templates sends whoever makes the first one straight here.
   const [open, setOpen] = useState(useLocalSearchParams<{ save?: string }>().save === 'template');
+  const turn = useTurn(open, setOpen);
   const [kept, setKept] = useState<string | null>(null);
   return (
     <Section name={w.title} note={w.note}>
@@ -72,9 +74,9 @@ function Template({ project }: { project: Project }) {
       {open ? (
         <SavePanel
           project={project}
-          onClose={() => setOpen(false)}
+          onClose={() => turn(false)}
           onSaved={(name) => {
-            setOpen(false);
+            turn(false);
             setKept(name);
           }}
         />

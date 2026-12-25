@@ -39,5 +39,3 @@ export function callDayWords(locale: Locale, today: string) {
     bringsOf: (on: string) => interpolate(w.alone.brings, { date: date(on) }),
   };
 }
-
-export type CallDayWords = ReturnType<typeof callDayWords>;

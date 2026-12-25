@@ -26,10 +26,10 @@ Read on 5 December 2026: the Human Interface Guidelines (foundations, materials,
 
 1. **One thing per screen.** Every screen passes the review in section 12 before it ships. The one thing is the ink spotlight card where a screen has a next step.
 2. **Content is solid, controls float.** If something is not a control, it is not glass. What is read stays solid, and what floats over it is glass.
-3. **Light behind, never on.** Colour and light live in the canvas behind the interface (section 6.4), never behind text that has to be read.
+3. **Light behind, never on.** Colour and light live behind the interface (section 15.2), never behind text that has to be read.
 4. **Orange is the one accent.** Almodeer orange marks the one main action and where you are: the current page in the sidebar and the rail, and the current tab. A segmented control stays neutral, its chosen segment raised, as the phone's own control is. Labels on orange are ink, never white. Deputy is recognised by its orange stone, its name and its glow edge, which nothing else carries; on the canvas, orange light sits only where Deputy lives. Links and focus are blue, and status uses small coloured stones always next to a word.
 5. **Strong type, quiet chrome.** Hierarchy comes from size, weight and space. Page titles stand in Inter.
-6. **Colour tells things apart, never status.** Projects and parties carry identity colours (section 3.5); status keeps its stones and words.
+6. **Colour tells things apart, never status.** A face carries its side's colour (section 3.5); status keeps its stones and words.
 7. **Every state is designed.** Empty, loading, partial, error, offline, success, disabled, long text and right-to-left (section 9).
 8. **Answer first, then show why.** A page that holds data opens with one sentence that states the answer and one visual that shows why; the detail follows (section 14).
 
@@ -39,8 +39,8 @@ After Phase 0 the owner found the interface "boring" and pointed to a frosted-gl
 
 The brief lists glass, blur, gradients and shadow used as decoration, or anywhere they reduce legibility, among the things not to do. Version 2 uses more of all three than version 1, at the owner's request, under these limits:
 - Glass is only on the navigation and control layer, never under content.
-- Every text colour on glass or on the canvas is measured over the worst that can lie beneath it, and the tests fail below 4.5:1 (section 6.2 for glass, `packages/tokens/src/contrast.test.ts` for the canvas).
-- Under Reduce Transparency or Increase Contrast the glass and the canvas light become solid, and under Reduce Motion nothing drifts or fades in.
+- Every text colour on glass or on the canvas is measured over the worst that can lie beneath it, and the tests fail below 4.5:1 (section 6.2 for glass, `packages/tokens/src/contrast.test.ts` and `roles.test.ts` for what is solid).
+- Under Reduce Transparency or Increase Contrast the glass becomes solid and the light behind it goes, and under Reduce Motion nothing drifts or fades in.
 
 ## 3. Colour
 
@@ -48,9 +48,9 @@ The brief lists glass, blur, gradients and shadow used as decoration, or anywher
 
 | Role | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | #FFFFFF | #0F0F11 | Window background |
-| `surface` | #F5F5F7 | #19191C | Grouped background, sidebar, panels |
-| `raised` | #FFFFFF | #2E2E34 | Cards and rows on `surface` |
+| `paper` | #FFFFFF | #0F0F11 | The page |
+| `quiet` | #F1F1F4 | #19191C | A band of a page |
+| `raised` | #FFFFFF | #232327 | Cards |
 | `fill` | #E8E8ED | #2E2E34 | Pressed and selected rows, segmented control track, input fill |
 | `ink` | #1D1D1F | #F5F5F7 | Primary text and icons |
 | `ink-muted` | #636366 (proposed, section 3.3) | #A6A6AE | Secondary text on every surface and the canvas; glass has its own (section 6.2) |
@@ -60,19 +60,17 @@ The brief lists glass, blur, gradients and shadow used as decoration, or anywher
 | `on-button-muted` | #A1A1A6 | #636366 | Secondary text on the ink spotlight |
 | `canvas` | #F2F2F5 | #0F0F11 | The canvas behind everything (section 6.4) |
 | `card` | #FFFFFF | #19191C | Content cards on the canvas |
-| `card-edge` | rgba(29,29,31,.07) | rgba(255,255,255,.07) | The hairline that separates a card from the canvas |
-| `glass-hover`, `glass-selected` | rgba(29,29,31,.05), rgba(255,255,255,.92) | rgba(255,255,255,.06), rgba(255,255,255,.11) | A row under the pointer, and the chosen row of a menu, on pages of the old look |
 
-Dark appearance is neutral greys, and expresses depth with lighter ones: `bg` (#0F0F11), then `surface` (#19191C), then `raised` (#2E2E34). Muted text (#A6A6AE) stops at `raised`, where it measures 5.58:1. Nothing glows there, and no large area has a colour: section 15.3 says why.
+Dark appearance is neutral greys, and expresses depth with lighter ones: `paper` (#0F0F11), then `quiet` (#19191C), then `raised` (#232327), and `fill` (#2E2E34) on any of them. Muted text (#A6A6AE) stops at `fill`, where it measures 5.58:1. Nothing glows there, and no large area has a colour: section 15.3 says why.
 
 ### 3.2 Accent and status
 
 | Token | Value | Use |
 |---|---|---|
 | `accent` | #FF5F1A | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab). Fills only, never text; orange words on glass use `accentInk` (section 6.2) |
-| `accent-hover` | #F25415 | The accent while hovered or pressed |
+| `accentHover` | #F25415 | The accent while hovered or pressed |
 | `on-accent` | #1D1D1F in both | The label and icon on the accent. Ink on #FF5F1A measures 5.53:1, and on the hover shade 4.85:1. White on #FF5F1A measures 3.04:1, which fails, so labels on orange are never white |
-| `deputy` | #FF5F1A | Deputy's mark, button fill and glow edge. Fills only, never text |
+| Deputy's orange | #FF5F1A | Deputy's mark, and the middle of its glow edge. Never text |
 | `deputy-ink` | #C2410C light, #FF7A3D dark | Orange text, only for Deputy's name and links inside Deputy's own messages |
 | `deputy-glow` | #FFB23F → #FF5F1A → #F2386B | The edge of a Deputy card and Deputy's button. Nowhere else |
 | `link` | see 3.3 | Links and the focus ring |
@@ -132,10 +130,9 @@ When the system asks for more contrast (`prefers-contrast: more` on the web, Inc
 
 ### 3.5 Identity colours
 
-Six colours tell projects and parties apart: #0066CC, #6E4BD8, #0F766E, #B4235A, #5856D6 and #8944AB. Each carries white initials at 4.5:1 or more; none is orange or a status colour.
-- Parties use fixed colours by kind: our team blue, the client violet, a vendor teal, a sponsor indigo, a partner purple. The organisation tile in the sidebar uses our team's blue, so it matches its party on Team and roles.
-- Projects take a stable colour from their id: a dot beside the project's name everywhere it appears. *As built at Phase 5's join:* a hash of the id gave two of the demo's three projects one colour, so a project now keeps its colour's place in the six (`project.identity`, migration 0111): each project made takes the colour fewest of its organisation's projects hold, the first on a tie, so the first six never share one, and it is the same for everyone wherever the project shows.
-- People take their party's colour where they are shown by party (Team and roles, and Today's people tile, which names each party beside its people rather than in a legend). Elsewhere, such as the account card and sign-in, their initials sit on the neutral fill, so a person never appears in two colours.
+A face says whose side a person is on: the client's is violet (`faceClient`), a vendor's teal (`faceVendor`), and our side's, the sponsor's included, neutral (`faceUs`). Each carries its initials at 4.5:1 or more, checked in `packages/tokens/src/roles.test.ts`, and none is orange or a status colour.
+
+A project has no colour of its own on the pages of the new look: its name tells it apart. It still keeps its place among the six colours that the old look gave projects, #0066CC, #6E4BD8, #0F766E, #B4235A, #5856D6 and #8944AB (`project.identity`, migration 0111): each project made takes the place fewest of its organisation's projects hold, the first on a tie, so should a page draw them again, the first six never share one.
 
 ## 4. Type
 
@@ -189,7 +186,7 @@ Rules:
 
 **Bento.** Working screens lay out solid cards on a grid that measures its own width: three columns where each gets at least 250 (desktop), two on tablet, and on phone two small tiles side by side or one full-width card. A card can span two columns. Cards are 22-radius with 20 to 32 padding. The Overview's "project at a glance" (the project card, the stage, the team and the documents) is such a grid; a tile that would leave a gap at the end of a row grows to fill it. It has no Deputy tile: what Deputy has ready is in the Deputy panel and its count (sections 8.2 and 8.5). The order of the Overview's sections, for each role, is in `docs/commitments.md` section 6.
 
-**Radius** uses one scale: 6, 10, 16, 22, 28 and pill. The concentric rule: an inner element's radius equals its container's radius minus the padding between them, never below 4. `packages/tokens` exports `concentric(outer, inset)` and components use it; for example a 22 sheet with 12 padding holds 10-radius controls.
+**Radius** uses one scale: 6, 10, 16, 22, 28 and pill. The concentric rule: an inner element's radius equals its container's radius minus the padding between them, never below 4. For example, a 22 sheet with 12 padding holds 10-radius controls.
 
 | Radius | Use |
 |---|---|
@@ -271,20 +268,9 @@ Glass never appears on content, never stacks on glass, and is never used where i
 
 Deputy's cards and its item in the sidebar have a 1.5 px edge in Deputy's gradient (#FFB23F → #FF5F1A → #F2386B). On the rail and on a phone its button is round and shows its stone alone, without the edge. In dark the sidebar's item is a plain patch without it, and the stone is the colour there is (section 15.3). It is drawn as two layers, a gradient behind and the solid card inset by 1.5 px, because a single-layer `background-clip` does not survive React Native Web. Nothing else has a gradient edge.
 
-### 6.4 The lit canvas
+### 6.4 The canvas
 
-Behind the pages of the old look is a canvas (`canvas`), lit in light appearance by soft pools of light:
-- blue at the top start, behind navigation;
-- Deputy's orange and pink at the bottom end, where Deputy's button and panel live.
-
-The pools are radial gradients at low strength (blue 11%, orange 9%, pink 5%). In dark there are none: the canvas is one plain grey. They drift slowly (28 to 34 seconds a cycle) and mirror in Arabic.
-
-Rules:
-- No text sits directly on a pool except page headers, and every text colour used there is measured at the strongest point of each pool.
-- Under Reduce Transparency or Increase Contrast the canvas is a plain fill.
-- Under Reduce Motion the pools stand still.
-
-Native uses `react-native-svg` radial gradients; the web uses CSS radial gradients.
+Behind every page the window has one plain ground (`canvas`), seen only where no page has drawn its own. The pools of light that lay on it went with the pages of the old look; a page of tiles has its own light (section 15.2).
 
 ## 7. Motion
 
@@ -295,12 +281,10 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | `press` | timing, ease-out | 100 ms | Press feedback (scale 0.97, darken). Visible within 100 ms of the touch |
 | `quick` | damping ratio 1 | 150 ms | Hover, small state changes, toggles |
 | `standard` | damping ratio 1 | 250 ms | Layout changes, rows inserting, panels opening |
-| `emphasised` | damping ratio 0.85 | 350 ms | Sheets and the command palette arriving; Deputy's panel |
 | `reveal` | timing, ease-out | 450 ms, staggered 45 ms per item (at most 8) | Cards rising 12 px and fading in when a screen opens |
-| `moves.ringFill` | as `standard` | 250 ms | A ring fills from the value the person last saw to the current one (section 14.5) |
 
 - Springs are defined by duration and damping ratio (Reanimated 4 supports both on native and web), so they can be interrupted and reversed mid-flight.
-- The moves are hooks in `apps/app/src/ui/motion.ts` (`useRingFill`, which the Today ring fills with), with their arithmetic in `moves.ts` and its tests. A card opening into its page, the other move the owner names, comes with the native app (`docs/redesign.md` section 6). A ring with no earlier value is drawn at its value without filling.
+- A card opening into its page comes with the native app (`docs/redesign.md` section 6).
 - Sheets follow the finger when dragged and settle with the release velocity.
 - Things appear from their trigger, and go back the way they came: a menu grows from its button; the search from the top centre; a panel comes 28 points from the side of what was pressed. What was pressed stays lit meanwhile. A box and its words move and fade as one, at the box's final size; it is never seen empty or cut (`docs/architecture.md` section 7.6).
 
@@ -312,12 +296,17 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | A message | 360 ms | 280 ms | 16 points up, from under its place |
 | A fold in a list or a card | 320 ms | 260 ms | What is under it moves out of its way; what opens fades in from 6 points above |
 | Today and the Schedule, one in the other's place | 420 ms | 360 ms | The page that goes has gone by a third of the way, the one that comes is seen from a fifth to 70% of it. The ticks of the late tasks leave their rows, close up and lie down as the red ends of the bars, on their own days, and stand up again on the way back. Where the drawing isn't in sight, and on a phone, the pages only fade |
+| The dark place in a phone's tab bar | The end ahead 220 ms, the one behind 400 ms | | It flows to the tab that was pressed, longer and a little thinner on its way, and what is written turns light where it stands. A thumb takes it along the bar, 100 and 200 ms behind it, and the tab it is let go over is the one that opens. Pressed again it turns round where it is |
+| A milestone is met | 560 ms, then 900 ms | | The line runs to its stone, the stone fills and goes a little past its size once, and one thin line goes out from it. What has come of it is seen as that line passes. The first press brings the end at once |
+| A question goes to those it is asked of | 780 ms | 600 ms | The button parts into a drop for each of them, and each becomes the tick on a face. What was done is said as they land. Undo brings them back the same way |
+| Light turns to dark, and back | 1,000 ms | | The page is dark at once, and is seen to be in a ring that goes out from what was pressed and slows as it goes. An open box turns with it. On a phone it fades, 180 ms. The first press brings the end at once |
+| English turns to Arabic, and back | 980 ms | | The sidebar crosses to its new side and leaves the page behind it in the other language. Its old words go in 110 ms, its new ones come after 560 ms. Without a sidebar, and on a phone, it fades, 180 ms |
 
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.
 - Cards that open somewhere lift 2 px on hover with a deeper shadow, and settle to 98.5% while pressed.
-- The current stage on Stages breathes with a soft halo (2.4 s); the canvas pools drift (section 6.4). Both stop under reduced motion.
+- The current stage on Stages breathes with a soft halo (2.4 s); it stops under reduced motion.
 - A visual's marks move from the values the person last saw to the current ones when a page opens, and to a new value when it changes while the page is open. Where no earlier value is known, they are drawn in place (section 14.5).
-- **Reduced motion:** movement becomes a 150 ms cross-fade, springs lose their overshoot, nothing slides or scales, cards appear without rising, a visual's marks cross-fade to their new values, and skeletons, the stage halo and the canvas stop moving. A page opened from a card fades in over the page beneath; a ring or a marker fades out and back in at its new value, 150 ms in all. Information conveyed by motion is also conveyed by state.
+- **Reduced motion:** movement becomes a 150 ms cross-fade, springs lose their overshoot, nothing slides or scales, cards appear without rising, a visual's marks cross-fade to their new values, and skeletons and the stage halo stop moving. A page opened from a card fades in over the page beneath; a ring or a marker fades out and back in at its new value, 150 ms in all. Information conveyed by motion is also conveyed by state.
 - The brand's stone-drop animation (800 ms) is used only on the sign-in screen and the about screen, never inside working screens.
 
 ## 8. Navigation
@@ -400,14 +389,14 @@ These rules hold on every screen size:
   2. search (⌘K), which opens the command palette;
   3. Today, Plan, Run and Report. The space that holds the current page is open, with its sub-pages listed beneath it, and the others are closed. Selecting a space's name opens its home; its chevron opens or closes the list without leaving the page, and which spaces are open is remembered per person;
   4. Deputy, with the orange stone and Deputy's glow edge (section 6.3), which opens and closes the Deputy panel;
-  5. the projects list with their colour dots;
+  5. the projects, by name (since the new look they are in the menu the project's name opens at the sidebar's head: each by its name, with its state as a stone with its word and its go-live date; a project has no colour of its own, section 3.5);
   6. a dark appearance switch, the quick way to dark (the language and the full appearance choice are in Settings, section 8.4);
   7. the account card with a presence dot, which opens the account menu (section 8.4).
 
   When items 3 to 5 do not fit, as with Plan's sub-pages open in a short window, they scroll as one, so the projects never shrink to a cut heading; the appearance switch and the account stay at the foot. One place is orange: the current sub-page, or the space itself on its own home. A space whose address is one of its sub-pages (Report, whose home is Stages until step 3c) leaves the accent to that sub-page and keeps its bold name and filled icon.
 - **Rail**: a round button on the sidebar's edge collapses it to a rail, and the choice is remembered. The rail is 96 wide and holds search, the four spaces and Deputy, then the projects, the dark switch and the account. Each shows its name in a caption under its icon, up to two lines, because touch screens cannot hover for a tooltip, and a space shows its badge as a dot. The rail scrolls when its items do not fit.
 - **Tablet**: the labelled rail is the default, and it expands over the content to show the full sidebar. The current space's sub-pages sit in the sub-page row under the page header (above), so moving within a space is one tap, and any page is two: its space, then its sub-page. When the row is wider than the screen it scrolls sideways, and each end that still hides pages fades out over 32, so a page cut by the rail or the window's edge reads as more to come.
-- **Toolbar** above the content: the current project's name with its dot. The name opens a menu when there is something to choose there: another project or organisation to switch to, and Project settings for the project manager and co-manager (UX-59). For anyone else with one project it is the name alone. Deputy lives in the sidebar and the rail, so the toolbar carries no Deputy button (until step 3b it does, section 8.5).
+- **Toolbar** above the content: the current project's name. The name opens a menu when there is something to choose there: another project or organisation to switch to, and Project settings for the project manager and co-manager (UX-59). For anyone else with one project it is the name alone. Deputy lives in the sidebar and the rail, so the toolbar carries no Deputy button (until step 3b it does, section 8.5).
 - **Page header**, in one of two styles (UX-62). A reading page (the Overview, Documents, Team, Stages, Charter and plans) has a small eyebrow with context (the space, the date, the stage, counts), the display title and one line of purpose. A working page (the Project plan, Tasks, Commitments) is compact: a smaller title, its line, and a count of what it holds ("34 tasks · 5 late", "11 open · 3 at risk"), so the work starts higher. Either way the page's one main action sits in the top corner at the end, as a primary button ("Add a document"); a page whose adding happens in place, such as Tasks (a task is added at the end of its phase), has none. Rare or destructive actions go in a "⋯" menu beside it, as Delete brief does on a meeting brief, in red, after a confirmation. On a sub-page, the space's name in the eyebrow links back to the space's home. The title keeps at least 360 points beside the corner's buttons, about a dozen characters of its large type, so a name kept whole on one line (section 11) fits it; where the buttons would leave it narrower, as a long Arabic main action does on a tablet, they go under the title.
 - **Deputy panel** on the end side, closable. It stays open from page to page, and a new visit starts with it shut, because it covers the end of the page. It opens on "Waiting for you from Deputy" (UX-16): what Deputy has ready for the person or is still doing, composed by `deputyItems` in `apps/app/src/shell/deputyWork.ts` from what the server already lets them read. Each item has a status ("Ready" in ink, "Working" in grey), a title, the reason in at most two short sentences, and one button: open points in a plan's second opinion (managers), the difficult topic Deputy chose or is choosing for the next meeting brief (never one chosen by rule), the first client email until it is marked as sent, and the person's own progress drafts to confirm, which open the task. On the Project plan and the Workload it opens over the page, at the end side, instead of narrowing it, so the timeline and the weeks keep their width; there Escape puts it away (UX-47). On a plan's page or with a task open, the panel shows that page's items first, with "Show 2 more waiting elsewhere" for the rest; when the page has none of its own, it shows everything. When nothing waits: "Nothing from Deputy right now." Phase 3a's "What Deputy did" goes below this list. The explanation of what Deputy is and does, and what it does not yet do, moves under a "How Deputy works" disclosure, and the promise that it sends nothing stays at the foot. Clients and vendors keep the plain explanation, as Deputy does nothing for them.
 - **Command palette** (⌘K or Ctrl+K): go to any space, sub-page, view, project, party, person or passage, search the project's memory (`docs/spaces-and-registers.md` section 11), and run actions. Each sub-page is shown with its space ("Schedule · Plan") and each view with its sub-page ("Risks · Risks and issues"). Every action in the product is reachable from it. It also finds the project's tasks (by name or by row number, "12" or "#12"), commitments, plans and their sections, risks and meeting briefs (UX-17). The server searches, inside the row-level security of the person asking, so a result is only ever something they may already open: a client representative finds their own commitments, marked "On your Commitments page", and none of the plan. Results are grouped in one order: Recent, Go to, Actions, Tasks, Commitments, Plans, Risks, Briefs, People, Parties, Documents, Passages, Projects, Organisations. Go to starts with the four spaces and ends with the two views of Settings, found by what they hold as well as by name: Project settings (managers and co-managers; "working days" finds it) and Settings ("dark", "language" or "Arabic" find it). Settings is the palette's one way to the language and appearance, in place of the four actions it had (UX-59). Actions follow the role (add a task or a milestone, prepare for a meeting, add a document, go to today in the plan, My tasks, Board, Workload, Commitments late or at risk, invite someone, Keyboard shortcuts), each offered only to those the server lets do it. A person opens their sheet and a party its page. With the box empty, Recent offers the last six results opened, kept on this device for that person and project and cleared at sign-out. A new kind of result is one more provider in the server's search (`apps/server/src/routers/search.ts`) and one more entry in `HIT_ROWS` (`apps/app/src/shell/paletteGroups.ts`), which TypeScript requires; project memory joins this way in Phase 3b.
@@ -440,7 +429,7 @@ The phone follows the phone's own conventions (`docs/redesign.md` section 4, aft
 - **Web and Android:** the same glass bar and Deputy button, drawn by the app. There is no More tab, because every page belongs to a space and each space's home lists its sub-pages.
 - **Every page within two taps.** A space's tab opens its home, which lists its sub-pages as an inset grouped list after its answer, so any page is its tab and then one tap. A sub-page is pushed on top of its space's home, with a back button that names the home, and tapping the current tab returns to the home. A space that was left on one of its pages opens there again, where it was scrolled to (`docs/architecture.md` section 7.2), so another of its pages is then one tap more. Views are a segmented control on the page and do not count as taps.
 - **Badges:** Today's tab shows Today's count, as the sidebar does.
-- **Navigation bar, not a top bar:** each screen has a large title that shrinks into the bar as the person scrolls, with icon buttons at the trailing end and, on a deeper page, the back button at the leading end. The current project with its dot (the organisation's name when it has no project yet) sits under Today's large title; tapping it opens the sheet to switch project or organisation, where the project manager and co-manager also find Project settings. The account menu is a button in Today's bar; an invitation waiting for the person is its first item, with a dot on the button and on the Today tab, so it is never only on a page they might not open. Search is a button in each space home's bar.
+- **Navigation bar, not a top bar:** each screen has a large title that shrinks into the bar as the person scrolls, with icon buttons at the trailing end and, on a deeper page, the back button at the leading end. The current project's name (the organisation's name when it has no project yet) sits under Today's large title; tapping it opens the sheet to switch project or organisation, where the project manager and co-manager also find Project settings. The account menu is a button in Today's bar; an invitation waiting for the person is its first item, with a dot on the button and on the Today tab, so it is never only on a page they might not open. Search is a button in each space home's bar.
 - **iOS (store release gate):** Apple's guidance reserves the tab bar for navigation, and the system tab bar (which carries the real Liquid Glass and its minimise-on-scroll behaviour) cannot hold a centre action button. The four spaces suit the system bar: they are four tabs, within its limit of five.
   - Native tabs are defined when the app is built and cannot be added or removed while it runs (`docs/status.md`, native tabs), but a tab can be marked hidden (Expo's native tabs documentation, read on 6 December 2026). So the bar always defines Today, Plan, Run and Report, and Run is hidden for someone with no Run.
   - The choice is made before the tabs appear, when the person signs in or opens a project, because changing it while the tabs are shown rebuilds them and returns each to its home. That happens when someone moves to a project where they hold a different role, and such a move opens the project on their landing page anyway.
@@ -476,7 +465,7 @@ Starting a project, signing in and an invitation are pages with none of the bars
 
 The spaces arrive with step 3b. Until then the app shows the pages built in the UX pass, in one list per role, as below, in place of the spaces, the sub-page row and the tab bar of sections 8.2 and 8.3.
 
-- **Sidebar**: from the top, the organisation tile and switcher, search (⌘K), the person's pages in their role's order, the projects list with their colour dots, the dark appearance switch, and the account card with a presence dot, which opens the account menu. The rail is 96 wide and shows each page's name in a caption under its icon, up to two lines; it scrolls when the pages do not fit.
+- **Sidebar**: from the top, the organisation tile and switcher, search (⌘K), the person's pages in their role's order, the projects list, the dark appearance switch, and the account card with a presence dot, which opens the account menu. The rail is 96 wide and shows each page's name in a caption under its icon, up to two lines; it scrolls when the pages do not fit.
 - **One list per role (owner decision, 6 December 2026)**: one ordered list for each project role drives the sidebar, the phone tabs, More and the command palette (`apps/app/src/shell/navOrder.ts`), so they always agree. The landing page comes first, and a page the role cannot use is not offered, so nobody follows a link to an empty "not for you" page. There are no group headings, and Stages stays a page of its own.
 
   | Role | Pages, in order | Lands on |
@@ -490,7 +479,7 @@ The spaces arrive with step 3b. Until then the app shows the pages built in the 
 
   Documents is offered to those outside the managers only when at least one document's text is shared with them; while the list loads, roles that normally read documents keep the link, so the list does not jump. Step 3b extends these lists for the spaces (section 8.1).
 - **Badges only for action**: a page carries a count only when something there needs the person's action, and nothing otherwise, so a badge is never a fixed number people learn to ignore. The Overview counts the things that need the person today (the same list and count as Today's sentence and ring), in the strong style; Commitments counts the at-risk commitments the person owns; Documents counts facts waiting for review (managers); Team counts invitations waiting to be accepted (those who can invite). A row is named by its page's name alone, so voice control reaches it by what is on screen, and a screen reader reads what the count means after it ("Commitments … 1 of yours at risk"). In the rail a badge is a small dot on the icon.
-- **Toolbar** above the content: the current project's name with its dot, with its menu as in section 8.2, and the Deputy button.
+- **Toolbar** above the content: the current project's name, with its menu as in section 8.2, and the Deputy button.
 - **Deputy's count.** The Deputy button in the toolbar, and the Deputy button on the phone's tab bar, carry the number of items ready for the person, in the strong badge style, only when it is above zero. Its meaning is read after the button's name ("2 things waiting from Deputy"). Work Deputy is still doing is not counted.
 - **Tabs per role (owner decision, 6 December 2026):** the first two tabs are the role's landing page and its most used page, then Deputy, then one more page and More; More lists the rest in sidebar order. Project manager and co-manager: Project plan, Overview, Deputy, Commitments, More. Team member: Tasks, Commitments, Deputy, Project plan, More. Sponsor: Overview, Project plan, Deputy, Commitments, More. Client or vendor representative: Overview, Commitments, Deputy, Documents, More. Someone without a project role has no More: Overview, Team, Deputy, Documents, or Overview, Deputy, Team when no document's text is shared with them, so Deputy stays the centre button. When a page under More has a badge, More carries a dot and its name says something there needs action; each row in the More sheet shows its own count.
 
@@ -662,7 +651,7 @@ Every visual with a time axis marks today, at every size.
 | Now, and the selection | `link` | The today line and its label; the outline round the current stage on the stage ring (section 9); the selected mark; as a faint wash (`todayWash`, the link blue at 7% over the card in light appearance, 12% in dark), the Schedule's rows under way today |
 | Late | `red` | Not done and past its due date, over capacity, over budget, a date passed with the item still open |
 | At risk | `amber` with its 1 px #9A6700 edge (section 3.3) | Not late, and a reason holds: its owner said at risk, will miss or stuck, it lands after its due date, it is held up, or it is behind; as a faint wash (`notStartedWash`, amber at 14% over the card in light appearance, 10% in dark), the Schedule's rows that should have started and have not, and a milestone due today, each with its words in the row |
-| Never in data | `deputy` and `accent` orange | Orange marks the main action, where you are and Deputy (section 2), so no data mark is orange, not even a figure Deputy drafted |
+| Never in data | Deputy's orange and `accent` | Orange marks the main action, where you are and Deputy (section 2), so no data mark is orange, not even a figure Deputy drafted |
 
 **The two attention words.** Amber is "at risk": work that is held up or behind. Red is "late": work that is late or missed. No third colour or word joins them.
 
@@ -809,7 +798,7 @@ Each entry gives the question it answers (additions, section 7), how it is drawn
   6. **Since you last looked:** what changed since the sponsor's last visit, in words, with the marks above moving from where they were then (section 14.5).
 - The sponsor approves, decides and comments here; nothing on the page edits the project. It draws only what the sponsor may read (section 14.5), and no health rings.
 - **Each block with nothing to show** keeps its heading and says so in words, with its visual not drawn, in the words of `docs/reports-and-sponsor.md` section 11.1. With no note written, the note is absent, and no empty box is drawn in its place.
-- **Several projects.** A sponsor with more than one project first sees a short list, worst first: off track, then at risk, then on track (the statuses of `status_snapshot`, `docs/architecture.md`), then the nearest contract finish date, then the name. Each row holds the project's colour dot and name, its status as a stone with its word, the likely finish and how many things wait for the sponsor. A row opens that project's home.
+- **Several projects.** A sponsor with more than one project first sees a short list, worst first: off track, then at risk, then on track (the statuses of `status_snapshot`, `docs/architecture.md`), then the nearest contract finish date, then the name. Each row is led by the project's name, with its status as a stone with its word and the likely finish. A row opens that project's home. Since 24 December 2026 this is Today over all their projects (`docs/one-today.md`): what waits for the sponsor on any of them stands first, and the projects under it.
 - Phone: one column in the order above. Tablet: the status and note across the top, then two columns. Desktop: the status and note across the top, the milestone track at full width, budget and risks side by side, then what the project manager needs and what changed.
 
 **Benefit progress** «تقدّم المنافع» (Plan → Scope and quality → Benefits: is the project delivering what it was for? Phase 5b, `docs/closure-and-portfolio.md` section 5.6)

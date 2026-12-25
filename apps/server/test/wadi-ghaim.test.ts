@@ -6,7 +6,7 @@
  * Release 1's 60 of 96 points, likely done by 22 April 2027 at the pace so far, and Release 2's 3 June 2027.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { burndownTitle, burndownUnderLine, comingOverText, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
+import { burndownTitle, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
 import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
 
 let t: Played;
@@ -48,7 +48,8 @@ describe('the fixture as played to 10 March 2027', () => {
     ]);
     expect(b.added).toEqual([{ day: '2027-03-03', amount: 2 }]);
     expect(burndownTitle('en', b, '2027-03-11')).toBe('9 points left with 2 working days to go.');
-    expect(burndownUnderLine('en', b)).toBe('A straight line from the start would leave 3.8 by now. 2 points were added after the start.');
+    // A straight line from the start would leave 3.8 by now.
+    expect(b.ideal).toBe(3.8);
     expect(burndownTitle('ar', b, '2027-03-11')).toBe('المتبقي 9 نقاط، وأمام الدورة يوما عمل.');
   });
 
@@ -113,7 +114,6 @@ describe('the fixture as played to 10 March 2027', () => {
   it('says in planning what may come over from the sprint that runs: 3 items, 9 points', async () => {
     const planning = await t.api('layla').sprints.planning.query({ projectId: t.wg.project });
     expect(planning.comingOver).toEqual({ from: 4, items: 3, unit: 'points', amount: 9 });
-    expect(comingOverText('en', planning.comingOver!)).toBe('3 unfinished items from Sprint 4, 9 points, may come over when it closes.');
   });
 
   it('keeps the backlog’s order, Release 1 shared with Wadi Ghaim Pharmacies, and the build pipeline in no release and unshared', async () => {
