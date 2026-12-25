@@ -875,6 +875,22 @@ const checks: Check[] = [
     }),
   ),
   {
+    name: 'one panel after another: a report that has no days yet starts with its own, and nobody is said to have stopped it',
+    story: 'p4-reports/oneDated',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const panel = page.getByRole('dialog', { name: pick(lang, 'The days of this report', 'مواعيد هذا التقرير') });
+      const first = panel.getByRole('textbox', { name: pick(lang, 'The first one', 'أول موعد') });
+      await main.getByRole('button', { name: pick(lang, 'Change the days of', 'تغيير مواعيد') }).press('Enter');
+      if (!(await first.inputValue())) return 'the one that has its days shows none';
+      await main.getByRole('button', { name: pick(lang, 'Set the days of', 'تحديد مواعيد') }).press('Enter');
+      await page.waitForTimeout(700);
+      if (await first.inputValue()) return `it starts on the other report’s day, ${await first.inputValue()}`;
+      return (await panel.getByText(pick(lang, 'Someone stopped these reports', 'أوقف شخص آخر هذه التقارير')).count()) ? 'it says that somebody stopped it' : null;
+    },
+  },
+  {
     name: 'one panel after another: somebody else on a new project’s list opens with their own name, and nobody’s place is taken',
     story: 'p5-new-project/people',
     width: 1440,
