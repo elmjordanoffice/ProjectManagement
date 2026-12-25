@@ -12,6 +12,7 @@ import { useFootRoom } from '../kit/Workbench';
 import { Heard, heardAs } from '../kit/Heard';
 import { Words } from '../kit/Words';
 import { dayNumber } from '../plan/scale';
+import { washOf } from '../plan/todayState';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { initialsOf } from '../ui';
@@ -21,7 +22,8 @@ import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { mark, useFinger, useRowPresses } from './mark';
 import { indentOf, Names, Ring } from './TimelineRow';
 import { Name, runs, useFaces, type Faces } from './type';
-import { daysOf, owes, pastFromToday, standingOf, type ScheduleRow } from './work';
+import { useWashes } from './wash';
+import { daysOf, owes, pastFromToday, standingToday, type ScheduleRow } from './work';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 
 type ColumnId = 'n' | 'name' | 'state' | Exclude<Cell, 'name'> | 'due' | 'who' | 'room' | 'sprint';
@@ -293,11 +295,16 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
   const { c, scale } = useLook();
   const { task, phase } = row;
   const { id } = task;
-  const ground = chosen ? c.fill : p.changed ? c.quiet : c.paper;
+  const washes = useWashes();
+  const wash = chosen ? null : washOf(task, p.today);
+  const own = chosen ? c.fill : p.changed ? c.quiet : null;
+  const ground = washes.on(own ?? c.paper, wash);
+  // A picture over the ground lets what a pointer makes of the row lie under the wash.
+  const under = isWeb ? { ...(own ? { backgroundColor: own } : null), ...(wash ? web({ backgroundImage: `linear-gradient(${washes.tint(wash)},${washes.tint(wash)})` }) : null) } : { backgroundColor: ground };
   const quiet = (words: string, tone: 'mute' | 'ink' | 'lateInk' = 'mute') => <Text style={{ ...faces.of('small', '400', locale), color: c[tone] }}>{runs(faces, words, 'small', '400')}</Text>;
   const said = (words: string, tone: 'mute' | 'ink' | 'lateInk' = 'ink', weight: '400' | '500' | '600' = '400') => <Text style={{ ...faces.of('note', weight, locale), color: c[tone] }}>{runs(faces, words, 'note', weight)}</Text>;
   const stop = { onFocus: () => p.onCurrent(id), tabIndex: p.current ? 0 : -1, ...mark({ row: id }) } as const;
-  const shell: ViewStyle[] = [{ minHeight: height, flexDirection: 'row', borderBottomWidth: 1, borderColor: c.hair, ...(ground === c.paper ? null : { backgroundColor: ground }) }, web({ contentVisibility: 'auto', containIntrinsicSize: `auto ${height}px`, containIntrinsicWidth: `${cells.reduce((sum, x) => sum + (x.width as number), pick)}px` }) as ViewStyle];
+  const shell: ViewStyle[] = [{ minHeight: height, flexDirection: 'row', borderBottomWidth: 1, borderColor: c.hair, ...under }, web({ contentVisibility: 'auto', containIntrinsicSize: `auto ${height}px`, containIntrinsicWidth: `${cells.reduce((sum, x) => sum + (x.width as number), pick)}px` }) as ViewStyle];
 
   const editor = (cell: Cell, end: boolean): ReactNode => (
     <Editor key={cell} began={task} cell={cell} label={w.fill(w.edit, { column: columns.find((x) => x.id === cell)!.title, name: task.name })} locale={locale} end={end} ltr={cell === 'after'} onLeave={(text, next) => p.onLeave(cell, text, next)} />
@@ -366,7 +373,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
           </Target>
         );
       case 'state': {
-        const how = standingOf(row, p.today, w);
+        const how = standingToday(row, p.today, w);
         return (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ width: 16, height: 20 * scale, alignItems: 'center', justifyContent: 'center' }}>
@@ -375,6 +382,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
             <View style={{ flexShrink: 1 }}>
               {said(how.words, how.tone, how.tone === 'lateInk' ? '600' : '400')}
               {how.why ? quiet(how.why) : null}
+              {how.also ? quiet(how.also) : null}
             </View>
           </View>
         );

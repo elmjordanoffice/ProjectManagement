@@ -9,13 +9,14 @@ import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
+import { washOver } from '../plan/todayState';
 import { isWeb, web } from '../ui/web';
 import { stepsFrom, withPhases } from './carry';
 import { DateBubble, type Told } from './DateBubble';
 import { Hand } from './hand';
 import { HandStyle } from './HandStyle';
 import { drawRow, groundOf, opensAt, paneOf, type Drawn, type Zoom } from './layout';
-import { chooses, useFinger, useRowPresses } from './mark';
+import { chooses, mark, useFinger, useRowPresses } from './mark';
 import { canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
@@ -23,6 +24,7 @@ import { Ties, type Tie } from './Ties';
 import { beforeName, indentOf, TimelineRow, type TimelineRowProps } from './TimelineRow';
 import { useFaces } from './type';
 import { usePulls } from './usePulls';
+import { useWashes } from './wash';
 import { crossing } from './way';
 import type { Saying, ScheduleRow } from './work';
 
@@ -102,6 +104,7 @@ export function Timeline(p: TimelineProps) {
   const { c, dir, rtl, layout, still, firm, appearance, scale: k } = useLook();
   const { rows, every, w, reading, zoom, layers, today, pulling } = p;
   const faces = useFaces();
+  const washes = useWashes();
   const [room, setRoom] = useState(0);
   const tablet = layout !== 'desktop';
   const finger = useFinger();
@@ -281,6 +284,7 @@ export function Timeline(p: TimelineProps) {
         todayX={ground.todayX}
         quiet={reading === 'today'}
         chosen={p.chosen.has(row.task.id)}
+        wash={washOver(row.task, today, reading)}
         changed={p.changed.has(row.task.id)}
         current={p.current === row.task.id || (p.current === null && i === 0) || (i === 0 && p.current !== null && !at.has(p.current))}
         rings={rings}
@@ -329,7 +333,12 @@ export function Timeline(p: TimelineProps) {
   const under = (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: lane, start: 0, width: pane + ground.width, height: total }}>
       {reading === 'today' && ground.contractX !== null ? <View style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + ground.contractX, end: 0, backgroundColor: c.quiet }} /> : null}
-      {rows.map((row, i) => (p.chosen.has(row.task.id) || p.changed.has(row.task.id) ? <View key={row.task.id} style={{ position: 'absolute', top: i * height, height, start: pane, end: 0, backgroundColor: p.chosen.has(row.task.id) ? c.fill : c.quiet }} /> : null))}
+      {drawn.map(({ row: { task } }, i) => {
+        const [chosen, wash] = [p.chosen.has(task.id), washOver(task, today, reading)];
+        const band = { position: 'absolute', top: i * height, height, start: pane, end: 0 } as const;
+        if (chosen || p.changed.has(task.id)) return <View key={task.id} style={{ ...band, backgroundColor: chosen ? c.fill : washes.on(c.quiet, wash) }} />;
+        return wash ? <View key={task.id} {...mark({ wash })} style={{ ...band, backgroundColor: washes.tint(wash) }} /> : null;
+      })}
       {ground.axis.lines.map(({ x, faint }, i) => (
         <View key={i} style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + x, width: 1, backgroundColor: c.hair, opacity: faint ? 0.5 : 1 }} />
       ))}

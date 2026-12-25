@@ -16,6 +16,7 @@ import { chromium, type Browser, type Locator, type Page } from '@playwright/tes
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
 import { shareOf } from './part.ts';
+import { washesOf } from './held.ts';
 import { openStory, steady, storyNames } from './picture.ts';
 
 type Lang = View['lang'];
@@ -25,6 +26,7 @@ interface Check {
   width: number;
   /** The window's height, where it isn't the usual one. */
   height?: number;
+  look?: View['look'];
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }
@@ -344,7 +346,45 @@ async function typedDayStays(page: Page, ruler: Locator): Promise<string | null>
   return moved ? `“${came.words}” came at ${came.at} and went to ${moved.at}` : null;
 }
 
+/** The rows of `p2-schedule/kinds` that today asks something of, with their wash and what is heard of it. The others have none. */
+const TODAYS = {
+  'Solution design accepted': ['amber', 'Due today', 'الاستحقاق اليوم'],
+  'Set up development and test environments': ['blue', 'Under way today', 'قيد التنفيذ اليوم'],
+  'Build appointment booking': ['amber', 'Should have started 1 Mar', 'كان بدؤها مقررًا في 1 مارس'],
+  'Build test results and prescription renewals': ['blue', 'Starts today', 'تبدأ اليوم'],
+  // It is behind the plan as well, and both are heard.
+  'Build secure messaging': ['blue', 'Under way today', 'قيد التنفيذ اليوم'],
+} as const;
+const CHOSEN_ROWS: readonly string[] = ['Build appointment booking', 'Build test results and prescription renewals'];
+
 const checks: Check[] = [
+  ...([['kinds', 1440], ['kindsTable', 1440], ['kindsChosen', 1440], ['kinds', 390], ['kindsPhase', 390]] as const).flatMap(([story, width]) =>
+    (['light', 'dark'] as const).map(
+      (look): Check => ({
+        name: `today: each row that today asks something of has its wash from side to side, and says why, in ${story} at ${width}, ${look}`,
+        story: `p2-schedule/${story}`,
+        width,
+        height: 1900,
+        look,
+        run: async (page, lang) => {
+          const rows = await washesOf(page);
+          const plain = story === 'kindsChosen' ? CHOSEN_ROWS : [];
+          for (const [name, [wash, ...words]] of Object.entries(TODAYS)) {
+            const row = rows[name];
+            if (!row) return `"${name}" isn’t there`;
+            const due = plain.includes(name) ? null : wash;
+            if (row.wash !== due) return `"${name}" has ${row.wash ?? 'no wash'} and not ${due ?? 'the ground of a chosen row'}`;
+            // By date a phone says it in the title over them.
+            if (!(width === 390 && story === 'kinds') && !row.said.includes(pick(lang, ...words))) return `"${name}" says "${row.said}"`;
+          }
+          const others = Object.entries(rows).filter(([name, { wash }]) => !(name in TODAYS) && wash);
+          if (others.length) return `these have a wash as well: ${others.map(([name]) => name).join(', ')}`;
+          // Late work, work that waits, what is planned and, but on a phone by date, the phases are among them.
+          return Object.keys(rows).length < 13 ? `only ${Object.keys(rows).length} rows were read` : null;
+        },
+      }),
+    ),
+  ),
   ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
   {
     name: 'stack: an answer leads on to the next question, and the last one to what says there are none',
@@ -2111,7 +2151,7 @@ async function main() {
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: check.look ?? 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
         if (page instanceof Error) {
           // What is wrong in one story is said, and the others are still asked.
           done([`${check.name} (${lang}): ${page.message.split('\n')[0]!}`]);

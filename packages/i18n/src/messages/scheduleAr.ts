@@ -81,6 +81,7 @@ export const scheduleAr: typeof scheduleEn = {
   notStarted: 'لم تبدأ',
   startsToday: 'تبدأ اليوم',
   dueToday: 'الاستحقاق اليوم',
+  underway: 'قيد التنفيذ اليوم',
   pastPlanned: 'كان انتهاؤها مقررًا في {date}',
   behind: 'دون المخطط',
   goLiveName: 'التشغيل',

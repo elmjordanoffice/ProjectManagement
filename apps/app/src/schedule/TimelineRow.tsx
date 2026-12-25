@@ -6,6 +6,7 @@ import type { Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
+import type { Wash } from '../plan/todayState';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
@@ -15,6 +16,7 @@ import { mark, useFinger } from './mark';
 import type { Still } from './Surface';
 import { nameIn, runs, Say, type Faces } from './type';
 import { grip } from './usePulls';
+import { useWashes } from './wash';
 import type { ScheduleRow } from './work';
 
 const FOLD = 20;
@@ -41,6 +43,8 @@ export interface TimelineRowProps {
   /** The ground past the contract's day is quieter: everything there starts from today. */
   quiet: boolean;
   chosen: boolean;
+  /** What it is to today, across its name and its days. A chosen row reads as chosen alone. */
+  wash: Wash | null;
   /** It has just changed. */
   changed: boolean;
   /** The one the keyboard is on: one stop for the whole drawing. */
@@ -103,7 +107,8 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
   const { c, scale } = useLook();
   const finger = useFinger();
   const { task, phase } = row;
-  const ground = chosen ? c.fill : p.changed ? c.quiet : c.paper;
+  const washes = useWashes();
+  const ground = chosen ? c.fill : washes.on(p.changed ? c.quiet : c.paper, p.wash);
   const before = indentOf(row) + (phase ? 0 : beforeName(p.rings !== 'none'));
   const taps = {
     onFocus: () => p.onCurrent(task.id),
@@ -134,7 +139,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
   const words = drawn.words;
   const wide = words ? words.width + 2 : 0;
   const start = words ? (words.at === 'end' ? words.x - wide : words.x) : 0;
-  const under = p.quiet && p.contractX !== null && start > p.contractX ? c.quiet : c.paper;
+  const past = p.quiet && p.contractX !== null && start > p.contractX;
   const [gripFrom, gripTo] = drawn.marks.grip;
   const hold = Math.max(gripTo - gripFrom, 16);
   const mid = (gripFrom + gripTo) / 2;
@@ -204,7 +209,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
         {drawn.marks.under.length ? <Marks of={drawn.marks.under} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} /> : null}
         {words ? (
           <View aria-hidden pointerEvents="none" {...mark({ hand: 'words' })} style={{ position: 'absolute', top: 0, height, start: start as DimensionValue, width: wide, justifyContent: 'center', alignItems: words.at === 'end' ? 'flex-end' : 'flex-start' }}>
-            <View style={{ paddingVertical: 1, paddingHorizontal: 4, marginHorizontal: -4, borderRadius: 4, backgroundColor: ground === c.paper ? under : ground }}>
+            <View {...mark({ patch: '' })} style={{ paddingVertical: 1, paddingHorizontal: 4, marginHorizontal: -4, borderRadius: 4, backgroundColor: past && !chosen ? washes.on(c.quiet, p.wash) : ground }}>
               <Say parts={words.parts} faces={faces} colours={c} end={words.at === 'end'} two={words.two} />
             </View>
           </View>

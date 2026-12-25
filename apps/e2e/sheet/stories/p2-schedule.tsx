@@ -95,7 +95,36 @@ const inSprints: Plan = {
   agile: { approach: 'hybrid', cadence: 'sprints', sprintWeeks: 2, estimates: 'points', runsSprints: true, sprints: SPRINTS, notInSprint: 9, releases: [] },
 };
 
+/** A row of each kind that today asks something of, beside late work, work that waits, what is done and the phases. */
+const on = plan.today;
+const free = { waiting: false, waitingOn: [], late: false, canStartOn: null, predecessors: '' } as const;
+const finished = { ...free, status: 'done', progress: 'done', percentComplete: 100, expected: null, left: null } as const;
+const KINDS: Record<string, Partial<Plan['tasks'][number]>> = {
+  'Write the solution design document': { ...finished, actualFinishOn: '2027-02-14', doneOn: '2027-02-14' },
+  'Client review of the design': { ...finished, actualFinishOn: '2027-02-28', doneOn: '2027-02-28' },
+  'Solution design accepted': { ...free, start: on, finish: on, due: on, deadline: on, deadlines: [{ date: on, source: 'Annex B, M2' }], deadlineMissed: false, expected: on, left: { start: on, finish: on }, progress: 'not_started' },
+  'Set up development and test environments': { ...free, start: '2027-03-01', finish: '2027-03-21', due: '2027-03-21', expected: '2027-03-21', left: { start: on, finish: '2027-03-21' }, status: 'in_progress', progress: 'on_track', percentComplete: 60, actualStartOn: '2027-03-01' },
+  'Build appointment booking': { ...free, progress: 'behind', ready: true, expected: '2027-04-20', left: { start: on, finish: '2027-04-20' } },
+  'Build test results and prescription renewals': { ...free, start: on, finish: '2027-04-20', due: '2027-04-20', expected: '2027-04-20', left: { start: on, finish: '2027-04-20' }, progress: 'not_started', ready: true },
+  'Build secure messaging': { ...free, status: 'in_progress', progress: 'behind', behind: true, percentComplete: 20, expected: '2027-04-01', left: { start: on, finish: '2027-04-01' }, actualStartOn: '2027-02-24' },
+};
+const kinds: Plan = {
+  ...plan,
+  // What nothing holds any more keeps its days by a rule of its own, so that it stays where it is when another is moved.
+  tasks: plan.tasks.map((t) => {
+    const own = KINDS[t.name];
+    return own ? { ...t, constraint: { type: 'SNET', date: own.start ?? t.start }, ...own } : t;
+  }),
+  links: plan.links.filter((x) => !KINDS[plan.tasks.find((t) => t.id === x.successorId)!.name]),
+  counts: { ...plan.counts, late: 1, behind: 1, done: 6 },
+};
+
 const stories: Stories = {
+  kinds: page({ over: { 'plan.get': kinds } }),
+  kindsToday: page({ over: { 'plan.get': kinds }, press: looked(FROM_TODAY) }),
+  kindsTable: page({ over: { 'plan.get': kinds }, press: [TABLE] }),
+  kindsPhase: page({ over: { 'plan.get': kinds }, press: looked(PHASE) }),
+  kindsChosen: page({ over: { 'plan.get': kinds }, press: CHOSEN }),
   sprints: page({ over: { 'plan.get': inSprints } }),
   sprintsTable: page({ over: { 'plan.get': inSprints }, press: [TABLE] }),
   sprintsPhase: page({ over: { 'plan.get': inSprints }, press: looked(PHASE) }),

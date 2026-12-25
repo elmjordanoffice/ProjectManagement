@@ -33,7 +33,7 @@ import { sprintDetail } from './sprintDetail';
 import type { CellAt } from './Table';
 import { useChanged } from './useChanged';
 import { useNudge } from './useNudge';
-import { conflictsOf, countsOf, daysOf, onlyToStart, owes, pastFromToday, rowsOf, sayingsOf, standingOf, type Saying, type ScheduleRow } from './work';
+import { conflictsOf, countsOf, daysOf, onlyToStart, owes, pastFromToday, rowsOf, sayingsOf, standingToday, type Saying, type ScheduleRow } from './work';
 
 export type View = 'timeline' | 'table';
 export type PhoneView = 'date' | 'phase';
@@ -153,7 +153,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     (row: ScheduleRow) => {
       const { task, phase } = row;
       const [from, to] = daysOf(row, reading);
-      const stands = phase ? w.phase(phase.done, phase.all) : standingOf(row, today, w);
+      const stands = phase ? w.phase(phase.done, phase.all) : standingToday(row, today, w);
       const why = conflicts.get(task.id);
       const due = phase || task.delivered ? [] : owes(task);
       return [
@@ -161,7 +161,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
         w.between(from, to),
         due.length ? w.fill(w.dueStart, { date: w.dueDays(due) }) : null,
         reading === 'today' ? pastFromToday(row, w) : null,
-        typeof stands === 'string' ? stands : [stands.words, stands.why].filter(Boolean).join(w.comma),
+        ...(typeof stands === 'string' ? [stands] : [[stands.words, stands.why].filter(Boolean).join(w.comma), stands.also]),
         why ? w.conflict[why.why] : null,
         detailOf?.(row) ?? null,
         row.owners.length ? w.names(row.owners) : null,

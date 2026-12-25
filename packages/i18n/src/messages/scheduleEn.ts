@@ -82,6 +82,8 @@ export const scheduleEn = {
   notStarted: 'Not started',
   startsToday: 'Starts today',
   dueToday: 'Due today',
+  /** Work that has begun and is planned over today: its row has a light blue wash. */
+  underway: 'Under way today',
   pastPlanned: 'Planned to end {date}',
   behind: 'Behind plan',
   goLiveName: 'Go-live',

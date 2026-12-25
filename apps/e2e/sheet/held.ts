@@ -68,3 +68,41 @@ export const nothingLeft = (page: Page) =>
     () => true,
     () => false,
   );
+
+export type Wash = 'blue' | 'amber' | 'both sides differ' | null;
+
+/** Each row of the Schedule in the window by its name: the wash that lies under it, read from a picture at the start of the row and at its end, and all that is said of it. */
+export async function washesOf(page: Page): Promise<Record<string, { wash: Wash; said: string }>> {
+  const rows = await page.locator('main [role=list] [role=listitem]:has([data-row]), main [role=row]:has([data-row])').evaluateAll((all) => {
+    const { left, right } = document.querySelector('main')!.getBoundingClientRect();
+    return all.flatMap((row) => {
+      const { top, bottom, left: from, right: to } = row.getBoundingClientRect();
+      const it = row.querySelector('[data-row]')!;
+      const name = it.querySelector('[lang]')?.textContent ?? '';
+      const said = `${it.getAttribute('aria-label') ?? ''} ${row.textContent}`;
+      // Clear of a table's far edge, where its columns fade out.
+      const [near, far] = [3, innerWidth < 700 ? 3 : 64];
+      const back = document.documentElement.dir === 'rtl';
+      const [start, end] = [Math.max(from, left) + (back ? far : near), Math.min(to, right, innerWidth) - (back ? near : far)];
+      return top >= 0 && bottom <= innerHeight ? [{ name, said, y: Math.round(top) + 4, start: Math.round(start), end: Math.round(end) }] : [];
+    });
+  });
+  const picture = `data:image/png;base64,${(await page.screenshot({ scale: 'css' })).toString('base64')}`;
+  const seen = await page.evaluate(
+    async ({ picture, rows }) => {
+      const image = new Image();
+      image.src = picture;
+      await image.decode();
+      const drawn = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      drawn.drawImage(image, 0, 0);
+      return rows.map(({ y, start, end }) => [start, end].map((x) => [...drawn.getImageData(x, y, 1, 1).data]));
+    },
+    { picture, rows },
+  );
+  const bare = (words: string) => words.replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '');
+  const wash = ([red, , blue]: number[]): Wash => (blue! - red! > 7 ? 'blue' : red! - blue! > 7 ? 'amber' : null);
+  return Object.fromEntries(rows.map(({ name, said }, i) => {
+    const [start, end] = seen[i]!.map(wash);
+    return [bare(name), { wash: start === end ? start! : 'both sides differ', said: bare(said) }];
+  }));
+}

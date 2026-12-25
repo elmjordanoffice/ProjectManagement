@@ -142,7 +142,7 @@ export const light: ColorRoles = {
   glassSelected: 'rgba(255,255,255,0.92)',
   glassSelectedEdge: 'rgba(29,29,31,0.08)',
   todayWash: 'rgba(0,102,204,0.07)',
-  notStartedWash: 'rgba(232,161,0,0.14)',
+  notStartedWash: 'rgba(232,161,0,0.11)',
 };
 
 export const dark: ColorRoles = {
@@ -180,8 +180,8 @@ export const dark: ColorRoles = {
   glassHover: 'rgba(255,255,255,0.06)',
   glassSelected: 'rgba(255,255,255,0.11)',
   glassSelectedEdge: 'rgba(255,255,255,0.14)',
-  todayWash: 'rgba(64,156,255,0.12)',
-  notStartedWash: 'rgba(232,161,0,0.10)',
+  todayWash: 'rgba(64,156,255,0.09)',
+  notStartedWash: 'rgba(232,161,0,0.08)',
 };
 
 /** Overrides when the system asks for more contrast. */
