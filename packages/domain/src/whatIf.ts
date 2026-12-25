@@ -651,6 +651,7 @@ export function workOutScenario(
   // their baseline's finish, else the day the plan itself gives them, never the day unfinished work would move to.
   const planned = new Map(asIs.moved.before.tasks.map((t) => [t.id, t.finish]));
   const inFlow = new Set(plan.agile?.cadence === 'flow' ? plan.agile.items.map((i) => i.id) : []);
+  const inSprint = new Set(plan.agile?.items.flatMap((i) => (i.sprintId ? [i.id] : [])));
   const commitments = plan.schedule.tasks
     .filter((t) => !parents.has(t.id) && t.status !== 'done' && !isDelivered(t) && (plan.people[t.id]?.owners.length ?? 0) > 0 && asIs.dates.has(t.id))
     .flatMap((t): (WhatIfCommitment & { removed: boolean })[] => {
@@ -660,6 +661,7 @@ export function workOutScenario(
         altDeadline: t.altDeadline,
         baselineFinish: plan.schedule.baseline?.tasks[t.id]?.finish ?? null,
         finish: planned.get(t.id) ?? asIsFinish,
+        inSprint: inSprint.has(t.id),
         inProgressSince: inFlow.has(t.id) && t.status === 'in_progress' ? today : null,
       });
       if (due === null) return [];

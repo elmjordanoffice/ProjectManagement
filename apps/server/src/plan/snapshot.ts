@@ -825,7 +825,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
       .sort((a, b) => (planOrder.get(a) ?? 0) - (planOrder.get(b) ?? 0));
     const saved = data.baseline?.tasks[s.id] ?? null;
     const status = summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status;
-    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, altDeadline: row.alt_deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
+    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, altDeadline: row.alt_deadline, baselineFinish: saved?.finish ?? null, finish: s.finish, inSprint: !!sprinted?.sprintOf.get(s.id) });
     const altDeadline = row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null;
     const doneOn = summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null);
     const delivery = summary ? undefined : data.delivered.get(s.id);

@@ -71,6 +71,7 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
     deadline: t.deadline,
     altDeadline: t.altDeadline?.date ?? null,
     baselineFinish: t.baseline?.finish ?? null,
+    inSprint: t.sprintId !== null,
     percentComplete: t.percentComplete,
     status: t.status,
     progress: t.progress,

@@ -63,6 +63,8 @@ export interface CommitmentTaskInput {
   altDeadline?: string | null;
   /** The finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
+  /** It is in a sprint, and due on the sprint's last day (`dueOf` in trouble.ts). */
+  inSprint?: boolean;
   percentComplete: number;
   status: 'not_started' | 'in_progress' | 'done';
   progress: TaskProgress;
