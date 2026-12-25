@@ -3,6 +3,7 @@ import {
   earlySaid,
   finishDay,
   finishRelease,
+  finishSteps,
   finishSum,
   finishTold,
   healthAsk,
@@ -216,6 +217,17 @@ describe('a release', () => {
     expect(plain(finishRelease(at('en'), release)!)).toBe('Release 1 is likely done by 22 April, at the average of the last three sprints: 16 points.');
     expect(plain(finishRelease(at('en'), { ...release, flow: { perWeek: 4, weeks: [3, 5, 4, 4, 3, 5], weeksNeeded: 9 } })!)).toBe('Release 1 is likely done by 22 April, at the weekly average of the last six weeks: 4 items.');
     expect(finishRelease(at('en'), { ...release, case: 'too_early', likely: null })).toBeNull();
+  });
+
+  it('stands beside the work done step by step, which is counted at its own pace, or as planned', () => {
+    const agile = { releases: [release], tooEarly: [] };
+    const pace = { doneDays: 7, plannedDays: 10, value: 0.7 };
+    expect(finishSteps('en', { pace, agile })).toEqual(['Each step-by-step task left takes its days divided by 0.70, as 7 of the 10 days of that work planned by today are done.']);
+    expect(finishSteps('ar', { pace, agile }).map(plain)).toEqual(['تستغرق كل مهمة متبقية من العمل خطوة بخطوة أيامها مقسومة على 0.70، إذ أُنجز 7 من أصل 10 من أيام هذا العمل المخططة حتى اليوم.']);
+    expect(finishSteps('en', { pace: { doneDays: 12, plannedDays: 10, value: 1 }, agile })).toEqual(['The step-by-step work has kept to its plan so far, so each of its tasks left takes the days planned for it.']);
+    expect(finishSteps('en', { pace: null, agile })).toEqual([]);
+    expect(finishSteps('en', { pace, agile: { ...agile, tooEarly: ['releases'] } })[0]).toBe('Each release is counted on the day planned for it. Done per sprint is measured once three sprints have closed.');
+    expect(finishSteps('en', { pace: null, agile: { releases: [{ ...release, flow: {} }], tooEarly: ['releases'] } })).toEqual(['Each release is counted on the day planned for it. What is finished per week is measured once four weeks have finished items.']);
   });
 });
 

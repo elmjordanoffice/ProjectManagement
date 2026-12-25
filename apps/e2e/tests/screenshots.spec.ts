@@ -1080,7 +1080,7 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       const { m } = wordsOf(ar);
       await whole(p, m.nav.team);
-      await expect(p.getByRole('dialog', { name: teamPageWords(localeOf(ar), DAY).asking.title }).getByRole('textbox').first()).toBeVisible();
+      await expect(p.getByRole('dialog', { name: teamPageWords(localeOf(ar), DAY).adding.title }).getByRole('textbox').first()).toBeVisible();
     },
   },
   {

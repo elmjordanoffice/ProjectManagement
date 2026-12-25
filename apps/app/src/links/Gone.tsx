@@ -5,12 +5,12 @@ import { useLook } from '../kit/look';
 import { Act, Acts, Go } from '../kit/parts/Buttons';
 import { Words } from '../kit/Words';
 import { domProps } from '../ui/web';
-import { useTheme } from '../theme/ThemeProvider';
+import { useTurns } from '../theme/useTurns';
 
 /** The page's other language, by its own name. Whoever opens a link has no settings to change it in. */
 export function OtherLanguage() {
   const { locale } = useLook();
-  const { setLocale } = useTheme();
+  const { setLocale } = useTurns();
   const other: Locale = locale === 'ar' ? 'en' : 'ar';
   return (
     <View {...domProps({ lang: other })}>

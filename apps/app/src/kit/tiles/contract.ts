@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import type { ScrollView } from 'react-native';
+import type { ScrollView, ViewStyle } from 'react-native';
 import type { TileSize, TileTone } from '@almodeer/tokens';
 import type { Day, Did, Person, Press, Span, Way } from '../hand';
 import type { ActProps, DoneProps } from '../parts/contract';
@@ -108,6 +108,8 @@ export interface LateRow {
   note?: string;
   /** What is known of it since: "Expected 24 Mar", "Asked yesterday". */
   since?: string;
+  /** They were asked for a date today: a tick stands on their face. The words of the tile's foot say so. */
+  asked?: boolean;
   open?: Press;
 }
 
@@ -121,6 +123,18 @@ export interface LeadFootProps {
   done?: DoneProps | null;
   /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
   apart?: { note: string; act?: ActProps & { waiting?: boolean } };
+}
+
+/** The tile's foot as it is drawn otherwise once something was done (`Settles.web.tsx`). */
+export interface SettlesProps {
+  /** What stands in it, in a word: another word, and everything in it finds its way to its new place. */
+  when: string;
+  still: boolean;
+  /** The one action's colour, which its drops have as well. */
+  colour: string;
+  rtl: boolean;
+  style: ViewStyle;
+  children: ReactNode;
 }
 
 /** `TileActs`: a tile's own actions at its foot: a `Second`, and a `Third` to put it off. */

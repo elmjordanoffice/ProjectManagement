@@ -12,7 +12,7 @@ import { corner, motion } from '@almodeer/tokens';
 import { bySpace } from '../kit/bySpace';
 import { pressed } from '../kit/pressed';
 import { useNow } from '../kit/useNow';
-import { isAlone, whenOf, whereOf } from '../kit/where';
+import { countedAs, whenOf, whereOf } from '../kit/where';
 import { useTheme } from '../theme/ThemeProvider';
 import { isWeb, web } from './web';
 
@@ -54,7 +54,7 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
   };
   const { onKeyDown } = rest as { onKeyDown?: (e: KeyboardEvent & GestureResponderEvent) => void };
   const does = useNow((e: GestureResponderEvent) => {
-    if (!isAlone(e) && pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
+    if (pressed.twice(own, whenOf(e), rest, countedAs(e))) return e.preventDefault();
     pressed.note(own, null, whereOf(e), rest);
     onPress?.(e);
   });

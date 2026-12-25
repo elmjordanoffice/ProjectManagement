@@ -14,6 +14,9 @@
  * Migration 0175 opens the decision that a request made from a sprint's review was left without, there too, and
  * migration 0179 names the papers of a draft closure pack by the number they carry now. Migration 0192 makes whoever
  * had joined a project one of its people.
+ *
+ * And migration 0193, on a database that has everything before it: the guests who stood on our own side of a project lose
+ * that access, but for the last who runs one, and whoever deploys is told how many.
  */
 import { mkdtemp, readFile, readdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -21,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { migrate } from '../src/migrate';
+import { migrate, type MigrationNote } from '../src/migrate';
 import { REQUEST_OPTIONS } from '@almodeer/domain';
 import { messages, type Locale } from '../../i18n/src';
 import { env, roleUrl } from '../scripts/env';
@@ -36,6 +39,8 @@ const at3h = (file: string) => file < '0100';
 /** A database at Phase 5, as deployed before the new look: everything up to 0111. */
 const PHASE_5 = `${TEST_DB}_p5`;
 const atPhase5 = (file: string) => file < '0112';
+/** A database that has everything before migration 0193. */
+const BEFORE_0193 = `${TEST_DB}_0192`;
 /** The migrations of step 3f-a as deployed: everything up to 0079, without step 3f-b's 0055 and 0060. */
 const deployed = (file: string) => file <= '0079' && !file.startsWith('0055_') && !file.startsWith('0060_');
 
@@ -93,6 +98,7 @@ afterAll(async () => {
     await c.query(`drop database if exists ${FRESH} with (force)`);
     await c.query(`drop database if exists ${STEP_3H} with (force)`);
     await c.query(`drop database if exists ${PHASE_5} with (force)`);
+    await c.query(`drop database if exists ${BEFORE_0193} with (force)`);
   });
 });
 
@@ -408,4 +414,114 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
       expect(held).toEqual(['ARC', 'RUN'].flatMap((code) => each.map((x) => ({ code, ...x }))));
     }, PHASE_5);
   });
+});
+
+describe('upgrading a database that has guests on our own side of a project (migration 0193)', () => {
+  const org = '01a2309f-0000-7000-8000-0000000006a1';
+  const user = (n: number) => `01a2309f-0000-7000-8000-0000000006b${n}`;
+  /** Who they are in the organisation, by the name they are called here. */
+  const people = {
+    owner: [user(0), 'owner'], manager: [user(1), 'member'], runs: [user(2), 'guest'], helps: [user(3), 'guest'], observes: [user(4), 'guest'], client: [user(5), 'guest'], colleague: [user(6), 'member'],
+  } as const;
+  type Who = keyof typeof people;
+  const called = (id: string) => (Object.keys(people) as Who[]).find((who) => people[who][0] === id)!;
+  /** Each project, and who is on it as what: on our side, but for the client's. */
+  const projects: Record<string, Partial<Record<Who, string>>> = {
+    // Somebody of ours runs it.
+    LED: { manager: 'manager', runs: 'manager', helps: 'co_manager', observes: 'observer', client: 'client_rep', colleague: 'team' },
+    // Only guests run it, and it is archived.
+    ALONE: { runs: 'manager', helps: 'co_manager', observes: 'team', client: 'observer' },
+    // One helps and nobody manages it.
+    HELP: { helps: 'co_manager', observes: 'observer' },
+  };
+  const heard: MigrationNote[] = [];
+  const ids: Record<string, string> = {};
+
+  beforeAll(async () => {
+    await remake(BEFORE_0193);
+    const files = (await readdir(MIGRATIONS)).filter((f) => f.endsWith('.sql'));
+    const before = await mkdtemp(path.join(tmpdir(), 'almodeer-0192-'));
+    for (const f of files.filter((name) => name < '0193')) await symlink(path.join(MIGRATIONS, f), path.join(before, f));
+    await migrate(roleUrl('owner', BEFORE_0193), before);
+    await admin(async (c) => {
+      await c.query("set session_replication_role = 'replica'");
+      await c.query("insert into organisation (id, name, kind) values ($1, 'Guests Co', 'company')", [org]);
+      for (const [who, [id, role]] of Object.entries(people)) {
+        await c.query('insert into app_user (id, email, name) values ($1, $2, $3)', [id, `${who}@guests.example`, who]);
+        await c.query('insert into membership (id, org_id, user_id, role) values (gen_random_uuid(), $1, $2, $3::org_role)', [org, id, role]);
+      }
+      for (const [code, on] of Object.entries(projects)) {
+        const project = (ids[code] = crypto.randomUUID());
+        const [ours, theirs] = [crypto.randomUUID(), crypto.randomUUID()];
+        await c.query("insert into project (id, org_id, name, code, starts_on, finishes_on, progress_kept_from) values ($1, $2, $3, $3, '2027-01-03', '2027-12-30', '2027-01-03')", [project, org, code]);
+        await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $3, $4, 'Guests Co', 'internal'), ($2, $3, $4, 'The client', 'client')", [ours, theirs, org, project]);
+        for (const [who, role] of Object.entries(on)) {
+          const party = who === 'client' ? theirs : ours;
+          const person = crypto.randomUUID();
+          await c.query('insert into person (id, org_id, project_id, party_id, name, email, user_id) values ($1, $2, $3, $4, $5, $6, $7)', [person, org, project, party, who, `${who}@guests.example`, people[who as Who][0]]);
+          await c.query("insert into project_member (id, org_id, project_id, user_id, role, party_id, person_id) values (gen_random_uuid(), $1, $2, $3, $4::project_role, $5, $6)", [org, project, people[who as Who][0], role, party, person]);
+        }
+        if (code !== 'LED') continue;
+        // Invitations that wait: a guest's to our side and to the client's, a colleague's, and two that name our side for a guest of the organisation: the manager's, and the owner's, which makes them a member.
+        for (const [what, email, role, party, by] of [
+          ['guest to ours', 'new@guests.example', 'guest', ours, 'manager'],
+          ['guest to the client', 'other@guests.example', 'guest', theirs, 'manager'],
+          ['colleague', 'colleague2@guests.example', 'member', null, 'manager'],
+          ['client to ours by the manager', 'client@guests.example', 'member', ours, 'manager'],
+          ['observer to ours by the owner', 'observes@guests.example', 'member', ours, 'owner'],
+        ] as const) {
+          const id = (ids[what] = crypto.randomUUID());
+          await c.query(
+            "insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at) values ($1, $2, $3, $4::org_role, $5, 'observer', $6, $7, now() + interval '7 days')",
+            [id, org, email, role, project, party, people[by][0]],
+          );
+        }
+      }
+      await c.query("set session_replication_role = 'origin'");
+      await c.query("update project set archived_at = now(), archived_on = '2027-03-01', archived_by = $2 where id = $1", [ids.ALONE, user(2)]);
+    }, BEFORE_0193);
+    await migrate(roleUrl('owner', BEFORE_0193), MIGRATIONS, (note) => heard.push(note));
+  }, 180_000);
+
+  const asked = <T extends pg.QueryResultRow>(text: string, params: unknown[] = []) => admin(async (c) => (await c.query<T>(text, params)).rows, BEFORE_0193);
+  /** Whose access has ended on each project. */
+  const ended = async () => {
+    const rows = await asked<{ code: string; user_id: string }>('select p.code, pm.user_id from project_member pm join project p on p.id = pm.project_id where pm.access_ended_at is not null');
+    return Object.fromEntries(Object.keys(projects).map((code) => [code, rows.filter((r) => r.code === code).map((r) => called(r.user_id)).sort()]));
+  };
+
+  it('ends the access of each of them, on an archived project too, and leaves the last who runs one', async () => {
+    expect(await ended()).toEqual({ LED: ['helps', 'observes', 'runs'], ALONE: ['helps', 'observes'], HELP: ['observes'] });
+    // They stay who they are here, for the work they were given and all they wrote.
+    expect(await asked('select count(*)::int as n from project_member pm join person pe on pe.id = pm.person_id and pe.user_id = pm.user_id and pe.party_id = pm.party_id')).toEqual([{ n: 12 }]);
+    expect(await asked('select count(*)::int as n from archive_write_grant')).toEqual([{ n: 0 }]);
+  });
+
+  it('writes down for each why, in words that a manager reads', async () => {
+    const lines = await asked<{ project_id: string; details: { user_id: string; role: string; why: string } }>("select project_id, details from audit_event where action = 'project_member.end_access'");
+    expect(lines.map((l) => [Object.keys(projects).find((code) => ids[code] === l.project_id), called(l.details.user_id), l.details.role]).sort()).toEqual([
+      ['ALONE', 'helps', 'co_manager'], ['ALONE', 'observes', 'team'], ['HELP', 'observes', 'observer'],
+      ['LED', 'helps', 'co_manager'], ['LED', 'observes', 'observer'], ['LED', 'runs', 'manager'],
+    ]);
+    for (const { details } of lines) expect(details.why).toMatch(/^This person is a guest of the organisation and was put on our own side of the project.*Their work and everything they wrote stay, with their name\..*An owner or an administrator can invite them/);
+  });
+
+  it('withdraws the invitations that would put a guest there, and no other', async () => {
+    const left = (await asked<{ id: string }>('select id from invitation where revoked_at is null')).map(({ id }) => Object.keys(ids).find((what) => ids[what] === id)).sort();
+    expect(left).toEqual(['colleague', 'guest to the client', 'observer to ours by the owner']);
+  });
+
+  it('tells whoever deploys how many, and each project it left as it was', () => {
+    const [last, ...left] = [...heard].reverse();
+    expect(last).toMatchObject({ file: '0193_people_of_a_running_project.sql', facts: { ended: 6, withdrawn: 2, left: 2 } });
+    expect(left.map((n) => n.facts).sort((a, b) => String(a.role).localeCompare(String(b.role)))).toEqual([{ project: ids.HELP, role: 'co_manager' }, { project: ids.ALONE, role: 'manager' }]);
+  });
+
+  it('says nothing, and writes nothing, where nobody stands there', async () => {
+    const said: MigrationNote[] = [];
+    await remake(FRESH);
+    await migrate(roleUrl('owner', FRESH), MIGRATIONS, (note) => said.push(note));
+    expect(said).toEqual([]);
+    expect(await admin(async (c) => (await c.query('select count(*)::int as n from audit_event')).rows, FRESH)).toEqual([{ n: 0 }]);
+  }, 180_000);
 });

@@ -125,6 +125,9 @@ export const scopePageEn = {
     checks: 'The checks',
     noChecks: 'No check yet',
     checked: '{state}, {day}',
+    checkedBy: '{state}, {day}, by {name}',
+    /** Over what is recorded of a check: who did it last. */
+    lastBy: 'Last recorded by {name}',
     acceptedHow: '{day}, {how}',
     answerBy: 'They answer by {day}',
     evidence: 'What shows it',

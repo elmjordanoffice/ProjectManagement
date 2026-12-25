@@ -374,6 +374,7 @@ export const en = {
   team: {
     title: 'Team and roles',
     intro: 'Everyone on the project, by party.',
+    add: 'Add someone',
     invite: 'Invite someone',
   },
   deputy: {

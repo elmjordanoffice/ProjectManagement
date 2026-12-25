@@ -119,10 +119,10 @@ function CheckAgain() {
   const [now, setNow] = useState(check('c-1', 'design', 'Every clinical workflow has a named owner'));
   const record: ScopeActs['record'] = async ({ id, version }, { status, on, evidence }) => {
     if (version === 1) {
-      setNow((was) => ({ ...was, status: 'failed', checkedOn: '2027-03-09', evidenceNote: 'Two workflows name nobody', version: 2 }));
+      setNow((was) => ({ ...was, status: 'failed', checkedBy: 'Hana Aziz', checkedOn: '2027-03-09', evidenceNote: 'Two workflows name nobody', version: 2 }));
       throw new TRPCClientError('changedElsewhere');
     }
-    setNow((was) => ({ ...was, id, status, checkedOn: on, evidenceNote: evidence, version: version + 1 }));
+    setNow((was) => ({ ...was, id, status, checkedBy: 'Layla Haddad', checkedOn: on, evidenceNote: evidence, version: version + 1 }));
   };
   const seen = composeScope(reads({ checks: { canManage: true, checks: [now], drafts: [] } }));
   return <ScopeView seen={seen} acts={{ ...ACTS, record }} views={{ offered: ['deliverables'], view: 'deliverables', onView: () => {} }} tableHref="/plan/scope" opens={{ is: 'one', id: 'design' }} />;

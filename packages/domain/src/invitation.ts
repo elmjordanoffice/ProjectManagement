@@ -3,14 +3,19 @@ import { ORG_ROLES, PROJECT_ROLES, ROLES_OPEN_TO_GUESTS, isGuestProjectRole } fr
 
 export const INVITATION_TTL_DAYS = 14;
 
+/** An address as it is kept and compared. */
+export const emailInput = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
 /** Input for inviting someone. A guest always joins through a project, with a project role, on behalf of a party. */
 export const invitationInput = z
   .object({
-    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+    email: emailInput,
     orgRole: z.enum(ORG_ROLES),
     projectId: z.uuid().optional(),
     projectRole: z.enum(PROJECT_ROLES).optional(),
     partyId: z.uuid().optional(),
+    /** Somebody the project names already: the address is theirs from then on, and they come from the side they stand on. */
+    personId: z.uuid().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.orgRole === 'owner') {

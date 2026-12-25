@@ -286,10 +286,10 @@ export const agileEn = {
     },
     /** One line per release in the finish forecast's method, before step 3c's text. */
     releaseLine: 'Releases: {release} is likely done by {likely} at the average of the last three sprints, {average}.',
-    mixedPace: 'At the pace so far, {pace}, each step-by-step task left takes its days divided by the pace.',
+    /** Why a date can't follow the pace yet. */
     tooEarly: {
-      title: 'Too early to forecast.',
       releases: 'Done per sprint is measured once three sprints have closed.',
+      releasesFlow: 'What is finished per week is measured once four weeks have finished items.',
       pace: 'The pace of the step-by-step work is measured once enough of it was due by today.',
     },
     /** Block 2 of the sponsor's home, for a milestone a release delivers. */

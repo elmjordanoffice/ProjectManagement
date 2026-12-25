@@ -1237,3 +1237,79 @@ test('J3: a sent request reaches the client and those it was shared with, and no
   expect(await trpc<unknown[]>(page.request, 'outgoing.list', { projectId: DEMO.project, view: 'sent' }, 'query')).toEqual([]);
   expect(await trpcStatus(page.request, 'outgoing.get', { projectId: DEMO.project, id: requestId }, 'query')).toBe(404);
 });
+
+test('a payment request that was cancelled is made again where the project manager meets it, and where the clause gives two sums they choose one', async ({ page }) => {
+  const GO_LIVE = 'Go-live';
+  const again = page.getByRole('button', { name: 'Draft a new payment request' });
+  /** Cancels the request whose page is open, once the page has said what that means. */
+  const cancelIt = async () => {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cancel the request' }).click();
+    const asked = page.getByRole('dialog', { name: 'Cancel this request?' });
+    await expect(asked.getByText(/A new one is made only when you ask for it\.$/)).toBeVisible();
+    await asked.getByRole('button', { name: 'Cancel the request' }).click();
+    await expect(asked).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'This request was cancelled' })).toBeVisible();
+  };
+
+  // One made from a day given by hand starts from that day and what was written then. The co-manager has no such way.
+  await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${eventRequestId}`);
+  await cancelIt();
+  await expect(again).toBeVisible();
+  await switchTo(page, 'hana', `/plan/documents/outgoing/${eventRequestId}`);
+  await expect(page.getByText('It stays in Documents. Nothing takes its place by itself.')).toBeVisible();
+  await expect(again).toHaveCount(0);
+  await switchTo(page, 'layla', `/plan/documents/outgoing/${eventRequestId}`);
+  await again.click();
+  const day = page.getByRole('dialog', { name: `Prepare the payment request for ${isolate('Signature')}` });
+  await expect(day.getByRole('textbox', { name: 'It happened on' })).toHaveValue('10 January 2027');
+  await expect(day.getByRole('textbox', { name: 'What happened' })).toHaveValue('The agreement was signed.');
+  await day.getByRole('button', { name: 'Prepare' }).click();
+  await day.getByRole('button', { name: 'Open it' }).click();
+  await expect(heading(page, 'Payment request 3')).toBeVisible();
+  // The cancelled one leads to the one in its place.
+  await page.goto(`/plan/documents/outgoing/${eventRequestId}`);
+  await expect(page.getByText('It stays in Documents. Payment request 3 took its place.')).toBeVisible();
+  await page.getByRole('link', { name: 'Open payment request 3' }).click();
+  await expect(heading(page, 'Payment request 3')).toBeVisible();
+
+  // The clause of the Go-live share is put right to name a sum beside its 30%, and the milestone is delivered and accepted.
+  type Read = { id: string; kind: string; version: number; fields: { trigger?: string } };
+  const term = (await trpc<Read[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query')).find((i) => i.kind === 'payment_term' && i.fields.trigger === GO_LIVE)!;
+  await trpc(page.request, 'reading.review', { action: 'correct', itemId: term.id, version: term.version, fields: { ...term.fields, amount: 1_000_000, currency: 'SAR' } }, 'mutation');
+  const milestone = (await planTasks(page.request)).get(GO_LIVE)!;
+  const given = await trpc<{ id: string; version: number }>(page.request, 'acceptance.deliver', { taskId: milestone.id, deliveredOn: '2027-03-01', reviewRuleId: null, payFactId: term.id }, 'mutation');
+  await trpc(page.request, 'acceptance.record', { id: given.id, version: given.version, answer: { kind: 'accepted', on: '2027-03-04', evidence: 'letter', note: null } }, 'mutation');
+
+  // The co-manager reads on the milestone who chooses, and the project manager chooses there.
+  await switchTo(page, 'hana', null);
+  let panel = await openMilestone(page, GO_LIVE);
+  await expect(panel.getByText('The contract gives two sums')).toBeVisible();
+  await expect(panel.getByText('The project manager chooses')).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^The sum in the clause/ })).toHaveCount(0);
+  await switchTo(page, 'layla', null);
+  panel = await openMilestone(page, GO_LIVE);
+  const sums = (inside: Page | Locator) => inside.getByRole('group', { name: 'Which one does the request ask for?' });
+  await expect(sums(panel)).toContainText('Asks for SAR 1,440,000');
+  await sums(panel).getByRole('button', { name: /^The sum in the clause/ }).click();
+  await expect(way(panel, 'Invoiced')).toContainText('Payment request 4, draft');
+  await panel.getByRole('button', { name: 'Open the payment request' }).click();
+  await expect(heading(page, 'Payment request 4')).toBeVisible();
+  await expect(page.getByText('SAR 1,000,000.00').first()).toBeVisible();
+
+  // Cancelled, its own page asks which sum the new one asks for, and the milestone and the share in the contract say what became of it.
+  await cancelIt();
+  await expect(sums(page)).toContainText('Asks for SAR 1,440,000');
+  panel = await openMilestone(page, GO_LIVE);
+  await expect(way(panel, 'Invoiced')).toContainText('Payment request 4, cancelled');
+  await page.goto('/plan/contract?view=dates');
+  await expectPage(page, 'Contract');
+  await dateRow(await datesList(page), 'The fee, share by share', GO_LIVE).getByRole('button').first().click();
+  const share = page.getByRole('dialog', { name: GO_LIVE, exact: true });
+  await expect(share.getByText('Payment request 4: Cancelled')).toBeVisible();
+  await expect(share.getByRole('button', { name: 'Prepare the payment request' })).toHaveCount(0);
+  await sums(share).getByRole('button', { name: /^30% of the fee/ }).click();
+  await share.getByRole('link', { name: 'Open the payment request' }).click();
+  await expect(heading(page, 'Payment request 5')).toBeVisible();
+  await expect(page.getByText('SAR 1,440,000.00').first()).toBeVisible();
+});

@@ -271,13 +271,16 @@ test('reads the contract, goes through the places a word stands in and finds a c
 test('invites a client representative whose view is limited to what the client is shown', async ({ page, browser }) => {
   const guest = 'nadia.karam@qamar-health.example';
   await signInAs(page, USERS.layla.email, '/plan/team');
-  await page.getByRole('button', { name: 'Invite someone' }).click();
-  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Add someone' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add someone' });
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('Nadia Karam');
+  await sheet.getByRole('radio', { name: /^Qamar Health Cluster/ }).click();
+  await sheet.getByRole('button', { name: 'Yes', exact: true }).click();
   await sheet.getByRole('textbox', { name: 'Work email' }).fill(guest);
-  // Only one client is on the project, so the role says whom they speak for and nothing more is asked.
+  // They come from the client, so the role says whom they speak for.
   await sheet.getByRole('radio', { name: /^Client representative/ }).click();
   await expect(sheet.getByRole('radio', { name: /^Client representative/ })).toHaveAccessibleName(/Sees only what is shared with Qamar Health Cluster/);
-  await sheet.getByRole('button', { name: 'Make the invitation' }).click();
+  await sheet.getByRole('button', { name: 'Add them and make the invitation' }).click();
   // The link is theirs to send, and until they do, nobody has been told.
   const made = page.getByRole('dialog', { name: guest });
   await expect(made.getByText('The invitation is ready to send')).toBeVisible();
@@ -289,7 +292,8 @@ test('invites a client representative whose view is limited to what the client i
   await expect(made.getByText('Nobody has been told yet.')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'Invited, not here yet' }).getByRole('listitem').filter({ hasText: guest })).toContainText('Invited today');
+  // They are on the project from now on, among the people of their company.
+  await expect(page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Nadia Karam' })).toContainText('Invited today');
 
   // The guest signs in for the first time and accepts.
   const ctx = await browser.newContext();

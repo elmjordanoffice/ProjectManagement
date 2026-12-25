@@ -15,6 +15,9 @@ export const documentsPageEn = {
     unread: 'Deputy hasn’t read them yet. It takes the dates, the money and the promises out of them, for you to confirm.',
     noContract: 'Start with the contract. Deputy reads its dates, money and promises, and you confirm each one.',
     open: 'The project’s managers decide who reads each file.',
+    /** The same, where some were sent in the project's conversation: beside the ones counted, or all of them. */
+    openMore: plural({ one: 'The project’s managers decide who reads each file. 1 more was sent in the conversation, for everyone who reads it.', other: 'The project’s managers decide who reads each file. {count} more were sent in the conversation, for everyone who reads it.' }),
+    openSent: plural({ one: 'It was sent in the conversation, and everyone who reads it can open it.', other: 'They were sent in the conversation, and everyone who reads it can open them.' }),
     noneYet: 'The project’s files stand here once a manager shares them with you.',
   },
   /** A page under the large thing. */
@@ -76,7 +79,7 @@ export const documentsPageEn = {
     waiting: 'Waiting to go out',
     other: 'Letters and other files',
   },
-  kinds: { agreed: 'Contract and changes', paid: 'Payments', plans: 'Plans', out: 'Delivery', other: 'Other files', outgoing: 'What we send' },
+  kinds: { agreed: 'Contract and changes', paid: 'Payments', plans: 'Plans', out: 'Delivery', other: 'Other files', talk: 'In the conversation', outgoing: 'What we send' },
   stages: { initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' },
   nothing: 'Nothing yet',
   all: 'All {count}',
@@ -86,12 +89,12 @@ export const documentsPageEn = {
   what: {
     contract: 'Contract', rfp: 'Request for proposal', proposal: 'Proposal', annex: 'Annex', minutes: 'Minutes', message: 'Message', answer: 'Answer', document: 'Document',
     payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack', plan: 'Plan',
-    deliverable: 'Deliverable', correspondence: 'Letter', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file',
+    deliverable: 'Deliverable', correspondence: 'Letter', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file', conversation_file: 'Conversation file',
   },
   /** One word for one state, on every paper: a list, a filter and a file's own page say the same. Reports and packs are given, as their own buttons say; letters and requests are sent. */
   state: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', given: 'Given', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled', toSend: 'Approved, not sent yet', toGive: 'Approved, not given yet' },
   /** The same with its day. */
-  on: { received: 'Received {date}', draft: 'Drafted {date}', approved: 'Approved {date}', sent: 'Sent {date}', given: 'Given {date}', signed: 'Signed {date}', replaced: 'Replaced {date}', cancelled: 'Cancelled {date}' },
+  on: { received: 'Received {date}', draft: 'Drafted {date}', approved: 'Approved {date}', sent: 'Sent {date}', given: 'Given {date}', signed: 'Signed {date}', replaced: 'Replaced {date}', in_conversation: 'In the conversation, {date}', cancelled: 'Cancelled {date}' },
   /** Where a file's words can't be read here. The rest of a reading's states are the paper's own (`contractPaperWords`). */
   reading: { failed: 'It couldn’t be opened', notShared: 'Not shared with you' },
   found: {

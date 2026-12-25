@@ -92,6 +92,9 @@ export interface TaskPage {
   progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => void;
   /** Puts back what it stood at before it was marked done here. */
   notDone: (() => void) | null;
+  /** The milestone was met just now, while the panel was open, by its acceptance or by being marked: how that is seen is on its way (`reached.ts`), until `reached` is told. */
+  reaching: 'accepted' | 'marked' | null;
+  reached: () => void;
   /** Takes the place of what was said last, unless both are `of` something of their own in the same part. */
   say: (at: string, said: PlanSaid, askedAt?: number) => void;
   hush: () => void;
@@ -127,6 +130,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const [own, setOwn] = useState(QUIET);
   const [saidAt, setSaidAt] = useState<string | null>(null);
   const [notDone, setNotDone] = useState<Saved | null>(null);
+  const [{ met, now: reaching }, setMet] = useState<{ met: boolean | null; now: TaskPage['reaching'] }>({ met: null, now: null });
   const hand = useHand();
   const changed = useRef({ at: '', when: 0 });
   // Another task in this one's place opens as itself, with nothing of the last one's.
@@ -138,10 +142,17 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     setOwn(QUIET);
     setSaidAt(null);
     setNotDone(null);
+    setMet({ met: null, now: null });
   }
   const task = snapshot?.tasks.find((t) => t.id === taskId);
   const owed = !!task?.milestone && task.owedToPartyId !== null && manages;
   const acceptance = useQuery(trpc.acceptance.forTask.queryOptions({ taskId }, { enabled: owed }));
+  const answer = acceptance.data?.delivery?.status;
+  const accepted = answer === 'accepted' || answer === 'deemed';
+  // As far as is known yet. A panel that opens on a milestone long met says so without a word more, and one that the plan
+  // already reads as done because it was accepted (`recorded`) waits for the acceptance itself.
+  const isMet = !task?.milestone || (owed && !acceptance.data) ? null : accepted || (task.status === 'done' && !(owed && task.recorded));
+  if (isMet !== null && isMet !== met) setMet({ met: isMet, now: isMet && met === false ? (accepted ? 'accepted' : 'marked') : null });
   const activity = useQuery(trpc.tasks.activity.queryOptions({ taskId }));
   const asks = useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId: snapshot?.projectId ?? '' }, { enabled: !!snapshot?.canEdit }));
   const today = snapshot?.today ?? '';
@@ -219,6 +230,8 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
       setNotDone(to.status === 'done' || to.percent === 100 ? saved : null);
     },
     notDone: task.status === 'done' ? (notDone?.undo ?? null) : null,
+    reaching,
+    reached: () => setMet((was) => ({ ...was, now: null })),
     say: (at, said, askedAt) => {
       letGo();
       setSaidAt(at);

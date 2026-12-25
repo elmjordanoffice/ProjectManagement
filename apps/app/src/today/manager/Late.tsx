@@ -23,7 +23,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   const { acts, visit, say, today, me, openTask, open, go } = useDayPage();
   const { tasks } = matter;
   const path = usePath(matter);
-  const { ask, apart, error, said, yours } = useAsk({ matter, acts, visit, say, today, me });
+  const { ask, apart, error, isAsked, said, yours } = useAsk({ matter, acts, visit, say, today, me });
   const phone = layout === 'phone';
   const line = matter.kind === 'chain' ? say.waitsOn(matter.holds, tasks.length) : say.lateTasks(tasks.length);
   const order = path?.late.map((t) => t.id) ?? [];
@@ -39,7 +39,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   return (
     <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
       <LeadLine {...line} />
-      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), open: openTask(t.taskId) }))} />
+      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
       {error ? <NotSaved error={error} /> : null}
       <LeadFoot done={said && { ...said, landing: matter.key }} apart={apart} behind={path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined}>
         {main}

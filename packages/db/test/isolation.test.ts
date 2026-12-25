@@ -601,6 +601,7 @@ describe('invitations', () => {
     const email = 'outside.auditor@example.test';
     const project = '01a230a0-0000-7000-8000-0000000000b3';
     const party = '01a230a0-0000-7000-8000-0000000000b4';
+    const client = '01a230a0-0000-7000-8000-0000000000b5';
     try {
       // An outside auditor, a guest of the organisation, observes the demo project. Hana manages a
       // second project, and Maha is an administrator.
@@ -608,17 +609,17 @@ describe('invitations', () => {
       const [byManager, byAdmin] = await owner.commitAs(null, null, async (q) => {
         await q("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'guest')", [DEMO.org, person]);
         await q("insert into project (id, org_id, name, code) values ($1, $2, 'Second project', 'SEC')", [project, DEMO.org]);
-        await q("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Sarab Systems', 'internal')", [party, DEMO.org, project]);
+        await q("insert into party (id, org_id, project_id, name, kind) values ($1, $3, $4, 'Sarab Systems', 'internal'), ($2, $3, $4, 'Qamar', 'client')", [party, client, DEMO.org, project]);
         await q("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'manager', $4)", [DEMO.org, project, U.hana.id, party]);
-        const invite = async (inviter: string) =>
+        const invite = async (inviter: string, from: string) =>
           (
             await q(
               `insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
                values (app.uuidv7(), $1, $2, 'member', $3, 'team', $4, $5, now() + interval '14 days') returning id`,
-              [DEMO.org, email, project, party, inviter],
+              [DEMO.org, email, project, from, inviter],
             )
           )[0]!.id as string;
-        return [await invite(U.hana.id), await invite(U.maha.id)];
+        return [await invite(U.hana.id, client), await invite(U.maha.id, party)];
       });
       const roleAfter = (id: string) =>
         app.as(person, null, async (q) => {
@@ -627,6 +628,9 @@ describe('invitations', () => {
         });
       // The project manager's invitation adds the auditor to the project and leaves them a guest.
       expect(await roleAfter(byManager)).toBe('guest');
+      // So it can't name our own side, which is for our own people (migration 0193).
+      await owner.commitAs(null, null, (q) => q('update invitation set party_id = $1 where id = $2', [party, byManager]));
+      await expect(roleAfter(byManager)).rejects.toThrow(/a guest needs the party they come from/);
       // The administrator's raises them to member.
       expect(await roleAfter(byAdmin)).toBe('member');
       // Without a party named, the auditor is still a guest after the manager's, so they aren't put on our side for

@@ -8,6 +8,7 @@ const page = (answers: Answers) => served({ at: '/plan/documents/outgoing/r1', p
 const as = (over: Partial<(typeof portal)['projects.list'][number]>) => ({ 'projects.list': portal['projects.list'].map((p) => ({ ...p, ...over })) });
 const actions = (of: Managed, over: Partial<Managed['actions']>) => ({ ...of.actions, ...over });
 const nothing = Object.fromEntries(Object.keys(draft.en.actions).map((k) => [k, false])) as Managed['actions'];
+const cancelled = { status: 'cancelled', actions: nothing } satisfies Partial<Managed>;
 const source = (state: 'changed' | 'gone', under: 'basis' | 'due') => ({ sources: draft.en.sources.map((s) => (s.under === under ? { ...s, state } : s)) });
 
 const NOTE = 'Kindly send the payment advice to our finance team, and tell us if anything is missing from this request.';
@@ -36,7 +37,7 @@ const course = (): Answers => {
     'outgoing.composeAgain': () => to(draft),
     'outgoing.approve': () => to(approved),
     'outgoing.reopen': () => to(draft),
-    'outgoing.cancel': () => to(draft, { status: 'cancelled', actions: nothing }),
+    'outgoing.cancel': () => to(draft, cancelled),
     'outgoing.text': { text: 'Payment request 1' },
     'outgoing.exportLink': { url: '#', filename: 'request.pdf' },
     'outgoing.markSent': ({ share }: { share: Managed['readers'] }) => to(sent, { readers: share }),
@@ -73,7 +74,11 @@ export default {
   signed: page(inBoth(signed)),
   /** Whether a signed copy was added couldn't be asked. */
   signedLost: page({ ...inBoth(sent), 'archive.items': new Refused('INTERNAL_SERVER_ERROR', 500) }),
-  cancelled: page(inBoth(draft, { status: 'cancelled', actions: nothing })),
+  /** Cancelled: a new one is drafted from the delivery or from the day that was given, by the project manager, unless another took its place. */
+  cancelled: page({ ...inBoth(draft, { ...cancelled, instead: { request: null, delivery: { acceptanceId: 'a1', cancelled: 1, problem: null, choice: null }, event: null } }), 'payments.fromAcceptance': { ok: true, id: 'r2' } }),
+  cancelledSums: page(inBoth(draft, { ...cancelled, instead: { request: null, delivery: { acceptanceId: 'a1', cancelled: 1, problem: 'choose_method', choice: twoSums.methodChoice! }, event: null } })),
+  cancelledDay: page({ ...inBoth(draft, { ...cancelled, instead: { request: null, delivery: null, event: { factId: 'f1', trigger: 'Signature', on: '2027-01-10', note: 'The agreement was signed.' } } }), 'payments.fromEvent': { ok: true, id: 'r2' } }),
+  cancelledReplaced: page(inBoth(draft, { ...cancelled, instead: { request: { id: 'r2', sequence: 2 }, delivery: null, event: null } })),
   archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }), ...inBoth(sent) }),
   longName: page(inBoth(draft, { title: 'Payment request for the acceptance of the integration with the hospital information systems of every site of the cluster' })),
   /** The client's own representative reads what was sent. */

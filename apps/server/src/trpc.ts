@@ -153,6 +153,8 @@ const NAMED_REFUSALS = new Set<string>([
   'alreadyRequested',
   'noRequest',
   'notDue',
+  // Who is on a running project (migration 0193): a name or an address that is somebody's own, and what keeps somebody just added from being taken back.
+  'companyHere', 'theirOwn', 'alreadyJoined', 'linkHandedOn', 'givenSomething', 'companyGiven', 'othersFromThere',
   // What if (migration 0102): an eleventh scenario not applied, counted under the project's lock.
   'tooMany',
   // The closure pack (migration 0108).
