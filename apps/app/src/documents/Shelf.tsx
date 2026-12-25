@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_KINDS } from '@almodeer/domain';
-import { documentsPageWords, fileMonth, fileOn, fileOnLines, formatNumber, interpolate, namesItsDay, plansLine, pluralise } from '@almodeer/i18n';
+import { documentsPageWords, fileMonth, fileOn, fileOnLines, formatNumber, interpolate, namesItsDay, plansLine, pluralise, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Heading, Lands, useLook, usePage, useRest, Words, type Press } from '../kit';
 import { Cover, Filed, FiledRow, fit } from '../kit/sheet';
 import { inOrder, monthsOf, shelvesOf, upTo, type Held, type Shelf } from './held';
@@ -28,7 +28,8 @@ const across = (files: number, n: number, width: number): number | '100%' => (fi
 /** A cover this narrow has no room under it for a month's whole name. */
 const NARROW = 150;
 
-function useNotes(of: Shelved, brief = false) {
+/** `under`: the heading they stand under, which a file whose state it names doesn't say again. */
+function useNotes(of: Shelved, { brief = false, under }: { brief?: boolean; under?: string | undefined } = {}) {
   const { locale } = useLook();
   const at = { locale, today: of.today };
   const w = documentsPageWords(locale);
@@ -36,18 +37,19 @@ function useNotes(of: Shelved, brief = false) {
   const plain = (f: Held): string | null => (f.toGo ? w.state[f.toGo] : namesItsDay(f.name, f.on) ? w.state[f.state] : null);
   const lines = (f: Held): readonly string[] => {
     const state = plain(f);
+    if (under === w.state[f.state]) return [slipDay(at, f.on, brief)];
     return state ? [state] : fileOnLines(at, f.state, f.on, brief);
   };
   return {
     lines: (f: Held): readonly string[] => (f.shared ? lines(f) : [w.reading.notShared]),
-    line: (f: Held): readonly string[] => (f.shared ? [...(f.about ? [f.about] : []), plain(f) ?? fileOn(at, f.state, f.on)] : [w.reading.notShared]),
+    line: (f: Held): readonly string[] => (f.shared ? [...(f.about ? [f.about] : []), under === w.state[f.state] ? slipDay(at, f.on) : (plain(f) ?? fileOn(at, f.state, f.on))] : [w.reading.notShared]),
   };
 }
 
-export function Files({ of, open, files }: OnShelf & { files: readonly Held[] }) {
+export function Files({ of, open, files, under }: OnShelf & { files: readonly Held[]; under?: string }) {
   const { rows, width } = useLine();
   const { c, scale } = useLook();
-  const notes = useNotes(of, width < NARROW * scale);
+  const notes = useNotes(of, { brief: width < NARROW * scale, under });
   if (rows) {
     return (
       <View role="list">
@@ -98,7 +100,7 @@ function Group({ of, open, name, count, files, end }: OnShelf & { name: string; 
         </Heading>
       </View>
       {files.length ? (
-        <Files of={of} open={open} files={files} />
+        <Files of={of} open={open} files={files} under={name} />
       ) : (
         <Words as="note" tone="mute">
           {documentsPageWords(locale).nothing}
@@ -170,7 +172,7 @@ function Plans({ of, open, files }: OnShelf & { files: readonly Held[] }) {
 /** The order Charter and plans has them in. */
 const planAt = (f: Held) => PLAN_KINDS.findIndex((kind) => kind === f.item.subKind);
 
-/** A small project's files: our plans, what went out, and the rest. */
+/** A small project's files: our plans, what went out, the rest, and what was sent in the conversation. */
 export function SmallShelf({ of, open, files, manages }: OnShelf & { files: readonly Held[]; manages: boolean }) {
   const { layout, locale } = useLook();
   const w = documentsPageWords(locale);
@@ -178,14 +180,15 @@ export function SmallShelf({ of, open, files, manages }: OnShelf & { files: read
   const ours = files.filter((f) => f.item.type === 'outgoing');
   const waiting = inOrder(ours.filter((f) => f.state === 'draft' || f.toGo));
   const gone = inOrder(ours.filter((f) => !waiting.includes(f)));
-  const rest = inOrder(files.filter((f) => f.shelf !== 'plans' && f.item.type !== 'outgoing'));
+  const rest = inOrder(files.filter((f) => f.shelf !== 'plans' && f.shelf !== 'talk' && f.item.type !== 'outgoing'));
+  const talk = inOrder(files.filter((f) => f.shelf === 'talk'));
   const { rows, n, width } = useLine();
   // Short groups share a line, each as wide as its files.
   const part = (title: string, all: readonly Held[], none?: string): ReactNode =>
     all.length || none ? (
       <View key={title} style={rows || !all.length ? { width: '100%' } : { width: across(Math.max(2, all.length), n, width) }}>
         <Heading>{title}</Heading>
-        <View style={{ marginTop: all.length ? 16 : 6 }}>{all.length ? <Files of={of} open={open} files={all} /> : <Words tone="mute">{none}</Words>}</View>
+        <View style={{ marginTop: all.length ? 16 : 6 }}>{all.length ? <Files of={of} open={open} files={all} under={title} /> : <Words tone="mute">{none}</Words>}</View>
       </View>
     ) : null;
   return (
@@ -195,6 +198,7 @@ export function SmallShelf({ of, open, files, manages }: OnShelf & { files: read
         {part(w.shelf.waiting, waiting)}
         {part(w.shelf.sent, gone, manages ? w.shelf.nothingSent : undefined)}
         {part(w.shelf.other, rest)}
+        {part(w.kinds.talk, talk)}
       </View>
     </View>
   );

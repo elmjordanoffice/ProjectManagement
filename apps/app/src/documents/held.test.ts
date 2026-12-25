@@ -39,6 +39,8 @@ describe('where it opens', () => {
     expect(held({ type: 'outgoing', subKind: 'change_request', id: 'a', linkedId: 'c' }).href).toBe('/plan/scope/changes/c');
     expect(held({ type: 'outgoing', subKind: 'change_request', id: 'a' }).href).toBe('/plan/documents/outgoing/a');
     expect(held({ type: 'task_file', id: 'a', taskId: 't' }).href).toBeNull();
+    // A file sent in the conversation is read at its message, and stands on a shelf of its own.
+    expect(held({ type: 'conversation_file', id: 'a', linkedId: 'm', fileName: 'Notice.png', lifecycle: 'in_conversation', addedBy: null })).toMatchObject({ href: '/run/conversation?message=m', name: 'Notice.png', shelf: 'talk', what: 'Conversation file', state: 'in_conversation' });
   });
 });
 

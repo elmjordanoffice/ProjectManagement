@@ -1960,6 +1960,25 @@ const checks: Check[] = [
       return asWritten(first).includes('Project kick-off') ? null : `the next stop is "${first}"`;
     },
   },
+  {
+    name: 'documents: a file sent in the conversation stands there once, with its day, opens at its message, and isn’t counted with what the archive holds',
+    story: 'p4-documents/fullTalked',
+    width: 1440,
+    run: async (page, lang) => {
+      const title = await page.getByRole('heading', { level: 1 }).innerText();
+      if (!/\b17\b/.test(title)) return `the page says "${title}"`;
+      const shelf = page.getByRole('region', { name: pick(lang, 'In the conversation', 'في المحادثة'), exact: true });
+      const files = await shelf.getByRole('listitem').allInnerTexts();
+      const said = asWritten(files.join(' | ')).replace(/\s+/g, ' ');
+      if (files.length !== 3 || !said.includes(pick(lang, 'Reception screens.jpg 8 March', 'Reception screens.jpg 8 مارس'))) return `the shelf says "${said}"`;
+      const way = page.getByRole('main').getByRole('link', { name: 'Signed delivery note.pdf' });
+      if ((await way.count()) !== 1) return `it stands there ${await way.count()} times`;
+      await way.focus();
+      await page.keyboard.press('Enter');
+      const went = await page.evaluate(() => document.documentElement.dataset.went ?? '');
+      return went === '/run/conversation?message=01a2a6f8-0000-7000-8000-000000000101' ? null : `the way led to "${went}"`;
+    },
+  },
   ...(['archiving', 'kept'] as const).map(
     (story): Check => ({
       name: `archive: that nobody can remove a message once it is archived is said before it is, ${story === 'archiving' ? 'where the project has a conversation' : 'and not where nothing was written'}`,
