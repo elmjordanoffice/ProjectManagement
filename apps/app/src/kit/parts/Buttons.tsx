@@ -8,6 +8,7 @@ import { ArrowRightIcon, CheckIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
+import { moves } from '../frame/smooth';
 import type { Press, Way } from '../hand';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
@@ -15,6 +16,7 @@ import { useInTile, type Tiled } from '../tiles/look';
 import { Words, type TextNode } from '../Words';
 import type { ActProps, DoneProps, GoProps, SecondProps } from './contract';
 import { usePlace } from './landing';
+import { Yields } from './Yields';
 
 /** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too, and at a row's `end` they end where the row does. */
 const Beside = createContext<boolean | 'centred' | 'end'>(false);
@@ -33,6 +35,8 @@ const hold = (by: 1 | -1) => {
   held += by;
   for (const changed of watching) changed();
 };
+/** One that goes with its panel is seen for as long as the panel is. The page's own comes back after that, and never where the page has gone too. */
+const GOES = Math.max(moves.panel.closes, moves.sheet.closes) * 1000;
 
 const nothing = () => undefined;
 
@@ -47,7 +51,7 @@ export function Go({ notYet, ...rest }: GoProps) {
   useEffect(() => {
     if (!inPanel || !orange) return;
     hold(1);
-    return () => hold(-1);
+    return () => void setTimeout(hold, GOES, -1);
   }, [inPanel, orange]);
   return <Button {...rest} notYet={notYet} look={notYet ? 'off' : other && !inPanel ? 'line' : 'go'} />;
 }
@@ -114,6 +118,7 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
       aria-label={said}
       {...(on === undefined ? null : pressedIn(on))}
       aria-busy={waiting || undefined}
+      {...(look === 'go' && isWeb ? { dataSet: { go: '' } } : null)}
       accessibilityHint={notYet ?? undefined}
       {...domProps({ 'aria-describedby': notYet ? why : undefined })}
       style={({ hovered }) => [
@@ -149,7 +154,12 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
       ) : null}
     </Target>
   );
-  if (!notYet || whyAt) return button;
+  if (!notYet || whyAt)
+    return (
+      <Yields look={look} still={still} of={node}>
+        {button}
+      </Yields>
+    );
   return (
     <View style={across ? { gap: 8, maxWidth: '100%' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, maxWidth: '100%' }}>
       {button}

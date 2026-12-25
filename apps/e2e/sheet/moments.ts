@@ -169,4 +169,59 @@ const between: Check[] = [
   },
 ];
 
-export const moments: Check[] = [...between];
+/** The page's own orange button, and how strongly what it was before is still seen over it. */
+const orange = (page: Page, words: string) =>
+  page.evaluate((said) => {
+    const button = [...document.querySelectorAll('#main button, #main [role="button"]')].find((node) => new RegExp(said).test(node.textContent ?? '') && !node.closest('[data-leaving]'));
+    const was = button?.querySelector(':scope > [data-leaving]');
+    return { is: !!button?.matches('[data-go]'), was: was ? Number(getComputedStyle(was).opacity) : 0 };
+  }, words);
+const ASKS = { en: '^Ask .*Yousef', ar: '^سؤال .*Yousef' } as const;
+/** The late task is opened over Today, and has the one orange action from then on. */
+const opensLate = async (page: Page) => {
+  await page.locator('#main').getByRole('button', { name: /solution design document/ }).first().click();
+  await page.waitForSelector('[role="dialog"] [data-go], [role="complementary"] [data-go]');
+};
+/** A panel's way out, and a little more, on the clock. */
+const PANEL_GOES = 600;
+
+const handedOver: Check[] = [
+  {
+    ...both,
+    name: 'moment: the page’s orange button fades as a panel has its own, and comes back when the panel has gone',
+    run: async (page, lang) => {
+      if (!(await orange(page, ASKS[lang])).is) return 'the page has no orange button';
+      await hold(page);
+      await opensLate(page);
+      const faded = async (to: boolean) => {
+        const first = await orange(page, ASKS[lang]);
+        if (first.is !== to || first.was !== 1) return `it doesn’t start as it was, ${first.was}`;
+        await step(page, 75);
+        const half = (await orange(page, ASKS[lang])).was;
+        if (Math.abs(half - 0.5) > 0.02) return `it is ${half} strong halfway`;
+        await step(page, 80);
+        return (await orange(page, ASKS[lang])).was ? 'it has not gone after 150 milliseconds' : null;
+      };
+      const there = await faded(false);
+      if (there) return `there, ${there}`;
+      await page.keyboard.press('Escape');
+      if ((await orange(page, ASKS[lang])).is) return 'it is back while the panel is still seen';
+      await page.waitForTimeout(PANEL_GOES);
+      const back = await faded(true);
+      return back && `back, ${back}`;
+    },
+  },
+  {
+    ...both,
+    still: true,
+    name: 'moment: with less motion the page’s orange button only changes',
+    run: async (page, lang) => {
+      await hold(page);
+      await opensLate(page);
+      const { is, was } = await orange(page, ASKS[lang]);
+      return is || was ? 'it is still seen as it was' : null;
+    },
+  },
+];
+
+export const moments: Check[] = [...between, ...handedOver];
