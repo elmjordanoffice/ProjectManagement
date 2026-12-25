@@ -171,7 +171,7 @@ function Kinds() {
       </View>
       <View style={{ padding: 24, gap: 24 }}>
         {kinds.map(([kind, radius, name]) => (
-          <Glass key={kind} kind={kind} radius={radius} inner={{ height: 80, flexDirection: 'row', alignItems: 'center', gap: 20, paddingHorizontal: 24 }}>
+          <Glass key={kind} kind={kind} radius={radius} inner={{ minHeight: 80, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 20, paddingHorizontal: 24, paddingVertical: 8 }}>
             <Words weight="600">{name}</Words>
             <Words tone="mute">{say('quieter', 'أخفت')}</Words>
             <Words tone="lateInk">{say('late', 'متأخر')}</Words>
