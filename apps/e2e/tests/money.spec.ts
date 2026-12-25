@@ -404,7 +404,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   }
   // The filter over them counts each kind.
   const kinds = page.getByRole('group', { name: '3 requests' });
-  await expect(kinds.getByRole('button')).toHaveText([/^All/, /^In the contract 1/, /^Client to say more 1/, /^Signed 1/]);
+  await expect(kinds.getByRole('button')).toHaveText([/^All/, /^In the contract\s1/, /^Client to say more\s1/, /^Signed\s1/]);
   await kinds.getByRole('button', { name: /^Signed/ }).click();
   await expect(list.getByRole('listitem')).toHaveCount(1);
 
