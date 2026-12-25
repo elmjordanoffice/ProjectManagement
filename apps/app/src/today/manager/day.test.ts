@@ -286,6 +286,21 @@ describe('dated and undated rows', () => {
     expect(card({ ...task, milestone: false } as ComingUp, 'ar').note).toMatch(/[\u0600-\u06FF]/);
   });
 
+  it('says the days of a sprint, and of a release by its own name or its number, each opening its own page', () => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    const says = (row: ComingUp, locale: Locale = 'en') => {
+      const { record, words, note, opens } = comingRow(row, at(locale));
+      return [plain(record ?? words ?? ''), note, opens];
+    };
+    const review = { kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4 } as const;
+    const release = { kind: 'release', on: '2027-04-08', number: 1, name: '', milestoneId: null } as const;
+    expect(says(review)).toEqual(['Sprint 4 review', null, { href: '/run/sprint' }]);
+    expect(says({ ...review, moment: 'start', number: 5 })).toEqual(['Sprint 5 starts', null, { href: '/run/sprint' }]);
+    expect(says(release)).toEqual(['Release 1', 'Planned delivery', { href: '/plan/backlog/releases/1' }]);
+    expect(says({ ...release, name: 'Pick-up' })[0]).toBe('Pick-up');
+    expect([says(review, 'ar')[0], says({ ...review, moment: 'start', number: 5 }, 'ar')[0], says(release, 'ar').slice(0, 2)]).toEqual(['مراجعة الدورة 4', 'بدء الدورة 5', ['الإصدار 1', 'موعد التسليم المخطَّط']]);
+  });
+
   it('put no kind alone behind the button to the rest', () => {
     const five = ['issues', 'questions', 'drafts', 'gaps', 'lessons'];
     expect(kindsShown(five)).toEqual(five);

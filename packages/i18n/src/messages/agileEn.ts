@@ -274,7 +274,6 @@ export const agileEn = {
       release: plural({ one: '{release} is planned for {date} and {left} is not done.', other: '{release} is planned for {date} and {left} are not done.' }),
     },
     options: { estimate: 'Estimate them', plan_without: 'Plan without them', move_now: 'Move what will not land now', at_close: 'At the close', close: 'Close the sprint', deliver_sheet: 'Open the delivery sheet' },
-    comingUp: { review: 'Sprint {number} review · {date}', planning: 'Sprint {number} starts · {date}', release: '{release} planned · {date}' },
   },
 
   status: {

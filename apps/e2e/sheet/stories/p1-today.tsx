@@ -3,6 +3,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
+import { sprintDays } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
 import { afterAsking } from './p1Asks';
 
@@ -163,6 +164,7 @@ export default {
   said: page({ ...living(matters), 'conversation.marks': { channelId: 'c', mentions: { count: 1, first: 'm' }, announcements: [], fresh: true, waiting: 2 } }),
   /** So is what a colleague asked them to check in Knowledge. */
   check: page({ ...living(matters), ...toCheck(1) }),
+  sprints: page(living({ ...matters, comingUp: [...matters.comingUp.slice(0, 1), ...sprintDays] })),
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   asides: page(living({ ...matters, matters: asides })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */

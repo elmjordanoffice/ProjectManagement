@@ -197,7 +197,16 @@ export function sprintCards(
   return out;
 }
 
-/** "Coming up" (step 3a), for the managers and the team: a sprint's review, the next sprint's start, and a release's planned date, while their reminder runs. */
+/** A day of the sprints or of a release, as "Coming up" has it. */
+export type SprintDay =
+  | { kind: 'sprint'; on: string; moment: 'review' | 'start'; number: number }
+  /** `milestoneId`: the milestone it delivers, where it delivers one. */
+  | { kind: 'release'; on: string; number: number; name: string; milestoneId: string | null };
+
+/**
+ * "Coming up", for the managers and the team: a sprint's review, the next sprint's start, and each release's planned date, from
+ * today on and until it is done. Their reminder has no part in it: a day is said before anybody has to act on it.
+ */
 export function comingUpMoments(moments: readonly SprintMoment[]): SprintMoment[] {
-  return moments.filter((m) => (m.kind === 'review' || m.kind === 'planning' || m.kind === 'release') && m.state === 'window');
+  return moments.filter((m) => (m.kind === 'review' || m.kind === 'planning' || m.kind === 'release') && (m.state === 'upcoming' || m.state === 'window'));
 }

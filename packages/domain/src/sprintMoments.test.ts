@@ -65,6 +65,8 @@ describe('the Scrum moments', () => {
     expect(sprintCards(moments, { runsSprints: false, teamLead: false, productOwner: false, hasItemInSprint: true, answeredToday: false }, counts)).toEqual([{ kind: 'standup' }]);
     expect(sprintCards(moments, { runsSprints: false, teamLead: false, productOwner: true, hasItemInSprint: false, answeredToday: false }, counts)).toEqual([{ kind: 'items_to_accept', count: 4 }]);
     expect(sprintCards(sprintMoments(input('2027-03-11')), { runsSprints: true, teamLead: false, productOwner: false, hasItemInSprint: false, answeredToday: true }, counts).map((c) => c.kind)).toContain('close_sprint');
-    expect(comingUpMoments(moments).map((m) => m.key)).toEqual(['sprint:sprint4:review', 'sprint:sprint5:planning']);
+    expect(comingUpMoments(moments).map((m) => m.key)).toEqual(['sprint:sprint4:review', 'sprint:sprint5:planning', 'release:r1', 'release:r2']);
+    // What has passed comes up no more.
+    expect(comingUpMoments(sprintMoments(input('2027-03-12'))).map((m) => m.key)).toEqual(['sprint:sprint5:planning', 'release:r1', 'release:r2']);
   });
 });

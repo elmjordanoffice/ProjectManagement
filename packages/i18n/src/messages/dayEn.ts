@@ -162,6 +162,8 @@ export const dayEn = {
     lookBack: 'Time to look back on it',
     status: '{status}, unless the dates come back',
     statusNote: 'The status the sponsor will see',
+    sprint: { review: 'Sprint {number} review', start: 'Sprint {number} starts' },
+    release: 'Planned delivery',
   },
   foot: {
     people: 'Prompts about people',

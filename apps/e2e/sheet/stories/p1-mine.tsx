@@ -6,6 +6,7 @@ import Today from '../../../app/app/(app)/today/index';
 import conversation from '../answers/p1-conversation.json';
 import captured from '../answers/p1-mine.json';
 import { Refused, served, type Answers } from '../served';
+import { sprintDays } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
 
 type Matters = AppRouterOutputs['matters']['list'];
@@ -119,6 +120,9 @@ export default {
   /** Nothing late, and asked about a piece whose day is near. */
   word: day([asked(HANDBOOK)], as((c) => (c.name === HANDBOOK ? { due: '2027-03-18', percentComplete: 40, start: '2027-03-01' } : c.name === DOC ? { kept: true, overdue: false, doneOn: '2027-02-14' } : {}))),
   standup: day([{ kind: 'sprint', key: 'standup', state: 'open', on: '2027-04-01', parts: ['standup'], card: { kind: 'standup' }, sprint: 3 } as Matter], cleared),
+  /** The team's days stand under their own, and by themselves where nothing is theirs. */
+  sprints: page(living({ ...matters, comingUp: sprintDays })),
+  sprintsAlone: page(living({ ...listed([]), comingUp: sprintDays.slice(0, 2) }, as((c) => ({ owners: c.owners.filter((o) => o.personId !== work.myPersonId) })))),
   next: day([], as((c) => (c.name === HANDBOOK ? { due: '2027-03-14', percentComplete: 70 } : c.due < work.today ? { kept: true, overdue: false, doneOn: c.due } : { heldUp: false }))),
   first: day([], unstarted),
   clear: day([], cleared),

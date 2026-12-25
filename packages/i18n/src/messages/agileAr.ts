@@ -336,7 +336,6 @@ export const agileAr: typeof agileEn = {
       }),
     },
     options: { estimate: 'تقديرها', plan_without: 'التخطيط دونها', move_now: 'نقل ما لن يكتمل الآن', at_close: 'عند الإغلاق', close: 'إغلاق الدورة', deliver_sheet: 'فتح صفحة التسليم' },
-    comingUp: { review: 'مراجعة الدورة {number} · {date}', planning: 'بدء الدورة {number} · {date}', release: 'موعد «{release}» المخطَّط · {date}' },
   },
 
   status: {

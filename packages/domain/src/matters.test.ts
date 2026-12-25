@@ -271,6 +271,22 @@ describe('comingUpDays', () => {
     const matters = managerMatters(sources({ questions: [held] }));
     expect(comingUpDays([dependency('d1', '2027-03-15'), dependency('d2', '2027-03-15')], matters, TODAY)).toEqual([dependency('d2', '2027-03-15')]);
   });
+
+  it('says a sprint’s review and the next one’s start until they are matters, and again once those are put off', () => {
+    const review: ComingUp = { kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4 };
+    const start: ComingUp = { kind: 'sprint', on: '2027-03-14', moment: 'start', number: 5 };
+    const matters = managerMatters(sources({ sprint: { sprint: 4, cards: [{ kind: 'plan_sprint', number: 5, on: '2027-03-14' }, { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }] } }));
+    expect(comingUpDays([start, review], [], TODAY)).toEqual([review, start]);
+    expect(comingUpDays([start, review], matters, TODAY)).toEqual([]);
+    expect(comingUpDays([start, review], matters.filter((m) => m.on !== '2027-03-14'), TODAY)).toEqual([start]);
+  });
+
+  it('says a release’s planned date, and once where its milestone falls on that day', () => {
+    const release: ComingUp = { kind: 'release', on: '2027-03-18', number: 1, name: '', milestoneId: 'm' };
+    const milestone = (on: string): ComingUp => ({ kind: 'commitment', on, other: null, taskId: 'm', name: 'First release accepted', milestone: true, owners: [], confidence: null, waits: false });
+    expect(comingUpDays([milestone('2027-03-22'), release], [], TODAY)).toEqual([release, milestone('2027-03-22')]);
+    expect(comingUpDays([milestone('2027-03-18'), release], [], TODAY)).toEqual([milestone('2027-03-18')]);
+  });
 });
 
 describe('MATTER_KINDS', () => {

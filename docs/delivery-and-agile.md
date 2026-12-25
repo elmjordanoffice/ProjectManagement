@@ -673,7 +673,9 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 
 "Items to accept" opens the list of them on Today, from its card, from the Next step and from All my projects alike (`/today?accept=open`): a client's product owner is not shown the sprint.
 
-**In "Coming up"** (step 3a), for the managers and the team: "Sprint {n} review · {date}" «مراجعة الدورة {n} · {date}», "Sprint {n} starts · {date}" «بدء الدورة {n} · {date}», and a release's planned date.
+**In "Coming up"** (step 3a), for the managers and the team: "Sprint {n} review" «مراجعة الدورة {n}», "Sprint {n} starts" «بدء الدورة {n}», and each release not yet delivered, by its name, with "Planned delivery" «موعد التسليم المخطَّط», each beside its day (`comingUpMoments`, `SprintDay`).
+- **From two weeks before,** as everything there, and not from the moment's reminder: by then the managers and the team lead have its card. A day that a card of the reader's says isn't said again, and comes back if they put the card off. A release planned for the day its milestone falls on is said once, as the milestone.
+- **For the team** they stand under "Next for you" «التالي لك», below the dates of the reader's own work, or by themselves as "Coming up" where nothing is theirs. Nobody else is given them: the sponsor's page asks for no moment, and a client's product owner reads only the items that wait for their acceptance.
 
 **On the Schedule,** the sprint lane (section 17.1).
 

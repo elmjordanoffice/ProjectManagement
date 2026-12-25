@@ -86,7 +86,7 @@ function TheDay() {
   const toCheck = useToCheck();
   const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0), today);
   const first = taken + own.length + Number(stacked.length > 0);
-  const comes = shownNext(work, asks).length > 0;
+  const comes = shownNext(work, asks).length > 0 || !!day.list!.comingUp?.length;
   const waits = waitedFor(work).length > 0;
   const second = (i: number): TileSize | undefined => (taken + i === 1 ? (dark ? 'beside' : 'half') : undefined);
   const date = words.day(today);
