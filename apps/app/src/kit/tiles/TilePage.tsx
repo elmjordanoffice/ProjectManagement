@@ -7,6 +7,7 @@ import { domProps } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Brief';
 import { edge } from '../edge';
 import { DEPUTY_KEYS } from '../frame/DeputyButton';
+import { slides } from '../frame/useAside';
 import { FrameTop, useInFrame, useScroller } from '../frame/FrameTop';
 import type { InFrame } from '../frame/contract';
 import { Keys } from '../frame/Keys';
@@ -53,7 +54,7 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
         {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: window.width, height: window.height, backgroundImage: light }} /> : null}
         <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
           {phone ? <FrameTop inset={6} /> : null}
-          <View {...measured} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
+          <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
             {head}
             <TileGrid>{children}</TileGrid>
           </View>

@@ -6,6 +6,7 @@ import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
+import { slides } from './frame/useAside';
 import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar } from './frame/TopBar';
 import { PageInFrameContext, useKeptClear } from './frame/room';
@@ -162,12 +163,12 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   const over = typeof above === 'function' ? above(outlined) : above;
 
   const line = alone ? (
-    <View style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
+    <View {...slides} style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
   ) : phone ? (
     <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
   ) : (
     <Ground of="quiet" style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
-      <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
+      <View {...slides} style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
         <View style={{ width: '100%', maxWidth: sheet + taken, alignSelf: 'center', minHeight: HEAD.height, paddingTop: 32, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12, ...(large ? { flexWrap: 'wrap', rowGap: 4, paddingBottom: 8 } : null) }}>
           {back ? <BackTo {...back} /> : null}
           <Words as="name" heading={1} landing record="longer" style={{ flexShrink: 1 }}>
@@ -193,7 +194,7 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
         {phone && !alone ? line : null}
         <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={60} stickyHeaderIndices={phone || alone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone && !alone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone && !alone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
           {phone && !alone ? null : line}
-          <View style={phone ? null : { marginTop: 20, paddingStart: alone ? columns.end : columns.start, paddingEnd: columns.end }}>
+          <View {...slides} style={phone ? null : { marginTop: 20, paddingStart: alone ? columns.end : columns.start, paddingEnd: columns.end }}>
             <View onLayout={phone ? undefined : measure}>
               <View style={{ alignSelf: 'center', flexDirection: 'row', columnGap: gap }}>
                 {outlined ? (
