@@ -9,7 +9,7 @@ import type { Land } from './contract';
  * Where the keyboard goes when a press takes its own control away. A control has a key, `landing`, and what takes its
  * place has the same one: the keyboard goes from the first to the second by itself. A page calls `land(key)` only
  * where a press should lead somewhere else. Where nothing takes the place, it goes to the nearest heading before it.
- * It never falls to the top of the page.
+ * It never falls to the top of the page, and nothing takes it out of a panel that stays open.
  */
 
 type Node = TargetNode | TextNode | ComponentRef<typeof View> | ComponentRef<typeof TextInput>;
@@ -73,9 +73,15 @@ const seen = (node: Node) => {
 };
 const placeOf = (key: string | undefined) => (key === undefined ? undefined : places.get(key)?.findLast(seen));
 
+/** The keyboard is in something that stands over the page, and this isn't in there. An answer may come long after its press, when another panel is open. */
+function heldFrom(node: Node): boolean {
+  const layer = isWeb ? document.activeElement?.closest('[data-layer]') : null;
+  return !!layer && !layer.contains(element(node));
+}
+
 function arrive(): boolean {
   const at = placeOf(wanted?.key);
-  if (!at) return false;
+  if (!at || heldFrom(at)) return false;
   wanted = null;
   clearTimeout(falling);
   putOn(at);
@@ -133,7 +139,8 @@ const keys = new WeakMap<object, string>();
 
 /** Gives the keyboard back to what it came from, or to what stands there now. */
 export function giveBack(from: HTMLElement | null, headings: HTMLElement[]): void {
-  if (wanted?.asked || !lost()) return;
+  if (wanted?.asked) return void arrive();
+  if (!lost()) return;
   if (from?.isConnected) {
     putOn(from);
     return;

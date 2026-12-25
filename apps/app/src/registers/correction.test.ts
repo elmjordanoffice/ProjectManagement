@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { again, beganAt, clashes, letGo, saved, set, settled, tell, toSend, versionFor } from './correction';
+import { again, beganAt, clashes, judged, letGo, saved, set, settled, tell, toSend, versionFor } from './correction';
 
 const one = { title: 'Hosting is late', response: 'Ask Rami', owner: 'layla' as string | null, rating: { likelihood: 3, impact: 4 } };
 const theirs = { ...one, response: 'Write to the client' };
@@ -94,5 +94,25 @@ describe('what a person corrects while somebody else does', () => {
     const mine = letGo(set(start, { response: 'Ask Rami for a day', title: 'Hosting is very late' }, one), 'response');
     expect(clashes(mine, theirs)).toEqual([]);
     expect(toSend(mine, theirs)).toEqual({ title: 'Hosting is very late' });
+  });
+});
+
+describe('what a person judges by in a panel that takes one decision', () => {
+  const [a, b] = [{ id: 'a', version: 3 }, { id: 'b', version: 1 }];
+  const opened = { of: a, refused: false };
+
+  it('is the record that is shown: another one in the same panel is sent under its own name and version', () => {
+    expect(judged(opened, b)).toEqual({ of: b, refused: false });
+    // What was refused of the one before isn't said of this one, whichever is newer.
+    expect(judged({ of: a, refused: true }, b)).toEqual({ of: b, refused: false });
+    expect(judged({ of: b, refused: true }, a)).toEqual({ of: a, refused: false });
+  });
+
+  it('stays as it was when the panel opened, until the server refused it and it has been read again', () => {
+    const newer = { ...a, version: 4 };
+    expect(judged(opened, newer)).toBe(opened);
+    const refused = { of: a, refused: true };
+    expect(judged(refused, a)).toBe(refused);
+    expect(judged(refused, newer)).toEqual({ of: newer, refused: false });
   });
 });

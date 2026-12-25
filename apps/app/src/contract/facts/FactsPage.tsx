@@ -14,6 +14,7 @@ import { usePlace } from '../../kit/parts/landing';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
 import { PAGE_HREF } from '../../shell/nav';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { ClauseSources } from '../clauses';
 import { isReading, stepWords } from '../reading';
@@ -140,7 +141,8 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
     land(`kind:${kind}`);
   };
   const confirmAll = async (of: OfKind) => {
-    if (!(await say(of.together, { action: 'confirm' }, paper.told.confirmed))) return;
+    // Whoever has opened a fact since is left with it.
+    if (!(await say(of.together, { action: 'confirm' }, paper.told.confirmed)) || !own()) return;
     // What is left of this kind is looked at by itself. Then the next kind that waits comes up under the reader's hand.
     const alone = of.open.find((f) => f.needsConfirmation);
     if (alone) return land(`fact:${alone.id}`);
@@ -161,7 +163,9 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
     onLeave: () => setPanel({ is: 'leave', id: fact.id }),
   });
   const opened = panel ? facts.find((f) => f.id === panel.id) : undefined;
-  const shut = () => (setPanel(null), review.clear());
+  const own = useShut(panel, setPanel);
+  // What another fact's panel failed with is its own.
+  const shut = () => own() && review.clear();
   // The panel keeps the fact by itself; what it said stands on the page as its own.
   const said = (words: string) => () => {
     if (opened) setNow((was) => ({ ...was, [opened.id]: words }));
@@ -247,8 +251,8 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
           {busy || readOnly ? null : <Again data={data} />}
         </View>
       </Band>
-      {opened && panel?.is === 'change' ? <ChangeFact fact={opened} of={review} onClose={shut} onDone={said(paper.told.changed)} /> : null}
-      {opened && panel?.is === 'leave' ? <LeaveOut fact={opened} of={review} onClose={shut} onDone={said(paper.told.leftOut)} /> : null}
+      {opened && panel?.is === 'change' ? <ChangeFact key={opened.id} fact={opened} of={review} onClose={shut} onDone={said(paper.told.changed)} /> : null}
+      {opened && panel?.is === 'leave' ? <LeaveOut key={opened.id} fact={opened} of={review} onClose={shut} onDone={said(paper.told.leftOut)} /> : null}
     </Brief>
   );
 }

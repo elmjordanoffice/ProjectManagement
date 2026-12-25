@@ -20,6 +20,10 @@ export interface CommitmentsViewProps extends Pick<WaitBarsProps, 'contract' | '
   view: CommitmentsTab;
   onView: (view: CommitmentsTab) => void;
   who: string | null;
+  /** In the place of the person asked for, while they aren't at hand. */
+  awaited?: ReactNode;
+  /** Over the list, that the person asked for isn't here. */
+  gone?: string | null;
   onWho: (id: string) => void;
   show: Shown;
   onShow: (show: Shown) => void;
@@ -128,7 +132,14 @@ export function CommitmentsView(props: CommitmentsViewProps) {
           </Words>
         </View>
       ) : null}
-      {view === 'people' && who ? (
+      {props.gone ? (
+        <View role="alert" style={{ paddingVertical: 8 }}>
+          <Words weight="600">{props.gone}</Words>
+        </View>
+      ) : null}
+      {view === 'people' && props.awaited ? (
+        props.awaited
+      ) : view === 'people' && who ? (
         <Waits w={w} pieces={pieces} who={who} all={all === who} onAll={() => setAll(who)} onWho={onWho} onPerson={onPerson} onOpen={onOpen} cause={cause} />
       ) : view === 'chains' ? (
         <Holding w={w} pieces={pieces} contract={props.contract} links={props.links} asks={asks} sayFor={sayFor} onSay={onSay} onOpen={onOpen} onLate={() => (onShow('late'), onView('list'))} />

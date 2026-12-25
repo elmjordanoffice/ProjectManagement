@@ -299,7 +299,7 @@ describe('the contract dates', () => {
         ['2027-03-25', 'coming_up', 'window'],
       ]);
       expect(await addedBy()).toEqual({ kind: 'manager', personName: DEMO.users.hana.name });
-      const audit = (await l.owner.query("select actor_user_id from audit_event where subject_id = $1 and action = 'due_rule.change' order by at, id", [saved.id])).rows;
+      const audit = (await l.owner.query("select actor_user_id from audit_event where subject_id = $1 and action = 'due_rule.change' order by at, cmin::text::bigint", [saved.id])).rows;
       expect(audit.map((a) => a.actor_user_id)).toEqual([DEMO.users.hana.id, DEMO.users.hana.id]);
     } finally {
       l.setToday(TODAY);

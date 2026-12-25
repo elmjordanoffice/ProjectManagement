@@ -54,10 +54,19 @@ export interface Asked {
 
 /** What is in a box takes a press on the spot it was opened from only this long after, in milliseconds. */
 export const TAKES = 130;
-/** A finger's width, in points. */
+/** A finger's width, in points, and how far a mouse slips in a shaking hand. */
 const SPOT = 44;
-/** Whether a press is only the second half of a double press on what opened the box: then it does nothing in there. */
-export const isSecond = (asked: Asked | null, one: Asked) => asked !== null && one.time - asked.time < TAKES && Math.hypot(one.x - asked.x, one.y - asked.y) < SPOT;
+const SLIP = 8;
+/**
+ * Whether the browser counts a press of the mouse as the first of its kind: a double click's second half is counted two. Not
+ * every browser counts a finger's, and nothing is said of it.
+ */
+export const isFirst = ({ pointerType, detail }: { pointerType?: unknown; detail?: unknown }) => pointerType === 'mouse' && detail === 1;
+/**
+ * Whether a press is only the second half of a double press on what opened the box: then it does nothing in there. One that is
+ * counted as the first of its kind is a press of its own, unless the hand has only slipped a little.
+ */
+export const isSecond = (asked: Asked | null, one: Asked, first = false) => asked !== null && one.time - asked.time < TAKES && Math.hypot(one.x - asked.x, one.y - asked.y) < (first ? SLIP : SPOT);
 
 /** Where something is on its way, and how fast it goes, in ways a second. */
 export interface Going {
@@ -75,21 +84,30 @@ const STEP = 62;
 /** How soon a spring answers that takes something this far, in seconds: never so soon that its edge jumps. */
 export const answers = (soon: number, points: number) => Math.max(soon, (2 * Math.PI * points) / (Math.E * RATE * STEP));
 
-/** Where a spring that ends at `to` is after `t` seconds, and how fast. */
-export function springAt(from: Going, to: number, soon: number, t: number): Going {
+/**
+ * Where a spring that ends at `to` is after `t` seconds, and how fast. `damping` is 1 where nothing goes past its place.
+ * Under 1 it goes a little past it and comes back, as a thing with weight does: at 0.8 by a sixtieth of its way, at 0.9 by nothing that is seen.
+ */
+export function springAt(from: Going, to: number, soon: number, t: number, damping = 1): Going {
   const pull = (2 * Math.PI) / soon;
   const off = from.way - to;
+  const left = Math.exp(-damping * pull * t);
+  if (damping < 1) {
+    const swing = pull * Math.sqrt(1 - damping * damping);
+    const push = (from.speed + damping * pull * off) / swing;
+    const [cos, sin] = [Math.cos(swing * t), Math.sin(swing * t)];
+    return { way: to + (off * cos + push * sin) * left, speed: (from.speed * cos - (off * swing + damping * pull * push) * sin) * left };
+  }
   const push = from.speed + pull * off;
-  const left = Math.exp(-pull * t);
   return { way: to + (off + push * t) * left, speed: (from.speed - pull * push * t) * left };
 }
 
 /** The spring's way at every frame, until it is there. The first is where it starts and the last where it ends. */
-export function framesOf(from: Going, to: number, soon: number): number[] {
+export function framesOf(from: Going, to: number, soon: number, damping = 1): number[] {
   const all = [from.way];
   const pull = (2 * Math.PI) / soon;
   for (let i = 1; i < RATE * 4; i++) {
-    const { way, speed } = springAt(from, to, soon, i / RATE);
+    const { way, speed } = springAt(from, to, soon, i / RATE, damping);
     if (Math.abs(way - to) < NEAR && Math.abs(speed) < NEAR * pull) break;
     all.push(way);
   }

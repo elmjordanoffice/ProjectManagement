@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { usePathname } from 'expo-router';
+import { useLook } from '../kit/look';
 import { useSaid } from '../plan/said';
+import { useToast } from '../ui';
 
 /** The part of the app that a press is made in: what it stands on, and whether it is still drawn. */
 export interface Place {
@@ -8,15 +10,18 @@ export interface Place {
   open: boolean;
 }
 
-/** Goes on, for somebody who still waits where they pressed. For anybody else it only says these words, where there are any: that it is done, or that it wasn't. */
-export type GoOn = (go: () => void, words?: string, tone?: 'success' | 'error') => void;
+/**
+ * Goes on, for somebody who still waits where they pressed. For anybody else it only says these words, where there are any:
+ * that it is done, or that it wasn't. `way` leads to what was made, where that has a page of its own.
+ */
+export type GoOn = (go: () => void, words?: string, tone?: 'success' | 'error', way?: () => void) => void;
 
 /** Asked for as the press is made: it remembers what the page stood on then. */
-export function goOnFrom(place: Readonly<Place>, say: Readonly<Record<'success' | 'error', (words: string) => void>>): GoOn {
+export function goOnFrom(place: Readonly<Place>, say: Readonly<Record<'success' | 'error', (words: string, way?: () => void) => void>>): GoOn {
   const from = place.at;
-  return (go, words, tone = 'success') => {
+  return (go, words, tone = 'success', way) => {
     if (place.open && place.at === from) go();
-    else if (words) say[tone](words);
+    else if (words) say[tone](words, way);
   };
 }
 
@@ -27,7 +32,9 @@ export function goOnFrom(place: Readonly<Place>, say: Readonly<Record<'success' 
  * `about` is what the page stands on, where its address alone doesn't tell.
  */
 export function useGoOn(about = ''): () => GoOn {
-  const say = useSaid();
+  const { m } = useLook();
+  const toast = useToast();
+  const { success, error } = useSaid();
   const at = `${usePathname()} ${about}`;
   const place = useRef<Place>({ at, open: true });
   useLayoutEffect(() => {
@@ -40,5 +47,53 @@ export function useGoOn(about = ''): () => GoOn {
       here.open = false;
     };
   }, []);
-  return () => goOnFrom(place.current, say);
+  // The page they are on now may say what was changed on it, with an Undo; a way to something else stands over any page.
+  return () => goOnFrom(place.current, { success: (words, way) => (way ? toast.success(words, { label: m.plan.open, run: way }) : success(words)), error: (words) => error(words) });
+}
+
+/** One opening of a panel beside a page: the same panel opened again is another one. */
+export interface Opening<T> {
+  of: T;
+}
+
+/** What stands open beside a page, one at a time, and whether the page is still drawn. */
+export interface Beside<T> {
+  now: Opening<T>;
+  drawn: boolean;
+}
+
+/** Puts something else in the place of what was open as this was drawn, or nothing. Whatever was opened since stays; it says whether it was still that one. */
+export const turnFrom =
+  <T>(own: Opening<T>, beside: Readonly<Beside<T>>, set: (to: T) => void) =>
+  (to: T): boolean => {
+    if (!beside.drawn || beside.now !== own) return false;
+    set(to);
+    return true;
+  };
+
+/**
+ * For a page that holds one panel at a time: an answer shuts only the panel it was sent from, if that one is still open.
+ * The same goes for the panel it puts in its place, so nobody who has gone on is brought back. What it says of itself
+ * tells the page whether the keyboard is its to move; the words of what was saved are said either way, with their Undo.
+ */
+export function useTurn<T>(open: T, set: (to: T) => void): (to: T) => boolean {
+  const own = useMemo<Opening<T>>(() => ({ of: open }), [open]);
+  const beside = useRef<Beside<T>>({ now: own, drawn: true });
+  useLayoutEffect(() => {
+    beside.current.now = own;
+  }, [own]);
+  useEffect(() => {
+    const here = beside.current;
+    here.drawn = true;
+    return () => {
+      here.drawn = false;
+    };
+  }, []);
+  return turnFrom(own, beside.current, set);
+}
+
+/** Shuts the panel that it was drawn with, by hand or once the server has answered, and never one that was opened since. */
+export function useShut<T>(open: T | null, set: (to: T | null) => void): () => boolean {
+  const turn = useTurn(open, set);
+  return () => turn(null);
 }

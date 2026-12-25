@@ -25,9 +25,15 @@ export const DRAFTS = {
   /** What was said about anything else, under its record. */
   thread: inProject,
   message: inProject,
+  /** The day the contract gives a task, a second one, and where it gives them. */
+  contractDate: inProject,
   /** An item for the backlog with its conditions, and what a project is kept as for the next ones. */
   newItem: inProject,
   template: inProject,
+  /** The day a share of the fee fell due, and what happened on it. */
+  contractEvent: inProject,
+  /** What a paper that couldn't be read is kept as. */
+  keptInstead: inProject,
   /** Whom a meeting to prepare for is with, its day and its name. */
   meeting: inProject,
   outbox: inProject,

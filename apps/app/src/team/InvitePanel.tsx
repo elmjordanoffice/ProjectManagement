@@ -6,6 +6,7 @@ import { Face } from '../drawings';
 import { Act, Choices, Facts, Field, Go, NotSaved, Panel, useLook, Words } from '../kit';
 import { errorCode } from '../lib/trpc';
 import { rolesOf } from '../people/roleLine';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Asks } from '../stakeholders/panelParts';
 import { faceOf, useInviteActs } from './useTeam';
@@ -43,6 +44,7 @@ export function InvitePanel({ parties, start, w, onClose, onMade }: { parties: r
   const from = sides.find((p) => p.id === side) ?? sides.find((p) => p.id === home?.id) ?? onlyOne(sides);
   const [tried, setTried] = useState(false);
   const { make } = useInviteActs();
+  const atPress = useGoOn();
   const input = { email, orgRole: orgRoleForProjectInvite(role, !!from && from.kind !== 'internal'), projectId: project!.id, projectRole: role, partyId: from?.id };
   const parsed = invitationInput.safeParse(input);
   const wrong = parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]);
@@ -53,7 +55,8 @@ export function InvitePanel({ parties, start, w, onClose, onMade }: { parties: r
   const press = () => {
     setTried(true);
     if (!parsed.success || (sides.length > 0 && !from) || make.isPending) return;
-    make.mutate(parsed.data, { onSuccess: ({ id }) => onMade(id) });
+    const goOn = atPress();
+    void make.mutateAsync(parsed.data).then(({ id }) => goOn(() => onMade(id), w.link.ready), () => undefined);
   };
   return (
     <Panel

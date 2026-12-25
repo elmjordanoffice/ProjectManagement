@@ -36,7 +36,10 @@ export function Example() {
         const over = sizeOf('due')?.height ?? 0;
         const y = Math.max(over + 20 + r, 46);
         const under = y + 46;
-        const heading = y + r + 16;
+        // Beside today's word where the date has room there, or else under it.
+        const beside = width - today - 44 * scale;
+        const low = beside < 130 * scale;
+        const heading = low ? under + (sizeOf('today')?.height ?? 0) + 14 : y + r + 16;
         return {
           height: Math.max(heading + (sizeOf('lands')?.height ?? 0), under + 6 + (sizeOf('today')?.height ?? 0)),
           over: (
@@ -66,7 +69,7 @@ export function Example() {
                 </Words>
               ),
             },
-            { key: 'lands', s: width, y: heading, w: Math.min(280 * scale, width - today - 44 * scale), a: 'end', silent: true, words: date(lands, how, true) },
+            { key: 'lands', s: width, y: heading, w: Math.min(280 * scale, low ? width : beside), a: 'end', silent: true, words: date(lands, how, true) },
           ],
         };
       }}

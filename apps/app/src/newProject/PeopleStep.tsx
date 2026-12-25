@@ -62,7 +62,7 @@ export function PeopleStep() {
       <Words as="note" tone="mute" style={{ marginTop: 28 }}>
         {mine ? p.quiet : <HandsOver />}
       </Words>
-      {open ? <PersonPanel person={open} isNew={!form.people.some((x) => x.key === open.key)} onKeep={keep} onClose={() => setOpen(null)} /> : null}
+      {open ? <PersonPanel key={open.key} person={open} isNew={!form.people.some((x) => x.key === open.key)} onKeep={keep} onClose={() => setOpen(null)} /> : null}
     </>
   );
 }

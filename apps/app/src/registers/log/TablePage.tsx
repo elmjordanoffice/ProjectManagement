@@ -12,6 +12,7 @@ import { kept as device } from '../../lib/kept';
 import { useKeptKey } from '../../lib/useKept';
 import { httpStatus, useTRPCClient } from '../../lib/trpc';
 import { useHere } from '../../shell/usePlaces';
+import { useShut } from '../../state/goOn';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from '../../ui/icons';
 import { useGaps, usePageViews, useRefreshRegisters, type Entry } from '../data';
@@ -100,7 +101,9 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asked, setAsked] = useState<EntryAsked | null>(null);
   const [aside, setAside] = useState<Entry | null>(null);
+  const shutAside = useShut(aside, setAside);
   const [panel, setPanel] = useState<'gaps' | 'export' | 'chosen' | 'filter' | null>(null);
+  const shut = useShut(panel, setPanel);
   const back = { words: w.title, href: show === 'all' ? LOG : `${LOG}?show=${LISTED[show]}` };
   useInFrame({ name: w.title, back });
   const open = (id: string) => router.push(`${LOG}?entry=${id}` as never);
@@ -298,16 +301,16 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
           open(row.id);
         }}
       />
-      <AsidePanel e={aside} w={w} changes={changes} onClose={() => setAside(null)} onDone={() => undefined} />
-      <Panel open={panel === 'filter'} onClose={() => setPanel(null)} title={w.log.filter}>
+      <AsidePanel e={aside} w={w} changes={changes} onClose={shutAside} onDone={() => undefined} />
+      <Panel open={panel === 'filter'} onClose={shut} title={w.log.filter}>
         <Pills label={w.log.kinds}>
           {FILTERS.map((id) => (
             <Pill key={id} words={w.log.by[id]} on={on.has(id)} onPress={() => turn(id)} />
           ))}
         </Pills>
       </Panel>
-      <GapsPanel open={panel === 'gaps'} id={null} w={w} onClose={() => setPanel(null)} onOpen={open} />
-      <ExportOf open={panel === 'export' || panel === 'chosen'} register={REGISTER_OF[LISTED[show]]} name={w.title} {...(panel === 'chosen' ? { entryIds: chosen.map((e) => e.id) } : null)} onClose={() => setPanel(null)} />
+      <GapsPanel open={panel === 'gaps'} id={null} w={w} onClose={shut} onOpen={open} />
+      <ExportOf open={panel === 'export' || panel === 'chosen'} register={REGISTER_OF[LISTED[show]]} name={w.title} {...(panel === 'chosen' ? { entryIds: chosen.map((e) => e.id) } : null)} onClose={shut} />
     </>
   );
 }

@@ -9,6 +9,8 @@ export interface Check {
   width: number;
   height?: number;
   still?: boolean;
+  /** It has a touch screen, as a phone and a tablet have. */
+  touch?: boolean;
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }

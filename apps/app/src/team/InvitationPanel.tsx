@@ -3,11 +3,12 @@ import { Linking, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, Acts, Go, NotSaved, Panel, Second, useCopy, useLook, useTell, Words } from '../kit';
+import { Act, Acts, AwaitedPanel, Go, NotSaved, Panel, Second, useCopy, useLook, useTell, Words } from '../kit';
 import { edge } from '../kit/edge';
+import { useLooked } from '../lib/looked';
 import { useSession } from '../state/session';
 import { dayOf } from './Crew';
-import { faceOf, mailTo, useInviteActs, type TeamRead } from './useTeam';
+import { faceOf, mailTo, useInvitations, useInviteActs, type TeamRead } from './useTeam';
 import type { Invitation, Member, Party } from './view';
 
 /** Whom an invitation is for: somebody the project names, or an address alone. */
@@ -23,16 +24,20 @@ export function whoseIs(of: Invitation, parties: readonly Party[]): { person: Me
  * An invitation that waits: its link, to hand on by oneself, and the way to withdraw it. Until the link was copied or put in
  * an email it says that nobody has been told.
  */
-export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | null; read: Pick<TeamRead, 'parties' | 'me'>; w: TeamPageWords; onClose: () => void }) {
+export function InvitationPanel({ id, read, w, onClose }: { id: string; read: Pick<TeamRead, 'parties' | 'me'>; w: TeamPageWords; onClose: () => void }) {
   const { c, m } = useLook();
   const tell = useTell();
   const { me, project } = useSession();
+  const invitations = useInvitations();
+  const of = invitations.data?.find((i) => i.id === id);
+  const looked = useLooked(id, invitations.data ? !!of : null, invitations);
   const { handed, withdraw } = useInviteActs();
   const [copied, setCopied] = useState(false);
   const { copy: put, byHand } = useCopy(true);
   const [sure, setSure] = useState(false);
-  if (!of) return null;
   const l = w.link;
+  // One that is withdrawn here is out of the list a moment before the panel closes.
+  if (!of) return withdraw.isPending || withdraw.isSuccess ? null : <AwaitedPanel looked={looked} reading={invitations} title={l.open} gone={l.gone} blocks={[{ kind: 'title' }, { kind: 'rows', count: 2 }, { kind: 'button' }]} onClose={onClose} />;
   const whose = whoseIs(of, read.parties);
   // The first time it is handed on is the one that is kept.
   const hand = () => (of.handedOn || handed.isPending ? undefined : handed.mutate(of.id));
@@ -47,7 +52,7 @@ export function InvitationPanel({ of, read, w, onClose }: { of: Invitation | nul
     void Linking.openURL(mailTo(of.email, w.mailOf({ from: me.user.name, project: project?.name ?? '', link: of.link, until })));
     hand();
   };
-  const gone = () => withdraw.mutate(of.id, { onSuccess: () => (onClose(), tell(l.withdrawn)) });
+  const gone = () => void withdraw.mutateAsync(of.id).then(() => (onClose(), tell(l.withdrawn)), () => undefined);
   const told = of.handedOn ? w.invitedOf(dayOf(of.handedOn), dayOf(new Date())) : null;
   const part = m.projectRoles[of.projectRole];
   const foot = sure ? (

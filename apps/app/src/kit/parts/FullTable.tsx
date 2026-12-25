@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Icon } from '../../ui/Icon';
@@ -16,7 +16,7 @@ import { columnWidths, EDGE, movedOn } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
-import { useStays } from './stays';
+import { COMES, onHand, useStays } from './stays';
 import type { At } from './tableKeys';
 import { useTell } from './tell';
 import { cellKey, useRefused, type Refusal } from './useRefused';
@@ -119,10 +119,21 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const left = useRef<Left>({ x: 0, y: 0, ...(own.get(place) as Left | undefined), sort });
   const leaves = (now: Partial<Left>) => void own.set(place, Object.assign(left.current, now));
   const roller = useRef<ComponentRef<typeof ScrollView>>(null);
-  useLayoutEffect(() => {
+  // Its rows and the room it has get their true heights only as the page is laid out, so for a moment each new height puts it where it was again, unless a hand is on the page.
+  const coming = useRef(true);
+  const comes = useCallback(() => {
     const node = isWeb ? (roller.current?.getScrollableNode() as unknown as HTMLElement | undefined) : undefined;
-    if (node) [node.scrollLeft, node.scrollTop] = [left.current.x, left.current.y];
+    if (!node || !coming.current) return;
+    const { x, y } = left.current;
+    [node.scrollLeft, node.scrollTop] = [x, y];
   }, []);
+  useLayoutEffect(comes, [comes, room]);
+  useEffect(() => onHand(() => (coming.current = false)), []);
+  useEffect(() => {
+    if (room === null) return;
+    const stands = setTimeout(() => (coming.current = false), COMES);
+    return () => clearTimeout(stands);
+  }, [room]);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
@@ -253,7 +264,13 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const worked = !!onOpen;
   const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1, 'aria-describedby': worked ? about : undefined }) };
   return (
-    <View ref={area} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
+    <View
+      ref={area}
+      onLayout={(e) => {
+        setRoom(e.nativeEvent.layout.width);
+        comes();
+      }}
+      style={{ flex: 1, minHeight: 0, direction: dir }}>
       {isWeb && worked ? (
         <Words id={about} aria-hidden style={HEARD}>
           {w.keys({ changes: columns.some((column) => column.change), chooses: ticked })}
@@ -267,9 +284,10 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           contentContainerStyle={{ width: slides ? least : '100%', paddingBottom: foot }}
           stickyHeaderIndices={[0]}
           ref={roller}
+          onContentSizeChange={comes}
           onScroll={({ nativeEvent: { contentOffset: { x, y } } }) => {
             moved.set(Math.abs(x));
-            leaves({ x, y });
+            if (!coming.current) leaves({ x, y });
           }}
           scrollEventThrottle={16}
         >

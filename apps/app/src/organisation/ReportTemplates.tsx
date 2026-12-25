@@ -9,6 +9,7 @@ import { useSaving } from '../lib/useSaving';
 import { useSaid } from '../plan/said';
 import { TEMPLATE_FILE_TYPES, useRefreshDelivery } from '../reports/delivery/data';
 import { Section, Sections } from '../settings/Section';
+import { useShut, useTurn } from '../state/goOn';
 import { Read } from './Area';
 import { RefusedFile, useUpload } from './Upload';
 
@@ -19,6 +20,8 @@ export function ReportTemplates({ adding, onAdding }: { adding: boolean; onAddin
   const { locale, m } = useLook();
   const read = useQuery(useTRPC().organisation.settings.queryOptions());
   const [open, setOpen] = useState<string | null>(null);
+  const shut = useShut(open, setOpen);
+  const turn = useTurn(adding, onAdding);
   const { reports: w } = organisationPageWords(locale);
   const old = m.reportDelivery.organisation.templates;
   return (
@@ -41,12 +44,12 @@ export function ReportTemplates({ adding, onAdding }: { adding: boolean; onAddin
                   )}
                 </Section>
               </Sections>
-              {chosen ? <TemplatePanel key={chosen.id} template={chosen} onClose={() => setOpen(null)} /> : null}
+              {chosen ? <TemplatePanel key={chosen.id} template={chosen} onClose={shut} /> : null}
             </>
           );
         }}
       </Read>
-      {adding ? <Adding onClose={() => onAdding(false)} /> : null}
+      {adding ? <Adding onClose={() => turn(false)} /> : null}
     </>
   );
 }

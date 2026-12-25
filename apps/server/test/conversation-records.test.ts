@@ -600,8 +600,8 @@ describe('Deputy, reading the team channel', () => {
         'message', 'id', 'number', 'replyTo', 'author', 'authorId', 'authorPersonId', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'people', 'records', 'files', 'edit', 'remove',
         // A card that waits, its words with who said them, and what this reader may do with it.
         'cards', 'proposedBy', 'proposedOn', 'title', 'needsTitle', 'draft', 'owner', 'due', 'dateWords', 'saidLater', 'messageIds', 'quotes', 'asked', 'messageId', 'by', 'on', 'name', 'speaker', 'speakerAgreed', 'gap', 'may', 'record', 'dismiss', 'say',
-        // Whether its message was changed since a person proposed it, and the mark of the words as they are, which goes back with a press: neither says who or when.
-        'changed', 'mark',
+        // Whether its message was changed since a person proposed it, the mark of the words as they are, which goes back with a press, and the mark of the message, by which what was begun in the sheet is known to be from other words: none says who or when.
+        'changed', 'mark', 'messageMark',
         // The sheet's fields.
         'kind', 'kinds', 'fields', 'ownerPersonId', 'place', 'in', 'phase', 'beside', 'parentId', 'afterTaskId', 'waits', 'who', 'manager', 'taskId', 'question', 'chosen', 'context', 'decided', 'decideBy', 'reason', 'involved', 'parties', 'side', 'date', 'proposal', 'alike',
         // What it became.
@@ -2004,6 +2004,13 @@ describe('one thing said, one record', () => {
   it('is made from the words the sheet showed: a message edited since is refused by name, and nothing is made', async () => {
     const m = await post('yousef', 'I will send the forms list by Thursday.');
     const s = await sheet('layla', m, 'commitment');
+    await api('yousef').conversation.edit.mutate({ messageId: m, words: 'I can only send the forms list on Sunday 21 March.' });
+    // What was begun in the sheet can say so before the press too: by the mark of the message, which is the same for each kind and each reader, and another one after each change, though the words come back.
+    const marks = [s.messageMark, (await sheet('layla', m, 'commitment')).messageMark];
+    expect([(await sheet('layla', m, 'risk')).messageMark, (await sheet('hana', m, 'commitment')).messageMark]).toEqual([marks[1], marks[1]]);
+    await api('yousef').conversation.edit.mutate({ messageId: m, words: 'I will send the forms list by Thursday.' });
+    marks.push((await sheet('layla', m, 'commitment')).messageMark);
+    expect(new Set(marks).size).toBe(3);
     await api('yousef').conversation.edit.mutate({ messageId: m, words: 'I can only send the forms list on Sunday 21 March.' });
     const before = await made();
     const at = { projectId: P, messageId: m, proposalId: null, ...press(s) };

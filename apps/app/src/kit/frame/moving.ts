@@ -4,7 +4,7 @@
  * that listened, and what it took away is shown again, out of reach, until it has left. So whoever opened it has nothing to do.
  */
 import { movement } from '@almodeer/tokens';
-import { answers, framesOf, isSecond, lasts, LEAVING, moves, springAt, strengthAt, type Asked, type Going, type Growth } from './smooth';
+import { answers, framesOf, isFirst, isSecond, lasts, LEAVING, moves, springAt, strengthAt, type Asked, type Going, type Growth } from './smooth';
 
 /** Under a sheet's own foot, so its shadow leaves the window with it. */
 const SHADOW = 24;
@@ -255,7 +255,7 @@ export class Moving {
   }
 
   private readonly second = (e: MouseEvent): void => {
-    if (!isSecond(this.o?.asked ?? null, { x: e.clientX, y: e.clientY, time: e.timeStamp })) return;
+    if (!isSecond(this.o?.asked ?? null, { x: e.clientX, y: e.clientY, time: e.timeStamp }, isFirst(e))) return;
     e.preventDefault();
     e.stopPropagation();
   };

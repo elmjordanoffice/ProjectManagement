@@ -6,10 +6,9 @@ import { heldProjects } from '@almodeer/domain/today';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { allowVibration } from '../kit/vibrate';
 import { signOutOnServer } from '../lib/auth';
-import { lastProject, lastScope, theirOrg } from '../lib/choice';
-import { kept, keptKey } from '../lib/kept';
+import { here, lastChosen, lastProject, lastScope, theirOrg, type Choice } from '../lib/choice';
+import { kept } from '../lib/kept';
 import { actIn, clearLocalData } from '../lib/query';
-import { tab } from '../lib/tab';
 import { openOrg, setRequestOrg, useTRPC } from '../lib/trpc';
 import { justSignedIn } from '../lib/wayIn';
 import { Launch } from '../shell/Launch';
@@ -81,7 +80,7 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   // refetched account that has not changed keeps the same object, so nothing derived from it
   // alone would ever see a new choice.
   const userId = me.user.id;
-  const [chosenOrg, setChosenOrg] = useState(() => tab.get(HERE.org(userId)) ?? kept.get(theirOrg(userId)));
+  const [chosenOrg, setChosenOrg] = useState(() => here.org(userId) ?? kept.get(theirOrg(userId)));
   const org = useMemo(() => pickOrg(me, chosenOrg), [me, chosenOrg]);
   // Pages open only once this tab's requests act in the organisation and the answers it holds are
   // that organisation's (actIn). Choosing one does both at once. Opening the app, even with answers
@@ -104,7 +103,7 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
     [userId],
   );
 
-  useEffect(() => tab.set(HERE.org(userId), org.id), [userId, org.id]);
+  useEffect(() => here.setOrg(userId, org.id), [userId, org.id]);
   useEffect(() => allowVibration(me.user.vibration), [me.user.vibration]);
 
   const savePrefs = useMutation(trpc.me.updatePreferences.mutationOptions());
@@ -137,33 +136,18 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   );
 }
 
-/** What the tab holds to itself (`lib/tab.ts`): its organisation, and what it has open in each. */
-const HERE = { org: (userId: string) => keptKey(userId, 'here', 'org'), choices: (userId: string) => keptKey(userId, 'here', 'choices') };
-
-/** The project open in an organisation, and Today's scope there. */
-interface Choice {
-  project: string | null;
-  scope: TodayScope;
-}
-
-/** What the person last chose there on this device, in whichever tab. */
-const lastChosen = (userId: string, orgId: string): Choice => ({ project: kept.get(lastProject(userId, orgId)), scope: kept.get(lastScope(userId, orgId)) === 'project' ? 'project' : 'all' });
-
 /**
  * This tab's own choices, by organisation. It opens on what was chosen last on this device and keeps to that: what is chosen in
  * another tab is for the tabs opened after it, since a form that stands open here saves into the project this tab is on. A tab
  * that is loaded again finds its own choices.
  */
 function useChoice(userId: string, orgId: string): [Choice, (change: Partial<Choice>) => void] {
-  const [chosen, setChosen] = useState<Record<string, Choice>>(() => {
-    const was = tab.get(HERE.choices(userId));
-    return was === null ? { [orgId]: lastChosen(userId, orgId) } : (JSON.parse(was) as Record<string, Choice>);
-  });
-  useEffect(() => tab.set(HERE.choices(userId), JSON.stringify(chosen)), [userId, chosen]);
-  const here = chosen[orgId] ?? lastChosen(userId, orgId);
-  if (!chosen[orgId]) setChosen({ ...chosen, [orgId]: here });
+  const [chosen, setChosen] = useState(() => here.choices(userId));
+  useEffect(() => here.setChoices(userId, chosen), [userId, chosen]);
+  const open = chosen[orgId] ?? lastChosen(userId, orgId);
+  if (!chosen[orgId]) setChosen({ ...chosen, [orgId]: open });
   const choose = useCallback((change: Partial<Choice>) => setChosen((all) => ({ ...all, [orgId]: { ...(all[orgId] ?? lastChosen(userId, orgId)), ...change } })), [userId, orgId]);
-  return [here, choose];
+  return [open, choose];
 }
 
 /** The session inside one organisation: its projects, and the one open. */

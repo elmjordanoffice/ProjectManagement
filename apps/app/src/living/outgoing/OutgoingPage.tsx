@@ -15,6 +15,7 @@ import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { ExportPanel } from '../../registers/ExportPanel';
 import { useWrittenOver } from '../../registers/Stands';
 import { PAGE_HREF } from '../../shell/nav';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import type { ManagerPage, OutgoingPage as Served } from '../data';
 import { offersAgain, useDraftNotes, waitingParts } from './DraftNotes';
@@ -128,7 +129,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
   const [taken, setTaken] = useState<number | null>(null);
   const noteOf = useDraftNotes({ page, steps, isManager: projectRole === 'manager', manager, readOnly });
   const draft = page.status === 'draft';
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
   const sends = page.actions.approve && !readOnly ? <SendsNothing /> : null;
   // Composed again from the page's menu.
   const failed = steps.again.error && !offersAgain(page) ? <NotSaved error={steps.again.error} why={steps.why(steps.again.error)} /> : null;
@@ -205,7 +206,6 @@ function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }:
     <ApproveGo
       waits={page.actions.approve ? null : manager ? interpolate(w.go.waits, { name: personName(locale, manager) }) : w.go.waitsAnyone}
       settle={waits.length ? { words: pluralise(locale, contractPaperWords(locale).go.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
-      writing={null}
       words={w.go}
       approve={approve}
       why={why}

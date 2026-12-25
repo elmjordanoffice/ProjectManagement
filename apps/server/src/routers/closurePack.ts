@@ -26,7 +26,7 @@ import { apart } from '../living/apart';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
-import { draftingLetter, letterFailed, queueHandoverLetter } from '../closure/jobs';
+import { draftingLetter, letterEnded, queueHandoverLetter } from '../closure/jobs';
 import { layoutPack, packSheet } from '../closure/layout';
 import { signLinkFile, signLinkItem, signPackage, signPackFile, signPackItem } from '../closure/routes';
 import {
@@ -73,10 +73,11 @@ async function changedItem(tx: Tx, id: string): Promise<string | null> {
   return (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${id}) as changed`)).rows[0]?.changed ?? null;
 }
 
-/** A draft pack the caller manages. */
+/** A draft pack the caller manages, in a project that isn't archived: a step that changes it. */
 async function draftOf(tx: Tx, id: string): Promise<PackRow> {
   const pack = await mustReadPack(tx, id);
   await requireManager(tx, pack.project_id);
+  if (await archived(tx, pack.project_id)) throw bad('projectArchived');
   if (pack.status !== 'draft') throw bad('notDraft');
   return pack;
 }
@@ -324,8 +325,9 @@ export const closurePackRouter = router({
         ) as Record<string, string>,
         letter: {
           deputy: deputy.available,
-          drafting: draft && drafting,
-          failed: draft ? await letterFailed(tx, pack.id) : false,
+          drafting: draft && !isArchived && drafting,
+          /** How Deputy's last run for it ended, in each of its languages. */
+          ended: draft && !isArchived ? await letterEnded(tx, pack) : {},
         },
         actions: {
           edit: draft && !isArchived,
