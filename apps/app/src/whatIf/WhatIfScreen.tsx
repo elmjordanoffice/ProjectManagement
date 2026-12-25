@@ -99,6 +99,11 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       <SideBySide page={page} picked={picked} onPick={(option) => setTicked(option.key)} />
     ) : dates.finished && !chosen ? (
       <Said title={w.finished.title} body={w.finished.body} />
+    ) : page.looked === 'gone' && page.arriving ? (
+      <View style={{ gap: 18 }}>
+        <Words>{w.says.gone}</Words>
+        <Start page={page} begin={begin} first={!some} />
+      </View>
     ) : page.looked === 'gone' ? (
       <View style={{ gap: 6, paddingTop: 12 }}>
         <Words>{w.gone}</Words>
