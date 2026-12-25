@@ -60,6 +60,8 @@ export interface TileProps {
   open?: Way;
   tone?: TileTone;
   size?: TileSize;
+  /** Beside a taller tile it stands no taller than what it holds. Else the tiles of a row stand at one height. */
+  fits?: boolean;
   children?: ReactNode;
 }
 
