@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
 import { readDocxLayout, readPdf, readPptx } from '@almodeer/documents';
 import { FrozenReportContent, type ReportFormat, type ReportLanguage } from '@almodeer/domain';
@@ -20,6 +20,7 @@ import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness'
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { REPORT_FILES, TODAY, approveReport, clientProgress, draftReport, monthly, steering, type LogoRef } from '../../../packages/db/test/report-files-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
+import { planId } from '../../../packages/db/seed/plan';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { reportDocument } from '../src/delivery/document';
@@ -29,6 +30,7 @@ import { expectedCharts, expectedTexts, readBackDocx, readBackPdf, readBackPptx,
 import { renderReport, type ReportDocument } from '../src/exports/report';
 import { fillReportTemplate, templateBranding } from '../src/exports/reportTemplates';
 import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
+import { namedUnknown } from './namedFiles';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) => new Uint8Array(readFileSync(path.join(here, '../../e2e/fixtures/templates', name)));
@@ -477,5 +479,29 @@ describe('Mark as sent for reports (C3)', () => {
     expect(row).toEqual({ status: 'sent', sent_on: TODAY, roles: ['sponsor'], recipients: [{ name: 'Omar Saleh', party: 'Sarab Systems', personId: DEMO.people.omar, partyId: DEMO.partyUs }] });
     // Sent, it still exports and still takes a live link.
     expect((await download((await linkFor(REPORT_FILES.monthly, 'pdf', 'ar')).url)).status).toBe(200);
+  });
+});
+
+describe('a report’s logo', () => {
+  it('stays with the approved report, though the organisation took it down and the same picture was deleted elsewhere', async () => {
+    const attached = await upload('hana', `/api/tasks/${planId('sdd')}/attachments`, 'our-logo.png', fixture('sarab-logo.png'));
+    expect(attached.status).toBe(201);
+    const { id: commentId } = await api('hana').tasks.addComment.mutate({ taskId: planId('sdd'), body: 'For the cover.', files: [attached.body.id as string] });
+    await api('maha').organisation.removeLogo.mutate();
+    await api('hana').tasks.deleteComment.mutate({ commentId });
+    // The comment's day is over, and the worker takes out of storage what nothing needs any more.
+    await run("update removed_line set removed_at = removed_at - interval '25 hours' where id = $1", [commentId]);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60 * 60_000 });
+    try {
+      await built.worker.sweepConversation();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await run('select 1 from removed_line where id = $1', [commentId])).rows).toEqual([]);
+    const pdf = await download((await linkFor(REPORT_FILES.client, 'pdf', 'en')).url);
+    expect([pdf.status, pdf.type]).toEqual([200, 'application/pdf']);
+    expect((await documentOf(REPORT_FILES.client, 'en')).logo!.data).toEqual(fixture('sarab-logo.png'));
+    // And no other place names a stored file that the database doesn’t know of.
+    expect(await namedUnknown(owner)).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ import { DEMO } from '@almodeer/db';
 import { LocalEncryptedStore } from '../src/files';
 import { PreviewDrawer } from '../src/archive/preview';
 import { code, message } from './helpers';
+import { namedUnknown } from './namedFiles';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
 let p: PlayedQlr;
@@ -169,6 +170,10 @@ describe('the export', () => {
     expect(after.exports.filter((e) => e.state === 'expired').map((e) => e.download)).toEqual([null, null]);
     for (const r of ready) await expect(readStored(r.file_key)).rejects.toThrow();
   });
+});
+
+it('names every stored file where the database looks for it before it lets one go', async () => {
+  expect(await namedUnknown(p.owner)).toEqual([]);
 });
 
 describe('keeping and deleting', () => {
