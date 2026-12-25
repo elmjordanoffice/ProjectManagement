@@ -41,6 +41,16 @@ export function hereOf(pathname: string, spaces: readonly { id: string; groups: 
   return rows.some((row) => row.id === here.page) ? here : { space: here.space, inside: true };
 }
 
+/**
+ * Which spaces the frame offers: the organisation's in its own area, and otherwise the project's. With no project there is
+ * nothing to plan or run yet, so whoever has the organisation's pages is offered those.
+ */
+export function spacesOf<S>({ inOrganisation, loading, none, organisation, own }: { inOrganisation: boolean; loading: boolean; none: boolean; organisation: readonly S[]; own: readonly S[] }): readonly S[] {
+  if (inOrganisation) return organisation;
+  if (loading) return [];
+  return none && organisation.length ? organisation : own;
+}
+
 export interface AroundFacts {
   /** The person's projects are still being read. */
   loading: boolean;

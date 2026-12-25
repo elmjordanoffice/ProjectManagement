@@ -8,6 +8,7 @@ import { usePrepareOnOpen } from '../../living/data';
 import { usePrepareRegisters } from '../../registers/data';
 import { useReadableContract } from '../../screens/hooks';
 import { useAsk } from '../../shell/useAsk';
+import { useSession } from '../../state/session';
 import { Morning } from '../morning/Morning';
 import { TodaySources } from '../TodaySources';
 import { AsideTile } from '../AsideParts';
@@ -57,10 +58,12 @@ export function ManagerToday({ projectId }: { projectId: string }) {
 
 function useLead(): Lead | null {
   const { day, from, today, visit } = useDayPage();
+  const { project } = useSession();
   const contract = useReadableContract();
-  const met = from && day.plan.data ? dateJustMet(from, day.plan.data.links) : null;
+  const plan = day.plan.data;
+  const met = from && plan ? dateJustMet(from, plan.links) : null;
   // From the matters the visit began with, so the page doesn't change under the hand that settled one of them.
-  return leadOf({ matters: visit.shown, today, met, hasContract: contract !== undefined ? contract !== null : null });
+  return leadOf({ matters: visit.shown, today, met, hasContract: contract !== undefined ? contract !== null : null, hasPlan: plan && !project?.archivedOn ? plan.tasks.length > 0 || plan.agile !== null : null });
 }
 
 function TheDay() {
@@ -80,7 +83,8 @@ function TheDay() {
   const { own, stacked } = firstGroup(visit.shown.filter((matter) => matter !== leading && matter !== questions), taken + besides, today);
   const first = taken + own.length + Number(stacked.length > 0);
   // A project's first days have nothing that comes or waits yet, and say nothing of it.
-  const begun = lead?.kind !== 'facts' && lead?.kind !== 'contract';
+  const unplanned = lead?.kind === 'contract' || lead?.kind === 'plan';
+  const begun = lead?.kind !== 'facts' && !unplanned;
   const comes = useComing();
   const spares = useSpareBeside(lead);
   const waiting = spares.length > 0;
@@ -105,7 +109,7 @@ function TheDay() {
     <TodaySources questions={visit.questions} today={today}>
       <TilePage
         head={
-          lead?.kind === 'contract' && !n ? (
+          unplanned && !n ? (
             // Its one tile says what is needed, so the head doesn't say that nothing is.
             <PageHead on={today} title={greeting} line={date} onAsk={ask} />
           ) : (

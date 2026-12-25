@@ -50,9 +50,10 @@ export function Held({ name, value, note, before, end }: { /** Over the value, q
   const { scale } = useLook();
   const loose = scale >= 1.6;
   return (
-    <View style={{ flexDirection: loose ? 'column' : 'row', alignItems: loose ? 'flex-start' : 'center', columnGap: 16, rowGap: 6, minHeight: 52, paddingVertical: 8 }}>
+    // The way to change it goes under what is said where a date has no room beside it.
+    <View style={{ flexDirection: loose ? 'column' : 'row', flexWrap: loose ? 'nowrap' : 'wrap', alignItems: loose ? 'flex-start' : 'center', columnGap: 16, rowGap: 6, minHeight: 52, paddingVertical: 8 }}>
       {before}
-      <View style={loose ? { maxWidth: '100%' } : { flex: 1, minWidth: 0 }}>
+      <View style={loose ? { maxWidth: '100%' } : { flexGrow: 1, flexShrink: 1, flexBasis: 150 * scale, minWidth: 0 }}>
         {name ? (
           <Words as="note" tone="mute">
             {name}

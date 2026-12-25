@@ -25,7 +25,7 @@ export function LeadTile({ lead, matter }: { lead: Lead; matter: Matter | undefi
   if (matter && isAside(matter)) return <AsideTile matter={matter} lead />;
   if (lead.kind === 'facts') return <FactsLead count={lead.count} />;
   if (lead.kind === 'met') return <MetTile met={lead.met} />;
-  return <ContractTile />;
+  return lead.kind === 'plan' ? <PlanTile /> : <ContractTile />;
 }
 
 /** What was read in the contract, by kind, for whoever hasn't checked it yet. */
@@ -153,17 +153,31 @@ function MetTile({ met }: { met: DateMet }) {
 
 /** A project with nothing to read yet. */
 function ContractTile() {
-  const { layout, locale } = useLook();
-  const { go, say, today } = useDayPage();
+  const { locale } = useLook();
+  const { say, today } = useDayPage();
+  return <FirstTile words={spoken(headlines.today.contract({ locale, today }))} note={say.contract.note} go={say.contract.add} href={`${PAGE_HREF.documents}?add=1`} />;
+}
+
+/** A project whose contract is here, and nothing planned from it yet. */
+function PlanTile() {
+  const { locale } = useLook();
+  const { say, today } = useDayPage();
+  return <FirstTile words={spoken(headlines.today.plan({ locale, today }))} note={say.plan.note} go={say.plan.open} href={PAGE_HREF.schedule} />;
+}
+
+/** What a project needs before anything can need the person. */
+function FirstTile({ words, note, go: opens, href }: { words: string; note: string; go: string; href: string }) {
+  const { layout } = useLook();
+  const { go } = useDayPage();
   return (
     <Tile tone="lead" size="full">
-      <LeadLine words={spoken(headlines.today.contract({ locale, today }))} />
+      <LeadLine words={words} />
       <Words tone="mute" style={{ marginTop: 8 }}>
-        {say.contract.note}
+        {note}
       </Words>
       <LeadFoot>
-        <Go arrow {...go({ href: `${PAGE_HREF.documents}?add=1` })} wide={layout === 'phone'}>
-          {say.contract.add}
+        <Go arrow {...go({ href })} wide={layout === 'phone'}>
+          {opens}
         </Go>
       </LeadFoot>
     </Tile>

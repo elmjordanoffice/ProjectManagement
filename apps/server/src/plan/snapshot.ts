@@ -151,6 +151,7 @@ type ProjectRow = {
   holidays: string[];
   time_zone: string;
   version: number;
+  archived: boolean;
   manages: boolean;
   role: string | null;
   /** The first day the progress history covers (migration 0100). */
@@ -199,7 +200,7 @@ export function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<P
 async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
   const project = (
     await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version, progress_kept_from::text,
-                                            app.manages_project(id) as manages, app.project_role(id)::text as role
+                                            archived_on is not null as archived, app.manages_project(id) as manages, app.project_role(id)::text as role
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
   if (!project) return null;
@@ -953,7 +954,8 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
       timeZone: data.project.time_zone,
       version: data.project.version,
     },
-    canEdit: data.project.manages,
+    // Nobody is offered a change that the database refuses: an archived project is only read.
+    canEdit: data.project.manages && !data.project.archived,
     myPersonId: me?.id ?? null,
     myRole: data.project.role,
     workload: workloadScope(data.project, me),

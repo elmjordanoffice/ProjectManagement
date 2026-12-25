@@ -38,6 +38,8 @@ export interface ServerFileStore extends FileStore {
   check(): Promise<void>;
   /** The key of every file stored, each once. */
   keys(): AsyncIterable<string>;
+  /** How large a file is there, encrypted, and when it was last stored; null when none is. */
+  about(key: string): Promise<{ bytes: number; stored: Date } | null>;
 }
 
 /**
@@ -183,6 +185,16 @@ export class LocalEncryptedStore implements ServerFileStore {
         `Uploaded files can't be kept in ${path.resolve(this.dir)} (${code}). FILE_STORAGE_DIR must name a folder this server may write to, on a disk that lasts when the server is replaced.`,
       );
     }
+  }
+
+  async about(key: string): Promise<{ bytes: number; stored: Date } | null> {
+    return stat(this.location(key)).then(
+      ({ size, mtime }) => ({ bytes: size, stored: mtime }),
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      },
+    );
   }
 
   async *keys(): AsyncIterable<string> {

@@ -171,6 +171,7 @@ const tag = (text: string, name: string) => {
 export interface Listed {
   name: string;
   modified: number;
+  bytes: number;
 }
 
 export class S3 {
@@ -239,12 +240,12 @@ export class S3 {
     }
   }
 
-  /** Every name that starts with `prefix`, in order, with when each was written. */
+  /** Every name that starts with `prefix`, in order, with when each was written and its size. */
   async *list(prefix: string): AsyncIterable<Listed> {
     let from: string | null = null;
     do {
       const text: string = await (await this.send('GET', '', { 'list-type': '2', prefix, ...(from ? { 'continuation-token': from } : {}) })).text();
-      for (const [, one] of text.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) yield { name: tag(one!, 'Key')!, modified: Date.parse(tag(one!, 'LastModified')!) };
+      for (const [, one] of text.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) yield { name: tag(one!, 'Key')!, modified: Date.parse(tag(one!, 'LastModified')!), bytes: Number(tag(one!, 'Size')) };
       from = tag(text, 'IsTruncated') === 'true' ? tag(text, 'NextContinuationToken') : null;
     } while (from);
   }

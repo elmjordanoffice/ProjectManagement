@@ -170,5 +170,6 @@ export const settingsPageEn = {
     needed: 'It needs a name',
     found: '{name} is saved. New projects can start from it.',
   },
+  archive: { title: 'Archive', note: 'When the work is over, or if it began by mistake', open: 'Archive the project' },
   changedElsewhere: 'Someone changed this meanwhile. It now shows their change.',
 };

@@ -24,6 +24,7 @@ import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { initialsOf, isWeb, type IconComponent } from '../ui';
 import {
+  ArchiveIcon,
   BuildingsIcon,
   CalendarCheckIcon,
   ChartBarHorizontalIcon,
@@ -44,7 +45,7 @@ import {
   WarningIcon,
 } from '../ui/icons';
 import { PAGE_HREF, useNav } from './nav';
-import { NEW_PROJECT } from './navOrder';
+import { ARCHIVE, NEW_PROJECT } from './navOrder';
 import { hitRow, type Row, type SearchHit } from './paletteGroups';
 import { listState } from './searchState';
 import { useShell } from './ShellContext';
@@ -118,6 +119,8 @@ export function usePlaces(words: string): Row[] {
     for (const space of spaces) for (const page of space.pages) place(`nav-${page.key}`, page.label(m), space.label(m), page.icon, go(page.href), space.label(m));
     const own = m.projectSettings;
     if (project && offersProjectSettings(project.myRole)) place('project-settings', own.title, project.name, GearSixIcon, go('/settings/project'), own.details, own.workingDays, own.deputy);
+    // Archiving has no row in the menu: its page stands under Stages, which only a project about to close leads to.
+    if (project && runsProject(project.myRole)) place('archive', project.archivedOn ? m.archive.check.title : m.archive.archiving.title, project.name, ArchiveIcon, go(ARCHIVE), m.archive.check.title);
     const area = organisationPages(orgRole);
     const o = m.projects.organisation;
     if (area.length) place('organisation', o.title, org.name, BuildingsIcon, go(ORGANISATION_HOME), ...area.map((page) => o.pages[page]));
