@@ -71,6 +71,8 @@ export const archivePageEn = {
     title: 'Archive the project',
     readOnly: 'Every page stays open to read, and nothing can be changed until it is restored.',
     ours: 'People on our side keep reading what they read now.',
+    /** Where the project has a conversation (docs/conversation.md section 7.4). */
+    messagesStay: 'Nobody can remove a message from the conversation once the project is archived, unless it is restored first.',
     lose: 'Lose access',
     loseNote: 'What was sent to them stays theirs.',
     none: 'Nobody outside our organisation has access to lose.',
