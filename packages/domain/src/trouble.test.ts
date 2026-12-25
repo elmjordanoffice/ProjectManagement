@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RiskReason } from './commitments';
 import { deadlinesOf } from './deadlines';
-import { contractDateState, datedReasons, daysLate, deliveredOf, dueOf, isAtRisk, isDelivered, isLate, isLateOrAtRisk, isStuck, nextStepsTo, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
+import { contractDateState, datedReasons, daysLate, deliveredOf, dueOf, isAtRisk, isDelivered, isLate, isLateOrAtRisk, nextStepsTo, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
 
 const TODAY = '2027-03-10';
 
@@ -188,9 +188,7 @@ describe('late, at risk and stuck, by reasons', () => {
     expect(troubleOf([t], '2027-04-19').get('his')).toMatchObject({ late: true, daysLate: 1, landsLateBy: 0 });
   });
 
-  it('is stuck only when a person said something blocks them', () => {
-    expect(isStuck(c(['stuck_today']))).toBe(true);
-    expect(isStuck(c(['overdue', 'held_up', 'will_miss']))).toBe(false);
+  it('is at risk once a person said that something blocks them', () => {
     expect(isAtRisk(c(['stuck_today']))).toBe(true);
   });
 

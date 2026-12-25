@@ -7,11 +7,9 @@ import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { PickedFile } from '../lib/files';
-import { saveErrorText } from '../lib/readErrorText';
 import { sendForm } from '../lib/send';
-import { errorCode, useTRPC } from '../lib/trpc';
+import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import type { useTheme } from '../theme/ThemeProvider';
 
 export type BudgetPage = AppRouterOutputs['budget']['page'];
 export type BudgetLine = BudgetPage['lines'][number];
@@ -65,16 +63,6 @@ export function useRefreshMoney() {
         client.invalidateQueries(f),
       ),
     );
-}
-
-/** Why the server refused a step here, in the person's words. */
-export function moneyErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
-  const code = errorCode(error);
-  const own = t.m.money.errors as Record<string, string>;
-  if (code && code in own) return own[code]!;
-  if (code && code in t.m.contractErrors) return t.m.contractErrors[code as keyof typeof t.m.contractErrors];
-  if (code && code in t.m.money.budget.importErrors) return t.m.money.budget.importErrors[code as keyof typeof t.m.money.budget.importErrors];
-  return saveErrorText(t, error);
 }
 
 export type FinanceRead =

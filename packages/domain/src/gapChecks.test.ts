@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutPassedDate, applyAnswers, findGaps, groupGaps, inRegister, type GapAnswer, type GapEntry, type GapFinding, type GapInput } from './gapChecks';
+import { aboutPassedDate, applyAnswers, findGaps, groupGaps, type GapAnswer, type GapEntry, type GapFinding, type GapInput } from './gapChecks';
 import { GAP_CHECKS } from './registers';
 
 const L = 'p-layla';
@@ -187,7 +187,6 @@ describe('grouping', () => {
       ['entry_without_owner:issue', ['entry:i1']],
       ['entry_without_owner:dependency', ['entry:d1']],
     ]);
-    expect(groups.filter((g) => g.items.some((f) => inRegister(f, 'raid'))).length).toBe(3);
   });
 });
 

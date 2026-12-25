@@ -210,20 +210,6 @@ export function milestonesStayText(locale: Locale, n: number): string | null {
   return n === 0 ? null : pluralise(locale, words(locale).convert.milestonesStay, n);
 }
 
-function list(locale: Locale, items: readonly string[]): string {
-  const m = all(locale).agile.release.method;
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(m.listJoin)}${m.listLast}${items.at(-1)}`;
-}
-
-/** The approaches the project converts to from where it is, listed: "Mixed, Sprints and Continuous flow". */
-export function approachesList(locale: Locale, approaches: readonly ApproachWord[]): string {
-  return list(
-    locale,
-    approaches.map((a) => all(locale).projects.approaches[a]),
-  );
-}
-
 const APPROACHES: readonly ApproachWord[] = ['step_by_step', 'sprints', 'mixed', 'flow'];
 
 /**

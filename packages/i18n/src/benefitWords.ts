@@ -188,13 +188,3 @@ export function benefitSentence(locale: Locale, b: BenefitSentenceInput): string
 export function benefitDueLine(locale: Locale, title: string, every: BenefitEveryForWords | undefined, period: string): string {
   return interpolate(words(locale).due.line, { benefit: own(locale, title.replace(/[.]+$/, '')), period: benefitPeriod(locale, every, period) });
 }
-
-/** The sponsor's caption for a value due: "Record a value · Due since 1 April 2027". */
-export function benefitDueCaption(locale: Locale, since: string): string {
-  return interpolate(words(locale).due.caption, { date: longDate(locale, since) });
-}
-
-/** An archived project's Today with values due: "This project was archived on {date}. 1 benefit value is due." */
-export function archivedDueLine(locale: Locale, archivedOn: string, due: number): string {
-  return pluralise(locale, words(locale).due.archived, due, { date: longDate(locale, archivedOn) });
-}

@@ -16,6 +16,7 @@ import { useSession } from '../state/session';
 import { untilHere } from '../ui/untilHere';
 import { dropped } from './AddPanel';
 import { ReaderFields, useKeptFields, WordsField } from './FileFields';
+import { isWriting } from './picked';
 
 /** What it is a copy of: "CR-2". It is found by the paper's name where nobody says more. */
 export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: string; onDone: () => void; onClose: () => void }) {
@@ -34,7 +35,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
     if (!picked) return;
     setFile(picked);
     setRefused(null);
-    land('chosen');
+    if (!isWriting()) land('chosen');
   };
   const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
   const send = useMutation({

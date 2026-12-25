@@ -71,11 +71,6 @@ export function columnCount(locale: Locale, n: number | undefined): string {
   return n === undefined ? w.noRegister : n === 0 ? w.none : formatNumber(locale, n);
 }
 
-/** "Project manager: Layla Haddad": the name after a colon, so no verb takes a gender from it. */
-export function whoToAsk(locale: Locale, name: string): string {
-  return interpolate(words(locale).project.ask.manager, { name });
-}
-
 /** The closure counts the Closure block reads (Phase 5's join). */
 export interface ClosureCounts {
   closureDone: number;

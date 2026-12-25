@@ -8,24 +8,15 @@ import {
   burndownListRows,
   burndownTextEquivalent,
   burndownTitle,
-  burndownUnderLine,
-  columnLimitText,
-  comingOverText,
-  comingUpText,
   countedInItemsText,
   countPhrase,
   doneOfText,
-  estimatedText,
-  momentWarningText,
-  moveQuestion,
   releaseForecastLines,
   releaseLeftText,
   releaseNameOf,
   releaseMethod,
-  releaseMilestoneLine,
   releaseTitle,
   releaseUnderLine,
-  retroSentenceText,
   reviewSentenceText,
   sprintCardText,
   sprintRuleParagraph,
@@ -88,7 +79,6 @@ describe('the backlog', () => {
   it('says when it counts items, and what is done of all', () => {
     expect(both((l) => countedInItemsText(l, 2))).toEqual(['Counted in items: 2 items have no estimate.', 'بالعدد: بندان بلا تقدير.']);
     expect(both((l) => doneOfText(l, 'points', 60, 96))).toEqual(['60 of 96 points', 'أُنجز 60 من 96 نقطة']);
-    expect(both((l) => estimatedText(l, 5))).toEqual(['Estimated 5 points by the team', 'قدّره الفريق بـ5 نقاط']);
   });
 });
 
@@ -97,12 +87,7 @@ describe('the burndown on 10 March 2027', () => {
     expect(both((l) => burndownTitle(l, SPRINT4, '2027-03-11'))).toEqual(['9 points left with 2 working days to go.', 'المتبقي 9 نقاط، وأمام الدورة يوما عمل.']);
   });
 
-  it('says what a straight line would leave by now, 3.8, and what was added', () => {
-    expect(both((l) => burndownUnderLine(l, SPRINT4)!)).toEqual([
-      'A straight line from the start would leave 3.8 by now. 2 points were added after the start.',
-      'ولو سار العمل بخط مستقيم منذ بدايتها لبقي 3.8 حتى الآن. وما أُضيف بعد بدايتها: نقطتان.',
-    ]);
-    expect(both((l) => burndownUnderLine(l, { ...SPRINT4, addedTotal: 0, added: [] })!)).toEqual(['A straight line from the start would leave 3.8 by now.', 'ولو سار العمل بخط مستقيم منذ بدايتها لبقي 3.8 حتى الآن.']);
+  it('says what was added after the start, and the whole chart in words', () => {
     expect(both((l) => burndownAddedLabel(l, 2, '2027-03-03'))).toEqual(['+2 added 3 Mar', '+2 بعد البدء · 3 مارس']);
     expect(plain(burndownTextEquivalent('en', SPRINT4, '2027-03-10'))).toBe('Sprint 4: started with 19 points; 2 points added on 3 March 2027; 9 points left on 10 March 2027; 2 working days to go.');
   });
@@ -148,7 +133,7 @@ describe('done per sprint and the releases', () => {
     expect(releaseMethod('en', { ...RELEASE1, case: 'too_early' })).toBeNull();
   });
 
-  it('adds the releases to the finish forecast’s method, version 2’s paragraph to the rule, and the release to the sponsor’s block 2', () => {
+  it('adds the releases to the finish forecast’s method, and version 2’s paragraph to the rule', () => {
     expect(both((l) => releaseForecastLines(l, [RELEASE1])[0]!)).toEqual([
       'Releases: Release 1 is likely done by 22 April 2027 at the average of the last three sprints, 16 points.',
       'الإصدارات: يُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027 بمتوسط آخر ثلاث دورات، 16 نقطة.',
@@ -161,10 +146,6 @@ describe('done per sprint and the releases', () => {
     expect(releaseTitle('en', { ...RELEASE1, name: '' }, null)).toBe('Release 1 is likely done by 22 April 2027 at the pace so far.');
     expect(sprintRuleParagraph('en').heading).toBe('Work in sprints.');
     expect(sprintRuleParagraph('ar').body).toContain('بمتوسط ما أُنجز في آخر ثلاث دورات');
-    expect(both((l) => releaseMilestoneLine(l, { milestone: 'First release accepted', release: 'Release 1', unit: 'points', done: 60, scope: 96, likely: '2027-04-22', due: '2027-04-29' }))).toEqual([
-      'First release accepted · Release 1, 60 of 96 points · likely 22 Apr at the pace so far · due 29 Apr',
-      'First release accepted · Release 1، أُنجز 60 من 96 نقطة · المتوقَّع 22 أبريل بالوتيرة الحالية · موعده 29 أبريل',
-    ]);
   });
 });
 
@@ -179,23 +160,9 @@ describe('what a release and the next sprint are still waiting for', () => {
     expect(releaseLeftText('ar', { notDone: 2, waiting: 1 })).toBe('بندان لم يكتملا، وبند واحد ينتظر مالك المنتج.');
     expect(releaseLeftText('ar', { notDone: 0, waiting: 2 })).toBe('بندان ينتظران مالك المنتج.');
   });
-
-  it('names what may come over when the sprint before closes, in points only when every item has an estimate', () => {
-    expect(comingOverText('en', { from: 4, items: 3, unit: 'points', amount: 9 })).toBe('3 unfinished items from Sprint 4, 9 points, may come over when it closes.');
-    expect(comingOverText('en', { from: 4, items: 1, unit: 'items', amount: 1 })).toBe('1 unfinished item from Sprint 4 may come over when it closes.');
-    expect(comingOverText('ar', { from: 4, items: 3, unit: 'points', amount: 9 })).toBe('قد تنتقل 3 بنود لم تكتمل من الدورة 4، بمجموع 9 نقاط، عند إغلاقها.');
-    expect(comingOverText('ar', { from: 4, items: 2, unit: 'items', amount: 2 })).toBe('قد ينتقل بندان لم يكتملا من الدورة 4 عند إغلاقها.');
-  });
 });
 
 describe('the board and the ceremonies', () => {
-  it('warns at a full column and never refuses', () => {
-    expect(both((l) => columnLimitText(l, 4, 3)!)).toEqual(['Over its limit: 4 of 3', 'فوق الحد: 4 من 3']);
-    expect(both((l) => columnLimitText(l, 3, 3)!)).toEqual(['At its limit: 3 of 3', 'عند الحد: 3 من 3']);
-    expect(columnLimitText('en', 2, null)).toBeNull();
-    expect(both((l) => moveQuestion(l, l === 'ar' ? 'قيد المراجعة' : 'In review', 3))).toEqual(['In review already holds 3, its limit. Move it anyway?', 'يضم «قيد المراجعة» 3 بنود، وهو حدّه الأقصى. هل تنقله رغم ذلك؟']);
-  });
-
   it('sums up the stand-up as "3 of 4 answers are in", naming nobody who has not answered', () => {
     expect(both((l) => standupSummaryText(l, { case: 'some_in', asked: 4, answered: 3, toCome: 1, stuck: 1 }))).toEqual([
       '3 of 4 answers are in. 1 answer is still to come. 1 item is stuck.',
@@ -208,7 +175,7 @@ describe('the board and the ceremonies', () => {
     expect(both((l) => standupSummaryText(l, { case: 'some_in', asked: 4, answered: 1, toCome: 3, stuck: 0 }))[0]).toBe('1 of 4 answers are in. 3 answers are still to come. Nothing is stuck.');
   });
 
-  it('words the review with accepted and returned items, and the retrospective as counts', () => {
+  it('words the review with accepted and returned items', () => {
     expect(both((l) => reviewSentenceText(l, { number: 4, unit: 'points', done: 12, scope: 21, accepted: 2, returned: 1, case: 'answered' }))).toEqual([
       'Sprint 4: 12 of 21 points done; 2 items accepted, 1 item returned.',
       'الدورة 4: أُنجز 12 من 21 نقطة، وقُبل بندان، وأُعيد بند واحد.',
@@ -218,27 +185,18 @@ describe('the board and the ceremonies', () => {
       'Sprint 4: 12 of 21 points done; the product owner has not answered yet.',
       'الدورة 4: أُنجز 12 من 21 نقطة، ولم يُجب مالك المنتج بعد.',
     ]);
-    expect(both((l) => retroSentenceText(l, { helped: 2, held_back: 1, try: 1 }))).toEqual(['2 helped, 1 held us back, 1 to try.', 'ما ساعدنا:\u00a02، وما أعاقنا:\u00a01، وما سنجرّبه:\u00a01.']);
     expect(both((l) => waitingForAcceptanceText(l, 4))).toEqual(['4 items wait for your acceptance.', 'بانتظار قبولك: 4 بنود.']);
   });
 });
 
 describe('the Scrum moments', () => {
-  it('give Today’s cards and their warnings with their options', () => {
+  it('give Today’s cards', () => {
     expect(both((l) => sprintCardText(l, { kind: 'plan_sprint', number: 5, on: '2027-03-14' }))).toEqual(['Plan Sprint 5, which starts on 14 March 2027.', 'خطّط للدورة 5، التي تبدأ في 14 مارس 2027.']);
     expect(both((l) => sprintCardText(l, { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }))).toEqual([
       'Sprint 4 ends on 11 March 2027: record its review and retrospective.',
       'تنتهي الدورة 4 في 11 مارس 2027: سجّل مراجعتها ووقفة التحسين.',
     ]);
     expect(both((l) => sprintCardText(l, { kind: 'close_sprint', number: 4 }))).toEqual(['Close Sprint 4.', 'أغلق الدورة 4.']);
-    expect(both((l) => momentWarningText(l, { key: 'planning_unestimated', number: 5, on: '2027-03-14', unestimated: 1, options: ['estimate', 'plan_without'] }).text)).toEqual([
-      'Sprint 5 starts on 14 March 2027 and 1 of the first items has no estimate.',
-      'تبدأ الدورة 5 في 14 مارس 2027، وبند واحد من البنود الأولى بلا تقدير.',
-    ]);
-    expect(momentWarningText('en', { key: 'review_left', number: 4, on: '2027-03-11', left: 9, unit: 'points', options: ['move_now', 'at_close'] })).toEqual({ text: 'Sprint 4 ends on 11 March 2027 with 9 points left.', options: ['Move what will not land now', 'At the close'] });
-    expect(both((l) => momentWarningText(l, { key: 'close_overdue', number: 4, on: '2027-03-11', options: ['close'] }).text)).toEqual(['Sprint 4 ended on 11 March 2027 and is not closed.', 'انتهت الدورة 4 في 11 مارس 2027 ولم تُغلَق بعد.']);
-    expect(plain(momentWarningText('en', { key: 'release_left', release: 'Release 1', on: '2027-04-08', left: 36, unit: 'points', options: ['deliver_sheet'] }).text)).toBe('Release 1 is planned for 8 April 2027 and 36 points are not done.');
-    expect(both((l) => comingUpText(l, { kind: 'review', number: 4, on: '2027-03-11' }))).toEqual(['Sprint 4 review · 11 Mar 2027', 'مراجعة الدورة 4 · 11 مارس 2027']);
   });
 });
 

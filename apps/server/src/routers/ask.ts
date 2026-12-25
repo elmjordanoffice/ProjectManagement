@@ -46,7 +46,6 @@ const view = (r: QuestionRow) => ({
   handWritten: r.model === FIXTURE_MODEL,
   feedback: r.feedback,
 });
-export type AskQuestionView = ReturnType<typeof view>;
 
 export const askRouter = router({
   /** Whether "Ask" is offered: to members while Deputy is on, and never to a guest. */

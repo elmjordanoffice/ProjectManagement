@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, DEMO, sql, withContext, type Db } from '@almodeer/db';
 import { STATUS_RULE, STATUS_RULE_V2 } from '@almodeer/domain';
-import { agileSinceLineText, sinceLineText, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { agileSinceLineText, aheadSaid, sinceLineText, type ReasonForWords } from '@almodeer/i18n';
 import { burndownSvg, burnupSvg, velocitySvg } from '@almodeer/charts';
 import { readDocxLayout } from '@almodeer/documents';
 import { FrozenReportContent } from '@almodeer/domain';
@@ -92,7 +92,7 @@ describe('the slow fixture, read day by day', () => {
         building: keys(layla.building),
         reasons: keys(layla.reasons),
         likely: layla.forecast?.likely ?? null,
-        warning: w?.worse ? warningLine('en', { on: w.worse.on, status: w.worse.status, reasons: w.worse.reasons.map(toWords) }, w.sponsorName, { money: w.money }) : null,
+        warning: w?.worse ? aheadSaid({ locale: 'en', today: day }, { worse: { ...w.worse, reasons: w.worse.reasons.map(toWords) }, better: null }, { money: w.money })!.replaceAll('\u00a0', ' ') : null,
       });
     }
   }, 240_000);
@@ -104,7 +104,7 @@ describe('the slow fixture, read day by day', () => {
   });
 
   it('warns Layla on 10 March of Off track from Thursday 11 March 2027', () => {
-    expect(seen.find((s) => s.day === '2027-03-10')!.warning).toBe('From Thursday 11 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 29 July 2027 or earlier.');
+    expect(seen.find((s) => s.day === '2027-03-10')!.warning).toBe('Off track from 11 March, unless the likely finish comes back to 29 July or earlier.');
   });
 
   it('reads Off track on both screens from 11 March', () => {

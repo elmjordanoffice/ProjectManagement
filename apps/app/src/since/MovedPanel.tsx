@@ -9,7 +9,7 @@ import { Act, NotSaved, Panel, Row, Rows, Second, useLook, useRest, useTell, Wor
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { lineWords, movedOf, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
-import { useSinceGo } from './SinceList';
+import { useSinceGo } from './go';
 
 /** The list a space's home reads, and how many are left on it. Null before the first visit is over, or with nothing new. */
 export function useMoved(space: 'plan' | 'run') {

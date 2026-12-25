@@ -112,7 +112,6 @@ export const SINCE_KINDS_FOR: Record<SinceReader, readonly (typeof STEP_SINCE_KI
 
 /** What changed in a task, by the audit trail's field names, that "Since you last looked" says. */
 export const SINCE_TASK_FIELDS = ['dates', 'duration', 'constraint', 'deadline', 'links'] as const;
-export type SinceTaskField = (typeof SINCE_TASK_FIELDS)[number];
 
 /** The part of a line a space decides on: its kind, and for a task's changes whether it is a milestone. */
 export interface SpaceLine {

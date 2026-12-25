@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountability,
   changeLabel,
   dateThatMatters,
   DecisionEvidenceSchema,
@@ -14,9 +13,7 @@ import {
   foldRating,
   impactPoint,
   impactWord,
-  isEntryStatus,
   isOpenEntry,
-  lessEngagedThanNeeded,
   likelihoodPoint,
   likelihoodWord,
   lineNameKey,
@@ -24,19 +21,13 @@ import {
   messageCounts,
   messageRhythm,
   waitsForEvent,
-  nextEntryNumber,
   OPEN_STATUS,
-  parseEntryLabel,
   parseFields,
-  parseProposalChanges,
   asksIfHeld,
   entryNeedsAttention,
   lacks,
   pastItsDate,
-  ratedOnThreeLevels,
   REGISTER_KINDS,
-  REGISTER_ORIGINS_3B,
-  RegisterRefsSchema,
   ratingNeedsAttention,
   riskNeedsAttention,
   stakeholderQuarter,
@@ -60,31 +51,17 @@ describe('entry numbers', () => {
     expect(entryLabel('risk', null)).toBeNull();
   });
 
-  it('are read back from what a person types, and nothing else is', () => {
-    expect(parseEntryLabel('R4')).toEqual({ kind: 'risk', number: 4 });
-    expect(parseEntryLabel(' a12 ')).toEqual({ kind: 'assumption', number: 12 });
-    for (const text of ['R0', 'R', 'X4', 'R4a', 'CR1', '4']) expect([text, parseEntryLabel(text)]).toEqual([text, null]);
-  });
-
-  it('take the next number after the highest so far, as the database gives it on first confirmation', () => {
-    expect(nextEntryNumber([])).toBe(1);
-    expect(nextEntryNumber([1, 2, null, 6])).toBe(7);
+  it('of a change request read CR3', () => {
     expect(changeLabel(3)).toBe('CR3');
   });
 });
 
 describe('statuses', () => {
   it('each kind has its own, starts open (a benefit planned), and step 3b keeps benefits planned', () => {
-    for (const kind of REGISTER_KINDS) {
-      expect(isEntryStatus(kind, OPEN_STATUS[kind])).toBe(true);
-      expect(isOpenEntry({ kind, status: OPEN_STATUS[kind] })).toBe(true);
-    }
-    expect(isEntryStatus('risk', 'happened')).toBe(true);
-    expect(isEntryStatus('risk', 'met')).toBe(false);
+    for (const kind of REGISTER_KINDS) expect(isOpenEntry({ kind, status: OPEN_STATUS[kind] })).toBe(true);
     expect(isOpenEntry({ kind: 'assumption', status: 'confirmed' })).toBe(false);
     expect(ENTRY_STATUSES.benefit).toEqual(['planned', 'realised', 'not_realised']);
     expect(ENTRY_STATUSES_3B.benefit).toEqual(['planned']);
-    expect(REGISTER_ORIGINS_3B).not.toContain('minutes');
   });
 });
 
@@ -96,9 +73,6 @@ describe('the risk scale', () => {
     expect(impactWord(5)).toBe('severe');
     expect([1, 2, 3, 4, 5].map((p) => foldRating(p as RiskRating))).toEqual(['low', 'low', 'medium', 'high', 'high']);
     expect(foldRating('medium')).toBe('medium');
-    expect(ratedOnThreeLevels('high')).toBe(true);
-    expect(ratedOnThreeLevels(4)).toBe(false);
-    expect(ratedOnThreeLevels(null)).toBe(false);
   });
 
   it('the demo’s five risks fold so that three need attention', () => {
@@ -162,14 +136,6 @@ describe('the fields of each kind', () => {
     expect(dateThatMatters({ kind: 'lesson', reviewOn: '2027-03-15', fields: emptyFields('lesson') })).toBeNull();
   });
 
-  it('keep sources as labels and ids, never quotes, at most twelve', () => {
-    const ref = { kind: 'comment', id: uuid(1), label: 'Comment of 8 March 2027' };
-    expect(RegisterRefsSchema.parse([ref])).toEqual([ref]);
-    expect(() => RegisterRefsSchema.parse([{ ...ref, quote: 'Section 5 is half written.' }])).toThrow();
-    expect(() => RegisterRefsSchema.parse(Array.from({ length: 13 }, () => ref))).toThrow();
-    expect(() => RegisterRefsSchema.parse([{ ...ref, kind: 'checkin' }])).toThrow();
-  });
-
   it('a manager’s entry has a title and nothing the database decides', () => {
     const entry = { title: ' Testers are not trained in time. ', description: null, ownerPersonId: uuid(2), namedPersonIds: [], reviewOn: '2027-03-25', sharing: 'internal' };
     expect(EntryInputSchema.parse(entry).title).toBe('Testers are not trained in time.');
@@ -231,12 +197,6 @@ describe('stakeholders', () => {
     expect(stakeholderQuarter('medium', 'low')).toBe('watch');
     expect(stakeholderQuarter(null, 'high')).toBeNull();
   });
-
-  it('an assessment says when someone is less engaged than the project needs', () => {
-    expect(lessEngagedThanNeeded({ engagementNow: 'medium', engagementWanted: 'high' })).toBe(true);
-    expect(lessEngagedThanNeeded({ engagementNow: 'high', engagementWanted: 'medium' })).toBe(false);
-    expect(lessEngagedThanNeeded({ engagementNow: null, engagementWanted: 'high' })).toBe(false);
-  });
 });
 
 describe('the responsibility matrix', () => {
@@ -244,29 +204,6 @@ describe('the responsibility matrix', () => {
     expect(subjectKey({ kind: 'deliverable', factKey: 'deliverable:design' })).toBe('deliverable:deliverable:design');
     expect(subjectKey({ kind: 'task', taskId: uuid(3) })).toBe(`task:${uuid(3)}`);
     expect(subjectKey({ kind: 'activity', activity: ' Progress report every two weeks ' })).toBe('activity:progress report every two weeks');
-  });
-
-  it('counts who holds A among the people still on the project', () => {
-    const onProject = new Set([uuid(1), uuid(2)]);
-    expect(accountability([{ letter: 'R', personId: uuid(1) }], onProject)).toBe('none');
-    expect(accountability([{ letter: 'A', personId: uuid(1) }, { letter: 'A', personId: uuid(1) }], onProject)).toBe('one');
-    expect(accountability([{ letter: 'A', personId: uuid(1) }, { letter: 'A', personId: uuid(2) }], onProject)).toBe('several');
-    // Someone who left still holds the letter, and no longer counts.
-    expect(accountability([{ letter: 'A', personId: uuid(9) }], onProject)).toBe('none');
-  });
-});
-
-describe('proposed changes', () => {
-  it('may change only the columns a proposal may change, with a kind’s own statuses and fields', () => {
-    expect(parseProposalChanges('register_entry', { status: 'confirmed', closed_on: TODAY }, 'assumption')).toEqual({ status: 'confirmed', closed_on: TODAY });
-    expect(() => parseProposalChanges('register_entry', { sharing: 'external_safe' }, 'risk')).toThrow(/sharing/);
-    expect(() => parseProposalChanges('register_entry', { status: 'met' }, 'risk')).toThrow(/status/);
-    expect(() => parseProposalChanges('register_entry', { status: 'realised' }, 'benefit')).toThrow(/status/);
-    expect(() => parseProposalChanges('register_entry', { fields: { likelihood: 9 } }, 'risk')).toThrow();
-    expect(() => parseProposalChanges('register_entry', { title: 'x' })).toThrow(/kind/);
-    expect(() => parseProposalChanges('stakeholder', {})).toThrow(/changes something/);
-    expect(parseProposalChanges('raci_assignment', { letter: 'C' })).toEqual({ letter: 'C' });
-    expect(() => parseProposalChanges('raci_assignment', { person_id: uuid(1) })).toThrow();
   });
 });
 

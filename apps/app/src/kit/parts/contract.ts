@@ -492,13 +492,6 @@ export interface CountRowProps {
   open: Press;
 }
 
-/** `StonesRow`: a state, spelt out: stones in a row with their count in words. */
-export interface StonesRowProps {
-  of: readonly StoneState[];
-  /** "2 of 5 ready". */
-  words: string;
-}
-
 /** `StonesKey`: what the stones of a list mean, said once under it. */
 export interface StonesKeyProps {
   of: readonly { state: StoneState; words: string }[];
@@ -531,15 +524,6 @@ export interface OpenListProps {
   below?: ReactNode;
   /** The open entry. */
   children: ReactNode;
-}
-
-/** `RestsOn`: a page behind this one, with what it has to say. What is missing is in ink, the rest is quiet. */
-export interface RestsOnProps {
-  name: string;
-  fact: string;
-  missing?: boolean;
-  stones?: readonly StoneState[];
-  open: Press;
 }
 
 /** A column of the full table. */
@@ -627,26 +611,7 @@ export interface LockedProps {
   end?: ReactNode;
 }
 
-/** `Sum`: a sum a person can redo. */
-export interface SumProps {
-  left: string;
-  right: string;
-}
-
 /* ---------------------------------------------------------------- matters */
-
-/** One thing that needs this person, counted once however many records it touches. */
-export interface Matter {
-  id: string;
-  state: StoneState;
-  /** What it is about, in the words of its heading. */
-  says: Headline;
-}
-
-/** `Strip`: "4 things need you" and a stone a matter, at the end of the masthead. Nothing at none. */
-export interface StripProps {
-  matters: readonly Matter[];
-}
 
 /** `Question`: one question to another company. An answered one keeps its place until the page is left. */
 export interface QuestionProps {

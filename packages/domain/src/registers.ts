@@ -44,9 +44,6 @@ export type RegisterState = (typeof REGISTER_STATES)[number];
 export const REGISTER_ORIGINS = ['contract', 'plan', 'team', 'deputy', 'checkin', 'decision', 'entry', 'minutes', 'manager', 'change_request', 'contract_date'] as const;
 export type RegisterOrigin = (typeof REGISTER_ORIGINS)[number];
 
-/** The origins step 3b stores: minutes come with step 3e (the named checks `*_origin_3b`). */
-export const REGISTER_ORIGINS_3B = REGISTER_ORIGINS.filter((o) => o !== 'minutes') as Exclude<RegisterOrigin, 'minutes'>[];
-
 /** Internal by default; safe to share outside when the project manager or co-manager says so. A stakeholder row is always internal. */
 export const SHARINGS = ['internal', 'external_safe'] as const;
 export type Sharing = (typeof SHARINGS)[number];
@@ -86,10 +83,6 @@ export const OPEN_STATUS = {
   benefit: 'planned',
 } as const satisfies { [K in RegisterKind]: EntryStatus<K> };
 
-export function isEntryStatus(kind: RegisterKind, status: string): boolean {
-  return (ENTRY_STATUSES[kind] as readonly string[]).includes(status);
-}
-
 export function isOpenEntry(entry: { kind: RegisterKind; status: string }): boolean {
   return entry.status === OPEN_STATUS[entry.kind];
 }
@@ -103,19 +96,6 @@ export const ENTRY_PREFIX: Record<RegisterKind, string> = { risk: 'R', assumptio
  */
 export function entryLabel(kind: RegisterKind, number: number | null): string | null {
   return number === null ? null : `${ENTRY_PREFIX[kind]}${number}`;
-}
-
-/** Reads "R4" or "r4" back as the kind and number it names; null for anything else. */
-export function parseEntryLabel(label: string): { kind: RegisterKind; number: number } | null {
-  const m = /^([RAIDLB])([1-9]\d{0,5})$/i.exec(label.trim());
-  if (!m) return null;
-  const kind = REGISTER_KINDS.find((k) => ENTRY_PREFIX[k] === m[1]!.toUpperCase())!;
-  return { kind, number: Number(m[2]) };
-}
-
-/** The number the next confirmed entry of a kind takes: one more than the highest so far, as the database assigns it. */
-export function nextEntryNumber(taken: readonly (number | null)[]): number {
-  return taken.reduce<number>((max, n) => (n !== null && n > max ? n : max), 0) + 1;
 }
 
 // The risk scale (docs/spaces-and-registers.md section 6.2). Stored from 1 to 5, shown as words.
@@ -153,11 +133,6 @@ export function impactWord(point: RiskPoint): ImpactWord {
 export function foldRating(rating: RiskRating): Level {
   if (typeof rating === 'string') return rating;
   return rating >= 4 ? 'high' : rating === 3 ? 'medium' : 'low';
-}
-
-/** Whether a rating still has to be given on five points (carried over from a Phase 1b plan). */
-export function ratedOnThreeLevels(rating: RiskRating | null): boolean {
-  return typeof rating === 'string';
 }
 
 /** Whether a rating alone calls for attention: one of its two is high (4 or 5) and the other at least medium (3). */
@@ -403,7 +378,6 @@ export function regularMessages(items: readonly { what: string; frequency: strin
  * confirmed fact, an answer or an issue from the reading, a task comment, or an acceptance.
  */
 export const REGISTER_REF_KINDS = ['fact', 'answer', 'finding', 'comment', 'acceptance'] as const;
-export type RegisterRefKind = (typeof REGISTER_REF_KINDS)[number];
 export const RegisterRefSchema = z.strictObject({
   kind: z.enum(REGISTER_REF_KINDS),
   id: z.uuid(),
@@ -411,7 +385,6 @@ export const RegisterRefSchema = z.strictObject({
   label: z.string().trim().min(1).max(LIMIT.label),
 });
 export type RegisterRef = z.infer<typeof RegisterRefSchema>;
-export const RegisterRefsSchema = z.array(RegisterRefSchema).max(LIMIT.refs);
 
 /** What a manager writes when adding or correcting an entry. Numbers, states and who confirmed are the database's. */
 export const EntryInputSchema = z.object({
@@ -428,12 +401,9 @@ export type EntryInput = z.infer<typeof EntryInputSchema>;
 export const ReasonSchema = z.string().trim().min(1).max(LIMIT.reason);
 /** The owner's note with a status change or a review. */
 export const EntryNoteSchema = z.string().trim().min(1).max(LIMIT.note);
-/** Deputy's reason for a draft or a proposal: at most two sentences. */
-export const WhySchema = z.string().trim().min(1).max(LIMIT.why);
 
 // The stakeholder register (section 6.3).
 
-export const STAKEHOLDER_LEVELS = LEVELS;
 export const STAKEHOLDER_QUARTERS = ['manage_closely', 'keep_satisfied', 'keep_informed', 'watch'] as const;
 export type StakeholderQuarter = (typeof STAKEHOLDER_QUARTERS)[number];
 
@@ -451,12 +421,6 @@ export function stakeholderQuarter(influence: Level | null, interest: Level | nu
 export const ATTITUDES = ['supportive', 'neutral', 'opposed', 'unknown'] as const;
 export type Attitude = (typeof ATTITUDES)[number];
 
-/** Whether an assessment says someone is less engaged than the project needs. */
-export function lessEngagedThanNeeded(assessment: { engagementNow: Level | null; engagementWanted: Level | null }): boolean {
-  const rank = { low: 0, medium: 1, high: 2 } as const;
-  return assessment.engagementNow !== null && assessment.engagementWanted !== null && rank[assessment.engagementNow] < rank[assessment.engagementWanted];
-}
-
 // The responsibility matrix (section 6.1).
 
 export const RACI_SUBJECTS = ['deliverable', 'task', 'activity'] as const;
@@ -472,15 +436,6 @@ export function subjectKey(subject: { kind: 'deliverable'; factKey: string } | {
     default:
       return `activity:${subject.activity.trim().toLowerCase()}`;
   }
-}
-
-/**
- * Who holds A on a row, counted over the people still on the project (docs/spaces-and-registers.md
- * section 5): none, exactly one, or more than one.
- */
-export function accountability(letters: readonly { letter: string; personId: string }[], onProject: ReadonlySet<string>): 'none' | 'one' | 'several' {
-  const held = new Set(letters.filter((l) => l.letter === 'A' && onProject.has(l.personId)).map((l) => l.personId));
-  return held.size === 0 ? 'none' : held.size === 1 ? 'one' : 'several';
 }
 
 // The communication plan (section 6.8).
@@ -515,22 +470,6 @@ export const PROPOSABLE_COLUMNS = {
   communication_item: ['what', 'audience_party_id', 'audience_group', 'purpose', 'frequency', 'channel', 'owner_person_id', 'named_person_ids', 'kind', 'language'],
   quality_check: ['check_text', 'status', 'evidence_acceptance_id', 'evidence_document_id', 'evidence_note', 'checked_on'],
 } as const satisfies Record<RegisterTable, readonly string[]>;
-
-/** Checks a proposed change's columns against its table; throws for a column that may not be proposed or an empty change. */
-export function parseProposalChanges(table: RegisterTable, changes: Record<string, unknown>, kind?: RegisterKind): Record<string, unknown> {
-  const allowed = PROPOSABLE_COLUMNS[table] as readonly string[];
-  const keys = Object.keys(changes);
-  if (keys.length === 0) throw new Error('A proposed change changes something');
-  for (const key of keys) if (!allowed.includes(key)) throw new Error(`${key} is not proposed on ${table}`);
-  if (table === 'register_entry') {
-    if (!kind) throw new Error('An entry proposal names its kind');
-    if ('fields' in changes) parseFields(kind, changes.fields);
-    if ('status' in changes && (typeof changes.status !== 'string' || !(ENTRY_STATUSES_3B[kind] as readonly string[]).includes(changes.status))) {
-      throw new Error(`${String(changes.status)} is not a status of a ${kind}`);
-    }
-  }
-  return changes;
-}
 
 // Links between records (record_link).
 
@@ -578,7 +517,6 @@ export type DecisionStatus = (typeof DECISION_STATUSES)[number];
 export const DECISION_OUTCOMES = ['as_expected', 'better', 'worse', 'mixed'] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
 export const OPTION_ORIGINS = ['code', 'deputy', 'manager'] as const;
-export type OptionOrigin = (typeof OPTION_ORIGINS)[number];
 
 /**
  * What an option's consequence cites, by id with how it reads in a list, never a quote: a confirmed

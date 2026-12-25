@@ -181,11 +181,6 @@ export function ruleTopic(brief: BriefContent, commitments: readonly Commitment[
   return null;
 }
 
-/** Every reference in the brief, for checking Deputy's choice. */
-export function briefRefs(brief: BriefContent): Set<string> {
-  return new Set(BRIEF_SECTIONS.flatMap((s) => brief.sections[s].map((i) => i.ref)));
-}
-
 /**
  * What a brief item is, with the section it was in but not its reference. A reference is a
  * position after sorting by risk, so it can name a different item once the brief changes; this

@@ -1,9 +1,9 @@
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
-import { backlogGroups, backlogSentence, byRank, isRank, kindsToAdd, movedRank, rankBetween, ranksFor, sharedOrder } from './backlog';
-import { columnsOverLimit, columnsProblems, columnsToMoveTo, limitState, moveAsks, moveSets, openingColumn, returnColumn, type BoardColumn } from './board';
+import { backlogGroups, backlogSentence, kindsToAdd } from './backlog';
+import { columnsProblems, columnsToMoveTo, limitState, moveAsks, openingColumn, type BoardColumn } from './board';
 import { burndown, type BurndownSprint } from './burndown';
-import { answersInOrder, lastTries, noteBecomes, retroView, reviewFigures, stuckToday, waitingForAcceptance, type ItemAcceptance } from './ceremonies';
+import { answersInOrder, lastTries, noteBecomes, retroView, reviewFigures, type ItemAcceptance } from './ceremonies';
 import type { ItemStateRow } from './history';
 import { itemDue, itemIsCommitment, sprintItemReasons } from './itemCommitments';
 import { estimateTenths, tally } from './model';
@@ -27,58 +27,6 @@ describe('estimates', () => {
 });
 
 describe('the backlog’s order', () => {
-  it('makes ranks that sort between two others, in collation C’s byte order', () => {
-    const ranks = ranksFor(20);
-    expect([...ranks].sort()).toEqual(ranks);
-    expect(ranks.every(isRank)).toBe(true);
-    const between = rankBetween(ranks[3]!, ranks[4]!);
-    expect(between > ranks[3]! && between < ranks[4]!).toBe(true);
-    let low = 'v';
-    const high = 'w';
-    for (let i = 0; i < 30; i++) {
-      low = rankBetween(low, high);
-      expect(low < high && isRank(low)).toBe(true);
-    }
-    expect(rankBetween(null, '1') < '1').toBe(true);
-    expect(() => rankBetween('b', 'a')).toThrow();
-  });
-
-  it('makes the ranks the database makes and admits: the digits 0 to 9 and a to z, never ending in 0', () => {
-    // app.rank_between's answers for the same pairs (migration 0042), taken next to the open side.
-    const database: [string | null, string | null, string][] = [
-      [null, null, '1'], ['1', null, '2'], [null, '1', '0z'], ['v', 'w', 'vz'], ['az', 'b', 'azz'],
-      ['h', 'h1', 'h0z'], [null, 'z', 'y'], ['z', null, 'z1'], ['a5', 'a7', 'a6'], ['a', 'b', 'az'],
-    ];
-    for (const [a, b, rank] of database) expect([a, b, rankBetween(a, b)]).toEqual([a, b, rank]);
-    // The database's check on backlog_rank.
-    const admitted = /^[0-9a-z]*[1-9a-z]$/;
-    for (const rank of [...ranksFor(200), ...database.map(([, , r]) => r)]) expect(admitted.test(rank), rank).toBe(true);
-    expect(isRank('V')).toBe(false);
-    expect(isRank('a0')).toBe(false);
-  });
-
-  it('moves one item up, down, to the top or the bottom by writing its rank alone', () => {
-    const items = ranksFor(4).map((rank, i) => ({ id: `i${i}`, rank }));
-    const order = (moved: string, rank: string | null) => byRank(items.map((i) => (i.id === moved && rank ? { ...i, rank } : i))).map((i) => i.id);
-    expect(order('i2', movedRank(items, 'i2', 'up'))).toEqual(['i0', 'i2', 'i1', 'i3']);
-    expect(order('i1', movedRank(items, 'i1', 'down'))).toEqual(['i0', 'i2', 'i1', 'i3']);
-    expect(order('i3', movedRank(items, 'i3', 'top'))).toEqual(['i3', 'i0', 'i1', 'i2']);
-    expect(order('i0', movedRank(items, 'i0', 'bottom'))).toEqual(['i1', 'i2', 'i3', 'i0']);
-    expect(movedRank(items, 'i0', 'up')).toBeNull();
-    expect(movedRank(items, 'i3', 'bottom')).toBeNull();
-  });
-
-  it('lets a client’s product owner order only the shared items, among the places they already hold', () => {
-    const items = ranksFor(5).map((rank, i) => ({ id: `i${i}`, rank }));
-    const shared = [items[0]!, items[2]!, items[4]!];
-    const changes = sharedOrder(shared, ['i4', 'i0', 'i2']);
-    const after = byRank(items.map((i) => ({ ...i, rank: changes.find((c) => c.id === i.id)?.rank ?? i.rank })));
-    expect(after.map((i) => i.id)).toEqual(['i4', 'i1', 'i0', 'i3', 'i2']);
-    expect(changes.map((c) => c.id).sort()).toEqual(['i0', 'i2', 'i4']);
-    expect(() => sharedOrder(shared, ['i4', 'i0'])).toThrow();
-    expect(() => sharedOrder(shared, ['i4', 'i0', 'i1'])).toThrow();
-  });
-
   it('lets team members add bugs only', () => {
     expect(kindsToAdd({ manager: false, teamLead: false, productOwner: false, teamMember: true })).toEqual(['bug']);
     expect(kindsToAdd({ manager: false, teamLead: true, productOwner: false, teamMember: true })).toEqual(['story', 'bug', 'task']);
@@ -316,17 +264,9 @@ describe('the board', () => {
   it('warns at a full column and never refuses: "Over its limit: 4 of 3"', () => {
     expect([limitState(2, 3), limitState(3, 3), limitState(4, 3), limitState(9, null)]).toEqual(['under', 'at', 'over', 'none']);
     expect([moveAsks(columns[2]!, 2), moveAsks(columns[2]!, 3), moveAsks(columns[1]!, 30)]).toEqual([false, true, false]);
-    expect(columnsOverLimit(columns, new Map([['review', 4]]))).toEqual([{ id: 'review', name: 'In review', count: 4, limit: 3 }]);
-    expect(columnsOverLimit(columns.map((c) => ({ ...c, limit: null })), new Map())).toBeNull();
   });
 
-  it('sets the status as the Tasks board does, returns to the first column in progress, and opens a phone on the first column in progress with anything', () => {
-    expect([moveSets('done', 40), moveSets('not_started', 40), moveSets('in_progress', 40)]).toEqual([
-      { status: 'done', percentComplete: 100 },
-      { status: 'not_started', percentComplete: 0 },
-      { status: 'in_progress', percentComplete: 40 },
-    ]);
-    expect(returnColumn(columns)?.id).toBe('doing');
+  it('opens a phone on the first column in progress with anything, and offers the columns an item may move to', () => {
     expect(openingColumn(columns, new Map([['review', 1]]))?.id).toBe('review');
     expect(openingColumn(columns, new Map())?.id).toBe('todo');
     expect(columnsToMoveTo(columns, 'review').map((c) => c.id)).toEqual(['doing']);
@@ -340,7 +280,6 @@ describe('the review, the retrospective and items as commitments', () => {
     const answers = [answer('a', 'returned', '2027-03-11T09:00:00Z'), answer('a', 'accepted', '2027-03-11T10:00:00Z'), answer('b', 'returned', '2027-03-11T10:00:00Z')];
     expect(reviewFigures(4, 12, 21, ['a', 'b', 'c'], answers)).toEqual({ number: 4, done: 12, scope: 21, accepted: 1, returned: 1, unanswered: 1, case: 'answered' });
     expect(reviewFigures(4, 12, 21, ['a'], [])).toMatchObject({ case: 'none_answered', unanswered: 1 });
-    expect(waitingForAcceptance([{ id: 'a', category: 'done', doneAt: '2027-03-12T09:00:00Z' }, { id: 'b', category: 'done', doneAt: '2027-03-10T09:00:00Z' }, { id: 'c', category: 'in_progress', doneAt: null }], answers)).toEqual(['a']);
   });
 
   it('shows notes with no author, marks the reader’s own, and counts each list', () => {
@@ -357,13 +296,12 @@ describe('the review, the retrospective and items as commitments', () => {
     expect(lastTries(notes, new Map([['t9', 'done']]))).toEqual([{ noteId: 'n2', text: 'Write criteria before planning.', state: 'done' }]);
   });
 
-  it('puts stuck answers first and finds an item stuck today', () => {
+  it('puts stuck answers first', () => {
     const a = [
       { personId: 'p1', stuck: [], today: null, recordedBy: null, at: '2027-03-10T07:00:00Z' },
       { personId: 'p2', stuck: [{ itemId: 'x', line: 'Waiting.' }], today: null, recordedBy: 'Yousef Karim', at: '2027-03-10T08:00:00Z' },
     ];
     expect(answersInOrder(a).map((x) => x.personId)).toEqual(['p2', 'p1']);
-    expect([stuckToday('x', a), stuckToday('y', a)]).toEqual([true, false]);
   });
 
   it('makes an owned item in a sprint a commitment due on its sprint’s last day, never behind', () => {

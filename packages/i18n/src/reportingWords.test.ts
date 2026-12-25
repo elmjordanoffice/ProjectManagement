@@ -5,10 +5,9 @@ import { validateQuery } from '../../domain/src/reportCatalogue';
 import { foreseeStatus, projectStatus, STATUS_HOLDS, STATUS_RULE, type StatusEvidence } from '../../domain/src/status';
 import { planId, seedEvidence, seedProject } from '../../domain/src/test/seedProject';
 import { ISOLATE_END, ISOLATE_START } from './format';
-import { ar, en } from './index';
+import { ar, en, type Locale } from './index';
+import { aheadSaid, type ChangeAhead } from './reportHomeWords';
 import {
-  atAGlanceLine,
-  betterLine,
   budgetWords,
   contractSource,
   countsFromLine,
@@ -22,7 +21,6 @@ import {
   ruleWording,
   trendTooFewLine,
   updatedLine,
-  warningLine,
   weekdayDate,
 } from './reportingWords';
 
@@ -84,7 +82,6 @@ describe('the status words', () => {
   it('say since when, and when it was updated, in the project’s time zone', () => {
     expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Last changed 10 March 2027, 09:00');
     expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('آخر تغيير في 10 مارس 2027، 09:00');
-    expect(atAGlanceLine('en', 'at_risk', '2027-03-08')).toBe('What the sponsor sees: At risk, since 8 March 2027.');
     expect(countsFromLine('en', '2027-03-24')).toBe('Counts from 24 March 2027 if it still holds.');
   });
 });
@@ -148,7 +145,6 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const accepted = { ...f, done: { ...f.done, accepted: '2026-11-03' } };
     expect(forecastSentence('en', accepted, 'other')).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
     expect(forecastTitle('en', accepted, 'manager')).toBe('Finished on 28 October 2026, after its contract date.');
-    expect(atAGlanceLine('en', 'finished', '2026-11-10', f)).toBe('What the sponsor sees: Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
     expect(projectStatusWord('ar', 'finished')).toBe('انتهى');
   });
 
@@ -199,23 +195,25 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(budgetWords('en', { ...f, overMinor: null }, SAR, 'manager').overBy).toBeNull();
   });
 
-  it('warns the managers on 17 March 2027 of Off track on Wednesday 24 March (section 10)', async () => {
+  it('warns the managers on 17 March 2027 of Off track on 24 March (section 10)', async () => {
     const seed = await seedProject();
     const evidence = seedEvidence(seed);
     let previous = projectStatus({ day: '2027-03-10', evidence, previous: null }).stored;
     for (const day of ['2027-03-11', '2027-03-14', '2027-03-15', '2027-03-16']) previous = projectStatus({ day, evidence, previous }).stored;
-    const ahead = foreseeStatus({ day: '2027-03-17', evidence, previous });
-    expect(warningLine('en', ahead.worse!, 'Omar Saleh', { money: SAR })).toBe('From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier.');
-    expect(plain(warningLine('ar', ahead.worse!, 'Omar Saleh', { money: SAR }))).toBe('اعتبارًا من الأربعاء 24 مارس 2027، ستظهر لـOmar Saleh الحالة «خارج المسار» ما لم يَعُدْ موعد الانتهاء المتوقَّع إلى 31 أغسطس 2027 أو قبله.');
+    const { worse } = foreseeStatus({ day: '2027-03-17', evidence, previous });
+    expect(ahead('en', '2027-03-17', { worse })).toBe('Off track from 24 March, unless the likely finish comes back to 31 August or earlier.');
+    expect(ahead('ar', '2027-03-17', { worse })).toBe('اعتبارًا من 24 مارس تصبح الحالة «خارج المسار» ما لم يَعُدْ موعد الانتهاء المتوقَّع إلى 31 أغسطس أو قبله.');
   });
 });
 
+/** What the managers read of a change ahead, on the page that says what the sponsor sees. */
+const ahead = (locale: Locale, today: string, change: Partial<ChangeAhead>) => plain(aheadSaid({ locale, today }, { worse: null, better: null, ...change }, { money: SAR })!).replaceAll('\u00a0', ' ');
+
 describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", () => {
-  it('reads "From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done."', () => {
-    const ahead = foreseeStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null });
-    expect(warningLine('en', ahead.worse!, 'Omar Saleh', { money: SAR })).toBe('From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done.');
-    expect(plain(warningLine('ar', ahead.worse!, 'عمر صالح', { money: SAR }))).toBe('اعتبارًا من الاثنين 15 مارس 2027، ستظهر لعمر صالح الحالة «معرّض للخطر» ما لم يُنجَزْ Clinic list loaded.');
-    expect(warningLine('en', ahead.worse!, null, { money: SAR })).toBe('From Monday 15 March 2027, the project will be At risk unless Clinic list loaded is done.');
+  it('reads "At risk from 15 March, unless Clinic list loaded is done."', () => {
+    const { worse } = foreseeStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null });
+    expect(ahead('en', '2027-03-10', { worse })).toBe('At risk from 15 March, unless Clinic list loaded is done.');
+    expect(ahead('ar', '2027-03-10', { worse })).toBe('اعتبارًا من 15 مارس تصبح الحالة «معرّض للخطر» ما لم يُنجَزْ Clinic list loaded.');
   });
 
   it('gives both days of a missed date the contract gives twice, and that neither is settled', () => {
@@ -233,10 +231,9 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
     // Where a report gives its dates under Milestones, the reason names it alone, and leaves that there are two to them.
     expect(reasonLines('en', { ...missed, items: [{ ...two, dated: true }] }, 'sponsor', { money: SAR })).toEqual(['Integration complete is past its date in the contract and is not done or accepted.']);
     expect(plain(reasonLines('ar', { ...missed, items: [{ ...two, dated: true, owedToParty: false }] }, 'sponsor', { money: SAR })[0]!)).toBe('فات موعد Integration complete في العقد، ولم يُنجَز بعد.');
-    expect(warningLine('en', { on: '2027-03-06', status: 'at_risk', reasons: [missed] }, 'Omar Saleh', { money: SAR })).toBe(
-      'From Saturday 6 March 2027, Omar Saleh will see At risk unless Integration complete is done or accepted (the contract gives two dates for it, 5 March or 30 April 2027).',
-    );
-    expect(plain(warningLine('ar', { on: '2027-03-06', status: 'at_risk', reasons: [missed] }, 'عمر صالح', { money: SAR }))).toContain('ما لم يُنجَزْ Integration complete أو يُقبَلْ (وفي العقد موعدان له: 5 مارس أو 30 أبريل 2027).');
+    const worse = { on: '2027-03-06', status: 'at_risk' as const, reasons: [missed] };
+    expect(ahead('en', '2027-03-01', { worse })).toBe('At risk from 6 March, unless Integration complete is done or accepted (the contract gives two dates for it, 5 March or 30 April 2027).');
+    expect(ahead('ar', '2027-03-01', { worse })).toContain('ما لم يُنجَزْ Integration complete أو يُقبَلْ (وفي العقد موعدان له: 5 مارس أو 30 أبريل 2027).');
   });
 
   it('joins several conditions with "and", and words a change for the better as a plain line', () => {
@@ -244,13 +241,10 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
       { key: 'contract_date_missed' as const, items: [{ name: 'A', due: '2027-03-14', source: 'Clause 1', owedToParty: true }, { name: 'B', due: '2027-03-14', source: 'Clause 2', owedToParty: false }] },
       { key: 'payment_overdue' as const, items: [{ label: 'Payment request 1', due: '2027-03-14', amountMinor: 100n }] },
     ];
-    expect(warningLine('en', { on: '2027-03-15', status: 'at_risk', reasons }, 'Omar Saleh', { money: SAR })).toBe(
-      'From Monday 15 March 2027, Omar Saleh will see At risk unless A is done or accepted, B is done and Payment request 1 is marked paid.',
-    );
-    expect(plain(warningLine('ar', { on: '2027-03-15', status: 'at_risk', reasons }, 'عمر صالح', { money: SAR }))).toBe(
-      'اعتبارًا من الاثنين 15 مارس 2027، ستظهر لعمر صالح الحالة «معرّض للخطر» ما لم يُنجَزْ A أو يُقبَلْ ويُنجَزْ B ويُسجَّلْ Payment request 1 مدفوعًا.',
-    );
-    expect(betterLine('en', { on: '2027-04-04', status: 'on_track' }, 'Omar Saleh')).toBe('From Sunday 4 April 2027, Omar Saleh will see On track.');
+    const worse = { on: '2027-03-15', status: 'at_risk' as const, reasons };
+    expect(ahead('en', '2027-03-01', { worse })).toBe('At risk from 15 March, unless A is done or accepted, B is done and Payment request 1 is marked paid.');
+    expect(ahead('ar', '2027-03-01', { worse })).toBe('اعتبارًا من 15 مارس تصبح الحالة «معرّض للخطر» ما لم يُنجَزْ A أو يُقبَلْ ويُنجَزْ B ويُسجَّلْ Payment request 1 مدفوعًا.');
+    expect(ahead('en', '2027-03-01', { better: { on: '2027-04-04', status: 'on_track' } })).toBe('On track from 4 April.');
     expect(weekdayDate('ar', '2027-03-24')).toBe('الأربعاء 24 مارس 2027');
   });
 });

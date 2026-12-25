@@ -2,7 +2,7 @@ import { createCalendar, moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedu
 import { describe, expect, it } from 'vitest';
 import { PROGRESS, PROGRESS_KEPT_FROM } from '../../db/seed/plan';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
-import { chancesPercent, chancesSentence, finishChances, flowChances, progressReader, replayFinish, sprintChances, stretchWindows, type ProgressHistory } from './replay';
+import { chancesPercent, finishChances, flowChances, progressReader, replayFinish, sprintChances, stretchWindows, type ProgressHistory } from './replay';
 import type { ReleaseForecast } from './agile/releaseForecast';
 import { sprintsAhead } from './agile/sprints';
 import { planId, seedProject } from './test/seedProject';
@@ -164,10 +164,6 @@ describe('the chances', () => {
     expect(chancesPercent(1, 40)).toEqual({ value: 5, bound: 'about' });
     expect(chancesPercent(0, 40)).toEqual({ value: 5, bound: 'fewer_than' });
     expect(chancesPercent(40, 40)).toEqual({ value: 95, bound: 'more_than' });
-    expect(chancesSentence({ m: 0, k: 8 })).toBe('none');
-    expect(chancesSentence({ m: 8, k: 8 })).toBe('all');
-    expect(chancesSentence({ m: 3, k: 8 })).toBe('some');
-    expect(chancesSentence({ m: null, k: 8 })).toBe('no_contract');
   });
 });
 

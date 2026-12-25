@@ -11,4 +11,3 @@ export type Said = Confidence | 'stuck';
  */
 export const useDay = (sprintId: string | null, personId: string, day: string) =>
   useDraft<DayTyped<Said>>('checkIn', `standup ${sprintId ?? 'flow'} ${personId}`, nothingTyped(day), { holds: holdsDay, brings: (was) => (was.day === day ? was : nothingTyped(day)) });
-export type Day = ReturnType<typeof useDay>;

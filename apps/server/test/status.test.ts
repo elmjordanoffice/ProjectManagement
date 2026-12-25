@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
 import { strFromU8, unzipSync } from 'fflate';
 import { evidenceText, FrozenReportContent, projectStatus, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
-import { ar, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { aheadSaid, ar, en, updatedLine, type ReasonForWords } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -175,15 +175,17 @@ function toWords(r: { key: string } & Record<string, unknown>): ReasonForWords {
   throw new Error(`No words here for ${r.key}`);
 }
 
+/** What the managers read of the change ahead, beside what the sponsor sees. */
+const warned = (day: string, w: NonNullable<Awaited<ReturnType<ReturnType<typeof api>['status']['warning']['query']>>>) =>
+  aheadSaid({ locale: 'en', today: day }, { worse: { ...w.worse!, reasons: w.worse!.reasons.map(toWords) }, better: null }, { money: w.money })!.replaceAll('\u00a0', ' ');
+
 describe('Jabal Sahr clinics booking, on 10 March 2027', () => {
   it('is On track for Omar, while Layla is warned of At risk from Monday 15 March 2027', async () => {
     const omar = await read('omar', JABAL_SAHR.project);
     expect({ status: omar.status, reasons: omar.reasons }).toEqual({ status: 'on_track', reasons: [] });
     const w = (await api('layla').status.warning.query({ projectId: JABAL_SAHR.project }))!;
     expect(w.worse).toMatchObject({ on: '2027-03-15', status: 'at_risk' });
-    expect(warningLine('en', { on: w.worse!.on, status: w.worse!.status, reasons: w.worse!.reasons.map(toWords) }, w.sponsorName, { money: w.money })).toBe(
-      'From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done.',
-    );
+    expect(warned('2027-03-10', w)).toBe('At risk from 15 March, unless Clinic list loaded is done.');
     // The sponsor is never warned: the warning is the managers'.
     await expect(api('omar').status.warning.query({ projectId: JABAL_SAHR.project })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
@@ -401,7 +403,7 @@ describe('the pinned date moved one working day at a time', () => {
         seen[name]!.push({ day, status: layla.status, since: layla.since, omarReasons: keys(omar.reasons), laylaBuilding: keys(layla.building), laylaReasons: keys(layla.reasons) });
       }
       const w = await api('layla').status.warning.query({ projectId: P });
-      warnings[day] = w?.worse ? warningLine('en', { on: w.worse.on, status: w.worse.status, reasons: w.worse.reasons.map(toWords) }, w.sponsorName, { money: w.money }) : null;
+      warnings[day] = w?.worse ? warned(day, w) : null;
       if (day === '2027-03-15') {
         // Jabal Sahr, last read on 10 March: Clinic list loaded, due Sunday 14 March, counts from the day after it, and the warning is gone.
         const jsb = await read('omar', JABAL_SAHR.project);
@@ -426,7 +428,7 @@ describe('the pinned date moved one working day at a time', () => {
   it('warns Layla from Wednesday 17 March of Off track on 24 March, and not before', () => {
     expect(warnings['2027-03-10']).toBeNull();
     expect(warnings['2027-03-16']).toBeNull();
-    expect(warnings['2027-03-17']).toBe('From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier.');
+    expect(warnings['2027-03-17']).toBe('Off track from 24 March, unless the likely finish comes back to 31 August or earlier.');
   });
 
   it('on the cost fixture, both read On track through 23 March and At risk from Wednesday 24 March', () => {

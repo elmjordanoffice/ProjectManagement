@@ -15,6 +15,8 @@ export const documentsPageAr: typeof documentsPageEn = {
     unread: 'لم يقرأها النائب بعد. يستخرج منها المواعيد والمبالغ والالتزامات، والتأكيد لك.',
     noContract: 'البداية بالعقد. يقرأ النائب مواعيده ومبالغه والتزاماته، والتأكيد لك.',
     open: 'مديرو المشروع هم من يحددون قرّاء كل ملف.',
+    openMore: plural({ one: 'مديرو المشروع هم من يحددون قرّاء كل ملف. وفي المحادثة ملف آخر لكل من يقرؤها.', two: 'مديرو المشروع هم من يحددون قرّاء كل ملف. وفي المحادثة ملفان آخران لكل من يقرؤها.', few: 'مديرو المشروع هم من يحددون قرّاء كل ملف. وفي المحادثة {count} ملفات أخرى لكل من يقرؤها.', many: 'مديرو المشروع هم من يحددون قرّاء كل ملف. وفي المحادثة {count} ملفًا آخر لكل من يقرؤها.', other: 'مديرو المشروع هم من يحددون قرّاء كل ملف. وفي المحادثة {count} ملف آخر لكل من يقرؤها.' }),
+    openSent: plural({ one: 'أُرسل في المحادثة، ويفتحه كل من يقرؤها.', two: 'أُرسلا في المحادثة، ويفتحهما كل من يقرؤها.', few: 'أُرسلت في المحادثة، ويفتحها كل من يقرؤها.', many: 'أُرسلت في المحادثة، ويفتحها كل من يقرؤها.', other: 'أُرسلت في المحادثة، ويفتحها كل من يقرؤها.' }),
     noneYet: 'تظهر ملفات المشروع هنا حين يشاركها معك أحد مديريه.',
   },
   page: {
@@ -74,7 +76,7 @@ export const documentsPageAr: typeof documentsPageEn = {
     waiting: 'ما لم يخرج بعد',
     other: 'خطابات وملفات أخرى',
   },
-  kinds: { agreed: 'العقد والتغييرات', paid: 'الدفعات', plans: 'الخطط', out: 'التسليم', other: 'ملفات أخرى', outgoing: 'ما يخرج من المشروع' },
+  kinds: { agreed: 'العقد والتغييرات', paid: 'الدفعات', plans: 'الخطط', out: 'التسليم', other: 'ملفات أخرى', talk: 'في المحادثة', outgoing: 'ما يخرج من المشروع' },
   stages: { initiating: 'الانطلاق', planning: 'التخطيط', executing: 'التسليم', closing: 'الإغلاق' },
   nothing: 'لا شيء بعد',
   all: 'كلها، {count}',
@@ -83,10 +85,10 @@ export const documentsPageAr: typeof documentsPageEn = {
   what: {
     contract: 'عقد', rfp: 'طلب عروض', proposal: 'عرض', annex: 'ملحق', minutes: 'محضر', message: 'رسالة', answer: 'إجابة', document: 'مستند',
     payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', word_request: 'طلب إفادة', closure_pack: 'حزمة الإغلاق', plan: 'خطة',
-    deliverable: 'مُخرَج', correspondence: 'خطاب', approval: 'موافقة', signed_copy: 'نسخة موقَّعة', drawing: 'مخطط', photo: 'صورة', other: 'ملف آخر', task_file: 'ملف مهمة',
+    deliverable: 'مُخرَج', correspondence: 'خطاب', approval: 'موافقة', signed_copy: 'نسخة موقَّعة', drawing: 'مخطط', photo: 'صورة', other: 'ملف آخر', task_file: 'ملف مهمة', conversation_file: 'ملف محادثة',
   },
   state: { received: 'مستلَم', draft: 'مسودة', approved: 'معتمد', sent: 'مرسَل', given: 'مسلَّم', signed: 'موقَّع', replaced: 'مستبدَل', on_task: 'في مهمة', in_conversation: 'في المحادثة', cancelled: 'ملغى', toSend: 'معتمد، ولم يُرسل بعد', toGive: 'معتمد، ولم يُسلَّم بعد' },
-  on: { received: 'مستلَم في {date}', draft: 'مسودة {date}', approved: 'معتمد في {date}', sent: 'مرسَل في {date}', given: 'مسلَّم في {date}', signed: 'موقَّع في {date}', replaced: 'مستبدَل في {date}', cancelled: 'ملغى في {date}' },
+  on: { received: 'مستلَم في {date}', draft: 'مسودة {date}', approved: 'معتمد في {date}', sent: 'مرسَل في {date}', given: 'مسلَّم في {date}', signed: 'موقَّع في {date}', replaced: 'مستبدَل في {date}', in_conversation: 'في المحادثة، {date}', cancelled: 'ملغى في {date}' },
   reading: { failed: 'تعذّر فتحه', notShared: 'غير مشارَك معك' },
   found: {
     contractSays: plural({ one: 'كلمة {word} في ملف واحد من ملفات العقد، {places}', two: 'كلمة {word} في ملفين من ملفات العقد، {places}', few: 'كلمة {word} في {count} من ملفات العقد، {places}', many: 'كلمة {word} في {count} من ملفات العقد، {places}', other: 'كلمة {word} في {count} من ملفات العقد، {places}' }),

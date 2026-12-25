@@ -13,15 +13,12 @@ import {
   draftRefusal,
   editsMessage,
   firstNew,
-  isAnnouncementLastDay,
   messageFileKind,
   messageRuns,
   peopleNamed,
   plainWords,
   readsTeamChannel,
   removesMessage,
-  saidOnDay,
-  speakerOf,
   talkEvent,
   teamChannelMay,
   teamsLink,
@@ -96,11 +93,6 @@ describe('editing and removing', () => {
     // Someone with no person of their own on the project is never taken for a person quoted.
     expect(removesMessage(said, { ...YOUSEF, personId: null }, false)).toBeNull();
   });
-
-  it('words added by hand are the words of the person quoted, on the day they were said', () => {
-    expect([speakerOf(message()), saidOnDay(message())]).toEqual(['yousef', '2027-03-08']);
-    expect([speakerOf(said), saidOnDay(said)]).toEqual(['yousef', '2027-03-07']);
-  });
 });
 
 describe('the "New" line', () => {
@@ -124,7 +116,6 @@ describe('announcements', () => {
 
   it('stand for a week when no last day is given, and for fourteen days at most', () => {
     expect(announcementLastDay('2027-03-07')).toBe('2027-03-14');
-    expect(['2027-03-06', '2027-03-07', '2027-03-21', '2027-03-22'].map((d) => isAnnouncementLastDay(d, '2027-03-07'))).toEqual([false, true, true, false]);
   });
 
   it('stand through their last day, unless ended or removed', () => {

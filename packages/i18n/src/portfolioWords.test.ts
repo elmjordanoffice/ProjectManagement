@@ -6,7 +6,6 @@ import {
   commitmentsSummary,
   portfolioBenefitsLine,
   registerLines,
-  whoToAsk,
 } from './portfolioWords';
 
 const strip = (s: string) => s.replace(/[\u2066-\u2069\u200e\u200f]/g, '');
@@ -65,11 +64,6 @@ describe('a project’s page', () => {
     expect(columnCount('en', 0)).toBe('None');
     expect(columnCount('ar', 0)).toBe('لا شيء');
     expect(columnCount('en', 3)).toBe('3');
-  });
-
-  it('names the project manager after a colon', () => {
-    expect(whoToAsk('en', 'Layla Haddad')).toBe('Project manager: Layla Haddad');
-    expect(whoToAsk('ar', 'Layla Haddad')).toBe('مدير المشروع: Layla Haddad');
   });
 });
 

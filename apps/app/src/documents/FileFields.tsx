@@ -19,6 +19,9 @@ const KINDS = ARCHIVE_FILE_KINDS.filter((k) => k !== 'signed_copy');
 export interface KeptFields {
   kind: ArchiveFileKind;
   lifecycle: SettableLifecycle;
+  /** Somebody chose its kind, or its state, so the file that comes doesn't. */
+  kindChosen: boolean;
+  stateChosen: boolean;
   title: string;
   /** The name its file gave it, which nobody typed. */
   named: string;
@@ -37,8 +40,8 @@ export interface KeptFields {
  * where the panel was closed. What was only chosen, such as its kind, is there again with the words and not without them.
  */
 export function useKeptFields<More extends object = object>(record: string, kind: ArchiveFileKind, known: Partial<KeptFields> = {}, more?: More) {
-  const start = { kind, lifecycle: defaultLifecycle(kind), title: '', named: '', datedOn: '', description: '', tags: [], tag: '', roles: [], parties: [], ...known, ...more } as KeptFields & More;
-  const { written, set, letGo, back } = useForm<KeptFields & More>('file', record, start, {
+  const start = { kind, lifecycle: defaultLifecycle(kind), kindChosen: false, stateChosen: false, title: '', named: '', datedOn: '', description: '', tags: [], tag: '', roles: [], parties: [], ...known, ...more } as KeptFields & More;
+  const { written, set, change, letGo, back } = useForm<KeptFields & More>('file', record, start, {
     holds: ({ title, named, datedOn, description, tags, tag, roles, parties }) => title.trim() !== named.trim() || [datedOn, description, tag].some((typed) => typed.trim() !== '') || [tags, roles, parties].some((all) => all.length > 0),
   });
   return {
@@ -46,6 +49,8 @@ export function useKeptFields<More extends object = object>(record: string, kind
     /** The day it is dated, as the server keeps it; undefined while what stands there is no day. */
     day: dayOrNone(written.datedOn),
     put: set,
+    /** Goes by what stands there by then, for what comes a while after it was asked for. */
+    change,
     letGo,
     back,
   };
@@ -72,7 +77,7 @@ export function Named({ title, note, children }: { title: string; note?: string 
 export function KindField({ form: { of, put } }: { form: KeptForm }) {
   const { locale } = useLook();
   const w = documentsPageWords(locale);
-  return <PickField label={w.add.what} groups={[KINDS.map((id) => ({ id, words: w.what[id] }))]} chosen={of.kind} onChoose={(kind) => put({ kind, lifecycle: defaultLifecycle(kind) })} />;
+  return <PickField label={w.add.what} groups={[KINDS.map((id) => ({ id, words: w.what[id] }))]} chosen={of.kind} onChoose={(kind) => put({ kind, lifecycle: defaultLifecycle(kind), kindChosen: true, stateChosen: false })} />;
 }
 
 /** `needed`: it is found by these words alone, so it isn't kept without them. `now`: what it says since somebody else changed it. */
@@ -101,7 +106,7 @@ export function StateChoice({ form: { of, put } }: { form: KeptForm }) {
       <Words as="note" weight="600">
         {w.columns.state}
       </Words>
-      <Choices label={w.columns.state} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: w.state[id] }))} chosen={of.lifecycle} onChoose={(lifecycle) => put({ lifecycle })} />
+      <Choices label={w.columns.state} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: w.state[id] }))} chosen={of.lifecycle} onChoose={(lifecycle) => put({ lifecycle, stateChosen: true })} />
     </View>
   );
 }

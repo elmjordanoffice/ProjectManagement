@@ -87,17 +87,6 @@ export function updatedLine(locale: Locale, at: Date | string, timeZone: string,
   return interpolate(words(locale).status.updated, { date, time });
 }
 
-/**
- * "What the sponsor sees: At risk, since 8 March 2027.", in the project at a glance on Today. A finished
- * project's line carries its finish: "What the sponsor sees: Finished on 28 October 2026, 28 days after its
- * contract date, 30 September 2026."
- */
-export function atAGlanceLine(locale: Locale, status: ProjectStatusWord, since: string, forecast?: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'> | null): string {
-  const finished = status === 'finished' && forecast ? finishedSentence(locale, forecast) : null;
-  if (finished) return interpolate(words(locale).status.atAGlanceFinished, { finished });
-  return interpolate(words(locale).status.atAGlance, { status: projectStatusWord(locale, status), date: longDate(locale, since) });
-}
-
 /** "Counts from 24 March 2027 if it still holds.", under a reason the managers see under "Not counting yet". */
 export function countsFromLine(locale: Locale, date: string): string {
   return interpolate(words(locale).status.countsFrom, { date: longDate(locale, date) });
@@ -280,22 +269,6 @@ export function conditionsSaid(locale: Locale, reasons: readonly ReasonForWords[
   const parts = reasons.flatMap((reason) => conditions(locale, reason, context, day));
   if (parts.length <= 1) return parts.join('');
   return `${parts.slice(0, -1).join(w.join)}${w.joinLast}${parts.at(-1)}`;
-}
-
-/**
- * Today's warning: "From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded
- * is done." `sponsor` is the sponsor's name, or null when the project has none.
- */
-export function warningLine(locale: Locale, change: { on: string; status: ProjectStatusWord; reasons: readonly ReasonForWords[] }, sponsor: string | null, context: ReasonContext): string {
-  const w = words(locale).warning;
-  const params = { date: weekdayDate(locale, change.on), status: projectStatusWord(locale, change.status), sponsor: sponsor ? own(locale, sponsor) : '', conditions: conditionsSaid(locale, change.reasons, context) };
-  return interpolate(sponsor ? w.worse : w.worseNoSponsor, params);
-}
-
-/** A change for the better, a plain line under the status: "From Sunday 4 April 2027, Omar Saleh will see On track." */
-export function betterLine(locale: Locale, change: { on: string; status: ProjectStatusWord }, sponsor: string | null): string {
-  const w = words(locale).warning;
-  return interpolate(sponsor ? w.better : w.betterNoSponsor, { date: weekdayDate(locale, change.on), status: projectStatusWord(locale, change.status), sponsor: sponsor ? own(locale, sponsor) : '' });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -528,12 +501,7 @@ export function audienceName(locale: Locale, audience: keyof typeof en.reporting
   return words(locale).audiences[audience];
 }
 
-/** Why a flagged item is flagged for its audience (packages/domain `flagReason`). */
-export function flagLine(locale: Locale, reason: 'internal' | 'not_whole_team'): string {
-  return words(locale).flags[reason];
-}
-
-/** Why a role's tick is greyed out when marking a report sent (packages/domain `shareRefusals`). */
+/** Why a role's tick is greyed out when marking a report sent (`app.share_refusals` in the database). */
 export function shareRefusalLine(locale: Locale, role: 'team' | 'observer', refusal: keyof typeof en.reporting.shareRefusals.team): string {
   return words(locale).shareRefusals[role][refusal];
 }

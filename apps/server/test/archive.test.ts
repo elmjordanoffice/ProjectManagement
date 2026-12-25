@@ -5,7 +5,6 @@
  * a task's file kept once, and the scanned contract kept in the archive instead.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { groupItems } from '@almodeer/domain';
 import { DEMO } from '@almodeer/db';
 import { code, message } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
@@ -20,7 +19,7 @@ const items = async (who: Parameters<PlayedQlr['api']>[0]) => (await p.api(who).
 const fetchLink = (path: string) => p.built.app.fetch(new Request(`http://localhost:8787${path}`));
 
 describe('Documents is the archive', () => {
-  it('holds the 17 items of section 21.4 for Hana, one waiting for her, and every grouping gives the same 17', async () => {
+  it('holds the 17 items of section 21.4 for Hana, one waiting for her', async () => {
     const index = await p.api('hana').archive.items.query({ projectId: p.qlr.project });
     const count = (type: string) => index.items.filter((i) => i.type === type).length;
     expect([index.items.length, count('source'), count('plan'), count('outgoing'), count('file'), count('task_file')]).toEqual([17, 1, 4, 5, 5, 2]);
@@ -39,7 +38,6 @@ describe('Documents is the archive', () => {
       'Change request 2': 'signed',
     });
     expect(index.items.filter((i) => i.type === 'plan').map((i) => i.lifecycle).sort()).toEqual(['approved', 'approved', 'approved', 'replaced']);
-    for (const by of ['kind', 'stage', 'month'] as const) expect(groupItems(index.items, by).reduce((n, g) => n + g.items.length, 0)).toBe(17);
   });
 
   it('gives each reader only what they may read', async () => {

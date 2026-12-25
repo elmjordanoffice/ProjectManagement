@@ -245,11 +245,6 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   });
 }
 
-/** Every page a role is offered, in the order of the spaces and their sub-pages. */
-export function pagesFor(role: ProjectRole | null, facts: NavFacts): Section[] {
-  return SPACES.flatMap((key) => IN_SPACE[key].filter((s) => offered(s, role, facts)));
-}
-
 /** The space a page belongs to. */
 export function spaceOf(section: Section): Space {
   return SPACES.find((key) => IN_SPACE[key].includes(section))!;

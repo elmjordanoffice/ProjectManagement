@@ -13,19 +13,14 @@ import { useSession } from '../state/session';
 export type StatusView = AppRouterOutputs['status']['read'];
 export type ReasonView = StatusView['reasons'][number];
 export type ForecastView = NonNullable<StatusView['forecast']>;
-export type StatusNote = AppRouterOutputs['status']['notes'][number];
 export type Warning = NonNullable<AppRouterOutputs['status']['warning']>;
 export type Health = AppRouterOutputs['status']['health'];
 export type HealthRing = Health['rings'][number];
-export type Trend = AppRouterOutputs['status']['trend'];
-export type ReportHomeFacts = AppRouterOutputs['status']['reportHome'];
 export type SponsorHome = AppRouterOutputs['sponsor']['home'];
-export type SponsorMilestone = SponsorHome['milestones'][number];
 export type SponsorAsk = SponsorHome['asks'][number];
 export type BudgetSummary = NonNullable<AppRouterOutputs['budget']['forecast']>;
 /** A comment nobody has written yet, and whom it would answer. */
 export const NOTHING_SAID: { body: string; to: string | null } = { body: '', to: null };
-export type CommentThread = AppRouterOutputs['comments']['list'];
 
 /** The project manager and the co-manager. */
 export function useManages(): boolean {

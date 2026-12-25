@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReasonView, StatusView } from './data';
-import { buildingLines, forWords, rowFinish, topRisks, whyLines, wordsReader } from './words';
+import { buildingLines, forWords, topRisks, whyLines, wordsReader } from './words';
 
 const MONEY = { currency: 'SAR', digits: 2 };
 const base = { since: '2027-03-08', counting: true, countsFrom: null, count: 1 };
@@ -48,12 +48,6 @@ describe('the status in each reader’s words', () => {
 });
 
 describe('the sponsor’s blocks', () => {
-  it('count how late a project’s finish was to the day it was delivered while it waits, and never call it finished', () => {
-    const row = { status: 'on_track' as const, contract: '2027-08-31', doneOn: null, deliveredOn: '2027-09-05' };
-    expect(rowFinish(row)).toEqual({ shown: 'on_track', doneDays: null, deliveredDays: 5 });
-    expect(rowFinish({ ...row, doneOn: '2027-09-05' })).toEqual({ shown: 'finished', doneDays: 5, deliveredDays: null });
-  });
-
   it('take the three open risks that matter most: needing attention, then the folded cell, then likelihood, impact and register order', () => {
     const r = (id: string, number: number, needsAttention: boolean, likelihood: unknown, impact: unknown, open = true) => ({ id, number, open, needsAttention, fields: { likelihood, impact } });
     const top = topRisks([

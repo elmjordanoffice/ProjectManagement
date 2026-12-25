@@ -35,7 +35,6 @@ export function useAnswer(lessonId: string, onAnswered?: () => void) {
     meta: { saysWhy: true },
   });
 }
-export type Answer = ReturnType<typeof useAnswer>;
 
 export function useGiveOwner(of: Touch) {
   const { locale, m } = useLook();

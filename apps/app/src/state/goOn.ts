@@ -12,7 +12,7 @@ export interface Place {
 
 /**
  * Goes on, for somebody who still waits where they pressed. For anybody else it only says these words, where there are any:
- * that it is done, or that it wasn't. `way` leads to what was made, where that has a page of its own.
+ * that it is done, or that it wasn't. `way` leads to what was made, where that has a page of its own; of what failed, it tries again.
  */
 export type GoOn = (go: () => void, words?: string, tone?: 'success' | 'error', way?: () => void) => void;
 
@@ -48,7 +48,7 @@ export function useGoOn(about = ''): () => GoOn {
     };
   }, []);
   // The page they are on now may say what was changed on it, with an Undo; a way to something else stands over any page.
-  return () => goOnFrom(place.current, { success: (words, way) => (way ? toast.success(words, { label: m.plan.open, run: way }) : success(words)), error: (words) => error(words) });
+  return () => goOnFrom(place.current, { success: (words, way) => (way ? toast.success(words, { label: m.plan.open, run: way }) : success(words)), error: (words, way) => (way ? toast.error(words, { label: m.common.retry, run: way }) : error(words)) });
 }
 
 /** One opening of a panel beside a page: the same panel opened again is another one. */

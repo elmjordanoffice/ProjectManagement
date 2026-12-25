@@ -20,6 +20,27 @@ describe('the way to a page', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('says when nobody is on it: at once, or when the page of the last press is there', async () => {
+    const { pages, end, press } = site();
+    const said: string[] = [];
+    pages.arrived(() => said.push('before'));
+    expect(said).toEqual(['before']);
+    void pages.fetch('/plan');
+    end('/plan').come();
+    await pages.fetch('/plan');
+    press('/plan');
+    pages.arrived(() => said.push('there'));
+    // Another press takes the place of the first, and is still on its way.
+    press('/plan');
+    expect(said).toEqual(['before']);
+    pages.arrive('/plan');
+    expect(said).toEqual(['before', 'there']);
+    // It is said once.
+    press('/plan');
+    pages.stay();
+    expect(said).toEqual(['before', 'there']);
+  });
+
   it('is free at once when the code is there, and asks for it once however often it is wanted', async () => {
     const { pages, asked, end, gone, press } = site();
     void pages.fetch('/plan');

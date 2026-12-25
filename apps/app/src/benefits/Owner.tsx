@@ -4,7 +4,7 @@ import { benefitName, benefitPageWords, benefitSentence, benefitWhen, interpolat
 import { Face } from '../drawings';
 import type { TileSize } from '@almodeer/tokens';
 import { Tile, useLook, Words } from '../kit';
-import { initialsOf } from '../ui/Bits';
+import { initialsOf } from '../ui/initials';
 import type { Answerer, BenefitSeen } from './contract';
 import { useLetter } from './useLetter';
 

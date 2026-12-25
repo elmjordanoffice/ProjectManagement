@@ -34,8 +34,3 @@ export async function oneOfFour<T>(userId: string, fn: () => Promise<T>): Promis
     }
   }
 }
-
-/** How many of the person's digests are being composed now, for the tests and the bench. */
-export function composing(userId: string): number {
-  return byPerson.get(userId)?.running ?? 0;
-}

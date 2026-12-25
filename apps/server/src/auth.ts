@@ -151,5 +151,3 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     plugins: [...oidcPlugins(env), ...(env.devSignIn ? [devSignIn()] : [])],
   });
 }
-
-export type Auth = ReturnType<typeof createAuth>;

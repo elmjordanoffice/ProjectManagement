@@ -136,7 +136,6 @@ Write the sentences in ${language === 'ar' ? 'Arabic' : 'English'}, whatever the
 }
 
 export const ASK_OUTCOMES = ['answer', 'not_found', 'refused'] as const;
-export type AskOutcome = (typeof ASK_OUTCOMES)[number];
 export const ASK_REFUSALS = ['person', 'not_a_question', 'outside_records'] as const;
 export type AskRefusal = (typeof ASK_REFUSALS)[number];
 export const ASK_PLACES = ['forecast', 'none'] as const;

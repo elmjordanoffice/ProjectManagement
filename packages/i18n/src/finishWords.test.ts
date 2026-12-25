@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
+import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -61,8 +61,6 @@ describe('when a project finishes, in one set of words', () => {
 
   it('has one label for each date', () => {
     expect((['contract', 'restToPlan', 'atPace', 'finished'] as const).map((b) => finishBasis('en', b))).toEqual(['Contract date', 'If the rest goes to plan', 'At the pace so far', 'Finished']);
-    expect(finishDateLabel('en', 'atPace', '2027-12-08')).toBe('At the pace so far: 8 December 2027');
-    expect(plain(finishDateLabel('ar', 'restToPlan', '2027-09-26', 'short'))).toBe('إذا سار باقي العمل وفق الخطة: 26 سبتمبر');
   });
 });
 

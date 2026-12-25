@@ -19,8 +19,6 @@ const PREVIEW_ROWS = 12;
 
 const LINK_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
 const CONSTRAINTS = ['ASAP', 'ALAP', 'SNET', 'SNLT', 'FNET', 'FNLT', 'MSO', 'MFO'] as const;
-export const WARNING_KEYS = ['skippedRows', 'summaryLinks', 'loopLinks', 'unknownLinks', 'unreadableLinks', 'duplicateLinks', 'levelsFixed', 'durationsRounded'] as const;
-export type WarningKey = (typeof WARNING_KEYS)[number];
 
 const isoDate = z.iso.date();
 const count = z.number().int().min(0);

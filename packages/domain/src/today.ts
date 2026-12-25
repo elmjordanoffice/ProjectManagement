@@ -13,7 +13,7 @@
  * count on their own project's row; a person's id is the reader's own, for a check-in from a line.
  */
 import type { BenefitMeasure } from './benefits';
-import { RISK_REASONS as RISK_ORDER, type Confidence, type MeetingWith, type RiskReason } from './commitments';
+import { type Confidence, type MeetingWith, type RiskReason } from './commitments';
 import type { CalendarRow } from './dueDates';
 import type { Finish } from './finish';
 import type { FitReason, OfferAnswer, TouchedRecord } from './lessons';
@@ -493,12 +493,6 @@ export const WAITING_ROW_KINDS = [
 ] as const;
 export type WaitingRowKind = (typeof WAITING_ROW_KINDS)[number];
 
-/**
- * Whether a row is one thing that needs the person, in the ring, the page's sentence and every badge.
- * The people to talk to are shown and never counted: talking to someone is not a task with an end.
- */
-export const countsInRing = (kind: WaitingRowKind): boolean => kind !== 'people';
-
 /** A row of "Waiting for your decision" without its words: its key, what it counts, and how many. */
 export interface WaitingRow {
   key: string;
@@ -558,39 +552,6 @@ export function sprintMomentKey(card: SprintCard, sprint: number | null): string
   return `sprint:${card.kind}:${'number' in card ? card.number : (sprint ?? '')}`;
 }
 
-/**
- * The keys of what one project's digest counts in the Today ring, as that project's Today counts them
- * (docs/spaces-and-registers.md section 4; docs/one-today.md section 5.4): the managers' rows of
- * "Waiting for your decision" but the people to talk to, the warning and the Scrum moments; a team member's own commitments late
- * or at risk that can start, not checked in on today, and their moments; a client's deliveries waiting for an answer and
- * their side's late commitments that can start, not checked in on today, and their moments; a sponsor's
- * questions waiting. Nothing for an observer. The ring across projects is the sum, each project's keys
- * kept under that project.
- */
-export function ringKeys(d: TodayDigest): string[] {
-  const moments = (d.moments?.cards ?? []).map((c) => sprintMomentKey(c, d.moments?.sprint ?? null));
-  switch (d.role) {
-    case 'manager':
-    case 'co_manager': {
-      const rows = d.counts ? waitingRows(d.counts).filter((r) => countsInRing(r.kind)).map((r) => `row:${r.key}`) : [];
-      const warned = d.warning?.worse ? [`sponsorWarning:${d.warning.worse.on}:${d.warning.worse.status}`] : [];
-      return [...rows, ...warned, ...moments];
-    }
-    case 'team':
-      return [...d.own.filter((c) => !c.heldUp && !c.checkedToday).map((c) => `commitment:${c.taskId}`), ...moments];
-    case 'client_rep':
-    case 'vendor_rep': {
-      const deliveries = d.role === 'client_rep' ? (d.guest?.deliveries ?? []).map((x) => `delivery:${x.id}`) : [];
-      const owed = (d.guest?.owes ?? []).filter((c) => c.overdue && !c.heldUp && !c.checkedToday).map((c) => `commitment:${c.taskId}`);
-      return [...deliveries, ...owed, ...moments];
-    }
-    case 'sponsor':
-      return d.asks.map((a) => `ask:${a.id}`);
-    case 'observer':
-      return [];
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Order across projects (decision E136)
 // ---------------------------------------------------------------------------------------------
@@ -601,11 +562,6 @@ export interface TodayPlace {
   status: ProjectStatus | null;
   contract: string | null;
   name: string;
-}
-
-/** The place a digest gives its project: the status's contract date where the person reads one, else the project's own. */
-export function projectPlaceOf(d: Pick<TodayDigest, 'project' | 'status'>): TodayPlace {
-  return { projectId: d.project.id, status: d.status?.status ?? null, contract: d.status?.contract ?? d.project.finishesOn, name: d.project.name };
 }
 
 const STATUS_RANK: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
@@ -624,46 +580,6 @@ export function placeOrder(places: readonly TodayPlace[]): TodayPlace[] {
       a.name.localeCompare(b.name) ||
       a.projectId.localeCompare(b.projectId),
   );
-}
-
-/** A line of one project, as the order across projects reads it: its project, and its date where it has one. */
-export interface AcrossLine {
-  projectId: string;
-  /** The date the line is ordered by: due, needed, decide by, due since; null or absent for a line without one. */
-  date?: string | null;
-}
-
-/**
- * The order of a card's lines across projects (docs/one-today.md section 5.3): lines with a date first,
- * by it, so past ones come first, the longest past first, then the soonest; then lines without a date,
- * by their project's place. Given `by`, a kind's own order (`byRisk` for commitments) comes first
- * instead, then the project's place. A project's own lines keep the order its own Today gives them, and
- * no line moves because of who owns it.
- */
-export function acrossOrder<L extends AcrossLine>(lines: readonly L[], places: readonly TodayPlace[], by?: (a: L, b: L) => number): L[] {
-  const rank = new Map(placeOrder(places).map((p, i) => [p.projectId, i]));
-  const placeRank = (l: L) => rank.get(l.projectId) ?? rank.size;
-  return lines
-    .map((line, index) => ({ line, index }))
-    .sort((a, b) => {
-      if (by) return by(a.line, b.line) || placeRank(a.line) - placeRank(b.line) || a.index - b.index;
-      const da = a.line.date ?? null;
-      const db = b.line.date ?? null;
-      if (da !== null && db !== null) return da.localeCompare(db) || placeRank(a.line) - placeRank(b.line) || a.index - b.index;
-      if (da !== null) return -1;
-      if (db !== null) return 1;
-      return placeRank(a.line) - placeRank(b.line) || a.index - b.index;
-    })
-    .map((x) => x.line);
-}
-
-/**
- * Commitments most at risk first, as `byRisk` orders them on a project (the first reason's rank, then how
- * much waits on it, then the soonest due, then the plan's row); one with no due date after those with one.
- */
-export function riskFirst(a: Pick<TodayCommitment, 'reasons' | 'downstream' | 'due' | 'row'>, b: Pick<TodayCommitment, 'reasons' | 'downstream' | 'due' | 'row'>): number {
-  const rank = (c: Pick<TodayCommitment, 'reasons'>) => (c.reasons.length > 0 ? RISK_ORDER.indexOf(c.reasons[0]!) : RISK_ORDER.length);
-  return rank(a) - rank(b) || b.downstream - a.downstream || (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31') || a.row - b.row;
 }
 
 // ---------------------------------------------------------------------------------------------

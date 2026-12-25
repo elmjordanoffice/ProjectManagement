@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byCause, holdingUp, inTheWayOf, promisesOf, shouldHaveStarted } from './commitmentViews';
+import { holdingUp, inTheWayOf, promisesOf, shouldHaveStarted } from './commitmentViews';
 import { buildCommitments, type CommitmentLinkInput, type CommitmentTaskInput } from './commitments';
 import { waitingOnOf } from './trouble';
 
@@ -32,22 +32,6 @@ const list = built(
 );
 const ids = (rows: readonly { taskId: string }[]) => rows.map((c) => c.taskId);
 
-describe('the list by cause', () => {
-  it('puts what is late by itself first, then what waits behind it, then what is not due and what was kept', () => {
-    expect(byCause(list).map((g) => [g.key, ids(g.rows)])).toEqual([
-      ['own', ['b', 'a']],
-      ['behind', ['c', 'd', 'e']],
-      ['open', ['f']],
-      ['kept', ['h', 'g']],
-    ]);
-  });
-
-  it('keeps work that lands late by itself apart from work held up', () => {
-    const late = built([task('a', { assignees: ['yousef'], deadline: '2027-03-15', status: 'in_progress', percentComplete: 10 })], []);
-    expect(byCause(late).map((g) => g.key)).toEqual(['risk']);
-  });
-});
-
 describe('a milestone delivered and waiting for its party', () => {
   // Yousef's document (a) is late, Layla's milestone (d) was delivered all the same, and Tariq's build (e) waits for its answer.
   const waiting = built(
@@ -58,8 +42,7 @@ describe('a milestone delivered and waiting for its party', () => {
     ],
     [['a', 'd'], ['d', 'e']],
   );
-  it('stands by itself, between what is at risk and what is not due, and nobody is asked for a day', () => {
-    expect(byCause(waiting).map((g) => [g.key, ids(g.rows)])).toEqual([['own', ['a']], ['delivered', ['d']], ['open', ['e']]]);
+  it('asks nobody for a day', () => {
     expect(inTheWayOf(waiting, 'tariq')).toBeNull();
   });
   it('is not held up by the work before it, and what waits for it waits for an answer', () => {

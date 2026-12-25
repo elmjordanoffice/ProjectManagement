@@ -110,6 +110,7 @@ describe('on Qamar lab results app, closing', () => {
     expect(check.lines.map((l) => l.check)).toHaveLength(10);
     expect(check.summary).toEqual({ met: 9, total: 10, gaps: 1 });
     expect(check.thingsSaid).toBe(1);
+    expect(check.talked).toBe(true);
     expect(thingsSaidOnToday('en', check.thingsSaid)).toBe('1 thing said is not recorded yet.');
     expect(thingsSaidOnToday('ar', check.thingsSaid)).toBe('أمر واحد قيل ولم يُسجَّل بعد.');
     const { cards } = await p.api('hana').conversationRecords.waiting.query({ projectId: Q() });
@@ -249,7 +250,7 @@ describe('for everyone who does not read the conversation, guests given our own 
   it('search, Documents and the archive check hold nothing of it', async () => {
     expect((await c.api('hana').search.find.query({ projectId: P, query: 'zeppelin' })).messages).toHaveLength(1);
     expect((await c.api('hana').archive.items.query({ projectId: P })).conversationFiles.map((f) => f.id)).toEqual([file]);
-    expect((await c.api('hana').archive.check.query({ projectId: P })).thingsSaid).toBe(1);
+    expect(await c.api('hana').archive.check.query({ projectId: P })).toMatchObject({ thingsSaid: 1, talked: true });
     for (const who of OTHERS) {
       const api = c.api(who);
       expect([who, await api.search.find.query({ projectId: P, query: 'zeppelin' })]).toEqual([who, { hits: [], messages: [] }]);
@@ -258,10 +259,10 @@ describe('for everyone who does not read the conversation, guests given our own 
       expect([who, documents.conversationFiles, JSON.stringify(documents).includes('zeppelin')]).toEqual([who, [], false]);
       // A guest given a manager's role runs the check, and is told of nothing that waits here.
       const check = await api.archive.check.query({ projectId: P }).then(
-        (x) => x.thingsSaid,
+        (x) => [x.thingsSaid, x.talked],
         (e: unknown) => code(e),
       );
-      expect([who, check]).toEqual([who, who === 'guestManager' || who === 'guestCoManager' ? 0 : 'FORBIDDEN']);
+      expect([who, check]).toEqual([who, who === 'guestManager' || who === 'guestCoManager' ? [0, false] : 'FORBIDDEN']);
     }
   });
 

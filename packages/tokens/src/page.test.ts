@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aloneColumns, columns, contentWidth, formOf, frameOf, steps, WIDE } from './page';
+import { aloneColumns, columns, contentWidth, formOf, frameOf, WIDE } from './page';
 import { layoutClass } from './shape';
 
 describe('where a page sits', () => {
@@ -18,13 +18,9 @@ describe('where a page sits', () => {
     expect(contentWidth(1100)).toBeLessThan(WIDE);
   });
 
-  it('keeps space on a grid of four', () => {
-    for (const step of steps) expect(step % 4).toBe(0);
-  });
-
   it('gives a drawing its form by its own width, larger text counting as width taken away', () => {
-    expect([350, 600, 959, 960].map((w) => formOf('chain', w))).toEqual([0, 1, 1, 2]);
-    expect(formOf('chain', 1064, 1.3)).toBe(1);
+    expect([350, 600, 959, 960].map((w) => formOf('slip', w))).toEqual([0, 1, 1, 2]);
+    expect(formOf('slip', 1064, 1.3)).toBe(1);
     expect([479, 480].map((w) => formOf('cascade', w))).toEqual([0, 1]);
   });
 });

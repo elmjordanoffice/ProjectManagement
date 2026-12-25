@@ -92,7 +92,9 @@ export const outgoingPageEn = {
     today: 'Today',
   },
   paid: { title: 'Paid {date}', was: 'It was due {date}.' },
-  cancelled: { title: 'This request was cancelled', body: 'It stays in Documents. Nothing takes its place by itself.' },
+  cancelled: { title: 'This request was cancelled', body: 'It stays in Documents. Nothing takes its place by itself.', replaced: 'It stays in Documents. Payment request {number} took its place.', open: 'Open payment request {number}' },
+  /** An accepted delivery, or a day given by hand, whose payment nothing asks for. */
+  none: { draft: 'Draft the payment request', again: 'Draft a new payment request', why: 'No payment request is drafted: {reason}', drafted: 'The payment request is drafted' },
   name: { title: 'Change its line in Documents', label: 'What it asks for payment of', help: 'It stands under “{name}” for everyone who reads the request here.', save: 'Save the line', first: 'Write the line first' },
   cancel: { title: 'Cancel this request?', body: 'It stays in Documents as cancelled, and it can’t be brought back. A new one is made only when you ask for it.', go: 'Cancel the request', keep: 'Keep it' },
   read: 'The language of the request',

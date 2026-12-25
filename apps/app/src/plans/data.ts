@@ -18,8 +18,6 @@ export type PlanItem = VisiblePlanList['plans'][number];
 export type PlanPage = AppRouterOutputs['plans']['get'];
 export type PlanVersion = NonNullable<PlanPage['version']>;
 export type Point = PlanPage['points'][number];
-export type Review = NonNullable<PlanPage['review']>;
-export type PlanPerson = PlanPage['people'][number];
 export type KickoffState = AppRouterOutputs['kickoff']['state'];
 export type KickoffDrafts = Extract<KickoffState, { visible: true }>['drafts'];
 

@@ -1,8 +1,8 @@
 export type * from './contract';
-export { Chain, StepLines, useChainList } from './Chain';
+export { useChainList } from './Chain';
 export { Cascade, useCascadeList } from './Cascade';
 export { Wait } from './Wait';
-export { MovingWork, useMovingWorkList } from './MovingWork';
+export { useMovingWorkList } from './MovingWork';
 export { Countdown, HowFar, TwoWaits } from './Spans';
 export { Given, Term } from './Given';
 export { Sides } from './Sides';
@@ -14,7 +14,6 @@ export { Standing } from './Standing';
 export { Finishes } from './Finishes';
 export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
-export { Lates } from './Lates';
 export { Months } from './Months';
 export { RatingPick, RatingSquare, useRatingWords } from './RatingSquare';
 export { WaitsRuns, WaitsWeb, type WaitsWebProps, type WebPiece } from './WaitsWeb';

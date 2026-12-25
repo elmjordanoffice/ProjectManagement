@@ -237,8 +237,6 @@ export const archiveEn = {
     whoReads: 'People on our side keep reading what they read now, read-only.',
     guestsLose: '{party}’s representatives lose access: {names}.',
     noGuests: 'No one outside our organisation has access to lose.',
-    /** Where the project has a conversation (docs/conversation.md section 7.4). */
-    messagesStay: 'Nobody can remove a message from the conversation once the project is archived, unless it is restored first.',
     confirm: 'Archive',
     archived: 'Archived. Every space is read-only now.',
     onlyPm: 'Only the project manager archives the project.',

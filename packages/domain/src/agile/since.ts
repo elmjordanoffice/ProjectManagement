@@ -30,26 +30,3 @@ export function agileSinceKindsFor(who: AgileSinceWho): AgileSinceKind[] {
   if (SINCE_KINDS_FOR[reader].includes('status')) out.add('rule_changed');
   return AGILE_SINCE_KINDS.filter((k) => out.has(k));
 }
-
-/** What a line says about whom it may reach. */
-export interface AgileSinceLineScope {
-  kind: AgileSinceKind;
-  /** For a line about one item: its owners, and the parties it is shared with. */
-  ownerIds?: readonly string[];
-  sharedWith?: readonly string[];
-}
-
-/**
- * Whether a reader gets one line: their kinds allow it, and a line about one item reaches a team
- * member only as its owner, a client's or vendor's representative only when it is shared with their
- * party. A release's likely date moving past its due date reaches only those who read the likely date.
- */
-export function readsAgileLine(who: AgileSinceWho & { personId: string | null; partyId: string | null; readsLikely: boolean }, line: AgileSinceLineScope): boolean {
-  if (!agileSinceKindsFor(who).includes(line.kind)) return false;
-  if (line.kind === 'release_likely_late') return who.readsLikely;
-  if (line.kind !== 'item_answered' && line.kind !== 'newly_shared') return true;
-  if (who.reader === 'client_rep' || who.reader === 'vendor_rep') return who.partyId !== null && (line.sharedWith ?? []).includes(who.partyId);
-  if (line.kind === 'newly_shared') return false;
-  if (who.reader === 'manager' || who.teamLead || who.productOwner) return true;
-  return who.personId !== null && (line.ownerIds ?? []).includes(who.personId);
-}

@@ -6,10 +6,8 @@
  * packages/i18n. An organisation's template is a frozen copy of a project's outline (names, levels,
  * kinds and durations) and its links, which `project_template_outline_shape` checks on save.
  */
-import { z } from 'zod';
-import type { ApproachChoice } from './agile/approach';
 import { DEFAULT_COLUMNS } from './agile/board';
-import type { EstimateMode, ItemKind, SprintWeeks } from './agile/model';
+import type { EstimateMode, SprintWeeks } from './agile/model';
 import type { DeliveryApproach } from './path';
 
 /** The built-in templates, in the order the New project page lists them: Continuous flow (3f-b) after Mixed. */
@@ -61,83 +59,6 @@ export const TEMPLATE_SETTINGS: Readonly<Record<BuiltInTemplate, TemplateSetting
   flow: { approach: 'agile', ...FLOW_SETTINGS },
 };
 
-/** How a project made from a built-in template runs, in the words the choice is made in; null for Blank, which leaves it to be chosen. Continuous flow is agile work with the cadence `flow` (section 5.1). */
-export function templateApproach(template: BuiltInTemplate): ApproachChoice | null {
-  const { approach, cadence } = TEMPLATE_SETTINGS[template];
-  if (approach === null) return null;
-  if (approach === 'agile') return cadence === 'flow' ? 'flow' : 'sprints';
-  return approach === 'hybrid' ? 'mixed' : 'step_by_step';
-}
-
-/** The limits on an organisation's template (section 4.3). */
-export const TEMPLATE_LIMITS = { name: 80, line: 300, rowName: 300 } as const;
-
-/**
- * An organisation template's outline: rows in outline order, each holding only a name, a level, a
- * kind and a duration, and links between rows by index with their type and lag. No id, date, person,
- * deadline, progress, note or entry fits in it.
- */
-export const TemplateOutlineSchema = z.strictObject({
-  rows: z
-    .array(
-      z.strictObject({
-        name: z.string().trim().min(1).max(TEMPLATE_LIMITS.rowName),
-        level: z.number().int().min(1).max(20),
-        kind: z.enum(['task', 'epic']),
-        duration: z.number().int().min(0).max(10_000),
-      }),
-    )
-    .max(2000),
-  links: z
-    .array(
-      z.strictObject({
-        from: z.number().int().min(0),
-        to: z.number().int().min(0),
-        type: z.enum(['FS', 'SS', 'FF', 'SF']),
-        lag: z.number().int().min(-10_000).max(10_000),
-        lagUnit: z.enum(['d', '%']),
-      }),
-    )
-    .max(5000),
-});
-export type TemplateOutline = z.infer<typeof TemplateOutlineSchema>;
-
-/** A plan row as a template reads it: its place, name, kind and duration, nothing else. */
-export interface TemplateSourceRow {
-  id: string;
-  parentId: string | null;
-  position: number;
-  name: string;
-  kind: ItemKind;
-  duration: number;
-}
-
-/**
- * The frozen copy of a project's structure (section 4.3): its phases, tasks and milestones by name and
- * level in outline order, each task's duration, the links between them with their types and lags,
- * and the epics' names on a project with sprints. Stories, bugs and the tasks among backlog items are
- * never copied, nor anything under them; a link to a row left out is left out.
- */
-export function templateOutline(rows: readonly TemplateSourceRow[], links: readonly { predecessorId: string; successorId: string; type: 'FS' | 'SS' | 'FF' | 'SF'; lag: number; lagUnit: 'd' | '%' }[], backlogItems: ReadonlySet<string> = new Set()): TemplateOutline {
-  const children = new Map<string | null, TemplateSourceRow[]>();
-  for (const r of rows) children.set(r.parentId, [...(children.get(r.parentId) ?? []), r]);
-  for (const list of children.values()) list.sort((a, b) => a.position - b.position);
-  const kept: { row: TemplateSourceRow; level: number }[] = [];
-  const walk = (parent: string | null, level: number) => {
-    for (const r of children.get(parent) ?? []) {
-      if (r.kind === 'story' || r.kind === 'bug' || (r.kind === 'task' && backlogItems.has(r.id))) continue;
-      kept.push({ row: r, level });
-      walk(r.id, level + 1);
-    }
-  };
-  walk(null, 1);
-  const index = new Map(kept.map((k, i) => [k.row.id, i]));
-  return {
-    rows: kept.map(({ row, level }) => ({ name: row.name, level, kind: row.kind === 'epic' ? 'epic' : 'task', duration: row.kind === 'epic' ? 0 : row.duration })),
-    links: links.filter((l) => index.has(l.predecessorId) && index.has(l.successorId)).map((l) => ({ from: index.get(l.predecessorId)!, to: index.get(l.successorId)!, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
-  };
-}
-
 /** One row at the top of a template's outline: a phase with how many tasks and milestones it holds, or a task, milestone or group of stories that stands on its own. */
 export interface TemplateTop {
   name: string;
@@ -167,20 +88,6 @@ export function templateHolds(rows: readonly { name: string; level: number; kind
     if (row.level > top && kind !== 'epic') holds.tops.at(-1)![kind === 'milestone' ? 'milestones' : 'tasks'] += 1;
   });
   return holds;
-}
-
-/** The rows a project made from a template starts with: each under its parent by index, in order, to be scheduled from the new project's start. */
-export function outlineRows(outline: TemplateOutline): { index: number; parentIndex: number | null; position: number; name: string; kind: 'task' | 'epic'; duration: number }[] {
-  const stack: number[] = [];
-  const positions = new Map<number | null, number>();
-  return outline.rows.map((row, index) => {
-    stack.length = row.level - 1;
-    const parentIndex = stack.at(-1) ?? null;
-    const position = (positions.get(parentIndex) ?? 0) + 1;
-    positions.set(parentIndex, position);
-    stack.push(index);
-    return { index, parentIndex, position, name: row.name, kind: row.kind, duration: row.duration };
-  });
 }
 
 /**

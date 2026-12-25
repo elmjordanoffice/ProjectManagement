@@ -323,7 +323,6 @@ export const taskPanelEn = {
     changed: 'The payment term it rests on changed in the latest reading. Check it again.',
     silence: 'The clause that counts silence as acceptance changed in the latest reading. Check it again first.',
     composed: 'The payment request is drafted. It waits for the project manager’s approval.',
-    notComposed: 'No payment request was drafted: {reason}',
     form: {
       deliver: 'When was it delivered?',
       again: 'When was it delivered again?',

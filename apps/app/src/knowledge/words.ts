@@ -4,16 +4,11 @@
  * kind. Nothing here decides what fits or what is due.
  */
 import { currencyDigits, type CostOrSaving, type FitReason } from '@almodeer/domain';
-import { approachName, costOrSavingAmount, costOrSavingLine, fitReasonLine, isolate, type Locale } from '@almodeer/i18n';
+import { approachName, costOrSavingAmount, fitReasonLine, isolate, type Locale } from '@almodeer/i18n';
 
 /** Each reason a lesson fits, as a sentence. */
 export function whyLines(locale: Locale, why: readonly FitReason[]): string[] {
   return why.map((r) => (r.kind === 'approach' ? fitReasonLine(locale, { kind: 'approach', approachName: approachName(locale, r.approach) }) : fitReasonLine(locale, r)));
-}
-
-/** A lesson's cost or saving, or null when it has none. */
-export function costLine(locale: Locale, cost: CostOrSaving | null | undefined): string | null {
-  return cost ? costOrSavingLine(locale, cost, currencyDigits(cost.currency)) : null;
 }
 
 /**

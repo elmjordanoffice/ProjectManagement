@@ -5,20 +5,8 @@
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PickedFile } from '../../lib/files';
-import { saveErrorText } from '../../lib/readErrorText';
 import { sendForm } from '../../lib/send';
-import { errorCode, useTRPC } from '../../lib/trpc';
-import type { useTheme } from '../../theme/ThemeProvider';
-
-type Theme = ReturnType<typeof useTheme>;
-
-/** Why a delivery step was refused, in words: the report's own refusals, then the general ones. */
-export function deliveryErrorText(t: Theme, error: unknown): string {
-  const code = errorCode(error);
-  const own = t.m.reportDelivery.errors;
-  if (code && code in own) return own[code as keyof typeof own];
-  return saveErrorText(t, error);
-}
+import { useTRPC } from '../../lib/trpc';
 
 /** The links made to a report. Each reading asks again: their openings move whenever a reader opens one. */
 export function useReportLinks(id: string, enabled: boolean) {

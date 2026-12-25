@@ -15,7 +15,6 @@ import { useSession } from '../state/session';
 export type WhatIfDates = AppRouterOutputs['whatIf']['dates'];
 export type KeptChange = WhatIfDates['kept'][number];
 export type MovedChange = WhatIfDates['applied'][number];
-export type WhatIfPage = AppRouterOutputs['whatIf']['get'];
 
 /** How long a handle rests before the server works the answer out. */
 export const REST_MS = 180;

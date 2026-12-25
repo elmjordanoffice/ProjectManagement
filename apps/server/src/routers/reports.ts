@@ -436,7 +436,8 @@ export const reportsRouter = router({
       const c = report.content;
       const languages = c.language === 'both' ? (['en', 'ar'] as const) : ([c.language] as const);
       const draft = report.status === 'draft';
-      const changes = draft && !(await archived(tx, report.project_id));
+      const isArchived = await archived(tx, report.project_id);
+      const changes = draft && !isArchived;
       const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
       const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale) : [] };
@@ -506,11 +507,11 @@ export const reportsRouter = router({
         entryChoices,
         customChoices: draft ? await customChoices(tx, report) : [],
         actions: {
-          edit: draft,
-          composeAgain: draft,
-          approve: pm && draft,
-          reopen: pm && report.status === 'approved',
-          cancel: pm && (draft || report.status === 'approved'),
+          edit: changes,
+          composeAgain: changes,
+          approve: pm && changes,
+          reopen: pm && report.status === 'approved' && !isArchived,
+          cancel: pm && (draft || report.status === 'approved') && !isArchived,
           // Export, the live link and "Mark as sent" are the outgoing documents' own, once the approval matches.
           deliver: matches,
           live: report.status === 'sent',

@@ -252,8 +252,6 @@ export type PlanFactForWords =
   | { is: 'ways'; n: number; open: number }
   | { is: 'due'; on: readonly string[] };
 
-export type PlanGroup = keyof (typeof words)['en']['rests']['groups'];
-
 export function planHomeWords(locale: Locale, today: string) {
   const w = words[locale];
   const at: SlipReader = { locale, today };

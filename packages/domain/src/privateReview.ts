@@ -343,9 +343,3 @@ export function reviewsDue(input: {
   const already = new Set(input.made.map((m) => `${m.taskId}|${m.occasion}`));
   return candidates.filter((c) => c.on >= since && !already.has(`${c.taskId}|${c.occasion}`)).sort((a, b) => a.on.localeCompare(b.on));
 }
-
-/** A habit's words checked: one sentence or two, at most 200 characters, not empty. */
-export function validOwnHabit(text: string): boolean {
-  const t = text.trim();
-  return t.length > 0 && t.length <= OWN_HABIT_MAX;
-}

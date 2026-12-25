@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { RISK_REASONS, type RiskReason } from './commitments';
 import {
-  acrossOrder,
-  countsInRing,
   heldProjects,
-  projectPlaceOf,
   placeOrder,
-  riskFirst,
-  ringKeys,
   sprintMomentKey,
   todayCounts,
   waitingRows,
-  WAITING_ROW_KINDS,
-  type TodayCommitment,
   type TodayCountSources,
   type TodayCounts,
   type TodayDigest,
@@ -183,91 +175,10 @@ describe('waitingRows', () => {
   });
 });
 
-/** A digest with nothing in it, for the role given. */
-function digest(role: TodayDigest['role'], over: Partial<TodayDigest> = {}): TodayDigest {
-  return {
-    project: { id: 'p', name: 'P', code: 'P', identity: 0, finishesOn: null },
-    role,
-    today: TODAY,
-    status: null,
-    personId: null,
-    counts: null,
-    warning: null,
-    chooseApproach: false,
-    moments: null,
-    own: [],
-    atRisk: [],
-    guest: null,
-    asks: [],
-    wordAsks: [],
-    notHeard: null,
-    reviews: [],
-    due: [],
-    comingUp: [],
-    briefs: [],
-    offers: null,
-    since: false,
-    ...over,
-  };
-}
-
-const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayCommitment => ({
-  taskId,
-  name: taskId,
-  due: '2027-03-01',
-  otherDue: null,
-  overdue: true,
-  lateBy: 9,
-  reasons: ['overdue'],
-  heldUp: false,
-  heldUpBy: [],
-  forProjectTeam: false,
-  waiting: 0,
-  teamWaits: false,
-  downstream: 0,
-  row: 1,
-  checkedToday: false,
-  ...over,
-});
-
-describe('ringKeys: what each project counts in the ring, as its own Today does (E141)', () => {
-  it('counts the managers’ rows, the warning once and the moments', () => {
-    const counts = todayCounts(sources({ reading: { counts: { proposed: 3, findingsOpen: 0, questionsOpen: 0 } }, prompts: 1 }))!;
-    const keys = ringKeys(
-      digest('manager', {
-        counts,
-        warning: { today: TODAY, status: 'at_risk', worse: { on: '2027-03-24', status: 'off_track', reasons: [] }, better: null, sponsorName: null, owedNames: [], money: { currency: 'SAR', digits: 2 } },
-        moments: { cards: [{ kind: 'close_sprint', number: 4 }, { kind: 'standup' }], sprint: 4 },
-      }),
-    );
-    expect(keys).toEqual(['row:facts', 'sponsorWarning:2027-03-24:off_track', 'sprint:close_sprint:4', 'sprint:standup:4']);
-  });
-
-  it('shows the people to talk to and never counts them: their row is there, with no key in the ring', () => {
+describe('a row and a moment of one project’s Today', () => {
+  it('shows the people to talk to in a row of their own', () => {
     const counts = todayCounts(sources({ prompts: 4 }))!;
     expect(waitingRows(counts)).toEqual([{ key: 'people', kind: 'people', count: 4 }]);
-    expect(ringKeys(digest('manager', { counts }))).toEqual([]);
-    expect(WAITING_ROW_KINDS.filter((kind) => !countsInRing(kind))).toEqual(['people']);
-  });
-
-  it('counts a team member’s own late commitment until they check in today, and never one held up', () => {
-    expect(ringKeys(digest('team', { own: [commitment('a'), commitment('b', { checkedToday: true }), commitment('c', { heldUp: true, reasons: ['held_up'] })] }))).toEqual(['commitment:a']);
-  });
-
-  it('counts a client’s deliveries and their side’s overdue work; a vendor is asked no delivery', () => {
-    const guest = {
-      partyName: 'Client',
-      owes: [commitment('late'), commitment('later', { overdue: false, reasons: [] }), commitment('told', { checkedToday: true })],
-      deliveries: [{ id: 'd', taskId: 't', taskName: 'T', round: 1, deliveredOn: TODAY, reviewDue: null, version: 1 }],
-    };
-    expect(ringKeys(digest('client_rep', { guest }))).toEqual(['delivery:d', 'commitment:late']);
-    expect(ringKeys(digest('vendor_rep', { guest }))).toEqual(['commitment:late']);
-  });
-
-  it('counts a sponsor’s questions, and nothing for an observer', () => {
-    const ask = { id: 'q', version: 1, asks: 'approve' as const, question: 'Q', why: null, decideBy: '2027-03-15', late: false, remindedOn: null, options: [] };
-    expect(ringKeys(digest('sponsor', { asks: [ask] }))).toEqual(['ask:q']);
-    expect(ringKeys(digest('observer', { asks: [ask] }))).toEqual([]);
   });
 
   it('keys a moment by its sprint, the active one where the card has no number', () => {
@@ -276,16 +187,7 @@ describe('ringKeys: what each project counts in the ring, as its own Today does 
   });
 });
 
-/** A small deterministic generator, so the generated cases are the same on every run. */
-function generator(seed: number) {
-  let s = seed;
-  return () => {
-    s = (s * 1103515245 + 12345) % 2 ** 31;
-    return s / 2 ** 31;
-  };
-}
-
-describe('acrossOrder on generated lines (gate item 5)', () => {
+describe('placeOrder: a person’s projects, worst first (gate item 5)', () => {
   const places: TodayPlace[] = [
     { projectId: 'wgr', status: 'on_track', contract: '2027-07-29', name: 'Wadi Ghaim refill app' },
     { projectId: 'qpp', status: 'at_risk', contract: '2027-08-31', name: 'Qamar patient portal' },
@@ -300,68 +202,6 @@ describe('acrossOrder on generated lines (gate item 5)', () => {
     const guest = places.map((p) => ({ ...p, status: null }));
     expect(placeOrder(guest).map((p) => p.projectId)).toEqual(['qlr', 'wgr', 'qpp']);
     expect(placeOrder([{ projectId: 'b', status: null, contract: null, name: 'B' }, { projectId: 'a', status: null, contract: null, name: 'A' }]).map((p) => p.projectId)).toEqual(['a', 'b']);
-  });
-
-  it('dated lines by date, past ones first; undated lines by their project’s place; a project’s own lines in its own order', () => {
-    const random = generator(20270310);
-    const days = ['2027-02-14', '2027-02-28', '2027-03-07', '2027-03-10', '2027-03-15', '2027-03-24', '2027-04-01'];
-    for (let round = 0; round < 200; round++) {
-      const lines = Array.from({ length: 1 + Math.floor(random() * 12) }, (_, i) => {
-        const projectId = places[Math.floor(random() * places.length)]!.projectId;
-        const date = random() < 0.5 ? days[Math.floor(random() * days.length)]! : null;
-        return { projectId, date, id: `${round}:${i}` };
-      });
-      const ordered = acrossOrder(lines, places);
-      expect(ordered).toHaveLength(lines.length);
-      const rank = new Map(placeOrder(places).map((p, i) => [p.projectId, i]));
-      const firstUndated = ordered.findIndex((l) => l.date === null);
-      // Every dated line comes before every undated one.
-      if (firstUndated >= 0) expect(ordered.slice(firstUndated).every((l) => l.date === null)).toBe(true);
-      for (let i = 1; i < ordered.length; i++) {
-        const a = ordered[i - 1]!;
-        const b = ordered[i]!;
-        if (a.date !== null && b.date !== null) {
-          expect(a.date <= b.date).toBe(true);
-          if (a.date === b.date) expect(rank.get(a.projectId)! <= rank.get(b.projectId)!).toBe(true);
-        }
-        if (a.date === null && b.date === null) expect(rank.get(a.projectId)! <= rank.get(b.projectId)!).toBe(true);
-      }
-      // Lines of one project with the same date, or both undated, keep the order their project gave them.
-      for (const p of places) {
-        for (const key of [null, ...days]) {
-          const given = lines.filter((l) => l.projectId === p.projectId && l.date === key).map((l) => l.id);
-          expect(ordered.filter((l) => l.projectId === p.projectId && l.date === key).map((l) => l.id)).toEqual(given);
-        }
-      }
-    }
-  });
-
-  it('orders commitments by risk first, then the project’s place, never by who owns them', () => {
-    const lines = [
-      { ...commitment('wgr-late', { reasons: ['lands_late'] }), projectId: 'wgr' },
-      { ...commitment('qlr-over'), projectId: 'qlr' },
-      { ...commitment('qpp-over'), projectId: 'qpp' },
-      { ...commitment('qpp-waited', { downstream: 4 }), projectId: 'qpp' },
-    ];
-    expect(acrossOrder(lines, places, riskFirst).map((l) => l.taskId)).toEqual(['qpp-waited', 'qpp-over', 'qlr-over', 'wgr-late']);
-  });
-
-  it('ranks by the first reason as byRisk does, and puts a commitment with no due date after one with one', () => {
-    const reasons = (r: RiskReason) => commitment(r, { reasons: [r] });
-    const shuffled = [...RISK_REASONS].reverse().map(reasons);
-    expect(shuffled.sort(riskFirst).map((c) => c.taskId)).toEqual([...RISK_REASONS]);
-    expect([commitment('none', { due: null }), commitment('dated')].sort(riskFirst).map((c) => c.taskId)).toEqual(['dated', 'none']);
-  });
-
-  it('places a digest by the contract date its status reads, or the project’s own for a guest', () => {
-    const status = { status: 'at_risk' as const, shown: 'at_risk' as const, since: TODAY, updated: { on: TODAY, at: TODAY }, finish: null, contract: '2027-08-31' };
-    expect(projectPlaceOf(digest('manager', { status, project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } }))).toEqual({
-      projectId: 'qpp',
-      status: 'at_risk',
-      contract: '2027-08-31',
-      name: 'Q',
-    });
-    expect(projectPlaceOf(digest('client_rep', { project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } })).contract).toBe('2027-09-01');
   });
 });
 

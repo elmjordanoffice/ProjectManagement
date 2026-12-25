@@ -1,12 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, projectButton, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerTo, heading, projectButton, signInAs, startRegisters, trpc } from './helpers';
 import { makeProject } from './new-projects';
 import { closePanel } from './plan-pages';
 
 /**
  * What somebody typed (apps/app/src/drafts): it is there when they come back to the same thing, never in another project or for
- * another record, never over a colleague's newer words unseen, and gone once it is sent or they sign out. On the demo as seeded,
- * with a second project beside it.
+ * another record, never over a colleague's newer words unseen, and gone once it is sent or they sign out. And what a link opens:
+ * the project it is about, whichever stands open. On the demo as seeded, with a second project beside it.
  */
 // Each opens several pages anew, as a person who comes back does.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -202,4 +203,62 @@ test('a link opens in the project it is about, whether the app copied it or the 
   await signInAs(theirs, USERS.yousef.email, `/run/tasks?in=${second}`);
   await expect(heading(theirs, /shared/)).toBeVisible();
   await theirs.context().close();
+});
+
+test('a link to what was said in a project shared since the last visit opens it there, and says that it didn’t load where nobody could look', async ({ page, browser }) => {
+  const host = await (await browser.newContext()).newPage();
+  await signInAs(host, USERS.layla.email, null);
+  const email = 'nadia.karam@example.test';
+  const joins = async (projectId: string) => {
+    const { id } = await trpc<{ id: string }>(host.request, 'invitations.create', { email, orgRole: 'member', projectId, projectRole: 'team' }, 'mutation');
+    await trpc(page.request, 'invitations.accept', { id }, 'mutation');
+  };
+  await signInAs(page, email, null);
+  await joins(DEMO.project);
+  // On two devices they opened the app and left it while they had one project, and each keeps that.
+  const other = await (await browser.newContext()).newPage();
+  for (const device of [page, other]) {
+    await signInAs(device, email, '/run/conversation');
+    await expect(projectButton(device, QPP)).toBeVisible();
+    await expect.poll(() => onDevice(device, '"projects","list"')).toEqual(['the copy']);
+    await device.goto('about:blank');
+  }
+  await joins(second);
+  const [id, words] = [randomUUID(), 'The drawings of the kiosk are in the shared folder.'];
+  await trpc(host.request, 'conversation.post', { projectId: second, channelId: null, id, words }, 'mutation');
+
+  // Opened from an email or a chat, in a tab of its own. Notes whether it ever says that it isn't theirs, even for a moment.
+  const opened = async (device: Page, asks: string, first: (tab: Page) => Promise<void> = async () => undefined) => {
+    const tab = await device.context().newPage();
+    await tab.addInitScript(() => {
+      const w = window as unknown as { refused: boolean };
+      w.refused = false;
+      new MutationObserver(() => {
+        if (/shared with you/.test(document.body?.innerText ?? '')) w.refused = true;
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await first(tab);
+    await tab.goto(`/run/conversation?${asks}`);
+    return tab;
+  };
+  const isThere = async (tab: Page) => {
+    await expect(tab.getByRole('main').getByText(words)).toBeVisible();
+    await expect(projectButton(tab, SECOND)).toBeVisible();
+    expect(await tab.evaluate(() => (window as unknown as { refused: boolean }).refused)).toBe(false);
+    await tab.close();
+  };
+  await isThere(await opened(other, `message=${id}`));
+
+  let list: Awaited<ReturnType<typeof answerTo>>;
+  const tab = await opened(page, `in=${second}&message=${id}`, async (tab) => {
+    list = await answerTo(tab, 'projects.list');
+    list.fail();
+  });
+  // It is asked three times before it has failed.
+  await expect(tab.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
+  list!.serve();
+  await tab.getByRole('button', { name: 'Try again' }).click();
+  await isThere(tab);
+  await host.context().close();
+  await other.context().close();
 });

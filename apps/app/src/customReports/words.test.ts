@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import type { SentDocumentKind } from '@almodeer/domain';
-import { answerSentence, barsOf, cellText, describeQuery, dimensionsFor, documentGroups, filtersFor, periodText, valueLabel, valueText, type RunResult } from './words';
+import { answerSentence, cellText, describeQuery, dimensionsFor, documentGroups, filtersFor, periodText, valueLabel, valueText, type RunResult } from './words';
 
 const EN = { m: en, locale: 'en' as const };
 const AR = { m: ar, locale: 'ar' as const };
@@ -101,17 +101,11 @@ describe('the answer a result’s title states', () => {
     expect(answerSentence(EN, onlyNeeding)).toBe('Needs attention: 1 open risk.');
     const byParty: RunResult = { ...attention, result: { ...attention.result, dimensions: ['party'], rows: [{ keys: ['a'], values: [3], items: [[]] }, { keys: ['b'], values: [2], items: [[]] }] }, names: { a: 'Bayan Hosting', b: 'Sarab Systems' } };
     expect(answerSentence(EN, byParty)).toBe('Bayan Hosting has the most: 3 open risks.');
-    expect(barsOf(EN, attention)?.map((b) => [b.key, b.label, b.parts[0]!.count])).toEqual([
-      ['yes', 'Needs attention: 3 open risks', 3],
-      ['no', 'Doesn’t need attention: 2 open risks', 2],
-    ]);
     const total: RunResult = { ...attention, result: { ...attention.result, dimensions: [], rows: [{ keys: [], values: [5], items: [[]] }], chart: 'table' } };
     expect(answerSentence(EN, total)).toBe('5 open risks.');
-    expect(barsOf(EN, total)).toBeNull();
     const empty: RunResult = { ...delays, result: { ...delays.result, rows: [], totals: [0, 0], empty: true } };
     expect(answerSentence(EN, empty)).toBe('Nothing to show for this period.');
     expect(answerSentence(AR, empty)).toBe('لا شيء يُعرض لهذه المدة.');
-    expect(barsOf(EN, empty)).toBeNull();
     const withheld: RunResult = { ...total, result: { ...total.result, measures: [{ measure: 'amount_requested', unit: 'amount', withheld: true }], totals: [null] } };
     expect(answerSentence(EN, withheld)).toBe('Nothing here is among what you may read.');
   });

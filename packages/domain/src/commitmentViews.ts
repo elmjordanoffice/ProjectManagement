@@ -23,13 +23,6 @@ export function causeGroupOf(c: Placed): CauseGroup {
 }
 
 const byDue = (a: Commitment, b: Commitment) => a.due.localeCompare(b.due) || a.row - b.row;
-/** The latest done first; work with no day recorded after it, by its due date. */
-const byDone = (a: Commitment, b: Commitment) => (b.doneOn ?? '').localeCompare(a.doneOn ?? '') || b.due.localeCompare(a.due) || a.row - b.row;
-
-/** The list by cause, each group by its due dates. A group with nothing in it is left out. */
-export function byCause(list: readonly Commitment[]): { key: CauseGroup; rows: Commitment[] }[] {
-  return CAUSE_GROUPS.map((key) => ({ key, rows: list.filter((c) => causeGroupOf(c) === key).sort(key === 'kept' ? byDone : byDue) })).filter((group) => group.rows.length > 0);
-}
 
 /** Work that should have begun: it could have, its planned start has passed, nothing of it is done, and it is not late yet. Nobody is told so of work that waits. */
 export const shouldHaveStarted = (c: Pick<Commitment, 'kept' | 'overdue' | 'milestone' | 'waitsToStart' | 'start' | 'percentComplete'>, underway: boolean, today: string): boolean =>

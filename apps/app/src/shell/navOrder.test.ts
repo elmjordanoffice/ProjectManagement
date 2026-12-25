@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, outsideProjects, PAGE_HREF, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, outsideProjects, PAGE_HREF, groupsOf, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -8,6 +8,9 @@ const loading = { readsDocuments: null };
 
 const ROLES: NavRole[] = ['manager', 'co_manager', 'team', 'sponsor', 'client_rep', 'vendor_rep', 'observer', 'none'];
 const asRole = (role: NavRole): ProjectRole | null => (role === 'none' ? null : role);
+
+/** Every page a role is offered, in the order of the spaces and their sub-pages. */
+const pagesFor = (role: ProjectRole | null, facts: NavFacts) => spacesFor(role, facts).flatMap((s) => s.pages);
 
 /** Each space a role is offered, with its sub-pages: "today" alone, or "plan: contract, scope, …". */
 const outline = (role: NavRole, facts: NavFacts = reads) =>
@@ -94,8 +97,9 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
 
   it('offer every page of a space in it and in no other, with Today a page of its own', () => {
     for (const role of ROLES) {
-      const inSpaces = spacesFor(asRole(role), reads).flatMap((s) => (s.pages.length ? s.pages : [(s.href === PAGE_HREF.sponsorHome ? 'sponsorHome' : 'today') as Section]));
-      expect(inSpaces, role).toEqual(pagesFor(asRole(role), reads));
+      const spaces = spacesFor(asRole(role), reads);
+      for (const s of spaces) for (const page of s.pages) expect(spaceOf(page), `${role}: ${page}`).toBe(s.key);
+      expect(spaces.filter((s) => s.pages.length === 0).map((s) => s.key), role).toEqual(['today']);
     }
   });
 
@@ -433,9 +437,8 @@ describe('Backlog and Sprint, by approach and by role', () => {
 /**
  * Gate 3f-a, item 7 (docs/delivery-and-agile.md sections 3.3 and 3.4): each person of the demo, signed
  * in on each project, with the facts projects.get gives them, against the table of section 3.4. The
- * sidebar, the rail and the tab bar draw the spaces spacesFor gives, each space's home and the phone's
- * and tablet's sub-page rows list its pages, and the command palette's "Go to" lists pagesFor, so one
- * check of both covers every place. agileNav's answer is what each page then offers inside.
+ * sidebar, the rail and the tab bar draw the spaces spacesFor gives, and each space's home, the phone's and
+ * tablet's sub-page rows and the command palette's "Go to" list their pages, so one check covers every place. agileNav's answer is what each page then offers inside.
  */
 describe('gate item 7: each role on each project, against section 3.4', () => {
   type Person = { who: string; role: ProjectRole | null; teamLead?: boolean; productOwner?: boolean; sharedWithParty?: boolean };
@@ -445,13 +448,12 @@ describe('gate item 7: each role on each project, against section 3.4', () => {
     readsReports: true,
     agile: agileNav(choice, { role: p.role, teamLead: !!p.teamLead, productOwner: !!p.productOwner, sharedWithParty: !!p.sharedWithParty }, { phaseInSprints }),
   });
-  /** Where Backlog and Sprint show for a person: in each space's sub-pages (sidebar, rail, tab bar's homes, sub-page rows) and in the palette. */
+  /** Where Backlog and Sprint show for a person: in each space's sub-pages. */
   const places = (choice: ApproachChoice, p: Person, phaseInSprints = true) => {
     const f = facts(choice, p, phaseInSprints);
     const spaces = spacesFor(p.role, f);
     const inSpaces = spaces.flatMap((s) => s.pages.filter((x) => x === 'backlog' || x === 'sprint').map((x) => `${s.key}: ${x}`));
-    const palette = pagesFor(p.role, f).filter((x) => x === 'backlog' || x === 'sprint');
-    return { inSpaces, palette, nav: f.agile! };
+    return { inSpaces, nav: f.agile! };
   };
 
   // The Qamar patient portal: Step by step. Its people, by their roles there, and the organisation's leaders without one.
@@ -469,7 +471,7 @@ describe('gate item 7: each role on each project, against section 3.4', () => {
   it('offers no role on the Qamar patient portal Backlog, Sprint or the sprint lane, in any place', () => {
     for (const p of QAMAR) {
       const got = places('step_by_step', { ...p, teamLead: true, productOwner: true, sharedWithParty: true });
-      expect(got, p.who).toMatchObject({ inSpaces: [], palette: [], nav: { backlog: null, sprint: null, sprintLane: false, tasksBoard: true } });
+      expect(got, p.who).toMatchObject({ inSpaces: [], nav: { backlog: null, sprint: null, sprintLane: false, tasksBoard: true } });
     }
   });
 
@@ -496,8 +498,6 @@ describe('gate item 7: each role on each project, against section 3.4', () => {
     for (const row of table) {
       const got = places('mixed', row.person);
       expect(got.inSpaces, row.person.who).toEqual(row.inSpaces);
-      // The command palette's "Go to" lists the same pages as the spaces.
-      expect(got.palette, row.person.who).toEqual(row.inSpaces.map((x) => x.split(': ')[1]));
       if (row.backlog) expect(got.nav.backlog, row.person.who).toMatchObject(row.backlog);
       else expect(got.nav.backlog, row.person.who).toBeNull();
       if (row.sprint) expect(got.nav.sprint, row.person.who).toMatchObject(row.sprint);

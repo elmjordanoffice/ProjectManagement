@@ -9,9 +9,6 @@ import { laySprints, weekStartOnOrAfter, type Calendar, type SprintDates, type S
 import { addCalendarDays } from '../workCalendar';
 import { amountOf, countUnit, oneDecimal, tally, wholeOf, type ColumnCategory, type CountUnit, type EstimateMode, type SprintTotals } from './model';
 
-/** The limits on a sprint's words (section 7). */
-export const SPRINT_LIMITS = { name: 80, goal: 300, cancelReason: 500 } as const;
-
 /** A sprint's row, as the agile modules read it. */
 export interface SprintRow {
   id: string;
@@ -188,14 +185,4 @@ export function closeSheet(sprint: Pick<SprintRow, 'endsOn'>, items: readonly (S
     held: totals(items),
     canClose: today >= sprint.endsOn,
   };
-}
-
-/** The day after a sprint's last day on which, still open, it shows on the team lead's Today as "Close Sprint {n}" (section 7.3). */
-export function closeOverdueFrom(sprint: Pick<SprintRow, 'endsOn'>, calendar: Calendar): string {
-  return calendar.nextWorkday(sprint.endsOn);
-}
-
-/** A sprint's state as the Schedule's sprint lane draws it (section 17.1). */
-export function laneStyle(state: SprintState): 'link' | 'ink' | 'inkMuted' | null {
-  return state === 'active' ? 'link' : state === 'closed' ? 'ink' : state === 'planned' ? 'inkMuted' : null;
 }

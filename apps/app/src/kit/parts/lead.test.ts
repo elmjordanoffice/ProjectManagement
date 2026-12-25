@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitLead, together } from './lead';
+import { fitLead } from './lead';
 
 const desktop = { word: 200, space: 15, phone: false, window: 1440, scale: 1 };
 const phone = { word: 160, space: 9, phone: true, window: 390, scale: 1 };
@@ -42,12 +42,5 @@ describe('fitLead, where not even its longest word fits', () => {
   it('is smaller, so no word is ever broken', () => {
     expect(fitLead({ ...desktop, word: 360, lines: [560, 440], characters: 33, room: 240 })).toEqual({ stands: 'flow', size: (240 / 360) * 0.98 });
     expect(fitLead({ ...phone, scale: 2, word: 400, lines: [700, 500], characters: 33, room: 350 })).toEqual({ stands: 'flow', size: (350 / 400) * 0.98 });
-  });
-});
-
-describe('together', () => {
-  it('gives the cards of a deck the size of the smallest', () => {
-    expect(together([0.9, 1, 0.95])).toBe(0.9);
-    expect(together([])).toBe(1);
   });
 });

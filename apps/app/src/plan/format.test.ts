@@ -1,26 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ar, en, intlTag } from '@almodeer/i18n';
+import { intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { dayAndTime, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, readPredecessors, taskNames, weekdayName } from './format';
-
-describe('how a link reads in words', () => {
-  it('says how long the second task waits', () => {
-    expect(linkLabel('en', en, { type: 'FS', lag: 2, lagUnit: 'd' })).toBe('Finish to start, wait 2 days');
-    expect(linkLabel('en', en, { type: 'SS', lag: 50, lagUnit: '%' })).toBe('Start to start, wait 50%');
-  });
-
-  it('says a lead (a negative lag) is early, never a wait, in both languages', () => {
-    expect(linkLabel('en', en, { type: 'FS', lag: -1, lagUnit: 'd' })).toBe('Finish to start, 1 day early');
-    expect(linkLabel('en', en, { type: 'FF', lag: -3, lagUnit: 'd' })).toBe('Finish to finish, 3 days early');
-    // Arabic's forms for one and two carry no number, so the wording itself has to say which way.
-    expect(linkLabel('ar', ar, { type: 'FS', lag: -1, lagUnit: 'd' })).toBe('نهاية إلى بداية، والتبكير يوم واحد');
-    expect(linkLabel('ar', ar, { type: 'FS', lag: -2, lagUnit: 'd' })).toBe('نهاية إلى بداية، والتبكير يومان');
-    expect(linkLabel('ar', ar, { type: 'FS', lag: 2, lagUnit: 'd' })).toBe('نهاية إلى بداية، والانتظار يومان');
-    for (const label of [linkLabel('en', en, { type: 'FS', lag: -1, lagUnit: 'd' }), linkLabel('ar', ar, { type: 'FS', lag: -2, lagUnit: 'd' })]) {
-      expect(label).not.toMatch(new RegExp(`${en.plan.lag.toLowerCase()}|${ar.plan.lag}`));
-    }
-  });
-});
+import { dayAndTime, durationToFinish, isolate, joinList, names, parseLag, personName, readPredecessors, taskNames, weekdayName } from './format';
 
 describe('reading a lag as typed', () => {
   it('reads whole numbers, with a sign for a lead', () => {

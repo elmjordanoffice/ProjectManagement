@@ -11,6 +11,8 @@ export interface Check {
   still?: boolean;
   /** It has a touch screen, as a phone and a tablet have. */
   touch?: boolean;
+  /** The reader's text size, in per cent. */
+  text?: number;
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }

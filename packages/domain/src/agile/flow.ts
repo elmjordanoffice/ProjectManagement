@@ -138,12 +138,6 @@ export function flowOverTime(rows: readonly ItemStateRow[], columns: readonly Fl
   return { from, columns: [...columns], days: out, moveDays: moved.size, drawn: moved.size >= FLOW.minMoveDays, growth };
 }
 
-/** The days of flow over time a drawing shows: the last two weeks on a phone, four on a tablet, eight on a desktop. */
-export function flowDaysFor(days: readonly FlowDay[], today: string, weeks: number): FlowDay[] {
-  const from = addDays(today, -7 * weeks + 1);
-  return days.filter((d) => d.day >= from);
-}
-
 /** An item in progress and how long it has been. */
 export interface ItemAge {
   itemId: string;

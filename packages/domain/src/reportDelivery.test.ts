@@ -4,12 +4,9 @@ import {
   exportLanguages,
   FrozenReportContent,
   LIVE_LINK_DAYS,
-  liveLinkState,
-  Recipient,
   shareChoices,
   templateFits,
   templateLanguage,
-  validLinkDays,
 } from './reportDelivery';
 
 describe('the languages a report is exported in', () => {
@@ -62,25 +59,11 @@ describe('who may read a report in the app', () => {
       { role: 'observer', refused: ['budget'] },
     ]);
   });
-
-  it('keeps a recipient’s name and party, refusing one without either', () => {
-    expect(Recipient.parse({ name: ' Salma Rahman ', party: 'Qamar Health Cluster' })).toEqual({ name: 'Salma Rahman', party: 'Qamar Health Cluster' });
-    expect(Recipient.safeParse({ name: '', party: 'Qamar Health Cluster' }).success).toBe(false);
-    expect(Recipient.safeParse({ name: 'Salma Rahman', party: 'Qamar', email: 'salma@qamar-health.example' }).success).toBe(false);
-  });
 });
 
 describe('the live link', () => {
   it('lives 1 to 90 days, 30 by default', () => {
-    expect(LIVE_LINK_DAYS.standard).toBe(30);
-    expect([0, 1, 30, 90, 91, 7.5].map(validLinkDays)).toEqual([false, true, true, true, false, false]);
-  });
-
-  it('is live until it expires or is revoked', () => {
-    const now = new Date('2027-03-10T09:00:00Z');
-    expect(liveLinkState({ expiresAt: new Date('2027-03-17T09:00:00Z'), revokedAt: null }, now)).toBe('live');
-    expect(liveLinkState({ expiresAt: new Date('2027-03-10T09:00:00Z'), revokedAt: null }, now)).toBe('expired');
-    expect(liveLinkState({ expiresAt: new Date('2027-03-17T09:00:00Z'), revokedAt: new Date('2027-03-11T09:00:00Z') }, now)).toBe('revoked');
+    expect(LIVE_LINK_DAYS).toEqual({ min: 1, max: 90, standard: 30 });
   });
 
   it('dates what happened on the project’s calendar, the pinned today standing in for the real one', () => {

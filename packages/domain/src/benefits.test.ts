@@ -10,7 +10,6 @@ import {
   importPeriod,
   isPeriodEnd,
   measureOf,
-  measuringStartedOn,
   monthEnd,
   periodEnded,
   quarterEnd,
@@ -87,10 +86,6 @@ describe('periods', () => {
   it('measures from the period measuring starts in, and from a milestone only once it is done', () => {
     expect(firstPeriodEnd('month', GO_LIVE)).toBe('2026-11-30');
     expect(firstPeriodEnd('month', '2027-02-01')).toBe('2027-02-28');
-    expect(measuringStartedOn({ milestone: 'x' }, null, TODAY)).toBeNull();
-    expect(measuringStartedOn(undefined, GO_LIVE, TODAY)).toBe(GO_LIVE);
-    expect(measuringStartedOn({ date: '2027-04-01' }, null, TODAY)).toBeNull();
-    expect(measuringStartedOn({ date: '2027-02-01' }, null, TODAY)).toBe('2027-02-01');
   });
 });
 

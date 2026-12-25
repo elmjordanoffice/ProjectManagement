@@ -22,6 +22,8 @@ export default {
   /** Six of them wait. */
   many: page({ ...listed(waiting), 'customReports.saved': kept }),
   approved: page({ ...settled, ...listed(lists.approved, { waiting: lists.approved.drafts.reports.filter((r) => r.kind === 'client_progress') }) }),
+  /** The rhythm is settled, and only the first of the two has its days. */
+  oneDated: page({ ...settled, 'reports.rules': { ...rules, rules: rules.rules.slice(0, 1) }, ...listed(scheduled, { waiting: [] }) }),
   /** The rhythm is settled, both have their days, and one report has gone. */
   next: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: [], others: papers }), 'customReports.saved': kept }),
   /** A day went by with nothing prepared. */

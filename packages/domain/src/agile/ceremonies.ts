@@ -14,14 +14,6 @@ export const STANDUP_LIMITS = { today: 280, stuck: 500 } as const;
 export const REVIEW_LIMITS = { feedback: 500, next: 500, returnReason: 500 } as const;
 export const RETRO_LIMITS = { note: 300 } as const;
 
-/**
- * Who is asked on a working day of an active sprint: everyone who owns an item in it, done or not,
- * because the whole team plans the day. The server counts them; the summary takes the count alone.
- */
-export function standupAsked(items: readonly { ownerIds: readonly string[] }[]): number {
-  return new Set(items.flatMap((i) => i.ownerIds)).size;
-}
-
 /** An answer as the summary reads it: whose it is, the items it says are stuck, and when it was given. */
 export interface StandupAnswer {
   personId: string;
@@ -75,11 +67,6 @@ export function answersInOrder<T extends StandupAnswer>(answers: readonly T[]): 
   return [...answers].sort((a, b) => Number(b.stuck.length > 0) - Number(a.stuck.length > 0) || Date.parse(a.at) - Date.parse(b.at));
 }
 
-/** Whether an item's owner said in today's stand-up that something holds it up: the commitment reason "Stuck today" (section 17.2). */
-export function stuckToday(itemId: string, answers: readonly Pick<StandupAnswer, 'stuck'>[]): boolean {
-  return answers.some((a) => a.stuck.some((s) => s.itemId === itemId));
-}
-
 // ---------------------------------------------------------------------------------------------
 // The sprint review
 // ---------------------------------------------------------------------------------------------
@@ -127,12 +114,6 @@ export function reviewFigures(number: number, done: number, scope: number, doneI
   const accepted = [...latest.values()].filter((a) => a.outcome === 'accepted').length;
   const returned = [...latest.values()].filter((a) => a.outcome === 'returned').length;
   return { number, done, scope, accepted, returned, unanswered: doneItems.length - latest.size, case: latest.size === 0 ? 'none_answered' : 'answered' };
-}
-
-/** Items waiting for the product owner: done, and neither accepted nor returned since they were last done ("{n} items wait for your acceptance."). */
-export function waitingForAcceptance(items: readonly { id: string; category: ColumnCategory; doneAt: string | null }[], answers: readonly ItemAcceptance[]): string[] {
-  const latest = latestAnswers(answers);
-  return items.filter((i) => i.category === 'done' && !(latest.has(i.id) && i.doneAt !== null && Date.parse(latest.get(i.id)!.at) >= Date.parse(i.doneAt))).map((i) => i.id);
 }
 
 // ---------------------------------------------------------------------------------------------

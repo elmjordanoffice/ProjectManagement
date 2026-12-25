@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ORG_PAGE_HREF, organisationPages, orgPageOf, REPORT_TEMPLATES_HREF } from './pages';
+import { ORG_PAGE_HREF, organisationPages, orgPageOf } from './pages';
 
 describe('the Organisation area’s pages (docs/delivery-and-agile.md section 4.7)', () => {
   it('offers owners and admins every page, a portfolio lead Projects alone, and members and guests none', () => {
@@ -14,6 +14,5 @@ describe('the Organisation area’s pages (docs/delivery-and-agile.md section 4.
     expect(orgPageOf('/organisation/members')).toBe('members');
     expect(orgPageOf('/organisation')).toBeNull();
     expect(Object.values(ORG_PAGE_HREF)).toEqual(['/organisation/members', '/organisation/projects', '/organisation/templates', '/organisation/settings']);
-    expect(REPORT_TEMPLATES_HREF).toBe('/organisation/templates?view=reports');
   });
 });

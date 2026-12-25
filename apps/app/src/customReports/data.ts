@@ -14,10 +14,7 @@ import { useSession } from '../state/session';
 /** Where a kept report opens. */
 export const savedReportHref = (id: string) => `${CUSTOM_PAGE}/${id}`;
 
-export type SavedList = AppRouterOutputs['customReports']['saved'];
-export type SavedReport = SavedList['reports'][number];
 export type OpenedReport = AppRouterOutputs['customReports']['open'];
-export type DeputyAnswer = AppRouterOutputs['customReports']['answer'];
 
 /** Our side of the project: the managers create and save; team members and the sponsor run what is saved. */
 const OUR_SIDE: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'sponsor'];

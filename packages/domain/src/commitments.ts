@@ -23,7 +23,6 @@ export type PeoplePromptKind = (typeof PEOPLE_PROMPT_KINDS)[number];
 
 /** Open; "we talked"; "not now". */
 export const PEOPLE_PROMPT_STATUSES = ['open', 'talked', 'not_now'] as const;
-export type PeoplePromptStatus = (typeof PEOPLE_PROMPT_STATUSES)[number];
 
 /**
  * Why a commitment is late or at risk, the most serious first (packages/domain/src/trouble.ts holds the
@@ -547,52 +546,6 @@ export function mergeChains(chains: readonly Chain[], list: readonly Commitment[
       return { roots: group.roots, steps: group.steps, more: Math.max(0, waiting.size - shown.size), downstream: waiting.size };
     })
     .sort((a, b) => b.downstream - a.downstream);
-}
-
-/** The chain a commitment is in, read from it in each direction. */
-export interface ChainAround {
-  /** What it waits on: each piece that holds it up, then the steps from that piece to this one. A step two of them share is shown once. */
-  before: { taskId: string; via: string[] }[];
-  /** What waits on it, in the order a blocked chain follows. */
-  after: string[];
-  /** Unfinished commitments further on than `after` shows. */
-  more: number;
-}
-
-/** The steps between two commitments, by the shortest way from the earlier one to the later. */
-function stepsBetween(index: ReadonlyMap<string, Commitment>, from: string, to: string): string[] {
-  const cameFrom = new Map<string, string>();
-  const queue = [from];
-  while (queue.length > 0 && !cameFrom.has(to)) {
-    const id = queue.shift()!;
-    for (const next of index.get(id)?.waitedOnBy ?? []) {
-      if (next === from || cameFrom.has(next)) continue;
-      cameFrom.set(next, id);
-      queue.push(next);
-    }
-  }
-  const steps: string[] = [];
-  for (let id = cameFrom.get(to); id !== undefined && id !== from; id = cameFrom.get(id)) steps.unshift(id);
-  return steps;
-}
-
-/** For one commitment's own page: what it waits on and what waits on it, each empty for work that nothing late or at risk touches. */
-export function chainAround(list: readonly Commitment[], taskId: string): ChainAround {
-  const index = new Map(list.map((c) => [c.taskId, c]));
-  const c = index.get(taskId);
-  if (!c || c.kept || !(isLateOrAtRisk(c) || c.blockedBy)) return { before: [], after: [], more: 0 };
-  const causes = chainRoots(list)
-    .filter((root) => downstreamOf(index, root.taskId).includes(taskId))
-    .sort((a, b) => a.row - b.row)
-    .map((root) => root.taskId);
-  const shown = new Set(causes);
-  const before = causes.map((id) => {
-    const via = stepsBetween(index, id, taskId).filter((x) => !shown.has(x));
-    via.forEach((x) => shown.add(x));
-    return { taskId: id, via };
-  });
-  const after = pathFrom(index, c).slice(1);
-  return { before, after, more: Math.max(0, c.downstream - after.length) };
 }
 
 // ---------------------------------------------------------------------------------------------

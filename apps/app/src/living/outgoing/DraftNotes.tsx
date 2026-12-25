@@ -4,14 +4,15 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, ofHundred, outgoingPageWords, personName, sumWords } from '@almodeer/i18n';
+import { interpolate, outgoingPageWords, personName } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, Answers, Field, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote, type TextNode } from '../../kit';
+import { Act, Acts, Field, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote, type TextNode } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { usePlace } from '../../kit/parts/landing';
 import { useWrittenOver } from '../../registers/Stands';
 import { PAGE_HREF } from '../../shell/nav';
 import type { ManagerPage } from '../data';
+import { SumAnswers } from './SumAnswers';
 import type { Steps } from './useOutgoingPage';
 
 const MOST = 2000;
@@ -117,19 +118,10 @@ function Gone({ id }: { id: string }) {
 function TwoSums({ choice, steps: { edit, why }, isManager, manager }: { choice: NonNullable<ManagerPage['methodChoice']>; steps: Steps; isManager: boolean; manager: string | null }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale).note.two;
-  const uses = (minor: string | null) => (minor === null ? {} : { does: interpolate(w.uses, { sum: sumWords(locale, minor, choice.digits, choice.currency) }) });
   return (
     <Card id="amount" title={w.title} body={isManager ? w.body : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}>
       {isManager ? (
-        <Answers
-          label={w.body}
-          answers={[
-            { id: 'percentage' as const, words: interpolate(w.percentage, { percent: ofHundred(locale, choice.percent) }), ...uses(choice.percentage) },
-            { id: 'amount' as const, words: w.amount, ...uses(choice.amount) },
-          ]}
-          chosen={edit.isPending ? (edit.variables?.method ?? choice.chosen) : choice.chosen}
-          onAnswer={(method) => edit.mutate({ method })}
-        />
+        <SumAnswers choice={choice} chosen={edit.isPending ? (edit.variables?.method ?? choice.chosen) : choice.chosen} onAnswer={(method) => edit.mutate({ method })} />
       ) : null}
       {edit.error && edit.variables.method ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
     </Card>

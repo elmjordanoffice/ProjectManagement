@@ -13,7 +13,6 @@ import { useRefreshSprints } from '../sprints/data';
 import type { Save } from '../sprints/useWork';
 import { useSession } from '../state/session';
 
-export type ReleasesView = AppRouterOutputs['agileCharts']['releases'];
 export type StandupCardView = NonNullable<AppRouterOutputs['standup']['mine']>;
 export type StandupSummaryView = AppRouterOutputs['standup']['summary'];
 export type StandupTeamView = AppRouterOutputs['standup']['team'];

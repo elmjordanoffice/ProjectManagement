@@ -35,8 +35,6 @@ export const invitationInput = z
     }
   });
 
-export type InvitationInput = z.input<typeof invitationInput>;
-
 export function invitationExpiry(from: Date = new Date()): Date {
   return new Date(from.getTime() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
 }

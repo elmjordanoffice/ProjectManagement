@@ -63,11 +63,6 @@ export const MARK = {
   path: 8,
 } as const;
 
-/** The row or cell height for the input in use. */
-export function rowHeight(touch: boolean): number {
-  return touch ? MARK.rowTouch : MARK.rowPointer;
-}
-
 /** The sizes each visual aims for, by drawing (section 14.4). */
 export const SIZES = {
   todayRing: { phone: 64, tablet: 80, desktop: 96 },

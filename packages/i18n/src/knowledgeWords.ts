@@ -5,10 +5,9 @@
  * line, and no line guesses anyone's gender.
  */
 import { budgetAmount } from './moneyWords';
-import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, interpolate, isolate, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { joinList } from './names';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).knowledge;
 // The stages' own words, as the archive names them: «التنفيذ» for Delivering, the word of the Run space.
@@ -17,60 +16,11 @@ const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) :
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 
 export type KnowledgeStage = 'initiating' | 'planning' | 'executing' | 'closing';
-export const KNOWLEDGE_STAGES: readonly KnowledgeStage[] = ['initiating', 'planning', 'executing', 'closing'];
-
-/** A counted phrase of Knowledge: lessons, projects, guides, terms, contacts, client questions, template files, more. */
-export function knowledgePhrase(locale: Locale, kind: keyof ReturnType<typeof words>['phrases'], n: number): string {
-  return pluralise(locale, words(locale).phrases[kind], n);
-}
-
-/** Knowledge → Lessons' answer: "3 lessons shared from 1 project; none added in the last 30 days.", or the sentence for none. */
-export function orgLessonsSentence(locale: Locale, f: { lessons: number; projects: number; recent: number }): string {
-  const w = words(locale).lessons;
-  if (f.lessons === 0) return w.none;
-  return interpolate(f.recent === 0 ? w.sentenceNoneRecent : w.sentence, {
-    lessons: knowledgePhrase(locale, 'lessons', f.lessons),
-    projects: knowledgePhrase(locale, 'projects', f.projects),
-    recent: formatNumber(locale, f.recent),
-  });
-}
-
-/**
- * The four bars' title: "most" for a stage with more than half of the lessons, "more than any other" for
- * the largest that has not, the stages that share the largest number, or null when no stage has one.
- * `total` counts every lesson, those recorded in no known stage too.
- */
-export function stageBarsTitle(locale: Locale, counts: Readonly<Record<KnowledgeStage, number>>, total: number = KNOWLEDGE_STAGES.reduce((n, s) => n + counts[s], 0)): string | null {
-  const w = words(locale).lessons.bars;
-  const most = Math.max(...KNOWLEDGE_STAGES.map((s) => counts[s]));
-  if (most === 0) return null;
-  const top = KNOWLEDGE_STAGES.filter((s) => counts[s] === most);
-  if (top.length === KNOWLEDGE_STAGES.length) return w.even;
-  const stage = joinList(locale, top.map((s) => stages(locale)[s]));
-  return interpolate(top.length > 1 ? w.tied : most * 2 > total ? w.title : w.more, { stage });
-}
-
-/** One bar's label: "Delivering: 3". */
-export function stageBarLabel(locale: Locale, stage: KnowledgeStage, count: number): string {
-  return interpolate(words(locale).lessons.bars.bar, { stage: stages(locale)[stage], count: formatNumber(locale, count) });
-}
-
-/** The bars' text equivalent. */
-export function stageBarsText(locale: Locale, counts: Readonly<Record<KnowledgeStage, number>>): string {
-  const w = words(locale).lessons.bars;
-  return interpolate(w.text, { parts: KNOWLEDGE_STAGES.map((s) => stageBarLabel(locale, s, counts[s])).join(w.partsJoin) });
-}
 
 /** "Recorded on 23 November 2026, in the management stage Delivering": the stage a manager had set that day (E167). */
 export function recordedLine(locale: Locale, on: string, stage: KnowledgeStage | null): string {
   const w = words(locale).lessons;
   return stage ? interpolate(w.recorded, { date: longDate(locale, on), stage: stages(locale)[stage] }) : longDate(locale, on);
-}
-
-/** A lesson's cost or saving: "Cost: SAR 64,000.00, four weeks of the test environment and the team on standby". */
-export function costOrSavingLine(locale: Locale, c: { kind: 'cost' | 'saving'; amountMinor: number; currency: string; how: string | null }, digits: number): string {
-  const line = costOrSavingAmount(locale, c, digits);
-  return c.how ? interpolate(words(locale).costOrSaving.withHow, { line, how: c.how }) : line;
 }
 
 /**
@@ -102,45 +52,10 @@ export function fitReasonLine(locale: Locale, r: FitReasonWords): string {
   }
 }
 
-/**
- * "From other projects"'s answer: how many lessons may help, or that none fits yet; once some are
- * answered, how many of them are still to answer, so the count never reads as the cards listed.
- */
-export function offersSentence(locale: Locale, n: number, open: number = n): string {
-  const w = words(locale).offers;
-  const s = w.sentence;
-  const first = n === 0 && s.zero ? s.zero : pluralise(locale, s, n);
-  if (n === 0 || open >= n) return first;
-  const rest = open === 0 && w.open.zero ? w.open.zero : pluralise(locale, w.open, open);
-  // Arabic joins the two as one sentence, with a comma and «و».
-  return locale === 'ar' ? `${first.replace(/\.$/, '،')} ${rest}` : `${first} ${rest}`;
-}
-
-/** The Library's answer: its counts by kind and how many are due for a check, or that it is empty. */
-export function librarySentence(locale: Locale, c: { guide: number; term: number; contact: number; client_question: number; template_file: number; due: number }): string {
-  const w = words(locale).library;
-  if (c.guide + c.term + c.contact + c.client_question + c.template_file === 0) return w.empty;
-  const params = {
-    guides: knowledgePhrase(locale, 'guides', c.guide),
-    terms: knowledgePhrase(locale, 'terms', c.term),
-    contacts: knowledgePhrase(locale, 'contacts', c.contact),
-    questions: knowledgePhrase(locale, 'questions', c.client_question),
-    files: knowledgePhrase(locale, 'templateFiles', c.template_file),
-    due: formatNumber(locale, c.due),
-  };
-  return interpolate(c.due === 0 ? w.noneDue : c.due === 1 ? w.sentenceOneDue : w.sentence, params);
-}
-
 /** What an item of the Library is called: a term by its own name in the reader's language, anything else by its title. */
 export function termName(locale: Locale, item: { kind: string; title: string; fields?: Readonly<Record<string, unknown>> | null }): string {
   const name = item.kind === 'term' ? item.fields?.[locale === 'ar' ? 'arabic' : 'english'] : null;
   return typeof name === 'string' && name.trim() ? name.trim() : item.title;
-}
-
-/** When an item is to be checked, or since when it has been due for its check. */
-export function reviewLine(locale: Locale, item: { reviewOn: string; due: boolean }): string {
-  const w = words(locale).library;
-  return interpolate(item.due ? w.dueSince : w.reviewLine, { date: longDate(locale, item.reviewOn) });
 }
 
 /** "Showing 20 of 43" over a list cut short; null when it is whole. */
@@ -178,8 +93,3 @@ export const momentWords = {
     return interpolate(words(locale).moments.changeSigned, { number: String(f.number), title, date: longDate(locale, f.date) });
   },
 };
-
-/** The sprint close sheet's line for "What held us back" notes not made into anything. */
-export function closeNotesLine(locale: Locale, n: number): string {
-  return pluralise(locale, words(locale).moments.closeNotes, n);
-}

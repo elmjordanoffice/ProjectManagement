@@ -169,12 +169,6 @@ export function firstPeriodEnd(every: Exclude<BenefitEvery, 'recorded'>, started
   return periodEnd(every, startedOn);
 }
 
-/** When measuring starts, for the measure's start and the milestone's done day: null while it has not started by today. */
-export function measuringStartedOn(from: MeasureFrom | undefined, milestoneDoneOn: string | null, today: string): string | null {
-  if (!from || 'milestone' in from) return milestoneDoneOn !== null && milestoneDoneOn <= today ? milestoneDoneOn : null;
-  return from.date <= today ? from.date : null;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Values and verdicts (sections 5.3 and 5.5).
 
@@ -184,8 +178,6 @@ export const VALUE_SOURCES = ['typed', 'import'] as const;
 export type BenefitValueSource = (typeof VALUE_SOURCES)[number];
 export const VERDICTS = ['realised', 'not_realised', 'stopped', 'measuring'] as const;
 export type BenefitVerdictKey = (typeof VERDICTS)[number];
-/** The verdicts that need a reason. */
-export const VERDICTS_WITH_REASON: readonly BenefitVerdictKey[] = ['not_realised', 'stopped'];
 
 export interface BenefitValue {
   id: string;
@@ -530,6 +522,3 @@ export function readImportRows(rows: readonly (readonly ImportCellValue[])[], co
   });
   return out;
 }
-
-/** Whether a row adds a value when applied: kept rows, and corrections once a reason is given. */
-export const importAdds = (r: ImportRowReading, correcting: boolean) => r.outcome === 'keep' || (r.outcome === 'correct' && correcting);

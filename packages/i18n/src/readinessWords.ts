@@ -19,14 +19,3 @@ export function openCountsText(locale: Locale, open: { issues: number; questions
 export function openIssuesText(locale: Locale, open: { issues: number; questions: number }): string {
   return pluralise(locale, words(locale).stillOpen, open.issues + open.questions, { what: openCountsText(locale, open) });
 }
-
-/**
- * Beside "Every fact is reviewed": what is still open before planning, or, once both lists are read and hold
- * nothing open, that the facts are ready for it. A list that did not load (null) is never read as empty.
- */
-export function reviewDoneText(locale: Locale, open: { issues: number | null; questions: number | null }): string {
-  const known = { issues: open.issues ?? 0, questions: open.questions ?? 0 };
-  const review = (locale === 'ar' ? ar : en).review;
-  if (known.issues + known.questions > 0) return pluralise(locale, review.doneOpen, known.issues + known.questions, { what: openCountsText(locale, known) });
-  return open.issues === null || open.questions === null ? review.doneReopen : `${review.doneReady} ${review.doneReopen}`;
-}

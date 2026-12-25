@@ -28,9 +28,3 @@ export function monthStarts(from: number, to: number): number[] {
     month += 1;
   }
 }
-
-/** A time of day in minutes from midnight, from "09:30". */
-export function minutesOf(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-}
