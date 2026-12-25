@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
 import { createTRPCClient, httpLink, TRPCClientError } from '@trpc/client';
 import superjson from 'superjson';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { AppRouter } from '@almodeer/server/router';
-import { refreshFromPlan } from './refresh';
+import { freshenFromPlan, refreshFromPlan } from './refresh';
 import { rereadAfterConflict, rereadMatters } from '../lib/reread';
 
 const qc = new QueryClient();
@@ -46,6 +46,30 @@ describe('a change on the server, announced on the plan’s channel', () => {
     for (const key of keys) qc.setQueryData(key, { kept: true });
     await refreshFromPlan(qc, trpc);
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
+  });
+});
+
+describe('two changes one after the other, as when Undo is pressed twice', () => {
+  it('leaves what stands after the second, though an answer from between them comes last', async () => {
+    const own = new QueryClient();
+    let people = ['Yousef', 'Tariq'];
+    const late: (() => void)[] = [];
+    // The server reads at once, and its first two answers arrive after all others.
+    const queryFn = () => {
+      const read = [...people];
+      return late.length < 2 ? new Promise<string[]>((resolve) => late.push(() => resolve(read))) : Promise.resolve(read);
+    };
+    const queryKey = trpc.tasks.pathKey();
+    const stop = new QueryObserver<string[]>(own, { queryKey, queryFn }).subscribe(() => undefined);
+    people = ['Yousef', 'Sami'];
+    void freshenFromPlan(own, trpc);
+    await vi.waitFor(() => expect(late).toHaveLength(2));
+    people = ['Yousef'];
+    await freshenFromPlan(own, trpc);
+    for (const come of late) come();
+    await new Promise((over) => setTimeout(over, 20));
+    expect(own.getQueryData(queryKey)).toEqual(['Yousef']);
+    stop();
   });
 });
 

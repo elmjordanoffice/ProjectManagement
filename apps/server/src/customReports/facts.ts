@@ -29,6 +29,7 @@ import {
   type Weekday,
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
+import { stuckCommitments } from '../agile/present';
 import { commitmentTasks, readCheckins } from '../commitments/load';
 import { projectDaySql } from '../plan/clock';
 import { computePlan, moveInput, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
@@ -197,7 +198,8 @@ function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: 
 /** Commitments: the assigned tasks of the Schedule seen as promises, with their owners' parties. */
 async function commitmentFacts(tx: Tx, measure: Measure, p: Plan, ctx: ReaderContext, partyBy: PartyBy, keyOf: (id: string | null) => string | null): Promise<ReportFact[]> {
   const checkins = await readCheckins(tx, ctx.projectId);
-  const list = buildCommitments({ today: ctx.today, tasks: commitmentTasks(p.snapshot), links: p.snapshot.links, checkins, managerPersonId: p.snapshot.managerPersonId });
+  const stuckToday = await stuckCommitments(tx, ctx.projectId, p.data.agile, ctx.today);
+  const list = buildCommitments({ today: ctx.today, tasks: commitmentTasks(p.snapshot), links: p.snapshot.links, checkins, managerPersonId: p.snapshot.managerPersonId, stuckToday });
   const { phaseOf } = phasesOf(p.snapshot.tasks);
   const partyOfPerson = new Map(p.data.people.map((pe) => [pe.id, pe.party_id]));
   const status = new Map(p.snapshot.tasks.map((t) => [t.id, t.status]));

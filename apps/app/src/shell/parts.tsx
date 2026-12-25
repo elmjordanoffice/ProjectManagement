@@ -10,17 +10,18 @@ import { later } from './later';
 
 interface Shape {
   onClose: () => void;
+  failed: boolean;
   children: ReactNode;
 }
 
 type Messages = ReturnType<typeof useLook>['m'];
 
 /** The frame of a panel, under the name it has once it is there. */
-const panel = (title: (m: Messages, locale: Locale) => string) =>
-  function PanelShape({ onClose, children }: Shape) {
+const panel = (title: (m: Messages, locale: Locale, failed: boolean) => string) =>
+  function PanelShape({ onClose, failed, children }: Shape) {
     const { locale, m } = useLook();
     return (
-      <Panel open onClose={onClose} title={title(m, locale)}>
+      <Panel open onClose={onClose} title={title(m, locale, failed)}>
         {children}
       </Panel>
     );
@@ -36,11 +37,11 @@ const withTask = (taskId: string) => {
 export const TaskPanel = later(
   'task',
   () => import('../task/TaskPanel').then((it) => it.TaskPanel),
-  panel((_, locale) => taskPanelWords(locale, '').loading),
+  panel((_, locale, failed) => taskPanelWords(locale, '')[failed ? 'failed' : 'loading']),
   ({ taskId }) => withTask(taskId),
 );
 
-export const PersonPanel = later('person', () => import('../people/PersonPanel').then((it) => it.PersonPanel), panel((m) => m.common.loading));
+export const PersonPanel = later('person', () => import('../people/PersonPanel').then((it) => it.PersonPanel), panel((m) => m.team.title));
 export const AddRisk = later('risk', () => import('../registers/log/AddRisk').then((it) => it.AddRisk), panel((_, locale) => riskPageWords(locale, '').panel.title.risk));
 export const AddDecision = later('decision', () => import('../decisions/AddDecision').then((it) => it.AddDecision), panel((_, locale) => decisionPageWords(locale, '').panel.title));
 export const AboutPanel = later('about', () => import('./About').then((it) => it.AboutPanel), panel((m) => m.about.title));

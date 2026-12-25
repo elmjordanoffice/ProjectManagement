@@ -42,6 +42,14 @@ const past: List = { ...more, decisions: more.decisions.map((d, i) => (i ? d : {
 const better: List = { ...last, decisions: last.decisions.filter((d) => d.status === 'decided').map((d) => (d.outcome ? { ...d, outcome: 'better' as const } : d)) };
 /** Two years of them, as a long project keeps. */
 const many: List = { ...last, decisions: [0, 1, 2].flatMap((year) => last.decisions.map((d) => ({ ...d, id: `${d.id}${year}`, ...(d.decidedOn ? { decidedOn: `${2027 - year}${d.decidedOn.slice(4)}` } : null) }))) };
+/** A client's request that was put back to them and is decided again: in `asked` still open, in `settled` decided since. */
+const [, , review] = demo.decisions;
+const request = { ...review!, kind: 'request' as const, question: 'Add appointment reminders by text message', taskId: null, taskName: null, lookBackOn: null, toLookBack: false, changeRequestId: '01a2a6bf-0000-7000-8000-000000000010', options: 3 };
+const option = (id: string, label: string) => ({ id, label, origin: 'code' as const, consequence: null, coded: true });
+const before = { ...request, id: '01a2a6bf-0000-7000-8000-000000000011', raisedOn: '2027-02-28', decidedOn: '2027-03-02', chosen: option('ask_client', 'Ask the client first') };
+const since = { ...request, id: '01a2a6bf-0000-7000-8000-000000000012', raisedOn: '2027-03-08', replacesId: before.id };
+const asked: List = { ...demo, decisions: [{ ...since, status: 'open', chosen: null, reason: null, decidedOn: null, decidedBy: null, decideBy: '2027-03-15' }, before, review!] };
+const settled: List = { ...demo, decisions: [{ ...since, decidedOn: '2027-03-09', chosen: option('change', 'It is a change') }, before, review!] };
 const kept: Answers = { 'registers.entries': lessons };
 const drafted: Answers = { 'registers.entries': { ...lessons, drafts: [draft] } };
 const answered: Offers = { ...offers, offers: offers.offers.map((o, i) => (i === 0 ? { ...o, answer: 'useful' as const } : i === 1 ? { ...o, answer: 'made_risk' as const, riskId: '01a2a6e6-0000-7000-8000-000000000002' } : { ...o, answer: 'not_relevant' as const })) };
@@ -58,6 +66,8 @@ export default {
   back: plan({ list: { ...demo, decisions: demo.decisions.filter((d) => d.status === 'decided') } }),
   better: plan({ list: better }),
   worse: plan({ list: last }),
+  askedAgain: plan({ list: asked }),
+  decidedAgain: plan({ list: settled }),
   many: plan({ list: many }),
   decidedOnly: plan({ list: many, params: { filter: 'decided' } }),
   coManager: plan({ who: 'hana', list: listOf('more', 'hana') }),
@@ -88,6 +98,7 @@ export default {
   offeredFinished: plan({ params: OTHERS, over: { 'lessons.offers': offers, ...finished } }),
   offeredNone: plan({ params: OTHERS }),
   table: plan({ table: true, list: last }),
+  tableReplaced: plan({ table: true, list: settled }),
   tableLessons: plan({ table: true, params: LESSONS, over: kept }),
   tableEmpty: plan({ table: true, list: { ...demo, decisions: [] } }),
   tableNotShared: plan({ table: true, who: 'omar', over: { 'registerPages.reach': { views: { log: false, lessons: false, 'from-others': false } }, 'decisions.list': { ...demo, decisions: [] } } }),

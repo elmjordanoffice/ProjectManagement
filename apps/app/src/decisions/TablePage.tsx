@@ -17,7 +17,7 @@ import { useSession } from '../state/session';
 import { DotsThreeIcon } from '../ui/icons';
 import { useDecisionWords } from './parts';
 import { decisionHref } from './place';
-import { dayOf, groupsOf } from './view';
+import { dayOf, groupsOf, replacedOf } from './view';
 
 type Register = 'log' | 'lessons';
 const LOG = '/plan/decisions';
@@ -96,7 +96,7 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
   const { project } = useSession();
   const w = useDecisionWords(log.today);
   const [exporting, setExporting] = useState(false);
-  const columns = useDecisionColumns(w, layout === 'phone');
+  const columns = useDecisionColumns(log.decisions, w, layout === 'phone');
   const groups = groupsOf(log.decisions, 'all');
   const rows = groups.flatMap((g) => g.decisions);
   const kinds = m.money.decisions.kinds;
@@ -115,7 +115,7 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
               mark: <Stone state={stoneOf(d)} />,
               note: (
                 <Words as="note" tone={d.late ? 'lateInk' : 'mute'}>
-                  {[kinds[d.kind], dayOf(d) ? (d.late ? w.pastOf(d.decideBy!) : w.shortDay(dayOf(d)!)) : null].filter(Boolean).join(' · ')}
+                  {[kinds[d.kind], dayOf(d) ? (d.late ? w.pastOf(d.decideBy!) : w.shortDay(dayOf(d)!)) : null, replacedOf(d, log.decisions).after ? w.replaced.state : null].filter(Boolean).join(' · ')}
                 </Words>
               ),
             })}
@@ -129,12 +129,13 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
   );
 }
 
-function useDecisionColumns(w: DecisionPageWords, phone: boolean): Column<DecisionItem>[] {
+function useDecisionColumns(decisions: readonly DecisionItem[], w: DecisionPageWords, phone: boolean): Column<DecisionItem>[] {
   const { locale, m } = useLook();
   return useMemo(() => {
     const { kinds, statuses } = m.money.decisions;
     const day = (on: string | null) => (on ? w.shortDay(on) : '');
     const name = (d: DecisionItem) => questionOf(locale, d);
+    const state = (d: DecisionItem) => (replacedOf(d, decisions).after ? w.replaced.state : statuses[d.status]);
     return [
       { id: 'question', title: w.columns.question, width: 'rest', cell: phone ? name : (d) => <Cell record>{name(d)}</Cell>, sort: name },
       { id: 'kind', title: w.columns.kind, width: 124, cell: (d) => kinds[d.kind], sort: (d) => kinds[d.kind] },
@@ -154,7 +155,7 @@ function useDecisionColumns(w: DecisionPageWords, phone: boolean): Column<Decisi
           ),
         sort: (d) => d.decideBy,
       },
-      { id: 'state', title: w.columns.state, width: 104, cell: (d) => statuses[d.status], sort: (d) => d.status },
+      { id: 'state', title: w.columns.state, width: 104, cell: state, sort: state },
       { id: 'chosen', title: w.columns.chosen, width: 220, cell: (d) => (d.chosen ? <Cell record>{optionLabel(locale, d.chosen)}</Cell> : '') },
       { id: 'reason', title: w.columns.reason, width: 240, cell: (d) => (d.reason ? <Cell record>{d.reason}</Cell> : '') },
       { id: 'decided', title: w.columns.decided, width: 150, cell: (d) => (d.decidedOn ? <Cell>{[d.decidedBy ? w.person(d.decidedBy) : null, day(d.decidedOn)].filter(Boolean).join(' · ')}</Cell> : ''), sort: (d) => d.decidedOn },
@@ -175,7 +176,7 @@ function useDecisionColumns(w: DecisionPageWords, phone: boolean): Column<Decisi
         sort: (d) => d.outcome,
       },
     ];
-  }, [w, phone, locale, m]);
+  }, [decisions, w, phone, locale, m]);
 }
 
 function Lessons({ offered }: { offered: readonly Register[] }) {
