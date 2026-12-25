@@ -279,7 +279,10 @@ const meantime: Check[] = [
       const field = goalOf(page, lang);
       for (let tries = 0; tries < 20 && (await field.inputValue()) !== 'Pick up a refill without waiting at the counter.'; tries += 1) await page.waitForTimeout(50);
       if ((await field.inputValue()) !== 'Pick up a refill without waiting at the counter.') return `the field holds "${await field.inputValue()}"`;
-      return (await field.evaluate((el) => el === document.activeElement)) ? null : `the keyboard is on "${(await focused(page)).name}"`;
+      // The keyboard comes to it once the words are in it.
+      const here = () => field.evaluate((el) => el === document.activeElement);
+      for (let tries = 0; tries < 20 && !(await here()); tries += 1) await page.waitForTimeout(50);
+      return (await here()) ? null : `the keyboard is on "${(await focused(page)).name}"`;
     },
   },
   {
