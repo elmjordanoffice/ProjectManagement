@@ -151,7 +151,7 @@ export const talkEn = {
   /** The panel for what was said elsewhere. */
   said: { words: 'Write what was said first', who: 'Choose who said it first', day: 'Choose the day first', added: 'Added to the messages' },
   announcing: { title: 'Announce to the team', words: 'What the team has to know', last: 'On top until', do: 'Announce it', first: 'Write what they have to know first', done: 'Announced' },
-  files: { title: 'Files and pinned messages', openIt: 'Open it in full', save: 'Download', goTo: 'Go to the message', link: 'Its address in Teams', saveLink: 'Save the link', dropLink: 'Take the link off' },
+  files: { title: 'Files and pinned messages', openIt: 'Open it in full', save: 'Download', goTo: 'Go to the message', link: 'Its address in Teams', saveLink: 'Save the link', dropLink: 'Take the link off', keepOne: 'Keep a file in the archive', which: 'Which file' },
   find: { title: 'Find in the conversation', start: 'Type a word from a message or a file’s name.', inFile: 'In the file {name}' },
   remove: { do: 'Remove it', keep: 'Leave it' },
   /** On a record's own page: the messages that name it, and taking the words it was made from off it. */

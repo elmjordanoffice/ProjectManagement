@@ -208,7 +208,7 @@ export function About({ f, seers, noSeers, today, two, onChange, onTask }: { f: 
     ...(signedCopyOf ? [{ key: signedCopyOf.id, name: interpolate(w.signed, { paper: isolate(signedCopyOf.label) }), note: '', open: { href: `/plan/documents/outgoing/${signedCopyOf.id}` } }] : []),
     ...(fromTask ? [{ key: fromTask.id, name: fromTask.name, record: true, note: w.task, open: { onPress: () => onTask(fromTask.id) } }] : []),
   ];
-  const talk = useSaidOf({ type: 'source_document', id: f.id });
+  const talk = useSaidOf({ type: 'source_document', id: f.id }, f.fromConversation);
   const on = (what: Changing) => (onChange ? () => onChange(what) : null);
   const parts = [
     seers ? (

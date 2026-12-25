@@ -30,6 +30,9 @@ type Naming = AppRouterOutputs['conversation']['mentionedOn']['messages'];
 export interface SaidOfRecord {
   w: SaidOfWords;
   projectId: string;
+  /** The messages it came from, in the order they were written. */
+  from: readonly { id: string; on: string }[];
+  /** The words it was made from. */
   came: Came | null;
   /** The latest messages that name it, the newest first, without those it came from. */
   naming: Naming;
@@ -42,27 +45,29 @@ const isIn = <T extends string>(list: readonly T[], type: string): type is T => 
 /** The conversation says "not found" of a record that is not for this reader, and of itself. */
 const unread = (read: { isError: boolean; error: unknown; data: unknown }) => read.isError && !read.data && errorCode(read.error) !== 'notFound';
 
-/** What was said of a record; null where nothing was, and for whoever doesn't read the channel. */
-export function useSaidOf({ type, id }: RecordOf): SaidOfRecord | null {
+/** What was said of a record; null where nothing was, and for whoever doesn't read the channel. `sentIn`: the message a file was kept from, which the file itself knows. */
+export function useSaidOf({ type, id }: RecordOf, sentIn: { messageId: string; on: string } | null = null): SaidOfRecord | null {
   const { locale } = useLook();
   const trpc = useTRPC();
   const { org, project, projectRole } = useSession();
   const today = useProject().data?.today;
   const projectId = project && readsTeamChannel({ orgRole: org.role, projectRole }) ? project.id : null;
-  const from = useQuery(trpc.conversationRecords.fromChannel.queryOptions(projectId && isIn(RECORD_TABLES, type) ? { projectId, type, recordId: id } : skipToken));
+  const made = useQuery(trpc.conversationRecords.fromChannel.queryOptions(projectId && isIn(RECORD_TABLES, type) ? { projectId, type, recordId: id } : skipToken));
   const named = useQuery(trpc.conversation.mentionedOn.queryOptions(projectId && isIn(MESSAGE_RECORDS, type) ? { projectId, record: { type, id } } : skipToken));
   const w = useMemo(() => (today ? saidOfWords(locale, today) : null), [locale, today]);
   if (!w || !projectId) return null;
-  const came = from.data?.from ?? null;
-  const naming = (named.data?.messages ?? []).filter((one) => !came?.messages.some((m) => m.id === one.id));
+  const came = made.data?.from ?? null;
+  const from = [...(sentIn ? [{ id: sentIn.messageId, on: sentIn.on }] : []), ...(came?.messages ?? [])];
+  const naming = (named.data?.messages ?? []).filter((one) => !from.some((m) => m.id === one.id));
   const [latest] = naming;
-  const last = came?.messages.at(-1);
-  const lost = [from, named].filter(unread);
+  const last = from.at(-1);
+  const lost = [made, named].filter(unread);
   if (!last && !latest && !lost.length) return null;
   return {
     w,
     projectId,
-    came: last ? came : null,
+    from,
+    came,
     naming,
     note: last ? w.fromShort(last.on) : latest ? w.by(whoSaid(latest), latest.onDay) : w.unread,
     failed: lost.length ? { error: lost[0]!.error, retry: () => lost.forEach((read) => void read.refetch()) } : null,
@@ -85,11 +90,11 @@ function useWayTo(projectId: string, before?: () => void) {
 
 /** All of it, under whatever its page calls it by. `before` is done first on the way to a message: a panel closes. */
 export function SaidOf({ of, before }: { of: SaidOfRecord; before?: () => void }) {
-  const { w, came, naming, failed } = of;
+  const { w, from, came, naming, failed } = of;
   const { locale } = useLook();
   const to = useWayTo(of.projectId, before);
   // Two messages of one day are one line: the later of them says the thing, the other what it answers.
-  const days = came ? [...new Map(came.messages.map((m) => [m.on, m.id])).entries()] : [];
+  const days = [...new Map(from.map((m) => [m.on, m.id])).entries()];
   const [trpc, client, cache] = [useTRPC(), useTRPCClient(), useQueryClient()];
   /** Those whose words were taken off while the page was open: it says so in their place. */
   const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
@@ -117,7 +122,7 @@ export function SaidOf({ of, before }: { of: SaidOfRecord; before?: () => void }
       ) : null}
       {naming.length ? (
         <View style={{ gap: 4 }}>
-          {came ? <Over>{w.names}</Over> : null}
+          {days.length ? <Over>{w.names}</Over> : null}
           <Rows label={w.names}>
             {naming.map((one) => {
               const words = lineOf(locale, one, w.closed);

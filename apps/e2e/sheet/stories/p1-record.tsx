@@ -74,7 +74,7 @@ export default {
   /** A risk that was here already and was linked to a message, for the managers, and for whoever only reads the channel. */
   risk: risk(talk(came({ kept: [{ ...came().kept[0]!, made: false }] }), [4])),
   reader: risk(talk(team), risks.as('yousef')),
-  file: served({ at: '/plan/documents/f1', params: { documentId: 'f1' }, answers: { ...archived, 'archive.file': files.guide, ...talk(null, [5]) } }, () => <FilePage id="f1" name="User guide" />),
+  file: served({ at: '/plan/documents/f1', params: { documentId: 'f1' }, answers: { ...archived, 'archive.file': { ...files.guide, fromConversation: { messageId: 'm5', channelId: 'c1', on: '2027-03-09' } }, ...talk(null, [5]) } }, () => <FilePage id="f1" name="User guide" />),
   letter: served({ at: '/plan/documents/outgoing/r1', params: { id: 'r1' }, answers: { 'projects.get': plan['projects.get'], ...around, ...inBoth(pages.draft), ...talk(null, [8]) } }, () => (
     <Pressed each={[/^(More|المزيد)$/, ...FOLD]}>
       <OutgoingPage id="r1" />

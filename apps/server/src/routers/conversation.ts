@@ -25,6 +25,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager } from '../access';
+import { keptAs } from '../conversation/archive';
 import { recordable, recordCards } from '../conversation/cards';
 import { loadChannels, loadDetails, loadMarks, loadNewer, loadPage, loadReplies, mentionable, mentionedOn, readersOf, searchMessages } from '../conversation/load';
 import { conversationPaths } from '../conversation/paths';
@@ -170,12 +171,12 @@ export const conversationRouter = router({
     }),
   ),
 
-  /** What a sent file's bytes are, for "Keep in the archive", which asks for a description of a scan or a picture. */
+  /** What a sent file's bytes are, for "Keep in the archive", which asks for a description of a scan or a picture, and the archive's file that already holds it. */
   fileText: orgProcedure.input(fileInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const f = await sentFile(tx, ctx, input.fileId);
       const kind = await classifyArchiveFile(await ctx.files.get(f.file_key));
-      return { textState: kind.ok ? kind.textState : ('none' as const) };
+      return { textState: kind.ok ? kind.textState : ('none' as const), keptAs: await keptAs(tx, f) };
     }),
   ),
 
@@ -186,6 +187,8 @@ export const conversationRouter = router({
         kind: z.enum(ARCHIVE_FILE_KINDS),
         title: z.string().trim().min(1).max(200),
         lifecycle: z.enum(FILE_LIFECYCLES_SET),
+        /** The day the file itself bears. Without one it is dated by the day it was added. */
+        datedOn: z.iso.date().nullable().default(null),
         description: z.string().trim().max(MAX_DESCRIPTION).nullable(),
         tags: FileTagsSchema,
         roles: z.array(z.enum(['team', 'sponsor', 'observer'])).max(3),
@@ -199,10 +202,7 @@ export const conversationRouter = router({
         const contentType = sniffed.ok ? sniffed.contentType : null;
         const textState = sniffed.ok ? sniffed.textState : 'none';
         if ((textState === 'image' || textState === 'scan') && !input.description) throw new TRPCError({ code: 'BAD_REQUEST', message: 'descriptionNeeded' });
-        const kept = (
-          await tx.execute<{ id: string }>(sql`select id from source_document where project_id = ${f.project_id} and purpose = 'archive' and file_key = ${f.file_key} and lifecycle is distinct from 'replaced' limit 1`)
-        ).rows[0];
-        if (kept) throw new TRPCError({ code: 'CONFLICT', message: 'duplicate' });
+        if (await keptAs(tx, f)) throw new TRPCError({ code: 'CONFLICT', message: 'duplicate' });
         const file = {
           fileKey: f.file_key,
           sha256: f.sha256,
@@ -212,6 +212,7 @@ export const conversationRouter = router({
           textState,
           kind: input.kind,
           title: input.title,
+          datedOn: input.datedOn,
           lifecycle: input.lifecycle,
           description: input.description,
           tags: input.tags,
