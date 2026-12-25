@@ -414,12 +414,16 @@ for (const { name, managed } of [
       await shot(page, '8-checked');
 
       await page.goto(`${origin}/plan/team`);
-      await page.getByRole('button', { name: 'Invite someone' }).first().click();
-      const invite = page.getByRole('dialog', { name: 'Invite someone' });
+      await page.getByRole('button', { name: 'Add someone' }).first().click();
+      const invite = page.getByRole('dialog', { name: 'Add someone' });
+      await invite.getByRole('textbox', { name: 'Name' }).fill(GUEST.name!);
+      // Our own side comes first.
+      await invite.getByRole('radiogroup').first().getByRole('radio').first().click();
+      await invite.getByRole('button', { name: 'Yes', exact: true }).click();
       await invite.getByRole('textbox', { name: 'Work email' }).fill(GUEST.email!);
       await invite.getByRole('radio', { name: /^Co-\u2060?manager/ }).click();
       await shot(page, '9-invite');
-      await invite.getByRole('button', { name: 'Make the invitation' }).click();
+      await invite.getByRole('button', { name: 'Add them and make the invitation' }).click();
       const link = (await page.getByText(/\/invite\//).textContent())!.trim();
 
       const guest = await open();

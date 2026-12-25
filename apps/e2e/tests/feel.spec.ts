@@ -926,13 +926,19 @@ test.describe('Enter and Space', () => {
       await expect(task).toBeVisible();
     }
     await page.goto('/plan/team');
-    await page.getByRole('button', { name: 'Invite someone' }).focus();
+    await page.getByRole('button', { name: 'Add someone' }).focus();
     await page.keyboard.press('Enter');
     const roles = page.getByRole('dialog').getByRole('radio');
-    for (const [key, name] of [['Enter', /^Client representative/], ['Space', /^Observer/]] as const) {
-      await roles.filter({ hasText: name }).focus();
+    const signs = page.getByRole('dialog').getByRole('button', { name: 'Yes', exact: true });
+    for (const [key, choice, chosen] of [
+      ['Enter', roles.filter({ hasText: /^Qamar Health Cluster/ }), 'aria-checked'],
+      ['Space', signs, 'aria-pressed'],
+      ['Space', roles.filter({ hasText: /^Observer/ }), 'aria-checked'],
+      ['Enter', roles.filter({ hasText: /^Client representative/ }), 'aria-checked'],
+    ] as const) {
+      await choice.focus();
       await page.keyboard.press(key);
-      await expect(roles.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
+      await expect(choice).toHaveAttribute(chosen, 'true');
     }
     expect(broke).toEqual([]);
   });
@@ -1895,16 +1901,19 @@ test.describe('a part of the app that the browser doesn’t have', () => {
 test.describe('what is filled in wrongly', () => {
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
   for (const [lang, w] of [
-    ['en', { invite: 'Invite someone', create: 'Make the invitation', wrong: 'Write an email address, like name@company.example.' }],
-    ['ar', { invite: 'دعوة شخص', create: 'إنشاء الدعوة', wrong: 'يلزم بريد إلكتروني صحيح، مثل name@company.example.' }],
+    ['en', { add: 'Add someone', yes: 'Yes', create: 'Add them and make the invitation', wrong: 'Write an email address, like name@company.example.' }],
+    ['ar', { add: 'إضافة شخص', yes: 'نعم', create: 'إضافته وإنشاء الدعوة', wrong: 'يلزم بريد إلكتروني صحيح، مثل name@company.example.' }],
   ] as const)
     test(`is told in the app’s own words, ${lang}`, async ({ page }) => {
       await signInAs(page, USERS.layla.email, null);
       await setLanguage(page.request, lang);
       await page.goto('/plan/team');
-      await page.getByRole('button', { name: w.invite }).click();
+      await page.getByRole('button', { name: w.add }).click();
       const sheet = page.getByRole('dialog');
-      await sheet.getByRole('textbox').first().fill('layla at qamar');
+      await sheet.getByRole('textbox').first().fill('Nadia Karam');
+      await sheet.getByRole('radio', { name: /^Qamar Health Cluster/ }).click();
+      await sheet.getByRole('button', { name: w.yes, exact: true }).click();
+      await sheet.getByRole('textbox').last().fill('layla at qamar');
       await sheet.getByRole('button', { name: w.create }).click();
       await expect(sheet.getByText(w.wrong)).toBeVisible();
     });

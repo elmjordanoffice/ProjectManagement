@@ -58,7 +58,7 @@ export function usePressed(press: readonly RegExp[]) {
       const next = press[at];
       if (!next || ++tries === TRIES) holding(false);
       if (!next) return clearInterval(tick);
-      const found = Array.from(document.querySelectorAll<HTMLElement>('button, main a, [role="menuitem"]')).find((x) => next.test(bare(x.getAttribute('aria-label') ?? '')) || next.test(bare(x.textContent ?? '')));
+      const found = Array.from(document.querySelectorAll<HTMLElement>('button, main a, [role="menuitem"], [role="radio"]')).find((x) => next.test(bare(x.getAttribute('aria-label') ?? '')) || next.test(bare(x.textContent ?? '')));
       if (!found) return;
       found.click();
       at += 1;
