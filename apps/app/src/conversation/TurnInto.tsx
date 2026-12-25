@@ -17,7 +17,7 @@ import { ByWhen, ByWhom, type Seat } from './Giving';
 import { useSaving } from './saving';
 import { Quoted, RecordLine } from './Saying';
 import { useTalk } from './talk';
-import { forgetMessage, type Turning } from './turned';
+import { begunFrom, forgetMessage, readsOtherwise, type Turning } from './turned';
 import { daysOffered, draftOf, OWNED, shownOf, type Typed } from './turning';
 
 /** How far ahead a promise can be due. */
@@ -46,7 +46,7 @@ export function TurnInto({ from, first, onClose }: { from: { messageId: string }
     if (removed && about) forgetMessage(about);
   }, [removed, about]);
   const filled = removed ? undefined : read.data;
-  const type = (next: Typed) => form.set({ ...next, about: filled?.message.id });
+  const type = (next: Typed) => form.change((was) => ({ ...was, ...next, ...(filled && begunFrom(was, filled)) }));
   const { busy, refused, save: saving, forget } = useSaving();
   // One press sent again, because its answer was lost, is the same press: the server gives back what it made.
   const pressed = useRef({ of: '', id: '' });
@@ -188,6 +188,11 @@ function Filled({ filled, kind, onKind, typed, back, type, spot, onLink }: { fil
             </View>
           ))}
         </View>
+      ) : null}
+      {readsOtherwise(back.written, filled) ? (
+        <Words as="note" weight="600">
+          {turn.changedSince}
+        </Words>
       ) : null}
       <Brought of={back} />
       <View ref={spot('what')}>

@@ -17,6 +17,7 @@ import { errorCode } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { usePeople, useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
+import { useShut } from '../../state/goOn';
 import { InProject, useSession } from '../../state/session';
 import { ArrowsOutSimpleIcon, DownloadSimpleIcon, PencilSimpleIcon } from '../../ui/icons';
 import { untilHere, type Asked } from '../../ui/untilHere';
@@ -77,9 +78,10 @@ function Kept({ f, today, elsewhere, back }: { f: ArchiveFile; today: string; el
   const [people, index] = [sides.data, files.data];
   const steps = useFileSteps(f);
   const [open, setOpen] = useState<Changing | null>(null);
+  const own = useShut(open, setOpen);
   const shut = () => {
-    setOpen(null);
-    steps.reset();
+    // What another panel is saving, or failed with, is its own.
+    if (own()) steps.reset();
   };
   useInFrame({ name: f.title, back, wide: true, alone: true, quiet: true });
   // The link was signed for a few minutes, so it can be refused, and on the web that is known only once the file is fetched.

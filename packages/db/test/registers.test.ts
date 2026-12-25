@@ -551,7 +551,7 @@ describe('the owner’s one tap: app.set_entry_status', () => {
       const { version } = await read(q, FIXTURE.risk('hosting'));
       await tap(q, FIXTURE.risk('hosting'), version as number, 'open', '2027-03-11', TODAY, 'Approval asked for on 9 March.');
       await actAs(q, U.faris.id);
-      const [audit] = await q("select action, actor_user_id, details from audit_event where subject_id = $1 order by at desc limit 1", [FIXTURE.risk('hosting')]);
+      const [audit] = await q("select action, actor_user_id, details from audit_event where subject_id = $1 order by at desc, cmin::text::bigint desc limit 1", [FIXTURE.risk('hosting')]);
       expect(audit).toMatchObject({ action: 'register_entry.status', actor_user_id: U.yousef.id });
       expect(Object.keys(audit!.details as object).sort()).toEqual(['kind', 'number', 'origin', 'state', 'status', 'version']);
       expect(JSON.stringify(audit!.details)).not.toMatch(/Approval|hosting|2027/);
@@ -659,7 +659,7 @@ describe('proposed changes: app.apply_proposal', () => {
       expect(await q('select review_on::text, version from register_entry where id = $1', [FIXTURE.risk('hosting')])).toEqual([{ review_on: '2027-03-11', version: before + 1 }]);
       expect(await q('select state, decided_by from register_proposal where id = $1', [FIXTURE.proposal])).toEqual([{ state: 'applied', decided_by: U.hana.id }]);
       await actAs(q, U.faris.id);
-      const [audit] = await q("select action, details from audit_event where subject_id = $1 order by at desc limit 1", [FIXTURE.risk('hosting')]);
+      const [audit] = await q("select action, details from audit_event where subject_id = $1 order by at desc, cmin::text::bigint desc limit 1", [FIXTURE.risk('hosting')]);
       expect(audit).toMatchObject({ action: 'register_entry.apply', details: { proposal: FIXTURE.proposal } });
       await actAs(q, U.hana.id);
       await expect(q("select app.apply_proposal($1, null, '2027-03-10')", [FIXTURE.proposal])).rejects.toThrow(/notOpen/);

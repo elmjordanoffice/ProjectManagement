@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { goOnFrom, type Place } from './goOn';
+import { goOnFrom, turnFrom, type Beside, type Place } from './goOn';
 
-vi.mock('expo-router', () => ({ usePathname: () => '/' }));
-vi.mock('../plan/said', () => ({ useSaid: () => ({ success: () => undefined, error: () => undefined }) }));
+vi.mock('expo-router', () => ({}));
+vi.mock('../kit/look', () => ({}));
+vi.mock('../plan/said', () => ({}));
+vi.mock('../ui', () => ({}));
 
 const pressedIn = (at: string) => {
   const place: Place = { at, open: true };
@@ -24,7 +26,10 @@ describe('what happens once the server has answered', () => {
     place.open = false;
     goOn(go, 'Your report is ready.');
     expect(go).not.toHaveBeenCalled();
-    expect(say).toHaveBeenCalledExactlyOnceWith('Your report is ready.');
+    expect(say).toHaveBeenCalledExactlyOnceWith('Your report is ready.', undefined);
+    const way = () => undefined;
+    goOn(go, 'Your report is ready.', 'success', way);
+    expect(say).toHaveBeenLastCalledWith('Your report is ready.', way);
   });
 
   it('is asked of what the page stood on at the press: the same page on another record is another place', () => {
@@ -32,7 +37,7 @@ describe('what happens once the server has answered', () => {
     place.at = '/plan/what-if/new second';
     goOn(go, 'Kept');
     expect(go).not.toHaveBeenCalled();
-    expect(say).toHaveBeenCalledExactlyOnceWith('Kept');
+    expect(say).toHaveBeenCalledExactlyOnceWith('Kept', undefined);
     // Pressed again there, it is that one's own.
     goOnFrom(place, saying)(go);
     expect(go).toHaveBeenCalledOnce();
@@ -44,7 +49,7 @@ describe('what happens once the server has answered', () => {
     goOn(go, 'The file wasn’t added. Try again.', 'error');
     expect(go).not.toHaveBeenCalled();
     expect(say).not.toHaveBeenCalled();
-    expect(fail).toHaveBeenCalledExactlyOnceWith('The file wasn’t added. Try again.');
+    expect(fail).toHaveBeenCalledExactlyOnceWith('The file wasn’t added. Try again.', undefined);
   });
 
   it('says nothing where there is nothing to say', () => {
@@ -53,5 +58,49 @@ describe('what happens once the server has answered', () => {
     goOn(go);
     expect(go).not.toHaveBeenCalled();
     expect(say).not.toHaveBeenCalled();
+  });
+});
+
+describe('what an answer may do with the panels of a page', () => {
+  type Panel = 'judge' | 'change' | 'drafts' | 'invite' | 'invitation' | null;
+  /** A page that holds one panel at a time. `drawn` gives what a panel is handed as it is drawn. */
+  const page = (first: Panel) => {
+    const beside: Beside<Panel> = { now: { of: first }, drawn: true };
+    const open = (of: Panel) => void (beside.now = { of });
+    return { beside, open, drawn: () => turnFrom(beside.now, beside, open) };
+  };
+
+  it('shuts the panel it was sent from, or puts the next one in its place, and says that it did', () => {
+    const { beside, open, drawn } = page('judge');
+    expect(drawn()(null)).toBe(true);
+    expect(beside.now.of).toBeNull();
+    open('change');
+    expect(drawn()('drafts')).toBe(true);
+    expect(beside.now.of).toBe('drafts');
+  });
+
+  it('leaves the panel that was opened since, also where it is the same one opened again', () => {
+    const { beside, open, drawn } = page('judge');
+    const sent = drawn();
+    open(null);
+    open('change');
+    expect(sent(null)).toBe(false);
+    expect(beside.now.of).toBe('change');
+    open('judge');
+    expect(sent(null)).toBe(false);
+    expect(beside.now.of).toBe('judge');
+  });
+
+  it('opens nothing for somebody who has shut it, or has left the page', () => {
+    const { beside, open, drawn } = page('invite');
+    const sent = drawn();
+    open(null);
+    expect(sent('invitation')).toBe(false);
+    expect(beside.now.of).toBeNull();
+    open('invite');
+    const late = drawn();
+    beside.drawn = false;
+    expect(late('invitation')).toBe(false);
+    expect(beside.now.of).toBe('invite');
   });
 });

@@ -52,7 +52,7 @@ export function InvitationPanel({ id, read, w, onClose }: { id: string; read: Pi
     void Linking.openURL(mailTo(of.email, w.mailOf({ from: me.user.name, project: project?.name ?? '', link: of.link, until })));
     hand();
   };
-  const gone = () => withdraw.mutate(of.id, { onSuccess: () => (onClose(), tell(l.withdrawn)) });
+  const gone = () => void withdraw.mutateAsync(of.id).then(() => (onClose(), tell(l.withdrawn)), () => undefined);
   const told = of.handedOn ? w.invitedOf(dayOf(of.handedOn), dayOf(new Date())) : null;
   const part = m.projectRoles[of.projectRole];
   const foot = sure ? (

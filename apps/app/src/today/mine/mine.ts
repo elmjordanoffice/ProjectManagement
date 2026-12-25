@@ -14,6 +14,18 @@ export const ownOpen = (work: Work): Commitment[] => work.commitments.filter((c)
 export const stillMine = (work: Work): Commitment[] => ownOpen(work).filter((c) => !c.delivered);
 /** The next of a piece's dates: its second once the first has passed. */
 export const dateOf = (work: Work, c: Commitment): string => (c.due < work.today && c.otherDue && c.otherDue >= work.today ? c.otherDue : c.due);
+/** An answer about a piece that was begun: null for whatever wasn't chosen, which follows the piece. */
+export interface Begun {
+  on: string | null;
+  level: Confidence | null;
+  share: string | null;
+  help: string | null;
+}
+export const NOT_BEGUN: Begun = { on: null, level: null, share: null, help: null };
+export const isBegun = (it: Begun): boolean => !!(it.on ?? it.level ?? it.share ?? it.help?.trim());
+/** What is offered of it on another day: all but a day that has passed since, which can't be promised any more. */
+export const begunStill = (was: Begun, today: string): Begun => (was.on !== null && was.on < today ? { ...was, on: null } : was);
+
 /** A piece of the reader's own, as far as a question about it goes: the plan's, or one a client or vendor owes. */
 export type OwnPiece = Pick<Commitment, 'taskId' | 'name' | 'due' | 'otherDue' | 'overdue' | 'milestone' | 'kept' | 'doneOn' | 'percentComplete'> & { owners: readonly Pick<Commitment['owners'][number], 'personId' | 'confidence' | 'checkedOn' | 'expectedOn'>[] };
 /** What the reader last said about a piece of theirs. */

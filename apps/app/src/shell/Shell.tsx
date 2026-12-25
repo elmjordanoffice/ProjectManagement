@@ -161,7 +161,11 @@ function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { curre
   const byPath = useByPath();
   // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
   const own = facts.spaces.find((space) => space.id === facts.here.space);
-  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []), usePartsAhead());
+  const pagesOf = (space: (typeof facts.spaces)[number]) => space.groups.flat().flatMap(({ href }) => href ?? []);
+  const likely = layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : pagesOf(own);
+  // From Today the late days go along to the Schedule (`between.tsx`), so it is there before the first way to it is pressed.
+  const crossed = own?.id === 'today' && facts.spaces.some((space) => pagesOf(space).includes(PAGE_HREF.schedule)) ? [PAGE_HREF.schedule] : [];
+  usePagesAhead([...crossed, ...likely], usePartsAhead());
   const asks = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
 
   const beside = deputy && facts.deputy !== null && layout === 'desktop';

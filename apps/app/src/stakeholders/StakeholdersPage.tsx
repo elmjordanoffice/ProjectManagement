@@ -16,6 +16,7 @@ import { useRegisterReach, type Item, type OpenGap, type StakeholderRow } from '
 import { ExportOf } from '../registers/log/ExportOf';
 import { viewsOffered } from '../registers/views';
 import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useDid } from '../state/history';
 import { Icon } from '../ui/Icon';
@@ -74,7 +75,8 @@ function Loaded({ read }: { read: StakesRead }) {
   const answer = useNeeded(acts, w, (key) => land(`next:${key}`));
   const { manages, edits, audiences, people, messages, drafts } = read;
   const open = (id: string | undefined) => router.setParams({ entry: id });
-  const close = () => setBeside(null);
+  const close = useShut(beside, setBeside);
+  const leave = useShut(entry ?? null, () => open(undefined));
   const says = headlineFor({ locale, today: read.today }, { manages, audiences, people: people.length, messages: messages.length });
   const person = [...people, ...drafts.people].find((r) => r.id === entry) ?? null;
   const message = person ? null : ([...messages, ...drafts.messages].find((i) => i.id === entry) ?? null);
@@ -185,7 +187,7 @@ function Loaded({ read }: { read: StakesRead }) {
           onDone={() => {
             close();
             tell(w.aside.done);
-            if (entry === beside.of.id) open(undefined);
+            if (entry === beside.of.id) leave();
           }}
         />
       ) : null}
