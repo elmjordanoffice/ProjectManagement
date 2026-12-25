@@ -848,6 +848,23 @@ const checks: Check[] = [
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
     },
   },
+  ...([[1440, 8, 'أسابيع'], [820, 4, 'أسابيع'], [390, 2, 'أسبوعين']] as const).map(
+    ([width, weeks, ar]): Check => ({
+      name: `flow over time: ${weeks} weeks are drawn at ${width}, and the words for the picture say so`,
+      story: 'p2-sprint/flowEightWeeks',
+      width,
+      run: async (page, lang) => {
+        const picture = page.getByRole('main').getByRole('img').filter({ has: page.locator('svg') });
+        const said = asWritten((await picture.getAttribute('aria-label'))!);
+        const words = pick(lang, `In the last ${weeks} weeks`, `في آخر ${weeks === 2 ? ar : `${weeks} ${ar}`}`);
+        if (!said.startsWith(words)) return `it says "${said}"`;
+        // A bar is a box for each of its columns, one over another.
+        const starts = await picture.locator('path:not([fill="none"])').evaluateAll((all) => all.map((one) => parseFloat(one.getAttribute('d')!.slice(1))).sort((a, b) => a - b));
+        const days = starts.filter((x, i) => i === 0 || x - starts[i - 1]! > 3).length;
+        return days === weeks * 5 ? null : `${days} days are drawn`;
+      },
+    }),
+  ),
   ...(
     [
       ['plan', [1440, 820, 390], '1 contract date missed', 'فات موعد واحد في العقد'],

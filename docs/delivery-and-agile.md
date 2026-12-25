@@ -841,7 +841,7 @@ Continuous flow is agile work with no sprints: items are pulled through the boar
 - **Drawn as:** one stacked bar per working day, its parts the columns from done at the base upward, each part `ink` for done and steps of `ink-muted` and `fill` above, with 2 px gaps between parts. This is the cumulative flow diagram, drawn as bars because the visual language draws no filled areas (`docs/design-system.md` section 14.5; decision E60). Each column's name sits at the end of its part on the last bar. A widening part is work piling up in that column.
 - **The title:** "{column} has grown from {a} to {b} items in two weeks." «زاد ما في «{column}» من {a} إلى {b} خلال أسبوعين.» naming the column whose count grew most over the last ten working days; with none grown, "No column has grown in two weeks." «لم يزد ما في أي عمود خلال أسبوعين.»
 - **Too little data:** fewer than five working days with a move: not drawn, "Flow over time shows once five working days hold a move." «يظهر التدفّق عبر الزمن بعد خمسة أيام عمل فيها نقل بند.»
-- **Drawings:** phone, the last two weeks, bars 8 wide; tablet, the last four weeks; desktop, the last eight weeks.
+- **Drawings:** phone, the last two weeks, bars 8 wide; tablet, the last four weeks; desktop, the last eight weeks. The words a screen reader hears for the picture say how many weeks it shows; the list beside it holds all eight at every width.
 
 ### 14.3 Item age «عمر البنود»
 
