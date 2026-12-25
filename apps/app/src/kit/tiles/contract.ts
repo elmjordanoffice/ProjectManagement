@@ -60,6 +60,11 @@ export interface TileProps {
   open?: Way;
   tone?: TileTone;
   size?: TileSize;
+  /**
+   * As tall as what it holds, on the ground of the page, beside one that goes on for longer. Only where nothing stands under it:
+   * in the last row, or in one that is as tall as the tile beside it. Else the tiles of a row stand at one height.
+   */
+  fits?: boolean;
   children?: ReactNode;
 }
 

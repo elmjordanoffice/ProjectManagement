@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, Ellipse, G, LinearGradient, Mask, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { isWeb } from '../../ui/web';
 import { useLook } from '../look';
 import { RAIL } from './Rail';
 import { SIDE } from './Sidebar';
@@ -40,7 +41,7 @@ export function SideLight() {
   // In a window taller than the sidebar the lowest light goes out under it, and isn't cut off at its foot.
   const height = Math.min(window.height, Math.ceil(Math.max(tall, ...LIGHTS.map(({ y, ry }) => y * tall + ry * OUT))));
   return (
-    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', zIndex: 19, top: 0, start: -before, width, height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+    <View aria-hidden pointerEvents="none" {...(isWeb ? { dataSet: { sideLight: '' } } : null)} style={{ position: 'absolute', zIndex: 19, top: 0, start: -before, width, height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
       <Svg width={width} height={height}>
         <Defs>
           {LIGHTS.map(({ colour, strength }, i) => (

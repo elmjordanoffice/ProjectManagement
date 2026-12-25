@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { healthDatesTitle, healthPageWords, interpolate, landsWords, partsWords, slipBasis, type HealthAt } from '@almodeer/i18n';
 import { Slips } from '../drawings';
-import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, useLook, useRest, useTilesInFrame, Words, type Press } from '../kit';
+import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, TileStack, useLook, useRest, useTilesInFrame, Words, type Press } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { Checked } from './Checked';
 import { askOf, checkedOf, datesOf, healthAt, heldOver, isDated, linesOf, type Area, type HealthLine } from './compose';
@@ -18,6 +18,8 @@ import { titleOf, useOpens } from './words';
 
 /** The records shown before the rest are asked for. */
 const MOST = 6;
+/** As many dates or records stand about as tall as the measures beside them. */
+const SHORT = 3;
 
 export interface AreaViewProps {
   seen: HealthSeen;
@@ -48,24 +50,31 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
   ) : null;
   const wrong = wrongIn({ at, seen, area, acts, budget, press, list: !!opens?.list, words: w });
   const [first, ...rest] = wrong;
+  const measures = <Checked of={checkedOf(at, area, seen)} label={w.checked} />;
   const basis = datesOf(area).some(({ lands }) => lands) ? opening(slipBasis(locale, ['plan'])) : null;
   return (
     <TilePage head={<PageHead back={<BackTo {...home} />} title={area.name} stands={title} line={basis ?? undefined} />}>
       {first ? (
-        <Tile size="lead" name={first.name}>
+        <Tile size="lead" fits={!!rest.length} name={first.name}>
           {first.shows}
           {act}
         </Tile>
       ) : null}
-      <Tile size={first ? 'beside' : 'full'} name={w.checked}>
-        <Checked of={checkedOf(at, area, seen)} label={w.checked} />
-        {first ? null : act}
-      </Tile>
-      {rest.map(({ name, shows }) => (
-        <Tile key={name} size="full" name={name}>
-          {shows}
+      {rest.length ? (
+        <TileStack size="beside">
+          <Tile name={w.checked}>{measures}</Tile>
+          {rest.map(({ name, shows }) => (
+            <Tile key={name} name={name}>
+              {shows}
+            </Tile>
+          ))}
+        </TileStack>
+      ) : (
+        <Tile size={first ? 'beside' : 'full'} fits={!!first?.long} name={w.checked}>
+          {measures}
+          {first ? null : act}
         </Tile>
-      ))}
+      )}
       {area.domain === 'schedule' ? (
         <>
           <GroupHeading>{w.tiles.ends}</GroupHeading>
@@ -80,6 +89,8 @@ const opening = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 
 interface Wrong {
   name: string;
+  /** Longer than an area's few measures, which then stand no taller than they are. */
+  long: boolean;
   shows: ReactNode;
 }
 
@@ -92,11 +103,11 @@ function wrongIn({ at, seen, area, acts, budget, press, list, words: w }: { at: 
   const lines = linesOf(at, area);
   const others = dates.length ? w.dates.besides : w.tiles.wrong;
   return [
-    dates.length ? { name: w.tiles.dates, shows: <Dates {...{ at, seen, acts, dates, list }} /> } : null,
-    budget ? { name: w.tiles.money, shows: <Money at={at} budget={budget} /> } : null,
-    over && load === 'unread' ? { name: w.tiles.load, shows: <NotLoaded error={null} onRetry={acts.retry} /> } : null,
-    held.length && load && load !== 'unread' ? { name: w.tiles.load, shows: <Held today={seen.today} load={load} people={held} /> } : null,
-    lines.length ? { name: others, shows: <Records lines={lines} today={seen.today} press={press} label={others} /> } : null,
+    dates.length ? { name: w.tiles.dates, long: dates.length > SHORT, shows: <Dates {...{ at, seen, acts, dates, list }} /> } : null,
+    budget ? { name: w.tiles.money, long: false, shows: <Money budget={budget} /> } : null,
+    over && load === 'unread' ? { name: w.tiles.load, long: false, shows: <NotLoaded error={null} onRetry={acts.retry} /> } : null,
+    held.length && load && load !== 'unread' ? { name: w.tiles.load, long: true, shows: <Held today={seen.today} load={load} people={held} /> } : null,
+    lines.length ? { name: others, long: lines.length > SHORT, shows: <Records lines={lines} today={seen.today} press={press} label={others} /> } : null,
   ].filter((one) => one !== null);
 }
 

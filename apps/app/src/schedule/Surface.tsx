@@ -4,7 +4,9 @@ import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } 
 import { useLook } from '../kit/look';
 import { useFootRoom } from '../kit/Workbench';
 import { isWeb, web } from '../ui/web';
+import { mark } from './mark';
 import { RowStyle } from './RowStyle';
+import { crossing } from './way';
 
 export type Still = ReturnType<typeof useAnimatedStyle>;
 
@@ -96,7 +98,8 @@ export function Surface({ label, role = 'list', width, pane, head, ids, line, be
     slideTo: (x) => {
       const at = node();
       if (at) {
-        at.style.scrollBehavior = still ? 'auto' : 'smooth';
+        // As the page comes it already stands there: what lands on it must find it at rest.
+        at.style.scrollBehavior = still || crossing.goes ? 'auto' : 'smooth';
         at.scrollLeft = rtl ? -x : x;
         at.style.scrollBehavior = 'auto';
       } else across.current?.scrollTo({ x, animated: !still });
@@ -143,7 +146,7 @@ export function Surface({ label, role = 'list', width, pane, head, ids, line, be
         style={[{ flex: 1, minHeight: 0, direction: dir }, web({ overflow: 'auto', overscrollBehavior: 'contain', outlineStyle: 'none', scrollPaddingTop: head.height, scrollPaddingBottom: foot, scrollPaddingInlineStart: role === 'table' ? pane : 0 })]}
       >
         <View role={role === 'table' ? 'table' : undefined} aria-label={role === 'table' ? label : undefined} style={{ width, minWidth: '100%' }}>
-          <View style={[{ height: head.height, backgroundColor: c.paper, zIndex: 6 }, web({ position: 'sticky', top: 0 })]}>{head.draw()}</View>
+          <View {...mark({ daysHead: '' })} style={[{ height: head.height, backgroundColor: c.paper, zIndex: 6 }, web({ position: 'sticky', top: 0 })]}>{head.draw()}</View>
           <View ref={area}>
             {under}
             {before?.draw}

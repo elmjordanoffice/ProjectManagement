@@ -17,6 +17,7 @@ import { ReadOnlyContext } from '../ui';
 import { withRoom } from '../ui/standing';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useHand } from './hand';
+import { useLooked } from './looked';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
 export type Activity = AppRouterOutputs['tasks']['activity'];
@@ -109,7 +110,7 @@ const NONE: ReadonlySet<FoldId> = new Set();
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];
 
-/** The task on its page, `gone` once somebody deleted it, or null while it loads. */
+/** The task on its page, or null while it loads: `unread` where it can't be, and `gone` once the plan doesn't have it any more. */
 export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
@@ -150,9 +151,10 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const byId = useMemo(() => new Map(snapshot?.tasks.map((t) => [t.id, t])), [snapshot]);
   const asked = useMemo(() => new Map(asks.data?.map((a) => [a.taskId, a.askedOn])), [asks.data]);
 
-  if (!snapshot || !rows || !calendar) return { plan, w, page: null, gone: false } as const;
-  const row = rows.get(taskId);
-  if (!task || !row) return { plan, w, page: null, gone: true } as const;
+  const looked = useLooked(taskId, rows && rows.has(taskId), plan);
+
+  const row = rows?.get(taskId);
+  if (!snapshot || !calendar || !task || !row) return { plan, w, page: null, ...looked } as const;
   const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;

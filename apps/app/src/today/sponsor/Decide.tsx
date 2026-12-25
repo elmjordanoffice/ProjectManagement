@@ -149,7 +149,7 @@ export function AnswerTile({ of, values, managerName }: { of: Decisions; /** Wha
   const answering = waits && !phone;
   if (!answering && !sent.length && !more) return null;
   return (
-    <Tile size={phone ? 'full' : 'beside'} name={answering ? say.answer : sent.length ? say.decided : words.othersNeed(more)}>
+    <Tile size={phone ? 'full' : 'beside'} fits name={answering ? say.answer : sent.length ? say.decided : words.othersNeed(more)}>
       {answering ? (
         <View style={{ marginTop: 10 }}>
           <Deciding key={one.ask.id} matter={one} managerName={managerName} />
