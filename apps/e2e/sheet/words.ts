@@ -40,9 +40,9 @@ interface Line {
   words: string;
   /** The bar or the panel it stands in, which stands over the page and covers what passes under it: 0 is the page. */
   over: number;
-  /** The part that moves under the finger it stands in, and whether it is past that part's edge just now, where nothing of it is seen. */
+  /** The part that moves under the finger it stands in, and as much of its height as is seen there just now: past that part's edge nothing is. */
   part: number;
-  past: boolean;
+  shown: { y: number; height: number };
   x: number;
   y: number;
   width: number;
@@ -101,8 +101,10 @@ function lines(page: Page): Promise<Line[]> {
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const { x, y, width, height } of range.getClientRects()) {
-        const past = !!shown && (y + height * 0.8 <= shown.top || y + height * 0.2 >= shown.bottom);
-        if (width > 1) found.push({ words: node.textContent!.trim(), over: over(node.parentElement), part: part ? parts.indexOf(part) + 1 : 0, past, x, y: y + height * 0.2, width, height: height * 0.6 });
+        const [top, foot] = [y + height * 0.2, y + height * 0.8];
+        const seenTop = Math.max(top, shown?.top ?? top);
+        const seenFoot = Math.min(foot, shown?.bottom ?? foot);
+        if (width > 1) found.push({ words: node.textContent!.trim(), over: over(node.parentElement), part: part ? parts.indexOf(part) + 1 : 0, shown: { y: seenTop, height: seenFoot - seenTop }, x, y: top, width, height: foot - top });
       }
     }
     return found;
@@ -137,12 +139,12 @@ function cutShort(page: Page): Promise<string[]> {
 
 const shared = (a: number, b: number, c: number, d: number) => Math.min(a + b, c + d) - Math.max(a, c);
 
-/** Whether two lines can be seen together: what is past the edge of the part it moves in meets only what moves with it. */
-const together = (a: Line, b: Line) => a.over === b.over && (a.part === b.part || !(a.past || b.past));
+/** How much of their heights two lines share. What moves with a line meets the whole of it; anything else only what is seen of it, as a line half under a head covers nothing there. */
+const over = (a: Line, b: Line) => (a.part === b.part ? shared(a.y, a.height, b.y, b.height) : shared(a.shown.y, a.shown.height, b.shown.y, b.shown.height));
 
 /** The pairs of lines that lie on each other. A pixel is let off, as letters are never as wide as their box. */
 function meeting(all: readonly Line[]): string[] {
-  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => together(a, b) && shared(a.x, a.width, b.x, b.width) > 1 && shared(a.y, a.height, b.y, b.height) > 1).map((b) => `"${a.words}" lies on "${b.words}"`));
+  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.over === b.over && shared(a.x, a.width, b.x, b.width) > 1 && over(a, b) > 1).map((b) => `"${a.words}" lies on "${b.words}"`));
 }
 
 /** What stands elsewhere in one than in the other. */

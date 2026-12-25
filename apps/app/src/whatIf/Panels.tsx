@@ -5,6 +5,7 @@ import { isoOfDay, dayNumber } from '@almodeer/charts';
 import { DayRuler } from '../drawings/chain';
 import { useLook } from '../kit/look';
 import { Field, Go, ListPanel, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
+import { useStacked } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { calendarOf, dated, GROUPS, leaves, missingFor, newChange, pairs, upstream, western, type Part } from './changes';
@@ -197,6 +198,7 @@ export function LatePanel({ page, onClose }: { page: WhatIf; onClose: () => void
 export function TasksPanel({ page, onClose }: { page: WhatIf; onClose: () => void }) {
   const { w, result, chosen } = page;
   const { open } = useTaskSheet();
+  const stacked = useStacked();
   const moved = (result?.tasks ?? []).filter((t) => t.start !== t.asIsStart || t.finish !== t.asIsFinish);
   const missed = moved.filter((t) => t.deadline && t.finish > t.deadline);
   const calendar = chosen?.changes.some((c) => c.kind === 'daysOff' || c.kind === 'weekdays');
@@ -205,7 +207,7 @@ export function TasksPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
     name: t.name,
     note: late ? w.fill(w.rest.due, { date: w.day(t.deadline!) }) : w.wasSpan(t.asIsStart, t.asIsFinish),
     end: (
-      <Words as="note" weight="600" tone={late ? 'lateInk' : 'ink'} piece align="end">
+      <Words as="note" weight="600" tone={late ? 'lateInk' : 'ink'} piece={!stacked} align={stacked ? 'start' : 'end'}>
         {late ? w.day(t.finish) : w.span(t.start, t.finish)}
       </Words>
     ),

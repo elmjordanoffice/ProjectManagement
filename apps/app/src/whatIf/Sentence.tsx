@@ -57,9 +57,11 @@ function Live({ words, said, menu, onPress }: { words: string; said: string; men
       {({ hovered }) => (
         <Words weight="600">
           <Words style={[{ textDecorationLine: 'underline', textDecorationColor: hovered || menu?.open ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '5px' })]}>{words}</Words>
-          {/* Only a word joiner keeps a mark of its own shape on the line of the word before it. */}
-          {'\u00a0\u2060'}
-          <Icon icon={CaretDownIcon} size={13} weight="bold" color={c.mute} />
+          {/* A browser breaks a line before a mark, whatever stands there, unless the mark and the space before it are held on one line. */}
+          <Words style={web({ whiteSpace: 'nowrap' })}>
+            {'\u00a0'}
+            <Icon icon={CaretDownIcon} size={13} weight="bold" color={c.mute} />
+          </Words>
         </Words>
       )}
     </Target>
