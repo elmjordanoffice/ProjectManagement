@@ -328,6 +328,7 @@ export const whatIfPageEn = {
     defer: 'What if {name} moves to after go-live?',
     daysOff: 'What if everyone is off for a week?',
   },
+  noPlan: { title: 'Nothing to try yet', body: 'A change here moves the tasks in the Schedule, and it has none yet.', schedule: 'Open the Schedule' },
   finished: { title: 'The project has finished', body: 'A change moves work that is still to come, and none is left.' },
   gone: 'This change is no longer kept.',
 };
