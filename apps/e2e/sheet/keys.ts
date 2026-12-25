@@ -639,6 +639,23 @@ const checks: Check[] = [
     },
   })),
   {
+    name: 'a button pressed as soon as the pointer comes to it: its label doesn’t come over the panel that it opened',
+    story: 'p2-backlog/epics',
+    width: 390,
+    run: async (page, lang) => {
+      const add = page.getByRole('button', { name: pick(lang, 'Add an epic', 'إضافة محور'), exact: true });
+      await add.hover();
+      const label = page.getByRole('tooltip');
+      if (!(await label.waitFor({ timeout: 3000 }).then(() => true, () => false))) return 'a pointer that rests on the button shows no label';
+      await page.mouse.move(5, 5);
+      await label.waitFor({ state: 'detached' });
+      await add.click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(700);
+      return (await label.count()) === 0 ? null : 'its label stands over the panel';
+    },
+  },
+  {
     name: 'a new backlog: the first items typed in it are pulled and moved with the keys at once',
     story: 'p2-backlog/typedIn',
     width: 1440,
@@ -716,6 +733,28 @@ const checks: Check[] = [
     story: 'p2-task/start',
     width: 1440,
     run: (page, lang) => typedDayStays(page, page.getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true })),
+  },
+  {
+    name: 'a length saved with Enter: the keyboard stays in the field, and what is typed on goes after what is there',
+    story: 'p2-task/start',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Length: ', 'المدة: ') }).press('Enter');
+      const field = page.getByRole('textbox', { name: pick(lang, 'Length', 'المدة'), exact: true });
+      await field.fill('30');
+      const left = await field.evaluateHandle((input) => {
+        const times = { count: 0 };
+        input.addEventListener('blur', () => (times.count += 1));
+        return times;
+      });
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(50);
+      await page.keyboard.type('1');
+      const { count } = await left.jsonValue();
+      if (count) return 'the keyboard left the field on Enter';
+      const value = await field.inputValue();
+      return value === '301' ? null : `the field holds ${value}`;
+    },
   },
   {
     name: 'a date typed on a phone, for the task that waits for one: the button that gives it stays where it is once the field has gone',

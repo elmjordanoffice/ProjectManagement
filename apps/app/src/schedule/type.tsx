@@ -103,11 +103,19 @@ export function Parts({ of, faces, as = 'note' }: { of: readonly SayPart[]; face
   const { c } = useLook();
   return (
     <Text style={[faces.of(as, '400', faces.locale), { textAlign: faces.dir === 'rtl' ? 'right' : 'left' }]}>
-      {of.map((part, i) => (
-        <Text key={i} style={[{ color: c[part.tone], fontFamily: faces.of(as, part.weight ?? '400', faces.locale).fontFamily }, web({ whiteSpace: part.words.length < SHORT && !(i && part.tone === 'mute') ? 'nowrap' : undefined })]}>
-          {runs(faces, part.words, as, part.weight ?? '400')}
-        </Text>
-      ))}
+      {of.map((part, i) => {
+        const whole = part.words.length < SHORT && !(i && part.tone === 'mute');
+        // The comma it begins with belongs to what stands before it: a line may end with it, and never starts with it.
+        const comma = whole ? (/^[,،]\s+/.exec(part.words)?.[0] ?? '') : '';
+        const words = runs(faces, part.words.slice(comma.length), as, part.weight ?? '400');
+        const held = web({ whiteSpace: whole ? 'nowrap' : undefined });
+        return (
+          <Text key={i} style={[{ color: c[part.tone], fontFamily: faces.of(as, part.weight ?? '400', faces.locale).fontFamily }, comma ? null : held]}>
+            {comma}
+            {comma ? <Text style={held}>{words}</Text> : words}
+          </Text>
+        );
+      })}
     </Text>
   );
 }
