@@ -18,6 +18,7 @@ import { usePlanActions } from '../plan/actions';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { recordedProgress } from '../plan/data';
+import { useToast } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
 import { Clauses } from './clause';
@@ -47,16 +48,19 @@ const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, gone } = useTask(taskId, { see: onSee, close: onClose });
-  // Deleted by someone else while it was open: there is nothing left to show.
+  const { plan, w, page, gone, unread } = useTask(taskId, { see: onSee, close: onClose });
+  const { error: tell } = useToast();
+  // There is nothing to show. A panel that only went would look like a press that did nothing, so it says why.
   useEffect(() => {
-    if (gone) onClose();
-  }, [gone, onClose]);
+    if (!gone) return;
+    tell(w.gone);
+    onClose();
+  }, [gone, tell, w, onClose]);
   if (gone) return null;
   if (!page)
     return (
-      <Panel open onClose={onClose} title={plan.error ? w.failed : w.loading}>
-        {plan.error ? <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]} />}
+      <Panel open onClose={onClose} title={unread ? w.failed : w.loading}>
+        {unread ? <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]} />}
       </Panel>
     );
   return (
