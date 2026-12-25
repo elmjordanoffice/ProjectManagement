@@ -9,7 +9,7 @@ import { useLook } from './look';
 import { pressed } from './pressed';
 import { useNow } from './useNow';
 import { both, useNear } from './ways';
-import { whenOf, whereOf } from './where';
+import { isAlone, whenOf, whereOf } from './where';
 
 export interface TargetState {
   pressed: boolean;
@@ -79,7 +79,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     return { pressed: s.pressed && !off, hovered: over || (lit && !off), focused, named: (over || focused) && !lit };
   };
   const press = useNow((e: GestureResponderEvent) => {
-    if (pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
+    if (!isAlone(e) && pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
     pressed.note(own, node.current, whereOf(e), rest);
     if (link) {
       if (!off && forBrowser(e)) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, framesOf, isSecond, lasts, moves, springAt, strengthAt, towards, type Growth } from './smooth';
+import { answers, framesOf, isFirst, isSecond, lasts, moves, springAt, strengthAt, towards, type Growth } from './smooth';
 
 const KINDS = Object.keys(moves) as Growth[];
 const steps = (all: number[]) => all.slice(1).map((way, i) => Math.abs(way - all[i]!));
@@ -119,6 +119,18 @@ describe('a double press on what opens it', () => {
     expect(isSecond(asked, { x: 200, y: 450, time: 1130 })).toBe(false);
     expect(isSecond(asked, { x: 900, y: 450, time: 1020 })).toBe(false);
     expect(isSecond(null, { x: 200, y: 450, time: 1020 })).toBe(false);
+  });
+
+  it('is told from two presses by the count that the browser keeps of a mouse, however soon the second comes', () => {
+    const near = { x: 211, y: 455, time: 1030 };
+    expect(isSecond(asked, near, isFirst({ pointerType: 'mouse', detail: 1 }))).toBe(false);
+    expect(isSecond(asked, near, isFirst({ pointerType: 'mouse', detail: 2 }))).toBe(true);
+    // A hand that shakes: the browser counts two that are further apart than its few points as one each.
+    expect(isSecond(asked, { x: 204, y: 450, time: 1030 }, isFirst({ pointerType: 'mouse', detail: 1 }))).toBe(true);
+  });
+
+  it('is told by time and place alone where nothing is counted: under a finger, and in a browser that does not say what pressed', () => {
+    for (const press of [{ pointerType: 'touch', detail: 1 }, { detail: 1 }]) expect(isSecond(asked, { x: 211, y: 455, time: 1030 }, isFirst(press))).toBe(true);
   });
 });
 

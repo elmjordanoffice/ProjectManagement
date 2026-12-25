@@ -1,5 +1,6 @@
 import type { GestureResponderEvent } from 'react-native';
 import { isWeb } from '../ui/web';
+import { isFirst } from './frame/smooth';
 
 /**
  * The browser's own event of a press. Enter on what isn't a button or a link to the browser, such as a menu's row, a radio or a
@@ -25,3 +26,6 @@ export function whereOf(e: GestureResponderEvent): { x: number; y: number } | nu
 
 /** When it was pressed, however long the page took to hear of it. */
 export const whenOf = (e: GestureResponderEvent): number => (isWeb ? browsers(e).timeStamp : performance.now());
+
+/** Whether the browser counts it as a press of its own and no second half of a double one: a mouse's alone, on the web. */
+export const isAlone = (e: GestureResponderEvent): boolean => isWeb && isFirst(browsers(e));
