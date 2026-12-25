@@ -200,13 +200,15 @@ function KeptDates({ page: { w, snapshot } }: { page: SchedulePage }) {
   // Nothing more is said of a project whose work is all done.
   const parts = w.keptDates({ missed, late, none: noDatePassed && datesExpectedMissed === 0 && done < tasks });
   return parts.length ? (
-    <Words as="note" testID="schedule-contract-dates" style={{ flexShrink: 1 }}>
-      {parts.map(({ words, tone, weight }) => (
-        <Words key={words} tone={tone} {...(weight ? { weight } : {})}>
-          {words}
-        </Words>
-      ))}
-    </Words>
+    <View testID="schedule-contract-dates" style={{ flexShrink: 1 }}>
+      <Words as="note">
+        {parts.map(({ words, tone, weight }) => (
+          <Words key={words} tone={tone} {...(weight ? { weight } : {})}>
+            {words}
+          </Words>
+        ))}
+      </Words>
+    </View>
   ) : null;
 }
 
