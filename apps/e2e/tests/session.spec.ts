@@ -407,46 +407,61 @@ test('a failed check of who is signed in leaves whoever is at work where they ar
 });
 
 test('when the line goes as the app is opened, the same person gets the pages this device kept, also after a check of who is signed in that got no answer', async ({ page }) => {
+  // What the question of who is signed in gets is decided in the page. A route would keep the browser from using the files of the
+  // app that it has already, and without a line it has nothing else.
+  type Window = { asked: number; held: (() => void)[] };
+  const who = (gets: 'answer' | 'failure' | 'nothing') => page.evaluate((now) => sessionStorage.setItem('who', now), gets);
+  const asked = () => page.evaluate(() => (window as unknown as Window).asked);
+  await page.addInitScript(() => {
+    const w = window as unknown as Window;
+    const { fetch } = window;
+    w.asked = 0;
+    w.held = [];
+    window.fetch = async (...of) => {
+      const gets = String(of[0]).includes('me.get') ? sessionStorage.getItem('who') : null;
+      if (gets === 'failure' || gets === 'nothing') w.asked += 1;
+      if (gets === 'failure') return new Response('Service unavailable', { status: 503 });
+      if (gets === 'nothing') await new Promise<void>((go) => w.held.push(go));
+      return fetch(...of);
+    };
+  });
   await page.clock.install();
   await signInAs(page, USERS.layla.email, '/today');
   const today = leads(page, /^\d+ commitments wait on two late tasks$/);
   await expect(today).toBeVisible();
-  // The copy is written up to a second after an answer came. What it holds here is from after this moment.
-  const written = async () => {
-    const now = await page.evaluate(() => Date.now());
-    await expect.poll(async () => ((JSON.parse((await keptCopy(page)) || '{}') as { json?: { timestamp: number } }).json?.timestamp ?? 0) > now, { timeout: 10_000 }).toBe(true);
-  };
   const comesBack = async () => {
     await page.clock.fastForward(60_000);
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   };
+  /** What the copy says of who is signed in: how often a check of it had failed when it was written. */
+  const inCopy = async () => {
+    const text = await keptCopy(page);
+    const { json } = (text ? JSON.parse(text) : {}) as { json?: { clientState: { queries: { queryKey: [string[]]; state: { status: string; errorUpdateCount: number } }[] } } };
+    const of = (name: string) => json?.clientState.queries.find(({ queryKey: [path] }) => path.join('.') === name)?.state;
+    return { today: !!of('matters.list') && !!of('projects.list'), who: of('me.get')?.status, failed: of('me.get')?.errorUpdateCount };
+  };
   /** The files of the app came, and then the line goes, before the server has said who is signed in. */
   const opened = async () => {
-    const asked: Route[] = [];
-    await page.route(WHO, (route) => void asked.push(route));
+    await who('nothing');
     await page.goto('/today');
-    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await expect.poll(asked).toBeGreaterThan(0);
     await expect(projectButton(page, 'Qamar patient portal')).toHaveCount(0);
     await page.context().setOffline(true);
     await expect(today).toBeVisible();
     await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toBeVisible();
     // The line is back, and it is still them.
-    await page.unroute(WHO);
+    await who('answer');
     await page.context().setOffline(false);
-    await Promise.all(asked.map((route) => route.continue()));
+    await page.evaluate(() => (window as unknown as Window).held.forEach((go) => go()));
     await expect(today).toBeVisible();
   };
-  await comesBack();
-  await written();
+  await expect.poll(inCopy, { timeout: 10_000 }).toEqual({ today: true, who: 'success', failed: 0 });
   await opened();
 
-  let asked = 0;
-  await page.route(WHO, (route) => ((asked += 1), fails(503)(route)));
+  await who('failure');
   await comesBack();
-  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
-  await written();
-  expect(await keptCopy(page)).toContain('"me","get"');
-  await page.unroute(WHO);
+  // It is asked three times before it has failed, and the copy is written up to a second later.
+  await expect.poll(inCopy, { timeout: 20_000 }).toEqual({ today: true, who: 'success', failed: 1 });
   await opened();
 });
 
