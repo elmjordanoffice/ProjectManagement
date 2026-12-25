@@ -90,6 +90,7 @@ export const backlogPageEn = {
     today: 'Today',
     outline: 'In outline: what is still to come at the pace so far.',
     how: 'How this is worked out',
+    /** `delivered` stands over them all, before its day: "Delivered 9 March". */
     facts: { milestone: 'Milestone', due: 'Due', planned: 'Planned for', owed: 'Owed to', done: 'Done', left: 'Still open', delivered: 'Delivered' },
     noDay: 'No day yet',
     epics: 'What is in it',

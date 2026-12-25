@@ -252,8 +252,10 @@ export function layPast(room: WorkRoom, sprints: readonly PastSprint[], average:
   const nameW = sprints.map((_, i) => size(`name:${i}`, 28).width);
   // The bars' names have the room before the average has it: that can stand under the drawing.
   const beside = average !== null && width - said - 14 >= sprints.length * Math.max(38, ...nameW.slice(1).map((name) => name + APART));
-  const pitch = (width - (beside ? said + 14 : 0)) / Math.max(1, sprints.length);
-  const wide = Math.min(46, pitch - 10);
+  const even = (width - (beside ? said + 14 : 0)) / Math.max(1, sprints.length);
+  // A few sprints on a wide page have broader bars, and the average's words end at the drawing's own edge.
+  const wide = Math.min(Math.max(46, Math.min(84, even * 0.36)), even - 10);
+  const pitch = beside && sprints.length > 1 ? (width - said - 16 - wide) / (sprints.length - 1) : even;
   const end = (sprints.length - 1) * pitch + wide + 10;
   const bar = (x: number, y: number, by: number): string => {
     const r = Math.min(7, (base - y) / 2);

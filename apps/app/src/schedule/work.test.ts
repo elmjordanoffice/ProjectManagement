@@ -98,6 +98,22 @@ describe('what a row says', () => {
     const lines = sayingsOf({ ...rows.get('a')!, folded: false }, 'plan', today, scheduleWords('en', today), { names: true });
     expect(lines[0]!.parts.map((p) => p.words).join('')).toBe('24 days late, waits for Client review');
   });
+  it('says who has it before it says by name what it waits for', () => {
+    const of = (more: Partial<PlanTask>) => {
+      const rows = rowsOf(plan([task({ percentComplete: 0, status: 'not_started', waiting: true, waitingOn: ['b'], assignees: [{ personId: 'p', allocation: 100 }], ...more }), task({ id: 'b', name: 'Client review' })]));
+      return sayingsOf({ ...rows.get('a')!, folded: false }, 'plan', today, scheduleWords('en', today), { names: true }).map(({ parts }) => parts.map((p) => p.words).join(''));
+    };
+    expect(of({ ...late, percentComplete: 0, status: 'not_started' })).toEqual([
+      '24 days late, waits for Client review · Yousef Karim',
+      '24 days late, waits for Client review · Yousef',
+      '24 days late, waits for 1 task · Yousef Karim',
+      '24 days late, waits for 1 task · Yousef',
+      '24 days late · Yousef',
+      '24 days late, waits for Client review',
+      '24 days late',
+    ]);
+    expect(of({ start: '2027-03-01' }).slice(2, 6)).toEqual(['Waits for 1 task · Yousef Karim', 'Waits for 1 task · Yousef', 'Waiting · Yousef', 'Waits for Client review']);
+  });
   it('says what work waits for once the day it was planned to start has come, and not that it should have started', () => {
     const waits = (start: string) => {
       const rows = rowsOf(plan([task({ start, waiting: true, waitingOn: ['b'], assignees: [] }), task({ id: 'b', name: 'Client review' })]));
