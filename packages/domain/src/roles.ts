@@ -1,3 +1,5 @@
+import type { PartyKind } from './project';
+
 export const ORG_ROLES = ['owner', 'admin', 'portfolio_lead', 'member', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
@@ -17,6 +19,15 @@ export const GUEST_PROJECT_ROLES: readonly ProjectRole[] = ['client_rep', 'vendo
 
 /** Project roles a guest may hold. Observers may be internal or external (an outside auditor). */
 export const ROLES_OPEN_TO_GUESTS: readonly ProjectRole[] = ['client_rep', 'vendor_rep', 'observer'];
+
+/** The parts somebody can have in the project, by the side they stand on, the likeliest first. */
+export const ROLES_FROM: Readonly<Record<PartyKind, readonly ProjectRole[]>> = {
+  internal: ['team', 'co_manager', 'sponsor', 'observer', 'manager'],
+  sponsor: ['sponsor', 'observer'],
+  client: ['client_rep', 'observer'],
+  vendor: ['vendor_rep', 'observer'],
+  partner: ['vendor_rep', 'observer'],
+};
 
 export function isGuestProjectRole(role: ProjectRole): boolean {
   return GUEST_PROJECT_ROLES.includes(role);
@@ -57,3 +68,6 @@ export function orgRoleForProjectInvite(projectRole: ProjectRole, external: bool
   if (external || isGuestProjectRole(projectRole)) return 'guest';
   return 'member';
 }
+
+/** And for somebody the project names already, or names now, by the side they stand on. Whoever comes from outside is a guest; the sponsor is one of our own people. */
+export const orgRoleFrom = (side: PartyKind, projectRole: ProjectRole): OrgRole => orgRoleForProjectInvite(projectRole, side !== 'internal' && projectRole !== 'sponsor');

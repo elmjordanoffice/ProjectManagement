@@ -17,8 +17,9 @@ export interface ToldActs {
   unneeded: (gap: OpenGap, name: string) => void;
   needed: (of: Audience) => void;
   /** The party whose answer is being kept, and why the last one wasn't. */
-  busy: string | null;
-  failed: { key: string; error: unknown } | null;
+  /** Whether the last answer about one of them is on its way, and what it failed with. */
+  waits: (of: Audience) => boolean;
+  failed: (of: Audience) => unknown;
 }
 
 /** The three columns, in the parts of twelve: what they are told, their last word, the next message. */
@@ -146,7 +147,8 @@ function Next({ of, first, read, w, acts }: { of: Audience; first: boolean; read
   const { locale, m, layout } = useLook();
   const { messages, unplanned, unneeded, party } = of;
   const name = party?.name ?? of.group ?? '';
-  const failed = acts.failed?.key === of.key ? <NotSaved error={acts.failed.error} /> : null;
+  const error = acts.failed(of);
+  const failed = error ? <NotSaved error={error} /> : null;
   const said = (words: string, whom: string) => ({ children: words, said: `${words}${whom}` });
   const landing = `next:${of.key}`;
   const next = soonest(messages, read.nextOf);
@@ -183,7 +185,7 @@ function Next({ of, first, read, w, acts }: { of: Audience; first: boolean; read
       </View>
     );
   const planned = said(first ? w.plan.first : w.plan.one, w.toOf(name));
-  const none = unplanned ? <Act small {...said(w.plan.none, w.forOf(name))} landing={landing} waiting={acts.busy === of.key} onPress={() => acts.unneeded(unplanned, name)} /> : null;
+  const none = unplanned ? <Act small {...said(w.plan.none, w.forOf(name))} landing={landing} waiting={acts.waits(of)} onPress={() => acts.unneeded(unplanned, name)} /> : null;
   return one(
     w.unplanned,
     null,

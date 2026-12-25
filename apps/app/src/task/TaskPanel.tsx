@@ -25,7 +25,7 @@ import { CommentFoot } from './Comment';
 import { DatesFold } from './Dates';
 import { GonePanel } from './Deleted';
 import { DonePart } from './DonePart';
-import { Fills, Follows, reach } from './Fills';
+import { Fills, Follows } from './Fills';
 import { useGiveDate } from './GiveDate';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
 import { NotesFold } from './Notes';
@@ -184,11 +184,9 @@ function Parts() {
       <Path />
       {lead === 'question' && !done ? null : <UnsentAnswers />}
       {done ? (
-        <View {...reach('next')}>
-          <Block gap={18}>
-            <DonePart />
-          </Block>
-        </View>
+        <Block gap={18}>
+          <DonePart />
+        </Block>
       ) : (
         <LeadPart />
       )}

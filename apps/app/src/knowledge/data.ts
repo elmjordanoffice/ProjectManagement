@@ -18,6 +18,9 @@ export type Offer = AppRouterOutputs['lessons']['offers']['offers'][number];
 export type Library = AppRouterOutputs['knowledge']['library'];
 export type LibraryItem = Library['items'][number];
 export type ItemDetail = AppRouterOutputs['knowledge']['item'];
+export type AskedOfMe = AppRouterOutputs['knowledge']['askedOfMe'][number];
+
+const NOT_ASKED: readonly AskedOfMe[] = [];
 
 /** Whether the person reads Knowledge: every member of the organisation, never a guest (section 3.3). */
 export function useReadsKnowledge(): boolean {
@@ -47,6 +50,13 @@ export function useLibraryItem(id: string | null) {
   const trpc = useTRPC();
   const reads = useReadsKnowledge();
   return useQuery(trpc.knowledge.item.queryOptions({ id: id ?? '' }, { enabled: reads && !!id }));
+}
+
+/** What colleagues asked the person to check, as whoever keeps it, the longest asked first. It belongs to no project. */
+export function useAskedOfMe() {
+  const trpc = useTRPC();
+  const reads = useReadsKnowledge();
+  return useQuery(trpc.knowledge.askedOfMe.queryOptions(undefined, { enabled: reads })).data ?? NOT_ASKED;
 }
 
 /** The lessons of other projects offered to the open project, for its managers only. */

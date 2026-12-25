@@ -16,7 +16,7 @@
  * words of its lines (`TodayDigest`). A commitment says how many wait on it, never who; the people
  * prompts are a count; the only person's id is the reader's own, for a check-in from a line.
  */
-import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, mattersOf, notHeardMoreThanToday, notHeardOnToday, todayCounts, type Commitment, type Matter, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
+import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, mattersOf, notHeardMoreThanToday, notHeardOnToday, todayCounts, type Commitment, type Matter, type ProjectRole, type SprintDay, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { createCalendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
@@ -200,11 +200,12 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
 }
 
 /** The part of a digest that waits for the person themselves, by the role they hold: what their matters are made of (`mattersOf`). */
-type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'asks'>;
+type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'asks'> & { /** The days of the sprints and the releases, for the team. */ sprintDays: SprintDay[] };
+const NOTHING_THEIRS: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, asks: [], sprintDays: [] };
 
 /** What waits for someone who doesn't manage the project; `list` is a team member's commitments. */
 async function theirsOn(ctx: DigestContext, call: Caller, { projectId, role, today }: { projectId: string; role: ProjectRole; today: string }): Promise<Theirs> {
-  const theirs: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, asks: [] };
+  const theirs: Theirs = { ...NOTHING_THEIRS };
   const guest = GUESTS.includes(role);
   let taskNames = new Map<string, string>();
   if (role === 'team') {
@@ -229,6 +230,7 @@ async function theirsOn(ctx: DigestContext, call: Caller, { projectId, role, tod
   } else {
     const moments = await call.sprintMoments.today({ projectId });
     theirs.moments = moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null;
+    theirs.sprintDays = moments.comingUp;
   }
   // An owner asked for word, other than the managers, who read Not heard yet instead.
   if (role === 'team' || guest) {
@@ -238,9 +240,10 @@ async function theirsOn(ctx: DigestContext, call: Caller, { projectId, role, tod
   return theirs;
 }
 
-/** The matters of someone who doesn't manage the project, from the part of their digest they are made of. */
-export async function mattersOfTheirs(ctx: DigestContext, on: { projectId: string; role: ProjectRole; today: string }): Promise<Matter[]> {
-  return mattersOf({ role: on.role, today: on.today, ...(await theirsOn(ctx, await callerFor(ctx), on)) });
+/** The matters of someone who doesn't manage the project, from the part of their digest they are made of, and the days ahead that no matter may say yet. */
+export async function mattersOfTheirs(ctx: DigestContext, on: { projectId: string; role: ProjectRole; today: string }): Promise<{ matters: Matter[]; days: SprintDay[] }> {
+  const { sprintDays, ...theirs } = await theirsOn(ctx, await callerFor(ctx), on);
+  return { matters: mattersOf({ role: on.role, today: on.today, ...theirs }), days: sprintDays };
 }
 
 /**
@@ -270,7 +273,7 @@ async function compose(ctx: DigestContext, project: Held, role: ProjectRole): Pr
   const pm = role === 'manager';
   const { view, run } = guest ? { view: null, run: null } : await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned }, projectId);
   // Those who read the plan read the commitments here: the managers. The team's are read with what waits for them.
-  const theirs: Theirs = manages ? { own: [], wordAsks: [], moments: null, due: [], guest: null, asks: [] } : await theirsOn(ctx, call, { projectId, role, today });
+  const theirs: Theirs = manages ? NOTHING_THEIRS : await theirsOn(ctx, call, { projectId, role, today });
 
   const digest: TodayDigest = {
     project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn },

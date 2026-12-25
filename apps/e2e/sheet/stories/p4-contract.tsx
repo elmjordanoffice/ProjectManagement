@@ -36,6 +36,12 @@ const delivered = {
   },
 };
 
+/** The server keeps the first promise's date and refuses the second. */
+const second = (): Answers => {
+  let saves = 0;
+  return { 'dates.save': () => ((saves += 1) === 2 ? new Refused('INTERNAL_SERVER_ERROR') : { id: `rule${saves}`, version: 1 }), 'dates.stop': {} };
+};
+
 export default {
   /** Four points open, the facts checked, and nothing confirmed for a payment request. */
   points: page(),
@@ -44,6 +50,7 @@ export default {
   /** Nothing is open, and what payment requests rest on is confirmed. */
   settled: page({ ...closed, ...confirmed }),
   many: page(many),
+  undating: page({ ...closed, ...confirmed, ...second() }),
   /** A milestone delivered and waiting for its party is neither late nor done. */
   delivered: page({ ...closed, ...confirmed, ...delivered }),
   /** A share that a delivery releases: accepted with its request cancelled, the next one still with the client. */

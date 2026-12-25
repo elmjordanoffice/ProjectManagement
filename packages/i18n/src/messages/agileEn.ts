@@ -264,17 +264,12 @@ export const agileEn = {
       reviewAndRetrospective: 'Sprint {number} ends on {date}: record its review and retrospective.',
       closeSprint: 'Close Sprint {number}.',
     },
+    /** What may still be changed before the moment comes: beside its card, or beside a release's date. */
     warnings: {
-      planning: plural({
-        one: 'Sprint {number} starts on {date} and 1 of the first items has no estimate.',
-        other: 'Sprint {number} starts on {date} and {count} of the first items have no estimate.',
-      }),
-      review: 'Sprint {number} ends on {date} with {left} left.',
-      close: 'Sprint {number} ended on {date} and is not closed.',
-      release: plural({ one: '{release} is planned for {date} and {left} is not done.', other: '{release} is planned for {date} and {left} are not done.' }),
+      planning: plural({ one: '1 of the first items has no estimate', other: '{count} of the first items have no estimate' }),
+      review: '{left} left',
+      release: '{left} not done',
     },
-    options: { estimate: 'Estimate them', plan_without: 'Plan without them', move_now: 'Move what will not land now', at_close: 'At the close', close: 'Close the sprint', deliver_sheet: 'Open the delivery sheet' },
-    comingUp: { review: 'Sprint {number} review · {date}', planning: 'Sprint {number} starts · {date}', release: '{release} planned · {date}' },
   },
 
   status: {
@@ -286,10 +281,10 @@ export const agileEn = {
     },
     /** One line per release in the finish forecast's method, before step 3c's text. */
     releaseLine: 'Releases: {release} is likely done by {likely} at the average of the last three sprints, {average}.',
-    mixedPace: 'At the pace so far, {pace}, each step-by-step task left takes its days divided by the pace.',
+    /** Why a date can't follow the pace yet. */
     tooEarly: {
-      title: 'Too early to forecast.',
       releases: 'Done per sprint is measured once three sprints have closed.',
+      releasesFlow: 'What is finished per week is measured once four weeks have finished items.',
       pace: 'The pace of the step-by-step work is measured once enough of it was due by today.',
     },
     /** Block 2 of the sponsor's home, for a milestone a release delivers. */

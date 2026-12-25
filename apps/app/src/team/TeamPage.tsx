@@ -1,10 +1,10 @@
 /**
  * Plan → Team and roles (docs/spaces-and-registers.md sections 3.3 and 6.1; docs/ui/pages/roles.md section 9): who is on the
  * project, on which side, and what is ahead of our own people; and, as its other view, who answers for each deliverable.
- * Everyone reads the people of the parties they see. The managers alone read everybody's weeks, whoever may invite does it
- * here, and who does what is for the managers, the team and the sponsor.
+ * Everyone reads the people of the parties they see. The managers alone read everybody's weeks, and add people and companies
+ * here; whoever else may invite does that here; and who does what is for the managers, the team and the sponsor.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { TeamPageWords } from '@almodeer/i18n';
@@ -17,6 +17,8 @@ import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Crew } from './Crew';
 import { Duties } from './Duties';
+import { AddPanel } from './AddPanel';
+import { RenamePanel } from './CorrectPanel';
 import { InvitationPanel } from './InvitationPanel';
 import { InvitePanel } from './InvitePanel';
 import { useTeam, useTeamWords, type TeamMissed, type TeamRead } from './useTeam';
@@ -58,7 +60,7 @@ export function Framed({ top, end, children }: { top: ReactNode; end?: ReactNode
 }
 
 /** What is open beside the page. */
-type Beside = { what: 'invite'; of: Member | null } | { what: 'invitation'; id: string };
+type Beside = { what: 'add' } | { what: 'invite'; of: Member | null } | { what: 'invitation'; id: string } | { what: 'rename'; of: string };
 
 function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; missing: TeamMissed; views: Pick<ReturnType<typeof useTeamViews>, 'offered' | 'view'> }) {
   const { locale } = useLook();
@@ -69,12 +71,16 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
   const { invite } = useLocalSearchParams<{ invite?: string }>();
   const [beside, setBeside] = useState<Beside | null>(null);
   const close = useShut(beside, setBeside);
-  const asked = !!invite && read.invites;
+  const { edits, invites } = read;
+  // A manager adds somebody, who may be invited with it. An owner or an administrator who doesn't run the project can only invite.
+  const someone = useMemo((): Beside => (edits ? { what: 'add' } : { what: 'invite', of: null }), [edits]);
+  const asked = !!invite && invites;
   useEffect(() => {
     if (!asked) return;
-    setBeside({ what: 'invite', of: null });
+    setBeside(someone);
     router.setParams({ invite: undefined });
-  }, [asked, router]);
+  }, [asked, router, someone]);
+  const renamed = beside?.what === 'rename' ? read.parties.find((p) => p.id === beside.of) : undefined;
 
   const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + stillOn(p).filter((x) => !x.hasAccount).length, 0);
   const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + stillOn(p).length, 0) < 2;
@@ -84,7 +90,7 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
       offered={offered}
       view={view}
       onView={(to) => router.push(HREF[to])}
-      invite={read.invites ? { leads, onPress: () => setBeside({ what: 'invite', of: null }) } : null}
+      someone={invites ? { words: edits ? w.adding.title : w.inviteSomeone, leads, onPress: () => setBeside(someone) } : null}
     />
   );
   const end = shut ? (
@@ -114,27 +120,30 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
               person: people.open,
               invite: (of) => setBeside({ what: 'invite', of }),
               invitation: ({ id }) => setBeside({ what: 'invitation', id }),
+              rename: ({ id }) => setBeside({ what: 'rename', of: id }),
               task: tasks.open,
             }}
           />
         </Framed>
       )}
+      {beside?.what === 'add' ? <AddPanel parties={read.parties} w={w} onClose={close} onInvited={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {renamed ? <RenamePanel key={renamed.id} party={renamed} w={w} onClose={close} /> : null}
       {beside?.what === 'invite' ? (
-        <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} w={w} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} />
+        <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} adds={edits} w={w} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} />
       ) : null}
       {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={w} onClose={close} /> : null}
     </>
   );
 }
 
-/** The two views, and inviting somebody. It is what the page leads with while somebody can't sign in; on the other view the open question is. */
-function Tools({ w, offered, view, onView, invite }: { w: TeamPageWords; offered: readonly TeamView[]; view: TeamView; onView: (to: TeamView) => void; invite: { leads: boolean; onPress: () => void } | null }) {
-  const Button = invite?.leads ? Go : Second;
-  if (offered.length < 2 && !invite) return null;
+/** The two views, and bringing somebody onto the project. It is what the page leads with while somebody can't sign in; on the other view the open question is. */
+function Tools({ w, offered, view, onView, someone }: { w: TeamPageWords; offered: readonly TeamView[]; view: TeamView; onView: (to: TeamView) => void; someone: { words: string; leads: boolean; onPress: () => void } | null }) {
+  const Button = someone?.leads ? Go : Second;
+  if (offered.length < 2 && !someone) return null;
   return (
     <View style={{ marginTop: 24, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 16 }}>
       {offered.length > 1 ? <Either label={w.views.label} ways={offered.map((id) => ({ id, words: w.views[id] }))} chosen={view} onChoose={onView} /> : <View />}
-      {invite ? <Button onPress={invite.onPress}>{w.inviteSomeone}</Button> : null}
+      {someone ? <Button onPress={someone.onPress}>{someone.words}</Button> : null}
     </View>
   );
 }

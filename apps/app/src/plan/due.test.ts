@@ -3,7 +3,7 @@ import { ar, en } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
 import { dueParts, landingPatch } from './due';
 
-const words = en.tasks;
+const words = en.commitments;
 
 const TODAY = '2027-03-10';
 
@@ -31,7 +31,7 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
     const release = { due: '2027-06-15', other: '2027-06-22', planned: '2027-06-17', today: TODAY, overdue: false };
     const plain = (parts: ReturnType<typeof dueParts>) => said(parts).map((x) => String(x).replace(/\u00a0/g, ' '));
     expect(plain(dueParts('en', words, release))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates', 'planned 17 Jun']);
-    expect(plain(dueParts('ar', ar.tasks, release))[0]).toBe('الاستحقاق 15 يونيو أو 22 يونيو؛ وفي العقد موعدان');
+    expect(plain(dueParts('ar', ar.commitments, release))[0]).toBe('الاستحقاق 15 يونيو أو 22 يونيو؛ وفي العقد موعدان');
     expect(plain(dueParts('en', words, { ...release, other: null }))[0]).toBe('Due 15 Jun');
   });
 
@@ -42,7 +42,7 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
       { text: 'was planned for 28 Feb', late: false },
     ]);
     expect(dueParts('en', en.commitments, { ...design, due: null })).toEqual([{ text: 'Was planned for 28 Feb', late: true }]);
-    expect(said(dueParts('ar', ar.tasks, design))).toEqual(['الاستحقاق 7 مارس', 'كان المخطط 28 فبراير']);
+    expect(said(dueParts('ar', ar.commitments, design))).toEqual(['الاستحقاق 7 مارس', 'كان المخطط 28 فبراير']);
     // Today is still to come.
     expect(said(dueParts('en', words, { ...design, planned: TODAY }))).toEqual(['Due 7 Mar', 'planned 10 Mar']);
   });
@@ -58,11 +58,11 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
     const m2 = { due: '2027-03-07', planned: '2027-04-04', today: TODAY, overdue: false, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' as const } };
     const plain = (parts: ReturnType<typeof dueParts>) => said(parts).map((x) => String(x).replace(/\u00a0/g, ' '));
     expect(plain(dueParts('en', words, m2))).toEqual(['Due 7 Mar', 'Delivered on 10 Mar, 3 days after its date, waiting for the client']);
-    expect(plain(dueParts('ar', ar.tasks, m2))).toEqual(['الاستحقاق 7 مارس', 'سُلِّم في 10 مارس، بعد موعده بـ3 أيام، وهو بانتظار العميل']);
+    expect(plain(dueParts('ar', ar.commitments, m2))).toEqual(['الاستحقاق 7 مارس', 'سُلِّم في 10 مارس، بعد موعده بـ3 أيام، وهو بانتظار العميل']);
   });
 
   it('reads in Arabic with Western digits', () => {
-    expect(said(dueParts('ar', ar.tasks, { due: '2027-04-18', planned: '2027-04-25', today: TODAY, overdue: false }))).toEqual(['الاستحقاق 18 أبريل', 'المخطط 25 أبريل']);
+    expect(said(dueParts('ar', ar.commitments, { due: '2027-04-18', planned: '2027-04-25', today: TODAY, overdue: false }))).toEqual(['الاستحقاق 18 أبريل', 'المخطط 25 أبريل']);
   });
 });
 

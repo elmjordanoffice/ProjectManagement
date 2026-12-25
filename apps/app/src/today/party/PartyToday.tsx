@@ -15,6 +15,7 @@ import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { spoken } from '../says';
+import { useToCheckWay } from '../toCheck';
 import { Around, PapersTile, PeopleTile, useAround } from './Around';
 import { DeliveryTile, ReplyTile, useDeliveries } from './Deliveries';
 import { FirstTile, LateRow, NextTile, OursTile, PastTile, SaidTile, useAsker } from './Lead';
@@ -105,7 +106,7 @@ function TheDay() {
   const contract = rights ? <RightsTile size={beside && !own.length ? 'beside' : next && !needs && !asking ? 'half' : 'full'} give={give} /> : null;
   const stage = reads.project.data?.phase;
   const date = say.day(today);
-  const foot = [useSinceWay(), useStandupWay(), stage ? { words: party.stageIs(m.stages[stage]), ...go({ href: '/report/stages' }) } : null, ...useOutWays()];
+  const foot = [useToCheckWay(), useSinceWay(), useStandupWay(), stage ? { words: party.stageIs(m.stages[stage]), ...go({ href: '/report/stages' }) } : null, ...useOutWays()];
   return (
     <TilePage head={<PageHead on={today} title={useLeadSays(lead)} line={phone ? date : say.under(say.greet(new Date().getHours(), me), date)} onAsk={useAsk()} />}>
       {deliveries ? (

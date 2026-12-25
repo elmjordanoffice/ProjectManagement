@@ -82,14 +82,19 @@ export class ObjectStore implements ServerFileStore {
     return (await this.copies(key)).length > 0;
   }
 
+  /** When the newest of a key's copies was stored: by this server's clock or by the store's, which counts whole seconds, whichever is later. */
+  private newest(key: string, copies: Listed[]): number {
+    return Math.max(...copies.map((c) => Math.max(timeOf(c.name.slice(this.folder(key).length)), c.modified + 999)));
+  }
+
+  async about(key: string): Promise<{ bytes: number; stored: Date } | null> {
+    const copies = await this.copies(key);
+    return copies.length === 0 ? null : { bytes: copies.reduce((sum, c) => sum + c.bytes, 0), stored: new Date(this.newest(key, copies)) };
+  }
+
   async remove(key: string, untouchedSince?: Date): Promise<boolean> {
     const copies = await this.copies(key);
-    if (untouchedSince) {
-      if (copies.length === 0) return false;
-      // By this server's clock or by the store's, which counts whole seconds, whichever is later.
-      const stored = Math.max(...copies.map((c) => Math.max(timeOf(c.name.slice(this.folder(key).length)), c.modified + 999)));
-      if (stored >= untouchedSince.getTime()) return false;
-    }
+    if (untouchedSince && (copies.length === 0 || this.newest(key, copies) >= untouchedSince.getTime())) return false;
     for (const copy of copies) await this.s3.delete(copy.name);
     return true;
   }

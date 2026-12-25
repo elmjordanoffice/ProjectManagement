@@ -55,6 +55,23 @@ export const reads = (who: Reader = 'layla'): Answers => ({
   'briefs.forCall': today['briefs.forCall'],
   ...Object.fromEntries(['matrix.setLetter', 'gaps.dismiss', 'gaps.reopen', 'registers.confirm', 'registers.confirmAll', 'registers.setAside', 'invitations.handed', 'invitations.revoke'].map((name) => [name, {}])),
   'invitations.create': { id: INVITED },
+  'team.add': ({ invited }: { invited: object | null }) => ({ personId: '01a2a6bf-0000-7000-8000-0000000000b1', companyId: null, invitationId: invited && INVITED }) satisfies Out['team']['add'],
+  'team.takeBack': {},
+  'team.correct': { version: 2, withdrew: false } satisfies Out['team']['correct'],
+  'team.correctCompany': { version: 2 } satisfies Out['team']['correctCompany'],
+});
+
+/** The same page for an administrator of the organisation who has no part in the project: they invite, and change nothing else. */
+const me = today['me.get'] as unknown as NonNullable<Out['me']['get']>;
+export const administrator: Answers = {
+  ...reads(),
+  'me.get': { ...me, user: { ...me.user, name: 'Maha Qasim', email: 'maha@sarab.example' }, organisations: me.organisations.map((o) => ({ ...o, role: 'admin' as const })) },
+  'projects.list': (today['projects.list'] as unknown as Out['projects']['list']).map((p) => ({ ...p, myRole: null })),
+  'projects.get': { ...project, myRole: null, can: { invite: true, readContent: false, manage: false, editDetails: false } },
+};
+/** Somebody of ours who is a guest of the organisation, which nobody on our side may be: still able to read the project, or no longer. */
+export const guestOnOurs = (name: string, over: Partial<Member>): Answers => ({
+  'projects.people': { parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => (x.name === name ? { ...x, guestOnOurs: true, ...over } : x)) })) },
 });
 
 /** An invitation whose link nobody has copied yet, unless `over` says when it was. */

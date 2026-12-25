@@ -69,7 +69,7 @@ describe('the path of late work', () => {
 const matter = (kind: Matter['kind'], over: Partial<Matter> = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], count: 5, ...over }) as Matter;
 
 describe('what Today leads with', () => {
-  const lead = (matters: Matter[], hasContract: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract });
+  const lead = (matters: Matter[], hasContract: boolean | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
   const met = { taskId: 'accepted', name: 'accepted', early: 7, late: [], then: [], waiting: 0 };
 
   it('takes the first that is true', () => {
@@ -81,13 +81,21 @@ describe('what Today leads with', () => {
     expect(lead([matter('look_back', { on: '2027-03-12' }), matter('request', { key: 'later', on: '2027-03-16' }), matter('decision', { key: 'sooner', on: '2027-03-11' })])).toEqual({ kind: 'aside', key: 'sooner' });
     expect(lead([matter('decision', { on: '2027-03-25' })])).toBeNull();
     expect(lead([matter('facts')])).toEqual({ kind: 'facts', key: 'facts', count: 5 });
-    expect(leadOf({ matters: [matter('look_back')], today: TODAY, met, hasContract: true })).toEqual({ kind: 'met', met });
+    expect(leadOf({ matters: [matter('look_back')], today: TODAY, met, hasContract: true, hasPlan: true })).toEqual({ kind: 'met', met });
     expect(lead([])).toBeNull();
   });
 
   it('never takes a contract it has not read yet for none', () => {
     expect(lead([], null)).toBeNull();
     expect(lead([], false)).toEqual({ kind: 'contract' });
+  });
+
+  it('leads to the Schedule while nothing is planned, once the contract is here', () => {
+    expect(lead([], true, false)).toEqual({ kind: 'plan' });
+    expect(lead([], true, null)).toBeNull();
+    expect(lead([], null, false)).toBeNull();
+    expect(lead([], false, false)).toEqual({ kind: 'contract' });
+    expect(lead([matter('facts')], true, false)).toMatchObject({ kind: 'facts' });
   });
 });
 
@@ -286,6 +294,22 @@ describe('dated and undated rows', () => {
     expect(card({ ...task, milestone: false } as ComingUp, 'ar').note).toMatch(/[\u0600-\u06FF]/);
   });
 
+  it('says the days of a sprint, and of a release by its own name or its number, each opening its own page', () => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    const says = (row: ComingUp, locale: Locale = 'en') => {
+      const { record, words, note, opens } = comingRow(row, at(locale));
+      return [plain(record ?? words ?? ''), note, opens];
+    };
+    const review = { kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4 } as const;
+    const release = { kind: 'release', on: '2027-04-08', number: 1, name: '', milestoneId: null } as const;
+    expect(says(review)).toEqual(['Sprint 4 review', null, { href: '/run/sprint' }]);
+    expect(says({ ...review, moment: 'start', number: 5 })).toEqual(['Sprint 5 starts', null, { href: '/run/sprint' }]);
+    expect(says(release)).toEqual(['Release 1', 'Planned delivery', { href: '/plan/backlog/releases/1' }]);
+    expect(says({ ...release, name: 'Pick-up' })[0]).toBe('Pick-up');
+    expect(says({ ...release, undone: { amount: 36, unit: 'points' } })[1]).toBe('Planned delivery, 36 points not done');
+    expect([says(review, 'ar')[0], says({ ...review, moment: 'start', number: 5 }, 'ar')[0], says(release, 'ar').slice(0, 2)]).toEqual(['مراجعة الدورة 4', 'بدء الدورة 5', ['الإصدار 1', 'موعد التسليم المخطَّط']]);
+  });
+
   it('put no kind alone behind the button to the rest', () => {
     const five = ['issues', 'questions', 'drafts', 'gaps', 'lessons'];
     expect(kindsShown(five)).toEqual(five);
@@ -305,10 +329,18 @@ describe('dated and undated rows', () => {
     const kinds: LaterRow['kind'][] = ['review', 'approve', 'dates', 'documents', 'drafts', 'issues', 'questions', 'approach', 'gaps', 'lessons', 'rehearse'];
     for (const kind of kinds) {
       const row = laterThing({ key: kind, kind, count: 3 } as LaterRow, at('ar'));
-      expect(row.href, kind).toMatch(/^\/./);
+      expect('href' in row && row.href, kind).toMatch(/^\/./);
       expect(row.words, kind).toMatch(/[\u0600-\u06FF]/);
     }
-    expect(laterThing({ key: 's', kind: 'secondOpinion', plan: 'risk', count: 2 } as unknown as LaterRow, at('en')).href).toContain('/risk?focus=second-opinion');
+    expect(laterThing({ key: 's', kind: 'secondOpinion', plan: 'risk', count: 2 } as unknown as LaterRow, at('en'))).toMatchObject({ href: expect.stringContaining('/risk?focus=second-opinion') });
+  });
+
+  it('open the milestone a payment request waits for, by its name', () => {
+    const waits = (kind: 'sum' | 'payment', locale: 'en' | 'ar') => laterThing({ key: 'payment-g', kind, count: 1, milestone: { taskId: 'g', name: 'Go-live' } }, at(locale));
+    expect(waits('sum', 'en')).toEqual({ id: 'payment-g', count: 1, words: 'sum to choose for a payment request: Go-live', task: 'g' });
+    expect(waits('payment', 'en')).toEqual({ id: 'payment-g', count: 1, words: 'payment request to prepare: Go-live', task: 'g' });
+    // A name in other letters stands apart from the words around it.
+    expect(waits('sum', 'ar').words).toBe('طلب دفعة بانتظار اختيار المبلغ: \u2068Go-live\u2069');
   });
 });
 
@@ -333,6 +365,13 @@ describe('a matter with no drawing of its own', () => {
         expect(aside.record, one.kind).toBeTruthy();
         expect(aside.acts, one.kind).toHaveLength(1);
       }
+  });
+
+  it('warns under a sprint’s moment of what may still be changed, and of nothing else', () => {
+    const noteOf = (card: object) => asideOf({ ...base, kind: 'sprint', sprint: 4, card } as AsideMatter, at('en')).note;
+    const review = { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' };
+    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: '9 points left', late: false }]);
+    expect(noteOf(review)).toEqual([]);
   });
 
   it('says a day in red only once it has passed', () => {

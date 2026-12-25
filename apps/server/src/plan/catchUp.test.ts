@@ -8,7 +8,7 @@ import type { PlanData } from './snapshot';
 function planData(seed: SeedPlan): PlanData {
   return {
     projectId: 'project',
-    project: { starts_on: seed.startsOn, finishes_on: seed.finishesOn, working_weekdays: [0, 1, 2, 3, 4], holidays: [], time_zone: SEED_TIME_ZONE, version: 1, manages: true, role: 'manager' },
+    project: { starts_on: seed.startsOn, finishes_on: seed.finishesOn, working_weekdays: [0, 1, 2, 3, 4], holidays: [], time_zone: SEED_TIME_ZONE, version: 1, archived: false, manages: true, role: 'manager' },
     tasks: seed.tasks.map((t, i) => ({
       id: t.id,
       parent_id: t.parentId,

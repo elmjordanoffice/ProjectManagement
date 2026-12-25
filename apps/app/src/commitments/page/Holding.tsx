@@ -66,11 +66,11 @@ export function Holding({ w, pieces, contract, links, asks, sayFor, onSay, onOpe
       {alone.length ? (
         <View style={{ marginTop: 8 }}>
           <Act small onPress={onLate}>
-            {`${w.alsoLate}: ${w.number(alone.length)}`}
+            {w.alsoLate(alone.length)}
           </Act>
         </View>
       ) : null}
-      <Behind w={w} title={w.behindThem[roots.length === 1 ? 0 : 1]} rows={behind} today={pieces.today} from={roots.map((c) => c.id)} contract={contract} links={links} onOpen={onOpen} />
+      <Behind w={w} title={w.behindThem(roots.length)} rows={behind} today={pieces.today} from={roots.map((c) => c.id)} contract={contract} links={links} onOpen={onOpen} />
       {phone ? <Basis w={w} /> : null}
     </>
   );

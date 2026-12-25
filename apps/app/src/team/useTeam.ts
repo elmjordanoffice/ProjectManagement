@@ -9,8 +9,10 @@ import { interpolate, pluralise, teamPageWords, type TeamPageWords } from '@almo
 import type { AppRouterInputs } from '@almodeer/server/router';
 import type { Person } from '../kit';
 import { useLook } from '../kit';
+import { useChangeOf } from '../lib/changeOf';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { refreshFromPlan } from '../plan/refresh';
 import { useRefreshRegisters } from '../registers/data';
 import { sideOf } from '../registers/log/who';
 import { usePeople, useProject } from '../screens/hooks';
@@ -137,14 +139,38 @@ export function useDutyActs() {
         await refresh();
       },
     }),
-    unneeded: useMutation({ ...says, mutationFn: ({ key, reason }: { key: string; reason: string }) => client.gaps.dismiss.mutate({ projectId, items: [{ check, key }], reason }).then(then) }),
-    needed: useMutation({ ...says, mutationFn: ({ key }: { key: string }) => client.gaps.reopen.mutate({ projectId, check, key }).then(then) }),
-    confirm: useMutation({ ...says, mutationFn: ({ id, version }: DraftRow) => client.registers.confirm.mutate({ table, id, version }).then(then) }),
+    /** That nobody is needed for a duty, with why; with null for a reason, that somebody is after all. */
+    unneeded: useChangeOf(
+      {
+        ...says,
+        mutationFn: async ({ key, reason }: { key: string; reason: string | null }) => {
+          await (reason === null ? client.gaps.reopen.mutate({ projectId, check, key }) : client.gaps.dismiss.mutate({ projectId, items: [{ check, key }], reason }));
+          await refresh();
+        },
+      },
+      ({ key }) => key,
+    ),
+    confirm: useChangeOf({ ...says, mutationFn: ({ id, version }: DraftRow) => client.registers.confirm.mutate({ table, id, version }).then(then) }, ({ id }) => id),
     all: useMutation({ ...says, mutationFn: (rows: readonly DraftRow[]) => client.registers.confirmAll.mutate({ table, rows: rows.map(({ id, version }) => ({ id, version })) }).then(then) }),
-    aside: useMutation({ ...says, mutationFn: ({ id, version, reason }: DraftRow & { reason: string | null }) => client.registers.setAside.mutate({ table, id, version, reason }).then(then) }),
+    aside: useChangeOf({ ...says, mutationFn: ({ id, version, reason }: DraftRow & { reason: string | null }) => client.registers.setAside.mutate({ table, id, version, reason }).then(then) }, ({ id }) => id),
   };
 }
 export type DutyActs = ReturnType<typeof useDutyActs>;
+
+/** What a manager changes of who is on the project. Each says beside its own button why it wasn't kept. */
+export function useCrewActs() {
+  const client = useTRPCClient();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const says = { meta: { saysWhy: true } } as const;
+  const then = <T,>(done: T) => refreshFromPlan(qc, trpc).then(() => done);
+  return {
+    add: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['add']) => client.team.add.mutate(of).then(then) }),
+    takeBack: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['takeBack']) => client.team.takeBack.mutate(of).then(then) }),
+    correct: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correct']) => client.team.correct.mutate(of).then(then) }),
+    rename: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correctCompany']) => client.team.correctCompany.mutate(of).then(then) }),
+  };
+}
 
 /** Making an invitation, saying that its link was handed on, and withdrawing it. */
 export function useInviteActs() {

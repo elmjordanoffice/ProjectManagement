@@ -156,7 +156,7 @@ function Instead({ page, manager, readOnly }: Pick<GivenProps, 'page' | 'manager
           </Acts>
         ) : null}
       </View>
-      {event ? <EventPanel factId={event.factId} label={event.trigger} was={{ on: event.on, note: event.note }} today={page.today} onClose={() => setEvent(null)} /> : null}
+      {event ? <EventPanel key={event.factId} factId={event.factId} label={event.trigger} was={{ on: event.on, note: event.note }} today={page.today} onClose={() => setEvent(null)} /> : null}
     </>
   );
 }

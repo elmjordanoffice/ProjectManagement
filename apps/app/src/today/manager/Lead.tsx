@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { Matter } from '@almodeer/domain';
-import { headlines } from '@almodeer/i18n';
+import { headlines, outgoingPageWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
 import { heardAs } from '../../kit/Heard';
@@ -25,7 +25,7 @@ export function LeadTile({ lead, matter }: { lead: Lead; matter: Matter | undefi
   if (matter && isAside(matter)) return <AsideTile matter={matter} lead />;
   if (lead.kind === 'facts') return <FactsLead count={lead.count} />;
   if (lead.kind === 'met') return <MetTile met={lead.met} />;
-  return <ContractTile />;
+  return lead.kind === 'plan' ? <PlanTile /> : <ContractTile />;
 }
 
 /** What was read in the contract, by kind, for whoever hasn't checked it yet. */
@@ -120,8 +120,10 @@ function Kinds() {
 
 /** A contract date met in the last days, whose work it was, and what it allows. */
 function MetTile({ met }: { met: DateMet }) {
-  const { layout } = useLook();
-  const { say, go, me, openTask, pm } = useDayPage();
+  const { layout, locale } = useLook();
+  const { day, say, go, me, openTask, pm } = useDayPage();
+  // Its request waits for the project manager in the milestone's own panel, beside the acceptance.
+  const waits = day.list!.later.find((row) => row.milestone?.taskId === met.taskId);
   const request = useOutgoing('outgoing', pm).data?.find((d) => d.kind === 'payment_request' && d.status === 'draft');
   const wide = layout === 'phone';
   const people = met.late.flatMap(({ who }) => (who.name ? [who] : [])).filter((who, i, all) => all.findIndex((one) => one.name === who.name) === i);
@@ -132,15 +134,18 @@ function MetTile({ met }: { met: DateMet }) {
       <Words weight="600" record="longer" style={{ marginTop: 14 }}>
         {met.name}
       </Words>
+      {waits?.kind === 'sum' ? <Words tone="mute" style={{ marginBottom: 6 }}>{outgoingPageWords(locale).note.two.title}</Words> : null}
       <LeadFoot behind={others.length ? { people: others, words: say.workOf(others.map((who) => who.name)) } : undefined}>
-        {request ? (
-          <Go arrow {...go({ href: `${PAGE_HREF.documents}/outgoing/${request.id}` })} wide={wide}>
+        {waits || request ? (
+          <Go arrow {...(waits ? openTask(met.taskId) : go({ href: `${PAGE_HREF.documents}/outgoing/${request!.id}` }))} wide={wide}>
             {say.met.request}
           </Go>
         ) : null}
-        <Second {...openTask(met.taskId)} wide={wide}>
-          {say.met.acceptance}
-        </Second>
+        {waits ? null : (
+          <Second {...openTask(met.taskId)} wide={wide}>
+            {say.met.acceptance}
+          </Second>
+        )}
       </LeadFoot>
     </Tile>
   );
@@ -148,17 +153,31 @@ function MetTile({ met }: { met: DateMet }) {
 
 /** A project with nothing to read yet. */
 function ContractTile() {
-  const { layout, locale } = useLook();
-  const { go, say, today } = useDayPage();
+  const { locale } = useLook();
+  const { say, today } = useDayPage();
+  return <FirstTile words={spoken(headlines.today.contract({ locale, today }))} note={say.contract.note} go={say.contract.add} href={`${PAGE_HREF.documents}?add=1`} />;
+}
+
+/** A project whose contract is here, and nothing planned from it yet. */
+function PlanTile() {
+  const { locale } = useLook();
+  const { say, today } = useDayPage();
+  return <FirstTile words={spoken(headlines.today.plan({ locale, today }))} note={say.plan.note} go={say.plan.open} href={PAGE_HREF.schedule} />;
+}
+
+/** What a project needs before anything can need the person. */
+function FirstTile({ words, note, go: opens, href }: { words: string; note: string; go: string; href: string }) {
+  const { layout } = useLook();
+  const { go } = useDayPage();
   return (
     <Tile tone="lead" size="full">
-      <LeadLine words={spoken(headlines.today.contract({ locale, today }))} />
+      <LeadLine words={words} />
       <Words tone="mute" style={{ marginTop: 8 }}>
-        {say.contract.note}
+        {note}
       </Words>
       <LeadFoot>
-        <Go arrow {...go({ href: `${PAGE_HREF.documents}?add=1` })} wide={layout === 'phone'}>
-          {say.contract.add}
+        <Go arrow {...go({ href })} wide={layout === 'phone'}>
+          {opens}
         </Go>
       </LeadFoot>
     </Tile>

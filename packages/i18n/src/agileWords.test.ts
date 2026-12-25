@@ -15,10 +15,12 @@ import {
   releaseLeftText,
   releaseNameOf,
   releaseMethod,
+  releaseNotDoneText,
   releaseTitle,
   releaseUnderLine,
   reviewSentenceText,
   sprintCardText,
+  sprintCardWarning,
   sprintRuleParagraph,
   standupSummaryText,
   releasesSentenceText,
@@ -197,6 +199,16 @@ describe('the Scrum moments', () => {
       'تنتهي الدورة 4 في 11 مارس 2027: سجّل مراجعتها ووقفة التحسين.',
     ]);
     expect(both((l) => sprintCardText(l, { kind: 'close_sprint', number: 4 }))).toEqual(['Close Sprint 4.', 'أغلق الدورة 4.']);
+  });
+
+  it('warn beside a card, or a release’s date, of what may still be changed, and say nothing where nothing is', () => {
+    const plan = { kind: 'plan_sprint', number: 5, on: '2027-03-14' } as const;
+    const review = { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' } as const;
+    expect(both((l) => sprintCardWarning(l, { ...plan, unestimated: 1 }) ?? '')).toEqual(['1 of the first items has no estimate', 'بند واحد من البنود الأولى بلا تقدير']);
+    expect(both((l) => sprintCardWarning(l, { ...plan, unestimated: 3 }) ?? '')).toEqual(['3 of the first items have no estimate', '3 بنود من البنود الأولى بلا تقدير']);
+    expect(both((l) => sprintCardWarning(l, { ...review, undone: { amount: 9, unit: 'points' } }) ?? '')).toEqual(['9 points left', 'المتبقي 9 نقاط']);
+    expect(both((l) => releaseNotDoneText(l, { amount: 36, unit: 'points' }))).toEqual(['36 points not done', 'لم يُنجز بعد 36 نقطة']);
+    expect([plan, review, { kind: 'close_sprint', number: 4 } as const].map((card) => sprintCardWarning('en', card))).toEqual([null, null, null]);
   });
 });
 
