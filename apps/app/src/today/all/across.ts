@@ -32,6 +32,7 @@ export function visitOf(visit: Visit, projectId: string): Visit {
     settled: (key) => visit.settled(at(projectId, key)),
     back: (key) => visit.back(at(projectId, key)),
     of: (key) => visit.of(at(projectId, key)),
+    stands: (key) => visit.stands(at(projectId, key)),
     act: (key, doing, chosen) => visit.act(at(projectId, key), doing, chosen),
   };
 }
