@@ -1,8 +1,9 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Coming, useLook, useTilesInFrame } from '../../kit';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AwaitedPanel, Coming, useLook, useTilesInFrame } from '../../kit';
+import { useLooked } from '../../lib/looked';
 import { NoPage } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
-import { useManagesProject } from '../data';
+import { useBudget, useManagesProject } from '../data';
 import { BudgetTable } from './BudgetTable';
 import { BudgetView } from './BudgetView';
 import type { BudgetOpen, BudgetPages } from './contract';
@@ -21,14 +22,26 @@ export default function Budget() {
   const { project } = useSession();
   const { seen, failed, retry } = useBudgetPage();
   const acts = useBudgetActs();
+  const router = useRouter();
+  const reading = useBudget();
+  const looked = useLooked(line ?? null, seen && seen.page.lines.some(({ id }) => id === line), reading, true);
   if (!manages) return <NoPage name={m.money.budget.title} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   if (!seen) return <Waiting failed={failed} onRetry={retry} />;
   const behind = { seen, acts, back: HOME };
   if (view === 'table' && seen.page.lines.length) return <BudgetTable {...behind} />;
   if (view === 'forecast' && seen.forecast.case === 'forecast') return <ForecastView {...behind} pages={PAGES} />;
   if (view === 'costs' && !line && seen.page.costs.length) return <CostsView {...behind} />;
-  const opens: BudgetOpen = line ? { is: 'line', id: line } : null;
-  return <BudgetView key={`${project?.id} ${line ?? ''}`} seen={seen} acts={acts} opens={opens} pages={PAGES} />;
+  // It opens what the address names as it is drawn, so it is drawn anew once that has come, and not again when it is let go.
+  const here = looked === 'here' && line ? line : null;
+  const opens: BudgetOpen = here ? { is: 'line', id: here } : null;
+  return (
+    <>
+      <BudgetView key={`${project?.id} ${here ?? ''}`} seen={seen} acts={acts} opens={opens} pages={PAGES} />
+      {looked === 'here' ? null : (
+        <AwaitedPanel looked={looked} reading={reading} title={m.money.budget.title} gone={m.common.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} onClose={() => router.setParams({ line: undefined })} />
+      )}
+    </>
+  );
 }
 
 function Waiting({ failed, onRetry }: { failed: unknown; onRetry: () => void }) {

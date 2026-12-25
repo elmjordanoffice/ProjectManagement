@@ -1,9 +1,9 @@
 /** One slide, or the email, opened to be changed: its words in fields, and for a slide its place among the others. What is typed is kept as it is typed. */
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { LIMITS } from '@almodeer/domain';
 import { interpolate, kickoffPageWords, planPageWords } from '@almodeer/i18n';
-import { Act, Acts, Field, NotSaved, Panel, Second, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Field, NotSaved, Panel, Second, useGone, useLanding, useLook, useTell, Words } from '../kit';
 import { letterOf, MOST, slidesOf, withSlides, type Slide } from './kickoffContent';
 import { BothStand } from './SectionPanel';
 import { CitesList } from './sheet/Cites';
@@ -65,12 +65,7 @@ export function SlidePanel({ slide: id, ...of }: PaperPanelProps & { slide: stri
   const at = slides.findIndex((s) => s.id === id);
   const slide = slides[at];
   // Someone else took it out meanwhile, so there is nothing left to change here.
-  const gone = !slide;
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    if (gone) close.current();
-  }, [gone]);
+  useGone(!slide, w.edit.gone, onClose);
   if (!slide) return null;
   const write = (next: Slide[]) => desk.write('slides', withSlides(next));
   const put = (next: Partial<Slide>) => write(slides.map((s) => (s.id === id ? { ...s, ...next } : s)));
