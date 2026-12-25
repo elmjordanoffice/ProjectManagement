@@ -75,8 +75,8 @@ export function cardOf({ id, when, record, words, who, note, kind }: DatedThing,
   };
 }
 
-/** Undated work: how many, of what, and the page that has them. */
-export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWords }): { id: string; count: number; words: string; href: string } {
+/** Undated work: how many, of what, and the page that has them, or the milestone where a payment request is prepared. */
+export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWords }): { id: string; count: number; words: string } & Opens {
   const hrefs: Partial<Record<LaterRow['kind'], string>> = {
     review: PAGE_HREF.plans,
     approve: PAGE_HREF.plans,
@@ -94,7 +94,7 @@ export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWor
   return {
     id: row.key,
     count: row.count,
-    words: say.laterOf(kind, row.count, row.plan ? m.planKindsInSentence[row.plan] : undefined),
-    href: row.kind === 'secondOpinion' ? `${PAGE_HREF.plans}/${row.plan}?focus=second-opinion` : (hrefs[row.kind] ?? '/plan'),
+    words: say.laterOf(kind, row.count, { plan: row.plan && m.planKindsInSentence[row.plan], milestone: row.milestone?.name }),
+    ...(row.milestone ? { task: row.milestone.taskId } : { href: row.kind === 'secondOpinion' ? `${PAGE_HREF.plans}/${row.plan}?focus=second-opinion` : (hrefs[row.kind] ?? '/plan') }),
   };
 }

@@ -84,8 +84,9 @@ export function dayWords(locale: Locale, today: string) {
     person: (name: string) => personName(locale, name),
     unread: (n: number) => plural(w.foot.unread, n),
     toCheck: (kind: string, n: number) => interpolate(w.facts.toCheck, { kind, count: String(n) }),
-    /** Undated work, after its own number. */
-    laterOf: (kind: keyof typeof w.later, n: number, plan?: string) => plural(w.later[kind], n, plan ? { plan } : undefined),
+    /** Undated work, after its own number: of a plan, or for a milestone, where it is one's own. */
+    laterOf: (kind: keyof typeof w.later, n: number, { plan, milestone }: { plan?: string | undefined; milestone?: string | undefined } = {}) =>
+      plural(w.later[kind], n, { ...(plan ? { plan } : {}), ...(milestone ? { milestone: isolateName(locale, milestone) } : {}) }),
     status: (name: string) => interpolate(w.coming.status, { status: name }),
     /** The next date by the name of what falls on it, which may be longer than its line. */
     dateOf: (name: string) => interpolate(w.clear.named, { name: isolateName(locale, name) }),

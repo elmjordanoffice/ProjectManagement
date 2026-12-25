@@ -83,6 +83,7 @@ async function rowsAsToday(api: Api, projectId: string, pm: boolean): Promise<{ 
   add('dates', dates.groups.needs_a_date.length);
   if (pm) {
     add('documents', outgoing.filter((d) => d.status === 'draft').length);
+    for (const m of deliveries.toPrepare) add(`payment-${m.taskId}`, 1);
     add('unanswered', deliveries.unansweredInTime);
   }
   add('requests', changes.log.filter((c) => c.status === 'assessing').length);
@@ -296,7 +297,7 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     for (const code of ['QPP', 'WGR']) {
       const d = digestOf('hana', code);
       expect([code, d.role, d.counts?.pm, d.reviews]).toEqual([code, 'co_manager', false, []]);
-      expect(waitingRows(d.counts!).filter((r) => ['documents', 'unanswered', 'decide', 'people'].includes(r.kind))).toEqual([]);
+      expect(waitingRows(d.counts!).filter((r) => ['documents', 'payment', 'sum', 'unanswered', 'decide', 'people'].includes(r.kind))).toEqual([]);
     }
     const qlr = digestOf('hana', 'QLR');
     expect([qlr.role, qlr.counts?.pm, qlr.reviews.map((r) => r.milestone)]).toEqual(['manager', true, ['Go-live']]);

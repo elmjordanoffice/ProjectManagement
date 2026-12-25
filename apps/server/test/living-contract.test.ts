@@ -802,9 +802,14 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     const share = async (who: 'hana' | 'layla') => (await l.api(who).contractPage.view.query({ projectId: P })).shares.find((s) => s.trigger.includes('Go-live'))!;
     expect(await unrequested('hana')).toEqual({ acceptanceId: m6.id, cancelled: null, problem: 'choose_method', choice: sums });
     expect(await share('layla')).toMatchObject({ request: null, delivery: { unrequested: { acceptanceId: m6.id, problem: 'choose_method', choice: sums } } });
+    // Today names it for the project manager, and for nobody else.
+    const onToday = async (who: 'hana' | 'layla') => (await l.api(who).matters.list.query({ projectId: P })).later.filter((r) => r.milestone);
+    expect(await onToday('layla')).toEqual([{ key: `payment-${planId('m6')}`, kind: 'sum', count: 1, milestone: { taskId: planId('m6'), name: 'Go-live' } }]);
+    expect(await onToday('hana')).toEqual([]);
     const composed = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' });
     if (!composed.ok || !composed.id) throw new Error('expected a payment request');
     expect(await unrequested('layla')).toBeNull();
+    expect(await onToday('layla')).toEqual([]);
     expect((await share('layla')).delivery).toEqual({ unrequested: null });
     let doc = await managerDoc('layla', composed.id);
     expect(doc.instead).toBeNull();
@@ -823,6 +828,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await l.api('layla').outgoing.cancel.mutate({ id: composed.id, version: doc.version });
     expect(await l.api('hana').dates.prepare.mutate({ projectId: P })).toMatchObject({ composed: 0, waiting: [] });
     expect((await l.owner.query('select status from outgoing where acceptance_id = $1', [m6.id])).rows).toEqual([{ status: 'cancelled' }]);
+    // It isn't on Today either: that was their decision.
+    expect(await onToday('layla')).toEqual([]);
     // Where they meet it: the milestone, its share in the contract, and the page of the request they cancelled.
     const sequence = doc.sequence;
     expect(await unrequested('layla')).toEqual({ acceptanceId: m6.id, cancelled: sequence, problem: 'choose_method', choice: sums });

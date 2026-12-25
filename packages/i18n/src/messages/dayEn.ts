@@ -141,6 +141,8 @@ export const dayEn = {
     approve: plural({ one: 'plan to approve', other: 'plans to approve' }),
     dates: plural({ one: 'contract date to set', other: 'contract dates to set' }),
     documents: plural({ one: 'document to approve', other: 'documents to approve' }),
+    payment: plural({ one: 'payment request to prepare: {milestone}', other: 'payment requests to prepare: {milestone}' }),
+    sum: plural({ one: 'sum to choose for a payment request: {milestone}', other: 'sums to choose for a payment request: {milestone}' }),
     drafts: plural({ one: 'draft to confirm', other: 'drafts to confirm' }),
     gaps: plural({ one: 'gap in the registers', other: 'gaps in the registers' }),
     lessons: plural({ one: 'lesson from an earlier project', other: 'lessons from an earlier project' }),
