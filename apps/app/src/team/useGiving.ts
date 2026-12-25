@@ -14,20 +14,19 @@ export function useGiving(w: TeamPageWords) {
   const { give } = useDutyActs();
   return {
     giving: give,
-    save: (duty: Duty, parts: Record<RaciLetter, readonly string[]>, then: () => void) => {
+    save: (duty: Duty, parts: Record<RaciLetter, readonly string[]>, then: () => unknown) => {
       const changes = changesOf(duty.parts, parts);
       if (!changes.length) return then();
       const put = (of: typeof changes) => () => give.mutateAsync({ of: duty, changes: of });
-      give.mutate(
-        { of: duty, changes },
-        {
-          onSuccess: () => {
-            const words = interpolate(w.of, { act: w.duties.saved, name: duty.name });
-            const undo = did(words, put(changesOf(named(parts), ids(duty.parts))), put(changes));
-            then();
-            say.success(words, { label: m.plan.undo, run: undo });
-          },
+      // Said with its Undo also to somebody who has another duty open by then.
+      void put(changes)().then(
+        () => {
+          const words = interpolate(w.of, { act: w.duties.saved, name: duty.name });
+          const undo = did(words, put(changesOf(named(parts), ids(duty.parts))), put(changes));
+          then();
+          say.success(words, { label: m.plan.undo, run: undo });
         },
+        () => undefined,
       );
     },
   };
