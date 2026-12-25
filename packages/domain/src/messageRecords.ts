@@ -18,10 +18,6 @@ import { comparedWords } from './search';
 export const RECORD_KINDS = ['commitment', 'task', 'decision', 'risk', 'issue', 'lesson', 'request'] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
-/** What Deputy proposes, and nothing else (E155). */
-export const DEPUTY_KINDS = ['commitment', 'decision'] as const satisfies readonly RecordKind[];
-export type DeputyKind = (typeof DEPUTY_KINDS)[number];
-
 /** Where a record of each kind lives: the "to" end of its link from the message. */
 export const RECORD_TABLE = {
   commitment: 'plan_task',
@@ -110,7 +106,6 @@ export const WaitsSchema = z.discriminatedUnion('who', [
   z.strictObject({ who: z.literal('party'), partyId: z.uuid() }),
   z.strictObject({ who: z.literal('task'), taskId: z.uuid() }),
 ]);
-export type RecordWaits = z.infer<typeof WaitsSchema>;
 
 /** The words a date was read from, which are always shown beside it. */
 const DateWordsSchema = lines(RECORD_LIMITS.dateWords);

@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
-import { heldProjects, ringKeys, type StatusReasonView } from '@almodeer/domain';
+import { heldProjects, type StatusReasonView } from '@almodeer/domain';
 import { benefitDueCaption, benefitDueLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
 import { code, message } from './helpers';
 import { heldBy, PEOPLE, playedToday, type Person, type PlayedToday } from './today-all-setup';
@@ -78,7 +78,7 @@ describe('Since you last looked, as a mark only (gate item 18; decision E140)', 
 });
 
 describe('the warning, across projects (gate item 11)', () => {
-  it('on 17 March 2027 Layla’s and Hana’s QPP open with the warning, counted once; Yousef and Omar hold none', async () => {
+  it('on 17 March 2027 Layla’s and Hana’s QPP open with the warning; Yousef and Omar hold none', async () => {
     p.day('2027-03-17');
     for (const who of ['layla', 'hana'] as const) {
       const d = await digestOf(who, p.ids.qpp);
@@ -86,7 +86,6 @@ describe('the warning, across projects (gate item 11)', () => {
       expect([who, w.worse?.on, w.worse?.status]).toEqual([who, '2027-03-24', 'off_track']);
       const words = warningLine('en', { on: w.worse!.on, status: w.worse!.status, reasons: w.worse!.reasons.map(forWords) }, w.sponsorName, { money: w.money, owedNames: w.owedNames });
       expect(`QPP · ${words}`).toBe('QPP · From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier.');
-      expect(ringKeys(d).filter((k) => k.startsWith('sponsorWarning:'))).toEqual(['sponsorWarning:2027-03-24:off_track']);
     }
     for (const who of ['yousef', 'omar'] as const) {
       for (const h of await heldBy(p, who)) expect([who, h.code, (await digestOf(who, h.id)).warning]).toEqual([who, h.code, null]);

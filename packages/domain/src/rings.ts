@@ -378,8 +378,3 @@ export const LOAD_WEEKS = 2;
 
 /** Whether somebody has more work than days in the weeks the ring looks over, from their weeks in order. */
 export const overCapacity = (weeks: readonly { assignedDays: number; capacityDays: number }[]): boolean => weeks.slice(0, LOAD_WEEKS).some((week) => week.assignedDays > week.capacityDays);
-
-/** How many rings need attention: Report's "Show more" line for Health. */
-export function ringsNeedingAttention(rings: readonly Ring[]): number {
-  return rings.filter((r) => r.attention > 0).length;
-}

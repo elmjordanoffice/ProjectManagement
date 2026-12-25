@@ -217,15 +217,6 @@ export function packFlags(c: Pick<ClosurePackContent, 'items' | 'open' | 'remove
   ];
 }
 
-/** The lines of sections 4 and 5 as the pack shows them: removed lines left out. */
-export function shownLines<T extends { id: string }>(lines: readonly T[], removed: ClosurePackContent['removed']): T[] {
-  const gone = new Set(removed.map((r) => r.id));
-  return lines.filter((l) => !gone.has(l.id));
-}
-
-/** A newer version exists of a picked file: "version {k} of {n}" (section 4.2). */
-export const newerVersion = (i: Pick<PackItem, 'version' | 'versions'>) => i.version !== null && i.versions !== null && i.version < i.versions;
-
 /** Days a pack link lasts: 1 to 90, 30 by default (E28, E112). */
 export const PACK_LINK_DAYS = { min: 1, max: 90, standard: 30 } as const;
 

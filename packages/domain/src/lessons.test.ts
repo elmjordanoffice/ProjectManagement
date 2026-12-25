@@ -3,7 +3,6 @@ import {
   approachOfTag,
   CostOrSavingSchema,
   lessonFit,
-  lessonOffers,
   lessonTouches,
   matchWords,
   missedContractDate,
@@ -25,7 +24,6 @@ const L1: MatchLesson = {
   confirmedOn: '2026-11-23',
 };
 const L2: MatchLesson = { id: 'l2', title: 'Arabic test scripts came late.', tags: ['testing', 'arabic'], clients: ['Qamar Health Cluster'], confirmedOn: '2026-11-24' };
-const L3: MatchLesson = { id: 'l3', title: 'Training clinic staff in groups of eight worked.', tags: ['training'], clients: ['Qamar Health Cluster'], confirmedOn: '2026-11-25' };
 const QPP: MatchProject = {
   clients: ['Qamar Health Cluster'],
   approach: 'step_by_step',
@@ -126,15 +124,6 @@ describe('when a lesson fits (section 14.1)', () => {
     const lesson: MatchLesson = { ...L2, tags: ['sprints'] };
     expect(lessonFit(lesson, { ...QPP, approach: 'sprints' }).why).toContainEqual({ kind: 'approach', approach: 'sprints' });
     expect(lessonFit(lesson, QPP).why.some((w) => w.kind === 'approach')).toBe(false);
-  });
-
-  it('offers from 2 points, highest first, then the newest', () => {
-    expect(lessonOffers([L2, L1, L3], QPP).map((f) => [f.lessonId, f.score])).toEqual([
-      ['l1', 3],
-      ['l3', 2],
-      ['l2', 2],
-    ]);
-    expect(lessonOffers([L1], { ...QPP, clients: ['Wadi Ghaim Pharmacies'] }).map((f) => f.score)).toEqual([]);
   });
 
   it('matches a client by its folded name', () => {

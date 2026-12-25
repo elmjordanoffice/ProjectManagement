@@ -445,9 +445,6 @@ export function contractDatesOf(t: DatedTask, key = false): GivenDate[] {
   return given ? deadlinesOf({ ...t, altDeadline: t.altDeadline ? { date: t.altDeadline, source: t.altDeadlineSource ?? null } : null }) : [];
 }
 
-/** A contract date: a task with none under it whose deadline names where the contract sets it, whatever its length; and the key date. */
-export const isContractDate = (t: DatedTask, key = false): boolean => contractDatesOf(t, key).length > 0;
-
 /**
  * The dates the contract sets (`isContractDate`), each with its second date while two are open as an
  * issue. The earlier one counts, as the reminder does.

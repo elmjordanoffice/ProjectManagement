@@ -270,15 +270,6 @@ export function lessonFit(lesson: MatchLesson, project: MatchProject): LessonFit
   return { lessonId: lesson.id, score, why };
 }
 
-/** The lessons offered to a project: those scoring 2 or more, highest first, then the newest. */
-export function lessonOffers(lessons: readonly MatchLesson[], project: MatchProject): LessonFit[] {
-  const confirmed = new Map(lessons.map((l) => [l.id, l.confirmedOn]));
-  return lessons
-    .map((l) => lessonFit(l, project))
-    .filter((f) => f.score >= FIT_POINTS.offeredFrom)
-    .sort((a, b) => b.score - a.score || confirmed.get(b.lessonId)!.localeCompare(confirmed.get(a.lessonId)!) || a.lessonId.localeCompare(b.lessonId));
-}
-
 /** The answers a project's managers give an offered lesson. */
 export const OFFER_ANSWERS = ['useful', 'not_relevant', 'made_risk'] as const;
 export type OfferAnswer = (typeof OFFER_ANSWERS)[number];

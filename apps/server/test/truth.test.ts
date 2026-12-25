@@ -3,7 +3,7 @@
  * it is expected, which dates the contract sets and what needs a person read the same facts, on the seed's
  * three projects as they are played, with the day pinned to Wednesday 10 March 2027.
  */
-import { countsInRing, decisionCounts, ringKeys, waitingRows, type TodayDigest } from '@almodeer/domain';
+import { decisionCounts, waitingRows, type TodayDigest } from '@almodeer/domain';
 import { columnCount, contractDateText, expectedText, finishedSentence, finishLine, milestonesTitle, registerLines, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_DB } from '../../../packages/db/test/harness';
@@ -352,15 +352,15 @@ describe('the project’s clock', () => {
 });
 
 describe('what needs a person', () => {
-  it('shows Layla the people to talk to and never counts them, on her project and on All my projects alike', async () => {
+  it('shows Layla the people to talk to and never counts them among what needs her, on her project and on All my projects alike', async () => {
     const digest = await digestOf('layla', p.ids.qpp);
     const rows = waitingRows(digest.counts!);
     const people = rows.find((r) => r.kind === 'people')!;
     expect(people.count).toBeGreaterThan(0);
-    const inRing = ringKeys(digest).filter((k) => k.startsWith('row:'));
-    expect(inRing).toEqual(rows.filter((r) => r.kind !== 'people').map((r) => `row:${r.key}`));
-    expect(inRing).toHaveLength(rows.length - 1);
-    expect(countsInRing('people')).toBe(false);
+    // Both pages read her matters, with the people beside them: no matter and no row of "When you have time" is one of them.
+    const list = await p.api('layla').matters.list.query({ projectId: p.ids.qpp });
+    expect(list.people).toBe(people.count);
+    expect([...list.matters, ...list.later].map((m) => m.kind as string)).not.toContain('people');
   });
 
   it('counts none of the decisions the sponsor was asked as the project manager’s to make', async () => {

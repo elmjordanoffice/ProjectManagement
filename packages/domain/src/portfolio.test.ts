@@ -4,13 +4,10 @@ import {
   PORTFOLIO_REGISTER_KEYS,
   datedCommitments,
   datedPlace,
-  finishSide,
   lateAndWaits,
   PORTFOLIO_FIGURE_KEYS,
   portfolioFigures,
-  portfolioFinish,
   portfolioStatus,
-  validPortfolioFigures,
   worstFirst,
   type CountedEntry,
 } from './portfolio';
@@ -129,7 +126,6 @@ describe('a project’s figures', () => {
     const risks = portfolioFigures({ ...base, entries: [entry('risk', { open: false }), entry('lesson')] });
     expect(risks).toMatchObject({ risksOpen: 0, risksNeedAttention: 0, risksPastReview: 0, entriesConfirmed: 2 });
     expect(['issuesOpen', 'assumptionsOpen', 'dependenciesOpen'].filter((k) => k in risks)).toEqual([]);
-    expect(validPortfolioFigures(none)).toBe(true);
   });
 
   it('counts open decisions and those past their decide-by date', () => {
@@ -174,19 +170,13 @@ describe('a project’s figures', () => {
   it('keeps the budget’s totals signed, as credits may exceed costs, and every count 0 or more (review finding 6)', () => {
     const credit = portfolioFigures({ ...base, budget: { spentMinor: -59_350_000n, workDoneMinor: 0n, forecastMinor: -1n } });
     expect(credit).toMatchObject({ budgetSpentMinor: -59_350_000, budgetWorkDoneMinor: 0, budgetForecastMinor: -1 });
-    expect(validPortfolioFigures(credit)).toBe(true);
-    for (const bad of [{ risksOpen: -1 }, { readyNow: -2 }, { budgetSpentMinor: -1.5 }, { budgetSpentMinor: '-1' }]) expect([bad, validPortfolioFigures(bad)]).toEqual([bad, false]);
     expect(() => portfolioFigures({ ...base, budget: { spentMinor: 2n ** 60n, workDoneMinor: 0n, forecastMinor: null } })).toThrow(RangeError);
   });
 
-  it('holds only the fixed keys, each a whole number of 0 or more, as the database admits', () => {
+  it('gives every fixed key a figure, and holds no other', () => {
     const entries = [entry('risk'), entry('issue'), entry('assumption'), entry('dependency')];
     const figures = portfolioFigures({ ...base, entries, readiness: { ready: 2, total: 5 }, budget: { spentMinor: 1n, workDoneMinor: 2n, forecastMinor: 3n } });
-    expect(validPortfolioFigures(figures)).toBe(true);
     expect(Object.keys(figures).sort()).toEqual([...PORTFOLIO_FIGURE_KEYS].sort());
-    for (const bad of [{ risksOpen: -1 }, { risksOpen: 1.5 }, { risksOpen: '1' }, { owner: 1 }, { risksOpen: { n: 1 } }, [1], null, 'x']) {
-      expect(validPortfolioFigures(bad)).toBe(false);
-    }
   });
 });
 
@@ -202,27 +192,15 @@ describe('the list, worst first, and the finish against the contract date', () =
     expect([...rows].sort(worstFirst).map((r) => r.name)).toEqual(['Bad', 'QPP', 'QLR', 'WGR', 'New']);
   });
 
-  it('reads a done project by the day it was done, and an unfinished one by its likely finish', () => {
-    expect(finishSide({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toBe('after');
-    expect(finishSide({ contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('before');
-    expect(finishSide({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toBe('after');
-    // Once done, the done day stands, whatever the likely date says, and its days from the contract date are counted (E144).
-    expect(portfolioFinish({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28, deliveredDays: null });
-    expect(portfolioFinish({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toEqual({ at: '2027-12-08', done: false, delivered: false, side: 'after', doneDays: null, deliveredDays: null });
+  it('reads Finished once the key date is done and nothing counts against the project (E144)', () => {
     expect(portfolioStatus({ status: 'on_track', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' })).toBe('finished');
     expect(portfolioStatus({ status: 'at_risk', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' })).toBe('at_risk');
     expect(portfolioStatus({ status: 'on_track', contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('on_track');
-    expect(finishSide({ contract: '2027-07-29', likely: null, doneOn: null })).toBeNull();
-    expect(finishSide({ contract: null, likely: '2027-07-15', doneOn: null })).toBeNull();
-    expect(finishSide({ contract: '2027-07-29', likely: '2027-07-29', doneOn: null })).toBe('on');
   });
 
-  it('measures a key date delivered and waiting from the day it was delivered: not finished, and never likely after (E168)', () => {
+  it('reads a key date delivered and waiting as not finished yet, and as on time (E168)', () => {
     const waits = { status: 'on_track' as const, contract: '2027-08-31', likely: '2027-12-08', doneOn: null, deliveredOn: '2027-08-29' };
-    expect(portfolioFinish(waits)).toEqual({ at: '2027-08-29', done: false, delivered: true, side: 'before', doneDays: null, deliveredDays: 0 });
     expect(portfolioStatus(waits)).toBe('on_track');
-    // Once done, the day it was done is read, whatever was delivered.
-    expect(portfolioFinish({ ...waits, doneOn: '2027-08-29' })).toMatchObject({ done: true, delivered: false, doneDays: -2 });
     // Built from the commitments, it is open and on time.
     const [c] = buildCommitments({ today: TODAY, tasks: [task('m', { deadline: '2027-03-01', deliveredOn: '2027-03-05', progress: 'late' })], links: [], checkins: [], managerPersonId: null });
     expect(datedPlace(c!)).toBe('onTime');

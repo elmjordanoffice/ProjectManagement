@@ -149,7 +149,6 @@ export function accepts(measure: Measure, by: Dimension | FilterName): boolean {
 // ---------------------------------------------------------------------------------------------
 
 export const PERIOD_UNITS = ['week', 'month', 'quarter', 'year'] as const;
-export type PeriodUnit = (typeof PERIOD_UNITS)[number];
 
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 
