@@ -53,6 +53,12 @@ const listen = (page: Page) =>
   });
 const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard.join(' | '));
 
+/** Lets the oldest answer that waits (`onceAsked` in served.tsx) through, once there is one: the press before it may still be on its way to the server. */
+const answers = async (page: Page) => {
+  await page.locator('html[data-held]').waitFor({ state: 'attached' });
+  await page.evaluate(() => window.dispatchEvent(new Event('answer')));
+};
+
 /** Words as they were written, without the marks that keep a name in one piece. */
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
@@ -101,11 +107,11 @@ const SAFARI = [
   { width: 375, height: 553 },
 ] as const;
 
-/** Lets the oldest answer that waits (`onceAsked`) through, and says what is wrong where its words don't follow. */
+/** Lets an answer through, and says what is wrong where its words don't follow. */
 async function answered(page: Page, words: string): Promise<string | null> {
   const said = async () => asWritten(await heard(page)).replace(/[\u2066-\u2069]/g, '');
   if ((await said()).includes(words)) return `"${words}" is said before the server has answered`;
-  await page.evaluate(() => window.dispatchEvent(new Event('answer')));
+  await answers(page);
   for (let tries = 0; tries < 50 && !(await said()).includes(words); tries += 1) await page.waitForTimeout(100);
   return (await said()).includes(words) ? null : `"${words}" isn’t said. What is said: ${await said()}`;
 }
@@ -1839,18 +1845,20 @@ const checks: Check[] = [
       const [title, body] = [pick(lang, 'Hosting in the Kingdom', 'الاستضافة في المملكة'), pick(lang, 'Ask in the first month.', 'تُطلب في الشهر الأول.')];
       const add = async () => {
         await page.getByRole('main').getByRole('button', { name: pick(lang, 'Add to the Library', 'إضافة إلى المكتبة'), exact: true }).click();
-        await panel.getByRole('button', { name: pick(lang, 'How we do something', 'كيف نعمل شيئًا') }).click();
+        await panel.getByRole('listitem').filter({ hasText: pick(lang, 'How we do something', 'كيف نعمل شيئًا') }).getByRole('button').click();
         await panel.getByRole('textbox', { name: pick(lang, 'Title', 'العنوان') }).fill(title);
         await panel.getByRole('textbox', { name: lang === 'ar' ? /^كيف نعمل ذلك/ : /^How we do it/ }).fill(body);
         await panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).click();
       };
       await add();
+      await answers(page);
       await panel.getByRole('button', { name: pick(lang, 'Change it', 'تعديله'), exact: true }).waitFor();
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
       await add();
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
+      await answers(page);
       const way = page.getByRole('button', { name: pick(lang, 'Open', 'فتح'), exact: true });
       await way.waitFor();
       if (await panel.count()) return 'it opened for somebody who had closed the panel';
