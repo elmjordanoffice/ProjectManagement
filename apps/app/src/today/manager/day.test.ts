@@ -298,6 +298,7 @@ describe('dated and undated rows', () => {
     expect(says({ ...review, moment: 'start', number: 5 })).toEqual(['Sprint 5 starts', null, { href: '/run/sprint' }]);
     expect(says(release)).toEqual(['Release 1', 'Planned delivery', { href: '/plan/backlog/releases/1' }]);
     expect(says({ ...release, name: 'Pick-up' })[0]).toBe('Pick-up');
+    expect(says({ ...release, undone: { amount: 36, unit: 'points' } })[1]).toBe('Planned delivery, 36 points not done');
     expect([says(review, 'ar')[0], says({ ...review, moment: 'start', number: 5 }, 'ar')[0], says(release, 'ar').slice(0, 2)]).toEqual(['مراجعة الدورة 4', 'بدء الدورة 5', ['الإصدار 1', 'موعد التسليم المخطَّط']]);
   });
 
@@ -348,6 +349,13 @@ describe('a matter with no drawing of its own', () => {
         expect(aside.record, one.kind).toBeTruthy();
         expect(aside.acts, one.kind).toHaveLength(1);
       }
+  });
+
+  it('warns under a sprint’s moment of what may still be changed, and of nothing else', () => {
+    const noteOf = (card: object) => asideOf({ ...base, kind: 'sprint', sprint: 4, card } as AsideMatter, at('en')).note;
+    const review = { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' };
+    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: '9 points left', late: false }]);
+    expect(noteOf(review)).toEqual([]);
   });
 
   it('says a day in red only once it has passed', () => {

@@ -397,7 +397,7 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
 /**
  * Coming up: every dated thing from today for two weeks, the soonest first, but what a matter on the page
  * already says with its day. With fewer than two in the two weeks, the next three dates, however far.
- * A release planned for the day its milestone falls on is said once, as the milestone.
+ * A release planned for the day its milestone falls on is said once, as the milestone, unless something of it isn't done.
  */
 export function comingUpDays(rows: readonly ComingUp[], matters: readonly Matter[], today: string): ComingUp[] {
   const said = saidBy(matters);
@@ -405,7 +405,7 @@ export function comingUpDays(rows: readonly ComingUp[], matters: readonly Matter
   const recordOf = (r: ComingUp): string | null => ('entryId' in r ? r.entryId : 'decisionId' in r ? r.decisionId : 'deliveryId' in r ? r.deliveryId : r.kind === 'sprint' ? `${r.moment}:${r.number}` : null);
   const milestones = new Set(rows.flatMap((r) => (r.kind === 'commitment' ? [`${r.taskId}:${r.on}`] : [])));
   const ahead = rows
-    .filter((r) => r.on >= today && !(r.kind === 'commitment' && said.tasks.has(r.taskId)) && !said.records.has(recordOf(r) ?? '') && !(r.kind === 'release' && milestones.has(`${r.milestoneId}:${r.on}`)))
+    .filter((r) => r.on >= today && !(r.kind === 'commitment' && said.tasks.has(r.taskId)) && !said.records.has(recordOf(r) ?? '') && !(r.kind === 'release' && !r.undone && milestones.has(`${r.milestoneId}:${r.on}`)))
     .map((r, i) => ({ r, i }))
     .sort((a, b) => a.r.on.localeCompare(b.r.on) || a.i - b.i)
     .map(({ r }) => r);

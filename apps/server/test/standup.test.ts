@@ -175,6 +175,9 @@ describe('the stand-up of 10 March 2027', () => {
     expect((await days('layla')).filter(([kind]) => kind !== 'release')).toEqual([]);
     // The sponsor and the client's product owner are given none of them.
     for (const who of ['omar', 'reem'] as const) expect((await read(who)).comingUp, who).toEqual([]);
+    // Their cards warn while there is time: what isn't estimated of what Sprint 5 may take, and what is left of Sprint 4.
+    const cards = (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' ? [m.card] : []));
+    expect(cards).toEqual(expect.arrayContaining([{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } }]));
     // Before the reminder there is no card, and the managers have the day.
     t.day('2027-03-09');
     expect(await days('layla')).toEqual(expect.arrayContaining([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]));

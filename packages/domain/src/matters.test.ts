@@ -286,6 +286,9 @@ describe('comingUpDays', () => {
     const milestone = (on: string): ComingUp => ({ kind: 'commitment', on, other: null, taskId: 'm', name: 'First release accepted', milestone: true, owners: [], confidence: null, waits: false });
     expect(comingUpDays([milestone('2027-03-22'), release], [], TODAY)).toEqual([release, milestone('2027-03-22')]);
     expect(comingUpDays([milestone('2027-03-18'), release], [], TODAY)).toEqual([milestone('2027-03-18')]);
+    // What isn't done of it is said nowhere else.
+    const near: ComingUp = { ...release, undone: { amount: 36, unit: 'points' } };
+    expect(comingUpDays([milestone('2027-03-18'), near], [], TODAY)).toEqual([milestone('2027-03-18'), near]);
   });
 });
 

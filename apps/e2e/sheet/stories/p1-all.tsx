@@ -7,6 +7,7 @@ import mine from '../answers/p1-mine.json';
 import sponsors from '../answers/p1-sponsor.json';
 import today from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
+import { sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
 import { afterAsking } from './p1Asks';
 
@@ -158,6 +159,7 @@ export default {
   delivered: manager({ 'status.finishes': handedOver }),
   /** Colleagues asked the reader to check what they keep in Knowledge, which is of no project. */
   check: manager(toCheck(2)),
+  sprintsNear: manager({}, { ...lists, [WADI]: { ...lists[WADI]!, matters: sprintsNear } }),
   archived: manager({ 'today.archivedDue': [{ project: { ...digest(layla, WADI).project, id: LAB, name: 'Qamar lab results app' }, today: '2027-03-10', archivedOn: '2026-10-14', due: [{ benefitId: 'b1', label: 'B1', title: 'Fewer calls to the results desk', every: 'quarter', period: '2026-10-01', since: '2027-01-01', periods: 1 }] }] }),
   team: person(yousef, mine, AllRoute, '/today/all'),
   sponsor: person(omar, sponsors, Sponsor, '/sponsor'),

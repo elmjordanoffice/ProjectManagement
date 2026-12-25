@@ -264,16 +264,12 @@ export const agileEn = {
       reviewAndRetrospective: 'Sprint {number} ends on {date}: record its review and retrospective.',
       closeSprint: 'Close Sprint {number}.',
     },
+    /** What may still be changed before the moment comes: beside its card, or beside a release's date. */
     warnings: {
-      planning: plural({
-        one: 'Sprint {number} starts on {date} and 1 of the first items has no estimate.',
-        other: 'Sprint {number} starts on {date} and {count} of the first items have no estimate.',
-      }),
-      review: 'Sprint {number} ends on {date} with {left} left.',
-      close: 'Sprint {number} ended on {date} and is not closed.',
-      release: plural({ one: '{release} is planned for {date} and {left} is not done.', other: '{release} is planned for {date} and {left} are not done.' }),
+      planning: plural({ one: '1 of the first items has no estimate', other: '{count} of the first items have no estimate' }),
+      review: '{left} left',
+      release: '{left} not done',
     },
-    options: { estimate: 'Estimate them', plan_without: 'Plan without them', move_now: 'Move what will not land now', at_close: 'At the close', close: 'Close the sprint', deliver_sheet: 'Open the delivery sheet' },
   },
 
   status: {
