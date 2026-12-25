@@ -18,6 +18,7 @@ import { reportKindName } from '@almodeer/i18n';
 import { deputyAtWork, inputKey, recordAction, type Sent } from '../living/actions';
 import { apart } from '../living/apart';
 import { loadDue } from '../living/load';
+import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
 import { deputyLines, layoutReport, periodText } from './layout';
@@ -42,10 +43,9 @@ export async function queueDraftWords(tx: Tx, reportId: string): Promise<boolean
   const report = await readReport(tx, reportId);
   if (!report || !holdsSummary(report.content)) return false;
   if (await draftingNow(tx, reportId)) return false;
-  const words = Object.fromEntries(languagesOf(report.content.language).map((l) => [l, wordsKey(report.content.words[l])]));
   // Two who ask at the same moment both come this far: the second finds the first's run in its place.
   const queued = await tx.execute(
-    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), ${JSON.stringify({ words })}::jsonb)
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), ${JSON.stringify({ words: standing(report.content) })}::jsonb)
         on conflict (subject_id) where kind = 'draft_report' and status in ('queued', 'running') do nothing returning id`,
   );
   return queued.rows.length > 0;
@@ -54,15 +54,11 @@ export async function queueDraftWords(tx: Tx, reportId: string): Promise<boolean
 /** Whether Deputy's words are being drafted for a report now, whichever manager asked. */
 export const draftingNow = (tx: Tx, reportId: string): Promise<boolean> => deputyAtWork(tx, 'draft_report', reportId);
 
-/** Whether Deputy's last try at a report's words failed, after its last success. */
-export async function draftFailed(tx: Tx, reportId: string): Promise<boolean> {
-  const last = (
-    await tx.execute<{ status: string }>(
-      sql`select status from assistant_action where task = 'draft_report' and subject_type = 'outgoing' and subject_id = ${reportId} order by created_at desc limit 1`,
-    )
-  ).rows[0];
-  return last?.status === 'failed';
-}
+/** How each language's words stand, as fingerprints. */
+const standing = (content: Pick<ReportContent, 'language' | 'words'>): Standing => Object.fromEntries(languagesOf(content.language).map((l) => [l, wordsKey(content.words[l])]));
+
+/** How Deputy's last run for a draft's words ended, in each of its languages. */
+export const draftEnded = (tx: Tx, report: { id: string; content: ReportContent }): Promise<Partial<Record<'en' | 'ar', RunEnd>>> => runEnds(tx, 'draft_report', report.id, standing(report.content));
 
 // ---------------------------------------------------------------------------------------------
 // prepare_report
@@ -183,13 +179,8 @@ async function log(tx: Tx, job: ClaimedJob, r: { projectId: string; model: strin
   });
 }
 
-export async function failDraftReport(db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> {
-  await withContext(db, asJob(job), async (tx) => {
-    const row = (await tx.execute<{ project_id: string }>(sql`select project_id from outgoing where id = ${job.subject_id}`)).rows[0];
-    if (!row) return;
-    await log(tx, job, { projectId: row.project_id, model: sent.model ?? null, input: sent.input, ok: false, error: code, kept: 0, dropped: 0, usage: sent.usage ?? NO_USAGE });
-  });
-}
+/** Whoever asked for them may manage the project no more, so the server records it. */
+export const failDraftReport = (db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> => logUnwritten(db, job, REPORT_PROMPT_VERSIONS.draft_report, code, sent);
 
 /** Deputy's checked words as the report keeps them. */
 function asWords(w: ReportWords, handWritten: boolean, linesKey: string): Words {
@@ -204,9 +195,6 @@ function asWords(w: ReportWords, handWritten: boolean, linesKey: string): Words 
     linesKey,
   };
 }
-
-/** What became of Deputy's words in one language: they are in the report, a manager had written there meanwhile, or none of them could be kept. */
-export type Came = 'written' | 'theirs' | 'dropped';
 
 /** Whether there are words for the report to open with. */
 const opens = (w: Pick<ReportWords | Words, 'summary' | 'points'> | undefined): boolean => !!w && (w.summary !== null || w.points.length > 0);
@@ -227,8 +215,9 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Prom
     }
     const loaded = await withContext(db, asJob(job), async (tx) => {
       const report = await readReport(tx, job.subject_id);
-      if (!report || report.status !== 'draft') return null;
-      const runs = languagesOf(report.content.language).map((language) => {
+      if (!report) return 'not_manager';
+      if (report.status !== 'draft') return 'not_draft';
+      return languagesOf(report.content.language).map((language) => {
         const laid = layoutReport(report.content, { locale: language, title: report.title });
         const lines = deputyLines(report.content, laid);
         return {
@@ -237,18 +226,17 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Prom
           input: { kindName: reportKindName(language, report.content.reportKind), audience: report.content.audience, period: periodText(language, report.content.period), lines: lines.lines, slides: lines.slides },
         };
       });
-      return { report, runs };
     });
-    if (!loaded) {
-      await failDraftReport(db, job, 'not_draft');
-      return { outcome: 'failed', error: 'run.not_draft' };
+    if (typeof loaded === 'string') {
+      await failDraftReport(db, job, loaded);
+      return { outcome: 'failed', error: `run.${loaded}` };
     }
-    Object.assign(sent, { input: loaded.runs.map((r) => r.input), model: ai.provider.model });
+    Object.assign(sent, { input: loaded.map((r) => r.input), model: ai.provider.model });
     // Each language is a separate run, checked on its own.
     const drafted: Partial<Record<'en' | 'ar', { words: ReportWords; key: string }>> = {};
     let usage = NO_USAGE;
     let model = ai.provider.model;
-    for (const run of loaded.runs) {
+    for (const run of loaded) {
       const out = await draftReportWords(ai.provider, run.input, run.language, { effort: 'medium' });
       usage = addUsage(usage, out.usage);
       model = out.model;
@@ -257,15 +245,13 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Prom
     Object.assign(sent, { usage, model });
     const kept = Object.values(drafted).reduce((a, d) => a + d.words.kept, 0);
     const dropped = Object.values(drafted).reduce((a, d) => a + d.words.dropped, 0);
-    await withContext(db, asJob(job), async (tx) => {
+    const late = await withContext(db, asJob(job), async (tx) => {
       // Read again under the document's lock, so a manager's words either came before this and are seen, or wait for it.
       await tx.execute(sql`select 1 from outgoing where id = ${job.subject_id} for update`);
       const report = await readReport(tx, job.subject_id);
-      if (!report || report.status !== 'draft') {
-        await log(tx, job, { projectId: loaded.report.project_id, model, input: sent.input, ok: false, error: 'not_draft', kept: 0, dropped: 0, usage });
-        return;
-      }
-      const asked = (await tx.execute<{ payload: { words?: Partial<Record<'en' | 'ar', string>> } | null }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload?.words ?? {};
+      if (!report) return 'not_manager';
+      if (report.status !== 'draft') return 'not_draft';
+      const asked = (await tx.execute<{ payload: { words?: Standing } | null }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload?.words ?? {};
       const words: ReportContent['words'] = { ...report.content.words };
       const came: Partial<Record<'en' | 'ar', Came>> = {};
       for (const [language, d] of Object.entries(drafted) as ['en' | 'ar', { words: ReportWords; key: string }][]) {
@@ -286,10 +272,13 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Prom
         dropped,
         usage,
         // The checked answer as shown, with the lines each part cites, and what became of it.
-        proposal: Object.fromEntries(Object.entries(drafted).map(([language, d]) => [language, { summary: d.words.summary, points: d.words.points, slides: d.words.slides, came: came[language as 'en' | 'ar'] }])),
+        proposal: Object.fromEntries(Object.entries(drafted).map(([language, d]) => [language, { summary: d.words.summary, points: d.words.points, slides: d.words.slides, came: came[language as 'en' | 'ar'], asked: asked[language as 'en' | 'ar'] }])),
       });
+      return null;
     });
-    return DONE;
+    if (!late) return DONE;
+    await failDraftReport(db, job, late, sent);
+    return { outcome: 'failed', error: `run.${late}` };
   } catch (error) {
     if (error instanceof AiError) {
       if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };

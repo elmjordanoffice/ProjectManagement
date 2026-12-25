@@ -17,6 +17,7 @@ import { formatDate, formatNumber, interpolate, messages, packItemKind, packItem
 import type { ClosurePackContent, PackItem } from '@almodeer/domain';
 import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { deputyAtWork, recordAction, type Sent } from '../living/actions';
+import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
 import { log } from '../logger';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
@@ -25,7 +26,7 @@ import { signLink as signExportScope, signReportLink } from '../exports/links';
 import { signExportLink } from '../plans/export';
 import { ExportTooLarge, MAX_EXPORT_BYTES, zipPath, type ExportFetch } from '../archive/export';
 import { packExportDoc } from './layout';
-import { languagesOf, linesInput, linesKey, readPack, writeContent } from './store';
+import { languagesOf, linesInput, linesKey, readPack, writeContent, type PackRow } from './store';
 
 const DONE: JobOutcome = { outcome: 'done' };
 const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
@@ -47,9 +48,8 @@ export async function queueHandoverLetter(tx: Tx, packId: string): Promise<boole
   if (await draftingLetter(tx, packId)) return false;
   const pack = await readPack(tx, packId);
   if (!pack) return false;
-  const letters = Object.fromEntries(languagesOf(pack.language).map((l) => [l, letterKey(pack.content.letter[l])]));
   const queued = await tx.execute(
-    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), ${JSON.stringify({ letters })}::jsonb)
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), ${JSON.stringify({ letters: standing(pack) })}::jsonb)
         on conflict (subject_id) where kind = 'draft_handover_letter' and status in ('queued', 'running') do nothing returning id`,
   );
   return queued.rows.length > 0;
@@ -58,15 +58,12 @@ export async function queueHandoverLetter(tx: Tx, packId: string): Promise<boole
 /** Whether Deputy is drafting a pack's letter now, whichever manager asked. */
 export const draftingLetter = (tx: Tx, packId: string): Promise<boolean> => deputyAtWork(tx, 'draft_handover_letter', packId);
 
-/** Whether Deputy's last try at a pack's letter failed, after its last success. */
-export async function letterFailed(tx: Tx, packId: string): Promise<boolean> {
-  const last = (
-    await tx.execute<{ status: string }>(
-      sql`select status from assistant_action where task = 'draft_handover_letter' and subject_type = 'outgoing' and subject_id = ${packId} order by created_at desc limit 1`,
-    )
-  ).rows[0];
-  return last?.status === 'failed';
-}
+type LetterOf = Pick<PackRow, 'language' | 'content'>;
+/** How each language's letter stands, as fingerprints. */
+const standing = (pack: LetterOf): Standing => Object.fromEntries(languagesOf(pack.language).map((l) => [l, letterKey(pack.content.letter[l])]));
+
+/** How Deputy's last run for a draft pack's letter ended, in each of its languages. */
+export const letterEnded = (tx: Tx, pack: LetterOf & { id: string }): Promise<Partial<Record<Locale, RunEnd>>> => runEnds(tx, 'draft_handover_letter', pack.id, standing(pack));
 
 async function logLetter(tx: Tx, job: ClaimedJob, r: { projectId: string; model: string | null; input: unknown; ok: boolean; error: string | null; kept: number; dropped: number; usage: Usage; proposal?: unknown }) {
   await recordAction(tx, {
@@ -87,13 +84,8 @@ async function logLetter(tx: Tx, job: ClaimedJob, r: { projectId: string; model:
   });
 }
 
-export async function failHandoverLetter(db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> {
-  await withContext(db, asJob(job), async (tx) => {
-    const row = (await tx.execute<{ project_id: string }>(sql`select project_id from outgoing where id = ${job.subject_id}`)).rows[0];
-    if (!row) return;
-    await logLetter(tx, job, { projectId: row.project_id, model: sent.model ?? null, input: sent.input, ok: false, error: code, kept: 0, dropped: 0, usage: sent.usage ?? NO_USAGE });
-  });
-}
+/** Whoever asked for it may manage the project no more, so the server records it. */
+export const failHandoverLetter = (db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> => logUnwritten(db, job, HANDOVER_PROMPT_VERSIONS.draft_handover_letter, code, sent);
 
 /** The pack's lines in one language, as Deputy reads them: flagged items and lines left out unless included on purpose. */
 export function letterInput(content: ClosurePackContent, locale: Locale) {
@@ -111,9 +103,10 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
       return { outcome: 'failed', error: 'run.not_configured' };
     }
     const pack = await withContext(db, asJob(job), (tx) => readPack(tx, job.subject_id));
-    if (!pack || pack.status !== 'draft') {
-      await failHandoverLetter(db, job, 'not_draft');
-      return { outcome: 'failed', error: 'run.not_draft' };
+    if (pack?.status !== 'draft') {
+      const why = pack ? 'not_draft' : 'not_manager';
+      await failHandoverLetter(db, job, why);
+      return { outcome: 'failed', error: `run.${why}` };
     }
     const runs = languagesOf(pack.language).map((language) => ({ language, input: letterInput(pack.content, language), key: linesKey(pack.content, language) }));
     Object.assign(sent, { input: runs.map((r) => r.input), model: ai.provider.model });
@@ -130,27 +123,20 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
     Object.assign(sent, { usage, model });
     const kept = Object.values(drafted).reduce((a, d) => a + d.letter.kept, 0);
     const dropped = Object.values(drafted).reduce((a, d) => a + d.letter.dropped, 0);
-    await withContext(db, asJob(job), async (tx) => {
+    const late = await withContext(db, asJob(job), async (tx) => {
       // Read again under the document's lock, so a manager's edit either came before this and is seen, or waits for it.
       await tx.execute(sql`select 1 from outgoing where id = ${job.subject_id} for update`);
       const now = await readPack(tx, job.subject_id);
-      if (!now || now.status !== 'draft') {
-        await logLetter(tx, job, { projectId: pack.project_id, model, input: sent.input, ok: false, error: 'not_draft', kept: 0, dropped: 0, usage });
-        return;
-      }
-      const asked = (await tx.execute<{ payload: { letters?: Partial<Record<Locale, string>> } | null }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload?.letters ?? {};
+      if (!now) return 'not_manager';
+      if (now.status !== 'draft') return 'not_draft';
+      const asked = (await tx.execute<{ payload: { letters?: Standing } | null }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload?.letters ?? {};
       const letter: ClosurePackContent['letter'] = { ...now.content.letter };
-      const written: Locale[] = [];
-      const theirs: Locale[] = [];
+      const came: Partial<Record<Locale, Came>> = {};
       for (const [language, d] of Object.entries(drafted) as [Locale, { letter: HandoverLetter; key: string }][]) {
-        // A letter a manager changed after Deputy was asked is theirs: it is never replaced.
-        if (asked[language] !== letterKey(now.content.letter[language])) {
-          theirs.push(language);
-          continue;
-        }
-        // A letter whose every sentence was dropped keeps the letter the pack had.
-        if (d.letter.kept === 0) continue;
-        written.push(language);
+        // A letter a manager changed after Deputy was asked is theirs: it is never replaced. One whose every sentence was
+        // dropped keeps the letter the pack had.
+        came[language] = asked[language] !== letterKey(now.content.letter[language]) ? 'theirs' : d.letter.kept === 0 ? 'dropped' : 'written';
+        if (came[language] !== 'written') continue;
         letter[language] = {
           sentences: d.letter.sentences.map((s) => ({ text: s.text, refs: s.refs, origin: 'deputy' as const, by: null })),
           kept: d.letter.kept,
@@ -159,25 +145,32 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
           linesKey: d.key,
         };
       }
-      if (written.length > 0) await writeContent(tx, now.id, now.version, { ...now.content, letter });
+      const ends = Object.values(came);
+      const written = ends.includes('written');
+      if (written) await writeContent(tx, now.id, now.version, { ...now.content, letter });
       // The letter is Deputy's only when no language of it is a manager's.
-      if (written.length > 0 && theirs.length === 0) await tx.execute(sql`update closure_pack set letter_from = 'deputy', updated_at = now() where outgoing_id = ${now.id}`);
+      if (written && !ends.includes('theirs')) await tx.execute(sql`update closure_pack set letter_from = 'deputy', updated_at = now() where outgoing_id = ${now.id}`);
+      // Where nothing was written because nothing could be kept, Deputy didn't write it, and the managers are told so.
+      const ok = written || !ends.includes('dropped');
       await logLetter(tx, job, {
         projectId: now.project_id,
         model,
         input: sent.input,
-        ok: true,
-        error: null,
+        ok,
+        error: ok ? null : 'nothing_kept',
         kept,
         dropped,
         usage,
-        // The checked letter as shown: each sentence's lines, never its words, and whether it went into the pack.
+        // The checked letter as shown: each sentence's lines, never its words, and what became of it.
         proposal: Object.fromEntries(
-          Object.entries(drafted).map(([language, d]) => [language, { refs: d.letter.sentences.map((s) => s.refs), drops: d.letter.drops, written: written.includes(language as Locale) }]),
+          Object.entries(drafted).map(([language, d]) => [language, { refs: d.letter.sentences.map((s) => s.refs), drops: d.letter.drops, came: came[language as Locale], asked: asked[language as Locale] }]),
         ),
       });
+      return null;
     });
-    return DONE;
+    if (!late) return DONE;
+    await failHandoverLetter(db, job, late, sent);
+    return { outcome: 'failed', error: `run.${late}` };
   } catch (error) {
     if (error instanceof AiError) {
       if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };
@@ -364,8 +357,13 @@ export async function buildPackPackage(
   return { zip: zipSync(zip, { level: 6 }), items: index.length };
 }
 
+/** Marks a package as failed, for whoever asked for it to read. */
+export async function failPackExport(db: Db, job: ClaimedJob, error: string): Promise<void> {
+  await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, null, null, null, null, ${error})`));
+}
+
 export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTools, job: ClaimedJob): Promise<JobOutcome> {
-  const fail = (error: string) => withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, null, null, null, null, ${error})`));
+  const fail = (error: string) => failPackExport(db, job, error);
   try {
     const built = await buildPackPackage(db, files, tools.pdf, tools.fetch, tools.secret, job, tools.maxExportBytes);
     if (!built) return DONE;

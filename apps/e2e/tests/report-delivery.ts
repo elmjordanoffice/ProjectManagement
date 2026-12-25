@@ -105,10 +105,12 @@ export async function approveOnPage(page: Page, id: string): Promise<void> {
 export async function approveHere(page: Page): Promise<void> {
   const approve = page.getByRole('button', { name: 'Approve the report', exact: true });
   await expect(approve.or(page.getByRole('button', { name: /^Settle \d+ parts?$/ }))).toBeVisible();
-  for (const settle of ['Keep the words', 'Give it anyway']) {
-    const button = page.getByRole('button', { name: settle, exact: true });
-    while ((await button.count()) > 0) await button.first().click();
-  }
+  // The head says how many wait before their notes are drawn: a note takes its place once its part has one.
+  const answer = page.getByRole('button', { name: /^(Keep the words|Give it anyway)$/ });
+  await expect(async () => {
+    while ((await answer.count()) > 0) await answer.first().click({ timeout: 5_000 });
+    await expect(approve).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
   await approve.click();
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
 }

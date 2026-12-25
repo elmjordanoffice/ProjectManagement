@@ -34,6 +34,7 @@ export const reportsAr: typeof reportsEn = {
     changedElsewhere: 'غيّر شخص آخر هذا التقرير. تلزم مراجعته مجددًا.',
     notAllowed: 'هذا ليس من صلاحياتك.',
     notFound: 'هذا التقرير غير متاح.',
+    projectArchived: 'هذا المشروع مؤرشف، ولا يتغيّر فيه شيء قبل استعادته.',
     badValue: 'هذه القيمة لا تناسب هذا الرقم.',
     generic: 'تعذّر ذلك. يمكن إعادة المحاولة.',
   },

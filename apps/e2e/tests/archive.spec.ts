@@ -341,7 +341,8 @@ test('H9: a file Hana goes back to, after she opened another project, still says
   const seers = page.getByRole('main').getByRole('listitem').filter({ hasText: /Omar\sSaleh|Salma\sRahman/ });
   await expect(seers).toHaveCount(2);
   await openSpace(page, 'Today');
-  await projectButton(page, 'Qamar lab results app').click();
+  // All my projects, as in the journey above, so that is what the menu of projects is called there.
+  await projectButton(page, 'All my projects').click();
   await page.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   await page.goBack();

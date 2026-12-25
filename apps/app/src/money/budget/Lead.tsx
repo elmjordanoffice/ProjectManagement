@@ -70,7 +70,7 @@ function Over({ seen: { page, forecast }, pages, open }: Pick<LeadProps, 'seen' 
   return (
     <Tile tone="lead" size="lead">
       <LeadLine figure={budgetAmounts(locale, page.digits, [forecast.plannedMinor])(forecast.overMinor!)} unit={moneyUnit(locale, page.currency)} words={w.over} />
-      <LeadFoot behind={{ words: one ? interpolate(w.extraIn, { line: isolate(one.name), spent: exact(one.spentMinor), worth: exact(one.earnedMinor) }) : budgetExtraTitle(locale, from.map(({ name }) => name)) }}>
+      <LeadFoot behind={{ words: one ? interpolate(w.extraIn, { line: isolate(one.name), more: exact(BigInt(one.spentMinor) - BigInt(one.earnedMinor)) }) : budgetExtraTitle(locale, from.map(({ name }) => name)) }}>
         {one ? (
           <Go arrow onPress={() => open({ is: 'line', id: one.id })}>
             {one.name.length <= SHORT ? interpolate(w.open, { line: isolate(one.name) }) : w.openLine}

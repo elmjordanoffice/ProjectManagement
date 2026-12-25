@@ -205,7 +205,6 @@ function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }:
     <ApproveGo
       waits={page.actions.approve ? null : manager ? interpolate(w.go.waits, { name: personName(locale, manager) }) : w.go.waitsAnyone}
       settle={waits.length ? { words: pluralise(locale, contractPaperWords(locale).go.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
-      writing={null}
       words={w.go}
       approve={approve}
       why={why}

@@ -68,6 +68,7 @@ function Marks({ of, from, to, height, faint, ground, moves = false }: { of: rea
         {of.map(({ d, fill, line, width: thick, dash, round }, i) => (
           <Path
             key={i}
+            {...(fill === 'late' || line === 'late' ? domProps({ 'data-late-end': '' }) : null)}
             d={d}
             fill={fill ? (fill === 'ground' ? ground : c[fill]) : 'none'}
             stroke={line ? c[line] : undefined}

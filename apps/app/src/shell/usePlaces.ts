@@ -61,6 +61,9 @@ function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () =>
       else at.scrollTop = y;
       still = Math.abs(at.scrollTop - last) < 1 && (row || !pressed) && (at.scrollTop > 0 || y === 0) ? still + 1 : 0;
       last = at.scrollTop;
+    } else {
+      // A table that fills its page has put itself where it was: only the row is waited for. A page that was scrolled is still to come.
+      still = (row || !pressed) && y === 0 ? still + 1 : 0;
     }
     if (still < STANDS && performance.now() < ends) {
       frame = requestAnimationFrame(step);
@@ -123,8 +126,7 @@ export function usePagePlace(scroller: RefObject<ComponentRef<typeof ScrollView>
   useEffect(() => {
     if (!isWeb) return;
     const keep = (pressed?: Pressed) => {
-      const at = node();
-      if (at && !bringing.current) places.keep(at.scrollTop, pressed);
+      if (!bringing.current) places.keep(node()?.scrollTop ?? null, pressed);
     };
     const scrolled = (e: Event) => {
       if (e.target === node()) keep();

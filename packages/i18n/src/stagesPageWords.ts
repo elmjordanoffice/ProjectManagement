@@ -76,7 +76,7 @@ export function stagesHeadline(at: HeadlineAt, stage: StageKey, checks: { open: 
   return stage === 'initiating' && !checks.ready ? headlines.stages.first(at, { n: checks.open }) : headlines.stages.open(at, { stage, n: checks.open });
 }
 
-/** The same on a page that the stage's name heads already: "2 things still open". */
+/** The same where the stage's name stands beside it: "2 things still open". */
 export function stageStands(at: HeadlineAt, stage: StageKey, checks: { open: number; ready: number }): string {
   const { lines } = stagesHeadline(at, stage, checks);
   return checks.open ? lines[0]! : lines.join(' ');

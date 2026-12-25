@@ -5,7 +5,7 @@ import { FIGURE_GROWS } from '@almodeer/tokens';
 import { lateTicks } from '@almodeer/charts';
 import { personName } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
-import { domProps } from '../../ui/web';
+import { domProps, isWeb } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
@@ -71,7 +71,7 @@ export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   );
 }
 
-function Late({ row: { who, name, days, late, note, since, open }, wide }: { row: LateRow; wide: boolean }) {
+function Late({ row: { id, who, name, days, late, note, since, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
   const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
   const inside = (
@@ -97,7 +97,7 @@ function Late({ row: { who, name, days, late, note, since, open }, wide }: { row
           ]}
         />
       </View>
-      {wide && late ? <DayTicks days={days} /> : null}
+      {wide && late ? <DayTicks of={id} days={days} /> : null}
       {wide && late ? (
         <Words as="note" weight="600" tone="lateInk" align="end" piece style={{ minWidth: 100 }}>
           {late}
@@ -114,12 +114,12 @@ function Late({ row: { who, name, days, late, note, since, open }, wide }: { row
   );
 }
 
-/** One tick for each late day, growing stronger to today. The words at its end say the number. */
-function DayTicks({ days }: { days: number }) {
+/** One tick for each late day, growing stronger to today. The words at its end say the number. On the way to the Schedule they become the end of the task's bar (`shell/between.tsx`). */
+function DayTicks({ of, days }: { of: string; days: number }) {
   const { c, rtl } = useLook();
   const { ticks, tick, bar } = lateTicks(days, TICKS.width);
   return (
-    <View aria-hidden style={{ width: TICKS.width, height: TICKS.height, flexShrink: 0, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+    <View aria-hidden {...(isWeb ? { dataSet: { lateDays: of } } : null)} style={{ width: TICKS.width, height: TICKS.height, flexShrink: 0, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
       <Svg width={TICKS.width} height={TICKS.height}>
         {bar ? <Rect y={6} width={TICKS.width} height={6} rx={3} fill={c.late} /> : null}
         {ticks.map(({ x, opacity }) => (

@@ -29,17 +29,23 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
       cell: (line) => amount(table(of(line)), { bold: late(line), late: late(line) }),
       sort: (line) => Number(of(line)),
     });
-    const words = (id: string, title: string, width: number, of: (line: BudgetLine) => string | null): Column<BudgetLine> => ({
-      id,
-      title,
-      width,
-      cell: (line) => (
-        <Words as="note" record>
-          {of(line)}
-        </Words>
-      ),
-      sort: (line) => of(line) ?? '',
-    });
+    // One that no line has yet has no column. A line's own sheet is where it is written.
+    const words = (id: string, title: string, width: number, of: (line: BudgetLine) => string | null): Column<BudgetLine>[] =>
+      page.lines.some(of)
+        ? [
+            {
+              id,
+              title,
+              width,
+              cell: (line) => (
+                <Words as="note" record>
+                  {of(line)}
+                </Words>
+              ),
+              sort: (line) => of(line) ?? '',
+            },
+          ]
+        : [];
     const [planned, spent] = [(line: BudgetLine) => BigInt(line.plannedMinor), (line: BudgetLine) => BigInt(line.spentMinor)];
     return [
       { id: 'name', title: w.lines.line, width: 'rest', cell: (line) => line.name, sort: (line) => line.name },
@@ -47,11 +53,11 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
       sum('spent', b.columns.spent, spent, (line) => spent(line) > planned(line)),
       sum('left', b.columns.left, (line) => planned(line) - spent(line), (line) => spent(line) > planned(line)),
       sum('worth', b.columns.earned, (line) => BigInt(line.earnedMinor)),
-      words('category', b.columns.category, 150, (line) => line.category),
-      words('role', b.columns.role, 170, (line) => line.role),
-      words('counts', b.columns.counts, 240, (line) => (line.countsRest ? b.countsRest : line.taskName)),
+      ...words('category', b.columns.category, 150, (line) => line.category),
+      ...words('role', b.columns.role, 170, (line) => line.role),
+      ...words('counts', b.columns.counts, 240, (line) => (line.countsRest ? b.countsRest : line.taskName)),
     ];
-  }, [b, w, table, amount]);
+  }, [b, w, table, amount, page.lines]);
   return (
     <>
       {gauge}
