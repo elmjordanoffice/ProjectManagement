@@ -4,6 +4,7 @@ import Sponsor from '../../../app/app/(app)/sponsor';
 import Preview from '../../../app/app/(app)/report/sponsor';
 import captured from '../answers/p1-sponsor.json';
 import { Refused, served, type Answers } from '../served';
+import { toCheck } from '../answers/toCheck';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Home = AppRouterOutputs['sponsor']['home'];
@@ -101,6 +102,8 @@ export default {
   decide: page(living()),
   news: day(matters.matters, status({ note: NOTE }), { 'since.list': news(4), 'reports.list': { ...(said['reports.list'] as object), reports: [{ id: 'r1', title: 'February', sentOn: '2027-03-01' }] } }),
   one: day([first]),
+  /** The sponsor keeps something in Knowledge, and a colleague asked whether it's still right. */
+  check: day([first], undefined, toCheck(1)),
   /** One with options of its own, past its day, and a value of a benefit the sponsor owns. */
   own: day([LATE, first, VALUE]),
   value: day([VALUE]),

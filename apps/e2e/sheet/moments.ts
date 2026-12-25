@@ -24,7 +24,8 @@ const crossing = (page: Page): Promise<Crossing> =>
     const strong = (node: Element) => Number(getComputedStyle(node).opacity);
     const all = [...document.querySelectorAll<HTMLElement>('[data-leaving]')];
     const flies = all.find((node) => node.style.position === 'fixed');
-    const gone = all.find((node) => node !== flies);
+    // The page that goes stands beside the one that comes. The dark place of a phone's tab bar is on its way meanwhile too, and isn't a page.
+    const gone = all.find((node) => node !== flies && node.parentElement === document.querySelector('#main')!.parentElement);
     return {
       comes: strong(document.querySelector('#main')!),
       goes: gone ? strong(gone) : null,
@@ -525,8 +526,10 @@ interface Reaching {
   /** How much of the way the line to its stone has run, and how large the stone is. */
   line: number;
   stone: number;
-  /** What has come of it, each with how strong it is and how far from the stone it stands. */
-  next: { strong: number; far: number }[];
+  /** The marks that are ink because of it, each with how strong it is and how far from the stone it stands. */
+  marks: { strong: number; far: number }[];
+  /** The faintest words of the panel, and how strong they are. */
+  faintest: { words: string; strong: number };
   /** The line that goes out: how far, how thin, how strong, and how many are seen. */
   out: { far: number; thin: number; strong: number }[];
 }
@@ -541,10 +544,18 @@ const reaching = (page: Page): Promise<Reaching> =>
     const stone = panel.querySelector('[data-reach="stone"]');
     const from = stone ? middle(stone) : { x: 0, y: 0 };
     const scale = (node: Element) => new DOMMatrix(getComputedStyle(node).transform);
+    let faintest = { words: '', strong: 1 };
+    const all = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    while (all.nextNode()) {
+      let strong = 1;
+      for (let node = all.currentNode.parentElement; node && node !== panel; node = node.parentElement) strong *= Number(getComputedStyle(node).opacity);
+      if (strong < faintest.strong) faintest = { words: all.currentNode.textContent!, strong };
+    }
     return {
+      faintest,
       line: line ? scale(line).d : 1,
       stone: stone ? scale(stone).a : 1,
-      next: [...panel.querySelectorAll('[data-reach="next"], [data-reach="mark"]')].map((node) => ({ strong: Number(getComputedStyle(node).opacity), far: Math.hypot(middle(node).x - from.x, middle(node).y - from.y) })),
+      marks: [...panel.querySelectorAll('[data-reach="mark"]')].map((node) => ({ strong: Number(getComputedStyle(node).opacity), far: Math.hypot(middle(node).x - from.x, middle(node).y - from.y) })),
       out: [...document.querySelectorAll<HTMLElement>('body > [data-leaving] > div')].flatMap((ring) => {
         if (ring.style.borderRadius !== '50%') return [];
         const strong = Number(getComputedStyle(ring).opacity);
@@ -552,32 +563,35 @@ const reaching = (page: Page): Promise<Reaching> =>
       }),
     };
   });
-/** Goes on until nothing moves any more, and says what is wrong with a frame. */
-async function reached(page: Page): Promise<string | null> {
+/** Goes on until nothing moves any more, and says what is wrong with a frame. `follow`: how many marks are ink because of it. */
+async function reached(page: Page, follow: number): Promise<string | null> {
   let last = await reaching(page);
   if (last.stone !== 0) return 'the stone is full before the line has run';
-  if (!last.next.length || last.next.some(({ strong }) => strong)) return 'what comes of it is seen before the stone is full';
+  if (last.marks.length !== follow) return `${last.marks.length} marks follow it, not ${follow}`;
+  if (last.faintest.strong < 1) return `“${last.faintest.words}” is ${last.faintest.strong.toFixed(2)} strong at first`;
+  if (last.marks.some(({ strong }) => strong)) return 'a mark is ink before the stone is full';
   for (let frame = 1; frame < 120; frame += 1) {
     await step(page);
     if (await page.evaluate(() => !document.querySelector('[data-leaving]'))) return frame > 40 ? null : `it is over in frame ${frame}`;
     const now = await reaching(page);
     if (now.line < last.line - 0.001) return `frame ${frame}: the line runs back`;
     if (now.stone > 0 && now.line < 1) return `frame ${frame}: the stone fills before the line is there`;
-    if (now.stone < 0.9 && now.next.some(({ strong }) => strong)) return `frame ${frame}: something is said before the stone is full`;
-    if (now.next.some(({ strong }, i) => strong < last.next[i]!.strong - 0.001)) return `frame ${frame}: something is stronger, then weaker`;
+    if (now.faintest.strong < 1) return `frame ${frame}: “${now.faintest.words}” is ${now.faintest.strong.toFixed(2)} strong`;
+    if (now.stone < 0.9 && now.marks.some(({ strong }) => strong)) return `frame ${frame}: a mark is ink before the stone is full`;
+    if (now.marks.some(({ strong }, i) => strong < last.marks[i]!.strong - 0.001)) return `frame ${frame}: something is stronger, then weaker`;
     if (now.out.length > 1) return `frame ${frame}: ${now.out.length} lines go out`;
     const [out, was] = [now.out[0], last.out[0]];
     if (out && was && out.far < was.far) return `frame ${frame}: the line comes back`;
     if (out && (out.thin > 2.05 || out.thin < 0.95)) return `frame ${frame}: the line is ${out.thin.toFixed(2)} points thin`;
-    if (out && now.next.some(({ strong, far }) => strong > 0 && far > out.far + 8)) return `frame ${frame}: something is seen before the line has come by`;
+    if (out && now.marks.some(({ strong, far }) => strong > 0 && far > out.far + 8)) return `frame ${frame}: something is seen before the line has come by`;
     last = now;
   }
   return 'it never comes to rest';
 }
 /** All of the panel stands there, as if nothing had moved. */
 const stands = async (page: Page) => {
-  const { line, stone, next, out } = await reaching(page);
-  if (line !== 1 || stone !== 1 || out.length || next.some(({ strong }) => strong !== 1)) return 'part of it isn’t there';
+  const { line, stone, marks, out } = await reaching(page);
+  if (line !== 1 || stone !== 1 || out.length || marks.some(({ strong }) => strong !== 1)) return 'part of it isn’t there';
   return page.evaluate(() => (document.querySelector('[data-leaving]') ? 'something of it is left' : null));
 };
 /** The client's answer is recorded in the panel. */
@@ -587,7 +601,7 @@ const accepts = async (page: Page, lang: Lang) => {
   await hold(page);
   await page.getByRole('button', { name: pick(lang, 'Save the answer', 'حفظ الإجابة'), exact: true }).click();
   // The server has answered, and the panel has read what stands now.
-  await page.waitForSelector('[data-reach="next"]');
+  await page.waitForSelector('[data-reach="stone"]', { state: 'attached' });
 };
 
 const dates = (page: Page, lang: Lang) => page.locator('[role="dialog"], [role="complementary"]').getByRole('button', { name: pick(lang, 'Dates', 'المواعيد') });
@@ -596,10 +610,10 @@ const met = { story: 'p2-task/meets', width: 1440 };
 const milestone: Check[] = [
   {
     ...met,
-    name: 'moment: a milestone is met, and what comes of it is seen as the line passes',
+    name: 'moment: a milestone is met: all of it is said at once, and its marks are ink as the line passes',
     run: async (page, lang) => {
       await accepts(page, lang);
-      return (await reached(page)) ?? stands(page);
+      return (await reached(page, 2)) ?? stands(page);
     },
   },
   {
@@ -609,7 +623,7 @@ const milestone: Check[] = [
     name: 'moment: a milestone is met on a phone',
     run: async (page, lang) => {
       await accepts(page, lang);
-      return (await reached(page)) ?? stands(page);
+      return (await reached(page, 2)) ?? stands(page);
     },
   },
   {
@@ -628,14 +642,15 @@ const milestone: Check[] = [
   {
     ...met,
     still: true,
-    name: 'moment: with less motion what comes of a milestone only fades in',
+    name: 'moment: with less motion the marks of a milestone only fade in',
     run: async (page, lang) => {
       await accepts(page, lang);
       const now = await reaching(page);
       if (now.out.length || now.line !== 1 || now.stone !== 1) return 'something else moves';
-      if (now.next.some(({ strong }) => strong)) return 'it doesn’t fade';
+      if (now.faintest.strong < 1) return `“${now.faintest.words}” is ${now.faintest.strong.toFixed(2)} strong`;
+      if (now.marks.length !== 2 || now.marks.some(({ strong }) => strong)) return 'they don’t fade';
       await step(page, 75);
-      if ((await reaching(page)).next.some(({ strong }) => Math.abs(strong - 0.5) > 0.02)) return 'it isn’t half as strong halfway';
+      if ((await reaching(page)).marks.some(({ strong }) => Math.abs(strong - 0.5) > 0.02)) return 'they aren’t half as strong halfway';
       await step(page, 80);
       return stands(page);
     },
@@ -651,8 +666,8 @@ const milestone: Check[] = [
       };
       await hold(page);
       await marks(pick(lang, 'Done', 'مكتملة'));
-      await page.waitForSelector('[data-reach="next"]');
-      const wrong = (await reached(page)) ?? (await stands(page));
+      await page.waitForSelector('[data-reach="stone"]', { state: 'attached' });
+      const wrong = (await reached(page, 0)) ?? (await stands(page));
       if (wrong) return wrong;
       // Something else of it changes: that is no milestone met.
       await dates(page, lang).click();

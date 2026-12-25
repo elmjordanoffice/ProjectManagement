@@ -274,4 +274,18 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
   await read.getByRole('button', { name: 'Ask Hana to check it' }).click();
   await expect(read.getByText('You asked Hana to check it')).toBeVisible();
   await lina.context().close();
+
+  // Hana's first page says so, and opens it at the question. Once she has answered, the line has gone.
+  const asked = new RegExp(`to check in Knowledge: “.?${GUIDE}`);
+  const hana = await open(browser, 'hana', '/today');
+  await hana.getByRole('main').getByRole('link', { name: asked }).click();
+  const answer = hana.getByRole('dialog', { name: GUIDE });
+  await expect(answer.getByText('Is it still right?')).toBeVisible();
+  await expect(answer).toContainText(/Lina.* asked on 10 March/);
+  await answer.getByRole('button', { name: 'Still right' }).click();
+  await expect(answer.getByText('Is it still right?')).toHaveCount(0);
+  await hana.goto('/today');
+  await expect(hana.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(hana.getByRole('main').getByRole('link', { name: asked })).toHaveCount(0);
+  await hana.context().close();
 });

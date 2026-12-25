@@ -11,9 +11,9 @@ import { useProjectChanges, type Project } from './data';
 export function Details({ project }: { project: Project }) {
   const { locale, c } = useLook();
   const { details: w } = settingsPageWords(locale);
-  const { name, clientName, code, can } = project;
+  const { name, clientName, code, can, archived } = project;
   return (
-    <Section name={w.title} note={can.editDetails ? undefined : w.readOnly} list={!can.editDetails}>
+    <Section name={w.title} note={can.editDetails || archived ? undefined : w.readOnly} list={!can.editDetails}>
       {can.editDetails ? <Names project={project} /> : (
         <>
           <Held name={w.name} value={isolateName(locale, name)} />

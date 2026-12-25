@@ -5,7 +5,7 @@
  * user of the host's choosing. Then as one machine runs it: one container that does everything, with the
  * files on its disk. The sign-in provider and the object store are stand-ins, which run here and are in no image.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { readDocx, readPdf } from '../../../packages/documents/src/index';
@@ -282,6 +282,13 @@ for (const { name, managed } of [
         const copied = await runOnce({ settings, command: ['copy-files', 's3', 'disk'], ...options(), volume });
         expect(copied.code, copied.text).toBe(0);
         expect(copied.text).toContain(`${store.objects.size} files copied, 0 were there already.`);
+        // The stored files that nothing here names are asked about with the server's own settings, and one of another copy's is seen.
+        const unused = (...words: string[]) => runOnce({ settings, command: ['unused-files', ...words], ...options() });
+        expect(await unused()).toEqual({ code: 0, text: expect.stringContaining(`${store.objects.size} files stored, and each is in use, or was stored within the last day.`) });
+        const theirs = `${randomUUID()}/${sha256(Buffer.from('theirs'))}/${randomUUID()}.bin`;
+        store.objects.set(theirs, { body: Buffer.from('theirs'), at: 0 });
+        expect(await unused('remove')).toEqual({ code: 1, text: expect.stringContaining('Another copy of Almodeer keeps its files here too.') });
+        expect(store.objects.delete(theirs)).toBe(true);
         return;
       }
       const both = { ...settings, ...owner, ...objectStore, FILE_STORAGE: 'disk' };
@@ -414,12 +421,16 @@ for (const { name, managed } of [
       await shot(page, '8-checked');
 
       await page.goto(`${origin}/plan/team`);
-      await page.getByRole('button', { name: 'Invite someone' }).first().click();
-      const invite = page.getByRole('dialog', { name: 'Invite someone' });
+      await page.getByRole('button', { name: 'Add someone' }).first().click();
+      const invite = page.getByRole('dialog', { name: 'Add someone' });
+      await invite.getByRole('textbox', { name: 'Name' }).fill(GUEST.name!);
+      // Our own side comes first.
+      await invite.getByRole('radiogroup').first().getByRole('radio').first().click();
+      await invite.getByRole('button', { name: 'Yes', exact: true }).click();
       await invite.getByRole('textbox', { name: 'Work email' }).fill(GUEST.email!);
       await invite.getByRole('radio', { name: /^Co-\u2060?manager/ }).click();
       await shot(page, '9-invite');
-      await invite.getByRole('button', { name: 'Make the invitation' }).click();
+      await invite.getByRole('button', { name: 'Add them and make the invitation' }).click();
       const link = (await page.getByText(/\/invite\//).textContent())!.trim();
 
       const guest = await open();

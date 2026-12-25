@@ -32,6 +32,7 @@ export const slipAr: typeof slipEn = {
   onDate: 'في موعده',
   late: plural({ one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' }),
   early: plural({ one: 'قبل موعده بيوم واحد', two: 'قبل موعده بيومين', few: 'قبل موعده بـ{count} أيام', many: 'قبل موعده بـ{count} يومًا', other: 'قبل موعده بـ{count} يوم' }),
+  doneLate: plural({ one: 'بعد موعده بيوم واحد', two: 'بعد موعده بيومين', few: 'بعد موعده بـ{count} أيام', many: 'بعد موعده بـ{count} يومًا', other: 'بعد موعده بـ{count} يوم' }),
   lateEither: plural({ one: 'متأخر {first} أو يومًا واحدًا', two: 'متأخر {first} أو يومين', few: 'متأخر {first} أو {count} أيام', many: 'متأخر {first} أو {count} يومًا', other: 'متأخر {first} أو {count} يوم' }),
   lateUpTo: plural({ one: 'متأخر حتى يوم واحد', two: 'متأخر حتى يومين', few: 'متأخر حتى {count} أيام', many: 'متأخر حتى {count} يومًا', other: 'متأخر حتى {count} يوم' }),
   meetsBoth: 'ضمن الموعدين كليهما',

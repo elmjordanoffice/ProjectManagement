@@ -8,9 +8,11 @@ import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { DueMarkStatus } from '@almodeer/domain';
 import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, pluralise, slipDue, slipLateness } from '@almodeer/i18n';
-import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, useLook, useTell, Words, type ListPanelProps } from '../kit';
+import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, useLanding, useLook, useTell, Words, type ListPanelProps } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDeliveries, type CalendarRowView, type DatesView } from '../living/data';
+import { Unrequested } from '../living/outgoing/Unrequested';
+import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { markTarget } from '../living/rules';
 import { monthWords, occurrenceWords, rowTitle, ruleWords, stateWords, workingDaysWords } from '../living/words';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -244,8 +246,13 @@ export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose 
   const words = contractPageWords(locale);
   const w = words.day;
   const instalment = view.instalments.find((i) => i.fact.id === share.id);
-  const requests = instalment?.requests.filter((r) => r.status !== 'cancelled') ?? [];
+  const asked = instalment?.requests ?? [];
+  const requests = asked.filter((r) => r.status !== 'cancelled');
+  // With none that stands, the last one that was cancelled is what became of it.
+  const shown = requests.length ? requests : [...asked].sort((a, b) => b.sequence - a.sequence).slice(0, 1);
   const task = rowsOf(view).find((r) => milestoneOf(r)?.id === share.taskId);
+  const manager = useProjectManager();
+  const land = useLanding();
   return (
     <Panel
       open
@@ -253,8 +260,10 @@ export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose 
       title={share.trigger}
       foot={
         requests[0] ? (
-          <Go href={`${PAGE_HREF.documents}/outgoing/${requests[0].id}`}>{w.openRequest}</Go>
-        ) : view.isProjectManager && !readOnly ? (
+          <Go landing="request" href={`${PAGE_HREF.documents}/outgoing/${requests[0].id}`}>
+            {w.openRequest}
+          </Go>
+        ) : view.isProjectManager && !readOnly && !share.delivery ? (
           <Go notYet={view.setupConfirmed ? null : w.needsSetup} onPress={onPrepare}>
             {w.prepare}
           </Go>
@@ -278,14 +287,15 @@ export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose 
                   },
                 ]),
             { label: w.dueOn, value: task ? (dueWords(locale, view.today, task, false) ?? words.dates.noDate) : share.happenedOn ? formatDate(locale, share.happenedOn, 'long') : words.dates.noDate },
-            ...(requests.length
-              ? requests.map((r) => ({
+            ...(shown.length
+              ? shown.map((r) => ({
                   label: w.request,
                   value: `${interpolate(m.dates.requestLine, { number: String(r.sequence), status: m.outgoing.statuses[r.status as keyof typeof m.outgoing.statuses] ?? '' })}${r.fromDelivery ? ` · ${m.dates.fromDelivery}` : ''}`,
                 }))
-              : [{ label: w.request, value: words.dates.notRequested }]),
+              : [{ label: w.request, value: share.delivery && !share.delivery.unrequested ? w.onceAccepted : words.dates.notRequested }]),
           ]}
         />
+        {share.delivery?.unrequested ? <Unrequested of={share.delivery.unrequested} isManager={view.isProjectManager} manager={manager} onDrafted={() => land('request')} /> : null}
       </View>
     </Panel>
   );

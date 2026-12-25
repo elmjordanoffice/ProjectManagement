@@ -11,7 +11,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { MAX_JIRA_BYTES, readJira } from '@almodeer/documents';
 import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
+import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -60,6 +60,8 @@ export function jiraRoutes({ env, db, files, session, orgHeader }: Deps) {
         if (read.reason === 'tooLarge') return refuse(c, 413, 'too_large');
         return refuse(c, read.reason === 'notJira' ? 415 : 422, read.reason);
       }
+      // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).
+      await withContext(db, { userId: who.userId, orgId }, (tx) => tx.execute(sql`select app.expect_import(${projectId}, ${`${orgId}/${sha256(bytes)}`})`));
       const stored = await files.put(orgId, bytes);
       log('info', 'jira.import_read', { format: read.file.format, issues: read.file.issues.length, skipped: read.file.skipped });
       return c.json({

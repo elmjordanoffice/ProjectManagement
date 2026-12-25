@@ -11,6 +11,7 @@ import type { Lead } from './leading';
 import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
 import { useMarks, useTalkRows } from '../Talk';
+import { useToCheck } from '../toCheck';
 import { canStart, underWay } from './ready';
 import { cardOf, comingRow, laterThing } from './rows';
 
@@ -52,22 +53,27 @@ export function ComingPanel() {
   );
 }
 
-/** What can wait: from the conversation first, since somebody asks there, then the undated work of the plan. */
+/** What can wait: from the conversation and from Knowledge first, since somebody asks there, then the undated work of the plan. */
 export function useSpare() {
   const { m } = useLook();
   const { day, say } = useDayPage();
   const said = useTalkRows(useMarks());
-  return [...said, ...(day.list!.later ?? []).map((row) => laterThing(row, { m, say }))];
+  const toCheck = useToCheck();
+  return [...said, ...(toCheck ? [toCheck] : []), ...(day.list!.later ?? []).map((row) => laterThing(row, { m, say }))];
+}
+
+/** What of it the tile holds, beside a dark tile about a milestone that was just met: that one says itself what waits for it. */
+export function useSpareBeside(lead: Lead | null) {
+  return useSpare().filter((row) => !(lead?.kind === 'met' && 'task' in row && row.task === lead.met.taskId));
 }
 
 /** Work with no date: how many of each kind, and the way in. */
-export function SpareTile({ size, name }: { size: TileSize; name: string }) {
+export function SpareTile({ size, name, of: rows }: { size: TileSize; name: string; of: ReturnType<typeof useSpare> }) {
   const { go, open, say } = useDayPage();
-  const rows = useSpare();
   const shown = kindsShown(rows);
   return (
     <Tile size={size} name={name} open={rows.length > shown.length ? { words: say.seeAll(rows.length), onPress: () => open('spare') } : undefined}>
-      <CountList none={say.tiles.spareNone} rows={shown.map(({ id, count, words, href }) => ({ id, count, words, open: go({ href }) }))} />
+      <CountList none={say.tiles.spareNone} rows={shown.map((row) => ({ id: row.id, count: row.count, words: row.words, open: go(row) }))} />
     </Tile>
   );
 }
@@ -78,7 +84,7 @@ export function SparePanel() {
     <Panel open onClose={shut} title={say.parts.spare}>
       <Rows>
         {useSpare().map((row) => (
-          <CountRow key={row.id} count={row.count} words={row.words} open={go({ href: row.href })} />
+          <CountRow key={row.id} count={row.count} words={row.words} open={go(row)} />
         ))}
       </Rows>
     </Panel>

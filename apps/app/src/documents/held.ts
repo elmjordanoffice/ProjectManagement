@@ -7,7 +7,7 @@ import { documentsPageWords, interpolate, isolate, paperNamed, sumWords, type Fi
 import type { ArchiveItem } from '../archive/data';
 import type { CoverLine, CoverOf } from '../kit/sheet';
 
-export type Shelf = 'agreed' | 'paid' | 'plans' | 'out' | 'other';
+export type Shelf = 'agreed' | 'paid' | 'plans' | 'out' | 'other' | 'talk';
 export type Order = 'kind' | 'stage' | 'new';
 type What = keyof ReturnType<typeof documentsPageWords>['what'];
 
@@ -46,7 +46,7 @@ const SHELF_OF: Record<string, Shelf> = {
   change_request: 'agreed', payment_request: 'paid', report: 'out', word_request: 'out', closure_pack: 'out',
 };
 /** The order of the shelves; a tablet has less room beside Payments, so Delivery comes before our plans there. */
-export const SHELVES: Record<'wide' | 'narrow', readonly Shelf[]> = { wide: ['agreed', 'paid', 'plans', 'out', 'other'], narrow: ['agreed', 'paid', 'out', 'plans', 'other'] };
+export const SHELVES: Record<'wide' | 'narrow', readonly Shelf[]> = { wide: ['agreed', 'paid', 'plans', 'out', 'other', 'talk'], narrow: ['agreed', 'paid', 'out', 'plans', 'other', 'talk'] };
 const STAGES = ['initiating', 'planning', 'executing', 'closing'] as const;
 
 /** What its own page has a person give to its readers. Anything else that goes out is sent. */
@@ -76,6 +76,8 @@ function nameOf(locale: Locale, m: Messages, i: ArchiveItem, cover: FirstWords |
 function hrefOf(i: ArchiveItem): string | null {
   if (i.type === 'file' || i.type === 'source') return `/plan/documents/${i.id}`;
   if (i.type === 'plan') return `/plan/plans/${i.subKind}`;
+  // A file sent in the conversation has no page of its own: it is read at its message.
+  if (i.type === 'conversation_file') return `/run/conversation?message=${i.linkedId}`;
   if (i.type !== 'outgoing') return null;
   // A report's home is Report, a closure pack's its stage, and a change request's its own request, for the managers who hold it.
   if (i.subKind === 'report') return `/report/reports/${i.id}`;
@@ -87,11 +89,11 @@ function hrefOf(i: ArchiveItem): string | null {
 const isPicture = (i: ArchiveItem) => !!i.contentType?.startsWith('image/') || /\.(png|jpe?g|heic)$/i.test(i.fileName ?? '');
 
 export function heldOf(locale: Locale, m: Messages, i: ArchiveItem, cover?: FirstWords): Held {
-  const what: What = i.type === 'plan' ? 'plan' : i.type === 'task_file' || i.type === 'conversation_file' ? 'task_file' : ((i.subKind ?? 'other') as What);
+  const what: What = i.type === 'plan' ? 'plan' : i.type === 'task_file' || i.type === 'conversation_file' ? i.type : ((i.subKind ?? 'other') as What);
   const given = i.type === 'outgoing' && GIVEN.has(i.subKind ?? '');
   return {
     id: i.id,
-    shelf: i.type === 'source' ? 'agreed' : i.type === 'plan' ? 'plans' : i.type === 'task_file' || i.type === 'conversation_file' ? 'other' : (SHELF_OF[i.subKind ?? ''] ?? 'other'),
+    shelf: i.type === 'source' ? 'agreed' : i.type === 'plan' ? 'plans' : i.type === 'conversation_file' ? 'talk' : i.type === 'task_file' ? 'other' : (SHELF_OF[i.subKind ?? ''] ?? 'other'),
     what: documentsPageWords(locale).what[what],
     ...nameOf(locale, m, i, cover),
     about: i.type === 'outgoing' && i.subKind === 'payment_request' ? [cover?.sum && sumWords(locale, cover.sum.minor, cover.sum.digits, cover.sum.currency), isolate(i.title)].filter(Boolean).join(' · ') : null,
@@ -114,6 +116,20 @@ export function shelvesOf(files: readonly Held[], by: 'kind' | 'stage', narrow =
   const all = inOrder(files);
   if (by === 'stage') return STAGES.map((id) => ({ id, files: all.filter((f) => f.item.stage === id) }));
   return SHELVES[narrow ? 'narrow' : 'wide'].map((id) => ({ id, files: all.filter((f) => f.shelf === id) })).filter((s) => s.files.length);
+}
+
+/** The files by the month they are of, the newest month first; in each, what waits first and then the newest. `month` is "2027-02". */
+export function monthsOf(files: readonly Held[]): { month: string; files: Held[] }[] {
+  const all = inOrder(files);
+  const months = [...new Set(all.map((f) => f.on.slice(0, 7)))].sort().reverse();
+  return months.map((month) => ({ month, files: all.filter((f) => f.on.startsWith(month)) }));
+}
+
+/** How many files are shown at first: `most`, and the rest of their last month where that is no more than a line. */
+export function upTo(months: readonly { files: readonly Held[] }[], most: number, line: number): number {
+  let end = 0;
+  for (const { files } of months) if (end < most) end += files.length;
+  return end - most > line ? most : end;
 }
 
 export interface Narrowing {

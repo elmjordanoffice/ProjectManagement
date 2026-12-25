@@ -41,6 +41,30 @@ const sent = {
   'shelf.covers': { ...portal['shelf.covers'], covers: { ...portal['shelf.covers'].covers, ...lab['shelf.covers'].covers } },
 } satisfies Over;
 
+/** What the team sent in the project's conversation: a photo, a scan and a sheet, each at its message. */
+const talk = (['Reception screens.jpg', 'Signed delivery note.pdf', 'Training rota.xlsx'] as const).map((fileName, n) => ({
+  ...items[0]!,
+  type: 'conversation_file' as const,
+  id: `01a2a6f8-0000-7000-8000-00000000000${n}`,
+  linkedId: `01a2a6f8-0000-7000-8000-00000000010${n}`,
+  title: fileName,
+  fileName,
+  subKind: n ? 'other' : 'photo',
+  contentType: ['image/jpeg', 'application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'][n]!,
+  lifecycle: 'in_conversation' as const,
+  datedOn: ['2027-03-08', '2027-03-02', '2026-11-05'][n]!,
+  addedOn: ['2027-03-08', '2027-03-02', '2026-11-05'][n]!,
+  tags: [],
+  addedBy: null,
+  waits: false,
+  hasThumbnail: !n,
+}));
+const talked = (of: Files, over: Over = {}): Over => ({
+  ...over,
+  'archive.items': { ...((over['archive.items'] ?? of['archive.items']) as Files['archive.items']), conversationFiles: talk },
+  'archive.thumbnails': { ...of['archive.thumbnails'], [talk[0]!.id]: lab['archive.thumbnails'][items.find((i) => i.subKind === 'photo')!.id]! },
+});
+
 /** Nothing has been read yet, and the contract already names a file that isn't here. */
 const unread = {
   'projects.documents': portal['projects.documents'].map((d) => ({ ...d, readOn: null, facts: { total: 0, confirmed: 0 } })),
@@ -68,12 +92,21 @@ export default {
   noContract: page(portal, { 'projects.documents': [], 'contractPage.missing': [], 'archive.items': { ...portal['archive.items'], items: portal['archive.items'].items.filter((i) => i.type === 'plan') } }),
   finished: page(lab),
   finishedList: page(lab, {}, { list: 'all' }),
+  /** The newest first, a heading over each month. */
+  finishedNewest: page(lab, {}, { order: 'new' }),
   outgoing: covering(page(lab, {}, { view: 'outgoing' }), FOLDED),
   /** Nothing is left to add before it is archived. */
   full: page(lab, closed),
+  /** Files were sent in the conversation too: they aren't the archive's, and are listed at their messages. */
+  talked: page(portal, talked(portal)),
+  fullTalked: page(lab, talked(lab, closed)),
+  teamTalked: page(portal, { ...as(portal, { myRole: 'team' }), ...talked(portal, roles.yousef.portal) }),
+  /** The first file of a project was sent in its conversation. */
+  firstTalked: page(portal, { ...talked(portal, { 'archive.items': none }), 'projects.documents': [], 'contractPage.missing': [] }),
   archived: page(lab, { ...closed, ...as(lab, { archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }), 'archive.items': { ...lab['archive.items'], archived: true } }),
   many: page(lab, many),
   manyList: page(lab, many, { list: 'all' }),
+  manyNewest: page(lab, many, { order: 'new' }),
   /** The client's own representative reads what was shared with her. */
   client: page(lab, { ...as(lab, { myRole: 'client_rep' }), ...roles.salma.lab }),
   team: page(portal, { ...as(portal, { myRole: 'team' }), ...roles.yousef.portal }),

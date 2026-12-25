@@ -4,7 +4,7 @@
  * in the plan until the bar at the foot moves it there. For the project's managers alone: everyone else is sent to
  * Plan, and the server refuses them anyway.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
@@ -12,7 +12,7 @@ import { planHomeWords, whatIfPageWords } from '@almodeer/i18n';
 import { Offers } from '../drawings/slip';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, Awaited, Filter, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
+import { Act, Awaited, Filter, Go, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
 import type { LoadingProps, MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
@@ -87,6 +87,10 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   const picked = pickable.find((o) => o.key === ticked) ?? pickable[0] ?? null;
   const acted = view === 'side' ? picked : chosen;
   const some = options.length > 0;
+  // Without a task there is no date to move, and the contract's own would be read as the plan's.
+  const nothing = !plan.schedule.tasks.length && !plan.agile;
+  // With nothing in it, the group of tools would stand in the phone's bar as an empty capsule.
+  const tries = !dates.finished && !nothing;
   const tryOut = () => setOpen({ kind: 'try', adding: false });
   const listed = layout === 'desktop' && view === 'one' && some;
   const editable = chosen && chosen.state !== 'moved' ? chosen : null;
@@ -99,7 +103,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       <SideBySide page={page} picked={picked} onPick={(option) => setTicked(option.key)} />
     ) : dates.finished && !chosen ? (
       <Said title={w.finished.title} body={w.finished.body} />
-    ) : page.looked === 'gone' && page.arriving ? (
+    ) : page.looked === 'gone' && page.arriving && !nothing ? (
       <View style={{ gap: 18 }}>
         <View role="alert">
           <Words>{w.says.gone}</Words>
@@ -117,6 +121,10 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       </View>
     ) : page.looked !== 'here' ? (
       <Awaited looked={page.looked} reading={page.reading} blocks={coming(phone)} />
+    ) : nothing && !chosen ? (
+      <Said title={w.noPlan.title} body={w.noPlan.body}>
+        <Go href="/plan/schedule">{w.noPlan.schedule}</Go>
+      </Said>
     ) : !chosen ? (
       <Start page={page} begin={begin} first={!some} />
     ) : (
@@ -141,16 +149,18 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
         ) : undefined
       }
       end={
-        <>
-          {acted ? <MoreMenu page={page} option={acted} setOpen={setOpen} /> : null}
-          {dates.finished ? null : phone ? (
-            <Tool icon={PlusIcon} label={w.try} onPress={tryOut} />
-          ) : (
-            <View style={{ marginStart: 10 }}>
-              <Second onPress={tryOut}>{w.try}</Second>
-            </View>
-          )}
-        </>
+        acted || tries ? (
+          <>
+            {acted ? <MoreMenu page={page} option={acted} setOpen={setOpen} /> : null}
+            {!tries ? null : phone ? (
+              <Tool icon={PlusIcon} label={w.try} onPress={tryOut} />
+            ) : (
+              <View style={{ marginStart: 10 }}>
+                <Second onPress={tryOut}>{w.try}</Second>
+              </View>
+            )}
+          </>
+        ) : undefined
       }
       foot={
         acted ? (
@@ -322,13 +332,14 @@ function Start({ page, begin, first }: { page: WhatIf; begin: (change: WhatIfCha
   );
 }
 
-function Said({ title, body }: { title: string; body: string }) {
+function Said({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
     <View style={{ gap: 6, maxWidth: 600, paddingTop: 8 }}>
       <Words as="title" heading={2}>
         {title}
       </Words>
       <Words tone="mute">{body}</Words>
+      {children ? <View style={{ flexDirection: 'row', marginTop: 12 }}>{children}</View> : null}
     </View>
   );
 }

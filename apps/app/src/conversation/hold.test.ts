@@ -29,6 +29,7 @@ const said = (number: number, over: Partial<Said> = {}): Said => ({
 const thread = (number: number, over: Partial<Said> = {}, shown: Said[] = [], count = shown.length): Thread => ({ ...said(number, over), replies: { count, shown } });
 const held = (messages: Thread[], over: Partial<Held> = {}): Held => ({
   channel: { id: 'c', kind: 'team', deputyReads: true, teamsUrl: null, may: { read: true, write: true, run: true } },
+  deputy: true,
   me: { userId: LAYLA, personId: 'p-layla' },
   readers: [],
   archived: false,

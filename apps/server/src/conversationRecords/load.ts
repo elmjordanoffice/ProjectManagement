@@ -148,11 +148,11 @@ export async function recordViews(tx: Tx, who: Reader, refs: readonly { type: Re
   return views;
 }
 
-/** The dates agreed for some tasks: the contract's or the plan's deadline, else the saved baseline's finish (docs/commitments.md section 1). */
+/** The dates agreed for some tasks: the contract's or the plan's deadline, else the last day of the sprint an item is in, else the saved baseline's finish (docs/commitments.md section 1). */
 async function agreedDates(tx: Tx, who: Reader, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const rows = await tx.execute<{ id: string; due: string | null }>(
-    sql`select t.id, coalesce(t.deadline::text, (select b.tasks->(t.id::text)->>'finish' from plan_baseline b where b.project_id = t.project_id order by b.saved_at desc limit 1)) as due
+    sql`select t.id, coalesce(t.deadline::text, (select s.ends_on::text from sprint s where s.id = t.sprint_id), (select b.tasks->(t.id::text)->>'finish' from plan_baseline b where b.project_id = t.project_id order by b.saved_at desc limit 1)) as due
         from plan_task t where t.project_id = ${who.projectId} and t.id = any(${uuids(ids)})`,
   );
   return new Map(rows.rows.flatMap((r) => (r.due ? [[r.id, r.due] as const] : [])));

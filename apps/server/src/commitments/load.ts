@@ -4,8 +4,10 @@
  * row-level security, so a person sees only what the plan shows them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { buildCommitments, flowItemIsCommitment, waitingOnOf, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
+import { buildCommitments, flowItemIsCommitment, itemAcceptedBy, waitingOnOf, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
+import { readShares, sharedWith } from '../agile/load';
+import { stuckCommitments } from '../agile/present';
 import { computePlan, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 import { sharedLoad } from '../today/shared';
 
@@ -69,6 +71,7 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
     deadline: t.deadline,
     altDeadline: t.altDeadline?.date ?? null,
     baselineFinish: t.baseline?.finish ?? null,
+    inSprint: t.sprintId !== null,
     percentComplete: t.percentComplete,
     status: t.status,
     progress: t.progress,
@@ -135,6 +138,26 @@ export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string)
   });
 }
 
+/** Who accepts each item of the backlog, and so waits on it while nothing else does (docs/delivery-and-agile.md section 17.2); a plan that runs no sprint has none. */
+async function acceptedBy(tx: Tx, data: PlanData): Promise<(taskId: string) => string | null> {
+  if (!data.agile) return () => null;
+  const [owner] = (
+    await tx.execute<{ person_id: string; party_id: string; ours: boolean }>(
+      sql`select pe.id as person_id, pe.party_id, pa.kind = 'internal' as ours
+          from agile_setup s join person pe on pe.id = s.product_owner_id join party pa on pa.id = pe.party_id where s.project_id = ${data.projectId}`,
+    )
+  ).rows;
+  if (!owner) return () => null;
+  const shares = owner.ours ? [] : await readShares(tx, data.projectId);
+  const rows = new Map(data.tasks.map((t) => [t.id, t]));
+  return (taskId) => {
+    const item = rows.get(taskId);
+    if (!item || item.backlog_rank === null) return null;
+    const epicId = item.parent_id && rows.get(item.parent_id)?.kind === 'epic' ? item.parent_id : null;
+    return itemAcceptedBy({ personId: owner.person_id, partyId: owner.party_id, ours: owner.ours }, sharedWith({ shares }, { id: item.id, epicId, releaseId: item.release_id }));
+  };
+}
+
 /**
  * The project's commitments as the caller sees them, or null when they do not see the plan. Within one
  * digest, or one list of matters, read once and handed to each route that reads them (apps/server/src/today/shared.ts).
@@ -148,13 +171,15 @@ async function loadCommitmentsNow(tx: Tx, projectId: string, userId: string, pin
   if (!data) return null;
   const { snapshot, calendar } = computePlan(data, todayIn(data.project.time_zone, pinnedToday));
   const checkins = await readCheckins(tx, projectId);
+  const accepts = await acceptedBy(tx, data);
   const commitments = buildCommitments({
     today: snapshot.today,
-    tasks: [...commitmentTasks(snapshot), ...(await flowCommitmentTasks(tx, data, snapshot.today))],
+    tasks: [...commitmentTasks(snapshot), ...(await flowCommitmentTasks(tx, data, snapshot.today))].map((t) => ({ ...t, acceptedBy: accepts(t.id) })),
     links: snapshot.links,
     checkins,
     managerPersonId: snapshot.managerPersonId,
     keyTaskId: snapshot.keyDate?.taskId ?? null,
+    stuckToday: await stuckCommitments(tx, projectId, data.agile, snapshot.today),
   });
   return { snapshot, calendar, checkins, commitments };
 }

@@ -5,14 +5,18 @@ import { calendarDaysBetween } from '@almodeer/domain';
 import { deliveryWords, waitsForText } from '@almodeer/i18n';
 import type { Commitment } from '../../commitments/data';
 import { Face } from '../../drawings';
-import { DayCards, Done, Facts, Row, Rows, Second, Tile, TileActs, useLook, Words, type DayCardsProps } from '../../kit';
+import { DatedRow, DayCards, Done, Facts, Row, Rows, Second, Tile, TileActs, useLook, Words, type DayCardsProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
 import { faceOf, sideOf } from '../faces';
+import { useComing } from '../manager/Rest';
 import { AskPanel, askerOf, useMineWords } from './Ask';
 import { lastWord, ownOpen, shownNext, waitedFor, waitsOfEach } from './mine';
 
-/** The reader's next dates: whom each is owed to, whom it is done with, and what it waits for where that has put its day in doubt. */
+/**
+ * The reader's next dates: whom each is owed to, whom it is done with, and what it waits for where that has put its day in
+ * doubt. Under them, the days of the sprint and the releases, which are the whole team's.
+ */
 export function NextForYou({ but, size }: { /** What the page already asks about. */ but: readonly Commitment[]; size: TileSize }) {
   const { locale } = useLook();
   const { day, go, openTask, say: words, today, visit } = useDayPage();
@@ -20,6 +24,7 @@ export function NextForYou({ but, size }: { /** What the page already asks about
   const say = useMineWords();
   const work = day.work.data!;
   const rows = shownNext(work, but);
+  const coming = useComing();
   const people = new Map(work.people.map((p) => [p.id, p.name]));
   const parties = new Map(work.parties.map((p) => [p.id, p]));
   const names = new Map(work.commitments.map((c) => [c.taskId, c.name]));
@@ -47,8 +52,8 @@ export function NextForYou({ but, size }: { /** What the page already asks about
   const ask = doubtful.find((c) => !told.includes(c) && lastWord(work, c)?.checkedOn !== today);
   const asks = ask && (isLate(ask) ? say.row.sayWhen : say.row.asIs);
   return (
-    <Tile size={size} name={say.parts.next} open={all > rows.length ? { words: say.allOf(all), ...go({ href: `${PAGE_HREF.tasks}?view=mine` }) } : undefined}>
-      <DayCards cards={rows.map(card)} none="" />
+    <Tile size={size} name={rows.length ? say.parts.next : words.parts.coming} open={all > rows.length ? { words: say.allOf(all), ...go({ href: `${PAGE_HREF.tasks}?view=mine` }) } : undefined}>
+      {rows.length ? <DayCards cards={rows.map(card)} none="" /> : null}
       {told.length || ask ? (
         <TileActs>
           {told.map((c) => (
@@ -60,6 +65,15 @@ export function NextForYou({ but, size }: { /** What the page already asks about
             </Second>
           ) : null}
         </TileActs>
+      ) : null}
+      {coming.length ? (
+        <View style={{ marginTop: rows.length ? 10 : 8 }}>
+          <Rows>
+            {coming.map((row) => (
+              <DatedRow key={row.id} when={row.when} today={today} name={row.record ?? row.words ?? ''} note={row.note} open={go(row.opens)} />
+            ))}
+          </Rows>
+        </View>
       ) : null}
       <AskPanel c={asked} by={askerOf(work)} onClose={() => setAsked(null)} />
     </Tile>

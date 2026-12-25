@@ -142,6 +142,13 @@ export async function markSentOnPage(page: Page, recipients: { name: string; par
     const tick = people.getByRole('checkbox', { name: new RegExp(`^${r.name}`) }).filter({ hasText: r.party });
     if ((await tick.getAttribute('aria-checked')) !== 'true') await tick.click();
   }
+  // One of the client's own is ticked beforehand, and it may be somebody who joined in a journey before this one.
+  const ticked = people.getByRole('checkbox', { checked: true });
+  for (let i = (await ticked.count()) - 1; i >= 0; i--) {
+    const words = (await ticked.nth(i).innerText()).trim();
+    if (!recipients.some((r) => words.startsWith(r.name) && words.includes(r.party))) await ticked.nth(i).click();
+  }
+  await expect(ticked).toHaveCount(recipients.length);
   const roles = panel.getByRole('group', { name: 'Who else reads it in Almodeer' });
   // Found by how its name begins: a choice that is off says why in its name, and another reader can stand in that reason.
   for (const role of readers) await roles.getByRole('checkbox', { name: new RegExp(`^${role}`) }).click();

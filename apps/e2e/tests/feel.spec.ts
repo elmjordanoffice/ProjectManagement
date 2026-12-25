@@ -393,6 +393,54 @@ test('Ctrl+Z on another page changes nothing out of sight: it says where the las
   await expect.poll(() => save.answered).toBe(2);
 });
 
+test('Undo pressed twice takes both changes back while the pages are still being read again, and what was read between them never comes over it', async ({ page }) => {
+  await openList(page);
+  const givenTo = async () => {
+    const { tasks } = await trpc<{ tasks: { name: string; assignees: { personId: string }[] }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+    return tasks.find(({ name }) => name === HANDBOOK)!.assignees.length;
+  };
+  const before = await givenTo();
+  await page.getByRole('main').getByRole('button', { name: HANDBOOK, exact: true }).click();
+  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it$/ }).click();
+  const who = page.getByRole('dialog', { name: 'Who does it' });
+  await who.getByRole('button', { name: /^Someone else/ }).click();
+  const doIt = who.getByRole('list', { name: 'Does it now' });
+  for (const name of ['Tariq Habib', 'Sami Odeh']) {
+    await who.getByRole('button', { name: `Give it to ${name}` }).click();
+    await expect(doIt.getByRole('button', { name: `Take ${name} off it` })).toBeVisible();
+  }
+  await expect.poll(givenTo).toBe(before + 2);
+  await landed(page);
+
+  // The server reads at once, and nothing of what it read arrives.
+  let arrive = () => {};
+  const arrives = new Promise<void>((resolve) => (arrive = resolve));
+  let read = 0;
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/') && !url.pathname.includes('plan.assign'),
+    async (route) => {
+      const response = await route.fetch();
+      if (route.request().url().includes('plan.get')) read += 1;
+      await arrives;
+      await route.fulfill({ response });
+    },
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(givenTo).toBe(before + 1);
+  await expect.poll(() => read).toBeGreaterThan(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(givenTo).toBe(before);
+  arrive();
+  await page.getByRole('main').getByRole('button', { name: HANDBOOK, exact: true }).click();
+  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it$/ }).click();
+  await expect(doIt.getByRole('listitem')).toHaveCount(before);
+  await page.waitForTimeout(1000);
+  await expect(doIt.getByRole('listitem')).toHaveCount(before);
+});
+
 test('the shortcuts work on an Arabic keyboard, whose keys type other letters', async ({ page }) => {
   await openList(page);
   const press = (key: string, code: string, shiftKey = false) =>
@@ -926,13 +974,19 @@ test.describe('Enter and Space', () => {
       await expect(task).toBeVisible();
     }
     await page.goto('/plan/team');
-    await page.getByRole('button', { name: 'Invite someone' }).focus();
+    await page.getByRole('button', { name: 'Add someone' }).focus();
     await page.keyboard.press('Enter');
     const roles = page.getByRole('dialog').getByRole('radio');
-    for (const [key, name] of [['Enter', /^Client representative/], ['Space', /^Observer/]] as const) {
-      await roles.filter({ hasText: name }).focus();
+    const signs = page.getByRole('dialog').getByRole('button', { name: 'Yes', exact: true });
+    for (const [key, choice, chosen] of [
+      ['Enter', roles.filter({ hasText: /^Qamar Health Cluster/ }), 'aria-checked'],
+      ['Space', signs, 'aria-pressed'],
+      ['Space', roles.filter({ hasText: /^Observer/ }), 'aria-checked'],
+      ['Enter', roles.filter({ hasText: /^Client representative/ }), 'aria-checked'],
+    ] as const) {
+      await choice.focus();
       await page.keyboard.press(key);
-      await expect(roles.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
+      await expect(choice).toHaveAttribute(chosen, 'true');
     }
     expect(broke).toEqual([]);
   });
@@ -1696,7 +1750,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   });
 
   for (const lang of ['en', 'ar'] as const) {
-    const w = { en: { lost: 'This didn’t load', again: 'Try again' }, ar: { lost: 'تعذّر التحميل', again: 'إعادة المحاولة' } }[lang];
+    const w = { en: { task: 'The task didn’t load', lost: 'This didn’t load', again: 'Try again' }, ar: { task: 'تعذّر تحميل المهمة', lost: 'تعذّر التحميل', again: 'إعادة المحاولة' } }[lang];
     test(`because the line is down: a task’s sheet says so with a way to try again, and has the task in it once the line is back, ${lang}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 664 });
       await page.route(TASK, (route) => route.abort('internetdisconnected'));
@@ -1710,6 +1764,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       await row.click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByRole('alert')).toContainText(w.lost);
+      await expect(sheet).toHaveAccessibleName(w.task);
       await expectAccessible(page);
       await page.unroute(TASK);
       await sheet.getByRole('button', { name: w.again }).click();
@@ -1718,6 +1773,20 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       expect(again).toEqual([]);
     });
   }
+
+  test('because the line is down: a task’s sheet opens by itself once the line is back', async ({ page }) => {
+    await page.route(TASK, (route) => route.abort('internetdisconnected'));
+    await signInAs(page, USERS.layla.email, LIST);
+    await expect(firstTask(page)).toBeVisible();
+    await page.context().setOffline(true);
+    await firstTask(page).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toHaveAccessibleName('The task didn’t load');
+    await expect(sheet).toContainText('Check your connection and try again.');
+    await page.unroute(TASK);
+    await page.context().setOffline(false);
+    await expect(sheet.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();
+  });
 
   test('because the line is down: a tab pressed on a phone opens its page within moments, which says so with a way to try again', async ({ page }) => {
     const HOMES = /\/index-[0-9a-f]+\.js/;
@@ -1895,16 +1964,19 @@ test.describe('a part of the app that the browser doesn’t have', () => {
 test.describe('what is filled in wrongly', () => {
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
   for (const [lang, w] of [
-    ['en', { invite: 'Invite someone', create: 'Make the invitation', wrong: 'Write an email address, like name@company.example.' }],
-    ['ar', { invite: 'دعوة شخص', create: 'إنشاء الدعوة', wrong: 'يلزم بريد إلكتروني صحيح، مثل name@company.example.' }],
+    ['en', { add: 'Add someone', yes: 'Yes', create: 'Add them and make the invitation', wrong: 'Write an email address, like name@company.example.' }],
+    ['ar', { add: 'إضافة شخص', yes: 'نعم', create: 'إضافته وإنشاء الدعوة', wrong: 'يلزم بريد إلكتروني صحيح، مثل name@company.example.' }],
   ] as const)
     test(`is told in the app’s own words, ${lang}`, async ({ page }) => {
       await signInAs(page, USERS.layla.email, null);
       await setLanguage(page.request, lang);
       await page.goto('/plan/team');
-      await page.getByRole('button', { name: w.invite }).click();
+      await page.getByRole('button', { name: w.add }).click();
       const sheet = page.getByRole('dialog');
-      await sheet.getByRole('textbox').first().fill('layla at qamar');
+      await sheet.getByRole('textbox').first().fill('Nadia Karam');
+      await sheet.getByRole('radio', { name: /^Qamar Health Cluster/ }).click();
+      await sheet.getByRole('button', { name: w.yes, exact: true }).click();
+      await sheet.getByRole('textbox').last().fill('layla at qamar');
       await sheet.getByRole('button', { name: w.create }).click();
       await expect(sheet.getByText(w.wrong)).toBeVisible();
     });

@@ -125,6 +125,9 @@ export const scopePageEn = {
     checks: 'The checks',
     noChecks: 'No check yet',
     checked: '{state}, {day}',
+    checkedBy: '{state}, {day}, by {name}',
+    /** Over what is recorded of a check: who did it last. */
+    lastBy: 'Last recorded by {name}',
     acceptedHow: '{day}, {how}',
     answerBy: 'They answer by {day}',
     evidence: 'What shows it',
@@ -169,6 +172,9 @@ export const scopePageEn = {
     reading: 'Deputy is reading the contract. Each deliverable comes here once you have checked what was found.',
     failed: 'Reading the contract stopped before it finished, so what we deliver isn’t known yet.',
     read: 'The contract was read, and it gave no deliverable to list here.',
+    /** Nobody to read it with, now or later. */
+    alone: 'Deputy lists what we deliver from the contract, and it isn’t set up here. Until it is, the work goes in the Schedule.',
+    aloneGo: 'Open the Schedule',
     archived: 'This project was archived before its deliverables were listed.',
   },
   /** What someone who doesn't manage reads: the checks alone. */

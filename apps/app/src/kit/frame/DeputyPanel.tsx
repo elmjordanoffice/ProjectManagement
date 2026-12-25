@@ -15,6 +15,7 @@ import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { AskField } from './AskField';
 import type { DeputyPanelProps, Draft } from './contract';
+import { stoneMark } from './stoneMark';
 
 /** How many drafts stand before the rest are asked for. */
 const MOST = 10;
@@ -36,7 +37,11 @@ export function DeputyPanel({ onClose, drafts, reading, questions, onAsk, did, h
       {...(one ?? {
         title: m.deputy.title,
         step: 'all',
-        mark: <DeputyStone size={22} />,
+        mark: (
+          <View {...stoneMark('here')}>
+            <DeputyStone size={22} />
+          </View>
+        ),
         foot: (
           <>
             {onAsk ? <AskField label={w.field} ask={w.ask} onAsk={onAsk} /> : null}

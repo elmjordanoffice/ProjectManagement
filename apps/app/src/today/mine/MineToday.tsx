@@ -9,12 +9,14 @@ import { DayProvider, useDayPage } from '../day';
 import { useDay } from '../dayData';
 import { firstGroup } from '../manager/layout';
 import { OthersTile } from '../manager/Others';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { useRetrospective } from '../Retrospective';
 import { spoken } from '../says';
 import { Stands, useStands } from '../Stands';
 import { AnnouncedTile, TalkTile, useMarks, useTalkRows } from '../Talk';
+import { useToCheck } from '../toCheck';
 import { AskTile, askerOf, useMineWords } from './Ask';
 import { PastTile, WordTile } from './Lead';
 import { askedAbout, dateOf, isMine, mineLead, ownMatter, shownNext, waitedFor, type MineLead } from './mine';
@@ -31,6 +33,7 @@ export function MineToday({ projectId }: { projectId: string }) {
   if (!day.list || !day.work.data) return <NoDay name={m.nav.spaces.today} read={!day.list && day.read.isError ? day.read : day.work} />;
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <TheDay />
       <Panels />
     </DayProvider>
@@ -82,9 +85,10 @@ function TheDay() {
   const marks = useMarks();
   const announced = marks?.announcements ?? [];
   const said = useTalkRows(marks);
+  const toCheck = useToCheck();
   const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0), today);
   const first = taken + own.length + Number(stacked.length > 0);
-  const comes = shownNext(work, asks).length > 0;
+  const comes = shownNext(work, asks).length > 0 || !!day.list!.comingUp?.length;
   const waits = waitedFor(work).length > 0;
   const second = (i: number): TileSize | undefined => (taken + i === 1 ? (dark ? 'beside' : 'half') : undefined);
   const date = words.day(today);
@@ -101,7 +105,7 @@ function TheDay() {
       <Stands of={stands} name={say.parts.stands} beside={null} first={first === 0} />
       {comes ? <NextForYou but={asks} size={waits ? 'lead' : 'full'} /> : null}
       {waits ? <WaitsFor size={comes ? 'beside' : 'full'} /> : null}
-      {said.length ? <TalkTile of={said} /> : null}
+      {said.length || toCheck ? <TalkTile of={toCheck ? [...said, toCheck] : said} name={toCheck ? words.parts.spare : undefined} /> : null}
       {retrospective}
       <FootWays ways={foot} />
     </TilePage>

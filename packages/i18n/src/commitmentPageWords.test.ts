@@ -50,6 +50,19 @@ describe('the words of the Commitments page', () => {
     expect(ar.word('likely', '2027-03-08')).toBe('مرجّح، قبل يومين');
   });
 
+  it('says what waits on one late piece, on two and on more, and how many others are late', () => {
+    expect([1, 2, 3].map(en.behindThem)).toEqual(['What waits on it', 'What waits on them', 'What waits on them']);
+    expect([1, 2, 3].map(ar.behindThem)).toEqual(['التزامات بانتظاره', 'التزامات بانتظارهما', 'التزامات بانتظارها']);
+    expect([1, 2].map(en.alsoLate)).toEqual(['1 more is late, and nothing waits on it', '2 more are late, and nothing waits on them']);
+    expect([1, 2, 3, 11, 100].map(ar.alsoLate)).toEqual([
+      'التزام آخر متأخر، ولا شيء بانتظاره',
+      'التزامان آخران متأخران، ولا شيء بانتظارهما',
+      '3 التزامات أخرى متأخرة، ولا شيء بانتظارها',
+      '11 التزامًا آخر متأخرًا، ولا شيء بانتظارها',
+      '100 التزام آخر متأخر، ولا شيء بانتظارها',
+    ]);
+  });
+
   it('says how many land after their dates, all of them or some', () => {
     expect(en.landAfter(24, 24)).toBe('All 24 land after their dates if the rest goes to plan');
     expect(en.landAfter(3, 24)).toBe('3 of 24 land after their dates if the rest goes to plan');

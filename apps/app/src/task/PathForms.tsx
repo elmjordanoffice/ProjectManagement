@@ -106,9 +106,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
       await Promise.all([refresh(), qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.commitments.pathFilter())]);
       // What was said of it as it was recorded goes with it.
       if (at === 'undeliver') hush();
-      // An answer on a delivery that no payment rests on drafts no request, and says nothing of one.
-      if (payment && !payment.ok) say('delivered', { tone: 'error', words: w.fill(w.path.notComposed, { reason: m.payment.problems[payment.problem] }) });
-      else if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
+      // An answer on a delivery that no payment rests on drafts no request, and says nothing of one. Why none could be drafted stands on the way itself.
+      if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
       else if (at === 'deliver' || at === 'again') say('delivered', { tone: 'success', words: m.acceptance.recorded });
       else tell(at === 'undeliver' ? w.path.back[back].told : m.acceptance.answerSaved);
       go({ at: 'task' });

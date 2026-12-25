@@ -42,9 +42,9 @@ describe('the Scrum moments', () => {
     expect(ready).toMatchObject({ ready: { ready: true, unestimated: 0 }, warning: null });
   });
 
-  it('warn of the points left before the review, of a sprint past its last day, and of a release’s points not done', () => {
+  it('warn of the points left before the review and of a release’s points not done, and leave a sprint past its last day to its card', () => {
     expect(sprintMoments(input('2027-03-10')).find((m) => m.kind === 'review')!.warning).toEqual({ key: 'review_left', number: 4, on: '2027-03-11', left: 9, unit: 'points', options: ['move_now', 'at_close'] });
-    expect(sprintMoments(input('2027-03-14')).find((m) => m.kind === 'close')).toMatchObject({ state: 'passed', warning: { key: 'close_overdue', number: 4, on: '2027-03-11' } });
+    expect(sprintMoments(input('2027-03-14')).find((m) => m.kind === 'close')).toMatchObject({ state: 'passed', number: 4, on: '2027-03-11', warning: null });
     expect(sprintMoments(input('2027-04-04')).find((m) => m.key === 'release:r1')).toMatchObject({ state: 'window', warning: { key: 'release_left', release: 'Release 1', left: 36 } });
   });
 
@@ -59,12 +59,20 @@ describe('the Scrum moments', () => {
     const counts = { asked: 4, answered: 3, stuck: 1, waitingForAcceptance: 4 };
     expect(sprintCards(moments, { runsSprints: true, teamLead: true, productOwner: false, hasItemInSprint: false, answeredToday: false }, counts)).toEqual([
       { kind: 'standup_summary', asked: 4, answered: 3, stuck: 1 },
+      { kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 1 },
+      { kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } },
+    ]);
+    // With nothing to warn of, the cards say the days alone.
+    const ready = sprintMoments(input('2027-03-10', { backlog: [{ estimateTenths: 80 }, { estimateTenths: 80 }], activeLeft: { left: 0, unit: 'points' } }));
+    expect(sprintCards(ready, { runsSprints: true, teamLead: false, productOwner: false, hasItemInSprint: false, answeredToday: true }, counts)).toEqual([
       { kind: 'plan_sprint', number: 5, on: '2027-03-14' },
       { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' },
     ]);
     expect(sprintCards(moments, { runsSprints: false, teamLead: false, productOwner: false, hasItemInSprint: true, answeredToday: false }, counts)).toEqual([{ kind: 'standup' }]);
     expect(sprintCards(moments, { runsSprints: false, teamLead: false, productOwner: true, hasItemInSprint: false, answeredToday: false }, counts)).toEqual([{ kind: 'items_to_accept', count: 4 }]);
     expect(sprintCards(sprintMoments(input('2027-03-11')), { runsSprints: true, teamLead: false, productOwner: false, hasItemInSprint: false, answeredToday: true }, counts).map((c) => c.kind)).toContain('close_sprint');
-    expect(comingUpMoments(moments).map((m) => m.key)).toEqual(['sprint:sprint4:review', 'sprint:sprint5:planning']);
+    expect(comingUpMoments(moments).map((m) => m.key)).toEqual(['sprint:sprint4:review', 'sprint:sprint5:planning', 'release:r1', 'release:r2']);
+    // What has passed comes up no more.
+    expect(comingUpMoments(sprintMoments(input('2027-03-12'))).map((m) => m.key)).toEqual(['sprint:sprint5:planning', 'release:r1', 'release:r2']);
   });
 });

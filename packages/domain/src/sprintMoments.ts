@@ -29,7 +29,6 @@ export type MomentState = 'upcoming' | 'window' | 'passed' | 'closed';
 export type MomentWarning =
   | { key: 'planning_unestimated'; number: number; on: string; unestimated: number; options: ['estimate', 'plan_without'] }
   | { key: 'review_left'; number: number; on: string; left: number; unit: CountUnit; options: ['move_now', 'at_close'] }
-  | { key: 'close_overdue'; number: number; on: string; options: ['close'] }
   | { key: 'release_left'; release: string; on: string; left: number; unit: CountUnit; options: ['deliver_sheet'] };
 
 /** What is prepared for the moment, ready when it is opened. */
@@ -142,8 +141,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
     const reviewWarning: MomentWarning | null = left && left.left > 0 && remind(active.endsOn, 'review') <= today && today <= active.endsOn ? { key: 'review_left', number: active.number, on: active.endsOn, left: left.left, unit: left.unit, options: ['move_now', 'at_close'] } : null;
     moment('review', active, null, active.endsOn, active.reviewRecorded, { warning: reviewWarning });
     moment('retrospective', active, null, active.endsOn, active.retrospectiveRecorded);
-    const closeWarning: MomentWarning | null = today > active.endsOn ? { key: 'close_overdue', number: active.number, on: active.endsOn, options: ['close'] } : null;
-    moment('close', active, null, active.endsOn, false, { warning: closeWarning });
+    moment('close', active, null, active.endsOn, false);
   }
 
   // The latest closed sprint keeps its review and retrospective moments until they are recorded.
@@ -163,19 +161,27 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
   return out.sort((a, b) => a.on.localeCompare(b.on) || SPRINT_MOMENT_KINDS.indexOf(a.kind) - SPRINT_MOMENT_KINDS.indexOf(b.kind));
 }
 
+/** What isn't done, in the unit it is counted in. */
+export interface Undone {
+  amount: number;
+  unit: CountUnit;
+}
+
 /** Today's cards of the sprint (section 11.2), by who reads them; each counts as one item in the Today ring while it applies. */
 export type SprintCard =
   | { kind: 'standup' }
   | { kind: 'standup_summary'; asked: number; answered: number; stuck: number }
-  | { kind: 'plan_sprint'; number: number; on: string }
-  | { kind: 'review_and_retrospective'; number: number; on: string }
+  /** `unestimated`: how many of the backlog's first items have no estimate, where any has none. */
+  | { kind: 'plan_sprint'; number: number; on: string; unestimated?: number }
+  /** `undone`: what is left of the sprint, where anything is. */
+  | { kind: 'review_and_retrospective'; number: number; on: string; undone?: Undone }
   | { kind: 'close_sprint'; number: number }
   | { kind: 'items_to_accept'; count: number };
 
 /**
  * The cards one person sees: their stand-up while it waits for their answer; the summary for the
  * team lead; planning, the review and retrospective and the close for the team lead and the
- * managers, from each moment's reminder; and the items waiting for the product owner.
+ * managers, from each moment's reminder and with its warning; and the items waiting for the product owner.
  */
 export function sprintCards(
   moments: readonly SprintMoment[],
@@ -188,16 +194,25 @@ export function sprintCards(
   if (standup && who.hasItemInSprint && !who.answeredToday) out.push({ kind: 'standup' });
   if (standup && who.teamLead) out.push({ kind: 'standup_summary', asked: counts.asked, answered: counts.answered, stuck: counts.stuck });
   if (who.runsSprints) {
-    for (const m of open('planning')) out.push({ kind: 'plan_sprint', number: m.number, on: m.on });
+    for (const m of open('planning')) out.push({ kind: 'plan_sprint', number: m.number, on: m.on, ...(m.warning?.key === 'planning_unestimated' ? { unestimated: m.warning.unestimated } : {}) });
     const review = open('review').find((m) => m.state === 'window');
-    if (review) out.push({ kind: 'review_and_retrospective', number: review.number, on: review.on });
+    if (review) out.push({ kind: 'review_and_retrospective', number: review.number, on: review.on, ...(review.warning?.key === 'review_left' ? { undone: { amount: review.warning.left, unit: review.warning.unit } } : {}) });
     for (const m of open('close')) out.push({ kind: 'close_sprint', number: m.number });
   }
   if (who.productOwner && counts.waitingForAcceptance > 0) out.push({ kind: 'items_to_accept', count: counts.waitingForAcceptance });
   return out;
 }
 
-/** "Coming up" (step 3a), for the managers and the team: a sprint's review, the next sprint's start, and a release's planned date, while their reminder runs. */
+/** A day of the sprints or of a release, as "Coming up" has it. */
+export type SprintDay =
+  | { kind: 'sprint'; on: string; moment: 'review' | 'start'; number: number }
+  /** `milestoneId`: the milestone it delivers, where it delivers one. `undone`: what is left of it once its day is near, where anything is. */
+  | { kind: 'release'; on: string; number: number; name: string; milestoneId: string | null; undone?: Undone };
+
+/**
+ * "Coming up", for the managers and the team: a sprint's review, the next sprint's start, and each release's planned date, from
+ * today on and until it is done. Their reminder has no part in it: a day is said before anybody has to act on it.
+ */
 export function comingUpMoments(moments: readonly SprintMoment[]): SprintMoment[] {
-  return moments.filter((m) => (m.kind === 'review' || m.kind === 'planning' || m.kind === 'release') && m.state === 'window');
+  return moments.filter((m) => (m.kind === 'review' || m.kind === 'planning' || m.kind === 'release') && (m.state === 'upcoming' || m.state === 'window'));
 }

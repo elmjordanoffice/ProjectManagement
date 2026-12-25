@@ -23,7 +23,7 @@ import { resolveFactLink, reviewDue, type DueRule, type FactLink, type OutgoingC
 import { sql, type Tx } from '@almodeer/db';
 import { apart } from './apart';
 import { currentFacts, linkFrom, projectCalendar, readRules, toDueRule, type LiveFact } from './load';
-import { composeFromAcceptance, recompose, type DraftRow, type PaymentProblem } from './payments';
+import { composeFromAcceptance, neverRequested, recompose, type DraftRow, type PaymentProblem } from './payments';
 
 /** The new id of a link whose fact a new reading found again, unchanged; null when it needs nothing. */
 function movedTo(link: FactLink | null, facts: readonly LiveFact[]): string | null {
@@ -194,20 +194,12 @@ export interface Prepared {
 export async function prepare(tx: Tx, projectId: string): Promise<Prepared> {
   const facts = await currentFacts(tx, projectId);
   const refreshed = ((await apart(tx, projectId, 'links', (one) => refreshLinks(one, projectId, facts))) ?? 0) + ((await apart(tx, projectId, 'review_ends', (one) => refreshReviewEnds(one, projectId))) ?? 0);
-  const accepted = (
-    await tx.execute<{ id: string }>(
-      sql`select a.id from acceptance a
-          where a.project_id = ${projectId} and a.status in ('accepted', 'deemed') and a.pay_fact_id is not null
-            and not exists (select 1 from outgoing o where o.acceptance_id = a.id)
-          order by a.accepted_on, a.id`,
-    )
-  ).rows;
   let composed = 0;
   const waiting: Prepared['waiting'] = [];
-  for (const a of accepted) {
-    const outcome = await apart(tx, projectId, 'payment_request', (one) => composeFromAcceptance(one, a.id, facts));
+  for (const id of await neverRequested(tx, projectId)) {
+    const outcome = await apart(tx, projectId, 'payment_request', (one) => composeFromAcceptance(one, id, facts));
     if (!outcome) continue;
-    if (!outcome.ok) waiting.push({ acceptanceId: a.id, problem: outcome.problem });
+    if (!outcome.ok) waiting.push({ acceptanceId: id, problem: outcome.problem });
     else if (outcome.id) composed++;
   }
   return { refreshed, composed, waiting };

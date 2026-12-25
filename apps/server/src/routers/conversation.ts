@@ -53,7 +53,8 @@ export const conversationRouter = router({
   /** A page of a channel: the newest 50 messages, 50 around one, or the 50 before or after a number, each with its newest replies. */
   page: orgProcedure
     .input(channelInput.extend({ around: z.uuid().optional(), before: numberSchema.optional(), after: numberSchema.optional() }))
-    .query(({ ctx, input }) => ctx.run(async (tx) => loadPage(tx, await readerOf(tx, ctx, input.projectId), input.channelId, input))),
+    // With whether this copy has a Deputy: where it has none, nobody is told that it reads.
+    .query(({ ctx, input }) => ctx.run(async (tx) => ({ ...(await loadPage(tx, await readerOf(tx, ctx, input.projectId), input.channelId, input)), deputy: ctx.ai().available }))),
 
   /**
    * What was written, edited, removed, pinned or announced since a browser last read the channel. Asked when

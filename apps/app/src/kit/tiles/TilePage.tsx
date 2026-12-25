@@ -11,6 +11,7 @@ import { FrameTop, useInFrame, useScroller } from '../frame/FrameTop';
 import type { InFrame } from '../frame/contract';
 import { Keys } from '../frame/Keys';
 import { useKeptClear } from '../frame/room';
+import { stoneMark } from '../frame/stoneMark';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -63,21 +64,26 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
   );
 }
 
+/** In a window this narrow for its text, a title that grew as far as it may has no room for a word like "commitments". */
+const NARROW = 170;
+
 /** The line a page starts with: what it says, quieter what stands under it, and at its end the question field. */
 export function PageHead({ on, title, record = false, stands, line, back, onAsk, end }: PageHeadProps) {
   const { layout, scale, window } = useLook();
   const { width } = usePage();
   const phone = layout === 'phone';
   const low = phone && window.height <= 600;
+  // With larger text a phone has no room for a long word beside the date or the way back: the title has a line of its own.
+  const own = phone && scale >= 1.25;
   // The field needs its own words and the title's beside it.
   const asks = !!onAsk && !phone && width / scale >= 640;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: phone ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: phone ? 14 : 18, rowGap: 14, paddingTop: phone ? 12 : 28, paddingHorizontal: phone ? 6 : 4, paddingBottom: low ? 12 : phone ? 18 : 20 }}>
+    <View style={{ flexDirection: 'row', flexWrap: phone && !own ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: phone ? 14 : 18, rowGap: 14, paddingTop: phone ? 12 : 28, paddingHorizontal: phone ? 6 : 4, paddingBottom: low ? 12 : phone ? 18 : 20 }}>
       {back}
       {on ? <RoundDate on={on} /> : null}
       {/* A long name takes more lines beside the way back, and never a place under it. */}
-      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(record ? { flexBasis: 0 } : null) }}>
-        <Words as="lead" heading={1} {...(record ? { record: 'whole' as const } : null)}>
+      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0 } : null) }}>
+        <Words as="lead" heading={1} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
           {title}
         </Words>
         {stands || line ? (
@@ -120,7 +126,9 @@ function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
       {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': DEPUTY_KEYS })}
       style={({ hovered }) => [{ minHeight: 52, width, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 26, ...corner, backgroundColor: hovered && !line ? softHover : c.paper }, line ? edge(line) : null]}
     >
-      <DeputyStone size={22} />
+      <View {...stoneMark('home')}>
+        <DeputyStone size={22} />
+      </View>
       <Words tone="mute" style={{ flex: 1 }}>
         {tileWords(locale).ask}
       </Words>

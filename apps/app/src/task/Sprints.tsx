@@ -64,9 +64,18 @@ function InSprints({ task }: { task: PlanTask }) {
   const code = errorCode(failed);
   const why = !failed ? null : code === 'phaseHoldsWork' || code === 'sprintNotOpen' ? p.holdsWork : code === 'phaseNotEmpty' ? p.notEmpty : code === 'sprintsOverlap' ? p.overlaps : sprintsErrorText({ m }, failed);
   const busy = mark.isPending || unmark.isPending;
+  // What the last press failed with is over once the other one is pressed.
+  const turnOn = (n: number) => {
+    if (unmark.isError) unmark.reset();
+    mark.mutate(n);
+  };
+  const turnOff = () => {
+    if (mark.isError) mark.reset();
+    unmark.mutate();
+  };
   const change = (n: number) => {
     if (busy) return;
-    if (task.inSprints) mark.mutate(n);
+    if (task.inSprints) turnOn(n);
     else setCount(n);
   };
   return (
@@ -94,13 +103,13 @@ function InSprints({ task }: { task: PlanTask }) {
               {w.sprints.backlog}
             </Act>
             {holds ? null : (
-              <Act small onPress={() => unmark.mutate()} waiting={unmark.isPending}>
+              <Act small onPress={turnOff} waiting={unmark.isPending}>
                 {p.turnOff}
               </Act>
             )}
           </>
         ) : (
-          <Second onPress={() => mark.mutate(count)} waiting={mark.isPending}>
+          <Second onPress={() => turnOn(count)} waiting={mark.isPending}>
             {p.turnOn}
           </Second>
         )}

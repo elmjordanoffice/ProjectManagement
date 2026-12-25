@@ -209,3 +209,8 @@ export const SPRINT_FORECAST: Forecast = {
   agile: { method: 'sprints', releases: RELEASES.map(({ forecast }) => forecast), tooEarly: [], stepPace: null } as unknown as NonNullable<ForecastView['agile']>,
   releaseChances: RELEASES.map((one, i) => ({ releaseId: one.id, case: 'chances', cadence: 'sprints', k: 6, m: i ? 5 : 2, due: one.milestone!.due, slowest: i ? '2027-09-12' : '2027-08-01', slowestBeyond: false, nothing: 0, periods: [] })),
 };
+/** Part of the work in sprints and part of it step by step: the releases decide the dates, and so does the pace of the steps. */
+export const MIXED_FORECAST: Forecast = { ...SPRINT_FORECAST, pace: { doneDays: 21, plannedDays: 30, value: 0.7 }, agile: { ...SPRINT_FORECAST.agile!, method: 'mixed' } };
+export const RELEASES_EARLY: ReleaseCard[] = RELEASES.map((one) => ({ ...one, forecast: { ...one.forecast, case: 'too_early', perSprint: null, sprintsNeeded: null, likely: null } }));
+/** Neither the sprints nor the steps have gone on for long enough to say anything of the rest. */
+export const MIXED_EARLY: Forecast = { ...MIXED_FORECAST, case: 'too_early', likely: null, latest: null, pace: null, releaseChances: [], agile: { ...MIXED_FORECAST.agile!, releases: RELEASES_EARLY.map(({ forecast }) => forecast), tooEarly: ['releases', 'pace'] } };

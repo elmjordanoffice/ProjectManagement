@@ -1,5 +1,5 @@
 import { acrossMatters, calendarDaysBetween, type Matter, type NotHeardLine, type ProjectRole, type TodayCommitment, type TodayDigest, type TodayProject } from '@almodeer/domain';
-import { slipLateness, sponsorDayWords, sprintCardText, type AllDayWords } from '@almodeer/i18n';
+import { slipLateness, sponsorDayWords, sprintCardText, sprintCardWarning, type AllDayWords } from '@almodeer/i18n';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside, type AsideOpens } from '../aside';
 import { matterSays, spoken, type SaidAt } from '../says';
@@ -62,8 +62,10 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   const asked = (by: string | null, on: string | null): RowNote[] => (by && on ? [{ words: all.askedByOf(by, on) }] : []);
   if (matter.kind === 'sprint') {
     const { card } = matter;
-    if (card.kind === 'review_and_retrospective') return said([{ words: all.sprint.toRecord }], all.ends(card.number, card.on));
-    if (card.kind === 'plan_sprint') return said([], all.starts(card.number, card.on));
+    const warning = sprintCardWarning(locale, card);
+    const warned = warning ? [{ words: warning }] : [];
+    if (card.kind === 'review_and_retrospective') return said([...warned, { words: all.sprint.toRecord }], all.ends(card.number, card.on));
+    if (card.kind === 'plan_sprint') return said(warned, all.starts(card.number, card.on));
     if (card.kind === 'close_sprint') return said([{ words: all.sprint.toClose }], all.overOf(card.number));
     return said(card.kind === 'standup' ? [] : [{ words: sprintCardText(locale, card) }]);
   }

@@ -48,7 +48,7 @@ export async function setup(name: string, fresh: boolean): Promise<void> {
   } finally {
     await admin.end();
   }
-  const applied = await migrate(roleUrl('owner', name));
+  const applied = await migrate(roleUrl('owner', name), undefined, ({ file, words, facts }) => console.warn(`${file}: ${words} ${JSON.stringify(facts)}`));
   console.log(`Database ${name}: ${applied.length ? `applied ${applied.join(', ')}` : 'up to date'}`);
 }
 

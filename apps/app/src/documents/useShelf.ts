@@ -24,7 +24,8 @@ export type SourceFile = AppRouterOutputs['projects']['documents'][number];
 /** What the page says first: the one thing the project's files need, or that they need nothing. */
 export type Asks =
   | { is: 'none' }
-  | { is: 'open'; n: number }
+  /** `sent`: how many more stand in the conversation, or that all of them do. */
+  | { is: 'open'; n: number; sent: number | 'all' }
   | { is: 'contract' }
   | { is: 'missing'; files: readonly MissingFile[] }
   | { is: 'unread'; files: readonly Held[] }
@@ -34,7 +35,10 @@ export type Asks =
   | { is: 'here' };
 
 export interface Shelved {
+  /** What the archive holds, which is what is counted. */
   files: Held[];
+  /** The files sent in the project's conversation, for whoever reads it. One that was kept in the archive is among `files` alone. */
+  talk: Held[];
   /** The contract and what came with it, the contract first. */
   sources: { file: Held; of: SourceFile }[];
   asks: Asks;
@@ -87,23 +91,28 @@ export function useShelf() {
     if (lacks && (!check.data || !packs.data)) return null;
     const words = covers.data.covers as Record<string, FirstWords | undefined>;
     const files = items.data.items.map((i) => heldOf(locale, m, i, words[i.id]));
+    const talk = items.data.conversationFiles.map((i) => heldOf(locale, m, i));
     const sourceOf = new Map(documents.data.map((d) => [d.id, d]));
     const sources = files
       .flatMap((file) => (file.item.type === 'source' && sourceOf.has(file.id) ? [{ file, of: sourceOf.get(file.id)! }] : []))
       .sort((a, b) => Number(b.of.kind === 'contract') - Number(a.of.kind === 'contract') || a.file.on.localeCompare(b.file.on) || a.file.name.localeCompare(b.file.name));
     const running = state.data?.run?.status === 'queued' || state.data?.run?.status === 'running';
     const waiting = documents.data.some((d) => d.status === 'uploaded' || d.status === 'parsing');
-    const unread = sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
+    const reads = state.data?.ai.available ?? false;
+    // Where Deputy isn't set up, a person goes through the dates, and nothing is left to read once something was kept from them.
+    const byHand = !reads && documents.data.some((d) => d.facts.total > 0);
+    const unread = byHand ? [] : sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
     const gap = lacks ? check.data?.lines.find((l) => l.check === 'signed_copy_missing' && l.state === 'gap')?.items[0] : undefined;
     const unsigned = gap ? files.find((f) => f.id === gap.id) : undefined;
     const named = missing.data ?? [];
     const toRead = running || waiting ? [] : unread;
     // Everything else here rests on what the contract says, so it is read before anyone looks for what it names.
-    const contractFirst = !!state.data?.ai.available && toRead.some((f) => sourceOf.get(f.id)?.kind === 'contract');
-    const asks: Asks = !files.length
+    const contractFirst = reads && toRead.some((f) => sourceOf.get(f.id)?.kind === 'contract');
+    const shared = files.filter((f) => f.shared).length;
+    const asks: Asks = !files.length && !talk.length
       ? { is: 'none' }
       : !manages
-        ? { is: 'open', n: files.filter((f) => f.shared).length }
+        ? { is: 'open', ...(shared || !talk.length ? { n: shared, sent: talk.length } : { n: talk.length, sent: 'all' }) }
         : !documents.data.some((d) => d.kind === 'contract')
           ? { is: 'contract' }
           : unsigned
@@ -123,11 +132,12 @@ export function useShelf() {
     const signer = questions.data?.for;
     return {
       files,
+      talk,
       sources,
       asks,
       missing: named,
       reading: running || waiting,
-      canRead: state.data?.ai.available ?? false,
+      canRead: reads,
       today: covers.data.today,
       archived,
       parties: items.data.parties,
