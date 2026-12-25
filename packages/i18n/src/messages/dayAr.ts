@@ -30,6 +30,7 @@ export const dayAr = {
       items_to_accept: { one: 'عمل منتهٍ', two: 'بانتظار القبول' },
     },
     value: { one: 'قيمة منفعة', two: 'بانتظار التسجيل' },
+    accepted: { one: 'مَعلَم مقبول', two: 'ما زال مفتوحًا في الجدول الزمني' },
   },
   ask: {
     question: 'السؤال واحد: متى ينتهي العمل؟',
@@ -109,6 +110,10 @@ export const dayAr = {
     askedFor: 'كان الرد مطلوبًا حتى {date}',
     assessBy: 'الدراسة مطلوبة حتى {date}',
     was: 'كان الموعد {date}',
+    accepted: 'قُبل في {date}',
+    deemed: 'عُدّ مقبولًا في {date}',
+    markMet: 'تسجيل تحققه',
+    marked: 'سُجّل تحققه',
   },
   facts: {
     first: 'مراجعة المعلومة الأولى',

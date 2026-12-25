@@ -36,7 +36,7 @@ const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'clie
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
     pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], lookBacks: [], ...over,
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -139,6 +139,16 @@ describe('managerMatters', () => {
     });
     expect(managerMatters(all).map((m) => m.kind)).toEqual(['delivery', 'sponsor', 'request', 'decision']);
     expect(managerMatters({ ...all, pm: false }).map((m) => m.kind)).toEqual(['sponsor', 'request']);
+  });
+
+  it('asks either manager to mark an accepted milestone met, any day, and never leads with it', () => {
+    const milestone = { taskId: 'accepted', name: 'Solution design accepted', acceptedOn: '2027-03-05', deemed: false, version: 3, recorded: { status: 'not_started' as const, percent: 0 } };
+    const all = sources({ accepted: [milestone], lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] });
+    expect(managerMatters(all).map((m) => [m.kind, m.key, m.state, m.on])).toEqual([
+      ['accepted', 'accepted:accepted', 'open', null],
+      ['look_back', 'look_back:x', 'open', TODAY],
+    ]);
+    expect(managerMatters({ ...all, pm: false })[0]).toMatchObject({ kind: 'accepted', milestone });
   });
 
   it('counts what waits with the sponsor only once its day has passed', () => {

@@ -137,7 +137,7 @@ A failure in any of these fails the build.
 1. **Next step.** As now. Then, when nothing earlier applies, the first of these:
    1. "Set the contract's dates", while a confirmed fact has no place;
    2. "Approve Payment request 1" or another draft waiting for approval (manager only);
-   3. "Mark Solution design accepted as done", when an accepted milestone is still open in the plan;
+   3. "Mark Solution design accepted as done", when an accepted milestone is still open in the plan; *(On Today it is one of the things that need them, section 6.1.)*
    4. "Check the client's request", for the oldest request not yet decided (3b).
 2. **Waiting for your decision.** The Phase 2 rows stay. New rows appear only when there is something:
    - "{n} dates to set";
@@ -345,7 +345,7 @@ The task sheet of a milestone owed to a party gains **Delivery and acceptance**.
 
 **After an acceptance:**
 - the payment request is composed, at once when a manager recorded it, or on the manager's next visit when the client answered in the app;
-- the next step offers "Mark Solution design accepted as done". The plan stays the project manager's own edit.
+- the milestone counts as done on every page, on the day it was delivered, and the Schedule stays the managers' own to edit. So until one of them marks it met it is one of the things that need them on Today, "An accepted milestone still open in the Schedule" «مَعلَم مقبول ما زال مفتوحًا في الجدول الزمني», with its name and the day it was accepted, or counts as accepted from. "Mark it met" «تسجيل تحققه» does it there, with Undo, which puts back what the Schedule held; "Not this week" puts it off; and the task's own panel offers the same. It never leads the page, since nothing waits on it. All my projects lists it, and opens the task (`acceptedStillOpen` of `acceptance.forProject`; the matter `accepted`).
 
 An acceptance is frozen once its payment request is approved.
 

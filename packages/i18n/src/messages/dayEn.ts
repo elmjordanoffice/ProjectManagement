@@ -31,6 +31,7 @@ export const dayEn = {
       items_to_accept: { one: 'Finished work', two: 'to accept' },
     },
     value: { one: 'A benefit’s value', two: 'to record' },
+    accepted: { one: 'An accepted milestone', two: 'still open in the Schedule' },
   },
   ask: {
     question: 'The question is: when will it be done?',
@@ -110,6 +111,10 @@ export const dayEn = {
     askedFor: 'Its answer was needed by {date}',
     assessBy: 'Check by {date}',
     was: 'Its date was {date}',
+    accepted: 'Accepted {date}',
+    deemed: 'Counted as accepted on {date}',
+    markMet: 'Mark it met',
+    marked: 'Marked met',
   },
   facts: {
     first: 'Check the first fact',

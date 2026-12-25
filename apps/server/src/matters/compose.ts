@@ -150,6 +150,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     replan: move.updates.length > 0 ? { week, plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
     sprint: moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null,
     due,
+    accepted: deliveries.acceptedStillOpen,
     lookBacks: decisions.decisions.filter((d) => d.toLookBack).map((d) => ({ decisionId: d.id, question: d.question, lookBackOn: d.lookBackOn!, decidedOn: d.decidedOn })),
   };
   const matters = managerMatters(sources);

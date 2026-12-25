@@ -865,15 +865,21 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
   // The client's acceptance makes the milestone done on every page before anyone marks it in the plan, so the late prototype
-  // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10).
-  // Layla marks it done on the Schedule.
+  // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10),
+  // which it asks for only as one to mark met. Layla marks it done on the Schedule, and Today asks no more.
   await switchTo(page, 'layla', '/today');
   await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments\s.*days\slate$/ })).toBeVisible();
-  await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
+  await expect(darkTile(page).getByText(M2, { exact: true })).toHaveCount(0);
+  const toMark = async () => (await trpc<{ matters: { kind: string; milestone?: { name: string } }[] }>(page.request, 'matters.list', { projectId: DEMO.project }, 'query')).matters.filter((m) => JSON.stringify(m).includes(`"${M2}"`)).map((m) => m.kind);
+  expect(await toMark()).toEqual(['accepted']);
   await page.goto('/plan/schedule');
   await line(page, M2).click();
   await panelOf(page, M2).getByRole('button', { name: 'Mark it met', exact: true }).click();
   await expect(panelOf(page, M2).getByText(/^Met on 10\sMarch$/)).toBeVisible();
+  await expect.poll(toMark).toEqual([]);
+  await page.goto('/today');
+  await expect(darkTile(page)).toBeVisible();
+  await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
 });
 
 test('the project manager records the payment; the co-manager reads it', async ({ page }) => {

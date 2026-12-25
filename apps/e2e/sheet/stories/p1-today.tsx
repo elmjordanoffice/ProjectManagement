@@ -46,6 +46,11 @@ function living(start: Matters): Answers {
       open = open.flatMap((m): Matter[] => (m.kind !== 'questions' ? [m] : m.questions.length > 1 ? [{ ...m, questions: m.questions.filter((q) => q.key !== key) }] : []));
       return { sourceId: 's', documentId: 'd', findingsSettled: 1, dependenciesMet: 0, dated: null };
     },
+    'tasks.updateProgress': ({ status, version }: { status: string; version: number }) => {
+      if (status === 'done') settle((m) => m.kind === 'accepted');
+      else open = start.matters.filter((m) => open.includes(m) || m.kind === 'accepted').map((m) => (m.kind === 'accepted' ? { ...m, milestone: { ...m.milestone, version: version + 1 } } : m));
+      return { version: version + 1 };
+    },
     'decisions.recordOutcome': () => {
       settle((m) => m.kind === 'look_back');
       return { ok: true };
@@ -116,6 +121,9 @@ const asides: Matter[] = [
   ...only('look_back'),
 ];
 
+/** The client accepted it, or it counts as accepted under the contract, and nobody has marked it met in the Schedule. */
+const accepted = (name: string, acceptedOn: string, deemed = false) => one('accepted', 'accepted:1', 'open', null, { milestone: { taskId: named(name).taskId, name, acceptedOn, deemed, version: 4, recorded: { status: 'not_started', percent: 0 } } });
+
 /** The design was delivered today, three days after its date, and the client hasn't accepted it yet; the next date of the contract came in early and waits too. */
 const handedIn = (name: string, delivered: NonNullable<Commitment['delivered']>) => (c: Commitment): Commitment => (c.name === name ? { ...c, delivered, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : c);
 const delivered = page({
@@ -168,6 +176,9 @@ export default {
   aloneAside: page(living({ ...matters, matters: [...only('chain', 'questions'), asides[1]!] })),
   aloneOthers: page({ ...living(matters), ...flowing, 'matters.list': { ...matters, matters: [...only('chain', 'questions'), ...asides] } }),
   contract: page({ ...on('2027-01-11', {}), 'projects.documents': [], 'commitments.list': { ...work, commitments: [] }, 'status.read': landing('2027-01-11', { case: 'no_schedule', key: null, contract: null, earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_lines' } } }),
+  /** An accepted milestone is marked met where it stands: in a tile of its own, and in front of the others in one tile. */
+  accepted: page({ ...good, ...living({ ...(good['matters.list'] as Matters), matters: [accepted('Solution design accepted', '2027-02-28'), ...only('look_back')] }) }),
+  acceptedOthers: page(living({ ...matters, matters: [...only('chain', 'questions'), accepted('Project kick-off', '2027-03-01', true), ...asides.slice(1, 4)] })),
   delivered,
   many,
   retrospective: page({ ...living(matters), ...flowing }),

@@ -174,7 +174,7 @@ What needs the person is one list, `matters.list`, which the server composes for
 
 | Where it stands | What it is | Who has it |
 |---|---|---|
-| The dark tile and the list | Late tasks that others wait on; questions the contract leaves open; facts to check; unfinished work to move; a decision to look back on or to make; a task that will miss its date; an entry past its date; a delivery without an answer; a client's request | Managers |
+| The dark tile and the list | Late tasks that others wait on; questions the contract leaves open; facts to check; unfinished work to move; a decision to look back on or to make; a task that will miss its date; an entry past its date; a delivery without an answer; an accepted milestone still open in the Schedule; a client's request | Managers |
 | The same | The person's own work that is past its date or due this week; a manager's ask for a date; the day's stand-up; the sprint's moments (`docs/delivery-and-agile.md` section 11.2) | Whoever's work or sprint it is |
 | The same | A decision addressed to them; a value due on a benefit they own | The sponsor; a benefit's owner |
 | The same | A delivery that waits for their answer; what their side owes and can give now | A client's or vendor's representative |

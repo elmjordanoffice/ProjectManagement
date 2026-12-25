@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Finish, Matter, OpenQuestion } from '@almodeer/domain';
+import type { AcceptedMilestone, Finish, Matter, OpenQuestion } from '@almodeer/domain';
 import { ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../../commitments/data';
 import { quotedIn } from '../quoted';
@@ -315,6 +315,7 @@ describe('dated and undated rows', () => {
 describe('a matter with no drawing of its own', () => {
   const at = (locale: Locale) => ({ locale, m: locale === 'ar' ? ar : en, say: dayWords(locale, TODAY), today: TODAY });
   const base = { key: 'k', state: 'late' as const, on: '2027-03-08', parts: ['k'] };
+  const milestone: AcceptedMilestone = { taskId: 't', name: 'Design accepted', acceptedOn: '2027-03-05', deemed: false, version: 3, recorded: { status: 'not_started', percent: 0 } };
   const all: AsideMatter[] = [
     { ...base, kind: 'delivery', delivery: { id: '1', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } },
     { ...base, kind: 'sponsor', decision: { decisionId: '1', question: 'A second developer?', decideBy: '2027-03-09' } },
@@ -322,6 +323,7 @@ describe('a matter with no drawing of its own', () => {
     { ...base, kind: 'decision', decision: { decisionId: '1', question: 'Which review?', decideBy: null } },
     { ...base, kind: 'entry', entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The service is late', dueOn: '2027-03-04' } },
     { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], decisionId: null },
+    { ...base, state: 'open', on: null, kind: 'accepted', milestone },
   ];
 
   it('has its own words, its record and one way on, in both languages', () => {
@@ -333,6 +335,14 @@ describe('a matter with no drawing of its own', () => {
         expect(aside.record, one.kind).toBeTruthy();
         expect(aside.acts, one.kind).toHaveLength(1);
       }
+  });
+
+  it('is marked met where it stands when it is an accepted milestone, and says whether the client or the contract accepted it', () => {
+    const [mine, others] = [all.filter((one) => one.kind === 'accepted'), all.filter((one) => one.kind !== 'accepted')];
+    expect(mine.map((one) => asideOf(one, at('en')))).toMatchObject([{ mark: milestone, acts: [{ opens: { task: 't' } }] }]);
+    expect(others.some((one) => asideOf(one, at('en')).mark)).toBe(false);
+    const how = (deemed: boolean) => asideOf({ ...base, kind: 'accepted', milestone: { ...milestone, deemed } }, at('en')).note[0]!.words.replaceAll('\u00a0', ' ');
+    expect([how(false), how(true)]).toEqual(['Accepted 5 March', 'Counted as accepted on 5 March']);
   });
 
   it('says a day in red only once it has passed', () => {

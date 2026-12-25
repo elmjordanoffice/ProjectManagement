@@ -34,7 +34,7 @@ export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer',
   'chain', 'late', 'will_miss',
   'questions', 'delivery', 'sponsor',
-  'facts', 'request', 'decision', 'entry', 'replan', 'sprint', 'value',
+  'facts', 'request', 'decision', 'entry', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
 export type MatterKind = (typeof MATTER_KINDS)[number];
@@ -145,6 +145,8 @@ export type Matter =
   | (MatterBase<'replan'> & { replan: Replan })
   | (MatterBase<'sprint'> & { card: SprintCard; sprint: number | null })
   | (MatterBase<'value'> & { value: TodayValueDue })
+  /** A milestone its party has accepted, which nobody has marked met in the Schedule yet: that stays the managers' own to edit. */
+  | (MatterBase<'accepted'> & { milestone: AcceptedMilestone })
   | (MatterBase<'look_back'> & { decision: DecisionToLookBackOn })
   /** One's own commitment, late and able to move; `askedBy` when the project manager has asked about it. */
   | (MatterBase<'own'> & { commitment: TodayCommitment; askedBy: string | null; askedOn: string | null })
@@ -159,6 +161,16 @@ export interface UnansweredDelivery { id: string; taskId: string; taskName: stri
 export interface DecisionToMake { decisionId: string; question: string; decideBy: string | null }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
+export interface AcceptedMilestone {
+  taskId: string;
+  name: string;
+  /** The day it was accepted, or counts as accepted from under the contract (`deemed`). */
+  acceptedOn: string;
+  deemed: boolean;
+  version: number;
+  /** What the Schedule still says of it, which is there again once the mark is taken back. */
+  recorded: { status: 'not_started' | 'in_progress'; percent: number };
+}
 export interface DecisionToLookBackOn { decisionId: string; question: string; lookBackOn: string; decidedOn: string | null }
 /** Moving unfinished work to after today, with the first day of the week it is offered in, so "not this week" is over with the week. */
 export interface Replan extends TodayMoveUnfinished { week: string }
@@ -186,6 +198,7 @@ export interface ManagerSources {
   replan: Replan | null;
   sprint: TodayMoments | null;
   due: readonly TodayValueDue[];
+  accepted: readonly AcceptedMilestone[];
   lookBacks: readonly DecisionToLookBackOn[];
 }
 
@@ -270,6 +283,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
   for (const e of s.entries) if (!held.has(e.entryId)) out.push({ kind: 'entry', ...oneOf(`entry:${e.entryId}`, 'late'), on: e.dueOn, entry: e });
   if (s.replan) out.push({ kind: 'replan', ...oneOf(`replan:${s.replan.week}`, 'open'), on: null, replan: s.replan });
   for (const m of [...momentMatters(s.sprint), ...valueMatters(s.due)]) out.push(m);
+  for (const milestone of s.accepted) out.push({ kind: 'accepted', ...oneOf(`accepted:${milestone.taskId}`, 'open'), on: null, milestone });
 
   for (const d of s.lookBacks) out.push({ kind: 'look_back', ...oneOf(`look_back:${d.decisionId}`, 'open'), on: d.lookBackOn, decision: d });
   return out;

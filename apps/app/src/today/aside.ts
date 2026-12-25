@@ -1,4 +1,4 @@
-import type { Matter } from '@almodeer/domain';
+import type { AcceptedMilestone, Matter } from '@almodeer/domain';
 import { benefitDueLine, sprintCardText, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { sprintCardAction } from '../rituals/words';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
@@ -18,10 +18,12 @@ export interface Aside {
   acts: { words: string; opens: AsideOpens }[];
   /** The decision the sponsor can be reminded of. */
   remind?: string;
+  /** What can be done with it where it stands, before anything that opens: the milestone to mark met. */
+  mark?: AcceptedMilestone;
 }
 
-export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'request' | 'decision' | 'entry' | 'sprint' | 'value' }>;
-const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'request', 'decision', 'entry', 'sprint', 'value'];
+export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'request' | 'decision' | 'entry' | 'sprint' | 'value' | 'accepted' }>;
+const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'request', 'decision', 'entry', 'sprint', 'value', 'accepted'];
 export const isAside = (m: Matter): m is AsideMatter => KINDS.includes(m.kind);
 
 export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale: Locale; m: Messages; say: DayWords; today: string }): Aside {
@@ -65,6 +67,10 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'value': {
       const { benefitId, title, every, period } = matter.value;
       return { says: say.lines(say.lead.value), record: null, words: benefitDueLine(locale, title, every, period), note: [], acts: [{ words: w.recordValue, opens: { form: 'value', benefitId } }] };
+    }
+    case 'accepted': {
+      const { taskId, name, acceptedOn, deemed } = matter.milestone;
+      return { says: say.lines(say.lead.accepted), record: name, words: null, note: [{ words: say.fill(deemed ? w.deemed : w.accepted, { date: say.date(acceptedOn) }), late: false }], acts: [{ words: w.openTask, opens: { task: taskId } }], mark: matter.milestone };
     }
   }
 }
