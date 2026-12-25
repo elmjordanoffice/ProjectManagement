@@ -9,6 +9,7 @@ import { interpolate, pluralise, teamPageWords, type TeamPageWords } from '@almo
 import type { AppRouterInputs } from '@almodeer/server/router';
 import type { Person } from '../kit';
 import { useLook } from '../kit';
+import { useChangeOf } from '../lib/changeOf';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { refreshFromPlan } from '../plan/refresh';
@@ -138,11 +139,20 @@ export function useDutyActs() {
         await refresh();
       },
     }),
-    unneeded: useMutation({ ...says, mutationFn: ({ key, reason }: { key: string; reason: string }) => client.gaps.dismiss.mutate({ projectId, items: [{ check, key }], reason }).then(then) }),
-    needed: useMutation({ ...says, mutationFn: ({ key }: { key: string }) => client.gaps.reopen.mutate({ projectId, check, key }).then(then) }),
-    confirm: useMutation({ ...says, mutationFn: ({ id, version }: DraftRow) => client.registers.confirm.mutate({ table, id, version }).then(then) }),
+    /** That nobody is needed for a duty, with why; with null for a reason, that somebody is after all. */
+    unneeded: useChangeOf(
+      {
+        ...says,
+        mutationFn: async ({ key, reason }: { key: string; reason: string | null }) => {
+          await (reason === null ? client.gaps.reopen.mutate({ projectId, check, key }) : client.gaps.dismiss.mutate({ projectId, items: [{ check, key }], reason }));
+          await refresh();
+        },
+      },
+      ({ key }) => key,
+    ),
+    confirm: useChangeOf({ ...says, mutationFn: ({ id, version }: DraftRow) => client.registers.confirm.mutate({ table, id, version }).then(then) }, ({ id }) => id),
     all: useMutation({ ...says, mutationFn: (rows: readonly DraftRow[]) => client.registers.confirmAll.mutate({ table, rows: rows.map(({ id, version }) => ({ id, version })) }).then(then) }),
-    aside: useMutation({ ...says, mutationFn: ({ id, version, reason }: DraftRow & { reason: string | null }) => client.registers.setAside.mutate({ table, id, version, reason }).then(then) }),
+    aside: useChangeOf({ ...says, mutationFn: ({ id, version, reason }: DraftRow & { reason: string | null }) => client.registers.setAside.mutate({ table, id, version, reason }).then(then) }, ({ id }) => id),
   };
 }
 export type DutyActs = ReturnType<typeof useDutyActs>;

@@ -98,17 +98,19 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
   const asked = of.edits ? of.duties.find((d) => d.stands === 'none' || d.stands === 'several') : undefined;
   const open = beside?.what === 'change' ? (of.duties.find((d) => d.key === beside.key) ?? null) : null;
 
-  const unneeded = (duty: Duty) => {
-    if (!duty.gap || acts.unneeded.isPending) return;
-    const gap = { key: duty.gap.key, reason: w.duties.unneeded };
-    acts.unneeded.mutate(gap, {
+  const unneeded = ({ gap: key, name }: Duty) => {
+    if (!key || acts.unneeded.of(key).isPending) return;
+    const nobody = { key, reason: w.duties.unneeded };
+    acts.unneeded.mutate(nobody, {
       onSuccess: () => {
-        did(w.duties.unneeded, () => acts.needed.mutateAsync(gap), () => acts.unneeded.mutateAsync(gap));
-        tell(w.unneededForOf(duty.name));
+        did(w.duties.unneeded, () => acts.unneeded.mutateAsync({ key, reason: null }), () => acts.unneeded.mutateAsync(nobody));
+        tell(w.unneededForOf(name));
       },
     });
   };
-  const needed = (duty: Duty) => acts.needed.mutate({ key: duty.key }, { onSuccess: () => tell(w.duties.needed) });
+  const needed = ({ gap: key }: Duty) => {
+    if (key && !acts.unneeded.of(key).isPending) acts.unneeded.mutate({ key, reason: null }, { onSuccess: () => tell(w.duties.needed) });
+  };
   const list = (duties: readonly Duty[], label: string, headed: boolean) => (
     <DutyList
       label={label}
@@ -121,7 +123,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
       onChange={(d) => (giving.reset(), setBeside({ what: 'change', key: d.key }))}
       onUnneeded={unneeded}
       onNeeded={needed}
-      failed={acts.unneeded.error ?? acts.needed.error}
+      failed={({ gap }) => (gap ? acts.unneeded.of(gap).error : null)}
     />
   );
   return (
@@ -152,7 +154,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
         </Band>
         {of.drafts.length ? (
           <Band>
-            <Drafts of={of} me={read.me} w={w} acts={acts} onAside={(draft) => (acts.aside.reset(), setBeside({ what: 'aside', draft }))} />
+            <Drafts of={of} me={read.me} w={w} acts={acts} onAside={(draft) => setBeside({ what: 'aside', draft })} />
           </Band>
         ) : null}
         {rest.length ? (
@@ -182,7 +184,8 @@ interface ListProps {
   onChange: (duty: Duty) => void;
   onUnneeded: (duty: Duty) => void;
   onNeeded: (duty: Duty) => void;
-  failed: unknown;
+  /** What the last answer about one duty failed with. */
+  failed: (duty: Duty) => unknown;
 }
 
 const HALF = '50%';
@@ -241,6 +244,7 @@ function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, on
       )}
     </Target>
   );
+  const error = failed(duty);
   const answers = <Answers of={duty} leads={asked === duty.key} changes={changes} read={read} who={of.who} w={w} onChange={() => onChange(duty)} onNeeded={() => onNeeded(duty)} />;
   return (
     <View>
@@ -262,8 +266,9 @@ function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, on
             ) : null}
           </Acts>
         ) : null}
-        {failed ? <NotSaved error={failed} /> : null}
       </Unfolds>
+      {/* Its way back is pressed while it is folded, so this stands under the row either way. */}
+      {error ? <NotSaved error={error} /> : null}
     </View>
   );
 }
@@ -380,6 +385,10 @@ function Drafts({ of, me, w, acts, onAside }: { of: DutiesRead; me: string; w: T
   const { drafts } = of;
   const { confirm, all } = acts;
   const d = w.drafts;
+  const one = (of: { id: string; version: number }) => {
+    if (all.isError) all.reset();
+    confirm.mutate(of, { onSuccess: () => tell(d.confirmed) });
+  };
   return (
     <View style={{ maxWidth: 820 }}>
       <Heading
@@ -393,9 +402,11 @@ function Drafts({ of, me, w, acts, onAside }: { of: DutiesRead; me: string; w: T
       >
         {d.title}
       </Heading>
+      {all.error ? <NotSaved error={all.error} /> : null}
       <Rows label={d.title}>
         {drafts.map((draft) => {
           const { id, version, person, letter, subject, origin } = draft;
+          const { isPending, error } = confirm.of(id);
           const at = of.who(person.id);
           const about = `${person.name}${locale === 'ar' ? '، ' : ', '}${subject}`;
           return (
@@ -415,19 +426,19 @@ function Drafts({ of, me, w, acts, onAside }: { of: DutiesRead; me: string; w: T
               }
               acts={
                 <>
-                  <Act small said={w.actOf(d.confirm, about)} waiting={confirm.isPending && confirm.variables.id === id} onPress={() => confirm.mutate({ id, version }, { onSuccess: () => tell(d.confirmed) })}>
+                  <Act small said={w.actOf(d.confirm, about)} waiting={isPending} onPress={() => one({ id, version })}>
                     {d.confirm}
                   </Act>
                   <Act small said={w.actOf(d.notThis, about)} onPress={() => onAside(draft)}>
                     {d.notThis}
                   </Act>
+                  {error ? <NotSaved error={error} /> : null}
                 </>
               }
             />
           );
         })}
       </Rows>
-      {confirm.error || all.error ? <NotSaved error={confirm.error ?? all.error} /> : null}
     </View>
   );
 }
@@ -437,6 +448,7 @@ function Aside({ draft: { id, version, person, letter, subject, why: drafted }, 
   const tell = useTell();
   const [why, setWhy] = useState('');
   const { aside } = acts;
+  const { isPending, error } = aside.of(id);
   const press = () => void aside.mutateAsync({ id, version, reason: why.trim() || null }).then(() => (onClose(), tell(w.drafts.setAside)), () => undefined);
   return (
     <Panel
@@ -447,8 +459,8 @@ function Aside({ draft: { id, version, person, letter, subject, why: drafted }, 
       sub={w.partOf(letter)}
       foot={
         <View style={{ gap: 10 }}>
-          {aside.error ? <NotSaved error={aside.error} /> : null}
-          <Second wide waiting={aside.isPending} onPress={press}>
+          {error ? <NotSaved error={error} /> : null}
+          <Second wide waiting={isPending} onPress={press}>
             {w.drafts.aside}
           </Second>
         </View>

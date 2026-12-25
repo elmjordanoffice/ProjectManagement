@@ -53,21 +53,28 @@ const onError = (node: ts.Node) => all(node, ts.isObjectLiteralExpression).flatM
 const parsed = (text: string) => ts.createSourceFile('page.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declarations = (file: ts.SourceFile) => all(file, ts.isVariableDeclaration).filter((d) => d.initializer);
 
-/** The changes whose failure a file reads, by their last names: `reopen` of `steps.reopen.error`. */
+/** The changes that stand in the place of a name, by their last names: `reopen` of `steps.reopen`, of `steps.reopen.of(id)`, and both of a choice. */
+const changesOf = (code: ts.Node): string[] => {
+  if (ts.isConditionalExpression(code)) return [code.whenTrue, code.whenFalse].flatMap(changesOf);
+  if (ts.isCallExpression(code) && ts.isPropertyAccessExpression(code.expression) && code.expression.name.text === 'of') return changesOf(code.expression.expression);
+  return [lastOf(plain(code))];
+};
+
+/** The changes whose failure a file reads. */
 function saidIn(file: ts.SourceFile): Set<string> {
-  const read = new Set(all(file, ts.isPropertyAccessExpression).filter((p) => FAILURE.test(p.name.text)).map((p) => lastOf(plain(p.expression))));
+  const read = new Set(all(file, ts.isPropertyAccessExpression).filter((p) => FAILURE.test(p.name.text)).flatMap((p) => changesOf(p.expression)));
   for (const one of all(file, ts.isBindingElement)) {
     // `start: { error }`, and `const { error } = start`.
     if (!FAILURE.test((one.propertyName ?? one.name).getText())) continue;
     const from = one.parent.parent;
     if (ts.isBindingElement(from)) read.add((from.propertyName ?? from.name).getText());
-    if (ts.isVariableDeclaration(from) && from.initializer) read.add(lastOf(plain(from.initializer)));
+    if (ts.isVariableDeclaration(from) && from.initializer) for (const one of changesOf(from.initializer)) read.add(one);
   }
   // `[steps.fresh, steps.reopen].find((s) => s.error)`.
   for (const list of all(file, ts.isArrayLiteralExpression))
     if (ts.isPropertyAccessExpression(list.parent) && ts.isCallExpression(list.parent.parent) && list.parent.parent.arguments.some((a) => all(a, ts.isPropertyAccessExpression).some((p) => FAILURE.test(p.name.text)))) for (const one of list.elements) read.add(lastOf(plain(one)));
   // `const save = of ? acts.correct : acts.write`.
-  for (const { name, initializer } of declarations(file)) if (read.has(name.getText()) && ts.isConditionalExpression(initializer!)) for (const one of [initializer.whenTrue, initializer.whenFalse]) read.add(lastOf(plain(one)));
+  for (const { name, initializer } of declarations(file)) if (read.has(name.getText()) && ts.isConditionalExpression(initializer!)) for (const one of changesOf(initializer)) read.add(one);
   return read;
 }
 
@@ -116,6 +123,8 @@ describe('a change that fails', () => {
   it('may be drawn, set or said, whatever name it goes by', () => {
     expect(page('const steps = useSteps(page);', 'steps.reopen.mutate()', '{steps.reopen.error ? <NotSaved /> : null}')).toEqual([]);
     expect(page('const { reopen: { error } } = steps;', 'steps.reopen.mutate()')).toEqual([]);
+    expect(page('const { error } = of ? acts.correct.of(of.id) : acts.write;', 'void (acts.correct.mutate(of), acts.write.mutate(entry))')).toEqual([]);
+    expect(page('const { correct } = acts;', 'correct.mutate(entry)', '{correct.of(entry.id).error ? <NotSaved /> : null}')).toEqual([]);
     expect(page('const failed = [steps.fresh, steps.reopen].find((s) => s.error)?.error;', 'steps.reopen.mutate()')).toEqual([]);
     expect(page('const save = of ? acts.correct : acts.write;', 'acts.write.mutate(entry)', '{save.error ? <NotSaved /> : null}')).toEqual([]);
     expect(page('const save = useMutation({ mutationFn, onError: (e) => say.error(why(e)) });', 'save.mutate()')).toEqual([]);

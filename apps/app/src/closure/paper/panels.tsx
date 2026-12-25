@@ -143,20 +143,24 @@ export function AddPanel({ pack, steps, offers, onAdded, onClose }: PanelOf & { 
         </Words>
         {under ? <Quiet>{under}</Quiet> : null}
         <Rows label={title}>
-          {of.map((o) => (
-            <Row
-              key={o.id}
-              face={<OfferCover offer={o} name={name(o)} covers={covers} picture={pictures[o.id] ? fileUrl(pictures[o.id]!) : null} />}
-              name={name(o)}
-              plain
-              note={note(o)}
-              end={
-                <Act small waiting={steps.files.isPending && !!steps.files.variables?.items.some((x) => x.id === o.id)} said={said(o)} onPress={() => press(o)}>
-                  {end}
-                </Act>
-              }
-            />
-          ))}
+          {of.map((o) => {
+            const { isPending, error } = steps.files.of(o.id);
+            return (
+              <Row
+                key={o.id}
+                face={<OfferCover offer={o} name={name(o)} covers={covers} picture={pictures[o.id] ? fileUrl(pictures[o.id]!) : null} />}
+                name={name(o)}
+                plain
+                note={note(o)}
+                acts={error ? <NotSaved error={error} why={refused(error)} /> : undefined}
+                end={
+                  <Act small waiting={isPending} said={said(o)} onPress={() => press(o)}>
+                    {end}
+                  </Act>
+                }
+              />
+            );
+          })}
         </Rows>
       </View>
     ) : null;
@@ -178,7 +182,7 @@ export function AddPanel({ pack, steps, offers, onAdded, onClose }: PanelOf & { 
     );
   const adds = (o: PackOffer) => interpolate(w.addSaid, { name: name(o) });
   return (
-    <Panel open onClose={onClose} title={w.title} foot={steps.files.error ? <NotSaved error={steps.files.error} why={refused(steps.files.error)} /> : undefined}>
+    <Panel open onClose={onClose} title={w.title}>
       {offers.isPending ? (
         <Loading blocks={[{ kind: 'rows', count: 4 }]} />
       ) : !offers.data ? (

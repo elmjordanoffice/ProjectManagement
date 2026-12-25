@@ -51,6 +51,22 @@ const unsettled: Answers = {
   },
   'gaps.list': { ...gaps, open: gaps.open.filter((g) => ['Training materials', 'Operations handbook'].includes(String(g.params['name']))) },
 };
+/** Somebody said that nobody has to answer for the training. Taking that back is refused once, and then the server goes by its own name for it. */
+const waived = (): Answers => {
+  const [one] = gaps.open.filter((g) => g.params['name'] === 'Training materials');
+  let [refused, stands] = [false, true];
+  const again = ({ key }: { key: string }) => {
+    if (!refused) return ((refused = true), new Refused('INTERNAL_SERVER_ERROR'));
+    const reopened = Number(key === one!.key && stands);
+    if (reopened) stands = false;
+    return { reopened };
+  };
+  return {
+    'matrix.letters': { ...letters.layla, letters: letters.layla.letters.filter((l) => !(l.subject === 'Training materials' && l.letter === 'A')) },
+    'gaps.list': () => ({ ...gaps, open: stands ? [] : [one!], dismissed: stands ? [{ ...one!, reason: 'No one needed', dismissedBy: 'Layla Haddad', dismissedOn: '2027-03-10' }] : [] }),
+    'gaps.reopen': again,
+  };
+};
 const drafts: Answers = { ...nobodyYet, 'matrix.letters': { ...letters.layla, letters: [], drafts: letters.layla.letters.slice(0, 6).map((l) => ({ ...l, state: 'draft' as const })) } };
 /** A letter on something that is no longer in the contract: it is read, and can't be opened. */
 const gone: Answers = { 'matrix.letters': { ...letters.layla, letters: letters.layla.letters.map((l) => (l.subject === 'Training materials' ? { ...l, subjectKey: 'deliverable:gone', subject: 'Printed user guides' } : l)) } };
@@ -108,6 +124,7 @@ export default {
   dutiesOpen: duties({ press: [training] }),
   dutiesStart: duties({ over: nobodyYet }),
   dutiesUnsettled: duties({ over: unsettled }),
+  dutiesWaived: duties({ over: waived() }),
   dutiesDrafts: duties({ over: drafts }),
   dutiesChange: duties({ press: [training, /^Change who does what: |^تغيير توزيع العمل: /] }),
   dutiesNone: duties({ over: { ...nobodyYet, 'registerPages.deliverables': { ...deliverables!, deliverables: [] }, 'gaps.list': { ...gaps, open: [] } } }),
