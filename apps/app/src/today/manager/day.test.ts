@@ -10,7 +10,7 @@ import { firstGroup, kindsShown, quietRoom } from './layout';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
-import { cardOf, comingBeside, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
+import { cardOf, comingBeside, comingRow, laterThing, withPutAway, type ComingUp, type LaterRow } from './rows';
 import { costOf, countsOf, goLiveOf } from '../standing';
 
 const TODAY = '2027-03-10';
@@ -299,6 +299,15 @@ describe('dated and undated rows', () => {
     expect(comingBeside([{ id: 'task:a' }], 'task:a')).toBeNull();
     // A day with nothing ahead still says so.
     expect(comingBeside([], 'task:a')).toEqual([]);
+  });
+
+  it('let the rehearsal’s offer be put away, and hold its place for the way back until the page is left', () => {
+    const rows = [{ key: 'gaps', kind: 'gaps', count: 2 }, { key: 'rehearse', kind: 'rehearse', count: 1 }] as LaterRow[];
+    expect(rows.map((row) => laterThing(row, at('en')).offered)).toEqual([undefined, true]);
+    // The server has it no more once it is put away.
+    expect(withPutAway(rows.slice(0, 1), true).map((row) => row.kind)).toEqual(['gaps', 'rehearse']);
+    expect(withPutAway(rows, true)).toEqual(rows);
+    expect(withPutAway(rows.slice(0, 1), false).map((row) => row.kind)).toEqual(['gaps']);
   });
 
   it('lead somewhere, each kind', () => {

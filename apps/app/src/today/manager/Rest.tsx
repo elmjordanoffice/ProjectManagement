@@ -1,7 +1,7 @@
 import type { TileSize } from '@almodeer/tokens';
 import { addCalendarDays } from '@almodeer/domain';
 import { Face } from '../../drawings';
-import { CountList, CountRow, DatedRow, DayCards, Facts, Loading, NotLoaded, Panel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
+import { Act, CountList, CountRow, DatedRow, DayCards, Done, Facts, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import type { Commitment } from '../../commitments/data';
 import { usePeoplePrompts } from '../../commitments/peoplePrompts';
 import { usePrivateReviews } from '../../foresight/data';
@@ -12,7 +12,7 @@ import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
 import { useMarks, useTalkRows } from '../Talk';
 import { canStart, underWay } from './ready';
-import { cardOf, comingRow, laterThing } from './rows';
+import { cardOf, comingRow, laterThing, withPutAway, type SpareRow } from './rows';
 
 /** How far ahead a task is still "now": the week begins with it. */
 const SOON = 7;
@@ -53,34 +53,56 @@ export function ComingPanel() {
 }
 
 /** What can wait: from the conversation first, since somebody asks there, then the undated work of the plan. */
-export function useSpare() {
+export function useSpare(): SpareRow[] {
   const { m } = useLook();
-  const { day, say } = useDayPage();
+  const { day, say, visit } = useDayPage();
   const said = useTalkRows(useMarks());
-  return [...said, ...(day.list!.later ?? []).map((row) => laterThing(row, { m, say }))];
+  return [...said, ...withPutAway(day.list!.later ?? [], visit.stands(OFFER)).map((row) => laterThing(row, { m, say }))];
+}
+
+/** The rehearsal's offer, by the name its press is kept under. */
+const OFFER = 'offer:rehearsal';
+
+/** What puts an offer away at the end of its row, what that did, and why it wasn't kept. */
+function useOffer() {
+  const { acts, say, visit } = useDayPage();
+  const { did, error } = visit.of(OFFER);
+  return {
+    end: (
+      <Act small landing={OFFER} onPress={() => void visit.act(OFFER, async () => ({ words: say.offer.done, undo: await acts.dismissRehearsal() }))}>
+        {say.offer.act}
+      </Act>
+    ),
+    did: did ? <Done {...did} landing={OFFER} /> : null,
+    failed: error ? <NotSaved error={error} /> : null,
+  };
 }
 
 /** Work with no date: how many of each kind, and the way in. */
 export function SpareTile({ size, name }: { size: TileSize; name: string }) {
   const { go, open, say } = useDayPage();
   const rows = useSpare();
+  const { end, did, failed } = useOffer();
   const shown = kindsShown(rows);
   return (
     <Tile size={size} name={name} open={rows.length > shown.length ? { words: say.seeAll(rows.length), onPress: () => open('spare') } : undefined}>
-      <CountList none={say.tiles.spareNone} rows={shown.map(({ id, count, words, href }) => ({ id, count, words, open: go({ href }) }))} />
+      <CountList none={say.tiles.spareNone} rows={shown.map(({ id, count, words, href, offered }) => ({ id, count, words, open: go({ href }), ...(offered ? { end, did } : {}) }))} />
+      {failed}
     </Tile>
   );
 }
 
 export function SparePanel() {
   const { go, say, shut } = useDayPage();
+  const { end, did, failed } = useOffer();
   return (
     <Panel open onClose={shut} title={say.parts.spare}>
       <Rows>
         {useSpare().map((row) => (
-          <CountRow key={row.id} count={row.count} words={row.words} open={go({ href: row.href })} />
+          <CountRow key={row.id} count={row.count} words={row.words} open={go({ href: row.href })} {...(row.offered ? { end, did } : {})} />
         ))}
       </Rows>
+      {failed}
     </Panel>
   );
 }

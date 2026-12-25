@@ -154,6 +154,8 @@ export const dayEn = {
     issues: plural({ one: 'issue to settle in the contract', other: 'issues to settle in the contract' }),
     questions: plural({ one: 'question only the client can answer', other: 'questions only the client can answer' }),
   },
+  /** Putting the rehearsal's offer away for as long as the stage lasts. */
+  offer: { act: 'Not now', done: 'Put away. It stays in Plan.' },
   coming: {
     contract: 'In the contract',
     scheduled: 'In the contract. The Schedule has it on {date}.',

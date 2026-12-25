@@ -143,6 +143,18 @@ const many = (() => {
   });
 })();
 
+/** A project's first days, where a rehearsal is offered: put away it is offered no more, until that is undone. */
+function offering(others: Matters['later']): Answers {
+  const day = { ...on('2027-01-11', { later: [...others!, { key: 'rehearse', kind: 'rehearse', count: 1 }] }), ...UNBEGUN };
+  const list = day['matters.list'] as Matters;
+  let offered = true;
+  const set = (to: boolean) => () => {
+    offered = to;
+    return { ok: true };
+  };
+  return { ...day, 'matters.list': () => ({ ...list, later: list.later!.filter((row) => offered || row.kind !== 'rehearse') }), 'rehearsal.dismissOffer': set(false), 'rehearsal.offerAgain': set(true) };
+}
+
 /** Work that runs with no sprints, four weeks after the last time the team looked back on it. */
 const flowing: Answers = {
   'projects.get': { ...said['projects.get'], approachChoice: { choice: 'flow', chosen: true }, agile: { phaseInSprints: false, teamLead: true, productOwner: false, sharedWithParty: false } },
@@ -163,6 +175,9 @@ export default {
   /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */
   spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
   idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), ...UNBEGUN, 'commitments.list': { ...work, commitments: [] } }),
+  /** The rehearsal that is offered can be put away, in the tile and in the panel of all that can wait. */
+  offered: page(offering(SPARE.slice(0, 2))),
+  offeredMany: page(offering([...SPARE, { key: 'gaps', kind: 'gaps', count: 2 }, { key: 'drafts', kind: 'drafts', count: 7 }])),
   new: page(fresh),
   /** The contract read while two pieces of work are late: the facts to check stand among the other matters. */
   facts: page({ ...living({ ...matters, matters: [...matters.matters.filter((m) => m.kind !== 'questions'), ...(fresh['matters.list'] as Matters).matters] }), 'reading.items': fresh['reading.items'] }),

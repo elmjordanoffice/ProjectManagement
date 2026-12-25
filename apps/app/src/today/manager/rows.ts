@@ -75,8 +75,22 @@ export function cardOf({ id, when, record, words, who, note, kind }: DatedThing,
   };
 }
 
+/** One kind of what can wait. */
+export interface SpareRow {
+  id: string;
+  count: number;
+  words: string;
+  href: string;
+  /** It is only offered, and can be put away. */
+  offered?: true;
+}
+
+/** The rows of what can wait, with the rehearsal still in its place where it was put away on this visit, or put back and not read again since. */
+export const withPutAway = (rows: readonly LaterRow[], away: boolean): readonly LaterRow[] =>
+  away && !rows.some((row) => row.kind === 'rehearse') ? [...rows, { key: 'rehearse', kind: 'rehearse', count: 1 }] : rows;
+
 /** Undated work: how many, of what, and the page that has them. */
-export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWords }): { id: string; count: number; words: string; href: string } {
+export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWords }): SpareRow {
   const hrefs: Partial<Record<LaterRow['kind'], string>> = {
     review: PAGE_HREF.plans,
     approve: PAGE_HREF.plans,
@@ -96,5 +110,6 @@ export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWor
     count: row.count,
     words: say.laterOf(kind, row.count, row.plan ? m.planKindsInSentence[row.plan] : undefined),
     href: row.kind === 'secondOpinion' ? `${PAGE_HREF.plans}/${row.plan}?focus=second-opinion` : (hrefs[row.kind] ?? '/plan'),
+    ...(row.kind === 'rehearse' ? { offered: true } : {}),
   };
 }

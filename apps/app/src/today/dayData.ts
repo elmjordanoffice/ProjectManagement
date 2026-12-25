@@ -117,6 +117,7 @@ export function useDayActs(projectId: string, today: string) {
     ),
   );
   const progress = useMutation(change('progress', (input: { taskId: string; version: number; status: AcceptedMilestone['recorded']['status'] | 'done'; percent?: number }) => client.tasks.updateProgress.mutate(input), () => refreshFromPlan(qc, trpc)));
+  const offer = useMutation(change('offer', (stands: boolean) => (stands ? client.rehearsal.offerAgain : client.rehearsal.dismissOffer).mutate({ projectId }), () => qc.invalidateQueries(trpc.rehearsal.pathFilter())));
   const remind = useMutation(change('remind', (input: { id: string; on: boolean }) => client.decisions.remind.mutate(input), () => qc.invalidateQueries(trpc.decisions.pathFilter())));
 
   return {
@@ -154,6 +155,11 @@ export function useDayActs(projectId: string, today: string) {
         vibrate('met');
         return () => set(recorded);
       };
+    },
+    /** Stops offering the rehearsal while the stage lasts, and gives the way back. */
+    dismissRehearsal: async () => {
+      await offer.mutateAsync(false);
+      return () => offer.mutateAsync(true);
     },
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {
