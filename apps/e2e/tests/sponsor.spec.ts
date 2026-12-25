@@ -118,7 +118,7 @@ test.describe('accessibility of the new screens', () => {
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates },
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile-lead' },
     { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile' },
-    { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend', trend: true },
+    { who: 'layla', path: '/run/commitments', title: (m) => m.nav.commitments, ready: 'project-trend', trend: true },
     { who: 'layla', path: '/plan/budget?view=forecast', title: () => /^(Final cost|التكلفة النهائية)$/, ready: 'budget-forecast' },
   ];
   for (const locale of ['en', 'ar'] as const) {
@@ -191,7 +191,7 @@ test.describe('accessibility of the new screens', () => {
         await expect(page.getByText(words.notYet.reason, { exact: true })).toBeVisible();
         await expectAccessible(page);
         const panel = await howWeKnow(page, words.status);
-        await panel.getByRole('button', { name: m.reporting.status.howSet }).click();
+        await panel.getByRole('button', { name: m.reporting.rule.title }).click();
         await expect(panel.getByRole('listitem').first()).toBeVisible();
         await expect(panel.getByRole('textbox', { name: m.sponsor.comments.label })).toBeVisible();
         await expectAccessible(page);

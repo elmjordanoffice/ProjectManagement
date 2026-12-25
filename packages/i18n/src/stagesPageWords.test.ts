@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asLine, markLine, readinessName, readinessReason, stageNote, stageSaid, stagesHeadline, stageStands, startWithOpen, type CheckSaid } from './stagesPageWords';
+import { asLine, markLine, readinessName, readinessReason, stageNote, stageSaid, stagesHeadline, stageStands, stagesPageWords, startWithOpen, type CheckSaid } from './stagesPageWords';
 
 const LOCALES = ['en', 'ar'] as const;
 /** As it is read, without the marks that keep a date or a name in one piece. */
@@ -76,5 +76,12 @@ describe('the path and the way on', () => {
   it('says how much stays open when the project moves on', () => {
     expect(both((l) => startWithOpen(l, 'planning', 1))).toEqual(['Start Planning with this one open', 'بدء التخطيط مع بقاء بند مفتوح']);
     expect(both((l) => startWithOpen(l, 'planning', 3))).toEqual(['Start Planning with these open', 'بدء التخطيط مع بقائها مفتوحة']);
+  });
+});
+
+describe('the words of a stage', () => {
+  it('say what a stage is for, never that it is done', () => {
+    for (const [key, text] of Object.entries(stagesPageWords('en').aims)) expect(text, key).toMatch(/^To /);
+    expect(LOCALES.map((l) => stagesPageWords(l).aims.closing)).toEqual(['To have the work accepted, paid for and handed over, and its lessons written down', 'قبول العمل وتحصيل مستحقاته وتسليمه وتدوين دروسه']);
   });
 });
