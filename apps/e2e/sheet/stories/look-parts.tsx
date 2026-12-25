@@ -127,7 +127,7 @@ function Leads() {
             { id: 'many', who: { ...RAMI, name: say('رامي عون', 'Rami Aoun') }, name: say('More days than can be told apart', 'أيام أكثر من أن تُميَّز'), days: 128, late: late(128) },
           ]}
         />
-        <LeadFoot behind={{ people: [SALMA, LAYLA], more: 17, words: say('Waiting behind them: Salma’s review, your acceptance and 17 more.', 'ينتظرهما: مراجعة العميل، وقبولك، و17 التزامًا آخر.') }}>
+        <LeadFoot behind={{ people: [SALMA, LAYLA], more: 17, words: say('Waiting on them: Salma’s review, your acceptance and 17 more.', 'بانتظارهما: مراجعة العميل، وقبولك، و17 التزامًا آخر.') }}>
           <Go arrow {...press}>
             {say('Ask both for a date', 'سؤالهما عن موعد الإنجاز')}
           </Go>
@@ -149,7 +149,7 @@ function Leads() {
       <Tile tone="lead" size="full">
         <LeadLine figure="1" words={say('task is a day late', 'مهمة متأخرة يومًا')} />
         <LateRows rows={[{ id: 'one', who: DANA, name: 'UX design and clickable prototype', days: 1, late: say('1 day late', 'متأخرة يومًا') }]} />
-        <LeadFoot behind={{ people: [SALMA], words: say('Waiting behind it: Salma’s review.', 'تنتظرها: مراجعة العميل.') }}>
+        <LeadFoot behind={{ people: [SALMA], words: say('Waiting on it: Salma’s review.', 'بانتظارها: مراجعة العميل.') }}>
           <Go arrow notYet={say('Dana was asked today', 'سُئلت Dana اليوم')} {...press}>
             {say('Ask for a date', 'السؤال عن موعد الإنجاز')}
           </Go>
