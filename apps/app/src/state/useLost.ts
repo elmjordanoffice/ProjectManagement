@@ -6,7 +6,7 @@ import { tellLost, type Lost, type Standing } from '../lib/fromPanel';
 import { queryClient } from '../lib/query';
 import { faultOf, saveErrorText } from '../lib/readErrorText';
 import { httpStatus } from '../lib/trpc';
-import { useToast } from '../ui';
+import { useToast } from '../ui/Toast';
 import { isWeb } from '../ui/web';
 import type { Session } from './session';
 
