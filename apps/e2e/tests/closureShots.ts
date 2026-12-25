@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
+import { archivePageWords, asLine, closurePaperWords, deputyDoneWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
 import { restored } from './benefits-fixture';
 import { approvedDaysAgo } from './database-clock';
 import { drawn, trpc, USERS, whole } from './helpers';
@@ -429,7 +429,8 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, ended: {} } })),
-      ready: pack(1, (p, ar) => beside(p, words(ar).note.writing)),
+      // With what a manager can still do meanwhile.
+      ready: pack(1, (p, ar) => beside(p, `${words(ar).note.writing} ${deputyDoneWords(localeOf(ar)).pack.own}`)),
     },
     {
       name: 'pack-letter-failed',
