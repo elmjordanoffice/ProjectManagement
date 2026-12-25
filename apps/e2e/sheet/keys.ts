@@ -1427,6 +1427,25 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'contract: what one promise failed with goes once another one’s date is taken back',
+    story: 'p4-contract/undating',
+    width: 1440,
+    run: async (page, lang) => {
+      const use = page.getByRole('button', { name: new RegExp(pick(lang, '^Use this day: ', '^اعتماد هذا الموعد: ')) });
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true });
+      const failed = page.getByRole('main').getByRole('alert');
+      const before = await use.count();
+      await use.first().click();
+      await undo.waitFor();
+      await use.first().click();
+      await failed.waitFor();
+      await undo.click();
+      await undo.waitFor({ state: 'detached' });
+      if ((await use.count()) !== before) return `${await use.count()} of ${before} can be used again`;
+      return (await failed.count()) ? 'the failure still stands' : null;
+    },
+  },
+  {
     name: 'table: a row that opens nothing is gone past with the arrows and is no button',
     story: 'p3-team/tableGone',
     width: 1440,
