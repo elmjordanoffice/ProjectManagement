@@ -18,6 +18,7 @@ import { rowAfter } from '../plan/selection';
 import { AddSprintsSheet } from '../plan/SprintLane';
 import { PlanExportSheet, PlanImportSheet } from '../plan/Transfer';
 import { useHereRef } from '../shell/usePlaces';
+import { RefusedLines } from '../sprints/RefusedLines';
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
 import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
@@ -26,6 +27,8 @@ import { filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
 import { MovesPanel } from './MovesPanel';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
+import { NameBack, NewName } from './NewName';
+import { NEW_ROW } from './newRow';
 import { ByDate, ByPhase } from './Phone';
 import { StartPanel } from './StartPanel';
 import type { Place } from './Surface';
@@ -61,7 +64,7 @@ export function ScheduleScreen() {
 
 function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[] }) {
   const page = useSchedule(snapshot);
-  const { w, phone, reading, chosen, canEdit, rows } = page;
+  const { w, phone, reading, chosen, canEdit, rows, drawn, naming } = page;
   const { layout } = useLook();
   const desktop = layout === 'desktop';
   const [said, hush] = useHeard(!page.taskOpen);
@@ -80,6 +83,11 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   useEffect(() => {
     if (atToday) timeline.current?.toToday();
   }, [atToday]);
+  // The field goes on under each name that was added in it, and stays in sight.
+  const newAt = naming ? drawn.findIndex((row) => row.task.id === NEW_ROW) : -1;
+  useEffect(() => {
+    if (newAt >= 0) show(NEW_ROW);
+  }, [newAt, show]);
   useEffect(() => {
     if (!atRow || !rows.some((row) => row.task.id === atRow)) return;
     timeline.current?.toRow(atRow);
@@ -98,6 +106,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   }, [answering]);
 
   const empty = snapshot.tasks.length === 0;
+  const kept = keptOf(page);
   const waits = reading === 'today' || chosen.size > 0;
   const AddButton = waits ? Second : Go;
   const whatIf = canEdit ? WHAT_IF : null;
@@ -128,8 +137,9 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   return (
     <Workbench
       name={w.name}
-      count={empty ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
-      news={<KeptDates page={page} />}
+      // A tablet's line has no room for both, and the first filter under it says how many there are.
+      count={empty || (layout === 'tablet' && kept.length) ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
+      news={kept.length ? <KeptDates parts={kept} /> : undefined}
       one={empty ? undefined : <PhoneShowing page={page} />}
       views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
       end={
@@ -140,9 +150,9 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
               <MoreMenu page={page} />
             </View>
           )}
-          {!canEdit ? null : phone ? <Tool icon={PlusIcon} label={w.add} onPress={() => void page.add()} /> : (
+          {!canEdit ? null : phone ? <Tool icon={PlusIcon} label={w.add} onPress={() => page.add()} /> : (
             <View style={{ marginStart: 10 }}>
-              <AddButton onPress={() => void page.add()}>{w.add}</AddButton>
+              <AddButton onPress={() => page.add()}>{w.add}</AddButton>
             </View>
           )}
         </>
@@ -171,7 +181,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         ) : undefined
       }
     >
-      {empty ? (
+      {empty && !naming ? (
         <>
           <Aside page={page} viewers={viewers} />
           <EmptySchedule today={snapshot.today} contract={page.contract?.on ?? null} canEdit={canEdit} w={w} onImport={() => page.setOpen('import')} />
@@ -185,7 +195,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
                 <PhoneAnswer landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
               </View>
             ) : null}
-            {rows.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
+            {drawn.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
           </View>
         </>
       )}
@@ -195,11 +205,14 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
 }
 
 /** The contract's dates that were missed, or that none was. What would still be missed is a forecast: "From today" says it, with what it rests on. */
-function KeptDates({ page: { w, snapshot } }: { page: SchedulePage }) {
+function keptOf({ w, snapshot }: SchedulePage) {
   const { datesMissed: missed, datesMetLate: late, noDatePassed, datesExpectedMissed, done, tasks } = snapshot.counts;
   // Nothing more is said of a project whose work is all done.
-  const parts = w.keptDates({ missed, late, none: noDatePassed && datesExpectedMissed === 0 && done < tasks });
-  return parts.length ? (
+  return w.keptDates({ missed, late, none: noDatePassed && datesExpectedMissed === 0 && done < tasks });
+}
+
+function KeptDates({ parts }: { parts: ReturnType<typeof keptOf> }) {
+  return (
     <View testID="schedule-contract-dates" style={{ flexShrink: 1 }}>
       <Words as="note">
         {parts.map(({ words, tone, weight }) => (
@@ -209,7 +222,7 @@ function KeptDates({ page: { w, snapshot } }: { page: SchedulePage }) {
         ))}
       </Words>
     </View>
-  ) : null;
+  );
 }
 
 function UndoTools({ page: { w, actions } }: { page: SchedulePage }) {
@@ -260,6 +273,8 @@ function Aside({ page, viewers }: { page: SchedulePage; viewers: string[] }) {
         </View>
       ) : null}
       {first ? <Broken page={page} id={first[0]} /> : null}
+      {page.naming?.fresh ? <NameBack /> : null}
+      <RefusedLines lines={page.lines} />
       {viewers.length ? (
         <Words as="note" tone="mute">
           {w.fill(w.alsoOpen, { names: w.names(viewers) })}
@@ -303,7 +318,8 @@ function NoneShown({ page: { w, setFilter } }: { page: SchedulePage }) {
 }
 
 function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.RefObject<TimelineHandle | null>; table: React.RefObject<TableHandle | null> }) {
-  const { w, snapshot, rows, every, reading, contract, lane } = page;
+  const { w, snapshot, rows, drawn, reading, contract, lane, naming } = page;
+  const every = page.every.length ? page.every : drawn;
   const place = useHereRef<Place | null>('timeline', null);
   const tablePlace = useHereRef<Place | null>('table', null);
   const said = sentenceOf(page);
@@ -311,11 +327,12 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
     const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose, detailOf: page.detailOf, saidOf: page.saidOf };
     return page.phoneView === 'date' ? <ByDate {...list} /> : <ByPhase {...list} every={every} contract={contract} lane={lane} onFold={page.fold} />;
   }
+  const field = naming ? <NewName key={naming.nth} milestone={naming.milestone} w={w} onPut={page.putName} onClose={page.stopNaming} /> : null;
   if (page.view === 'table') {
     return (
       <Table
         ref={table}
-        rows={rows}
+        rows={drawn}
         plan={snapshot}
         today={snapshot.today}
         reading={reading}
@@ -331,6 +348,7 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
         onFold={page.fold}
         onChoose={page.choose}
         onCurrent={page.stand}
+        naming={field}
         place={tablePlace}
       />
     );
@@ -338,7 +356,7 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
   return (
     <Timeline
       ref={timeline}
-      rows={rows}
+      rows={drawn}
       every={every}
       links={snapshot.links}
       today={snapshot.today}
@@ -367,6 +385,7 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
       onChoose={page.choose}
       onCurrent={page.stand}
       onHold={page.hold}
+      naming={field}
       place={place}
     />
   );
@@ -398,7 +417,7 @@ function Panels({ page }: { page: SchedulePage }) {
         <>
           <CalendarSheet open={open === 'days'} snapshot={snapshot} onClose={close} />
           <PlanImportSheet open={open === 'import'} onClose={close} />
-          <QuickAddSheet open={open === 'quickAdd'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
+          <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} w={w} onClose={page.stopStarting} /> : null}
         </>

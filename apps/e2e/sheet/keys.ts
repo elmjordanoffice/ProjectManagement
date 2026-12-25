@@ -917,6 +917,182 @@ const checks: Check[] = [
       },
     }),
   ),
+  ...([1440, 820] as const).map(
+    (width): Check => ({
+      name: `the words of a row: of a milestone missed on the project’s first day they stand beside its marks, at ${width}`,
+      story: 'p2-schedule/missedFirst',
+      width,
+      run: async (page) => {
+        const row = page.locator('[data-line]').first();
+        await row.locator('[data-patch]').waitFor({ timeout: 5000 }).catch(() => undefined);
+        return row.evaluate((row) => {
+          const words = row.querySelector('[data-patch]')?.getBoundingClientRect();
+          if (!words) return 'it says nothing';
+          if (!words.width) return 'its words have no width';
+          const marks = [...row.querySelectorAll('[data-marks] path')].map((mark) => mark.getBoundingClientRect());
+          if (!marks.length) return 'it has no marks';
+          const over = Math.max(...marks.map((mark) => Math.min(mark.right, words.right) - Math.max(mark.left, words.left)));
+          return over <= 1 ? null : `the words lie ${Math.round(over)} px over a mark`;
+        });
+      },
+    }),
+  ),
+  ...([1440, 820] as const).map(
+    (width): Check => ({
+      name: `the board: a column that holds nothing keeps its name on one line, at ${width}`,
+      story: 'p2-tasks/unbegun',
+      width,
+      run: async (page) => {
+        await page.locator('[data-column]').first().waitFor({ timeout: 5000 });
+        const names = await page.locator('[data-column] h2').evaluateAll((all) =>
+          all.map((name) => {
+            const words = document.createRange();
+            words.selectNodeContents(name);
+            return { name: name.textContent ?? '', lines: new Set([...words.getClientRects()].filter((line) => line.width > 1).map((line) => Math.round(line.top))).size };
+          }),
+        );
+        if (names.length !== 3) return `the board has ${names.length} names`;
+        const broken = names.find((name) => name.lines !== 1);
+        return broken ? `"${broken.name}" stands on ${broken.lines} lines` : null;
+      },
+    }),
+  ),
+  ...(['timeline', 'table'] as const).map(
+    (view): Check => ({
+      name: `adding a task in the ${view}: a row opens under the one the keyboard is on, Enter adds the name in it, and the next is typed under that`,
+      story: 'p2-schedule/adding',
+      width: 1440,
+      run: async (page, lang) => {
+        if (view === 'table') await page.getByRole('main').getByRole('button', { name: pick(lang, 'Table', 'قائمة المهام'), exact: true }).click();
+        const rows = () => page.locator('[data-line]').evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.line!));
+        const named = (name: string) => page.locator('[data-row]').filter({ hasText: name });
+        const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+        await named('Write the solution design document').focus();
+        const [under] = await Promise.all([named('Write the solution design document').getAttribute('data-row')]);
+        const was = await rows();
+        await listen(page);
+        await page.keyboard.press('Insert');
+        await field.waitFor({ timeout: 5000 });
+        if (!(await field.evaluate((el) => el === document.activeElement))) return 'the keyboard isn’t in the field';
+        const opened = await rows();
+        if (opened.length !== was.length + 1 || opened[was.indexOf(under!) + 1] !== 'new') return `the row stands at ${opened.indexOf('new')}, and the one before it at ${was.indexOf(under!)}`;
+        for (const name of ['Agree the icons', 'Agree the colours']) {
+          await field.fill(name);
+          await page.keyboard.press('Enter');
+          if (await field.inputValue()) return `after Enter the field still holds "${await field.inputValue()}"`;
+          if (!(await field.evaluate((el) => el === document.activeElement))) return 'Enter took the keyboard out of the field';
+        }
+        await named('Agree the colours').waitFor({ timeout: 5000 });
+        const [first, second] = [await named('Agree the icons').getAttribute('data-row'), await named('Agree the colours').getAttribute('data-row')];
+        const at = was.indexOf(under!);
+        const now = await rows();
+        if (now.slice(at, at + 4).join() !== [under, first, second, 'new'].join()) return `the rows stand as ${now.slice(at, at + 5).join(', ')}`;
+        await page.waitForTimeout(300);
+        if (!asWritten(await heard(page)).includes(pick(lang, 'Agree the colours is added', 'أُضيفت «Agree the colours»'))) return `it told "${asWritten(await heard(page))}"`;
+        await page.keyboard.press('Escape');
+        await field.waitFor({ state: 'detached', timeout: 5000 });
+        await page.waitForTimeout(400);
+        if ((await rows()).includes('new')) return 'Escape leaves the row there';
+        return (await page.evaluate(() => (document.activeElement as HTMLElement).dataset.row)) === second ? null : `after Escape the keyboard is on "${(await focused(page)).name}"`;
+      },
+    }),
+  ),
+  {
+    name: 'adding a task: who changes their mind leaves nothing behind, and what was typed is there the next time, and can be cleared',
+    story: 'p2-schedule/adding',
+    width: 1440,
+    run: async (page, lang) => {
+      const rows = () => page.locator('[data-line]').count();
+      const add = page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true });
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+      const back = page.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
+      await add.waitFor();
+      const was = await rows();
+      await add.click();
+      await field.waitFor({ timeout: 5000 });
+      await page.keyboard.press('Enter');
+      if ((await rows()) !== was + 1) return 'Enter with no name adds a row';
+      await page.keyboard.press('Escape');
+      await field.waitFor({ state: 'detached', timeout: 5000 });
+      if ((await rows()) !== was) return `the plan has ${await rows()} rows in place of ${was}`;
+      if ((await focused(page)).tag === 'BODY') return 'the keyboard is nowhere';
+      await add.click();
+      if (await back.count()) return 'it says that something was written before anything was';
+      await field.fill('Agree the');
+      await page.getByRole('button', { name: pick(lang, 'Stop adding', 'إنهاء الإضافة') }).click();
+      await field.waitFor({ state: 'detached', timeout: 5000 });
+      if ((await rows()) !== was) return 'half a name was added';
+      await add.click();
+      await back.waitFor({ timeout: 5000 });
+      if ((await field.inputValue()) !== 'Agree the') return `opened again, it holds "${await field.inputValue()}"`;
+      await page.getByRole('button', { name: pick(lang, 'Clear it', 'مسح ما كُتب') }).click();
+      if (await field.inputValue()) return 'cleared, it still holds the name';
+      return (await rows()) === was + 1 ? null : 'something was added';
+    },
+  },
+  {
+    name: 'adding a task: a name that isn’t added stays, with why and the ways on, and the next one can be added',
+    story: 'p2-schedule/adding',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+      await page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true }).click();
+      await field.waitFor({ timeout: 5000 });
+      await field.fill('Refused');
+      await page.keyboard.press('Enter');
+      const kept = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('button', { name: /Refused/ }) });
+      await kept.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (!(await kept.count())) return `the name isn’t kept: ${asWritten(await page.getByRole('main').innerText()).slice(0, 200)}`;
+      await field.fill('Agree the icons');
+      await page.keyboard.press('Enter');
+      await page.locator('[data-row]').filter({ hasText: 'Agree the icons' }).waitFor({ timeout: 5000 });
+      await kept.getByRole('button').last().click();
+      await kept.waitFor({ state: 'detached', timeout: 5000 });
+      return (await page.locator('[data-row]').filter({ hasText: 'Refused' }).count()) ? 'the refused name is in the plan' : null;
+    },
+  },
+  {
+    name: 'adding the first task: the empty Schedule turns into the timeline with its row, and back when nothing is added',
+    story: 'p2-schedule/addingFirst',
+    width: 1440,
+    run: async (page, lang) => {
+      const add = page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true });
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+      await add.click();
+      await field.waitFor({ timeout: 5000 });
+      await page.keyboard.press('Escape');
+      await field.waitFor({ state: 'detached', timeout: 5000 });
+      if (!(await add.evaluate((el) => el === document.activeElement))) return `after Escape the keyboard is on "${(await focused(page)).name}"`;
+      if (await page.locator('[data-line]').count()) return 'a row is left behind';
+      await add.click();
+      await field.fill('Agree the icons');
+      await page.keyboard.press('Enter');
+      const one = page.locator('[data-row]').filter({ hasText: 'Agree the icons' });
+      await one.waitFor({ timeout: 5000 });
+      if (!(await field.evaluate((el) => el === document.activeElement))) return 'the first task took the keyboard out of the field';
+      return (await page.locator('[data-line]').count()) === 2 ? null : 'the field isn’t under the first task';
+    },
+  },
+  {
+    name: 'adding a milestone on a phone: its name is asked for first, and nothing is added without one',
+    story: 'p2-schedule/adding',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a milestone', 'إضافة مَعلَم') });
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'More', 'المزيد'), exact: true }).click();
+      await page.getByRole('menuitem', { name: pick(lang, 'Add a milestone', 'إضافة مَعلَم'), exact: true }).click();
+      await panel.waitFor({ timeout: 5000 });
+      const go = panel.getByRole('button', { name: pick(lang, 'Add milestone', 'إضافة المَعلَم'), exact: true });
+      await go.click();
+      if (!(await panel.getByText(pick(lang, 'Give the milestone a name.', 'المَعلَم يحتاج إلى اسم.')).count())) return 'it doesn’t ask for the name';
+      await panel.getByRole('textbox', { name: pick(lang, 'Milestone name', 'اسم المَعلَم') }).fill('Design handed over');
+      await go.click();
+      await panel.waitFor({ state: 'detached', timeout: 5000 });
+      const row = page.locator('[data-row]').filter({ hasText: 'Design handed over' });
+      await row.waitFor({ timeout: 5000 }).catch(() => undefined);
+      return (await row.count()) === 1 ? null : `${await row.count()} rows have its name`;
+    },
+  },
   {
     name: 'a link to a deleted task: it is named, with who deleted it and when, and the one who did brings it back into its own panel with Enter',
     story: 'p2-task/deleted',

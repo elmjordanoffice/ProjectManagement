@@ -70,6 +70,15 @@ export const scheduleAr: typeof scheduleEn = {
   alsoOpen: 'مفتوح أيضًا لدى {names}',
   add: 'إضافة مهمة',
   addMilestone: 'إضافة مَعلَم',
+  adding: {
+    task: 'اسم المهمة الجديدة',
+    milestone: 'اسم المَعلَم الجديد',
+    how: 'الاسم، ثم مفتاح Enter',
+    stop: 'إنهاء الإضافة',
+    added: 'أُضيفت «{name}»',
+    addedMilestone: 'أُضيف «{name}»',
+    notAdded: 'لم تتم الإضافة.',
+  },
   task: 'المهمة',
   axis: { today: 'اليوم', contract: '{date} في العقد' },
   drawing: {

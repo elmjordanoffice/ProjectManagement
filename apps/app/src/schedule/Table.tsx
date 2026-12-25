@@ -1,11 +1,9 @@
 import { memo, useImperativeHandle, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Text, TextInput, View, type ViewStyle } from 'react-native';
+import { Text, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { GanttReading } from '@almodeer/charts';
 import type { Locale, ScheduleWords } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../drawings/marks';
-import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { useFootRoom } from '../kit/Workbench';
@@ -17,9 +15,11 @@ import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { initialsOf } from '../ui';
 import { domProps, isWeb, web } from '../ui/web';
+import { CellInput } from './CellInput';
 import { canChange, nextCell, textOf, widthsOf, type Cell } from './cells';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { mark, useFinger, useRowPresses } from './mark';
+import { NEW_ROW } from './newRow';
 import { indentOf, Names, Ring } from './TimelineRow';
 import { Name, runs, useFaces, type Faces } from './type';
 import { useWashes } from './wash';
@@ -67,6 +67,8 @@ export interface TableProps {
   onFold: (id: string) => void;
   onChoose: (id: string, how: 'toggle' | 'range') => void;
   onCurrent: (id: string) => void;
+  /** Where the name of a new piece is written, in its own row. */
+  naming: ReactNode;
   place: { current: Place | null };
   ref?: Ref<TableHandle>;
 }
@@ -146,7 +148,7 @@ export function Table(p: TableProps) {
     [columns, widths, wide, fit],
   );
   const { editing } = p;
-  const tasks = useMemo(() => rows.map((row) => row.task), [rows]);
+  const tasks = useMemo(() => rows.flatMap((row) => (row.task.id === NEW_ROW ? [] : row.task)), [rows]);
   const at = new Map(rows.map((row, i) => [row.task.id, i]));
   const currentAt = p.current !== null && at.has(p.current) ? p.current : (rows[0]?.task.id ?? null);
 
@@ -164,6 +166,7 @@ export function Table(p: TableProps) {
         changed={p.changed.has(id)}
         current={currentAt === id}
         editing={editing?.id === id ? editing.cell : null}
+        naming={id === NEW_ROW ? p.naming : null}
         still={still}
         onOpen={p.onOpen}
         onFold={p.onFold}
@@ -212,7 +215,7 @@ export function Table(p: TableProps) {
               </View>
             ),
           }}
-          ids={tasks.map((task) => task.id)}
+          ids={rows.map((row) => row.task.id)}
           line={line}
           after={
             pieces ? (
@@ -260,6 +263,8 @@ interface TableRowProps {
   current: boolean;
   editing: Cell | null;
   detailOf: TableProps['detailOf'];
+  /** It is the row a new piece is named in. */
+  naming: ReactNode;
   still?: Still | undefined;
   onOpen: (id: string) => void;
   onFold: (id: string) => void;
@@ -285,6 +290,8 @@ const same = (a: TableRowProps, b: TableRowProps) =>
   a.current === b.current &&
   a.editing === b.editing &&
   a.detailOf === b.detailOf &&
+  !a.naming &&
+  !b.naming &&
   a.plan.canEdit === b.plan.canEdit &&
   a.index === b.index &&
   a.row.folded === b.row.folded &&
@@ -361,8 +368,9 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
   const inside = (column: Column): ReactNode => {
     switch (column.id) {
       case 'n':
-        return said(String(task.row), 'mute');
+        return p.naming ? null : said(String(task.row), 'mute');
       case 'name':
+        if (p.naming) return <View style={{ paddingStart: indentOf(row) }}>{p.naming}</View>;
         return (
           <Target
             to={{ onPress: () => p.onOpen(id) }}
@@ -432,7 +440,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
     }
   };
   const cell = (column: Column, i: number) => {
-    const changes = isEditable(column.id) && canChange(task, column.id, plan);
+    const changes = !p.naming && isEditable(column.id) && canChange(task, column.id, plan);
     const open = changes && p.editing === column.id;
     return (
       <View key={column.id} role={column.id === 'name' ? 'rowheader' : 'cell'} style={[cells[i]!, { paddingVertical: p.touch ? 4 : 6 }, open ? { paddingStart: 0, paddingEnd: 8 } : null, changes && !open ? web({ cursor: column.id === 'name' ? undefined : 'cell' }) : null]} {...(changes ? mark({ cell: `${id}:${column.id}` }) : null)}>
@@ -441,11 +449,11 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
     );
   };
   return (
-    <View role="row" aria-selected={plan.canEdit ? chosen : undefined} style={shell} {...mark({ line: id })} {...domProps({ 'aria-rowindex': p.index + 2 })}>
+    <View role="row" aria-selected={plan.canEdit && !p.naming ? chosen : undefined} style={shell} {...mark({ line: id })} {...domProps({ 'aria-rowindex': p.index + 2 })}>
       <Names still={p.still} style={[{ flexDirection: 'row', width: pane, backgroundColor: ground, zIndex: 3 }, web({ position: 'sticky', insetInlineStart: 0 })]}>
         {pick ? (
           <View role="cell" style={{ width: pick, justifyContent: 'center' }}>
-            <Ring on={chosen} always={p.touch} label={w.named(w.choose, task.name)} onPress={() => p.onChoose(id, 'toggle')} />
+            {p.naming ? null : <Ring on={chosen} always={p.touch} label={w.named(w.choose, task.name)} onPress={() => p.onChoose(id, 'toggle')} />}
           </View>
         ) : null}
         {columns.slice(0, pins).map(cell)}
@@ -460,7 +468,6 @@ type Leaving = 'stay' | 'on' | 'back' | 'gone';
 
 /** A cell while it is changed: Enter and leaving it save, Escape lets go, Tab goes on. */
 function Editor({ began, cell, label, locale, end, ltr, onLeave }: { began: PlanTask; cell: Cell; label: string; locale: Locale; end: boolean; ltr: boolean; onLeave: (text: string | null, next: Leaving) => void }) {
-  const { c, dir, letters, scale, focusRing } = useLook();
   const [text, setText] = useState(() => textOf(began, cell, locale));
   const left = useRef(false);
   const leave = (save: boolean, next: Leaving) => {
@@ -469,10 +476,11 @@ function Editor({ began, cell, label, locale, end, ltr, onLeave }: { began: Plan
     onLeave(save ? text : null, next);
   };
   return (
-    <TextInput
+    <CellInput
+      end={end}
+      ltr={ltr}
       value={text}
       onChangeText={setText}
-      autoFocus
       selectTextOnFocus
       aria-label={label}
       onBlur={() => leave(true, 'gone')}
@@ -484,8 +492,6 @@ function Editor({ began, cell, label, locale, end, ltr, onLeave }: { began: Plan
         e.preventDefault();
         leave(true, shiftKey ? 'back' : 'on');
       }}
-      {...domProps({ dir: ltr ? 'ltr' : undefined })}
-      style={[{ ...letters('note'), height: 34 * scale, width: '100%', paddingHorizontal: 9, borderRadius: corners.field / 1.5, backgroundColor: c.raised, color: c.ink, textAlign: end === (dir === 'rtl') ? 'left' : 'right', ...edge(c.focus, focusRing) }, web({ outlineStyle: 'none' })]}
     />
   );
 }

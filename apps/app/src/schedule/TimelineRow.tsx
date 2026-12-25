@@ -59,6 +59,8 @@ export interface TimelineRowProps {
   onChoose: (id: string, how: 'toggle' | 'range') => void;
   onCurrent: (id: string) => void;
   onHold?: ((id: string) => void) | undefined;
+  /** It is the row a new piece is named in: the field for it, where the others have their name. */
+  naming: ReactNode;
   /** In the apps, what keeps its name in place while the days slide under it. */
   still?: Still | undefined;
 }
@@ -160,7 +162,12 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
           web({ position: 'sticky', insetInlineStart: 0 }),
         ]}
       >
-        {phase ? (
+        {p.naming ? (
+          <>
+            <View style={{ width: FOLD - (p.rings === 'none' ? 8 : 0) }} />
+            {p.naming}
+          </>
+        ) : phase ? (
           <>
             <Target
               to={press(() => (row.holds ? p.onFold(task.id) : p.onOpen(task.id)))}
@@ -219,7 +226,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
         <Marks of={drawn.marks.over} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} moves />
         {drawn.stays.length ? <Marks of={drawn.stays} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} /> : null}
         {/* A phase's name folds it, so its bracket is what opens it. */}
-        {Platform.OS === 'web' ? (
+        {p.naming ? null : Platform.OS === 'web' ? (
           <>
             <View aria-hidden {...grip('bar', task.id)} style={[{ position: 'absolute', top: 0, bottom: 0, start: mid - hold / 2, width: hold }, web({ cursor: p.pulls ? 'grab' : 'pointer', touchAction: p.pulls && chosen ? 'none' : 'auto', userSelect: 'none' })]} />
             {p.pulls && !task.milestone ? (

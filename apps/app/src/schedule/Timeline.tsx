@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -17,6 +17,7 @@ import { Hand } from './hand';
 import { HandStyle } from './HandStyle';
 import { drawRow, groundOf, opensAt, paneOf, rangeOf, toldOf, type Drawn, type Zoom } from './layout';
 import { chooses, mark, useFinger, useRowPresses } from './mark';
+import { NEW_ROW } from './newRow';
 import { canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
@@ -73,6 +74,8 @@ export interface TimelineProps {
   onChoose: (id: string, how: 'toggle' | 'range') => void;
   onCurrent: (id: string) => void;
   onHold: (id: string) => void;
+  /** Where the name of a new piece is written, in its own row. */
+  naming: ReactNode;
   /** Where it stood when it was last left, kept by the page. */
   place: { current: Place | null };
   ref?: Ref<TimelineHandle>;
@@ -299,6 +302,7 @@ export function Timeline(p: TimelineProps) {
         onChoose={p.onChoose}
         onCurrent={p.onCurrent}
         onHold={p.canEdit ? p.onHold : undefined}
+        naming={row.task.id === NEW_ROW ? p.naming : null}
         still={still}
       />
     );

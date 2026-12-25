@@ -23,6 +23,7 @@ import { useHere } from '../shell/usePlaces';
 import { useSession } from '../state/session';
 import { sprintLabel } from '../sprints/words';
 import { shortcutText } from '../ui/keys';
+import { isWeb } from '../ui/web';
 import type { Landing, Move } from './Bars';
 import { changeOfCell, savedOver } from './cells';
 import type { Told } from './DateBubble';
@@ -32,12 +33,14 @@ import type { Lane } from './SprintLane';
 import { sprintDetail } from './sprintDetail';
 import type { CellAt } from './Table';
 import { useChanged } from './useChanged';
+import { withNew } from './newRow';
+import { useNaming } from './useNaming';
 import { useNudge } from './useNudge';
 import { conflictsOf, countsOf, daysOf, onlyToStart, owes, pastFromToday, rowsOf, sayingsOf, standingToday, type Saying, type ScheduleRow } from './work';
 
 export type View = 'timeline' | 'table';
 export type PhoneView = 'date' | 'phase';
-export type Opened = 'assign' | 'shift' | 'remove' | 'keys' | 'days' | 'export' | 'import' | 'quickAdd' | 'sprints' | 'moves';
+export type Opened = 'assign' | 'shift' | 'remove' | 'keys' | 'days' | 'export' | 'import' | 'quickAdd' | 'quickMilestone' | 'sprints' | 'moves';
 export interface Layers {
   path: boolean;
   links: boolean;
@@ -317,18 +320,28 @@ export function useSchedule(snapshot: PlanSnapshot) {
 
   // The row the keyboard goes to once whatever is open has closed: the one just added, or the one after those deleted.
   const [returnTo, setReturnTo] = useState<string | null>(null);
-  const add = useCallback(
-    async (milestone = false) => {
-      if (phone && !milestone) return setOpen('quickAdd');
-      // A project under way gets its new work from today, rather than on its first day and late at once.
-      const born = snapshot.projectStart < snapshot.today ? { start: snapshot.today } : {};
-      const id = await actions.addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, afterTaskId: rowsNow.current.current, milestone, ...born });
-      if (!id) return;
-      setCurrent(id);
-      setReturnTo(id);
-      sheet.open(id);
+  // What the keyboard was on when the row for a new name was opened, for where there is no row to go back to.
+  const opener = useRef<Element | null>(null);
+  const { naming, start: startNaming, stop: stopNaming, put: putName, lines } = useNaming({
+    snapshot,
+    actions,
+    w,
+    onAdded: setCurrent,
+    onStop: () => {
+      if (current) setReturnTo(current);
+      else if (opener.current instanceof HTMLElement) opener.current.focus();
     },
-    [phone, actions, m, sheet, snapshot.projectStart, snapshot.today],
+  });
+  const drawn = useMemo(() => (naming && !phone ? withNew(rows, naming, snapshot, calendar) : rows), [naming, phone, rows, snapshot, calendar]);
+  const add = useCallback(
+    (milestone = false) => {
+      if (phone) return setOpen(milestone ? 'quickMilestone' : 'quickAdd');
+      if (isWeb) opener.current = document.activeElement;
+      // What is added stands in none of the filters by itself.
+      setFilterTo('all');
+      startNaming(milestone, rowsNow.current.current);
+    },
+    [phone, rowsNow, setFilterTo, startNaming],
   );
 
   // "Go to today" and "Add a task" from search, and a task's own "Show it in the Schedule", arrive in the address, also while the Schedule is open.
@@ -340,9 +353,9 @@ export function useSchedule(snapshot: PlanSnapshot) {
     router.setParams({ at: undefined });
   }, [params.at, router]);
   useEffect(() => {
-    if (params.add !== 'task') return;
+    if (params.add !== 'task' && params.add !== 'milestone') return;
     router.setParams({ add: undefined });
-    if (canEdit) void add();
+    if (canEdit) add(params.add === 'milestone');
   }, [params.add, canEdit, router, add]);
 
   const [atRow, setAtRow] = useState<string | null>(null);
@@ -406,6 +419,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
     toStartOnly: useMemo(() => onlyToStart(snapshot), [snapshot]),
     conflicts,
     rows: byDate ? kept : rows,
+    /** The rows with the one that a new name is written in, while there is one. */
+    drawn,
     every,
     fold,
     contract,
@@ -447,6 +462,11 @@ export function useSchedule(snapshot: PlanSnapshot) {
     moved,
     forgetMoved: () => setMoved(null),
     add,
+    naming,
+    putName,
+    stopNaming,
+    /** Names on their way, and those that weren't added. */
+    lines,
     atToday,
     /** The row the page was opened at, until its days have been brought into sight. */
     atRow,

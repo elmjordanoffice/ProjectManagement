@@ -63,6 +63,15 @@ export const scheduleEn = {
   alsoOpen: 'Also open for {names}',
   add: 'Add a task',
   addMilestone: 'Add a milestone',
+  adding: {
+    task: 'Name of the new task',
+    milestone: 'Name of the new milestone',
+    how: 'Its name, then Enter',
+    stop: 'Stop adding',
+    added: '{name} is added',
+    addedMilestone: '{name} is added',
+    notAdded: 'It isn’t added.',
+  },
   task: 'Task',
   axis: { today: 'Today', contract: '{date} in the contract' },
   drawing: {
