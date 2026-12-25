@@ -92,6 +92,25 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     }
   });
 
+  it('has the client’s product owner wait on what is shared with them and they accept, and the project manager on the rest (section 17.2)', async () => {
+    const waits = async (who: 'layla' | 'lina' | 'omar') => {
+      const [p, { commitments }] = await Promise.all([plan(who), t.api(who).commitments.list.query({ projectId: t.wg.project })]);
+      const open = p.tasks.filter((x) => x.sprintId === t.wg.sprints[4] && x.kind !== 'epic' && x.status !== 'done').map((x) => commitments.find((c) => c.taskId === x.id)!);
+      return open.map((c) => [c.name, c.waitingSource, ...c.waiting.map((id) => p.people.find((x) => x.id === id)!.name)]);
+    };
+    const all = (...said: string[]) => ['Choose a branch for pick-up', 'Pharmacist approves or queries a refill', 'Show each branch’s opening hours'].map((name) => [name, ...said]);
+    for (const who of ['layla', 'lina', 'omar'] as const) expect((await waits(who)).sort()).toEqual(all('product_owner', 'Reem Khatib'));
+    // What the client can’t read, nobody of theirs waits on.
+    const { shares } = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    const share = shares.find((s) => s.partyId === t.wg.partyClient && s.subject === 'release')!;
+    await t.api('layla').backlog.unshare.mutate({ projectId: t.wg.project, shareId: share.id });
+    try {
+      expect((await waits('layla')).sort()).toEqual(all('manager', 'Layla Haddad'));
+    } finally {
+      await t.api('layla').backlog.share.mutate({ projectId: t.wg.project, partyId: share.partyId, subject: 'release', id: share.subjectId });
+    }
+  });
+
   it('moves a release’s milestone with the release’s planned date, and leaves it where its links put it once the release has none', async () => {
     const r1 = (await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 })).release;
     const set = async (plannedOn: string | null, version: number) =>

@@ -73,6 +73,8 @@ export interface CommitmentTaskInput {
   /** Person ids. */
   assignees: string[];
   owedToPartyId: string | null;
+  /** Who accepts it, for an item of the backlog (`itemAcceptedBy`): they wait on it while nothing after it does. */
+  acceptedBy?: string | null;
   notes: string | null;
   /**
    * An item of continuous flow in progress with no deadline (docs/delivery-and-agile.md section 14.1):
@@ -170,14 +172,15 @@ export interface Commitment {
   expectedOn: string | null;
   /** Past its due date, able to start, and no owner's date for it: the confidence shown is out of date. */
   stale: boolean;
-  /** People who wait on it: those on the unfinished tasks that wait for it, or the project manager. */
+  /** People who wait on it: those on the unfinished tasks that wait for it, or whoever accepts it, or the project manager. */
   waiting: string[];
   /**
    * Where `waiting` comes from: tasks linked after it, or, when there are none and it is owed to no
-   * party, the project manager, who waits on everything the plan holds. Only linked waiting counts
-   * for focus and the map of who waits on whom; the manager's is said on the commitment itself.
+   * party, the product owner, who accepts an item of the backlog, else the project manager, who waits on
+   * everything the plan holds. Only linked waiting counts for focus and the map of who waits on whom;
+   * the other two are said on the commitment itself.
    */
-  waitingSource: 'linked' | 'manager' | 'none';
+  waitingSource: 'linked' | 'product_owner' | 'manager' | 'none';
   owedToPartyId: string | null;
   /** Unfinished commitments this one waits for. */
   waitsOn: string[];
@@ -334,9 +337,15 @@ export function buildCommitments(input: {
     const waitingSet = new Set<string>();
     for (const s of stillWaiting) for (const p of s.assignees) if (!t.assignees.includes(p)) waitingSet.add(p);
     let waitingSource: Commitment['waitingSource'] = waitingSet.size > 0 ? 'linked' : 'none';
-    if (waitingSet.size === 0 && !t.owedToPartyId && input.managerPersonId && !t.assignees.includes(input.managerPersonId)) {
-      waitingSet.add(input.managerPersonId);
-      waitingSource = 'manager';
+    if (waitingSet.size === 0 && !t.owedToPartyId) {
+      const other = (person: string | null | undefined): person is string => !!person && !t.assignees.includes(person);
+      if (other(t.acceptedBy)) {
+        waitingSet.add(t.acceptedBy);
+        waitingSource = 'product_owner';
+      } else if (other(input.managerPersonId)) {
+        waitingSet.add(input.managerPersonId);
+        waitingSource = 'manager';
+      }
     }
     const reasons: RiskReason[] = [];
     if (!kept) {

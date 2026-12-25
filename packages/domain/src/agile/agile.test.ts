@@ -5,7 +5,7 @@ import { columnsProblems, columnsToMoveTo, limitState, moveAsks, openingColumn, 
 import { burndown, type BurndownSprint } from './burndown';
 import { answersInOrder, lastTries, noteBecomes, retroView, reviewFigures, type ItemAcceptance } from './ceremonies';
 import type { ItemStateRow } from './history';
-import { itemDue, itemIsCommitment } from './itemCommitments';
+import { itemAcceptedBy, itemDue, itemIsCommitment } from './itemCommitments';
 import { estimateTenths, tally } from './model';
 import { againstDue, likelyAfterDue, releaseBars, releaseForecasts, releaseProgress, type ForecastItem, type ReleaseRow } from './releaseForecast';
 import { activeSprint, closeSheet, firstItemsUpTo, nextSprint, planningGuide, sprintsAhead, workingDaysToGo, type SprintRow } from './sprints';
@@ -302,6 +302,12 @@ describe('the review, the retrospective and items as commitments', () => {
       { personId: 'p2', stuck: [{ itemId: 'x', line: 'Waiting.' }], today: null, recordedBy: 'Yousef Karim', at: '2027-03-10T08:00:00Z' },
     ];
     expect(answersInOrder(a).map((x) => x.personId)).toEqual(['p2', 'p1']);
+  });
+
+  it('has the product owner accept an item, and one of the client’s only what is shared with their party', () => {
+    const ours = { personId: 'maya', partyId: 'us', ours: true };
+    const theirs = { personId: 'reem', partyId: 'client', ours: false };
+    expect([itemAcceptedBy(ours, []), itemAcceptedBy(theirs, ['client']), itemAcceptedBy(theirs, ['vendor']), itemAcceptedBy(theirs, []), itemAcceptedBy(null, ['client'])]).toEqual(['maya', 'reem', null, null, null]);
   });
 
   it('makes an owned item in a sprint a commitment due on its sprint’s last day', () => {

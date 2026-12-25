@@ -110,6 +110,26 @@ describe('commitments from the plan', () => {
     expect(own[0]!.waiting).toEqual([]);
   });
 
+  it('has whoever accepts an item wait on it while nothing after it does, then the project manager', () => {
+    const items = [
+      task('p', { assignees: ['sami'], acceptedBy: 'reem' }),
+      task('q', { assignees: ['reem'], acceptedBy: 'reem' }),
+      task('r', { assignees: ['sami'], acceptedBy: 'reem', owedToPartyId: CLIENT }),
+      task('s', { assignees: ['sami'], acceptedBy: 'reem' }),
+      task('t', { assignees: ['lina'] }),
+    ];
+    const list = built({ today: TODAY, tasks: items, links: [{ predecessorId: 's', successorId: 't', type: 'FS' }], checkins: [], managerPersonId: 'layla' });
+    expect(list.map((c) => [c.taskId, c.waiting, c.waitingSource])).toEqual([
+      ['p', ['reem'], 'product_owner'],
+      ['q', ['layla'], 'manager'],
+      ['r', [], 'none'],
+      ['s', ['lina'], 'linked'],
+      ['t', ['layla'], 'manager'],
+    ]);
+    // Said on the item, and no line of the map of who waits on whom.
+    expect(peopleLinks(list).map((p) => [p.personId, p.waitsOn])).toEqual([['sami', []], ['reem', []], ['lina', ['sami']]]);
+  });
+
   it('is due on the contract deadline, else the baseline, else the plan', () => {
     expect([of('c').due, of('c').dueSource, of('c').otherDue]).toEqual(['2027-03-12', 'deadline', null]);
     expect([of('a').due, of('a').dueSource]).toEqual(['2027-03-05', 'baseline']);
