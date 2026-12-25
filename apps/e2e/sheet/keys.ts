@@ -1960,6 +1960,20 @@ const checks: Check[] = [
       return asWritten(first).includes('Project kick-off') ? null : `the next stop is "${first}"`;
     },
   },
+  ...(['archiving', 'kept'] as const).map(
+    (story): Check => ({
+      name: `archive: that nobody can remove a message once it is archived is said before it is, ${story === 'archiving' ? 'where the project has a conversation' : 'and not where nothing was written'}`,
+      story: `p4-archive/${story}`,
+      width: 1440,
+      run: async (page, lang) => {
+        const panel = page.getByRole('dialog', { name: pick(lang, 'Archive the project', 'أرشفة المشروع') });
+        if (story === 'kept') await page.getByRole('button', { name: pick(lang, 'Archive the project', 'أرشفة المشروع'), exact: true }).click();
+        await panel.waitFor();
+        const says = asWritten(await panel.innerText()).includes(pick(lang, 'Nobody can remove a message from the conversation once the project is archived', 'لا يستطيع أحد إزالة رسالة من المحادثة بعد أرشفة المشروع'));
+        return says === (story === 'archiving') ? null : `the panel ${says ? 'says it' : 'says nothing of it'}`;
+      },
+    }),
+  ),
   {
     name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
     story: 'p4-file/readersMeanwhile',
