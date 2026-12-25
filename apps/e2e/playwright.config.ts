@@ -66,6 +66,9 @@ export default defineConfig({
     // (docs/delivery-and-agile.md section 22.3). They make the database afresh before they start, so they
     // begin from the demo seed, before any project is made, whatever ran before them.
     { name: 'projects', testMatch: /\/projects\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Who is on a project that is running: people and companies added, corrected and taken back on Team and roles (section 4.5 there), on
+    // a database this file makes afresh, so it runs second under the same name.
+    { name: 'projects', testMatch: /\/people\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Step 3f-a's journeys of work in sprints (docs/delivery-and-agile.md section 22.3), on Wadi Ghaim refill app as its fixture
     // plays its history and its ceremonies through the server's routes. Each file makes the database afresh and plays the fixture
     // before it starts, and its journeys run in order, each building on what the one before leaves. The status, the charts and the

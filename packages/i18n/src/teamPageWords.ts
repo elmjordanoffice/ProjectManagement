@@ -1,12 +1,12 @@
 /**
  * What Team and roles says (docs/ui/pages/roles.md section 9; docs/ui/pages/sheets-states.md section 10): who is on the
  * project and on which side, the weeks ahead of our own people, who answers for each deliverable, one person's facts, and
- * inviting somebody. What the app already calls a role or a party is in `messages`. In Arabic a person is «شخص», so nobody
+ * adding, correcting and inviting somebody. What the app already calls a role or a party is in `messages`. In Arabic a person is «شخص», so nobody
  * is given a gender.
  */
 import { ARABIC, secondCount } from './counts';
-import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
-import { isolateName, personName } from './names';
+import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { isolateName, joinList, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -105,6 +105,59 @@ const words = {
       recorded: 'Someone who can’t sign in is never asked for a check-in. What they say can be written down for them.',
       told: 'Someone who can’t sign in is never asked for a check-in.',
     },
+    /** Somebody comes onto the project, from a side that is on it or from another company. */
+    adding: {
+      title: 'Add someone',
+      from: 'Add someone from {side}',
+      name: 'Name',
+      needsName: 'Write their name first.',
+      job: 'Job title',
+      another: 'Another company',
+      anotherNote: 'It comes onto the project with them',
+      company: 'The company’s name',
+      needsCompany: 'Write the company’s name first.',
+      here: 'This company is on the project already. Choose it above.',
+      kind: 'What is the company here?',
+      signs: 'Will they sign in?',
+      ways: { no: 'Not now', yes: 'Yes' },
+      noAccount: 'What they say is written down for them. You can invite them later.',
+      taken: 'Someone else here has this address.',
+      add: 'Add them',
+      invite: 'Add them and make the invitation',
+      added: 'Added {names}',
+      /** Why what was just added stays. */
+      stays: {
+        alreadyJoined: 'This can’t be undone: {name} has joined by now.',
+        linkHandedOn: 'This can’t be undone: the link was handed on. You can withdraw the invitation.',
+        givenSomething: 'This can’t be undone: {name} has been given something on the project by now.',
+        companyGiven: 'This can’t be undone: {company} has been given something on the project by now.',
+        othersFromThere: 'This can’t be undone: someone else has come from {company} by now.',
+      },
+    },
+    correcting: {
+      act: 'Correct',
+      person: 'Correct {name}',
+      title: 'Correct their details',
+      theirOwn: 'They have an account, so their name and email are theirs to change.',
+      moves: 'Their invitation is for {email}. If you change the address, that link stops working.',
+      moved: 'Saved. The link to the old address no longer works, so make a new invitation.',
+      rename: 'Change the name',
+      renameOf: 'Change the name: {name}',
+      company: 'The company’s name',
+      taken: 'Another company here has this name.',
+      nothing: 'Nothing has changed yet.',
+      save: 'Save',
+      saved: 'Saved: {name}',
+    },
+    /** A guest of the organisation comes from their own company, and never stands on our side. */
+    guests: {
+      ended: 'A guest of the organisation can’t be on our side, so their access has ended.',
+      still: 'A guest of the organisation, on our side.',
+      ask: 'An owner or an administrator can make them a member of the organisation.',
+      invite: 'If you invite them, they join as a member of the organisation.',
+      make: 'Make them a member',
+      makeOf: 'Make {name} a member of the organisation',
+    },
     asking: {
       title: 'Invite someone',
       else: 'Someone else',
@@ -130,7 +183,8 @@ const words = {
       choose: 'Say which side they come from.',
       member: 'This person is already on the project.',
       already: 'This person already has an invitation.',
-      guest: 'This person is a guest from another organisation. Invite them as an observer or a representative, or ask an administrator to make them a member.',
+      guest: 'This address belongs to a guest of the organisation. Choose the company they come from. If they work on our side, an owner or an administrator can make them a member of the organisation by inviting them.',
+      represents: 'This address belongs to someone who represents a client or a vendor in the organisation, so they stay a guest. Choose the company they come from. If they work on our side now, use another address of theirs.',
     },
     link: {
       ready: 'The invitation is ready to send',
@@ -252,6 +306,56 @@ const words = {
       recorded: 'من لا يمكنه الدخول لا يُطلب منه تقدير، ويمكن تدوين ما يقوله نيابةً عنه.',
       told: 'من لا يمكنه الدخول لا يُطلب منه تقدير.',
     },
+    adding: {
+      title: 'إضافة شخص',
+      from: 'إضافة شخص من {side}',
+      name: 'الاسم',
+      needsName: 'يلزم كتابة الاسم أولًا.',
+      job: 'المسمّى الوظيفي',
+      another: 'شركة أخرى',
+      anotherNote: 'تدخل المشروع مع هذا الشخص',
+      company: 'اسم الشركة',
+      needsCompany: 'يلزم كتابة اسم الشركة أولًا.',
+      here: 'هذه الشركة في المشروع بالفعل، ويمكن اختيارها أعلاه.',
+      kind: 'ما صفة الشركة هنا؟',
+      signs: 'هل يحتاج إلى الدخول؟',
+      ways: { no: 'ليس الآن', yes: 'نعم' },
+      noAccount: 'يُدوَّن ما يقوله نيابةً عنه، ويمكن دعوته لاحقًا.',
+      taken: 'العنوان نفسه لشخص آخر هنا.',
+      add: 'إضافته',
+      invite: 'إضافته وإنشاء الدعوة',
+      added: 'تمت إضافة {names}',
+      stays: {
+        alreadyJoined: 'لا يمكن التراجع، فقد قُبلت الدعوة: {name}.',
+        linkHandedOn: 'لا يمكن التراجع بعد تسليم الرابط، ويمكن سحب الدعوة.',
+        givenSomething: 'لا يمكن التراجع، فقد أُسند شيء من المشروع إلى {name}.',
+        companyGiven: 'لا يمكن التراجع، فقد أُسند شيء من المشروع إلى {company}.',
+        othersFromThere: 'لا يمكن التراجع، ففي المشروع الآن شخص آخر من {company}.',
+      },
+    },
+    correcting: {
+      act: 'تصحيح',
+      person: 'تصحيح بيانات {name}',
+      title: 'تصحيح البيانات',
+      theirOwn: 'لهذا الشخص حساب، فاسمه وبريده لا يغيّرهما غيره.',
+      moves: 'الدعوة على {email}، وعند تغيير العنوان يتوقف رابطها.',
+      moved: 'تم الحفظ. لم يعد رابط العنوان القديم يعمل، وتلزم دعوة جديدة.',
+      rename: 'تغيير الاسم',
+      renameOf: 'تغيير الاسم: {name}',
+      company: 'اسم الشركة',
+      taken: 'الاسم نفسه لشركة أخرى هنا.',
+      nothing: 'لم يتغير شيء بعد.',
+      save: 'حفظ',
+      saved: 'تم الحفظ: {name}',
+    },
+    guests: {
+      ended: 'لا يكون ضيف المؤسسة في فريقنا، ولذلك انتهى دخوله إلى المشروع.',
+      still: 'ضيف في المؤسسة، ضمن فريقنا.',
+      ask: 'يمكن لأحد مالكي المؤسسة أو مسؤوليها أن يجعله عضوًا فيها.',
+      invite: 'بدعوتك له يصبح عضوًا في المؤسسة.',
+      make: 'جعله عضوًا',
+      makeOf: 'جعل {name} عضوًا في المؤسسة',
+    },
     asking: {
       title: 'دعوة شخص',
       else: 'شخص آخر',
@@ -277,7 +381,8 @@ const words = {
       choose: 'يلزم تحديد الجهة.',
       member: 'هذا الشخص في المشروع بالفعل.',
       already: 'لدى هذا الشخص دعوة بالفعل.',
-      guest: 'هذا الشخص ضيف من جهة أخرى. يمكن أن يكون مراقبًا أو ممثلًا لجهته، أو أن يجعله أحد المسؤولين عضوًا.',
+      guest: 'هذا العنوان لضيف في المؤسسة، ويلزم اختيار الشركة التي يأتي منها. وإن كان يعمل ضمن فريقنا، فيمكن لأحد مالكي المؤسسة أو مسؤوليها أن يجعله عضوًا فيها بدعوته.',
+      represents: 'هذا العنوان لمن يمثل عميلًا أو مورّدًا في المؤسسة، فيبقى ضيفًا. ويلزم اختيار الشركة التي يأتي منها. وإن كان يعمل الآن ضمن فريقنا، فيلزم عنوان آخر له.',
     },
     link: {
       ready: 'الدعوة جاهزة للإرسال',
@@ -305,6 +410,7 @@ const words = {
 } as const satisfies Record<Locale, unknown>;
 
 type Letter = keyof (typeof words)['en']['duties']['parts'];
+export type TeamStays = keyof (typeof words)['en']['adding']['stays'];
 type SeesOf = keyof (typeof words)['en']['asking']['sees'];
 const FEW_DAYS = (n: number) => `${ARABIC.masculine[n]} أيام`;
 
@@ -348,6 +454,14 @@ export function teamPageWords(locale: Locale, today: string) {
     partOf: (letter: Letter) => w.duties.parts[letter],
     letterOf: (letter: Letter) => interpolate(w.duties.letter, { letter, part: w.duties.parts[letter] }),
     confirmAllOf: (n: number) => pluralise(locale, w.drafts.confirmAll, n),
+    addFromOf: (side: string) => interpolate(w.adding.from, { side: isolateName(locale, side) }),
+    addedOf: (person: string, company: string | null) => interpolate(w.adding.added, { names: joinList(locale, [personName(locale, person), ...(company ? [isolateName(locale, company)] : [])]) }),
+    staysOf: (why: TeamStays, person: string, company: string | null) => interpolate(w.adding.stays[why], { name: personName(locale, person), company: isolateName(locale, company ?? '') }),
+    correctOf: (name: string) => named(w.correcting.person, name),
+    movesOf: (email: string) => interpolate(w.correcting.moves, { email: isolate(email) }),
+    renameOfOf: (name: string) => interpolate(w.correcting.renameOf, { name: isolateName(locale, name) }),
+    savedOf: (name: string) => interpolate(w.correcting.saved, { name: isolateName(locale, name) }),
+    makeOfOf: (name: string) => named(w.guests.makeOf, name),
     seesOf: (role: SeesOf, party: string | null) =>
       role === 'client_rep' || role === 'vendor_rep' ? (party ? interpolate(w.asking.sees[role], { party: isolateName(locale, party) }) : w.asking.sees[`${role}Any`]) : w.asking.sees[role],
     untilOf: (on: string) => interpolate(w.link.until, { date: day(on) }),

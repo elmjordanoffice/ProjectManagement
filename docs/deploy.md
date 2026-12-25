@@ -181,7 +181,7 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 1. Open the address and sign in with the account you named in `ALMODEER_SIGN_UP_EMAILS`.
 2. *Organisation*, then *Settings*: give your space your organisation's name.
 3. *Organisation*, then *Projects*, *New project*, with its contract.
-4. In the project, *Team and roles*, *Invite someone*: copy the link and send it yourself. It works for 14 days, for that email address alone.
+4. In the project, *Team and roles*, *Add someone*: say that they will sign in, then copy the link and send it yourself. It works for 14 days, for that email address alone.
 
 ## Moving
 

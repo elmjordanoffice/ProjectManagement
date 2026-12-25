@@ -158,6 +158,8 @@ export interface StackCard {
   /** On the front card, under its words: "Needed by 15 March, in 5 days", or the clauses it rests on. */
   note?: ReactNode;
   answers: readonly { id: string; words: string }[];
+  /** The answer that was pressed, while it is on its way: it is lit where it stands. */
+  chosen?: string | null;
 }
 export interface CardStackProps {
   cards: readonly StackCard[];
@@ -166,6 +168,30 @@ export interface CardStackProps {
   did?: Did | null;
   /** What stands there once every card has been answered. */
   none: string;
+}
+
+/** A stack whose cards find their way to where they stand once it is drawn otherwise (`Deals.web.tsx`). */
+export interface DealsProps {
+  /** Which cards stand where, in a word: another word, and they move. */
+  when: string;
+  /** Every card there is, also those that aren't seen. */
+  cards: readonly string[];
+  still: boolean;
+  /** The answer that was pressed last, and the colours it is lit in while its card goes. */
+  pressed: { card: string; answer: string; ground: string; ink: string } | null;
+  /** Brings the next card to the front, as a press on it does. None where there is no other. */
+  onNext: (() => void) | null;
+  /** A thumb has taken the front card along, so what lies under it is seen; or it has let go. */
+  onLift: (lifted: boolean) => void;
+  style: ViewStyle;
+  children: ReactNode;
+}
+export interface FrontPlaceProps {
+  id: string;
+  still: boolean;
+  /** It can be taken along by a thumb. */
+  lifts: boolean;
+  children: ReactNode;
 }
 
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */

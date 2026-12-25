@@ -111,6 +111,15 @@ function Way({ data }: { data: ForTask }) {
     meta: { saysWhy: true },
     onSuccess: (_, { what }) => (hush(), tell(p.back[what].told), refresh()),
   });
+  // What the last press failed with is over once the other one is pressed.
+  const askThem = () => {
+    if (undo.isError) undo.reset();
+    share.mutate();
+  };
+  const takeBack = (of: { id: string; version: number }, what: 'remove' | 'delivery') => {
+    if (share.isError) share.reset();
+    undo.mutate({ id: of.id, version: of.version, what });
+  };
   const [justGiven] = useState(() => new Set<string>());
   const given = d ? `${d.id} ${d.round}` : '';
   if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(given);
@@ -219,7 +228,7 @@ function Way({ data }: { data: ForTask }) {
       note: deliveredNote(),
       end:
         (d?.actions.remove || d?.actions.takeBack === 'delivery') && justGiven.has(given) ? (
-          <Act small onPress={() => undo.mutate({ id: d.id, version: d.version, what: d.actions.remove ? 'remove' : 'delivery' })} waiting={undo.isPending}>
+          <Act small onPress={() => takeBack(d, d.actions.remove ? 'remove' : 'delivery')} waiting={undo.isPending}>
             {w.schedule.undo}
           </Act>
         ) : undefined,
@@ -288,7 +297,7 @@ function Way({ data }: { data: ForTask }) {
               {d.actions.share ? (
                 <View style={{ gap: 6 }}>
                   <Acts>
-                    <Act onPress={() => share.mutate()} waiting={share.isPending}>
+                    <Act onPress={askThem} waiting={share.isPending}>
                       {ask}
                     </Act>
                   </Acts>
@@ -299,7 +308,7 @@ function Way({ data }: { data: ForTask }) {
           ) : d.actions.share ? (
             <View style={{ gap: 6 }}>
               <Acts>
-                <Go onPress={() => share.mutate()} waiting={share.isPending}>
+                <Go onPress={askThem} waiting={share.isPending}>
                   {ask}
                 </Go>
                 {record}

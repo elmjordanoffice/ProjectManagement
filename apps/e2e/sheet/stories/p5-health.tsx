@@ -3,7 +3,7 @@ import { AreaView, type AreaViewProps } from '@/health/AreaView';
 import { areasOf, healthAt } from '@/health/compose';
 import { HealthView } from '@/health/HealthView';
 import { HealthWaiting } from '@/health/HealthWaiting';
-import { budgetOf, CHANCES, empty, loadOf, PACE, PAST, RECORDS, RELEASES, seenOf, SPRINT_FORECAST, SPRINTS, TOO_EARLY } from '@/health/test/portal';
+import { budgetOf, CHANCES, empty, loadOf, MIXED_EARLY, MIXED_FORECAST, PACE, PAST, RECORDS, RELEASES, RELEASES_EARLY, seenOf, SPRINT_FORECAST, SPRINTS, TOO_EARLY } from '@/health/test/portal';
 import type { RingDomain, RingRecords } from '@almodeer/domain';
 import { useLook } from '@/kit';
 import type { Stories } from '../story';
@@ -73,6 +73,8 @@ const stories: Stories = {
   'closing-risk': behind(seenOf({ assumptions: [], risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) }, { running: false, forecast: finished }), 'risk'),
   sprints: behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES })),
   'sprints-untied': behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: [] })),
+  mixed: behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: MIXED_FORECAST, releases: RELEASES })),
+  'mixed-early': behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: { ...SPRINTS, releases: RELEASES_EARLY.map(({ forecast, milestone }) => ({ forecast, due: milestone!.due, source: null })) }, forecast: MIXED_EARLY, releases: RELEASES_EARLY })),
   'sprints-governance': behind(seenOf({}, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES }), 'governance'),
   many: area('risk', { assumptions: many }),
   loading: page(<HealthWaiting failed={null} onRetry={() => {}} />),

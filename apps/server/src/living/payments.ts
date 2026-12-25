@@ -15,9 +15,10 @@ import {
   type ComposeProblem,
   type FactLink,
   type OutgoingContent,
+  type RequestToPrepare,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
-import { linkFrom, type LiveFact } from './load';
+import { currentFacts, linkFrom, type LiveFact } from './load';
 
 /**
  * Why a payment request cannot be composed now, beyond the instalment's own problems:
@@ -310,6 +311,35 @@ export async function composeFromAcceptance(
     methodChoice: method ?? null,
   });
   return { ok: true, id: inserted.rows[0]?.id ?? null };
+}
+
+/** The accepted deliveries with an instalment that no payment request was ever drafted for. One the project manager cancelled was their decision. */
+export async function neverRequested(tx: Tx, projectId: string): Promise<string[]> {
+  return (
+    await tx.execute<{ id: string }>(
+      sql`select a.id from acceptance a
+          where a.project_id = ${projectId} and a.status in ('accepted', 'deemed') and a.pay_fact_id is not null
+            and not exists (select 1 from outgoing o where o.acceptance_id = a.id)
+          order by a.accepted_on, a.id`,
+    )
+  ).rows.map((r) => r.id);
+}
+
+/**
+ * The milestones whose payment request waits for the project manager, because the step that drafts them on opening cannot: the
+ * clause gives two sums, or the contract doesn't say enough. An instalment that is claimed already is asked for elsewhere.
+ */
+export async function requestsToPrepare(tx: Tx, projectId: string): Promise<RequestToPrepare[]> {
+  const accepted = await neverRequested(tx, projectId);
+  if (accepted.length === 0) return [];
+  const facts = await currentFacts(tx, projectId);
+  const waiting: RequestToPrepare[] = [];
+  for (const id of accepted) {
+    const a = await readAcceptance(tx, id);
+    const composed = await draftFor(tx, a, a ? exactly(linkFrom(a, 'pay'), facts) : null, facts);
+    if (a && composed && !composed.ok && composed.problem !== 'duplicate') waiting.push({ taskId: a.task_id, name: a.task_name, sum: composed.problem === 'choose_method' });
+  }
+  return waiting;
 }
 
 /** An accepted delivery whose instalment nothing asks for: why, and what may be done about it. */

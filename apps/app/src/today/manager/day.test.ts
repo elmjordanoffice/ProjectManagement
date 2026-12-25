@@ -313,10 +313,18 @@ describe('dated and undated rows', () => {
     const kinds: LaterRow['kind'][] = ['review', 'approve', 'dates', 'documents', 'drafts', 'issues', 'questions', 'approach', 'gaps', 'lessons', 'rehearse'];
     for (const kind of kinds) {
       const row = laterThing({ key: kind, kind, count: 3 } as LaterRow, at('ar'));
-      expect(row.href, kind).toMatch(/^\/./);
+      expect('href' in row && row.href, kind).toMatch(/^\/./);
       expect(row.words, kind).toMatch(/[\u0600-\u06FF]/);
     }
-    expect(laterThing({ key: 's', kind: 'secondOpinion', plan: 'risk', count: 2 } as unknown as LaterRow, at('en')).href).toContain('/risk?focus=second-opinion');
+    expect(laterThing({ key: 's', kind: 'secondOpinion', plan: 'risk', count: 2 } as unknown as LaterRow, at('en'))).toMatchObject({ href: expect.stringContaining('/risk?focus=second-opinion') });
+  });
+
+  it('open the milestone a payment request waits for, by its name', () => {
+    const waits = (kind: 'sum' | 'payment', locale: 'en' | 'ar') => laterThing({ key: 'payment-g', kind, count: 1, milestone: { taskId: 'g', name: 'Go-live' } }, at(locale));
+    expect(waits('sum', 'en')).toEqual({ id: 'payment-g', count: 1, words: 'sum to choose for a payment request: Go-live', task: 'g' });
+    expect(waits('payment', 'en')).toEqual({ id: 'payment-g', count: 1, words: 'payment request to prepare: Go-live', task: 'g' });
+    // A name in other letters stands apart from the words around it.
+    expect(waits('sum', 'ar').words).toBe('طلب دفعة بانتظار اختيار المبلغ: \u2068Go-live\u2069');
   });
 });
 

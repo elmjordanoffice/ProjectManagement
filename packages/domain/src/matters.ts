@@ -338,7 +338,7 @@ export function acrossMatters(projects: readonly { projectId: string; matters: r
 export type LaterRow = Omit<WaitingRow, 'kind'> & { kind: WaitingRowKind | 'gaps' | 'lessons' | 'rehearse' | 'approach' };
 
 /** The rows of "Waiting for your decision" with no day on them. The rest are matters. */
-const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'drafts'];
+const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'payment', 'sum', 'drafts'];
 
 /**
  * "When you have time", for the managers. While facts wait to be checked, the reading's issues and

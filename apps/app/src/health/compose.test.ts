@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { slipText, type SlipBit } from '@almodeer/i18n';
 import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
 import type { HealthSeen } from './contract';
-import { budgetOf, CHANCES, empty, LOAD, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY } from './test/portal';
+import { budgetOf, CHANCES, empty, LOAD, MIXED_EARLY, MIXED_FORECAST, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY } from './test/portal';
 
 /** The words alone: spaces that hold a pair together and the marks that isolate a name are not read. */
 const plain = (words: string) => words.replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '');
@@ -128,9 +128,23 @@ describe('the finish', () => {
   });
 
   it('gives no sum where it follows the releases, and says how each comes about', () => {
-    const { pace, releases } = of(seenOf({}, { forecast: SPRINT_FORECAST }));
+    const { pace, follows } = of(seenOf({}, { forecast: SPRINT_FORECAST }));
     expect([pace!.sum, said(pace!.told)]).toEqual([null, '29 September, 29 days late']);
-    expect(releases).toHaveLength(2);
+    expect(follows).toHaveLength(2);
+  });
+
+  it('gives the pace of the work done step by step beside the releases, and what is counted as planned until it can be measured', () => {
+    const steps = 'Each step-by-step task left takes its days divided by 0.70, as 21 of the 30 days of that work planned by today are done.';
+    const mixed = seenOf({}, { forecast: MIXED_FORECAST });
+    expect(of(mixed).follows).toHaveLength(3);
+    expect(plain(of(mixed).follows[2]!)).toBe(steps);
+    const { finish } = methodOf(at(mixed), mixed);
+    expect(plain(finish!.parts[1]!.body)).toContain('a pace of 0.70. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.');
+    // One of the two is enough for a date, and what stands for the other is said.
+    const half = seenOf({}, { forecast: { ...MIXED_FORECAST, pace: null, agile: { ...MIXED_FORECAST.agile!, tooEarly: ['pace'] } } });
+    expect(plain(of(half).follows[2]!)).toBe('Each step-by-step task left takes the days planned for it. The pace of the step-by-step work is measured once enough of it was due by today.');
+    const early = seenOf({}, { forecast: MIXED_EARLY });
+    expect(plain(of(early).said!)).toBe('Done per sprint is measured once three sprints have closed. The pace of the step-by-step work is measured once enough of it was due by today.');
   });
 
   it('is a fact once it is finished, or was delivered and waits: nothing else is forecast of it', () => {

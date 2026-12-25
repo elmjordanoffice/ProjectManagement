@@ -238,13 +238,13 @@ describe('acrossMatters', () => {
 describe('laterRows', () => {
   const counts = (proposed: number): TodayCounts => ({
     pm: true, reading: { proposed, findingsOpen: 4, questionsOpen: 3 }, secondOpinion: [{ kind: 'charter', open: 3 }], toReview: ['schedule'], toApprove: 0,
-    contract: { datesToSet: 13, draftDocuments: 0, unanswered: 1, unansweredTask: 't' }, money: { requestsToCheck: 2, toDecide: 1, toLookBack: 1, slips: [] },
+    contract: { datesToSet: 13, draftDocuments: 0, unanswered: 1, unansweredTask: 't', toPrepare: [{ taskId: 'g', name: 'Go-live', sum: true }] }, money: { requestsToCheck: 2, toDecide: 1, toLookBack: 1, slips: [] },
     registers: { drafts: 3, draftsIn: null, pastDate: 1, pastDateIn: 'risk' }, willMiss: 1, people: 2,
   });
 
   it('holds what has no day, and leaves out what is a matter and the people to talk to', () => {
     const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false });
-    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['sum', 1], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
   });
 
   it('holds the reading’s issues and questions while the facts they rest on are not checked', () => {

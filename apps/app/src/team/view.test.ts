@@ -85,7 +85,7 @@ describe('who answers for what', () => {
   const d = (key: string) => ({ factId: `f-${key}`, key, label: key, taskId: null }) as Deliverables[number];
   const letter = (subjectKey: string, l: Letter['letter'], id: string, more: Partial<Letter> = {}) => ({ id: `${subjectKey}${id}`, subjectKind: 'deliverable', subjectKey, subject: subjectKey.replace(/^\w+:/, ''), taskId: null, person: { id, name: id, onProject: true }, letter: l, ...more }) as Letter;
   const here = new Set(['layla', 'dana', 'sami']);
-  const gap = (key: string) => ({ check: 'no_accountable', key, target: { kind: 'row', subjectKey: key, subjectKind: 'deliverable' } }) as unknown as OpenGap & DismissedGap;
+  const gap = (key: string) => ({ check: 'no_accountable', key: `row:${key}`, target: { kind: 'row', subjectKey: key, subjectKind: 'deliverable' } }) as unknown as OpenGap & DismissedGap;
   const read = (letters: Letter[], more = {}) => dutiesOf({ deliverables: [d('zulu'), d('alpha')], letters, onProject: here, gaps: null, ...more });
 
   it('keeps the contract’s order, then the tasks and the activities that have a letter', () => {
@@ -101,7 +101,8 @@ describe('who answers for what', () => {
 
   it('says that nobody is needed where somebody said so, and offers it where nobody has', () => {
     const [zulu, alpha] = read([], { gaps: { open: [gap('deliverable:zulu')], dismissed: [gap('deliverable:alpha')] } });
-    expect([zulu!.stands, zulu!.gap?.key, alpha!.stands, alpha!.gap]).toEqual(['none', 'deliverable:zulu', 'unneeded', null]);
+    // Both are answered, and taken back, by the name that the server keeps them under.
+    expect([zulu!.stands, zulu!.gap, alpha!.stands, alpha!.gap]).toEqual(['none', 'row:deliverable:zulu', 'unneeded', 'row:deliverable:alpha']);
   });
 
   it('reads from the letters alone for someone who reads no contract, and gives them nothing to change', () => {

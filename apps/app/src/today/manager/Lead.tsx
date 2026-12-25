@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { Matter } from '@almodeer/domain';
-import { headlines } from '@almodeer/i18n';
+import { headlines, outgoingPageWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
 import { heardAs } from '../../kit/Heard';
@@ -120,8 +120,10 @@ function Kinds() {
 
 /** A contract date met in the last days, whose work it was, and what it allows. */
 function MetTile({ met }: { met: DateMet }) {
-  const { layout } = useLook();
-  const { say, go, me, openTask, pm } = useDayPage();
+  const { layout, locale } = useLook();
+  const { day, say, go, me, openTask, pm } = useDayPage();
+  // Its request waits for the project manager in the milestone's own panel, beside the acceptance.
+  const waits = day.list!.later.find((row) => row.milestone?.taskId === met.taskId);
   const request = useOutgoing('outgoing', pm).data?.find((d) => d.kind === 'payment_request' && d.status === 'draft');
   const wide = layout === 'phone';
   const people = met.late.flatMap(({ who }) => (who.name ? [who] : [])).filter((who, i, all) => all.findIndex((one) => one.name === who.name) === i);
@@ -132,15 +134,18 @@ function MetTile({ met }: { met: DateMet }) {
       <Words weight="600" record="longer" style={{ marginTop: 14 }}>
         {met.name}
       </Words>
+      {waits?.kind === 'sum' ? <Words tone="mute" style={{ marginBottom: 6 }}>{outgoingPageWords(locale).note.two.title}</Words> : null}
       <LeadFoot behind={others.length ? { people: others, words: say.workOf(others.map((who) => who.name)) } : undefined}>
-        {request ? (
-          <Go arrow {...go({ href: `${PAGE_HREF.documents}/outgoing/${request.id}` })} wide={wide}>
+        {waits || request ? (
+          <Go arrow {...(waits ? openTask(met.taskId) : go({ href: `${PAGE_HREF.documents}/outgoing/${request!.id}` }))} wide={wide}>
             {say.met.request}
           </Go>
         ) : null}
-        <Second {...openTask(met.taskId)} wide={wide}>
-          {say.met.acceptance}
-        </Second>
+        {waits ? null : (
+          <Second {...openTask(met.taskId)} wide={wide}>
+            {say.met.acceptance}
+          </Second>
+        )}
       </LeadFoot>
     </Tile>
   );

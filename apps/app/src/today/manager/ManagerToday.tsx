@@ -27,7 +27,7 @@ import { QuestionsTile } from './Questions';
 import { nextInContract } from './ready';
 import { ReplanTile } from './Replan';
 import { useRetrospective } from '../Retrospective';
-import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpare } from './Rest';
+import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpareBeside } from './Rest';
 import { comingBeside } from './rows';
 import { Stands, useStands } from '../Stands';
 import { AnnouncedTile, useMarks } from '../Talk';
@@ -86,7 +86,8 @@ function TheDay() {
   const unplanned = lead?.kind === 'contract' || lead?.kind === 'plan';
   const begun = lead?.kind !== 'facts' && !unplanned;
   const comes = useComing();
-  const waiting = useSpare().length > 0;
+  const spares = useSpareBeside(lead);
+  const waiting = spares.length > 0;
   const ahead = begun || comes.length > 0;
   // A day with nothing late has the time for what is next, where the page has the room. What goes on has the place of an empty list.
   const calm = begun && (!lead || lead.kind === 'met');
@@ -126,7 +127,7 @@ function TheDay() {
         <Stands of={stands} beside={nextDate && { of: nextDate, name: say.tiles.nextDate }} first={first === 0} />
         {coming ? <ComingTile size={spare || instead ? (one ? 'beside' : 'lead') : 'full'} of={coming} every={comes.length} /> : null}
         {instead ? <GoesOnTile lead={lead} size={after} /> : null}
-        {spare ? <SpareTile size={after} name={begun ? say.parts.spare : say.parts.after} /> : null}
+        {spare ? <SpareTile size={after} name={begun ? say.parts.spare : say.parts.after} of={spares} /> : null}
         {room.goesOn ? <GoesOnTile lead={lead} size="half" /> : null}
         {retrospective}
         <Foot />

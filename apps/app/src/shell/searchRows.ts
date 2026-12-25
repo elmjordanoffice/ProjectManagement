@@ -84,7 +84,8 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
     const all: [offered: boolean, id: string, label: string, icon: IconComponent, target: Row['target']][] = [
       [runs && has('risks'), 'add-risk', m.registerPages.add.risk, WarningIcon, doing(() => add('risk'))],
       [runs && has('decisions'), 'add-decision', frameWords(locale).search.decide, ScalesIcon, doing(() => add('decision'))],
-      [!!project && (runsProject(projectRole) || orgRole === 'owner' || orgRole === 'admin'), 'invite', m.team.invite, UserPlusIcon, go(`${PAGE_HREF.team}?invite=1`)],
+      // Whoever runs the project adds people to it. The organisation's owners and administrators, who don't, invite them.
+      [!!project && !project.archivedOn && (runs || orgRole === 'owner' || orgRole === 'admin'), 'invite', runs ? m.team.add : m.team.invite, UserPlusIcon, go(`${PAGE_HREF.team}?invite=1`)],
       // On a phone a task is added with the Schedule's short panel (UX-09).
       [edits, 'add-task', m.plan.addTask, PlusIcon, layout === 'phone' ? go(`${PAGE_HREF.schedule}?add=task`) : added(false)],
       [edits, 'add-milestone', m.plan.addMilestone, DiamondIcon, added(true)],

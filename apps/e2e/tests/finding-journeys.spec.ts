@@ -24,7 +24,7 @@ test('search finds a task by name or row number, opens it in the task panel, and
   // An empty field offers the first of what can be done from anywhere, and names the rest, each one the server would allow.
   await page.keyboard.press('Control+k');
   const actions = page.getByRole('group', { name: 'Do', exact: true });
-  await expect(actions.getByRole('option')).toHaveText([/^Add a risk/, /^Add a question to decide/, /^Invite someone/, /^Every action/]);
+  await expect(actions.getByRole('option')).toHaveText([/^Add a risk/, /^Add a question to decide/, /^Add someone/, /^Every action/]);
   await actions.getByRole('option', { name: /^Every action/ }).click();
   for (const action of ['Add task', 'Add milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments late or at risk', 'New project', 'Keyboard shortcuts']) {
     await expect(page.getByRole('option', { name: new RegExp(`^${action}`) })).toBeVisible();

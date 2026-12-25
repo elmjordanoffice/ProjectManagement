@@ -86,6 +86,8 @@ export interface TodayCounts {
     unanswered: number;
     /** The first delivery left unanswered: its milestone, which the row opens. */
     unansweredTask: string | null;
+    /** The accepted milestones whose payment request waits for the project manager. */
+    toPrepare: RequestToPrepare[];
   };
   /** Client requests to check, decisions to make and to look back on, and the open slip decisions; null until the logs are read. */
   money: { requestsToCheck: number; toDecide: number; toLookBack: number; slips: string[] } | null;
@@ -99,6 +101,13 @@ export interface TodayCounts {
   willMiss: number;
   /** The project manager's people prompts, as a count, shown and never counted: the prompts themselves never leave their project's Today. */
   people: number;
+}
+
+/** An accepted milestone whose payment request code cannot draft. `sum`: its clause gives two sums, and the project manager chooses. */
+export interface RequestToPrepare {
+  taskId: string;
+  name: string;
+  sum: boolean;
 }
 
 /**
@@ -399,7 +408,7 @@ export interface TodayCountSources {
   /** `outgoing.list` (the outgoing view), for the project manager. */
   outgoing: readonly { status: string }[] | null | undefined;
   /** `acceptance.forProject`, for the managers. */
-  deliveries: { unansweredInTime: number; deliveries: readonly { reviewState: string; task: { id: string } }[] } | null | undefined;
+  deliveries: { unansweredInTime: number; deliveries: readonly { reviewState: string; task: { id: string } }[]; toPrepare: readonly RequestToPrepare[] } | null | undefined;
   /** `decisions.list`. */
   decisions:
     | {
@@ -448,6 +457,7 @@ export function todayCounts(s: TodayCountSources): TodayCounts | null {
       draftDocuments: s.pm ? (s.outgoing ?? []).filter((d) => d.status === 'draft').length : 0,
       unanswered: s.pm ? (s.deliveries?.unansweredInTime ?? 0) : 0,
       unansweredTask: unanswered?.task.id ?? null,
+      toPrepare: s.pm ? [...(s.deliveries?.toPrepare ?? [])] : [],
     },
     money: decisions
       ? {
@@ -482,6 +492,8 @@ export const WAITING_ROW_KINDS = [
   'approve',
   'dates',
   'documents',
+  'payment',
+  'sum',
   'unanswered',
   'requests',
   'decide',
@@ -502,14 +514,16 @@ export interface WaitingRow {
   plan?: PlanKind;
   /** The plans a review row names. */
   plans?: PlanKind[];
+  /** The milestone a payment request waits for, which the row opens. */
+  milestone?: { taskId: string; name: string };
 }
 
 /**
  * The rows of "Waiting for your decision", in their order, each only when it counts something: the
  * reading's, the plan set's, the contract's (after the plans and before the commitments,
  * docs/living-plans.md 3), client requests and decisions, the registers', the commitments that will
- * miss, and the people prompts. Documents, silent reviews, decisions to make and the people prompts
- * are the project manager's alone.
+ * miss, and the people prompts. Documents, payment requests, silent reviews, decisions to make and the
+ * people prompts are the project manager's alone.
  */
 export function waitingRows(c: TodayCounts): WaitingRow[] {
   const rows: WaitingRow[] = [];
@@ -527,6 +541,7 @@ export function waitingRows(c: TodayCounts): WaitingRow[] {
   add({ key: 'dates', kind: 'dates', count: c.contract.datesToSet });
   if (c.pm) {
     add({ key: 'documents', kind: 'documents', count: c.contract.draftDocuments });
+    for (const { taskId, name, sum } of c.contract.toPrepare) add({ key: `payment-${taskId}`, kind: sum ? 'sum' : 'payment', count: 1, milestone: { taskId, name } });
     add({ key: 'unanswered', kind: 'unanswered', count: c.contract.unanswered });
   }
   if (c.money) {

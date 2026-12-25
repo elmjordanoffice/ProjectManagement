@@ -148,6 +148,8 @@ export const scopePageAr: typeof scopePageEn = {
     checks: 'الفحوص',
     noChecks: 'لا فحص بعد',
     checked: '{state}، {day}',
+    checkedBy: '{state} في {day}، بحسب {name}',
+    lastBy: 'آخر تسجيل باسم {name}',
     acceptedHow: '{day}، {how}',
     answerBy: 'موعد ردهم {day}',
     evidence: 'ما يُثبته',
