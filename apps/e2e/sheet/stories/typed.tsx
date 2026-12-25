@@ -16,6 +16,7 @@ import Conversation from '../../../app/app/(app)/run/conversation';
 import ProjectRoute from '../../../app/app/(app)/settings/project';
 import Today from '../../../app/app/(app)/today/index';
 import talk from '../answers/p1-conversation.json';
+import yousef from '../answers/p1-mine.json';
 import parties from '../answers/p1-party.json';
 import layla from '../answers/p1-today.json';
 import settings from '../answers/p5-settings.json';
@@ -130,6 +131,7 @@ function refusedOnce(): Answers {
 const stories: Stories = {
   newItem: served({ at: '/plan/backlog', answers: refusedOnce() }, BacklogScreen),
   template: served({ at: '/settings/project', answers: { ...(settings.qamar as unknown as Answers), 'projects.saveAsTemplate': new Refused('INTERNAL_SERVER_ERROR') } }, ProjectRoute),
+  ownAnswer: served({ at: '/today', answers: { ...(yousef as unknown as Answers), 'commitments.expectLanding': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
   check: whole({ facts: manages(() => ({ here: { space: 'plan', page: 'scope' } })), behind: <CheckAgain /> }),
   meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
   standup: served({ at: '/today', params: {}, answers: lina }, StandupAgain),

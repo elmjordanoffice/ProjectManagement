@@ -1041,6 +1041,30 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'typed again: the day and the words of an answer on My day are back when it is opened again, in memory only, and the keyboard isn’t taken',
+    story: 'typed/ownAnswer',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Say when it will be done', 'تحديد موعد إنجازها') }).click();
+      const days = panel.getByRole('radiogroup', { name: pick(lang, 'The day it will be done', 'يوم الإنجاز') }).getByRole('radio');
+      const field = panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي قد يساعد؟') });
+      const words = 'The list of interfaces from the hospital';
+      await open();
+      await days.nth(3).click();
+      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await field.fill(words);
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It hasn’t been sent yet.', 'هذا ما كتبته من قبل، ولم يُرسل بعد.')).waitFor();
+      if ((await days.nth(3).getAttribute('aria-checked')) !== 'true' || (await field.inputValue()) !== words) return 'opened again, it doesn’t hold the answer that was begun';
+      if ((await focused(page)).tag === 'TEXTAREA') return 'the keyboard went into the field by itself';
+      const left = await page.evaluate((words) => Object.keys(localStorage).filter((key) => localStorage.getItem(key)!.includes(words)), words);
+      return left.length ? `the device holds it, in ${left.join(', ')}` : null;
+    },
+  },
+  {
     name: 'a delivery: what the client began to answer is back when it is opened again, and isn’t offered once it was taken back and delivered again',
     story: 'typed/delivery',
     width: 390,

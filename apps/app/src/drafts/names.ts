@@ -112,6 +112,8 @@ export const DRAFTS = {
   review: inMemory,
   /** What a message is being turned into. It begins with somebody else's words, which go when they remove them. */
   fromMessage: inMemory,
+  /** The answer on My day to when a piece will be done, or how sure its owner is, with what would help. */
+  ownAnswer: inMemory,
   habit: inMemory,
   checkIn: inMemory,
   landing: inMemory,
