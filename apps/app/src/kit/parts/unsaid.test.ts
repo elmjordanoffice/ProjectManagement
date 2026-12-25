@@ -71,9 +71,17 @@ function saidIn(file: ts.SourceFile): Set<string> {
   return read;
 }
 
+/** `save.mutateAsync().then(done, () => undefined)`: the press goes on only where it was saved, and leaves the failure to the page. */
+function leftToThePage(call: ts.CallExpression): boolean {
+  const then = call.parent;
+  if (!ts.isPropertyAccessExpression(then) || !ts.isCallExpression(then.parent)) return false;
+  const last = then.parent.arguments.at(-1);
+  return !!last && ts.isArrowFunction(last) && last.body.getText() === 'undefined';
+}
+
 /** The changes that a file presses and whose failure it does nothing with, by name: `steps.reopen`. */
 export function unsaid(text: string): string[] {
-  if (!text.includes('.mutate(')) return [];
+  if (!/\.mutate(Async)?\(/.test(text)) return [];
   const file = parsed(text);
   const read = saidIn(file);
   const declared = declarations(file);
@@ -81,7 +89,7 @@ export function unsaid(text: string): string[] {
   const found = new Set<string>();
   for (const call of all(file, ts.isCallExpression)) {
     const to = call.expression;
-    if (!ts.isPropertyAccessExpression(to) || to.name.text !== 'mutate') continue;
+    if (!ts.isPropertyAccessExpression(to) || !(to.name.text === 'mutate' || (to.name.text === 'mutateAsync' && leftToThePage(call)))) continue;
     const change = plain(to.expression);
     const names = change.split('.');
     // The server itself is asked by a longer name, inside the change: `client.outgoing.reopen.mutate()`.
@@ -101,6 +109,8 @@ describe('a change that fails', () => {
     expect(page('const again = useAnswer(id);', "again.mutate('made_risk')")).toEqual(['again']);
     expect(page('const steps = useSteps(page);', 'steps.reopen.mutate(undefined, { onSuccess: () => tell(w.reopened) })', '{steps.again.error ? <NotSaved /> : null}')).toEqual(['steps.reopen']);
     expect(page('const save = useMutation({ mutationFn, onError: refresh });', 'save.mutate()')).toEqual(['save']);
+    expect(page('const save = useSave();', 'void save.mutateAsync(id).then(form.done, () => undefined)')).toEqual(['save']);
+    expect(page('const save = useSave();', 'void save.mutateAsync(id).catch(setWhy)')).toEqual([]);
   });
 
   it('may be drawn, set or said, whatever name it goes by', () => {

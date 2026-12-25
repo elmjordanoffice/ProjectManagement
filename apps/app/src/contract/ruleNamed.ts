@@ -7,11 +7,12 @@ import { usePlan } from '../plan/data';
 import type { Named } from '../registers/Stands';
 import { useConfirmed } from './confirmed';
 
-export function useRuleNamed(of: RuleForm): Named<RuleForm> {
+/** `here`: the rule itself has come. The facts and the plan are asked for after it, or in one request with them it would wait for both. */
+export function useRuleNamed(of: RuleForm, here: boolean): Named<RuleForm> {
   const { m, locale } = useLook();
   const r = m.dates.rule;
-  const facts = useConfirmed().data ?? [];
-  const tasks = usePlan().data?.tasks ?? [];
+  const facts = useConfirmed(here).data ?? [];
+  const tasks = usePlan(here).data?.tasks ?? [];
   const factOf = (id: string | null) => {
     const fact = facts.find((f) => f.id === id);
     return fact ? itemTitle({ kind: fact.kind, fields: fact.fields } as AnyItem) : null;

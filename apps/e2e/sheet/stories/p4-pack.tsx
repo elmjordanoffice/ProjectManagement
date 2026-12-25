@@ -73,8 +73,8 @@ export default {
   gone: page(got(draft, { sheet: { ...draft.sheet, payments: draft.sheet.payments!.map((p) => ({ ...p, out: 'Hana Aziz' })) } })),
   /** Three milestones: on time, late by longer than days can be shown for, and one that isn't delivered. */
   three: page(got(draft, { sheet: { ...draft.sheet, milestones: [{ ...golive!, id: 'm1', name: 'Design accepted', dueOn: '2026-05-01', doneOn: '2026-05-01', acceptance: { how: 'deemed', on: '2026-05-15', by: null, clause: '4.2' } }, { ...golive!, id: 'm2', dueOn: '2026-07-01', doneOn: '2026-10-28' }, { ...golive!, id: 'm3', name: 'Second building', done: false, doneOn: null, acceptance: { how: 'none', on: null, by: null, clause: null } }] as Managed['sheet']['milestones'] } })),
-  writing: page(got(draft, { letter: { deputy: true, drafting: true, failed: false } })),
-  off: page(got(draft, { letter: { deputy: false, drafting: false, failed: false } })),
+  writing: page(got(draft, { letter: { deputy: true, drafting: true, ended: {} } })),
+  off: page(got(draft, { letter: { deputy: false, drafting: false, ended: {} } })),
   empty: page({ ...got(draft, { sheet: { ...draft.sheet, items: [] }, covers: {} }), 'closurePack.offers': { ...pack.offers, offers: [] } }),
   /** What could go with it is on its way, or didn't come: it is never said that there is nothing. */
   offersComing: page({ ...got(draft, { sheet: { ...draft.sheet, items: [] }, covers: {} }), 'closurePack.offers': undefined }),

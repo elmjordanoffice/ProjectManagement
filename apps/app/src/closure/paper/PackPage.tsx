@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { closurePaperWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, deputyDoneWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { useForm } from '../../drafts/useDraft';
 import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
@@ -23,6 +23,7 @@ import { InLanguage } from '../../links/InLanguage';
 import { stillOpens, type Made } from '../../links/made';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { REPORTS_PAGE } from '../../reports/page/hrefs';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { lostOf } from '../../ui/untilHere';
@@ -209,7 +210,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   if (made && (draft || !stillOpens(made, links))) setMade(null);
   const offers = usePackOffers(pack.id, edits);
   const settling = useToSettle(pack, language);
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
   const notes = useDraftNotes({
     pack,
     language,
@@ -390,7 +391,7 @@ function Beside({ pack, failed }: { pack: ManagerPack; failed: unknown }) {
   const refused = usePackRefusal(pack.party);
   return (
     <View style={{ gap: 8 }}>
-      {pack.actions.approve ? <SendsNothing /> : null}
+      {pack.actions.approve ? <SendsNothing writing={pack.letter.drafting ? deputyDoneWords(locale).pack.approve : null} /> : null}
       <Words as="note" tone="mute">
         {interpolate(closurePaperWords(locale).note.yours, { party: isolateName(locale, pack.party) })}
       </Words>
@@ -414,7 +415,6 @@ function Approve({ pack, steps: { approve }, settling, manager, first, onSettle,
     <ApproveGo
       waits={pack.actions.approve ? null : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}
       settle={first ?? (waits.length ? { words: pluralise(locale, onlyFiles ? w.settle.files : w.settle.things, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null)}
-      writing={pack.letter.drafting ? words.note.writing : null}
       words={w}
       approve={approve}
       why={why}

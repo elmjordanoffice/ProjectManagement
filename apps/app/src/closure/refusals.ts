@@ -26,7 +26,7 @@ export function usePackRefusal(party = ''): (error: unknown) => string | undefin
       case 'shareRefused':
         return w.shareRefused;
       case 'projectArchived':
-        return m.closure.answer.archived;
+        return m.reports.errors.projectArchived;
       case 'changedElsewhere':
       case 'CONFLICT':
         return m.reports.errors.changedElsewhere;

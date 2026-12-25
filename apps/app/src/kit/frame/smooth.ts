@@ -54,10 +54,19 @@ export interface Asked {
 
 /** What is in a box takes a press on the spot it was opened from only this long after, in milliseconds. */
 export const TAKES = 130;
-/** A finger's width, in points. */
+/** A finger's width, in points, and how far a mouse slips in a shaking hand. */
 const SPOT = 44;
-/** Whether a press is only the second half of a double press on what opened the box: then it does nothing in there. */
-export const isSecond = (asked: Asked | null, one: Asked) => asked !== null && one.time - asked.time < TAKES && Math.hypot(one.x - asked.x, one.y - asked.y) < SPOT;
+const SLIP = 8;
+/**
+ * Whether the browser counts a press of the mouse as the first of its kind: a double click's second half is counted two. Not
+ * every browser counts a finger's, and nothing is said of it.
+ */
+export const isFirst = ({ pointerType, detail }: { pointerType?: unknown; detail?: unknown }) => pointerType === 'mouse' && detail === 1;
+/**
+ * Whether a press is only the second half of a double press on what opened the box: then it does nothing in there. One that is
+ * counted as the first of its kind is a press of its own, unless the hand has only slipped a little.
+ */
+export const isSecond = (asked: Asked | null, one: Asked, first = false) => asked !== null && one.time - asked.time < TAKES && Math.hypot(one.x - asked.x, one.y - asked.y) < (first ? SLIP : SPOT);
 
 /** Where something is on its way, and how fast it goes, in ways a second. */
 export interface Going {

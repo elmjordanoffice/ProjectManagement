@@ -13,6 +13,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { unzipSync } from 'fflate';
+import { FixtureProvider, NO_USAGE } from '@almodeer/ai';
 import { createDb, createPool, DEMO } from '@almodeer/db';
 import { FileGone, LocalEncryptedStore } from '../src/files';
 import { runPackExport } from '../src/closure/jobs';
@@ -73,6 +74,63 @@ describe('Deputy’s letter and a manager’s edit (review finding 11)', () => {
     expect(en.sentences.map((s) => [s.origin, s.by, s.text])).toEqual([['added', 'Hana Aziz', 'The pack lists what Sarab Systems hands over to Qamar Health Cluster.']]);
     expect(ar.sentences.every((s) => s.origin === 'deputy')).toBe(true);
     expect(after.letterFrom).toBe('manager');
+    expect(after.letter).toMatchObject({ drafting: false, ended: { en: 'theirs', ar: 'written' } });
+  });
+
+  it('keeps a letter of which none of Deputy’s new sentences holds, and says that Deputy couldn’t write it until a manager has', async () => {
+    const stood = (await managerView()).documents.map((d) => d.letter.sentences);
+    // No line says anything of 99 clinics.
+    const wrote = vi.spyOn(FixtureProvider.prototype, 'complete').mockImplementation(async (request) => ({ output: request.schema.parse({ sentences: [{ text: 'All 99 clinics are live.', refs: ['H1'] }] }), model: 'test-fixture', usage: NO_USAGE, replayed: false }));
+    p.deputy(true);
+    try {
+      await p.api('hana').closurePack.draftLetter.mutate({ id: pack });
+      await p.built.worker.drain();
+    } finally {
+      p.deputy(false);
+      wrote.mockRestore();
+    }
+    const after = await managerView();
+    expect(after.documents.map((d) => d.letter.sentences)).toEqual(stood);
+    expect(after.letter.ended).toEqual({ en: 'failed', ar: 'failed' });
+    expect((await p.owner.query('select status, error, kept, dropped from assistant_action where subject_id = $1 order by created_at desc, id desc limit 1', [pack])).rows).toEqual([{ status: 'failed', error: 'nothing_kept', kept: 0, dropped: 2 }]);
+    await p.api('hana').closurePack.editLetter.mutate({ id: pack, version: after.version, language: 'ar', sentences: [{ text: 'كتبت هناء هذا بنفسها.', from: null }] });
+    expect((await managerView()).letter.ended).toEqual({ en: 'failed', ar: 'theirs' });
+  });
+
+  it('records a letter as failed whose asker manages the project no more', async () => {
+    const yousefIs = (role: string) => p.owner.query('update project_member set role = $3 where project_id = $1 and user_id = $2', [p.qlr.project, DEMO.users.yousef.id, role]);
+    p.deputy(true);
+    try {
+      await yousefIs('co_manager');
+      expect(await p.api('yousef').closurePack.draftLetter.mutate({ id: pack })).toEqual({ queued: true });
+      await yousefIs('team');
+      await p.built.worker.drain();
+    } finally {
+      await yousefIs('team');
+      p.deputy(false);
+    }
+    expect((await managerView()).letter).toMatchObject({ drafting: false, ended: { en: 'failed', ar: 'failed' } });
+    expect((await p.owner.query('select requested_by, status, error from assistant_action where subject_id = $1 order by created_at desc, id desc limit 1', [pack])).rows).toEqual([{ requested_by: DEMO.users.yousef.id, status: 'failed', error: 'not_manager' }]);
+  });
+
+  it('takes no request for Deputy’s words once the project is archived, for the pack or a report, as it takes no other change', async () => {
+    const hana = p.api('hana');
+    const { id: report } = await hana.reports.create.mutate({ projectId: p.qlr.project, kind: 'weekly_status', language: 'en', milestoneTaskId: null });
+    await hana.archive.archive.mutate({ projectId: p.qlr.project, note: 'Closed for now.' });
+    p.deputy(true);
+    try {
+      for (const ask of [() => hana.reports.draftWords.mutate({ id: report }), () => hana.closurePack.draftLetter.mutate({ id: pack })]) {
+        const refused = await ask().catch((e: unknown) => e);
+        expect([code(refused), message(refused)]).toEqual(['BAD_REQUEST', 'projectArchived']);
+      }
+      expect((await p.owner.query("select count(*)::int as n from job where kind in ('draft_report', 'draft_handover_letter') and status in ('queued', 'running')")).rows).toEqual([{ n: 0 }]);
+    } finally {
+      p.deputy(false);
+      const { guests } = await hana.archive.restoreSheet.query({ projectId: p.qlr.project });
+      await hana.archive.restore.mutate({ projectId: p.qlr.project, note: 'Open again.', guests: guests.map((g) => g.userId), managerId: null });
+    }
+    const { version } = await hana.reports.get.query({ projectId: p.qlr.project, id: report, locale: 'en' }).then((v) => (v.view === 'manager' ? v : Promise.reject(new Error('Hana manages QLR'))));
+    await hana.reports.cancel.mutate({ id: report, version });
   });
 });
 

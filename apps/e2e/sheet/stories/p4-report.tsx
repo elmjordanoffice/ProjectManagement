@@ -6,7 +6,7 @@ import { Refused, served, type Answers } from '../served';
 const { draft, flagged, edited, hana, approved, sent, monthly, weekly, steering, sponsor, closure, salma, omar } = pages;
 const page = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/report/reports/r1', params: { id: 'r1', ...params }, answers: { ...project, 'reports.rules': rules, 'reports.list': ({ view }: { view: 'drafts' | 'sent' }) => lists.scheduled[view], ...answers } }, () => <ReportPage id="r1" />);
 /** The notes are in the reader's language, so each has its own answer. */
-const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}): Answers => ({ 'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...of[locale], ...over }) });
+const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}): Answers => ({ 'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...of[locale], ended: {}, ...over }) });
 const words = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> | null) => ({ words: Object.fromEntries((['en', 'ar'] as const).map((l) => [l, over && of.en.words[l] ? { ...of.en.words[l], ...over } : null])) as Managed['words'] });
 const nothing = Object.fromEntries(Object.keys(draft.en.actions).map((k) => [k, false])) as Managed['actions'];
 const deputyWrote = (text: string) => ({ text, origin: 'deputy' as const, by: null, refs: [] });
@@ -24,7 +24,7 @@ const course = (): Answers => {
     return { version: next.en.version, title: next.en.title };
   };
   return {
-    'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...at[locale], ...written(at) }),
+    'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...at[locale], ended: {}, ...written(at) }),
     'reports.approve': () => to(approved),
     'reports.setEntries': () => to(draft),
     'reports.setBlocks': () => to(edited),
@@ -51,6 +51,8 @@ export default {
   settle: page(got(flagged, written(flagged, { stale: true }))),
   edited: page(got(edited, written(edited))),
   writing: page(got(draft, { ...words(draft, null), drafting: true })),
+  /** Asked for again, over an opening from before the records changed: it can be kept, changed or approved all the same. */
+  writingAgain: page(got(draft, { ...written(draft, { stale: true }), drafting: true })),
   noWords: page(got(draft, words(draft, null))),
   coManager: page({ ...as({ myRole: 'co_manager' }), ...got(hana, written(hana)) }),
   late: page(got(draft, { ...written(draft), late: true, occursOn: '2027-03-08' })),

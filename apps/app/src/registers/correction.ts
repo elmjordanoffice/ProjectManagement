@@ -71,3 +71,15 @@ export function tell<D extends object>(held: Held<D>, version: number, now: D): 
  * record has nobody else's words in it, so it only goes on from what the panel starts with today.
  */
 export const again = <D extends object>(held: Held<D>, version: number, now: D): Held<D> => (version ? tell(settled(held, version, now), version, now).held : set(beganAt(version, now), held.mine, now));
+
+/** What a person judges a record by in a panel that takes one decision, and whether the server has refused that as an older one. */
+export interface Judged<T> {
+  of: T;
+  refused: boolean;
+}
+
+/**
+ * The record as it was when the panel opened for it, until it was refused as an older one and has been read again. Another
+ * record in the same panel begins as it stands: what is sent is always of the one that is shown.
+ */
+export const judged = <T extends { id: string; version: number }>(was: Judged<T>, now: T): Judged<T> => (was.of.id !== now.id || (was.refused && now.version > was.of.version) ? { of: now, refused: false } : was);

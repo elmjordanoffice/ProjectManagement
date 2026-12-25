@@ -21,9 +21,10 @@ const PLAN_TITLES: Record<(typeof PLAN_KINDS)[number], string> = {
   communication: 'Communication plan',
 };
 
-/** Asks for a second opinion on the plan open on the page and waits until Deputy has given it. */
-async function askForSecondOpinion(page: Page) {
-  await page.getByRole('button', { name: /^(Ask for a second opinion|Ask again)$/ }).click();
+/** Asks for a second opinion on the plan open on the page and waits until Deputy has given it. While points of the one before it are open, another is asked for in the page's menu. */
+async function askForSecondOpinion(page: Page, { open = false } = {}) {
+  if (open) await fromMore(page, 'Ask for a new opinion');
+  else await page.getByRole('button', { name: /^(Ask for a second opinion|Ask again)$/ }).click();
   // From fixtures it comes in moments, so that Deputy is checking may never be drawn: what stood before it is gone, and so is that.
   await expect(page.getByText(/^(No second opinion yet|Something here changed since\.)$/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Deputy is checking it' })).toHaveCount(0, { timeout: 60_000 });
@@ -861,7 +862,8 @@ test('what a colleague writes in a plan meanwhile is shown under a gap that is f
   await fill(['', '']);
   await page.goto('/plan/plans/scope');
   await expect(heading(page, 'Scope statement')).toBeVisible();
-  await askForSecondOpinion(page);
+  // The one it had on the phone, before this, has open points still.
+  await askForSecondOpinion(page, { open: true });
 
   // Hana's words for the first reach the server before the page has heard of them.
   const [mine, theirs] = ['The client signs the acceptance form within its review period.', 'Hana’s criteria: both sides sign the design.'];

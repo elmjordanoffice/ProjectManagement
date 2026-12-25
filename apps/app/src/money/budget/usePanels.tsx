@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { useLanding, useLook, type Did } from '../../kit';
+import { useLanding, useLook, useTell, type Did } from '../../kit';
 import { ExportPanel } from '../../registers/ExportPanel';
+import { useShut } from '../../state/goOn';
 import type { BudgetActs, BudgetOpen, BudgetSeen, OnDone } from './contract';
 import { CostForm, CostPanel } from './CostPanels';
 import { ImportPanel } from './ImportPanel';
@@ -16,18 +17,19 @@ export type BudgetDid = Did & { at: 'lines' | 'costs' };
 export function usePanels(seen: BudgetSeen, acts: BudgetActs, opens: BudgetOpen): { open: (what: BudgetOpen) => void; did: BudgetDid | null; panels: ReactNode } {
   const { m } = useLook();
   const land = useLanding();
+  const tell = useTell();
   const [now, open] = useState<BudgetOpen>(opens);
   const [did, setDid] = useState<BudgetDid | null>(null);
   const { lines, costs } = seen.page;
-  const close = () => open(null);
+  const close = useShut(now, open);
   const doneAt =
     (at: BudgetDid['at']): OnDone =>
     (words, back) => {
-      close();
       // Taken back, from here or with Ctrl+Z, its words go, and the app says so.
       const undone = () => back!().finally(() => setDid((last) => (last?.words === words ? null : last)));
       setDid({ at, words, undo: back && acts.did(words, undone) });
-      land(DONE);
+      if (close()) land(DONE);
+      else tell(words);
     };
   const done = doneAt('costs');
   const given = { seen, acts, onClose: close };

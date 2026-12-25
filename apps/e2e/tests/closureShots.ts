@@ -428,7 +428,7 @@ export function closureShots(): ClosureShot[] {
       as: 'hana',
       path: pagePath('draft'),
       project: at('draft'),
-      before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, failed: false } })),
+      before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, ended: {} } })),
       ready: pack(1, (p, ar) => beside(p, words(ar).note.writing)),
     },
     {
@@ -437,7 +437,7 @@ export function closureShots(): ClosureShot[] {
       as: 'hana',
       path: pagePath('draft'),
       project: at('draft'),
-      before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: false, failed: true } })),
+      before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: false, ended: { en: 'failed', ar: 'failed' } } })),
       ready: opening((w) => w.note.failed),
     },
     { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => `${w.note.byHand} ${w.note.changedBy}`) },

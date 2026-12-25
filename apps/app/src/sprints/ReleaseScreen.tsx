@@ -17,6 +17,7 @@ import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
+import { useShut } from '../state/goOn';
 import { PencilSimpleIcon } from '../ui/icons';
 import { useBacklog, useRelease, type ReleasePage } from './data';
 import { ItemPanel } from './ItemPanel';
@@ -68,6 +69,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const { milestone, plannedOn, deliveredOn } = release;
   const { one } = w.backlog;
   const [open, setOpen] = useState<'change' | 'deliver' | 'how' | null>(null);
+  const shut = useShut(open, setOpen);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   useLineKeys(area);
@@ -181,12 +183,12 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
           failed={backlog.isError && !backlog.data ? { error: backlog.error, onRetry: () => void backlog.refetch() } : undefined}
           release={release}
           nextNumber={release.number}
-          onClose={() => setOpen(null)}
+          onClose={shut}
         />
       ) : null}
-      {open === 'deliver' ? <DeliverPanel page={page} w={w} onClose={() => setOpen(null)} /> : null}
+      {open === 'deliver' ? <DeliverPanel page={page} w={w} onClose={shut} /> : null}
       {open === 'how' && how ? (
-        <Panel open onClose={() => setOpen(null)} title={how.title}>
+        <Panel open onClose={shut} title={how.title}>
           <View style={{ gap: 18 }}>
             {how.lines.map(({ lead, body }) => (
               <View key={lead} style={{ gap: 2 }}>

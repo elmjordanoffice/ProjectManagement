@@ -131,7 +131,7 @@ describe('the rehearsal room’s tables', () => {
       expect(await attempt(q, "select app.take_back_rehearsal_answer($1, '2027-03-10')", [way])).toBe('22023');
       // Each one taken back is in the organisation's audit log, with who did it and by ids alone.
       await actAs(q, U.maha.id);
-      expect(await q("select actor_user_id as who, details from audit_event where action = 'rehearsal.take_back' order by id")).toEqual([
+      expect(await q("select actor_user_id as who, details from audit_event where action = 'rehearsal.take_back' order by at, cmin::text::bigint")).toEqual([
         { who: U.hana.id, details: { way, answer: 'not_likely' } },
         { who: U.hana.id, details: { way, answer: 'tried' } },
       ]);

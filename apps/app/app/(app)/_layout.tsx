@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Navigator, Redirect, Slot, usePathname, useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { signOutOwed } from '../../src/lib/auth';
 import { Waiting } from '../../src/invited/InvitedPage';
 import { InstantProvider } from '../../src/lib/instant/Provider';
 import { sessionEnded } from '../../src/lib/owner';
 import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query';
-import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
+import { httpStatus, setRequestOrg } from '../../src/lib/trpc';
 import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
 import { InItsProject } from '../../src/state/InItsProject';
 import { SessionProvider } from '../../src/state/session';
+import { useWho } from '../../src/state/who';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { NotLoaded, Words } from '../../src/kit';
 import { isWeb } from '../../src/ui';
@@ -70,18 +70,10 @@ function NotSignedIn({ onStood }: { onStood: (address: string) => void }) {
 /** Every signed-in screen passes through here: no session means sign-in, no organisation means invitations. */
 export default function SignedInLayout() {
   const router = useRouter();
-  const trpc = useTRPC();
-  const online = useOnline();
-  // Who is signed in is always asked afresh: the account kept on this device may not be theirs.
-  // An answer restored from this device is older than this screen; only one fetched since counts,
-  // or being offline, when the kept copy is all there is. A failed request leaves the restored
-  // answer in place, so a failure confirms nothing.
-  const [openedAt] = useState(Date.now);
   // Signed out on this device and the server hasn't heard of it: sign-in finishes that before anybody's pages are asked for.
   const [owed] = useState(signOutOwed);
-  const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always', enabled: !owed }));
+  const { who: me, confirmed } = useWho({ asks: !owed });
   const userId = me.data?.user.id;
-  const confirmed = me.dataUpdatedAt >= openedAt || !online;
   // The device keeps their pages only from here on, and this tab shows them only then.
   const [holder, setHolder] = useState<string | null>(null);
   useEffect(() => {

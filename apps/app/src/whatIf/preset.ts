@@ -5,8 +5,8 @@
  * with `base=pace` for "At the pace so far" and `rehearsal=<way or sign>` for the answer the scenario
  * is kept on once saved. The kinds are the rehearsal room's: `duration`, `start`, `dependency`,
  * `assumption`, `side_by_side`, `days_off`, `base`, and `overlap` with its `link`, `from` and `share` where the room has
- * drawn the change already. Each is read against the plan the page holds;
- * a record the plan does not hold, a date that is not one, or no kind at all opens the scenario with
+ * drawn the change already. Each is read against the plan the page holds; what that plan doesn't have is looked for in it
+ * once more before the page says so (`planHas`). A date that is not one, or no kind at all, opens the scenario with
  * the name alone, and nothing here ever fails. Days off need their dates: Almodeer knows no holiday
  * dates, so without them the manager types them (section 2). The scenario is not kept until the
  * manager saves it.
@@ -41,6 +41,25 @@ const one = (v: string | string[] | undefined): string | null => {
 
 const isId = (s: string | null): s is string => !!s && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const isDay = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+
+/** The plan has every record that the address names for its kind of change. A kind that names none misses nothing. */
+export function planHas(params: PresetParams, plan: WhatIfPlan): boolean {
+  const has = (of: readonly { id: string }[], asked: string | string[] | undefined) => of.some(({ id }) => id === one(asked));
+  switch (one(params.change)) {
+    case 'duration':
+    case 'start':
+    case 'side_by_side':
+      return has(plan.schedule.tasks, params.task);
+    case 'dependency':
+      return has(plan.dependencies, params.entry);
+    case 'assumption':
+      return has(plan.assumptions, params.entry);
+    case 'overlap':
+      return has(plan.schedule.links, params.link) && has(plan.schedule.tasks, params.from);
+    default:
+      return true;
+  }
+}
 
 /** The scenario's name and its one change, as the address sets them; an empty start when it sets nothing that reads. */
 export function presetFrom(params: PresetParams, plan: WhatIfPlan): Preset {

@@ -17,6 +17,7 @@ import { useTyped } from '../lib/typed';
 import { useLetter } from '../matters/letter';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { PAGE_HREF } from '../shell/nav';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
 import { DotsThreeIcon, DownloadSimpleIcon, PlusIcon } from '../ui/icons';
@@ -62,7 +63,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   const task = useTaskSheet();
   const params = useLocalSearchParams<{ add?: string }>();
   const [open, setOpen] = useState<Open | null>(null);
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
   const [added, setAdded] = useState<Added | null>(null);
   const { asks } = data;
   const hasContract = data.sources.some((s) => s.of.kind === 'contract');

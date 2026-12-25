@@ -13,8 +13,7 @@ import { Act, Go, Second } from '../kit/parts/Buttons';
 import { LargeThing } from '../kit/parts/LargeThing';
 import { NotSaved } from '../kit/parts/States';
 import { Words } from '../kit/Words';
-import { lastProject, theirOrg } from '../lib/choice';
-import { kept } from '../lib/kept';
+import { openJoined } from '../lib/choice';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { endSession, type Me } from '../state/session';
 import { useDocumentTitle } from '../ui/web';
@@ -47,8 +46,7 @@ function useAccept(invitation: Pending, userId: string) {
     trpc.invitations.accept.mutationOptions({
       meta: { saysWhy: true },
       onSuccess: async ({ orgId }) => {
-        kept.set(theirOrg(userId), orgId);
-        if (invitation.projectId) kept.set(lastProject(userId, orgId), invitation.projectId);
+        openJoined(userId, orgId, invitation.projectId);
         // The organisation just joined opens next. SessionProvider forgets the answers kept for the one open before,
         // ahead of any page, so its projects never show under the new name.
         await qc.invalidateQueries(trpc.me.get.queryFilter());
