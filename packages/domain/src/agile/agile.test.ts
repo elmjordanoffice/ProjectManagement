@@ -5,7 +5,7 @@ import { columnsProblems, columnsToMoveTo, limitState, moveAsks, openingColumn, 
 import { burndown, type BurndownSprint } from './burndown';
 import { answersInOrder, lastTries, noteBecomes, retroView, reviewFigures, type ItemAcceptance } from './ceremonies';
 import type { ItemStateRow } from './history';
-import { itemDue, itemIsCommitment, sprintItemReasons } from './itemCommitments';
+import { itemDue, itemIsCommitment } from './itemCommitments';
 import { estimateTenths, tally } from './model';
 import { againstDue, likelyAfterDue, releaseBars, releaseForecasts, releaseProgress, type ForecastItem, type ReleaseRow } from './releaseForecast';
 import { activeSprint, closeSheet, firstItemsUpTo, nextSprint, planningGuide, sprintsAhead, workingDaysToGo, type SprintRow } from './sprints';
@@ -304,11 +304,10 @@ describe('the review, the retrospective and items as commitments', () => {
     expect(answersInOrder(a).map((x) => x.personId)).toEqual(['p2', 'p1']);
   });
 
-  it('makes an owned item in a sprint a commitment due on its sprint’s last day, never behind', () => {
+  it('makes an owned item in a sprint a commitment due on its sprint’s last day', () => {
     expect(itemIsCommitment({ kind: 'story', summary: false, ownerIds: ['p'], sprintId: 's4' })).toBe(true);
     expect(itemIsCommitment({ kind: 'story', summary: false, ownerIds: ['p'], sprintId: null })).toBe(false);
     expect(itemIsCommitment({ kind: 'epic', summary: true, ownerIds: ['p'], sprintId: null })).toBe(false);
     expect([itemDue({ deadline: null }, { endsOn: '2027-03-11' }), itemDue({ deadline: '2027-03-09' }, { endsOn: '2027-03-11' })]).toEqual(['2027-03-11', '2027-03-09']);
-    expect(sprintItemReasons(['behind', 'at_risk'], true)).toEqual(['at_risk', 'stuck_today']);
   });
 });

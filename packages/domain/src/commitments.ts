@@ -28,9 +28,10 @@ export const PEOPLE_PROMPT_STATUSES = ['open', 'talked', 'not_now'] as const;
  * Why a commitment is late or at risk, the most serious first (packages/domain/src/trouble.ts holds the
  * rules). `overdue` is the reason of a late one and never of one at risk. `held_up`: it cannot start
  * until earlier work is done, and that is why it is late or will be, so nothing is asked of its owner
- * (`heldUpBy` names the work). `stuck_today`: an item in a sprint whose owner said on today's stand-up
- * that something blocks it (docs/delivery-and-agile.md section 17.2); like `at_risk` it comes from the
- * owner and never reaches the sponsor.
+ * (`heldUpBy` names the work). `stuck_today`: an item whose owner said on today's stand-up that something
+ * holds it up (docs/delivery-and-agile.md section 17.2); like `at_risk` it comes from the owner and never
+ * reaches the sponsor, and unlike it no client or vendor reads it either. It says that the work is stuck,
+ * never what was said about it.
  */
 export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'stuck_today', 'held_up', 'behind'] as const;
 export type RiskReason = (typeof RISK_REASONS)[number];
@@ -281,6 +282,8 @@ export function buildCommitments(input: {
   managerPersonId: string | null;
   /** The task that carries the contract's finish date, when one does. */
   keyTaskId?: string | null;
+  /** The items whose owner said on today's stand-up that something holds them up; left out for whoever does not read the team's records. */
+  stuckToday?: ReadonlySet<string>;
 }): Commitment[] {
   const { today } = input;
   const byId = new Map(input.tasks.map((t) => [t.id, t]));
@@ -341,6 +344,7 @@ export function buildCommitments(input: {
       if (owners.some((o) => o.confidence === 'will_miss')) reasons.push('will_miss');
       if (landsLateBy > 0) reasons.push('lands_late');
       if (owners.some((o) => o.confidence === 'at_risk')) reasons.push('at_risk');
+      if (input.stuckToday?.has(t.id)) reasons.push('stuck_today');
       if (heldUp) reasons.push('held_up');
       if (behind) reasons.push('behind');
     }

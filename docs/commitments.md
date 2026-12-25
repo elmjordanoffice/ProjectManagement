@@ -57,8 +57,9 @@ A commitment is **late** once its due date has passed, and **at risk** while it 
 2. **Will miss:** an owner said so.
 3. **Lands late:** on the plan it finishes after it is due.
 4. **At risk:** an owner said so.
-5. **Held up:** it cannot start until earlier work is done, and that is why it is late or will be.
-6. **Behind:** less is done than the plan expects by today, on work that can start.
+5. **Stuck today:** in work that runs in sprints or in continuous flow, an owner said on today's stand-up that something holds it up. Only whoever reads the team's own records is told, and only that it is stuck, never what was said of it (`docs/delivery-and-agile.md` section 17.2).
+6. **Held up:** it cannot start until earlier work is done, and that is why it is late or will be.
+7. **Behind:** less is done than the plan expects by today, on work that can start. An item in a sprint never is.
 
 **Waiting and held up.** Work **waits** while it has not started and something before it still keeps it from starting: a piece before it by a finish-to-start link that is not done, or by a start-to-start link that has not started, whether or not anyone is assigned to that piece. It is **held up** when it waits and its own due date has passed, a piece it waits for is late, or the plan lands it late because of work further back. Nothing is then asked of its owner: no check-in "When will it land?", no "Out of date", no prompt to talk to them, and it is never the difficult topic of a meeting with them. The project's count of late work still includes it.
 

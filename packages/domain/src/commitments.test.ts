@@ -139,6 +139,16 @@ describe('commitments from the plan', () => {
     expect(peopleLinks(list).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
   });
 
+  it('is at risk while its owner is stuck, as of today’s stand-up, and not once it is done', () => {
+    const items = [task('p', { assignees: ['sami'] }), task('q', { assignees: ['sami'] }), task('r', { assignees: ['sami'], status: 'done', percentComplete: 100, progress: 'done' })];
+    const of = (over: { stuckToday?: ReadonlySet<string>; checkins?: CheckinInput[] }) =>
+      built({ today: TODAY, tasks: items, links: [], checkins: [], managerPersonId: 'layla', ...over }).map((c) => [c.taskId, c.reasons, isAtRisk(c)]);
+    expect(of({ stuckToday: new Set(['p', 'r']) })).toEqual([['p', ['stuck_today'], true], ['q', [], false], ['r', [], false]]);
+    expect(of({})).toEqual([['p', [], false], ['q', [], false], ['r', [], false]]);
+    // Beside what its owner said of its date, which says more.
+    expect(of({ stuckToday: new Set(['p']), checkins: [checkin('p', 'sami', 'at_risk', TODAY)] })[0]).toEqual(['p', ['at_risk', 'stuck_today'], true]);
+  });
+
   it('says why each is at risk, the most serious first', () => {
     expect(of('a').reasons).toEqual(['overdue']);
     // The milestone lands late because Yousef's design, which it waits for, is overdue.

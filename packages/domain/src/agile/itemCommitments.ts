@@ -4,10 +4,8 @@
  * sprint's last day unless it has a deadline of its own. An item in the backlog, in no sprint, is not
  * a commitment yet: nobody has agreed a date for it. In a sprint an item is never "behind", because a
  * sprint's work does not move evenly from 0% to 100%; the burndown answers that for the sprint as a
- * whole. "Stuck today" comes from the owner's own stand-up, and like "at risk: an owner said so" it
- * never reaches the sponsor (E32).
+ * whole. What puts an item at risk is `buildCommitments`'s to say, as of any other work.
  */
-import type { RiskReason } from '../commitments';
 import type { ItemKind } from './model';
 
 /** Whether an item is a commitment: it has an owner, is not an epic or a summary, and is in a sprint. */
@@ -22,13 +20,6 @@ export function itemIsCommitment(item: { kind: ItemKind; summary: boolean; owner
  */
 export function itemDue(item: { deadline: string | null }, sprint: { endsOn: string } | null): string | null {
   return item.deadline ?? sprint?.endsOn ?? null;
-}
-
-/** The reasons an item in a sprint is at risk: step 3c's, never "behind", and "Stuck today" when its owner said so in today's stand-up. */
-export function sprintItemReasons(reasons: readonly RiskReason[], stuck: boolean): RiskReason[] {
-  const kept: RiskReason[] = reasons.filter((r) => r !== 'behind' && r !== 'stuck_today');
-  if (stuck) kept.push('stuck_today');
-  return kept;
 }
 
 /** Who waits on an item when no unfinished item is linked after it: the product owner, who accepts it, or with none the project manager. */

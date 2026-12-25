@@ -6,6 +6,7 @@
 import { sql, type Tx } from '@almodeer/db';
 import { buildCommitments, flowItemIsCommitment, waitingOnOf, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
+import { stuckCommitments } from '../agile/present';
 import { computePlan, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 import { sharedLoad } from '../today/shared';
 
@@ -155,6 +156,7 @@ async function loadCommitmentsNow(tx: Tx, projectId: string, userId: string, pin
     checkins,
     managerPersonId: snapshot.managerPersonId,
     keyTaskId: snapshot.keyDate?.taskId ?? null,
+    stuckToday: await stuckCommitments(tx, projectId, data.agile, snapshot.today),
   });
   return { snapshot, calendar, checkins, commitments };
 }
