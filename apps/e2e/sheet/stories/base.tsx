@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 import { down, across, spanBar } from '@almodeer/charts';
 import { formatPercent, isolate } from '@almodeer/i18n';
@@ -339,6 +339,15 @@ function Row({ name, note, stones }: { name: string; note: string; stones: boole
   );
 }
 
+/** What the frame gives a page of its own: the part the page's own bars are laid over. */
+function Main({ children }: { children: ReactNode }) {
+  return (
+    <View role="main" style={{ flex: 1, minHeight: 0 }}>
+      {children}
+    </View>
+  );
+}
+
 function Bench() {
   const say = useSay();
   const { c } = useLook();
@@ -362,7 +371,7 @@ function Bench() {
     >
       <View style={{ borderTopWidth: 1, borderColor: c.hair }}>
         {Array.from({ length: 14 }, (_, i) => (
-          <View key={i} style={{ height: 52, justifyContent: 'center', borderBottomWidth: 1, borderColor: c.hair }}>
+          <View key={i} style={{ minHeight: 52, justifyContent: 'center', paddingVertical: 4, borderBottomWidth: 1, borderColor: c.hair }}>
             <Words>{names[i % names.length]}</Words>
           </View>
         ))}
@@ -512,6 +521,6 @@ export default {
   press: Presses,
   changes: Changes,
   brief: page(PlanBrief),
-  workbench: page(Bench),
-  paper: page(Report),
+  workbench: page(() => <Main><Bench /></Main>),
+  paper: page(() => <Main><Report /></Main>),
 } satisfies Stories;
