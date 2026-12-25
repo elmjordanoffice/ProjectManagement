@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { Act, Acts, Awaited, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
@@ -135,6 +135,19 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   /** Back to the list, from the entry that was open at the press. */
   const leave = useShut(params.entry ?? null, () => openAt(null));
   const besides = (what: Beside) => (beside?.what === what ? entryOf(beside.of) : null);
+  // Pressed in a message, which may stand over another page by then, and over this one as it is by then.
+  const again = useRef<((id: string) => void) | null>(null);
+  const at = usePathname();
+  useLayoutEffect(() => {
+    if (at !== HERE) return;
+    again.current = (id) => {
+      openAt(id, 'all');
+      const e = entryOf(id);
+      if (e && lacksWho(e)) setBeside({ what: 'give', of: id });
+    };
+    return () => void (again.current = null);
+  });
+  const giveAgain = (id: string) => (again.current ? again.current(id) : router.push(addressOf('all', id) as Href));
 
   const panels = (
     <>
@@ -153,7 +166,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
           land(`added:${row.id}`);
         }}
       />
-      <GivePanel e={besides('give')} page={page} w={w} changes={changes} onClose={shutBeside} />
+      <GivePanel e={besides('give')} page={page} w={w} changes={changes} onClose={shutBeside} onAgain={giveAgain} />
       <AsidePanel e={besides('aside')} w={w} changes={changes} onClose={shutBeside} onDone={leave} />
       <CommentsPanel e={besides('comments')} w={w} onClose={shutBeside} />
       <GapsPanel open={beside?.what === 'gaps' || all === 'gaps'} id={beside?.what === 'gaps' ? beside.of : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => openAt(id, 'all')} />

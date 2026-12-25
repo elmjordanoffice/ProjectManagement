@@ -5,6 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AppRouterInputs } from '@almodeer/server/router';
+import { useChangeOf } from '../../lib/changeOf';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { usePeople } from '../../screens/hooks';
@@ -88,7 +89,10 @@ export function useEntryChanges() {
   const kept = (id: string) => ({ version }: { version: number }) => void versions.current.set(id, version);
   return {
     /** What a person changed of it, and that alone. */
-    correct: useMutation(change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id)))),
+    correct: useChangeOf(
+      change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id))),
+      ({ of }) => of.id,
+    ),
     status: useMutation(
       change(({ of, status, reviewOn = null, note = null }: { of: Entry; status: string | null; reviewOn?: string | null; note?: string | null }) =>
         client.registers.setStatus.mutate({ entryId: of.id, version: versionOf(of), status, reviewed: status === null, reviewOn, note }).then(kept(of.id)),

@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { groupGaps, type RaidKind } from '@almodeer/domain';
-import { commentMeta, commentReaders, formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
+import { commentMeta, commentReaders, formatDate, interpolate, isolateName, type RiskPageWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { useDraft, useForm } from '../../drafts/useDraft';
 import { Face } from '../../drawings';
 import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLanding, useLook, useTell, Words } from '../../kit';
+import { faultOf, saveErrorText } from '../../lib/readErrorText';
 import { toChoose } from '../../lib/toChoose';
-import { useTRPCClient } from '../../lib/trpc';
+import { httpStatus, useTRPCClient } from '../../lib/trpc';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { NOTHING_SAID, useComments, useRefreshStatus } from '../../status/data';
 import { useDismissGaps, useGaps, useReopenGap, type Entry, type GapList, type OpenGap } from '../data';
@@ -24,23 +26,41 @@ interface Small {
   onClose: () => void;
 }
 
+interface GiveProps extends Small {
+  e: Entry;
+  changes: EntryChanges;
+  /** Opens it for that entry again, as it stands by then, from any page. */
+  onAgain: (id: string) => void;
+}
+
 /** Names who answers for an entry, or who can check it. One press gives it to them. */
-export function GivePanel({ e, page, w, changes, onClose }: Small & { e: Entry | null; changes: EntryChanges }) {
+export function GivePanel({ e, ...rest }: Omit<GiveProps, 'e'> & { e: Entry | null }) {
+  return e ? <Give key={e.id} e={e} {...rest} /> : null;
+}
+
+function Give({ e, page, w, changes: { correct }, onClose, onAgain }: GiveProps) {
+  const { locale, m } = useLook();
   const tell = useTell();
-  if (!e) return null;
+  const atPress = useGoOn();
   const checks = lacksWho(e) === 'verifier';
   const people = toChoose(checks ? peopleOf(page.parties) : ownersOf(page.parties));
-  const own = changes.correct.variables?.of.id === e.id;
-  const failed = own ? changes.correct.error : null;
+  const { isPending, error } = correct.of(e.id);
   const give = (id: string, name: string) => {
     // One of this entry's is on its way. Another entry's holds nobody up, and what became of each is said.
-    if (own && changes.correct.isPending) return;
-    void changes.correct.mutateAsync(checks ? { of: e, fields: { whoCanConfirm: id } } : { of: e, entry: { ownerPersonId: id } }).then(
+    if (isPending) return;
+    const goOn = atPress();
+    void correct.mutateAsync(checks ? { of: e, fields: { whoCanConfirm: id } } : { of: e, entry: { ownerPersonId: id } }).then(
       () => {
         onClose();
         tell(interpolate(checks ? w.checkerGiven : w.ownerGiven, { name: w.person(name) }));
       },
-      () => undefined,
+      (why: unknown) => {
+        const changed = httpStatus(why) === 409;
+        const what = interpolate(checks ? w.checkerFailed : w.ownerFailed, { name: w.person(name), entry: isolateName(locale, e.title) });
+        const refused = ['notFound', 'notAllowed'].includes(faultOf(why));
+        // While the panel stands there it says so itself. What somebody else changed is looked at before it is written over.
+        goOn(() => undefined, `${what} ${changed ? w.changedFirst : saveErrorText({ m }, why)}`, 'error', refused ? undefined : () => (changed ? onAgain(e.id) : give(id, name)));
+      },
     );
   };
   return (
@@ -50,7 +70,7 @@ export function GivePanel({ e, page, w, changes, onClose }: Small & { e: Entry |
           <Row key={p.id} face={<Face size="small" initials={p.initials} side={p.side} />} name={p.name} plain open={{ onPress: () => give(p.id, p.name) }} />
         ))}
       </Rows>
-      <Failed error={failed} w={w} />
+      <Failed error={error} w={w} />
     </Panel>
   );
 }
