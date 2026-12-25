@@ -2159,6 +2159,37 @@ const checks: Check[] = [
     },
   })),
   {
+    name: 'the days of a report: what was typed is back when the panel is opened again, and where a colleague stopped them and set others, those stand under it and a second press saves',
+    story: 'p4-reports/daysSetAgain',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const change = page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيد:/ : /^Change the days of:/ }).first();
+      const first = panel.getByRole('textbox', { name: pick(lang, 'The first one', 'أول موعد') });
+      const save = panel.getByRole('button', { name: pick(lang, 'Set these days', 'اعتماد هذه المواعيد'), exact: true });
+      const mine = pick(lang, '26 March 2027', '26 مارس 2027');
+      await change.click();
+      await first.fill(mine);
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+      await page.waitForTimeout(400);
+      if (!(await change.evaluate((el) => el === document.activeElement))) return `closed, the keyboard is on ${(await focused(page)).tag} "${(await focused(page)).name}"`;
+      await change.click();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.')).waitFor();
+      if ((await first.inputValue()) !== mine) return `opened again, it holds "${await first.inputValue()}"`;
+      await save.click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      if ((await first.inputValue()) !== mine) return 'what was typed is gone';
+      const stands = asWritten((await panel.textContent()) ?? '');
+      if (!stands.includes(pick(lang, 'Every 3 weeks', 'كل 3 أسابيع')) || !/7[\s\S]{0,3}(April|أبريل)/.test(stands)) return `it doesn’t show the colleague’s days: ${stands.slice(0, 300)}`;
+      await save.click();
+      return panel.waitFor({ state: 'detached', timeout: 3000 }).then(
+        () => null,
+        () => 'the second press didn’t save',
+      );
+    },
+  },
+  {
     name: 'archive: where a check names six papers, the action leads to their list and not into the first of them, and each opens from there',
     story: 'p4-archive/six',
     width: 390,
