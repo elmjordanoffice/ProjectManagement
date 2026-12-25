@@ -23,7 +23,7 @@ export function Menu({ button, label, groups, many = false, inWords = false }: M
   return (
     <ManyOn.Provider value={many}>
       {/* It holds nothing up by itself, so that a menu in a row's words stands over the row that is pressed as a whole. */}
-      <View ref={from} style={inWords ? web({ display: 'inline' }) : [LEVEL, { alignSelf: 'flex-start' }]}>
+      <View ref={from} style={inWords ? web({ display: 'inline' }) : [LEVEL, { alignSelf: 'flex-start', maxWidth: '100%' }]}>
         {button({ opens: { menu: true, open }, onPress: () => setOpen(!open) })}
       </View>
       {open ? (

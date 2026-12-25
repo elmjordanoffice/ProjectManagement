@@ -34,12 +34,29 @@ describe('the way a box takes', () => {
     }
   });
 
-  it('knows its own speed', () => {
+  it('knows its own speed, with weight or without', () => {
     const [from, soon] = [{ way: 1, speed: -3 }, 0.36];
-    for (const t of [0.01, 0.1, 0.3]) {
-      const measured = (springAt(from, 0, soon, t + 1e-5).way - springAt(from, 0, soon, t - 1e-5).way) / 2e-5;
-      expect(springAt(from, 0, soon, t).speed).toBeCloseTo(measured, 3);
+    for (const damping of [1, 0.9, 0.8]) {
+      for (const t of [0.01, 0.1, 0.3]) {
+        const measured = (springAt(from, 0, soon, t + 1e-5, damping).way - springAt(from, 0, soon, t - 1e-5, damping).way) / 2e-5;
+        expect(springAt(from, 0, soon, t, damping).speed).toBeCloseTo(measured, 3);
+      }
+      const { way, speed } = springAt(from, 0, soon, 0, damping);
+      expect([way, speed]).toEqual([expect.closeTo(1, 10), expect.closeTo(-3, 10)]);
     }
+  });
+
+  it('goes a little past its place with weight, comes back to it, and is turned round there as anywhere', () => {
+    const past = (damping: number) => Math.max(...framesOf({ way: 0, speed: 0 }, 1, 0.23, damping)) - 1;
+    expect(past(0.8)).toBeGreaterThan(0.005);
+    expect(past(0.8)).toBeLessThan(0.02);
+    expect(past(0.9)).toBeLessThan(0.002);
+    expect(framesOf({ way: 0, speed: 0 }, 1, 0.23, 0.8).at(-1)).toBe(1);
+    // Halfway, taken up again from there: the same way as if nothing had come between.
+    const half = springAt({ way: 0, speed: 0 }, 1, 0.23, 0.08, 0.8);
+    expect(springAt(half, 1, 0.23, 0.07, 0.8).way).toBeCloseTo(springAt({ way: 0, speed: 0 }, 1, 0.23, 0.15, 0.8).way, 10);
+    // A damping close to 1 and 1 itself are one movement.
+    expect(springAt({ way: 0, speed: 2 }, 1, 0.23, 0.1, 0.99999).way).toBeCloseTo(springAt({ way: 0, speed: 2 }, 1, 0.23, 0.1).way, 3);
   });
 
   it('takes a sheet no further than 64 points in a frame, however tall it is', () => {

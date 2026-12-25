@@ -18,7 +18,7 @@ export function OwnReports({ manages }: { manages: boolean }) {
   if (!reads || (!manages && !saved.length && !lost)) return null;
   return (
     <Tile size="full" name={w.name} open={saved.length > FEW ? { href: CUSTOM_PAGE, words: w.all } : undefined}>
-      <Words tone="mute" style={{ marginTop: 2 }}>
+      <Words tone="mute" style={{ marginTop: 2, marginBottom: saved.length ? 8 : 0 }}>
         {manages ? w.ask : w.reader}
       </Words>
       {saved.length ? (

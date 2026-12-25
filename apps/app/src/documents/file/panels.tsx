@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, STAGES, type SettableLifecycle, type Stage } from '@almodeer/domain';
-import { documentsPageWords, filePageWords, interpolate, isolate, isolateName, joinList, slipDay } from '@almodeer/i18n';
+import { documentsPageWords, filePageWords, formatDate, interpolate, isolate, isolateName, joinList } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh, type ArchiveFile } from '../../archive/data';
 import { Brought } from '../../drafts/Brought';
 import { Acts, Choices, DayField, Field, Go, NotSaved, Panel, PickField, useLanding, useLook, useTell, Words } from '../../kit';
@@ -11,7 +11,6 @@ import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
-import { useProject } from '../../screens/hooks';
 import { useGoOn } from '../../state/goOn';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
@@ -145,7 +144,6 @@ export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: s
 /** Its name, what kind of file it is, the date it carries and the stage of the project it belongs to. */
 export function DetailsPanel({ f, steps, onClose }: Of) {
   const { locale, m } = useLook();
-  const today = useProject().data?.today;
   const page = documentsPageWords(locale);
   const w = filePageWords(locale).details;
   const { description: _description, ...before } = detailsOf(f);
@@ -153,7 +151,7 @@ export function DetailsPanel({ f, steps, onClose }: Of) {
   const written = useWrittenOver<Omit<FileDetails, 'description'>>('file', `${f.id} details`, f.version, before, {
     title: { label: page.add.name, said: f.title },
     kind: { label: page.add.what, said: page.what[before.kind] },
-    datedOn: { label: w.date, said: f.datedOn && today ? slipDay({ locale, today }, f.datedOn) : f.datedOn },
+    datedOn: { label: w.date, said: f.datedOn && formatDate(locale, f.datedOn, 'long') },
     stage: { label: w.stage, said: page.stages[before.stage] },
   });
   const form = { ...written, changed: changedDay(written.changed, 'datedOn', written.stands) };
@@ -249,6 +247,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
   const send = useMutation({
     mutationFn: async () => {
+      const goOn = atPress();
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused((was) => (was?.again ? null : was));
       const r = await uploadArchiveFile(f.projectId, file!, { lifecycle: form.of.lifecycle, tags: [], roles: [], parties: [], description: said, supersedes: f.id });
@@ -256,7 +255,8 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         form.letGo();
         return r.id;
       }
-      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
+      const words = m.archive.add.errors[r.error];
+      goOn(() => setRefused({ words, needsWords: r.error === 'description_needed', again: r.error === 'failed' }), words, 'error');
       // The page behind it then shows the newer version, and the way to it.
       if (r.error === 'already_replaced') await refresh();
       return null;

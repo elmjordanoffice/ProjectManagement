@@ -200,11 +200,14 @@ describe('side by side', () => {
 
   it('says why a sum has no figure rather than leaving it out', () => {
     const { alike } = setApart(at('en'), [option([]), option([overlap])]);
-    expect(alike.join(' ')).toContain(en.whatIf.compare.penaltyNotAsked);
+    expect(alike).toContain('Delay penalty: not counted until its date is named.');
     const unread: WhatIfPlan = { ...plan, penalties: [], payments: [], unread: { payments: 'fee', instalments: [], penalties: 'fee' } };
     const none = setApart(at('ar'), [option([], unread), option([overlap], unread)]);
     expect(none.alike.join(' ')).toContain(ar.whatIf.compare.paymentsUnread.fee);
     expect(none.alike.join(' ')).toContain(ar.whatIf.compare.penaltyUnread.fee);
+    const nothing: WhatIfPlan = { ...unread, unread: { payments: 'terms', instalments: [], penalties: 'none' } };
+    const bare = setApart(at('en'), [option([], nothing), option([overlap], nothing)]).alike;
+    expect(bare).toEqual(expect.arrayContaining(['No payment term is confirmed.', 'No delay penalty is confirmed.']));
   });
 
   it('reads every date at the pace so far when that is chosen, and says nothing of nothing', () => {

@@ -5,7 +5,7 @@ import { Loading, NotLoaded, Row, Rows, useInFrame, useLook, Words, Workbench } 
 import { BackTo } from '../kit/parts/BackTo';
 import { NoPage } from '../shell/NoPage';
 import { useSession } from '../state/session';
-import { ORG_PAGE_HREF, ORGANISATION_HOME, organisationPages, type OrgPage } from './pages';
+import { ORG_PAGE_HREF, ORGANISATION_HOME, organisationLeadsTo, organisationPages, type OrgPage } from './pages';
 
 export interface AreaProps {
   page: Exclude<OrgPage, 'projects'>;
@@ -47,12 +47,10 @@ export function Read<T>({ of: { data, error, refetch }, children }: { of: { data
 export function OrganisationHome() {
   const { m, layout } = useLook();
   const { orgRole } = useSession();
-  const pages = organisationPages(orgRole);
-  const { title } = m.projects.organisation;
-  const own = pages.filter((page) => page !== 'projects');
-  const first = pages[0];
-  if (!first) return <NoPage name={title} back={{ words: m.nav.spaces.today, href: '/today' }} />;
-  return layout === 'phone' && own.length ? <List pages={own} /> : <Redirect href={ORG_PAGE_HREF[first] as Href} />;
+  const to = organisationLeadsTo(orgRole, layout === 'phone');
+  if (to) return <Redirect href={ORG_PAGE_HREF[to] as Href} />;
+  const pages = organisationPages(orgRole).filter((page) => page !== 'projects');
+  return pages.length ? <List pages={pages} /> : <NoPage name={m.projects.organisation.title} back={{ words: m.nav.spaces.today, href: '/today' }} />;
 }
 
 function List({ pages }: { pages: readonly AreaProps['page'][] }) {

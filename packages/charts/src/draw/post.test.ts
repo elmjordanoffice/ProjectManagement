@@ -19,7 +19,7 @@ const middle = (d: string) => {
   const [xs, ys] = [n.filter((_, i) => i % 2 === 0), n.filter((_, i) => i % 2 === 1)];
   return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] as const;
 };
-const widths = [[350, 1], [280, 1], [560, 1], [656, 1], [820, 1], [1064, 1], [1300, 1], [350, 2], [1064, 2], [1300, 2]] as const;
+const widths = [[350, 1], [280, 1], [560, 1], [656, 1], [820, 1], [1064, 1], [1300, 1], [254, 2], [350, 2], [1064, 2], [1300, 2]] as const;
 
 describe('the post', () => {
   it('stands at one place for every lane, each lane a share of its own promise', () => {
@@ -44,6 +44,17 @@ describe('the post', () => {
       });
       expect(frame.post).toBeCloseTo(postAt(frame, 1), 6);
     }
+  });
+
+  it('gives the words of large text on a phone more of the width, and a landing past the scale still stands inside it', () => {
+    const share = (width: number, k: number) => {
+      const frame = postFrame(PROJECT, roomOf(width, k), penOf(k));
+      for (const { pace } of PROJECT) if (pace !== null) expect(postAt(frame, pace)).toBeLessThanOrEqual(width + 0.01);
+      return frame.post / width;
+    };
+    expect(share(254, 1)).toBeCloseTo(1 / 1.46, 6);
+    expect(share(350, 1)).toBeCloseTo(1 / 1.46, 6);
+    expect(share(254, 2)).toBeCloseTo(0.8, 6);
   });
 
   it('is red only past the post', () => {
@@ -71,7 +82,8 @@ describe('the post', () => {
         const frame = postFrame(shares, roomOf(width, k), pen);
         const boxes = frame.labels.map((label) => {
           const w = Math.min(label.w, pen.width(label.piece));
-          const h = pen.height(label.piece, label.w);
+          // On a phone a promise is written small.
+          const h = frame.narrow && label.piece.is === 'promise' ? roomOf(width, k).lines.small : pen.height(label.piece, label.w);
           const x = label.a === 'end' ? label.s - w : label.a === 'mid' ? label.s - w / 2 : label.s;
           const y = label.mid ? label.y - h / 2 : label.y;
           return { key: label.key, box: [x, y, x + w, y + h] as const };

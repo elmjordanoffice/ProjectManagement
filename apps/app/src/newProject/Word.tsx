@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, XIcon } from '../ui/icons';
-import { domProps } from '../ui/web';
+import { domProps, web } from '../ui/web';
 import { Menu, Target, Tool, useLook, Words } from '../kit';
 import type { MenuProps } from '../kit/parts/contract';
 
@@ -21,7 +21,7 @@ export function Word({ children, said, groups }: { children: string; /** What a 
             <>
               {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
               <View style={{ position: 'absolute', top: -ROOM, bottom: -ROOM, start: -4, end: -8 }} />
-              <Words as="note" tone={hovered || opens.open ? 'ink' : 'mute'}>
+              <Words as="note" tone={hovered || opens.open ? 'ink' : 'mute'} style={[{ flexShrink: 1 }, web({ textAlign: 'start' })]}>
                 {children}
               </Words>
               <Icon icon={CaretDownIcon} weight="bold" size={11 * Math.min(scale, 1.6)} color={c.mute} />

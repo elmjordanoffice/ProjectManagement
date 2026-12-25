@@ -614,6 +614,8 @@ ${htmlStyle(true, en.branding)}
  */
 export class PdfRenderer {
   private browser: Promise<Browser> | null = null;
+  /** The last picture asked for, kept or not. */
+  private drawing: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly executablePath?: string) {}
 
@@ -669,15 +671,26 @@ export class PdfRenderer {
     }
   }
 
-  /** A PNG of an SVG drawing at twice the size it is placed at, for Word's fallback (docs/design-system.md section 14.6). */
-  async png(svg: string, width: number, height: number): Promise<Buffer> {
+  /**
+   * A PNG of an SVG drawing at twice the size it is placed at, for Word's fallback (docs/design-system.md section 14.6).
+   * One is drawn at a time: on a busy machine Chromium refuses pictures that are asked of it side by side.
+   */
+  png(svg: string, width: number, height: number): Promise<Buffer> {
+    const drawn = this.drawing.then(() => this.draw(svg, width, height));
+    this.drawing = drawn.catch(() => undefined);
+    return drawn;
+  }
+
+  private async draw(svg: string, width: number, height: number): Promise<Buffer> {
     const browser = await this.connected();
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true, deviceScaleFactor: 2, viewport: { width: Math.ceil(width), height: Math.ceil(height) } });
     try {
       const page = await context.newPage();
       await page.route('**/*', (route) => route.abort());
       await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, { waitUntil: 'load' });
-      return await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
+      const take = () => page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
+      // Asked again once, where the browser still gives a picture up.
+      return await take().catch(take);
     } finally {
       await context.close();
     }

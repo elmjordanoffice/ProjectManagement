@@ -317,7 +317,7 @@ function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['
   const client = useTRPCClient();
   const projectId = useProjectId();
   const save = useSave(ritualsWhy);
-  const remove = useRemoving(save);
+  const remove = useRemoving(save, 'sprintReview');
   const { review: words } = m.agile;
   const { review: r, retro } = m.rituals;
   const from = view.people.find((p) => p.id === line.from);
@@ -329,7 +329,7 @@ function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['
       ...(can.toBacklog ? [{ words: words.toBacklog, icon: ArrowRightIcon, directional: true, onPress: () => save.run(() => client.sprintReview.feedbackToBacklog.mutate(at), r.madeItem) }] : []),
       ...(can.toRequest ? parties.map((party) => ({ words: w.fill(words.requestFrom, { party: w.own(party.name) }), icon: FileTextIcon, onPress: () => save.run(() => client.sprintReview.feedbackToRequest.mutate({ ...at, partyId: party.id, language: locale }), r.madeRequest) })) : []),
     ],
-    can.toBacklog ? [{ words: retro.remove, icon: TrashIcon, onPress: () => remove(() => client.sprintReview.removeFeedback.mutate(at), () => client.sprintReview.putBackFeedback.mutate(at)) }] : [],
+    can.toBacklog ? [{ words: retro.remove, icon: TrashIcon, onPress: () => remove(line.id, () => client.sprintReview.removeFeedback.mutate(at), () => client.sprintReview.putBackFeedback.mutate(at)) }] : [],
   ].filter((group) => group.length);
   return (
     <View role="listitem" style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 6, gap: 4 }}>

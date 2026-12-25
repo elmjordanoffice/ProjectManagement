@@ -5,7 +5,7 @@
 import { DRAFT, isKeptFor, kept as device } from '../lib/kept';
 import type { KeptKey } from '../lib/local';
 import { cacheOwner } from '../lib/owner';
-import type { DraftName } from './names';
+import type { DraftKind, DraftName } from './names';
 
 const kept = new Map<DraftName, unknown>();
 /** Those that only this tab's memory holds: loading the app again would lose them. */
@@ -71,6 +71,13 @@ export function writeDraft(name: DraftName, written: unknown, keeps = true): voi
 export function dropDraft(name: DraftName, sent?: unknown): void {
   const stands = draftAt(name);
   if (sent === undefined || stands === undefined || JSON.stringify(stands) === JSON.stringify(sent)) writeDraft(name, undefined, false);
+}
+
+/** Lets go of those of one kind whose ground is gone. It looks in memory, where all of a kind that the device may not keep are. */
+export function dropDrafts(kind: DraftKind, gone: (written: unknown) => boolean): void {
+  const those = [...kept].filter(([name, written]) => name.includes(`.${DRAFT}.${kind}.`) && gone(written));
+  those.forEach(([name]) => settleDraft(name, undefined, false));
+  if (those.length) changed();
 }
 
 const holds = (it: unknown, words: string): boolean => it === words || (typeof it === 'object' && it !== null && Object.values(it).some((part) => holds(part, words)));

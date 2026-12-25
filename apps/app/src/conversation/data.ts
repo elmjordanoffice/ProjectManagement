@@ -10,7 +10,8 @@ import { API_URL } from '../lib/config';
 import { listen } from '../lib/stream';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
-import { joinNews, joinPage, joinReplies, undrawn, type Held } from './hold';
+import { everyMessage, joinNews, joinPage, joinReplies, undrawn, type Held } from './hold';
+import { forgetRemoved } from './turned';
 
 export type Waiting = AppRouterOutputs['conversationRecords']['waiting'];
 export type WaitingCard = Waiting['cards'][number];
@@ -40,6 +41,11 @@ export function useChannel(projectId: string, around: string | null) {
   const key = JSON.stringify(options.queryKey);
   const change = useCallback((next: (held: Held) => Held) => qc.setQueryData(options.queryKey, (was: Held | undefined) => was && next(was)), [qc, key]);
 
+  const held = page.data;
+  useEffect(() => {
+    if (held) forgetRemoved([...held.onTop, ...everyMessage(held)]);
+  }, [held]);
+
   const asking = useRef<{ again: boolean } | null>(null);
   /** Reads what is new. Asked while it is being read, it is read once more after. */
   const news = useCallback(async () => {
@@ -58,6 +64,8 @@ export function useChannel(projectId: string, around: string | null) {
           continue;
         }
         const got = await client.conversation.newer.query({ channelId: held.channel.id, after: held.lastNumber, asOf: held.asOf, photos: undrawn(held) });
+        // Also of one further back than the page that is held.
+        forgetRemoved(got.messages);
         if (got.gap) await qc.invalidateQueries({ queryKey: options.queryKey });
         else change((was) => joinNews(was, got) ?? was);
       }

@@ -1,6 +1,6 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { headlines, interpolate, knowledgePageWords, lessonPageWords, pluralise, riskPageWords, type HeadlineSaid } from '@almodeer/i18n';
-import { confirmRegisters, DEMO, startRegisters, trpc, USERS, whole } from './helpers';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { dayWords, headlines, interpolate, knowledgePageWords, lessonPageWords, pluralise, riskPageWords, type HeadlineSaid } from '@almodeer/i18n';
+import { confirmRegisters, DEMO, startRegisters, tile, trpc, USERS, whole } from './helpers';
 import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
 import { anyCount, DAY, like, localeOf, todayReady, toTop, within, wordsOf } from './shot-page';
 
@@ -252,7 +252,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       },
     },
     {
-      // At the foot of Today, with whatever else has no day: how many lessons were offered, and the way to them.
+      // With whatever else on Today has no day: how many lessons were offered, and the way to them. Where more kinds wait than the tile holds, they are behind its button.
       name: 'today-lesson-offer',
       signedIn: true,
       as: 'layla',
@@ -261,10 +261,15 @@ export function knowledgeShots(): KnowledgeShot[] {
       project: async () => DEMO.project,
       ready: async (p, ar) => {
         const { m, locale } = wordsOf(ar);
+        const say = dayWords(locale, DAY);
         await todayReady(p, ar);
-        const waits = main(p).getByRole('link', { name: anyCount((n) => `${n} ${pluralise(locale, m.day.later.lessons, n)}`) });
-        await expect(waits).toBeVisible();
-        await waits.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const lessons = (of: Locator) => of.getByRole('link', { name: anyCount((n) => `${n} ${pluralise(locale, m.day.later.lessons, n)}`) });
+        const spare = tile(p, say.parts.spare);
+        const all = spare.getByRole('button', { name: anyCount(say.seeAll) });
+        await expect(lessons(spare).or(all).first()).toBeVisible();
+        if (await lessons(spare).isVisible()) return toTop(spare);
+        await all.click();
+        await expect(lessons(p.getByRole('dialog', { name: say.parts.spare }))).toBeVisible();
       },
     },
     {

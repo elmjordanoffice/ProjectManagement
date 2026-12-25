@@ -1814,9 +1814,9 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   });
 
   test('isn’t brought to anybody who can’t open it, nor is what it would ask for', async ({ page }) => {
-    /** How each is told: by the name of its file or, where it shares one with a page, by what only its code asks for. */
+    /** How each is told: by the name of its file or, where it shares one with a page, by the question that only its code asks. */
     const NAMED = { 'a task’s panel': '/TaskPanel-', 'the Schedule': '/schedule-', 'the budget': '/budget-', 'the list of risks': '/risks-' };
-    const ASKS = { 'the form of a risk': 'lessons.forRisk', 'the form of a decision': 'decisions.sponsors' };
+    const ASKS = { 'the form of a risk': 'lessons.forRisk.queryOptions', 'the form of a decision': 'decisions.sponsors.queryOptions' };
     const code = new Set<string>();
     const asked: string[] = [];
     page.on('request', (request) => {

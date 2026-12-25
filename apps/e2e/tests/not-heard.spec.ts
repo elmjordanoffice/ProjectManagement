@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';

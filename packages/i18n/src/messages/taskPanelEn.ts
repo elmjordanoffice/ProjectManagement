@@ -357,7 +357,7 @@ export const taskPanelEn = {
   },
   clause: { place: '{title}, page {page}', open: 'Read it in the document' },
   review: { title: 'Your private review', note: 'Private to you' },
-  gone: 'This task was deleted',
+  gone: 'This task isn’t in the plan any more.',
   loading: 'Opening the task',
   failed: 'The task didn’t load',
   /** Beside a part’s name, where that part alone didn’t load. */

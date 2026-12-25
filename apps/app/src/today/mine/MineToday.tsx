@@ -82,7 +82,7 @@ function TheDay() {
   const marks = useMarks();
   const announced = marks?.announcements ?? [];
   const said = useTalkRows(marks);
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0));
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0), today);
   const first = taken + own.length + Number(stacked.length > 0);
   const comes = shownNext(work, asks).length > 0;
   const waits = waitedFor(work).length > 0;

@@ -12,6 +12,7 @@ import { own } from '../../knowledge/words';
 import { parseDay } from '../../lib/dates';
 import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSaid } from '../../plan/said';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { useReadEntriesAgain, type Entry } from '../data';
 import { useStands } from '../Stands';
@@ -75,6 +76,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   }, []);
   const land = useLanding();
   const say = useSaid();
+  const atPress = useGoOn();
 
   const closing = !!entry && status !== ENTRY_STATUSES_3B[kind][0];
   const closedDay = draft.closedOn.trim() ? parseDay(draft.closedOn) : null;
@@ -118,7 +120,8 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       await refresh();
       return { ...row, kind, untied: tied || !task ? null : { id: task, name: page.plan?.tasks.find((t) => t.id === task)?.name ?? '' } };
     },
-    onSuccess: (added) => {
+    onMutate: atPress,
+    onSuccess: (added, _given, goOn) => {
       if (added?.untied) {
         const { untied: to, ...row } = added;
         if (open.current) {
@@ -127,9 +130,14 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
         } else say.error(`${addedSaid(row)}. ${untiedSaid(to)}`, { label: m.common.retry, run: () => void tieLate({ row, to }).then(() => say.success(p.saved), () => say.error(untiedSaid(to))) });
         return;
       }
-      if (added) onAdded(added);
-      else tell(p.saved);
-      onClose();
+      goOn(
+        () => {
+          if (added) onAdded(added);
+          else tell(p.saved);
+          onClose();
+        },
+        added ? addedSaid(added) : p.saved,
+      );
     },
     onError: (why) => {
       if (!entry || httpStatus(why) !== 409) return;

@@ -423,6 +423,74 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     expect((await get(id)).words.en).toMatchObject({ kept: 2, dropped: 1 });
   });
 
+  it('leaves alone what a manager wrote since Deputy was asked, each language by itself, however long the run waited, and replaces it once it is asked for', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    // The run waits for its turn. What counts is when it was asked for, not when it is taken up.
+    const page = await get(id, 'en', 'hana');
+    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Hana wrote this herself.', points: ['Her point.'] });
+    await l.built.worker.drain();
+    const after = await get(id);
+    expect(after.words.en).toMatchObject({ summary: { text: 'Hana wrote this herself.', origin: 'added', by: 'Hana Aziz' }, points: [{ text: 'Her point.', origin: 'added' }] });
+    expect(after.words.ar).toMatchObject({ kept: 2, points: [{ origin: 'deputy' }, { origin: 'deputy' }] });
+    // She asks for others with her own before her, and gets them.
+    expect(await l.api('hana').reports.draftWords.mutate({ id })).toEqual({ queued: true });
+    await l.built.worker.drain();
+    expect((await get(id)).words.en).toMatchObject({ summary: null, kept: 2, points: [{ origin: 'deputy' }, { origin: 'deputy' }] });
+  });
+
+  it('leaves alone what a manager writes while Deputy is writing', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    await l.built.worker.drain();
+    const theirs = async () => l.api('hana').reports.editWords.mutate({ id, version: (await get(id)).version, language: 'ar', summary: 'كتبت هناء هذا بنفسها.', points: [] });
+    l.answering.set('draft_report', async (request) => {
+      if (/in Arabic/.test(request.instruction)) await theirs();
+      return { summary: { text: /in Arabic/.test(request.instruction) ? 'يمضي العمل.' : 'The work goes on.', refs: ['E1'] }, points: [], slides: [] };
+    });
+    try {
+      await l.api('layla').reports.draftWords.mutate({ id });
+      await l.built.worker.drain();
+    } finally {
+      l.answering.delete('draft_report');
+    }
+    const { words } = await get(id);
+    expect(words.ar).toMatchObject({ summary: { text: 'كتبت هناء هذا بنفسها.', by: 'Hana Aziz' }, points: [] });
+    expect(words.en).toMatchObject({ summary: { text: 'The work goes on.', origin: 'deputy' }, points: [] });
+  });
+
+  it('keeps the words that stood where nothing of Deputy’s new ones holds, for that language alone, and doesn’t count them as written', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    await l.built.worker.drain();
+    const last = async () => (await l.owner.query('select status, error, kept, dropped from assistant_action where subject_id = $1 order by created_at desc limit 1', [id])).rows[0];
+    const again = async (holds: (arabic: boolean) => boolean) => {
+      l.answering.set('draft_report', (request) => {
+        const arabic = /in Arabic/.test(request.instruction);
+        // No line says anything of 99 clinics.
+        const text = holds(arabic) ? (arabic ? 'يمضي العمل.' : 'The work goes on.') : arabic ? 'صارت 99 عيادة جاهزة.' : 'All 99 clinics are live.';
+        return { summary: { text, refs: ['E1'] }, points: [], slides: [] };
+      });
+      try {
+        expect(await l.api('layla').reports.draftWords.mutate({ id })).toEqual({ queued: true });
+        await l.built.worker.drain();
+      } finally {
+        l.answering.delete('draft_report');
+      }
+      return get(id);
+    };
+    const page = await get(id);
+    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Hana wrote this herself.', points: ['Her point.'] });
+    const stood = (await get(id)).words;
+    // Nothing holds in either language: all stays, and both managers read that Deputy couldn't write them.
+    const none = await again(() => false);
+    expect(none.words).toEqual(stood);
+    expect([none.draftFailed, (await get(id, 'en', 'hana')).draftFailed]).toEqual([true, true]);
+    expect(await last()).toEqual({ status: 'failed', error: 'nothing_kept', kept: 0, dropped: 2 });
+    // One language holds: it is written, and the other stays.
+    const one = await again((arabic) => !arabic);
+    expect(one.words.en).toMatchObject({ summary: { text: 'The work goes on.', origin: 'deputy' }, points: [], kept: 1, dropped: 0 });
+    expect(one.words.ar).toEqual(stood.ar);
+    expect(await last()).toEqual({ status: 'succeeded', error: null, kept: 1, dropped: 1 });
+  });
+
   it('says to both managers that the words are being drafted, whoever asked, and drafts them once; the team is told nothing', async () => {
     const drafting = async (id: string) => [await get(id), await get(id, 'en', 'hana')].map((page) => page.drafting);
     const told = async (id: string) => {
@@ -535,7 +603,19 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
     if (page.view !== 'manager') throw new Error('Expected the managers’ page');
     const owed = page.laid[0]!.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text);
-    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (B.3).']);
+    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).']);
+  });
+
+  it('names the clause a date comes from, in each language of the report', async () => {
+    await confirmProposed(l, 'layla', (await fact(l, 'obligation', 'written progress report')).id, { firstOn: '2027-03-11' });
+    const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'both', milestoneTaskId: null });
+    const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+    const owed = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, '')).filter((x) => /progress/.test(x)));
+    expect(owed).toEqual([
+      ['Send the Client a written progress report: due 11 March 2027 (Clause 6.2).', 'Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).'],
+      ['Send the Client a written progress report: الاستحقاق 11 مارس 2027 (البند 6.2).', 'Report progress to the steering committee: الاستحقاق 31 مارس 2027 (Annex B, B.3).'],
+    ]);
   });
 });
 

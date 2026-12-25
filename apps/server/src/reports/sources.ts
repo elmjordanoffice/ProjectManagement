@@ -19,6 +19,7 @@ import {
   moveInputOf,
   occurrences,
   projectDayOf,
+  resolveFactLink,
   type BudgetForecast,
   type ContractDate,
   type FinishForecast,
@@ -27,11 +28,12 @@ import {
   type ScheduleEvidence,
   type StatusReason,
 } from '@almodeer/domain';
+import { clausePlace } from '@almodeer/i18n';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { runSaved, type RunOutcome } from '../customReports/run';
-import { loadDue } from '../living/load';
+import { loadDue, type DueData } from '../living/load';
 import { runStatus, type StatusRun } from '../status/pipeline';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
 import { clockIn } from '../plan/clock';
@@ -120,6 +122,7 @@ export interface CalendarDate {
   label: string;
   on: string;
   owedBy: 'supplier' | 'client' | 'both' | 'other';
+  /** Where its clause stands, in the contract's own language, as the contract's page names it: "Clause 6.2", "Annex B, B.3". */
   clause: string | null;
   state: string;
 }
@@ -257,6 +260,29 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
   };
 }
 
+/** Where the clause of each rule stands, by the rule. A rule made from a fact has the first clause that its fact is quoted from. */
+async function clausePlaces(tx: Tx, { rows, facts }: DueData): Promise<Map<string, string>> {
+  const cited = rows.flatMap((r): { rule: string; citation: string }[] => {
+    const fact = r.source === 'fact' && r.fact_fact_id ? resolveFactLink({ id: r.fact_fact_id, key: r.fact_fact_key!, hash: r.fact_fact_hash!, label: r.fact_fact_label! }, facts).fact : null;
+    const citation = fact ? fact.citationIds[fact.spans.findIndex((s) => s.clause)] : r.source === 'clause' ? r.citation_id : null;
+    return citation ? [{ rule: r.id, citation }] : [];
+  });
+  if (cited.length === 0) return new Map();
+  const quotes = (
+    await tx.execute<{ id: string; clause_ref: string | null; title: string; language: 'en' | 'ar' }>(
+      sql`select c.id, p.clause_ref, d.title, d.language from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
+          where c.id = any(${sql.param(cited.map((c) => c.citation))}::uuid[])`,
+    )
+  ).rows;
+  return new Map(
+    cited.flatMap(({ rule, citation }): [string, string][] => {
+      const q = quotes.find((x) => x.id === citation);
+      const place = q?.clause_ref ? clausePlace(q.language, q.clause_ref, q.title) : null;
+      return place ? [[rule, place]] : [];
+    }),
+  );
+}
+
 /** A risk's rating as the register holds it: five points, or the three levels a risk carried over from a Phase 1b plan keeps. */
 function ratingOf(value: unknown): RiskRating | null {
   if (typeof value === 'number' && [1, 2, 3, 4, 5].includes(value)) return value as RiskRating;
@@ -391,13 +417,14 @@ export async function loadSources(
     acceptanceTaskId: p.task_id,
   }));
 
-  // The contract's dates as the calendar computes them, with who owes each.
+  // The contract's dates as the calendar computes them, with who owes each and the clause that says so.
+  const places = await clausePlaces(tx, due);
   const calendar: CalendarDate[] = due.rules
     .filter((r) => r.status === 'active')
     .flatMap((rule) =>
       occurrences(rule, due.ctx, ALL_DATES)
         .filter((o) => o.on !== null && o.state !== 'earlier')
-        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: rule.clause, state: o.state })),
+        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state })),
     );
 
   const ownerParties = new Map<string, string[]>();

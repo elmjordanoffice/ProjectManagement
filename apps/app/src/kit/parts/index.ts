@@ -13,7 +13,7 @@ export { FullTable } from './FullTable';
 export { Lands, useRest } from './Fold';
 export { landOver, useLanding, usePlace } from './landing';
 export { Heading, LargeThing } from './LargeThing';
-export { Deck, Strip } from './Matters';
+export { Strip } from './Matters';
 export { Menu } from './Menu';
 export { MessageButton } from './Message';
 export { MessagePanel } from './MessagePanel';

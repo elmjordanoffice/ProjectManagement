@@ -27,7 +27,7 @@ export function useComing() {
   return (day.list!.comingUp ?? []).map((row) => comingRow(row, { locale, m, say, me, today, planned: 'taskId' in row ? inPlan.get(row.taskId) : undefined }));
 }
 
-export function ComingTile({ size, of, every }: { size: TileSize; of: ReturnType<typeof useComing>; /** How many the panel holds: with the date that has a tile of its own. */ every: number }) {
+export function ComingTile({ size, of, every }: { size: TileSize; of: Readonly<ReturnType<typeof useComing>>; /** How many the panel holds: with the date that has a tile of its own. */ every: number }) {
   const { go, open, say } = useDayPage();
   const cards: DayCardsProps['cards'] = of.slice(0, DAYS).map((row) => ({ ...cardOf(row, say), open: go(row.opens) }));
   return (

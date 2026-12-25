@@ -39,10 +39,10 @@ export function StagesView({ seen, acts, shows, opens }: StagesViewProps) {
   useTilesInFrame({ name: here ? name : interpolate(w.page, { stage: m.stages[shown] }), back: here ? { words: m.nav.spaces.report, href: '/report' } : home });
   const { tell, said } = useSaid('stage-moved', acts.did);
   const onward = useOnward({ seen, shown, acts, said, onMoved: (to, back) => tell(interpolate(w.moved, { stage: m.stages[to] }), back) });
-  const says = stagesHeadline({ locale, today: seen.today }, shown, known && countOf(itemsOf(known, shown))).lines.join(' ');
+  const at = { locale, today: seen.today };
   if (!known)
     return (
-      <TilePage head={<PageHead title={says} line={`${name}. ${w.aims[stage]}`} />}>
+      <TilePage head={<PageHead title={stagesHeadline(at, stage, null).lines.join(' ')} line={`${name}. ${w.aims[stage]}`} />}>
         {checks === 'unread' ? (
           <Tile size="full">
             <NotLoaded error={null} onRetry={acts.retry} />
@@ -51,10 +51,12 @@ export function StagesView({ seen, acts, shows, opens }: StagesViewProps) {
         <PathTile seen={seen} checks={null} pageOf={pageOf} />
       </TilePage>
     );
+  // The management stage's name stands under it, or over it on another stage's page, and once is enough.
+  const says = stageStands(at, shown, countOf(itemsOf(known, shown)));
   const list = { seen, checks: known, shown, acts, opens };
   if (!here)
     return (
-      <TilePage head={<PageHead back={<BackTo {...home} />} title={m.stages[shown]} stands={stageStands({ locale, today: seen.today }, shown, countOf(itemsOf(known, shown)))} line={managementStage(locale, stage)} />}>
+      <TilePage head={<PageHead back={<BackTo {...home} />} title={m.stages[shown]} stands={says} line={managementStage(locale, stage)} />}>
         <CheckList key={shown} {...list} onward={onward} />
       </TilePage>
     );

@@ -28,6 +28,12 @@ it('keeps the list of projects on the device, but never that there are none', ()
   expect(kept()).toBe(true);
 });
 
+it('keeps no answer that goes as soon as its place is closed', async () => {
+  const key = [['conversationRecords', 'prefill'], { input: { messageId: 'm1' }, type: 'query' }];
+  await queryClient.fetchQuery({ queryKey: key, queryFn: () => ({ words: 'The client may cancel' }), gcTime: 0 });
+  expect(shouldPersist(queryClient.getQueryCache().find({ queryKey: key })!)).toBe(false);
+});
+
 it('keeps no answer to a question that was asked with the words somebody is writing', () => {
   for (const [asked, stays] of [
     ['lessons.forRisk', false],

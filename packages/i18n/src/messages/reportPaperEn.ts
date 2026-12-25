@@ -140,7 +140,7 @@ export const reportPaperEn = {
   },
   cancelled: { title: 'This report was cancelled', body: 'It stays in the project’s history. It can’t be approved or given to anyone.' },
   readers: { title: 'You have this report', on: 'It came to you on {date}, just as it was approved. It never changes.', live: 'Today’s figures may differ.' },
-  todays: { title: 'Today’s figures', body: 'What the records say now. The copy that was given on {date} stands as it was, and its opening words belong to it.', bodyNone: 'What the records say now. The opening words belong to the copy.', copy: 'The copy', back: 'Back to the copy' },
+  todays: { title: 'Today’s figures', body: 'What the records say now. The copy that was given on {date} stands as it was, and its opening words belong to it.', bodyNone: 'What the records say now. The opening words belong to the copy.', copy: 'the copy', back: 'Back to the copy' },
   links: {
     title: 'Links to this report',
     body: 'A link opens the report as it was approved, for whoever has it, without an account. It opens nothing else.',

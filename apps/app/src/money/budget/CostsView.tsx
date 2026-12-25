@@ -9,6 +9,9 @@ import { DONE, usePanels } from './usePanels';
 /** The lines drawn beside the months. The rest are one sum under them. */
 const LINES = 5;
 
+/** So many costs are no higher than what stands beside them. */
+const LOW = 6;
+
 /** Every cost, month by month: the page behind Budget's costs. What each line has taken stands beside them, over what the last import brought and the ways more come in. */
 export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: BudgetActs; back: string }) {
   const { locale, m } = useLook();
@@ -34,7 +37,7 @@ export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: Budget
           <Months seen={seen} onCost={(id) => open({ is: 'cost', id })} onImport={() => open({ is: 'import' })} />
         </Tile>
         {readOnly && !spent.length ? null : (
-          <Tile size="beside" name={spent.length ? tiles.costsByLine : tiles.entering} under={spent.length ? budgetUnit(locale, page.currency) : undefined}>
+          <Tile size="beside" fits={page.costs.length > LOW} name={spent.length ? tiles.costsByLine : tiles.entering} under={spent.length ? budgetUnit(locale, page.currency) : undefined}>
             {spent.length ? (
               <TrackBars
                 none=""

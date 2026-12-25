@@ -979,17 +979,38 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
 });
 
 test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const CHANGES = 'Name who signs for the hospital.';
   const taken = taskPanelWords('en', '2027-03-10').path.back;
   await signInAs(page, USERS.layla.email, null);
   let panel = await openMilestone(page, KICKOFF);
-  await panel.getByRole('button', { name: 'Record the delivery' }).click();
-  const first = panelOf(page, 'When was it delivered?');
-  await first.getByRole('textbox', { name: 'The day' }).fill('2027-01-17');
-  await first.getByRole('radiogroup', { name: 'The payment it releases' }).getByRole('radio', { name: 'None', exact: true }).click();
-  await first.getByRole('button', { name: 'Save 17 January', exact: true }).click();
-  await expect(way(panel, 'Delivered')).toContainText(/On 17\sJanuary/);
+  const recordFirst = async () => {
+    await panel.getByRole('button', { name: 'Record the delivery' }).click();
+    const first = panelOf(page, 'When was it delivered?');
+    await first.getByRole('textbox', { name: 'The day' }).fill('2027-01-17');
+    await first.getByRole('radiogroup', { name: 'The payment it releases' }).getByRole('radio', { name: 'None', exact: true }).click();
+    await first.getByRole('button', { name: 'Save 17 January', exact: true }).click();
+    await expect(way(panel, 'Delivered')).toContainText(/On 17\sJanuary/);
+  };
+  await recordFirst();
+
+  // Its Undo goes through and the answer is slow, so the project's news has the page read again first and no delivery is left on it.
+  // What went is said all the same, and nothing says that it wasn't saved.
+  let answers = () => {};
+  const held = new Promise<void>((resolve) => (answers = resolve));
+  const removal = (url: URL) => url.pathname.includes('acceptance.remove');
+  await page.route(removal, async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  await way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(way(panel, 'Delivered')).toContainText('Not yet');
+  answers();
+  await expect(page.getByRole('status').filter({ hasText: taken.remove.told })).toBeAttached();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await page.unroute(removal);
+  await recordFirst();
 
   // The client wrote back outside Almodeer, and the project manager records what they asked for.
   await panel.getByRole('button', { name: 'Record the answer', exact: true }).click();
@@ -1098,7 +1119,9 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   await panel.getByRole('button', { name: 'Count it as accepted' }).click();
   const counting = panelOf(page, 'From which day does it count as accepted?');
   const day = counting.getByRole('textbox', { name: 'The day' });
-  await expect(counting.getByText(/^.*This is your decision as the project manager\. The day is after 31\sJanuary, and not after today\.$/)).toBeVisible();
+  // Delivered on Sunday 17 January, the client has ten working days to answer (clause 7.1), and the tenth is Sunday 31 January.
+  // The sentence stands on a line of its own under the example of a date.
+  await expect(counting.getByText(/\nThis is your decision as the project manager\. The day is after 31\sJanuary, and not after today\.$/)).toBeVisible();
   await day.fill('2027-01-31');
   await expect(counting.getByText(en.contractErrors.reviewNotEnded)).toBeVisible();
   const count = counting.getByRole('button', { name: 'Count it as accepted' });

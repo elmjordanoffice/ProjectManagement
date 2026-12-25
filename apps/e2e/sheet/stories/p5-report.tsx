@@ -92,5 +92,7 @@ export default {
   clientNone: page({ ...someone(client), ...none, ...told('Qamar Health Cluster', 0), ...listed(salma, { sent: [] }), 'reports.reach': { offered: false, manages: false } }),
   vendor: page({ ...someone(vendor), ...none, ...told('Bayan Hosting', 0), ...listed(salma, { sent: [] }), 'reports.reach': { offered: false, manages: false } }),
   loading: page({ ...managed, 'status.health': undefined }),
+  /** Whether anything is owed settles how wide the first tile is, so the page waits for it too. */
+  owedAsked: page({ ...managed, 'communication.items': undefined }),
   failed: page({ ...managed, 'status.read': new Refused('INTERNAL_SERVER_ERROR') }),
 };

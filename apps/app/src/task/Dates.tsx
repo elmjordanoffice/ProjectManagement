@@ -173,7 +173,7 @@ function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good && days <= 1} onPress={() => by(-1)} />
         <View style={{ flex: 1 }}>
-          <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} onSubmit={send} end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
+          <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} onSubmit={send} typesOn end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
         </View>
         <Round icon={PlusIcon} label={w.dates.longer} ringed onPress={() => by(1)} />
       </View>

@@ -19,6 +19,7 @@ import { OfPeople, WhoPick, WhoPicks } from '../registers/log/WhoPick';
 import { useStands, type Stands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { questionDraftOf, questionFrom, type QuestionDraft } from './draft';
 import { Label, NearDay, Refused, useNearDayOf, useDecisionWords, weekStart } from './parts';
@@ -122,6 +123,7 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
   const leads = projectRole === 'manager';
   const calendar = plan.data ? calendarOf(plan.data.calendar.workingWeekdays, plan.data.calendar.holidays) : EVERY_DAY;
   const form = useForm<NewQuestion>('question', null, NOTHING);
+  const atPress = useGoOn();
   const { question, options, who, asked, decideBy } = form.written;
   // A day that has passed since it was chosen is no day to decide by.
   const by = useNearDayOf(today, decideBy && decideBy >= today ? decideBy : null, weekStart(today, calendar), (on) => form.set({ decideBy: on }));
@@ -154,10 +156,14 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
       await refresh();
       return { id: added.id, sent };
     },
-    onSuccess: ({ id, sent }) => {
-      tell(sent && sponsor ? w.askedOf(sponsor.name) : w.panel.added);
-      onClose();
-      onAdded(id);
+    onMutate: atPress,
+    onSuccess: ({ id, sent }, _given, goOn) => {
+      const words = sent && sponsor ? w.askedOf(sponsor.name) : w.panel.added;
+      goOn(() => {
+        tell(words);
+        onClose();
+        onAdded(id);
+      }, words);
     },
   });
   const add = () => !missing && project && !save.isPending && void save.mutateAsync().then(form.letGo, () => undefined);

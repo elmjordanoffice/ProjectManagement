@@ -10,6 +10,7 @@ import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useFootRoom } from '../kit/Workbench';
+import { faultOf, saveErrorText } from '../lib/readErrorText';
 import { mark, useRowPresses } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { Ring } from '../schedule/TimelineRow';
@@ -314,7 +315,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
   const quiet = (words: string) => <Parts of={[{ words, tone: 'mute' }]} faces={faces} as="small" />;
   const shell = [
     { flexDirection: 'row' as const, alignItems: 'center' as const, borderTopWidth: shape || !first ? 1 : 0, borderColor: c.hair, backgroundColor: chosen ? c.fill : undefined },
-    web({ contentVisibility: 'auto', containIntrinsicSize: shape ? 'auto 45px' : 'auto 61px' }),
+    web({ contentVisibility: 'auto', containIntrinsicSize: `auto ${Math.round((shape ? 44 : 60) * scale) + 1}px` }),
   ];
   if (!shape) {
     return (
@@ -391,13 +392,15 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
 /** Names that weren't added to a phase, each with the ways on, and under them the field for the next while it is open. */
 function Adding({ page, id, name, from, open }: { page: TasksPage; id: string; name: string; from: number; open: boolean }) {
   const { w, add } = page;
+  const { m } = useLook();
   const lines = useTypedLines(
     `tasks ${id}`,
     async (each) => {
-      // Why it was refused is said as with every other change of the plan.
-      if (!(await add(id, each))) throw new Error('refused');
+      let why: unknown;
+      if (!(await add(id, each, (error) => (why = error)))) throw why;
     },
-    () => w.list.notAdded,
+    // With no answer, whether it was added isn't known. Any other reason is said as with every change of the plan.
+    (error) => (faultOf(error) === 'unreachable' ? saveErrorText({ m }, error) : w.list.notAdded),
   );
   if (!open && !lines.refused.length) return null;
   return (

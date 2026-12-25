@@ -11,6 +11,7 @@ import { Acts, Field, Go, NotSaved, Panel, useLanding, useLook, useTell, Words }
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { untilHere } from '../ui/untilHere';
 import { dropped } from './AddPanel';
@@ -27,6 +28,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
   const [file, setFile] = useState<PickedFile | null>(null);
   const [refused, setRefused] = useState<{ words: string; again: boolean } | null>(null);
   const form = useKeptFields(`signed ${id}`, 'signed_copy');
+  const atPress = useGoOn();
   const files = useArchiveItems();
   const take = (picked: PickedFile | null) => {
     if (!picked) return;
@@ -37,19 +39,28 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
   const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
   const send = useMutation({
     mutationFn: async () => {
+      const goOn = atPress();
       const { roles, parties: readers, description } = form.of;
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused(null);
       const r = await uploadArchiveFile(project!.id, file!, { tags: [], roles, parties: readers, description: description.trim() || `${w.page.signed}: ${name}`, signedCopyOf: id });
-      if (r.ok) form.letGo();
-      else setRefused({ words: m.archive.add.errors[r.error], again: r.error === 'failed' });
-      return r.ok;
+      if (r.ok) {
+        form.letGo();
+        return true;
+      }
+      const words = m.archive.add.errors[r.error];
+      goOn(() => setRefused({ words, again: r.error === 'failed' }), words, 'error');
+      return false;
     },
-    onSuccess: async (kept) => {
+    onMutate: atPress,
+    onSuccess: async (kept, _given, goOn) => {
       if (!kept) return;
       await refresh();
-      tell(interpolate(w.go.added, { file: w.page.signed }));
-      onDone();
+      const words = interpolate(w.go.added, { file: w.page.signed });
+      goOn(() => {
+        tell(words);
+        onDone();
+      }, words);
     },
   });
   return (

@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
+import { asHeading } from '@almodeer/i18n';
 import { Act, LargeThing, useLook, Words } from '../kit';
 import { useTurns } from '../kit/parts/Unfolds';
 
@@ -9,9 +10,10 @@ const ID = 'subject';
 
 /**
  * The title of a page that is about one thing somebody asked or wrote: their own words, in their own language, smaller the
- * more of them there are. A phone shows three lines, and all of them on a press.
+ * more of them there are, and without the full stop a heading never has. A phone shows three lines, and all of them on a press.
  */
-export function Subject({ words }: { words: string }) {
+export function Subject({ words: written }: { words: string }) {
+  const words = asHeading(written);
   const { layout, m } = useLook();
   const phone = layout === 'phone';
   const most = MOST[phone ? 'phone' : 'other'];

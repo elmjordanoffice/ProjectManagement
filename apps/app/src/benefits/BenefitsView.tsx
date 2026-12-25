@@ -64,6 +64,8 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
   const close = () => setOpen(null);
   const done = (words: string, back?: () => Promise<unknown>) => (close(), tell(words, back));
   const record = (id: string, on: string) => setOpen({ is: 'record', id, for: on });
+  // As it stands now: somebody else may change it while its words are written here.
+  const changing = open?.is === 'change' ? (seen.drafts.find(({ id }) => id === open.entry.id) ?? open.entry) : null;
   const recorded = open?.is === 'record' ? benefits.find(({ id }) => id === open.id) : undefined;
   return (
     <>
@@ -113,15 +115,15 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
       />
       {open?.is === 'add' || open?.is === 'change' ? (
         <FormPanel
-          entry={open.is === 'change' ? open.entry : null}
+          entry={changing}
           answerers={answerers}
-          onSave={async (input) => {
-            if (open.is === 'change') {
-              await acts.change(open.entry, input);
+          onSave={async (input, version) => {
+            if (changing) {
+              await acts.change(changing, input, version);
               setOpen({ is: 'drafts' });
             } else done(interpolate(w.form.added, { label: (await acts.add(input)).label }));
           }}
-          onClose={open.is === 'change' ? () => setOpen({ is: 'drafts' }) : close}
+          onClose={changing ? () => setOpen({ is: 'drafts' }) : close}
         />
       ) : null}
       {open?.is === 'drafts' ? <DraftsPanel drafts={drafts} only={open.only} acts={acts} onChange={(entry) => setOpen({ is: 'change', entry })} onClose={close} onDone={done} /> : null}

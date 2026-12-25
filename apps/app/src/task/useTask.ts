@@ -14,8 +14,10 @@ import { useHeard, type PlanSaid } from '../plan/said';
 import { refreshFromPlan } from '../plan/refresh';
 import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
 import { ReadOnlyContext } from '../ui';
+import { withRoom } from '../ui/standing';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useHand } from './hand';
+import { useLooked } from './looked';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
 export type Activity = AppRouterOutputs['tasks']['activity'];
@@ -36,6 +38,8 @@ export type Step =
   | { at: 'addLink' }
   | { at: 'deliver' | 'again' | 'record' | 'count' | 'undeliver' };
 
+/** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
+export type TaskSaid = PlanSaid & { askedAt?: number | null };
 export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'notes';
 
 export interface TaskPage {
@@ -76,17 +80,20 @@ export interface TaskPage {
   close: () => void;
   refresh: () => Promise<unknown>;
   /** What the last change to the plan did or why it couldn't be made, and the part it was made in. */
-  said: PlanSaid | null;
+  said: TaskSaid | null;
   saidAt: string | null;
+  /** All that is said there at once, the newest last, which is `said`: several only where each is about something of its own (`of`). */
+  saids: readonly TaskSaid[];
   /** Makes a change to the plan from a part of the panel, so that what came of it is said there. */
   change: <R>(at: string, run: () => R) => R;
-  /** Whether the person has gone on to something else since the last change was asked for. */
-  goneOn: () => boolean;
+  /** Whether the person has gone on to something else since then, or since the last change in the panel was asked for. Null is for what nobody noted the time of: then they haven't. */
+  goneOn: (since?: number | null) => boolean;
   /** Records how far it has come, from a part of the panel. */
   progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => void;
   /** Puts back what it stood at before it was marked done here. */
   notDone: (() => void) | null;
-  say: (at: string, said: PlanSaid) => void;
+  /** Takes the place of what was said last, unless both are `of` something of their own in the same part. */
+  say: (at: string, said: PlanSaid, askedAt?: number) => void;
   hush: () => void;
 }
 
@@ -99,8 +106,11 @@ export function useTaskPage(): TaskPage {
 }
 
 const NONE: ReadonlySet<FoldId> = new Set();
+/** What was said by the panel itself, and in which part of it. */
+type Own = TaskSaid & { at: string };
+const QUIET: readonly Own[] = [];
 
-/** The task on its page, `gone` once somebody deleted it, or null while it loads. */
+/** The task on its page, or null while it loads: `unread` where it can't be, and `gone` once the plan doesn't have it any more. */
 export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
@@ -114,18 +124,18 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const [step, setStep] = useState<Step>({ at: 'task' });
   const [open, setOpen] = useState(NONE);
   const [heard, letGo] = useHeard(hears);
-  const [own, setOwn] = useState<PlanSaid | null>(null);
+  const [own, setOwn] = useState(QUIET);
   const [saidAt, setSaidAt] = useState<string | null>(null);
   const [notDone, setNotDone] = useState<Saved | null>(null);
   const hand = useHand();
-  const changedAt = useRef(0);
+  const changed = useRef({ at: '', when: 0 });
   // Another task in this one's place opens as itself, with nothing of the last one's.
   const [shown, setShown] = useState(taskId);
   if (shown !== taskId) {
     setShown(taskId);
     setStep({ at: 'task' });
     setOpen(NONE);
-    setOwn(null);
+    setOwn(QUIET);
     setSaidAt(null);
     setNotDone(null);
   }
@@ -141,21 +151,23 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const byId = useMemo(() => new Map(snapshot?.tasks.map((t) => [t.id, t])), [snapshot]);
   const asked = useMemo(() => new Map(asks.data?.map((a) => [a.taskId, a.askedOn])), [asks.data]);
 
-  if (!snapshot || !rows || !calendar) return { plan, w, page: null, gone: false } as const;
-  const row = rows.get(taskId);
-  if (!task || !row) return { plan, w, page: null, gone: true } as const;
+  const looked = useLooked(taskId, rows && rows.has(taskId), plan);
+
+  const row = rows?.get(taskId);
+  if (!snapshot || !rows || !calendar || !task || !row) return { plan, w, page: null, ...looked } as const;
   const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
   const canEdit = snapshot.canEdit && !readOnly;
   const refresh = () => refreshFromPlan(qc, trpc);
   const change: TaskPage['change'] = (at, run) => {
-    setOwn(null);
+    setOwn(QUIET);
     letGo();
     setSaidAt(at);
-    changedAt.current = performance.now();
+    changed.current = { at, when: performance.now() };
     return run();
   };
+  const saids = own.length ? own : heard ? [heard] : QUIET;
   const page: TaskPage = {
     w,
     m,
@@ -197,28 +209,30 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     see,
     close,
     refresh,
-    said: own ?? heard,
+    said: saids.at(-1) ?? null,
     saidAt,
+    saids,
     change,
-    goneOn: () => hand.current > changedAt.current,
+    goneOn: (since = changed.current.when) => since !== null && hand.current > since,
     progress: (at, from, to) => {
       const saved = change(at, () => actions.setProgress(from, to));
       setNotDone(to.status === 'done' || to.percent === 100 ? saved : null);
     },
     notDone: task.status === 'done' ? (notDone?.undo ?? null) : null,
-    say: (at, said) => {
+    say: (at, said, askedAt) => {
       letGo();
       setSaidAt(at);
-      // Once it is undone, that is what there is to say.
-      const { undo } = said;
-      setOwn(undo ? { ...said, undo: () => (setOwn(null), undo()) } : said);
+      // Once it is undone, that is what there is to say of it.
+      const { undo, of } = said;
+      const next: Own = { ...said, at, askedAt: askedAt ?? (changed.current.at === at ? changed.current.when : null), ...(undo ? { undo: () => (setOwn((was) => was.filter((one) => one !== next)), undo()) } : null) };
+      setOwn((was) => [...withRoom(of ? was.filter((one) => one.at === at && one.of && one.of !== of) : QUIET, (one) => !!one.undo || one.tone === 'error'), next]);
     },
     hush: () => {
-      setOwn(null);
+      setOwn(QUIET);
       letGo();
     },
   };
-  return { plan, w, page, gone: false } as const;
+  return { plan, w, page, ...looked } as const;
 }
 
 export type { Commitment };
