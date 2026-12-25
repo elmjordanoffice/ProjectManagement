@@ -149,7 +149,7 @@ describe('writing readings and reviews', () => {
       await set("review_status = 'rejected', extracted_fields = null, rejection_reason = 'duplicate', reviewed_at = now()");
       await set("review_status = 'proposed', rejection_reason = null, reviewed_at = null");
       await actAs(q, U.faris.id);
-      const audit = await q('select action, details from audit_event where subject_id = $1 order by at, id', [READING.item]);
+      const audit = await q('select action, details from audit_event where subject_id = $1 order by at, cmin::text::bigint', [READING.item]);
       expect(audit.map((a) => a.action)).toEqual(['contract_item.confirm', 'contract_item.correct', 'contract_item.reject', 'contract_item.reopen']);
       expect(audit[0]!.details).toEqual({ kind: 'obligation', previous: 'proposed' });
     });
@@ -229,7 +229,7 @@ describe('writing readings and reviews', () => {
         READING.question,
       ]);
       await actAs(q, U.faris.id);
-      const audit = await q('select action from audit_event where subject_id in ($1, $2, $3) order by at, id', [READING.finding, READING.question, answer!.id]);
+      const audit = await q('select action from audit_event where subject_id in ($1, $2, $3) order by at, cmin::text::bigint', [READING.finding, READING.question, answer!.id]);
       // The answer document is recorded through the question, not as an upload.
       expect(audit.map((a) => a.action)).toEqual(['finding.dismiss', 'question.answer']);
     });

@@ -495,7 +495,7 @@ describe('invitations', () => {
       await expect(app.as(newcomer, null, (q) => q('select app.accept_invitation($1)', [invitationId]))).rejects.toThrow(/no longer valid/);
 
       await app.as(U.faris.id, DEMO.org, async (q) => {
-        const actions = (await q('select action from audit_event where subject_id = $1 or details->>\'user_id\' = $2 order by at', [invitationId, newcomer])).map((r) => r.action);
+        const actions = (await q('select action from audit_event where subject_id = $1 or details->>\'user_id\' = $2 order by at, cmin::text::bigint', [invitationId, newcomer])).map((r) => r.action);
         expect(actions).toEqual(expect.arrayContaining(['invitation.insert', 'membership.insert', 'project_member.insert', 'invitation.accept']));
       });
       await app.as(U.layla.id, DEMO.org, async (q) => {
