@@ -378,6 +378,11 @@ export const healthPageEn = {
     /** Where the finish follows the releases: how each one's date comes about. */
     release: '{release} is likely done by {date}, at the average of the last three sprints: {average}.',
     releaseFlow: '{release} is likely done by {date}, at the weekly average of the last six weeks: {average}.',
+    /** Beside the releases, the work that is done step by step: what each of its tasks left is counted at. */
+    step: 'Each step-by-step task left takes its days divided by {pace}, as {done} of the {planned} days of that work planned by today are done.',
+    stepKept: 'The step-by-step work has kept to its plan so far, so each of its tasks left takes the days planned for it.',
+    stepPlanned: 'Each step-by-step task left takes the days planned for it.',
+    releasePlanned: 'Each release is counted on the day planned for it.',
     rests: 'What both dates rest on',
     open: 'Open the Schedule',
   },

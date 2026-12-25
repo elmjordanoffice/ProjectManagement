@@ -1041,7 +1041,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'typed again: a new check and what a check found are back when they are opened again, and a colleague’s result stands under one’s own',
+    name: 'typed again: a new check and what a check found are back when they are opened again, and a colleague’s result stands under one’s own, with who recorded it',
     story: 'typed/check',
     width: 1440,
     run: async (page, lang) => {
@@ -1082,7 +1082,12 @@ const checks: Check[] = [
       await panel.getByRole('button', { name: pick(lang, 'Record this check', 'تسجيل نتيجة الفحص') }).click();
       await panel.getByText('Two workflows name nobody').first().waitFor();
       await close();
-      await opens();
+      await one.click();
+      const row = panel.getByRole('listitem').filter({ hasText: 'Every clinical workflow has a named owner' });
+      const reads = asWritten(await row.innerText()).replace(/[\u2066-\u2069]/g, '');
+      if (!reads.includes(pick(lang, 'Failed, 9 March, by Hana Aziz', 'لم يجتز في 9 مارس، بحسب Hana Aziz'))) return `a colleague's result reads "${reads}"`;
+      await row.getByRole('button').click();
+      await panel.getByText(lang === 'ar' ? /^آخر تسجيل باسم .?Hana.Aziz.?$/ : /^Last recorded by .?Hana.Aziz.?$/).waitFor();
       await panel.getByText(pick(lang, 'Someone has changed this since you wrote it.', 'غيّر شخص آخر هذا بعد أن كتبته.')).waitFor();
       return (await holds()) === mine && (await panel.getByText('Two workflows name nobody').count()) ? null : `after a colleague's, it holds "${await holds()}"`;
     },

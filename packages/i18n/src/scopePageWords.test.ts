@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aroundClause, changesHeadline, changeStands, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
+import { aroundClause, changesHeadline, changeStands, checkSaid, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
 
 const TODAY = '2027-03-10';
 const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069]/g, '');
@@ -49,6 +49,14 @@ describe('the words of Scope and quality', () => {
     expect(said({ deliveredOn: '2027-02-01', acceptedOn: '2027-03-09', bySilence: true })).toBe('Accepted by silence 9 Mar');
     expect(said({ acceptedOn: '2027-03-09', openWhenAccepted: 2 })).toBe('Accepted with 2 checks not passed');
     expect(plain(deliverableStands(AR, { ...none, deliveredOn: '2027-03-09', reviewEnds: '2027-03-23' }))).toBe('سُلّم في 9 مارس، وموعد ردهم 23 مارس');
+  });
+
+  it('say how a check went with its day and whoever looked', () => {
+    const looked = { state: 'Passed', on: '2027-03-08', by: 'Layla Haddad' };
+    expect(plain(checkSaid(EN, looked))).toBe('Passed, 8 March, by Layla Haddad');
+    expect(plain(checkSaid(AR, { ...looked, state: 'اجتاز' }))).toBe('اجتاز في 8 مارس، بحسب Layla Haddad');
+    expect(plain(checkSaid(EN, { ...looked, by: null }))).toBe('Passed, 8 March');
+    expect(checkSaid(EN, { state: 'Not checked yet', on: null, by: null })).toBe('Not checked yet');
   });
 
   it('say a share of the fee as exactly as the contract gives it, and how long someone has', () => {

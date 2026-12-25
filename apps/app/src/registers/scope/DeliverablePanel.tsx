@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { QUALITY_STATUSES } from '@almodeer/domain';
-import { deliveredText, feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
+import { checkSaid, deliveredText, feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Stone } from '../../drawings';
 import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, NotSaved, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
@@ -161,7 +161,7 @@ function Way({ one: { steps, needs, returned }, today }: { one: ScopeDeliverable
 function CheckSaid({ check, today }: { check: Check; today: string }) {
   const { locale, m } = useLook();
   const state = m.registerPages.deliverables.checkStatuses[check.status];
-  return <Lines of={[check.checkedOn ? interpolate(scopePageWords(locale).one.checked, { state, day: slipDay({ locale, today }, check.checkedOn) }) : state, check.evidenceNote]} />;
+  return <Lines of={[checkSaid({ locale, today }, { state, on: check.checkedOn, by: check.checkedBy }), check.evidenceNote]} />;
 }
 
 /** The reason somebody gave, whose it is and its day, with the way to take it back. */
@@ -229,7 +229,14 @@ export function RecordPanel({ check, today, acts, onClose, onDone }: { check: Ch
       }
     >
       <View style={{ gap: 22 }}>
-        <Words tone="mute">{isolateName(locale, check.subject)}</Words>
+        <View style={{ gap: 4 }}>
+          <Words tone="mute">{isolateName(locale, check.subject)}</Words>
+          {check.checkedBy ? (
+            <Words as="note" tone="mute">
+              {interpolate(w.lastBy, { name: isolateName(locale, check.checkedBy) })}
+            </Words>
+          ) : null}
+        </View>
         <Brought of={form} changed={form.clashes.length > 0} />
         <View>
           <Answers label={m.registerPages.columns.status} answers={QUALITY_STATUSES.map((id) => ({ id, words: d.checkStatuses[id] }))} chosen={status} onAnswer={(id) => form.set({ status: id })} />
