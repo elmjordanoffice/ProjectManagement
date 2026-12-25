@@ -734,7 +734,8 @@ const checks: Check[] = [
       await list.getByRole('button', { name: pick(lang, 'What to do with this comment', 'خيارات هذا التعليق') }).focus();
       await page.keyboard.press('Enter');
       await page.getByRole('menuitem', { name: pick(lang, 'Delete it', 'حذفه') }).press('Enter');
-      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).last();
+      // The page's head has an Undo of its own, there from the start: this one comes in the panel.
+      const undo = page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Undo', 'تراجع') });
       await undo.waitFor();
       if ((await list.innerText()).includes('Please share section 4 first.')) return 'the comment is still there';
       await page.waitForTimeout(700);
