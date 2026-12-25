@@ -614,6 +614,8 @@ ${htmlStyle(true, en.branding)}
  */
 export class PdfRenderer {
   private browser: Promise<Browser> | null = null;
+  /** The last picture asked for, kept or not. */
+  private drawing: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly executablePath?: string) {}
 
@@ -669,8 +671,17 @@ export class PdfRenderer {
     }
   }
 
-  /** A PNG of an SVG drawing at twice the size it is placed at, for Word's fallback (docs/design-system.md section 14.6). */
-  async png(svg: string, width: number, height: number): Promise<Buffer> {
+  /**
+   * A PNG of an SVG drawing at twice the size it is placed at, for Word's fallback (docs/design-system.md section 14.6).
+   * One is drawn at a time: on a busy machine Chromium refuses pictures that are asked of it side by side.
+   */
+  png(svg: string, width: number, height: number): Promise<Buffer> {
+    const drawn = this.drawing.then(() => this.draw(svg, width, height));
+    this.drawing = drawn.catch(() => undefined);
+    return drawn;
+  }
+
+  private async draw(svg: string, width: number, height: number): Promise<Buffer> {
     const browser = await this.connected();
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true, deviceScaleFactor: 2, viewport: { width: Math.ceil(width), height: Math.ceil(height) } });
     try {
@@ -678,7 +689,7 @@ export class PdfRenderer {
       await page.route('**/*', (route) => route.abort());
       await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, { waitUntil: 'load' });
       const take = () => page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
-      // On a busy server the browser now and then gives a picture up, and gives it when it is asked again.
+      // Asked again once, where the browser still gives a picture up.
       return await take().catch(take);
     } finally {
       await context.close();
@@ -692,16 +703,13 @@ export class PdfRenderer {
   }
 }
 
-/**
- * Fills each visual's PNG fallback, so Word embeds it beside its SVG. One after the other: a long report asked for all of
- * them at once, and the browser gave some up.
- */
+/** Fills each visual's PNG fallback, so Word embeds it beside its SVG. */
 export async function withPngs(doc: ExportDoc, pdf: PdfRenderer): Promise<ExportDoc> {
-  const sections: ExportDoc['sections'][number][] = [];
-  for (const section of doc.sections) {
-    const blocks: (typeof section.blocks)[number][] = [];
-    for (const b of section.blocks) blocks.push(b.type === 'visual' && !b.png ? { ...b, png: new Uint8Array(await pdf.png(b.svg, b.width, b.height)) } : b);
-    sections.push({ ...section, blocks });
-  }
+  const sections = await Promise.all(
+    doc.sections.map(async (section) => ({
+      ...section,
+      blocks: await Promise.all(section.blocks.map(async (b) => (b.type === 'visual' && !b.png ? { ...b, png: new Uint8Array(await pdf.png(b.svg, b.width, b.height)) } : b))),
+    })),
+  );
   return { ...doc, sections };
 }
