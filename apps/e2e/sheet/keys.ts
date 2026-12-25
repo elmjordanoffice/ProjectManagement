@@ -911,6 +911,33 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'typed again: what was begun from a message stays when the message is changed, and that it reads differently is said until it is recorded',
+    story: 'typed/messageChanged',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Check and add…', 'مراجعة وإضافة…') }).first().click();
+      const field = panel.getByRole('textbox').last();
+      const otherwise = panel.getByText(pick(lang, 'The message was changed after you began this. It stands above as it reads now.', 'تغيّرت الرسالة بعد بدء هذا، ونصها أعلاه كما هو الآن.'));
+      const now = panel.getByText('Hana agreed to it for the pilot clinic only.');
+      const words = 'The clinicians asked for it twice';
+      await open();
+      await field.fill(words);
+      if (await otherwise.count()) return 'a message that nobody changed is said to be changed';
+      await panel.getByRole('button', { name: pick(lang, 'Add to the decision log', 'إضافة إلى سجل القرارات') }).click();
+      await otherwise.waitFor();
+      await now.waitFor();
+      if ((await field.inputValue()) !== words) return `once the message was changed, it holds "${await field.inputValue()}"`;
+      await field.pressSequentially('.');
+      if (!(await otherwise.count())) return 'one more letter, and the change isn’t said any more';
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open();
+      await otherwise.waitFor();
+      return (await now.count()) && (await field.inputValue()) === `${words}.` ? null : `opened again, it holds "${await field.inputValue()}"`;
+    },
+  },
+  {
     name: 'typed again: a new check and what a check found are back when they are opened again, and a colleague’s result stands under one’s own',
     story: 'typed/check',
     width: 1440,
@@ -1062,6 +1089,32 @@ const checks: Check[] = [
       if ((await focused(page)).tag === 'TEXTAREA') return 'the keyboard went into the field by itself';
       const left = await page.evaluate((words) => Object.keys(localStorage).filter((key) => localStorage.getItem(key)!.includes(words)), words);
       return left.length ? `the device holds it, in ${left.join(', ')}` : null;
+    },
+  },
+  {
+    name: 'typed again: an answer begun on My day a week ago is back with its words and without its day, which has passed',
+    story: 'typed/ownAnswer',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Say when it will be done', 'تحديد موعد إنجازها') }).click();
+      const days = panel.getByRole('radiogroup', { name: pick(lang, 'The day it will be done', 'يوم الإنجاز') });
+      const chosen = days.getByRole('radio', { checked: true });
+      const field = panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي قد يساعد؟') });
+      const words = 'The list of interfaces from the hospital';
+      await open();
+      if (await chosen.count()) return 'a day is chosen before anybody chose one';
+      await days.getByRole('radio').nth(1).click();
+      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await field.fill(words);
+      if ((await chosen.count()) !== 1) return 'the day that was chosen isn’t';
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await page.evaluate(() => new Promise<void>((detail) => dispatchEvent(new CustomEvent('weekpasses', { detail }))));
+      await open();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It hasn’t been sent yet.', 'هذا ما كتبته من قبل، ولم يُرسل بعد.')).waitFor();
+      if ((await field.inputValue()) !== words) return `a week later, it holds "${await field.inputValue()}"`;
+      return (await chosen.count()) ? 'a day that has passed is offered again' : null;
     },
   },
   {

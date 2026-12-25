@@ -1,10 +1,12 @@
 /** Fields that somebody types in, leaves and opens again (`apps/app/src/drafts`). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import type { Matter } from '@almodeer/domain';
 import { sprintPageWords, tasksWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Go, useLook, Workbench } from '@/kit';
+import { useTRPC } from '@/lib/trpc';
 import { composeScope } from '@/registers/scope/compose';
 import type { ScopeActs } from '@/registers/scope/contract';
 import { ScopeView } from '@/registers/scope/ScopeView';
@@ -65,24 +67,32 @@ function deliveredAgain(): Answers {
   };
 }
 
-/** The channel, in which a message is removed while its card is being recorded: the server says so to the press and to the next question about it, and no more after that, so that what the panel still holds can be seen. */
-function removedMeanwhile(): Answers {
+/** What a message says once whoever wrote it has changed it. */
+const CHANGED = 'Hana agreed to it for the pilot clinic only.';
+/**
+ * The channel, in which a message is removed or changed while its card is being recorded: the server says so to the press.
+ * Of one that was removed it says so to the next question too, and no more after that, so that what the panel still holds
+ * can be seen; one that was changed is read with its new words.
+ */
+function meanwhile(what: 'removed' | 'changed'): Answers {
   const said = talk.layla as unknown as Answers & { 'conversation.page': Out['conversation']['page']; prefill: Record<string, Out['conversationRecords']['prefill']> };
   const page = said['conversation.page'];
-  const gone = new Refused('messageRemoved', 400);
-  let removed = false;
+  let [removed, changed] = [false, false];
   return {
     ...(layla as unknown as Answers),
     ...said,
     'conversation.page': { ...page, messages: page.messages.map((m) => ({ ...m, files: [] })) },
     'conversationRecords.prefill': ({ proposalId, kind }: { proposalId: string; kind: string }) => {
-      if (!removed) return said.prefill[`${proposalId} ${kind}`];
-      removed = false;
-      return gone;
+      if (removed) {
+        removed = false;
+        return new Refused('messageRemoved', 400);
+      }
+      const now = said.prefill[`${proposalId} ${kind}`]!;
+      return changed ? { ...now, message: { ...now.message, words: CHANGED, records: [], people: [] }, messageMark: 'after' } : { ...now, messageMark: 'before' };
     },
     'conversationRecords.record': () => {
-      removed = true;
-      return gone;
+      [removed, changed] = [what === 'removed', what === 'changed'];
+      return new Refused(what === 'removed' ? 'messageRemoved' : 'messageChanged', 400);
     },
   };
 }
@@ -114,6 +124,21 @@ function CheckAgain() {
   return <ScopeView seen={seen} acts={{ ...ACTS, record }} views={{ offered: ['deliverables'], view: 'deliverables', onView: () => {} }} tableHref="/plan/scope" opens={{ is: 'one', id: 'design' }} />;
 }
 
+let day = plan['plan.get'].today;
+/** Yousef's day, in which a week passes when the page is told so. */
+function WeekPasses() {
+  const [qc, trpc] = [useQueryClient(), useTRPC()];
+  useEffect(() => {
+    const passes = (told: Event) => {
+      day = '2027-03-17';
+      void qc.refetchQueries(trpc.matters.list.pathFilter()).then((told as CustomEvent<() => void>).detail);
+    };
+    addEventListener('weekpasses', passes);
+    return () => removeEventListener('weekpasses', passes);
+  }, [qc, trpc]);
+  return <Today />;
+}
+
 const agile = captured as unknown as Answers & { 'projects.list': Out['projects']['list']; 'backlog.page': object };
 const backlog: Answers = {
   ...agile,
@@ -131,7 +156,7 @@ function refusedOnce(): Answers {
 const stories: Stories = {
   newItem: served({ at: '/plan/backlog', answers: refusedOnce() }, BacklogScreen),
   template: served({ at: '/settings/project', answers: { ...(settings.qamar as unknown as Answers), 'projects.saveAsTemplate': new Refused('INTERNAL_SERVER_ERROR') } }, ProjectRoute),
-  ownAnswer: served({ at: '/today', answers: { ...(yousef as unknown as Answers), 'commitments.expectLanding': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
+  ownAnswer: served({ at: '/today', answers: { ...(yousef as unknown as Answers), 'matters.list': () => ({ ...(yousef as unknown as { 'matters.list': object })['matters.list'], today: day }), 'commitments.expectLanding': new Refused('INTERNAL_SERVER_ERROR') } }, WeekPasses),
   check: whole({ facts: manages(() => ({ here: { space: 'plan', page: 'scope' } })), behind: <CheckAgain /> }),
   meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
   standup: served({ at: '/today', params: {}, answers: lina }, StandupAgain),
@@ -140,7 +165,8 @@ const stories: Stories = {
       <TasksScreen />
     </Pressed>
   )),
-  message: served({ at: '/run/conversation', answers: removedMeanwhile() }, Conversation),
+  message: served({ at: '/run/conversation', answers: meanwhile('removed') }, Conversation),
+  messageChanged: served({ at: '/run/conversation', answers: meanwhile('changed') }, Conversation),
   delivery: served({ at: '/today', answers: deliveredAgain() }, Today),
   newTask: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, TasksScreen),
 };

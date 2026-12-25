@@ -145,6 +145,8 @@ export const talkEn = {
     linked: 'Linked to these words',
     missing: { what: 'Say what it is first', whom: 'Choose who first', when: 'Choose the day first', why: 'Say what was chosen, and why' },
     inProject: 'Already in the project',
+    /** Over what somebody began to set, once whoever wrote the message has changed it. */
+    changedSince: 'The message was changed after you began this. It stands above as it reads now.',
   },
   /** The panel for what was said elsewhere. */
   said: { words: 'Write what was said first', who: 'Choose who said it first', day: 'Choose the day first', added: 'Added to the messages' },
