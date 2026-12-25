@@ -247,8 +247,8 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
           {busy || readOnly ? null : <Again data={data} />}
         </View>
       </Band>
-      {opened && panel?.is === 'change' ? <ChangeFact fact={opened} of={review} onClose={shut} onDone={said(paper.told.changed)} /> : null}
-      {opened && panel?.is === 'leave' ? <LeaveOut fact={opened} of={review} onClose={shut} onDone={said(paper.told.leftOut)} /> : null}
+      {opened && panel?.is === 'change' ? <ChangeFact key={opened.id} fact={opened} of={review} onClose={shut} onDone={said(paper.told.changed)} /> : null}
+      {opened && panel?.is === 'leave' ? <LeaveOut key={opened.id} fact={opened} of={review} onClose={shut} onDone={said(paper.told.leftOut)} /> : null}
     </Brief>
   );
 }

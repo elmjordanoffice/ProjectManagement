@@ -441,8 +441,8 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
           );
         })}
       </Paper>
-      {sheet?.is === 'change' ? <ChangeFact fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
-      {sheet?.is === 'leave' ? <LeaveOut fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
+      {sheet?.is === 'change' ? <ChangeFact key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
+      {sheet?.is === 'leave' ? <LeaveOut key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
     </ClauseSources>
   );
 

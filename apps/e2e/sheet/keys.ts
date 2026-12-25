@@ -825,6 +825,58 @@ const checks: Check[] = [
       return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
     },
   },
+  ...(['leave', 'change'] as const).map(
+    (does): Check => ({
+      name: `one panel after another: a fact that is ${does === 'leave' ? 'left out' : 'changed'} is the one on the screen, also where another was open before it`,
+      story: does === 'leave' ? 'p4-facts/kept' : 'p4-facts/goesOn',
+      width: 1440,
+      run: async (page, lang) => {
+        const main = page.getByRole('main');
+        const waits = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: pick(lang, 'Confirm', 'تأكيد') }) });
+        const more = page.getByRole('button', { name: pick(lang, 'More for this fact', 'المزيد لهذه المعلومة') });
+        const checked = main.getByRole('listitem').filter({ hasNot: page.getByRole('button', { name: pick(lang, 'Confirm', 'تأكيد') }) });
+        const [first, then] = [(does === 'leave' ? waits : checked).getByRole('button').and(more).first(), waits.getByRole('button').and(more).nth(1)];
+        const [one, other] = [await first.getAttribute('aria-label'), await then.getAttribute('aria-label')];
+        const named = (name: string | null) => main.getByRole('button', { name: name!, exact: true });
+        const panel = page.getByRole('dialog', { name: does === 'leave' ? pick(lang, 'Leave this fact out?', 'استبعاد هذه المعلومة؟') : pick(lang, 'Change the fact', 'تعديل المعلومة') });
+        const inMenu = does === 'leave' ? pick(lang, 'It isn’t in the ', 'ليست في ') : pick(lang, 'Change it', 'تعديلها');
+        const held: string[] = [];
+        for (const name of [one, other]) {
+          await named(name).click();
+          await page.getByRole('menuitem', { name: inMenu }).click();
+          await panel.waitFor();
+          held.push(await panel.innerText());
+        }
+        if (held[0] === held[1]) return `the panel still shows "${one}"`;
+        if (does === 'leave') await panel.getByRole('radio').first().click();
+        await panel.getByRole('button', { name: does === 'leave' ? pick(lang, 'Leave it out', 'استبعادها') : pick(lang, 'Save', 'حفظ'), exact: true }).click();
+        await panel.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => undefined);
+        if (await panel.count()) return `it isn’t kept: ${(await panel.innerText()).slice(-160)}`;
+        if (!(await named(one).count())) return `what was kept is said of "${one}", which nobody pressed`;
+        return (await named(other).count()) ? `"${other}" still waits` : null;
+      },
+    }),
+  ),
+  {
+    name: 'one panel after another: somebody else on a new project’s list opens with their own name, and nobody’s place is taken',
+    story: 'p5-new-project/people',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const panel = page.getByRole('dialog');
+      const names = ['Omar Saleh', 'Lina Farouk'];
+      for (const name of names) {
+        await main.getByRole('button', { name }).click();
+        await panel.waitFor();
+        const field = panel.getByRole('textbox', { name: pick(lang, 'Name', 'الاسم'), exact: true });
+        if ((await field.inputValue()) !== name) return `pressed ${name}, and the panel holds ${await field.inputValue()}`;
+      }
+      await panel.getByRole('button', { name: pick(lang, 'Keep the changes', 'حفظ التعديل') }).click();
+      await panel.waitFor({ state: 'detached' });
+      for (const name of names) if ((await main.getByRole('button', { name }).count()) !== 1) return `${name} is on the list ${await main.getByRole('button', { name }).count()} times`;
+      return null;
+    },
+  },
   {
     name: 'typed lines: two that are refused both stay with why, the field closed or not, and each goes when it is asked for again',
     story: 'p2-backlog/typingRefused',
