@@ -3,6 +3,7 @@
  */
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { PersonPanel } from '../shell/parts';
+import { useShut } from '../state/goOn';
 
 interface PersonSheetControls {
   open: (personId: string) => void;
@@ -18,7 +19,9 @@ const Shown = createContext<{ openId: string | null; close: () => void } | null>
 export function PersonSheetProvider({ children }: { children: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const controls = useMemo<PersonSheetControls>(() => ({ open: setOpenId }), []);
-  const shown = useMemo(() => ({ openId, close: () => setOpenId(null) }), [openId]);
+  // What is done in one person's sheet ends with theirs, also where somebody else's is open by then.
+  const close = useShut(openId, setOpenId);
+  const shown = useMemo(() => ({ openId, close }), [openId, close]);
   return (
     <Ctx.Provider value={controls}>
       <Shown.Provider value={shown}>{children}</Shown.Provider>

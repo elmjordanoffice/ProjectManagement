@@ -29,6 +29,12 @@ export class Refused {
   ) {}
 }
 
+/** Answers that wait on their way, oldest first. A check lets one through with an `answer` event of the window, so no clock decides which comes first. */
+const onTheirWay: (() => void)[] = [];
+addEventListener('answer', () => onTheirWay.shift()?.());
+export const onceAsked = <Asked, Answer>(answer: (asked: Asked) => Answer) => (asked: Asked) =>
+  new Promise<Answer>((done) => onTheirWay.push(() => done(answer(asked))));
+
 /** A record as the server keeps it: it takes a change at the version it stands at and no other. `theirs` is what a colleague changes in it just before the person's first change arrives. */
 export function keeping<D extends object>(first: D & { version: number }, theirs?: Partial<D>) {
   let [now, coming] = [first, theirs];

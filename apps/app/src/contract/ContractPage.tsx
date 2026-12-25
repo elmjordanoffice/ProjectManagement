@@ -52,6 +52,7 @@ export default function ContractPage() {
   usePrepareOnOpen();
   const { manages, failed, data, clauses } = useContract();
   const [through, setThrough] = useState(false);
+  const turn = useTurn(through, setThrough);
   const written = useWritten(!!data?.contractId);
   if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
   if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
@@ -67,7 +68,7 @@ export default function ContractPage() {
         <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} days={days} onThrough={() => setThrough(true)} />
       )}
       {/* It stands over either page: the first date that is kept already turns one into the other. */}
-      {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => setThrough(false)} /> : null}
+      {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => turn(false)} /> : null}
     </ClauseSources>
   );
 }
@@ -536,12 +537,13 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
       ) : null}
       {open?.is === 'undated' ? <UndatedList promises={undated.promises} rhythm={rhythm} today={today} onOpen={(id) => setOpen({ is: 'promise', id, back: true })} onClose={shut} /> : null}
       {open?.is === 'date' && row ? (
-        <DatePanel row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
+        <DatePanel key={open.key} row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
       ) : null}
-      {open?.is === 'share' && share ? <SharePanel share={share} view={dates} clauses={clauses} readOnly={readOnly} onPrepare={() => setOpen({ is: 'event', id: share.id })} onClose={fromList('dates', true)} /> : null}
-      {open?.is === 'event' && share ? <EventPanel factId={share.id} label={share.trigger} today={today} onClose={shut} /> : null}
+      {open?.is === 'share' && share ? <SharePanel key={share.id} share={share} view={dates} clauses={clauses} readOnly={readOnly} onPrepare={() => setOpen({ is: 'event', id: share.id })} onClose={fromList('dates', true)} /> : null}
+      {open?.is === 'event' && share ? <EventPanel key={share.id} factId={share.id} label={share.trigger} today={today} onClose={shut} /> : null}
       {open?.is === 'promise' && promise ? (
         <PromisePanel
+          key={promise.id}
           promise={promise}
           rhythm={rhythm}
           readOnly={readOnly}
@@ -551,8 +553,8 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
           onClose={fromList('undated', open.back)}
         />
       ) : null}
-      {open?.is === 'rule' ? <FactRulePanel factId={open.factId} label={open.label} ruleId={open.ruleId} version={open.version} {...(open.ruleId ? ruleNow(open.ruleId) : {})} onClose={shut} /> : null}
-      {open?.is === 'edit' ? <EditRulePanel rule={ruleNow(open.rule.id).existing ?? open.rule} version={ruleNow(open.rule.id).version ?? open.version} onClose={shut} /> : null}
+      {open?.is === 'rule' ? <FactRulePanel key={open.ruleId ?? open.factId} factId={open.factId} label={open.label} ruleId={open.ruleId} version={open.version} {...(open.ruleId ? ruleNow(open.ruleId) : {})} onClose={shut} /> : null}
+      {open?.is === 'edit' ? <EditRulePanel key={open.rule.id} rule={ruleNow(open.rule.id).existing ?? open.rule} version={ruleNow(open.rule.id).version ?? open.version} onClose={shut} /> : null}
       {open?.is === 'setup' ? <SetupPanel setup={setup} onClose={shut} /> : null}
       {open?.is === 'clause' ? <FromClausePanel onClose={shut} /> : null}
     </Brief>

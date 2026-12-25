@@ -107,7 +107,7 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
           </Band>
         </Brief>
       )}
-      {undoing ? <UndoPanel of={undoing} onUndo={() => undo(undoing.id)} onClose={() => setUndoing(null)} /> : null}
+      {undoing ? <UndoPanel key={undoing.id} of={undoing} onUndo={() => undo(undoing.id)} onClose={() => setUndoing(null)} /> : null}
     </>
   );
 }

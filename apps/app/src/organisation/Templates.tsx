@@ -57,7 +57,7 @@ function ProjectTemplates() {
                 </Section>
               ) : null}
             </Sections>
-            {chosen ? <TemplatePanel template={chosen} onClose={shut} /> : null}
+            {chosen ? <TemplatePanel key={chosen.id} template={chosen} onClose={shut} /> : null}
           </>
         );
       }}

@@ -166,7 +166,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
           />
         ) : null}
       </TilePage>
-      {open?.is === 'record' ? <RecordPanel benefit={benefit} today={today} of={open.of} onSave={(input) => acts.record(benefit, input)} onClose={close} onDone={done} /> : null}
+      {open?.is === 'record' ? <RecordPanel key={`${open.of.correcting} ${open.of.kind} ${open.of.for}`} benefit={benefit} today={today} of={open.of} onSave={(input) => acts.record(benefit, input)} onClose={close} onDone={done} /> : null}
       {open?.is === 'measure' ? (
         <MeasurePanel
           seen={seen}
@@ -211,6 +211,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
       ) : null}
       {open?.is === 'judge' ? (
         <WhyPanel
+          key={open.verdict}
           of={`${benefit.id} ${open.verdict}`}
           title={w.verdict.record[open.verdict]}
           name={benefitName(benefit.title)}

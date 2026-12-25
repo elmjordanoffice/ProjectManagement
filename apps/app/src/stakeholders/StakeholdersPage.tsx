@@ -172,13 +172,14 @@ function Loaded({ read }: { read: StakesRead }) {
           onDay={() => setBeside({ what: 'days', of: message })}
         />
       ) : null}
-      {beside?.what === 'plan' ? <MessageForm of={null} to={beside.to} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.message.planned)} /> : null}
-      {beside?.what === 'message' ? <MessageForm of={messageNow(beside.of)} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'plan' ? <MessageForm key={`to ${beside.to}`} of={null} to={beside.to} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.message.planned)} /> : null}
+      {beside?.what === 'message' ? <MessageForm key={beside.of.id} of={messageNow(beside.of)} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
       {beside?.what === 'add' ? <PersonForm of={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.person.added)} /> : null}
-      {beside?.what === 'place' ? <PersonForm of={personNow(beside.of)} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
-      {beside?.what === 'stand' ? <StandForm of={personNow(beside.of)} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
+      {beside?.what === 'place' ? <PersonForm key={beside.of.id} of={personNow(beside.of)} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'stand' ? <StandForm key={beside.of.id} of={personNow(beside.of)} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
       {beside?.what === 'aside' ? (
         <AsidePanel
+          key={beside.of.id}
           of={{ table: beside.table, id: beside.of.id, version: live<{ id: string; version: number }>(beside.of, [...people, ...drafts.people, ...messages, ...drafts.messages]).version }}
           name={beside.name}
           w={w}
@@ -191,7 +192,7 @@ function Loaded({ read }: { read: StakesRead }) {
           }}
         />
       ) : null}
-      {beside?.what === 'days' ? <ScheduleRowSheet row={beside.of} onClose={close} /> : null}
+      {beside?.what === 'days' ? <ScheduleRowSheet key={beside.of.id} row={beside.of} onClose={close} /> : null}
       <ExportOf open={beside?.what === 'export'} register="stakeholders" name={m.registerPages.names.stakeholders} onClose={close} />
     </>
   );

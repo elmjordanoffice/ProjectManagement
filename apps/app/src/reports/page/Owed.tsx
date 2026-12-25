@@ -12,6 +12,7 @@ import { AnswerWays, useAnswering } from '../../contract/Points';
 import { Act, Acts, NotSaved, Rows, Second, Tile, useLook, useTell, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { askQuestion } from '../../matters/questions';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { untilHere } from '../../ui/untilHere';
 import { useRefreshReports, type ReportRule } from '../data';
@@ -59,6 +60,7 @@ export function Owed({ of: { items, kept, questions, promised, rhythms }, today,
   const asked = rhythms.map((q) => askQuestion(locale, today, q, { missing: [], nameOf: () => null }));
   const answering = useAnswering(asked);
   const [setting, setSetting] = useState<SchedulableRow | null>(null);
+  const shut = useShut(setting, setSetting);
   const waits = untilHere([items, kept, questions], 2);
   const point = answering.points[0];
 
@@ -87,7 +89,7 @@ export function Owed({ of: { items, kept, questions, promised, rhythms }, today,
           })}
         </Rows>
       )}
-      {setting ? <ScheduleRowSheet row={setting} onClose={() => setSetting(null)} /> : null}
+      {setting ? <ScheduleRowSheet key={setting.id} row={setting} onClose={shut} /> : null}
     </Tile>
   );
 }

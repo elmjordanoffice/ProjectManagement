@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { usePathname } from 'expo-router';
 import { useLook } from '../kit/look';
 import { useSaid } from '../plan/said';
@@ -89,11 +89,11 @@ export function useTurn<T>(open: T, set: (to: T) => void): (to: T) => boolean {
       here.drawn = false;
     };
   }, []);
-  return turnFrom(own, beside.current, set);
+  return useMemo(() => turnFrom(own, beside.current, set), [own, set]);
 }
 
 /** Shuts the panel that it was drawn with, by hand or once the server has answered, and never one that was opened since. */
 export function useShut<T>(open: T | null, set: (to: T | null) => void): () => boolean {
   const turn = useTurn(open, set);
-  return () => turn(null);
+  return useCallback(() => turn(null), [turn]);
 }
