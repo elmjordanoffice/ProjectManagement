@@ -103,6 +103,10 @@ const delivery = (over: Partial<Delivery>): ForTask => ({
     ...over,
   } as Delivery,
 });
+const unasked = (over: Partial<NonNullable<Delivery['unrequested']>>, isProjectManager = true) => {
+  const accepted = delivery({ status: 'accepted', acceptedOn: '2027-03-09', evidence: 'letter', deliveredOn: '2027-03-01', actions: NONE_YET, unrequested: { acceptanceId: 'delivery', cancelled: null, problem: null, choice: null, ...over } });
+  return { 'acceptance.forTask': { ...accepted, isProjectManager }, 'payments.fromAcceptance': { ok: true, id: 'request' } };
+};
 /** With both its tasks done, nothing is left before it. */
 const clear = commitments({ id: ACCEPTED, with: { heldUp: false, heldUpBy: [] } });
 /** Delivered today, and waiting for the client: its plan and its commitment as the server then gives them (E168). */
@@ -213,6 +217,11 @@ const stories: Stories = {
       'commitments.list': clear,
     },
   }),
+  /** Accepted, and nothing asks for its payment: the clause gives two sums, the project manager cancelled the request, or it can't be drafted. */
+  acceptedSums: task(ACCEPTED, { over: { ...unasked({ problem: 'choose_method', choice: { percent: 20, percentage: '96000000', amount: '90000000', digits: 2, currency: 'SAR' } }), 'commitments.list': clear } }),
+  acceptedSumsRead: task(ACCEPTED, { over: { ...unasked({ problem: 'choose_method', choice: { percent: 20, percentage: '96000000', amount: '90000000', digits: 2, currency: 'SAR' } }, false), 'commitments.list': clear } }),
+  acceptedCancelled: task(ACCEPTED, { over: { ...unasked({ cancelled: 2 }), 'commitments.list': clear } }),
+  acceptedNoFee: task(ACCEPTED, { over: { ...unasked({ problem: 'no_fee' }), 'commitments.list': clear } }),
   deliver: task(ACCEPTED, { over: { 'acceptance.forTask': owed }, press: [its((w) => w.more.deliver)] }),
   answer: task(ACCEPTED, { over: { ...given, 'acceptance.forTask': delivery({}) }, press: [its((w) => w.path.record), its((w) => w.path.form.kinds.accepted)] }),
   mine: task(INTEGRATE, { by: own }),
