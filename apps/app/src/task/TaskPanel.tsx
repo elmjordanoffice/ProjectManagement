@@ -278,14 +278,7 @@ function useMore() {
       ...(task.summary ? [] : [{ words: canEdit ? (owners.length ? q.assign : q.who) : w.who.title, icon: UserPlusIcon, onPress: () => go({ at: 'who' as const }) }]),
       ...(acceptance?.data && !delivery && !readOnly ? [{ words: q.deliver, icon: PackageIcon, onPress: () => go({ at: 'deliver' as const }) }] : []),
       ...(delivery?.actions.remove || delivery?.actions.takeBack ? [{ words: w.path.back[delivery.actions.takeBack ?? 'remove'].words, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
-      {
-        words: q.show,
-        icon: CalendarBlankIcon,
-        onPress: () => {
-          close();
-          router.push({ pathname: '/plan/schedule', params: { row: task.id } });
-        },
-      },
+      { words: q.show, icon: CalendarBlankIcon, href: `/plan/schedule?row=${task.id}`, before: close },
     ],
     canEdit
       ? [
