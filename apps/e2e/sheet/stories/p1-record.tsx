@@ -52,6 +52,12 @@ const opened = (answers: Answers, each: readonly RegExp[] = FOLD) =>
   ));
 const risk = (answers: Answers, who: Answers = {}) => served({ at: '/plan/risks', params: { entry: risks.idOf('R3') }, answers: { 'projects.get': plan['projects.get'], ...risks.said, ...who, ...answers } }, RisksPage);
 const team = { ...came(), kept: [], mayDropQuotes: false };
+/** The words go off the record as the server takes them, and are read again without them. */
+const taking = (): Answers => {
+  let now = came();
+  return { ...talk(null), 'conversationRecords.fromChannel': () => ({ from: now }), 'conversationRecords.dropQuotes': () => ((now = { ...now, kept: now.kept.map((k) => ({ ...k, quotes: [] })) }), null) };
+};
+const [TAKE_OFF, TAKE] = [/^(Take the words off|إزالة الكلمات عن السجل)$/, /^(Take them off|إزالتها)$/];
 
 export default {
   /** A task made from a promise, and two messages that name it since. */
@@ -59,6 +65,9 @@ export default {
   folded: opened(talk(came(), [7]), []),
   /** Two messages of two days, the later one agreeing to what the other asks. */
   agreed: opened(talk(came({ messages: [{ id: promise.id, channelId: promise.channelId, on: promise.onDay }, { id: agreed.id, channelId: promise.channelId, on: '2027-03-09' }], kept: [{ ...came().kept[0]!, quotes: [quote(promise, { asked: true }), quote({ ...promise, ...agreed } as typeof promise, { on: '2027-03-09' })] }] }))),
+  asks: opened(taking(), [...FOLD, TAKE_OFF]),
+  taken: opened(taking(), [...FOLD, TAKE_OFF, TAKE]),
+  notTaken: opened({ ...taking(), 'conversationRecords.dropQuotes': new Refused('INTERNAL_SERVER_ERROR') }, [...FOLD, TAKE_OFF, TAKE]),
   /** It is only named. */
   named: opened(talk(null, [7])),
   unread: opened({ 'conversationRecords.fromChannel': new Refused('INTERNAL_SERVER_ERROR'), 'conversation.mentionedOn': { messages: [] } }),

@@ -271,6 +271,35 @@ test('what the conversation says of a record stands on the record’s own page f
   }
 });
 
+test('Layla takes the words a commitment was made from off it, once she is asked, and the commitment and its way to the message stay', async ({ browser }) => {
+  const layla = await open(browser, 'layla', '/run/commitments?view=list');
+  const made = layla.getByRole('dialog', { name: 'Send the interface list' });
+  const read = async () => {
+    await layla.getByRole('main').getByRole('listitem').filter({ hasText: 'Send the interface list' }).getByRole('button').first().click();
+    await made.getByRole('button', { name: /^In the conversation/ }).click();
+    await expect(made.getByRole('link', { name: 'From the team channel · 8 March 2027' })).toBeVisible();
+  };
+  await read();
+  const takeOff = made.getByRole('button', { name: 'Take the words off' });
+  await takeOff.click();
+  await expect(made).toContainText('The record and its link to the message stay. The words can’t be brought back.');
+  await made.getByRole('button', { name: 'Keep them' }).click();
+  await expect(takeOff).toBeFocused();
+  await expect(made).toContainText(PROMISE);
+  await takeOff.click();
+  await made.getByRole('button', { name: 'Take them off' }).click();
+  await expect(made.getByText('The words are off this record')).toBeFocused();
+  await expect(made).not.toContainText(PROMISE);
+  await layla.reload();
+  await read();
+  await expect(made).not.toContainText(PROMISE);
+  await expect(takeOff).toHaveCount(0);
+  // The message keeps its own words, and still shows what it became.
+  await made.getByRole('link', { name: 'From the team channel · 8 March 2027' }).click();
+  await expect(promised(layla)).toContainText('A commitment, due 11 March');
+  await layla.context().close();
+});
+
 test('older messages that can’t be read say so where they were asked for, and the same button then reads them without a word of them read out', async ({ browser }) => {
   // One person sends at most twenty in a minute, and a page holds fifty.
   for (const who of ['yousef', 'hana', 'layla'] as const) {

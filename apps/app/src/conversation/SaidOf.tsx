@@ -4,14 +4,15 @@
  * page of a task, a decision, an entry and a document, each in its own frame. Only whoever reads both the channel and the record
  * is told that there is anything: nobody else's page asks.
  */
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MESSAGE_RECORDS, readsTeamChannel, RECORD_TABLES, type MessageRecord, type RecordTable } from '@almodeer/domain';
 import { saidOfWords, type SaidOfWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { Act, Acts, NotLoaded, Panel, Rows, Target, useLook, Words, type MenuWay } from '../kit';
-import { errorCode, useTRPC } from '../lib/trpc';
+import { Act, Acts, Done, NotLoaded, NotSaved, Panel, Rows, Second, Target, Unfolds, useLanding, useLook, Words, type MenuWay } from '../kit';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { useSaving } from '../lib/useSaving';
 import { useProject } from '../screens/hooks';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -89,7 +90,15 @@ export function SaidOf({ of, before }: { of: SaidOfRecord; before?: () => void }
   const to = useWayTo(of.projectId, before);
   // Two messages of one day are one line: the later of them says the thing, the other what it answers.
   const days = came ? [...new Map(came.messages.map((m) => [m.on, m.id])).entries()] : [];
-  const kept = came?.kept.filter((k) => k.quotes.length) ?? [];
+  const [trpc, client, cache] = [useTRPC(), useTRPCClient(), useQueryClient()];
+  /** Those whose words were taken off while the page was open: it says so in their place. */
+  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
+  const kept = came?.kept.filter((k) => k.quotes.length || taken.has(k.proposalId)) ?? [];
+  const takeOff = async (proposalId: string) => {
+    await client.conversationRecords.dropQuotes.mutate({ projectId: of.projectId, proposalId });
+    setTaken((had) => new Set([...had, proposalId]));
+    await cache.invalidateQueries(trpc.conversationRecords.pathFilter());
+  };
   return (
     <View style={{ gap: 20, maxWidth: 640, alignSelf: 'stretch' }}>
       {days.length ? (
@@ -101,9 +110,9 @@ export function SaidOf({ of, before }: { of: SaidOfRecord; before?: () => void }
               </Act>
             ))}
           </Acts>
-          {kept.map((k) => (
-            <Kept key={k.proposalId} w={w} of={k} />
-          ))}
+          {kept.map((k) =>
+            taken.has(k.proposalId) ? <Done key={k.proposalId} words={w.taken} landing={k.proposalId} /> : <Kept key={k.proposalId} w={w} of={k} onTakeOff={came?.mayDropQuotes ? () => takeOff(k.proposalId) : null} />,
+          )}
         </View>
       ) : null}
       {naming.length ? (
@@ -139,7 +148,11 @@ const Over = ({ children }: { children: ReactNode }) => (
 );
 
 /** The words it was made from, as they stood: what the message says since, or that it is gone, changes nothing in them. */
-function Kept({ w, of }: { w: SaidOfWords; of: Came['kept'][number] }) {
+function Kept({ w, of, onTakeOff }: { w: SaidOfWords; of: Came['kept'][number]; /** Takes them off the record, for whoever may. */ onTakeOff: (() => Promise<void>) | null }) {
+  const id = useId();
+  const land = useLanding();
+  const [asks, setAsks] = useState(false);
+  const { busy, error, save } = useSaving();
   return (
     <View>
       {of.made ? <Over>{w.words}</Over> : null}
@@ -156,6 +169,32 @@ function Kept({ w, of }: { w: SaidOfWords; of: Came['kept'][number] }) {
       <Words as="small" tone="mute" style={{ marginTop: 10 }}>
         {of.made ? w.wordsHelp : w.linkedOnly}
       </Words>
+      {onTakeOff ? (
+        <>
+          <Act small onPress={() => setAsks(!asks)} opens={{ id, open: asks }} landing={of.proposalId}>
+            {w.takeOff}
+          </Act>
+          <Unfolds open={asks} id={id}>
+            <View style={{ gap: 4, paddingTop: 8 }}>
+              <Over>{w.takeOffQuestion}</Over>
+              <Words as="note" tone="mute">
+                {w.takeOffBody}
+              </Words>
+              {error ? <NotSaved error={error} /> : null}
+              <View style={{ marginTop: 8 }}>
+                <Acts>
+                  <Second onPress={() => save(() => onTakeOff().then(() => land(of.proposalId)))} waiting={busy}>
+                    {w.takeThem}
+                  </Second>
+                  <Act small onPress={() => (setAsks(false), land(of.proposalId))}>
+                    {w.keepThem}
+                  </Act>
+                </Acts>
+              </View>
+            </View>
+          </Unfolds>
+        </>
+      ) : null}
     </View>
   );
 }
