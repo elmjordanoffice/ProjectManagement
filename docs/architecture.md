@@ -1325,6 +1325,12 @@ Tests: `pages.test.ts`, `fetched.test.ts` and `places.test.ts` in `apps/app/src/
 
 Tests: `apps/server/src/web.test.ts`, `part.test.ts` and `renew.test.ts` in `apps/app/src/lib`, `parts.test.ts` and `firstLoad.test.ts` in `apps/app/src/shell`, `letters.test.ts` in `apps/app/src/theme` (every letter the app writes is in the files, in every weight), `apps/e2e/tests/letters.spec.ts`, and "a part of the app that the browser doesn't have" in `apps/e2e/tests/feel.spec.ts`.
 
+### 7.8 The moments
+
+What moves because something happened, rather than because a box opened. The rules of section 7.6 hold for all of them: only `transform` and `opacity`, everything can be pressed meanwhile, each can be turned round or ended, and with less motion there is a plain change. The code of a moment comes with the page or the part it belongs to, and never with the first load. `apps/e2e/sheet/moments.ts` holds their checks, which run with `pnpm smooth`.
+
+- **Between Today and the Schedule** (`schedule/way.ts`, with its numbers in `crossing.ts`). Each of the two pages stands in a `Between` (`shell/between.tsx`), which says when it comes and when the router lets go of it. `Between` is all that the first load knows: until the Schedule's own code has come, the page simply changes. The page that was let go of is shown again until it has faded, outside `#main`, `inert` and hidden from a screen reader, as with a box. A late task's ticks (`data-late-days`) and the red end of its bar (`data-late-end`) are found by the task's id, and one plain view for each day goes from the one place to the other. Only what can be seen whole on both pages travels. The way waits a frame or two until the days are on their scale. A press or a scroll on the page that came takes away what travels; the page itself goes on fading in. A row named in the address is there at once while a page is still coming, and is slid to otherwise.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.
