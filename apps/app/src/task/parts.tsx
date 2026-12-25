@@ -8,7 +8,6 @@ import { Warning } from '../kit/parts/Warning';
 import { useLook } from '../kit/look';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words, type TextNode, type Tone } from '../kit/Words';
-import type { PlanSaid } from '../plan/said';
 import { LastElsewhere, Saving } from '../state/historyParts';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
