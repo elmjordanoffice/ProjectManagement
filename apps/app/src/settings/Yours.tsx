@@ -14,6 +14,7 @@ import { useGuest } from '../shell/useFrameFacts';
 import { useSession } from '../state/session';
 import { useCoarsePointer } from '../theme/prefs';
 import { useTheme } from '../theme/ThemeProvider';
+import { useTurns } from '../theme/useTurns';
 import { faceOf } from '../today/faces';
 import { shortcutText } from '../ui/keys';
 import { isWeb } from '../ui/web';
@@ -90,7 +91,7 @@ const LANGUAGES = [
 
 function Language() {
   const { locale, c } = useLook();
-  const { setLocale } = useTheme();
+  const { setLocale } = useTurns();
   const { language } = settingsPageWords(locale);
   return (
     <Section name={language}>
@@ -114,7 +115,8 @@ function Language() {
 
 function Appearance() {
   const { locale } = useLook();
-  const { appearancePref, setAppearancePref } = useTheme();
+  const { appearancePref } = useTheme();
+  const { setAppearancePref } = useTurns();
   const { appearance: w } = settingsPageWords(locale);
   return (
     <Section name={w.title}>

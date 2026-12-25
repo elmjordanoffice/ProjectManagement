@@ -510,4 +510,144 @@ const handedOver: Check[] = [
   },
 ];
 
-export const moments: Check[] = [...between, ...milestone, ...questions, ...handedOver];
+/** Opens the account's menu and chooses in it, with the browser's movements held from then on. */
+const chooses = async (page: Page, row: RegExp) => {
+  await page.getByRole('button', { name: /Layla Haddad/ }).last().click();
+  const choice = page.getByRole('menuitem', { name: row }).or(page.getByRole('menuitemradio', { name: row }));
+  await choice.first().waitFor();
+  await page.waitForTimeout(400);
+  await hold(page);
+  const place = (await choice.first().boundingBox())!;
+  await choice.first().click();
+  await page.waitForTimeout(200);
+  return { x: place.x + place.width / 2, y: place.y + place.height / 2 };
+};
+const comesToRest = async (page: Page) => {
+  for (let i = 0; i < 6; i += 1) await step(page);
+  return (await nothingLeft(page)) ? null : 'it never comes to rest';
+};
+const NIGHT = /^(Dark|داكن)/;
+const OTHER = { en: /العربية/, ar: /English/ } as const;
+
+/** What lies over a page that turns, as it is drawn now. */
+const turning = (page: Page) =>
+  page.evaluate(() => {
+    const layer = [...document.querySelectorAll<HTMLElement>('body > [data-leaving]')].at(-1);
+    const { colorScheme: look } = document.documentElement.style;
+    const { dir } = document.documentElement;
+    if (!layer) return { look, dir, layer: null };
+    const placed = (node: Element | null | undefined) => {
+      if (!node) return null;
+      const { left: x, top: y, right: end, bottom: foot } = node.getBoundingClientRect();
+      return { x, y, end, foot };
+    };
+    const [old, over] = [...layer.children];
+    const { width, height } = document.body.getBoundingClientRect();
+    return {
+      look,
+      dir,
+      layer: {
+        strength: Number(getComputedStyle(layer).opacity),
+        // Nobody can press it, or have it read out.
+        reached: !layer.inert || layer.getAttribute('aria-hidden') !== 'true' || layer.querySelector('[data-testid], #main') !== null || layer.contains(document.elementFromPoint(width / 2, height / 2)),
+        over: placed(over),
+        // Both pages stand where the page itself does, whatever they are seen through.
+        pages: [...layer.querySelectorAll<HTMLElement>('[lang]')].filter((node) => node.style.contain === 'strict').map((node) => placed(node)!),
+        words: [...(over?.querySelectorAll('[role="navigation"]') ?? [])].map((nav) => Number(getComputedStyle([...nav.children].find((part) => !part.hasAttribute('aria-hidden'))!).opacity)),
+        old: placed(old),
+      },
+    };
+  });
+const inPlace = (pages: Place[], width: number) => pages.every((page) => Math.abs(page.x) < 0.6 && Math.abs(page.y) < 0.6 && Math.abs(page.end - width) < 0.6);
+
+const turned: Check[] = [
+  {
+    ...both,
+    name: 'moment: night goes out in a ring from what was pressed, over a page that is dark already',
+    run: async (page) => {
+      const from = await chooses(page, NIGHT);
+      let size = 0;
+      for (let frame = 0; frame < 60; frame += 1) {
+        const { look, layer } = await turning(page);
+        if (look !== 'dark') return 'the page is not dark from the first frame';
+        if (!layer) return `it is over in frame ${frame}`;
+        const ring = layer.over!;
+        const grown = ring.end - ring.x;
+        if (layer.reached) return `frame ${frame}: what lies over the page can be reached`;
+        if (Math.hypot((ring.x + ring.end) / 2 - from.x, (ring.y + ring.foot) / 2 - from.y) > 8) return `frame ${frame}: the ring isn’t round what was pressed`;
+        if (frame === 0 ? grown > 40 : grown <= size) return `frame ${frame}: the ring is ${Math.round(grown)} points wide`;
+        if (frame > 0 && (grown - size) / 2 > STEP.phone) return `frame ${frame}: the ring goes ${Math.round((grown - size) / 2)} points`;
+        if (layer.pages.length !== 2 || !inPlace(layer.pages, 1440)) return `frame ${frame}: a page moves`;
+        size = grown;
+        await step(page);
+      }
+      return comesToRest(page);
+    },
+  },
+  {
+    ...both,
+    name: 'moment: a press while night goes out ends it and still does what it was for',
+    run: async (page) => {
+      await chooses(page, NIGHT);
+      for (let i = 0; i < 12; i += 1) await step(page);
+      if (!(await turning(page)).layer) return 'it is over already';
+      await page.getByRole('menuitem', { name: /^(Light|فاتح)/ }).or(page.getByRole('menuitemradio', { name: /^(Light|فاتح)/ })).first().click();
+      await page.waitForTimeout(200);
+      if ((await turning(page)).look !== 'light') return 'the press is lost';
+      await settle(page);
+      return (await nothingLeft(page)) ? null : 'something of it is left';
+    },
+  },
+  ...([[true, 1440, 150], [false, 390, 180]] as const).map(([still, width, takes]): Check => ({
+    ...both,
+    ...{ still, width },
+    name: `moment: day only fades into night ${still ? 'with less motion' : 'on a phone'}`,
+    run: async (page) => {
+      await chooses(page, NIGHT);
+      const first = await turning(page);
+      if (first.look !== 'dark' || first.layer?.strength !== 1) return 'it doesn’t start as the page was';
+      await step(page, takes / 2);
+      const half = (await turning(page)).layer;
+      if (!half || Math.abs(half.strength - 0.5) > 0.02 || !inPlace(half.pages, width)) return `it is ${half?.strength} strong halfway`;
+      await step(page, takes / 2 + 1);
+      return (await nothingLeft(page)) ? null : 'it has not gone in its time';
+    },
+  })),
+  {
+    ...both,
+    name: 'moment: the other language comes behind the sidebar as that crosses to its new side',
+    run: async (page, lang) => {
+      const side = () => page.evaluate(() => {
+        const { left: x, top: y, right: end, bottom: foot } = document.querySelector('[role="navigation"]')!.getBoundingClientRect();
+        return { x, y, end, foot };
+      });
+      const from = await side();
+      await chooses(page, OTHER[lang]);
+      const to = await side();
+      const right = to.x > from.x;
+      let last = from;
+      for (let frame = 0; frame < 58; frame += 1) {
+        const { dir, layer } = await turning(page);
+        if (dir === pick(lang, 'ltr', 'rtl')) return 'the page is not in its new language from the first frame';
+        if (!layer) return `it is over in frame ${frame}`;
+        const now = layer.over!;
+        const [spoken, before] = layer.words;
+        if (layer.reached) return `frame ${frame}: what lies over the page can be reached`;
+        if (frame === 0 && (apart(now, from) > 0.6 || before !== 1)) return 'the sidebar doesn’t set off as it was';
+        if (Math.abs(now.x - last.x) > 32) return `frame ${frame}: the sidebar goes ${Math.round(Math.abs(now.x - last.x))} points`;
+        if (right ? now.x < last.x - 0.5 : now.x > last.x + 0.5) return `frame ${frame}: the sidebar goes back`;
+        if (Math.abs(now.end - now.x - (from.end - from.x)) > 0.6) return `frame ${frame}: the sidebar changes its size`;
+        if (spoken! > 0 && before! > 0) return `frame ${frame}: both languages are read at once`;
+        if (layer.pages.length !== 1 || !inPlace(layer.pages, 1440)) return `frame ${frame}: a page moves`;
+        // Where the one page ends and the other begins lies behind the sidebar, but for its margin at the window's sides.
+        const edge = right ? layer.old!.x : layer.old!.end;
+        if (edge < now.x - 13 || edge > now.end + 13) return `frame ${frame}: the pages meet beside the sidebar`;
+        last = now;
+        await step(page);
+      }
+      return apart(last, to) > 4 ? 'the sidebar doesn’t arrive where it stands' : comesToRest(page);
+    },
+  },
+];
+
+export const moments: Check[] = [...between, ...milestone, ...questions, ...handedOver, ...turned];
