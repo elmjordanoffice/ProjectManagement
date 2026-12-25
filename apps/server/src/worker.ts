@@ -18,8 +18,8 @@ import { failApproachJob, queueSuggestion, runApproachJob } from './approach/sug
 import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
 import { failHabitJob, runHabitJob } from './foresight/habitJobs';
-import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
-import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
+import { failArchiveExport, runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
+import { expirePackages, failHandoverLetter, failPackExport, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import { runMessageThumbnail, sweepConversation } from './conversation/sweep';
 import { failConversationJob, runConversationJob } from './conversationRecords/jobs';
@@ -34,6 +34,11 @@ import type { PreviewDrawer } from './archive/preview';
  */
 const LEASE_SECONDS = 20 * 60;
 const IDLE_MS = 2000;
+/**
+ * How often a job is taken up at most. One that fails by itself ends after MAX_ATTEMPTS. Two more are for a worker that was told to
+ * stop and handed its job back; past them, the job's process has ended under it time after time, and it is given up unrun.
+ */
+export const MAX_CLAIMS = MAX_ATTEMPTS + 2;
 /** The error a job of an unknown kind finishes with. */
 export const UNKNOWN_KIND = 'job.unknown_kind';
 
@@ -227,6 +232,10 @@ export class Worker {
         return failConversationJob(this.db, job, 'internal');
       case 'draft_handover_letter':
         return failHandoverLetter(this.db, job, 'internal');
+      case 'export_archive':
+        return failArchiveExport(this.db, job, 'internal');
+      case 'export_closure_pack':
+        return failPackExport(this.db, job, 'internal');
     }
   }
 
@@ -240,7 +249,7 @@ export class Worker {
     }, (this.leaseSeconds * 1000) / 4);
     let outcome: JobOutcome;
     try {
-      outcome = await this.run(job);
+      outcome = job.attempts > MAX_CLAIMS ? { outcome: 'failed', error: 'internal' } : await this.run(job);
     } catch (error) {
       log('error', 'job.error', { kind: job.kind, job: job.id, ...fault(error) });
       outcome = job.attempts < MAX_ATTEMPTS ? { outcome: 'retry', error: 'internal', delaySeconds: backoff(job.attempts) } : { outcome: 'failed', error: 'internal' };
@@ -253,7 +262,13 @@ export class Worker {
       log('warn', 'job.lost', { kind: job.kind, job: job.id, attempts: job.attempts });
       return true;
     }
-    if (outcome.outcome === 'failed' && outcome.error === 'internal') await this.giveUp(job);
+    if (outcome.outcome === 'failed' && outcome.error === 'internal') {
+      await this.giveUp(job).catch((error: unknown) => {
+        // Taken up again once the lease is over, to be marked then; but not for ever.
+        if (job.attempts <= MAX_CLAIMS) throw error;
+        log('error', 'job.give_up_failed', { kind: job.kind, job: job.id, ...fault(error) });
+      });
+    }
     const error = outcome.outcome === 'done' ? null : outcome.error;
     const delay = outcome.outcome === 'retry' ? outcome.delaySeconds : null;
     await this.db.execute(sql`select app.finish_job(${job.id}, ${job.attempts}, ${outcome.outcome}, ${error}, ${delay})`);

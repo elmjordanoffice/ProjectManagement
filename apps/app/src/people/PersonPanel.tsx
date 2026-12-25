@@ -14,7 +14,8 @@ import { Say } from '../commitments/page/Say';
 import { piecesOf, standing, type Piece } from '../commitments/page/view';
 import { useCommitments, type CommitmentsData } from '../commitments/data';
 import { Face } from '../drawings';
-import { Act, Acts, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, useCopy, useLook, Words } from '../kit';
+import { Act, Acts, AwaitedPanel, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, useCopy, useLook, Words } from '../kit';
+import { useLooked } from '../lib/looked';
 import { useTRPC } from '../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -35,6 +36,8 @@ interface PersonPanelProps {
   onClose: () => void;
 }
 
+const COMING = [{ kind: 'title' }, { kind: 'rows', count: 4 }] as const;
+
 export function PersonPanel({ personId, onClose }: PersonPanelProps) {
   const { m } = useLook();
   const people = usePeople();
@@ -43,20 +46,16 @@ export function PersonPanel({ personId, onClose }: PersonPanelProps) {
   const parties = people.data?.parties;
   const party = parties?.find((p) => p.people.some((x) => x.id === personId));
   const person = party?.people.find((x) => x.id === personId);
+  const looked = useLooked(personId, parties ? !!person : null, people);
   if (!parties || !project.data) {
     const failed = [people, project].find((q) => q.error);
     return (
-      <Panel open onClose={onClose} title={m.common.loading}>
-        {failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />}
+      <Panel open onClose={onClose} title={m.team.title}>
+        {failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={COMING} />}
       </Panel>
     );
   }
-  if (!person || !party)
-    return (
-      <Panel open onClose={onClose} title={w.person.gone}>
-        <View />
-      </Panel>
-    );
+  if (!person || !party) return <AwaitedPanel looked={looked} reading={people} title={m.team.title} gone={w.person.gone} blocks={COMING} onClose={onClose} />;
   return <Shown person={person} party={party} parties={parties} w={w} onClose={onClose} />;
 }
 
@@ -75,7 +74,7 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
   const { email } = person;
   const p = w.person;
   if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
-  if (beside) return <InvitationPanel of={invitations.data?.find((i) => i.id === beside.id) ?? null} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
+  if (beside) return <InvitationPanel id={beside.id} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
   // Whether our own people can sign in isn't a guest's to be told; that somebody is gone from the project is.
   const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
   const shut = person.hasAccount || asks || (orgRole === 'guest' && person.onProject) ? null : sent ? stateOf(sent, w) : none;

@@ -170,7 +170,7 @@ describe('uploading and parsing', () => {
     // Adding it again is an upload, recorded under whoever brought it back.
     const size = fixture('contract-ar.pdf').length;
     const by = [DEMO.users.layla.id, DEMO.users.hana.id][won];
-    expect((await owner.query('select action, actor_user_id, details from audit_event where subject_id = $1 order by id', [id])).rows).toEqual([
+    expect((await owner.query('select action, actor_user_id, details from audit_event where subject_id = $1 order by at, cmin::text::bigint', [id])).rows).toEqual([
       { action: 'source_document.upload', actor_user_id: DEMO.users.layla.id, details: { kind: 'contract', size } },
       { action: 'source_document.upload', actor_user_id: by, details: { kind: 'contract', size, again: true } },
     ]);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { MilestoneDates } from '@almodeer/domain';
 import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { DayRuler } from '../drawings/chain';
 import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
@@ -15,6 +16,8 @@ import { dateEffect } from '../plan/effect';
 import { datesOf, useFinish } from '../plan/finish';
 import { durationToFinish, parseDuration } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
+import { useWrittenOver } from '../registers/Stands';
+import type { Correcting } from '../registers/useCorrection';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Comes, Fact, Fold, Said } from './parts';
 import { useTaskPage } from './useTask';
@@ -35,9 +38,10 @@ type Patch = Parameters<PlanActions['updateTask']>[1];
 /**
  * One change to the task from the version the edit began at, unless its own value hasn't changed since: then on top of the
  * task as it is now. What was given while a save was on its way (`given`) stays, and is saved next if that was pressed too.
- * After a refusal the plan shows what it holds now, so the next press is a choice made over that.
+ * After a refusal the plan shows what it holds now, so the next press is a choice made over that. Where what is given is
+ * a draft (`own`), the draft says which version it is made over, and goes with the part of it that was saved.
  */
-function useSave(at: string, value: unknown, given: unknown, onSaved: () => void) {
+function useSave<D extends object>(at: string, value: unknown, given: unknown, onSaved: () => void, own?: Pick<Correcting<D>, 'version' | 'saved' | 'letGo' | 'refused'>) {
   const { task, change, say, w } = useTaskPage();
   const actions = usePlanActions();
   const is = JSON.stringify(value);
@@ -51,23 +55,28 @@ function useSave(at: string, value: unknown, given: unknown, onSaved: () => void
   });
   const running = useRef(false);
   const next = useRef<(() => Promise<void>) | null>(null);
-  const send = async (patch: Patch, words: string) => {
+  const send = async (patch: Patch, words: string, part?: Partial<D>) => {
     running.current = true;
     setBusy(true);
-    const version = !began || is === began.value ? task.version : began.version;
+    const version = own?.version ?? (!began || is === began.value ? task.version : began.version);
     const kept = await change(at, () => actions.updateTask({ ...task, version }, patch));
     running.current = false;
     setBusy(false);
     const after = next.current;
     next.current = null;
     if (kept) say(at, { tone: 'success', words, undo: kept.undo });
-    if (kept && latest.current === typed) return onSaved();
+    if (kept && latest.current === typed) {
+      for (const key in part) own?.letGo(key);
+      return onSaved();
+    }
     setBegan(null);
+    if (!kept) own?.refused();
+    else if (part) own?.saved(part);
     if (kept) await after?.();
   };
-  const save = async (patch: Patch, words: string = w.dates.saved) => {
-    if (running.current) next.current = () => send(patch, words);
-    else await send(patch, words);
+  const save = async (patch: Patch, words: string = w.dates.saved, part?: Partial<D>) => {
+    if (running.current) next.current = () => send(patch, words, part);
+    else await send(patch, words, part);
   };
   return { save, busy };
 }
@@ -237,17 +246,22 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   );
 }
 
-/** The day the contract gives it, where the contract says so, and a second one while it gives two. */
+/** The day the contract gives it, where the contract says so, and a second one while it gives two. What is begun here is kept, and what a colleague changed since stands under it. */
 function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { w, task } = useTaskPage();
   const d = w.dates;
   const alt = task.altDeadline;
-  const [on, setOn] = useState(task.deadline);
-  const [source, setSource] = useState(task.deadlineSource ?? '');
-  const [adding, setAdding] = useState(false);
-  const [other, setOther] = useState('');
-  const [otherSource, setOtherSource] = useState('');
-  const { save, busy } = useSave(at, [task.deadline, task.deadlineSource, alt], [on, source, other, otherSource], onDone);
+  const now = { on: task.deadline, source: task.deadlineSource ?? '', other: '', otherSource: '' };
+  const own = useWrittenOver('contractDate', task.id, task.version, now, {
+    on: { label: d.contract, said: now.on && w.long(now.on) },
+    source: { label: d.source, said: now.source || null },
+    other: { label: d.second, said: null },
+    otherSource: { label: d.source, said: null },
+  });
+  const { on, source, other, otherSource } = own.draft;
+  const [adds, setAdding] = useState(false);
+  const adding = adds || !!other || !!otherSource;
+  const { save, busy } = useSave(at, [task.deadline, task.deadlineSource, alt], [on, source, other, otherSource], onDone, own);
   const kept = (date: string) => w.fill(d.kept, { date: w.long(date) });
   if (task.deadline && alt) {
     const both = [
@@ -282,16 +296,19 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
       <Words as="note" tone="mute">
         {d.contractNote}
       </Words>
-      <Day label={d.contract} value={on} onChange={setOn} />
-      <Field label={d.source} placeholder={d.sourceLike} value={source} onChange={(words) => setSource(words.slice(0, 80))} />
+      <Brought of={own} changed={own.clashes.length > 0} />
+      <Day label={d.contract} value={on} onChange={(day) => own.set({ on: day })} />
+      {own.under('on')}
+      <Field label={d.source} placeholder={d.sourceLike} help={own.help('source')} value={source} onChange={(words) => own.set({ source: words.slice(0, 80) })} />
+      {own.under('source', true)}
       <Acts>
         {changed && on ? (
-          <Second waiting={busy} onPress={() => void save({ ...(on === task.deadline ? null : { deadline: on }), deadlineSource: source.trim() || null }, kept(on))}>
+          <Second waiting={busy} onPress={() => void save({ ...(on === task.deadline ? null : { deadline: on }), deadlineSource: source.trim() || null }, kept(on), { on, source })}>
             {on === task.deadline ? d.save : w.fill(d.saveDay, { date: w.long(on) })}
           </Second>
         ) : null}
         {task.deadline ? (
-          <Act small onPress={() => void save({ deadline: null }, d.saved)}>
+          <Act small onPress={() => void save({ deadline: null }, d.saved, { on, source })}>
             {d.remove}
           </Act>
         ) : null}
@@ -303,11 +320,11 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
       </Acts>
       {adding && task.deadline ? (
         <View style={{ gap: 14 }}>
-          <DayField label={d.second} help={d.secondNote} value={other} onChange={setOther} error={second !== null && second === task.deadline ? d.same : null} />
-          <Field label={d.source} placeholder={d.sourceLike} value={otherSource} onChange={(words) => setOtherSource(words.slice(0, 80))} />
+          <DayField label={d.second} help={d.secondNote} value={other} onChange={(typed) => own.set({ other: typed })} error={second !== null && second === task.deadline ? d.same : null} />
+          <Field label={d.source} placeholder={d.sourceLike} value={otherSource} onChange={(words) => own.set({ otherSource: words.slice(0, 80) })} />
           {second && second !== task.deadline ? (
             <Acts>
-              <Second waiting={busy} onPress={() => void save({ altDeadline: { date: second, source: otherSource.trim() || null } })}>
+              <Second waiting={busy} onPress={() => void save({ altDeadline: { date: second, source: otherSource.trim() || null } }, undefined, { other, otherSource })}>
                 {w.fill(d.saveDay, { date: w.long(second) })}
               </Second>
             </Acts>

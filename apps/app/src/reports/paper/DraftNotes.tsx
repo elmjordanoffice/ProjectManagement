@@ -35,7 +35,7 @@ export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetO
   const [settled, setSettled] = useState<readonly string[]>([]);
   const settle = (key: string) => setSettled((was) => [...was, key]);
   const words = page.words[laid.language];
-  const stale = page.status === 'draft' && page.deputy && !page.drafting && !!words?.stale && !settled.includes(OPENING);
+  const stale = page.status === 'draft' && page.deputy && !!words?.stale && !settled.includes(OPENING);
   const asides = new Map(laid.blocks.flatMap((b) => { const of = asideOf(b); return of ? [[b.key as string, of] as const] : []; }));
   const isSettled = (key: string) => {
     const of = asides.get(key);
@@ -72,8 +72,8 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   const { page, laid, settling, steps } = props;
   const { locale, m } = useLook();
   const refused = useReportRefusal();
-  const done = deputyDoneWords(locale).report;
-  useEnded(page.drafting, page.draftFailed ? done.failed : done.done);
+  const ended = page.ended[laid.language];
+  useEnded(page.drafting, ended ? deputyDoneWords(locale).report[ended] : null);
   if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
   return (keys) => {
     if (keys[0] === OPENING) return { asks: settling.stale, words: <Opening {...props} /> };
@@ -180,17 +180,21 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const has = page.words[laid.language];
   const none = !has || (!has.summary && has.points.length === 0);
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
-  if (page.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
-  const unwritten = page.draftFailed ? <Quiet>{deputyDoneWords(locale).report.failed}</Quiet> : null;
+  const done = deputyDoneWords(locale).report;
+  // While Deputy is at work a manager can still write them: what a person writes stays, and Deputy's come too late for it.
+  const writing = page.drafting || write.isPending ? <Quiet>{`${w.writing} ${done.own}`}</Quiet> : null;
+  const unwritten = page.ended[laid.language] === 'failed' ? <Quiet>{done.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
-        {unwritten}
+        {writing ?? unwritten}
         <Acts>
-          <Second small onPress={again}>
-            {w.again}
-          </Second>
+          {writing ? null : (
+            <Second small onPress={again}>
+              {w.again}
+            </Second>
+          )}
           <Act small onPress={() => settling.settle(OPENING)}>
             {w.stale.keep}
           </Act>
@@ -200,6 +204,17 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
         </Acts>
         {failed}
       </NoteCard>
+    );
+  if (writing)
+    return (
+      <View>
+        {writing}
+        <Acts>
+          <Act small onPress={onWords} landing="words">
+            {none ? w.write : w.change}
+          </Act>
+        </Acts>
+      </View>
     );
   const all = none ? [] : [has.summary, ...has.points].flatMap((x) => (x ? [x] : []));
   const hand = all.filter((x) => x.origin && x.origin !== 'deputy');

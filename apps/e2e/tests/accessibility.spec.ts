@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, asHeading, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -976,7 +976,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.goto(`/plan/scope/changes/${shown.id}`);
         // Its page is named by its number, and headed by the request in its own words.
         await expect(page.getByText(interpolate(m.scopePage.change.name, { label: shown.label })).first()).toBeVisible();
-        await expect(heading(page, drawn(shown.request))).toBeVisible();
+        await expect(heading(page, drawn(asHeading(shown.request)))).toBeVisible();
         await check(page);
       });
 

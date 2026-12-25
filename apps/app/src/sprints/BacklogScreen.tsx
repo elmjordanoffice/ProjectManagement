@@ -18,6 +18,7 @@ import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, PlusIcon, UploadSimpleIcon } from '../ui/icons';
 import { BacklogList } from './BacklogList';
@@ -84,9 +85,9 @@ function Desk({ page }: { page: BacklogPage }) {
   const adds = page.can.add.length > 0;
   const onlyBugs = page.can.add.length === 1;
   const openItem = (id: string | null) => router.setParams({ item: id ?? undefined });
+  const shut = useShut(open, setOpen);
   const close = () => {
-    setOpen(null);
-    if (params.open) router.setParams({ open: undefined });
+    if (shut() && params.open) router.setParams({ open: undefined });
   };
   const mayExport = !nothing && (page.can.estimate || projectRole === 'sponsor');
   const ways: MenuWay[][] = [

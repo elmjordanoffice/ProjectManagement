@@ -311,6 +311,7 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | A menu, the search, a source's card | 300 ms | 220 ms | From 94% of its size, from its button's corner |
 | A message | 360 ms | 280 ms | 16 points up, from under its place |
 | A fold in a list or a card | 320 ms | 260 ms | What is under it moves out of its way; what opens fades in from 6 points above |
+| Today and the Schedule, one in the other's place | 420 ms | 360 ms | The page that goes has gone by a third of the way, the one that comes is seen from a fifth to 70% of it. The ticks of the late tasks leave their rows, close up and lie down as the red ends of the bars, on their own days, and stand up again on the way back. Where the drawing isn't in sight, and on a phone, the pages only fade |
 
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.
 - Cards that open somewhere lift 2 px on hover with a deeper shadow, and settle to 98.5% while pressed.

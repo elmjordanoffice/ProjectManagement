@@ -1,12 +1,20 @@
 /** The code of the pages, fetched once each, and what is on its way. Kept free of the browser and of React, so it can be tested. */
+import type { OrgRole } from '@almodeer/domain';
 import { PartLost } from '../lib/part';
+import { ORGANISATION_HOME, organisationLeadsTo } from '../organisation/pages';
 
 /** A press on the page that is open already leads nowhere, and is over by then. */
 const OVER = 1000;
 /** One that leads somewhere else is over when that page is there. A slow phone can take seconds to draw it; one that has not come by then won't. */
 const GIVEN_UP = 15_000;
-/** The app leads a person from its own address to their first page. Where it can't, because that part of it didn't come, a press leads on after this long. */
+/** The app leads a person on from an address that is only a way to another (`leadsOn`). Where it can't, because that part of it didn't come, a press leads on after this long. */
 const LED = 5000;
+
+/**
+ * An address that only leads on: the app's own, to each person's first page once their projects are known, and the
+ * organisation's, to the first of its pages.
+ */
+export const leadsOn = (pathname: string, role: OrgRole, phone: boolean): boolean => pathname === '/' || (pathname === ORGANISATION_HOME && organisationLeadsTo(role, phone) !== null);
 
 interface One {
   is: 'coming' | 'there' | 'lost';
@@ -23,7 +31,7 @@ export class Fetched {
   private led: string | null = null;
   /** The page that is open. */
   private open: string | null = null;
-  /** The app's own address is open, which has yet to lead the person to their first page. */
+  /** An address is open that has yet to lead the person on: the app's own, or the organisation's. */
   private landing = false;
   /** A press that has all it needs, and waits for that. */
   private held: (() => void) | null = null;
@@ -107,7 +115,8 @@ export class Fetched {
 
   /**
    * A page is open. That ends the press on its way, unless it is only where the press before it led, or where the app itself
-   * led someone from its own address: a press made while the first page was still to come is not taken back by it.
+   * led someone from an address that only leads on (`leadsOn`): a press made while that page was still to come is not taken
+   * back by it.
    */
   arrive(page: string | null, own = false): void {
     const landed = this.landing && !own;

@@ -80,11 +80,11 @@ export function burnDataOf(b: Burn): BurnData & { all: string[] } {
   };
 }
 
-/** What is left, day by day, over the line of a steady pace. */
-export function LeftDrawing({ b, w, today, endsOn, scale, name, foot }: { b: Burn; w: SprintPageWords; today: string; endsOn: string; scale: PointsScale; name?: string; foot?: ReactNode }) {
+/** What is left, day by day, over the line of a steady pace. `told`: the page's title says already how it ended. */
+export function LeftDrawing({ b, w, today, endsOn, scale, told = false }: { b: Burn; w: SprintPageWords; today: string; endsOn: string; scale: PointsScale; told?: boolean }) {
   const { locale, scale: text } = useLook();
   const roomOf = useWorkRoom();
-  const title = name ?? w.left.title[b.unit];
+  const title = w.left.title[b.unit];
   const said = burndownTitle(locale, b, endsOn);
   const data = burnDataOf(b);
   const gap = b.now === null || b.ideal === null ? 0 : Math.round(b.now - b.ideal);
@@ -93,7 +93,6 @@ export function LeftDrawing({ b, w, today, endsOn, scale, name, foot }: { b: Bur
     return (
       <Drawn name={title} rows={[]}>
         <Note>{b.case === 'no_items' ? w.left.noItems : said}</Note>
-        {foot}
       </Drawn>
     );
   const words = (key: string): ReactNode => {
@@ -155,9 +154,8 @@ export function LeftDrawing({ b, w, today, endsOn, scale, name, foot }: { b: Bur
       rows={burndownListRows(locale, b, today)}
       under={
         <View style={{ gap: 2 }}>
-          {b.case === 'past_end' || b.case === 'closed' || b.case === 'nothing_left' ? <Note tone={b.late ? 'lateInk' : 'ink'}>{said}</Note> : null}
+          {b.case === 'past_end' || (b.case === 'closed' && !told) || b.case === 'nothing_left' ? <Note tone={b.late ? 'lateInk' : 'ink'}>{said}</Note> : null}
           {b.unestimated > 0 ? <Note>{w.count(w.left.unsized, b.unestimated)}</Note> : null}
-          {foot}
         </View>
       }
     >

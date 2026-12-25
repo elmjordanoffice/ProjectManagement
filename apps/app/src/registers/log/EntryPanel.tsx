@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
 import { currencyDigits, entryLabel, ENTRY_STATUSES_3B, RAID_KINDS, type RaidKind, type Sharing } from '@almodeer/domain';
 import { formatDate, interpolate, isolate, slipSum, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -15,6 +16,7 @@ import { useSaid } from '../../plan/said';
 import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { useReadEntriesAgain, type Entry } from '../data';
+import { registerHref } from '../registerHref';
 import { useStands } from '../Stands';
 import { useCorrection } from '../useCorrection';
 import { statusWord } from '../words';
@@ -76,6 +78,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   }, []);
   const land = useLanding();
   const say = useSaid();
+  const router = useRouter();
   const atPress = useGoOn();
 
   const closing = !!entry && status !== ENTRY_STATUSES_3B[kind][0];
@@ -90,6 +93,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
     else if (was) await client.registers.unlink.mutate({ linkId: was });
   };
   const addedSaid = (row: Untied['row']) => interpolate(p.added[row.kind], { label: entryLabel(row.kind, row.number) ?? '' });
+  const wayTo = (id: string) => () => router.push(registerHref('risks', id) as Href);
   const untiedSaid = (to: Untied['to']) => interpolate(p.untied, { task: isolate(to.name) });
   const tieLate = async ({ row, to }: Untied) => {
     await client.registers.link.mutate({ projectId: project!.id, from: { type: 'register_entry', id: row.id }, to: { type: 'plan_task', id: to.id }, relation: RELATION[row.kind] });
@@ -98,10 +102,17 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   const again = useMutation({
     meta: { saysWhy: true },
     mutationFn: tieLate,
-    onSuccess: (_, { row }) => {
-      onAdded(row);
-      onClose();
-    },
+    onMutate: atPress,
+    onSuccess: (_, { row }, goOn) =>
+      goOn(
+        () => {
+          onAdded(row);
+          onClose();
+        },
+        addedSaid(row),
+        'success',
+        wayTo(row.id),
+      ),
   });
   const save = useMutation({
     meta: { saysWhy: true },
@@ -137,6 +148,8 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
           onClose();
         },
         added ? addedSaid(added) : p.saved,
+        'success',
+        added ? wayTo(added.id) : undefined,
       );
     },
     onError: (why) => {

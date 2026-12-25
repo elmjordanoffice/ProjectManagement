@@ -201,7 +201,7 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
   await expectApart(phone.getByTestId('pack-signature'), 2);
   await phone.context().close();
 
-  // Deputy's covering letter goes into the draft first: it can't be approved while that is being written.
+  // Deputy's covering letter goes into the draft first, so that the pack is approved with it.
   await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Go without it' }).click();
   await page.getByRole('button', { name: 'Approve the pack' }).click();

@@ -588,6 +588,7 @@ One task, behind the one AI interface, with structured output validated by schem
 
 - It runs as a job, as the manager who asked, and writes its row to What Deputy did: "Drafted a closure pack's letter" «صاغ رسالة حزمة إغلاق», with the checked answer as shown and citations as ids.
 - Its words carry "Drafted by Deputy" until a manager edits them, then "Edited by {name}"; a paragraph a manager writes carries "Added by {name}", as reports' words do.
+- A letter that a manager changed since Deputy was asked stays as they wrote it, and one of which no sentence could be kept leaves the letter the pack had; where that is so and nothing else was written, the run counts as failed (`nothing_kept`). While Deputy is at work a manager can still change the letter, or approve the pack as it reads (`docs/architecture.md` section 4.2).
 - Deputy never picks items, never decides what is flagged, never writes the certificate and never answers for the party.
 
 ### 11.2 Evaluation

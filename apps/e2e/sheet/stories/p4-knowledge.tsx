@@ -41,6 +41,19 @@ const changedMeanwhile = (): [Answers, Place] => {
   return [{ ...answers, 'knowledge.item': () => ({ item: now, links }), 'knowledge.save': save as (input: unknown) => unknown }, place];
 };
 
+/** The server is slow to keep what is added. What it kept is read as the guide that stands in the library. */
+const slow = (): Answers => {
+  const [answers, place] = item('guide', { canEdit: true, keeper });
+  return {
+    ...given(),
+    ...answers,
+    'knowledge.save': async () => {
+      await new Promise((done) => setTimeout(done, 2000));
+      return { id: place.params!.id, version: 1 };
+    },
+  };
+};
+
 /** An organisation that has kept what it learned for years: its real things again, under other names. */
 const many = (): Answers => {
   const clients = ['Qamar Health Cluster', 'Sadu Municipality', 'Wadi Water'];
@@ -85,6 +98,7 @@ export default {
   addGuide: page(given(), { at: 'new', params: { kind: 'guide' } }),
   addContact: page(given(), { at: 'new', params: { kind: 'contact' } }),
   addTemplate: page(given(), { at: 'new', params: { kind: 'template_file' } }),
+  addSlow: page(slow()),
   guest: page(guest),
   loading: page({ 'knowledge.library': undefined }),
   failed: page({ 'knowledge.library': new Refused('INTERNAL_SERVER_ERROR') }),

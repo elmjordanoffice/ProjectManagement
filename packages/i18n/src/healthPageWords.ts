@@ -6,7 +6,7 @@
 import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
 import { budgetAmounts, moneyUnit } from './budgetPageWords';
 import { secondCount } from './counts';
-import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
@@ -62,7 +62,7 @@ export interface HealthAt extends SlipReader {
 
 const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** A name typed as a sentence loses its full stop inside a line. */
-const own = (locale: Locale, name: string) => isolateName(locale, name.trim().replace(/(?<![.])[.。]$/u, ''));
+const own = (locale: Locale, name: string) => isolateName(locale, asHeading(name));
 const yet = (at: HealthAt, words: string, params: Record<string, string> = {}) => interpolate(words, { yet: at.running ? healthPageWords(at.locale).yet : '', ...params });
 
 /** What each check counts, in the gender Arabic gives it. */
@@ -163,7 +163,7 @@ export function healthWhyFigure(at: HealthAt, lead: HealthCheckSaid | null): Hea
 
 const finishLate = (at: HealthAt, item: Item) => landedLateness(at.locale, item.expected!, { on: item.date! });
 /** "SAR 308,654 over", as the page says what a budget is passed by. */
-export const overSum = (at: HealthAt, minor: bigint): string => interpolate(healthPageWords(at.locale).money.over, { amount: slipSum(at.locale, minor, at.money.digits, at.money.currency) });
+const overSum = (at: HealthAt, minor: bigint): string => interpolate(healthPageWords(at.locale).money.over, { amount: slipSum(at.locale, minor, at.money.digits, at.money.currency) });
 const overBudget = (at: HealthAt, item: Item | undefined) => overSum(at, item?.amountMinor ?? 0n);
 
 /* ---------------------------------------------------------------- a check, in words */
@@ -230,9 +230,6 @@ export const healthDatesTitle = (at: HealthAt, n: number): string => counted(at,
 
 /** The heading over what the work cost: how much more than the work done was planned to. */
 export const healthMoneyTitle = (at: HealthAt, moreMinor: bigint): string => interpolate(healthPageWords(at.locale).money.title, { amount: slipSum(at.locale, moreMinor, at.money.digits, at.money.currency) });
-
-/** Where the budget ends if costs carry on, over it in red. */
-export const healthMoneyEnds = (at: HealthAt, overMinor: bigint): SlipBit[] => around(healthPageWords(at.locale).money.ends, 'over', overSum(at, overMinor));
 
 /** The one act that helps a check most: "Check the first one". */
 export function healthAsk(locale: Locale, check: HealthCheckSaid): string {

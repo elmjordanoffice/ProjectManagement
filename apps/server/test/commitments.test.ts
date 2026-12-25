@@ -533,7 +533,13 @@ describe('people prompts', () => {
     expect(prompts.find((p) => p.personId === person('Salma'))!.facts).toMatchObject({ kind: 'conversation', reason: 'lowered', previous: 'sure', checkedOn: TODAY });
     expect(byPerson('Dana')).toEqual(['conversation']);
     const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
-    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5, waitingDays: 9 });
+    // Their environments are 70% done and three weeks past their date, and a link holds the rest until 11 March. The three days they
+    // still need count on 11, 14 and 15 March, over what the plan gives Tariq in those weeks, which waits for earlier work.
+    expect((await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === task('Set up development'))).toMatchObject({ percentComplete: 70, finish: '2027-02-21', left: { start: '2027-03-11', finish: '2027-03-15' } });
+    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks.slice(0, 2)).toEqual([
+      { start: '2027-03-07', assignedDays: 6, capacityDays: 5, waitingDays: 5 },
+      { start: '2027-03-14', assignedDays: 11, capacityDays: 5, waitingDays: 9 },
+    ]);
     expect(JSON.stringify(prompts)).not.toMatch(/score|percent/i);
   });
 
@@ -545,7 +551,7 @@ describe('people prompts', () => {
     const shown = await tariq();
     expect(shown.id).toBe(now.id);
     expect(shown.facts).toEqual(now.facts);
-    expect(shown.facts.kind === 'overloaded' && shown.facts.weeks[0]!.assignedDays).toBe(9);
+    expect(shown.facts.kind === 'overloaded' && shown.facts.weeks[0]!.assignedDays).toBe(6);
     expect((await owner.query('select facts from people_prompt where id = $1', [now.id])).rows[0].facts.weeks[0].assignedDays).toBe(12);
   });
 

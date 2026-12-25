@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns } from '@almodeer/tokens';
+import { corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns, type TileSize } from '@almodeer/tokens';
 import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { ArrowUpRightIcon } from '../../ui/icons';
@@ -16,7 +16,8 @@ import type { SidesProps, TileProps } from './contract';
 import { OnTile, useTiled } from './look';
 import { useRealWidth } from './useRealWidth';
 
-const GridContext = createContext<{ width: number; columns: TileColumns } | null>(null);
+/** `stacked`: the width of the stack a tile stands in, which is its own. */
+const GridContext = createContext<{ width: number; columns: TileColumns; stacked?: number } | null>(null);
 const RoomContext = createContext<{ width: number; columns: TileColumns }>({ width: 320, columns: 2 });
 
 /** The width a tile's content gets, before letters are larger, and how the page's tiles stand. */
@@ -56,19 +57,40 @@ export function GroupHeading({ children, end }: { children: string; end?: ReactN
   );
 }
 
+/**
+ * Tiles one under the other in the place of one, beside a tile that is taller than each of them. Each is as tall as what it
+ * holds, and so is the one beside them, with `fits`. Only where nothing stands under the row, as with `fits`.
+ */
+export function TileStack({ size, children }: { size: TileSize; children: ReactNode }) {
+  const { scale } = useLook();
+  const { space } = useTiled();
+  const grid = useContext(GridContext);
+  if (!grid) throw new Error('TileStack outside TileGrid');
+  const share = tileWidth(size, grid.width, space.gap, scale);
+  const { width, ...measured } = useRealWidth(share);
+  const stacked = useMemo(() => ({ ...grid, stacked: width }), [grid, width]);
+  return (
+    <GridContext.Provider value={stacked}>
+      <View {...measured} style={{ alignSelf: 'flex-start', flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: space.gap }}>
+        {children}
+      </View>
+    </GridContext.Provider>
+  );
+}
+
 /** One tile of a page. Its name is its heading, and the round arrow at its corner opens the page that holds the rest. */
-export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
+export function Tile({ tone = 'plain', size = 'half', fits = false, ...rest }: TileProps) {
   const { scale } = useLook();
   const { space } = useTiled();
   const grid = useContext(GridContext);
   if (!grid) throw new Error('Tile outside TileGrid');
   // Three to a row on a desktop stand at one height, whatever each holds.
   const least = size === 'third' && grid.columns !== 2 ? 246 : undefined;
-  const share = tileWidth(size, grid.width, space.gap, scale);
+  const share = grid.stacked ?? tileWidth(size, grid.width, space.gap, scale);
   // One that has a row to itself is wider than its share.
   const { width, ...measured } = useRealWidth(share);
   return (
-    <View {...measured} style={{ flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
+    <View {...measured} style={grid.stacked ? null : { alignSelf: fits ? 'flex-start' : undefined, flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
       <OnTile tone={tone}>
         <Inside {...rest} tone={tone} width={width} columns={grid.columns} />
       </OnTile>
@@ -76,7 +98,7 @@ export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
   );
 }
 
-function Inside({ name, record, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size'> & { width: number; columns: TileColumns }) {
+function Inside({ name, record, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size' | 'fits'> & { width: number; columns: TileColumns }) {
   const { appearance, plain, rtl, scale } = useLook();
   const { space, line } = useTiled();
   const lead = tone === 'lead';

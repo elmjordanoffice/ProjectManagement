@@ -1,4 +1,5 @@
 import { dropDrafts } from '../drafts/store';
+import type { Prefill } from './data';
 import type { Said } from './hold';
 import type { Typed } from './turning';
 
@@ -8,7 +9,18 @@ import type { Typed } from './turning';
  */
 export interface Turning extends Typed {
   about?: string;
+  /** The mark of the message as it stood when this was begun. */
+  began?: string;
 }
+
+/** Beside what was set, the message and the words it was begun from, which stay the first ones however often it is set. */
+export const begunFrom = (was: Turning, { message, messageMark }: Pick<Prefill, 'message' | 'messageMark'>): Pick<Turning, 'about' | 'began'> => ({
+  about: message.id,
+  began: was.about === message.id ? (was.began ?? messageMark) : messageMark,
+});
+
+/** Whether the message reads differently by now. */
+export const readsOtherwise = (was: Turning, { message, messageMark }: Pick<Prefill, 'message' | 'messageMark'>): boolean => was.about === message.id && was.began !== undefined && was.began !== messageMark;
 
 const forget = (gone: ReadonlySet<string>) => dropDrafts('fromMessage', (it) => gone.has((it as Turning).about ?? ''));
 
