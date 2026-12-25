@@ -34,6 +34,18 @@ describe('work in flow over time', () => {
     }
   });
 
+  it('keeps names that take several lines off each other and off the days, and grows where they need more than the bars do', () => {
+    for (const tallest of [84, 126, 220]) {
+      const heights: Record<string, number> = { 'pile:todo': 42, 'pile:doing': tallest, 'pile:done': 42 };
+      const own: WorkRoom = { ...room(280), scale: 2, note: 42, small: 36, sizeOf: (key) => ({ width: 120, height: heights[key] ?? 36 }) };
+      const laid = layPiles(own, data, 260);
+      const days = laid.places.find((p) => p.key === 'today')!.y;
+      const names = laid.places.filter((p) => p.key.startsWith('pile:')).sort((a, b) => a.y - b.y);
+      expect(names[0]!.y).toBeGreaterThanOrEqual(0);
+      names.forEach((p, i) => expect(p.y + heights[p.key]!).toBeLessThanOrEqual((names[i + 1]?.y ?? days) + 0.01));
+    }
+  });
+
   it('shows the last weeks alone on a phone', () => {
     const [phone, desktop] = [layPiles(room(340), data, 300), layPiles(room(1100), data, 360)];
     expect(phone.days.length).toBeLessThan(desktop.days.length);
