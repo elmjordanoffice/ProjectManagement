@@ -47,7 +47,7 @@ export interface FrameFacts {
   others: readonly Omit<Space, 'groups'>[];
   /** The space or place that is open, and its page, or one `inside` it, such as a document's. No space is open in Settings. */
   here: { space: string | null; page?: string; inside?: boolean };
-  /** Matters that need this person: the same number as on the page and in the deck. Nothing at none. */
+  /** Matters that need this person: the same number as on the page. Nothing at none. */
   needs: number;
   /** Null for a person or an organisation without Deputy, and where there is no project for it to read. */
   deputy: { waiting: number } | null;

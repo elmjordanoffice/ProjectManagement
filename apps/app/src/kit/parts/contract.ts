@@ -25,7 +25,7 @@ export interface LargeThingProps {
   says: Headline;
   /** The words are a person's own, such as a question they asked: set in their own language, and never cut. */
   record?: boolean;
-  /** In a deck, every card's but the first is a heading of the second level. */
+  /** The page's own heading is of the first level; one inside a part of the page is of the second. */
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
@@ -646,17 +646,6 @@ export interface Matter {
 /** `Strip`: "4 things need you" and a stone a matter, at the end of the masthead. Nothing at none. */
 export interface StripProps {
   matters: readonly Matter[];
-}
-
-/** `Deck`: the same matters on a phone, one in the hand. */
-export interface DeckProps {
-  cards: readonly (Matter & {
-    proof: ReactNode;
-    /** One action the width of the card, and its smaller ways under it; or a question's answers. */
-    foot: ReactNode;
-  })[];
-  /** What was settled on this visit, under the deck, until the page is left. */
-  settled?: readonly (Did & { id: string })[];
 }
 
 /** `Question`: one question to another company. An answered one keeps its place until the page is left. */
