@@ -37,12 +37,8 @@ export function ProjectView() {
       {plan.data ? <Week snapshot={plan.data} one={one} /> : plan.isLoading || plan.isError ? <Section name={settingsPageWords(locale).week.title}>{untilHere(plan, 3)}</Section> : null}
       <WayOfWorking />
       <DeputyMay project={p} />
-      {p.can.manage ? (
-        <>
-          <Template project={p} />
-          {p.archived ? null : <Archive />}
-        </>
-      ) : null}
+      {p.can.manage ? <Template project={p} /> : null}
+      {p.can.manage && !p.archived ? <Archive /> : null}
     </Sections>
   );
 }
