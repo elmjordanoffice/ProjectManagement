@@ -203,8 +203,8 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
         </Band>
       ) : null}
       {lost ? <Band>{lost}</Band> : null}
-      {open?.is === 'owner' ? <OwnerPanel of={open.of} today={today} onClose={shut} /> : null}
-      {open?.is === 'item' ? <ItemPanel id={open.id} today={today} tags={tagsOf(things, 40)} onTag={shut} onClose={shut} /> : null}
+      {open?.is === 'owner' ? <OwnerPanel key={open.of.entryId} of={open.of} today={today} onClose={shut} /> : null}
+      {open?.is === 'item' ? <ItemPanel key={open.id} id={open.id} today={today} tags={tagsOf(things, 40)} onTag={shut} onClose={shut} /> : null}
     </Brief>
   );
 

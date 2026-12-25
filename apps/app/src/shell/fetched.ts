@@ -90,8 +90,10 @@ export class Fetched {
    * One made while the app opens leaves when the person's first page is there, which would otherwise open over where it led.
    */
   go(page: string | null, leave: (ready: boolean) => void): void {
-    this.stay();
-    if (page === null) return leave(false);
+    if (page === null) {
+      this.stay();
+      return leave(false);
+    }
     const mine = { page, waits: !this.there(page), gone: false };
     this.going = mine;
     this.tell();
@@ -139,6 +141,16 @@ export class Fetched {
     if (!this.going) return;
     this.going = null;
     this.tell();
+  };
+
+  /** Calls back once no press is on its way: at once, or when it has ended. */
+  readonly arrived = (then: () => void): void => {
+    if (!this.going) return then();
+    const stop = this.listen(() => {
+      if (this.going) return;
+      stop();
+      then();
+    });
   };
 
   readonly listen = (tell: () => void): (() => void) => {

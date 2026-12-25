@@ -42,8 +42,3 @@ export function fitLead({ lines, word, characters, space, room, phone, window, s
   const size = Math.max((room / longest) * SPARE, least);
   return longest * size <= room ? { stands: 'set', size } : { stands: 'flow', size: Math.min(size, whole) };
 }
-
-/** What several large things that stand side by side share: the smallest of their sizes. */
-export function together(sizes: Iterable<number>): number {
-  return Math.min(1, ...sizes);
-}

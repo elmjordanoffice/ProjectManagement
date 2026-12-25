@@ -8,7 +8,7 @@ import { useLook } from '../kit/look';
 import { Act, Acts, AtEnd } from '../kit/parts/Buttons';
 import { Words } from '../kit/Words';
 import { Logo } from '../shell/Logo';
-import { useTheme } from '../theme/ThemeProvider';
+import { useTurns } from '../theme/useTurns';
 import { initialsOf } from '../ui/initials';
 import { domProps } from '../ui/web';
 
@@ -21,7 +21,7 @@ const BESIDE = 760;
  */
 export function Alone({ who, children }: { who: string | null; children: ReactNode }) {
   const { c, layout, dir, locale } = useLook();
-  const { setLocale } = useTheme();
+  const { setLocale } = useTurns();
   const phone = layout === 'phone';
   const side = phone ? 20 : 48;
   const other: Locale = locale === 'ar' ? 'en' : 'ar';

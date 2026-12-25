@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setApart } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemLine, packItemName, packItemShownKind, packItemShownName, packItemState, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packItemLine, packItemName, packItemShownKind, packItemShownName, packItemState, packLetterLines, packMilestoneLine, packSentence, packTitle } from './closureWords';
 import { isolate, textDirection } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -43,8 +43,6 @@ describe('the closure pack’s words', () => {
     expect(packSentence('ar', { state: 'returned', on: '2027-03-15', party: Q, reason: 'The user guide has no Arabic edition.' })).toBe(
       `أُعيدت في 15 مارس 2027 · ${setApart(Q)}: \u2068«The user guide has no Arabic edition.»\u2069`,
     );
-    // The party's own representative reads who handed it over and by when to answer (screen review item 15).
-    expect(packToPartySentence('en', { org: 'Sarab Systems', sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Sarab Systems handed this over on 10 March 2027; please answer by 24 March 2027.');
     expect(packSentence('en', { state: 'signed', on: '2027-03-15', copy: true })).toBe('Signed on 15 March 2027; the signed copy is in the archive.');
     expect(packSentence('en', { state: 'returned', on: '2027-03-15', party: Q, reason: 'The user guide has no Arabic edition.' })).toBe(
       'Returned on 15 March 2027 · Qamar Health Cluster: The user guide has no Arabic edition.',
@@ -69,31 +67,14 @@ describe('the closure pack’s words', () => {
     );
   });
 
-  it('says the archive check’s line, the changed item, the link’s history, handover met and the pack’s title', () => {
-    expect(packAwaitingLine('en', { number: 1, party: Q, sentOn: '2027-03-10' })).toBe(
-      'Closure pack 1 was given to Qamar Health Cluster on 10 March 2027 and has no answer yet. Once the project is archived, recording one needs it restored.',
-    );
+  it('says the changed item, handover met and the pack’s title', () => {
     expect(itemChangedLine('en', 'The results screen at the first clinic on go-live day.')).toBe(
       'An item changed since the pack was approved: The results screen at the first clinic on go-live day. Prepare it again.',
     );
-    expect(packLinkLine('en', { by: 'Hana Aziz', madeOn: '2027-03-10', expiresOn: '2027-04-09', opens: 2, lastOpenedOn: '2027-03-11' })).toBe(
-      'Link made by Hana Aziz on 10 March 2027, expires 9 April 2027; opened 2 times, last on 11 March 2027.',
-    );
-    expect(packLinkLine('en', { by: 'Hana Aziz', madeOn: '2027-03-10', expiresOn: '2027-04-09', opens: 0, lastOpenedOn: null })).toBe('Link made by Hana Aziz on 10 March 2027, expires 9 April 2027; not opened yet.');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'app' })).toBe('Closure pack accepted on 15 March 2027 · Qamar Health Cluster');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'paper' })).toBe('Closure pack signed on 15 March 2027 · Qamar Health Cluster');
     expect(packTitle('ar', { number: 1, party: Q })).toBe(`حزمة الإغلاق 1 إلى ${setApart(Q)}`);
     expect(handoverMetLine('ar', { on: '2027-03-15', party: Q, via: 'app' })).toBe(`حزمة الإغلاق قُبلت في 15 مارس 2027 · ${setApart(Q)}`);
-  });
-
-  it('answers the packs list: each pack with where it stands (screen review item 21)', () => {
-    expect(packsSummary('en', [{ state: 'sent', party: Q }])).toBe('1 closure pack: given to Qamar Health Cluster, no answer yet.');
-    expect(packsSummary('en', [{ state: 'returned', party: Q }, { state: 'accepted', party: Q }])).toBe('2 closure packs: returned by Qamar Health Cluster; accepted by Qamar Health Cluster.');
-    expect(packsSummary('ar', [{ state: 'sent', party: Q }])).toBe(`حزمة إغلاق واحدة: سُلِّمت إلى ${setApart(Q)}، ولا رد بعد.`);
-    // Anyone but the managers reads the packs shared with them alone, so an empty list says nothing of the project's.
-    expect(packsSummary('en', [], true)).toBe('No closure pack has been shared with you yet.');
-    expect(packsSummary('ar', [], true)).toBe('لم تُشارَك معك أي حزمة إغلاق بعد.');
-    expect(packsSummary('en', [])).toBe('0 closure packs.');
   });
 
   it('names an item on a page by its own title and kind, never "Report: {title}" or "Document sent" (screen review item 19)', () => {

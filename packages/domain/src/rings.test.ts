@@ -5,7 +5,7 @@ import { budgetForecast } from './budgetForecast';
 import { buildCommitments } from './commitments';
 import { waitingOnOf } from './trouble';
 import { calendarFor, finishForecast, moveInputOf } from './forecast';
-import { healthRings, ringsNeedingAttention, RING_CHECKS, RING_DOMAINS, type Ring, type RingRecords } from './rings';
+import { healthRings, RING_CHECKS, RING_DOMAINS, type Ring, type RingRecords } from './rings';
 import { contractDates } from './status';
 import { planId, SEED_IDS, seedEvidence, seedProject, type SeedProject } from './test/seedProject';
 
@@ -61,7 +61,6 @@ describe('the health rings', () => {
     ]);
     // Governance, scope and finance have checks that are never without data: nothing recorded is fine.
     expect(ring(rings, 'governance')).toMatchObject({ attention: 0, noData: 1, tooLittleData: false });
-    expect(ringsNeedingAttention(rings)).toBe(0);
   });
 
   it('governance: decisions past their date are late, one addressed to the sponsor says who it waits for', () => {

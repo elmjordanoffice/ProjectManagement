@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { GanttReading } from '@almodeer/charts';
-import { interpolate, scheduleWords, taskPanelWords, type SayPart } from '@almodeer/i18n';
+import { interpolate, scheduleWords, slipMoved, taskPanelWords, type SayPart } from '@almodeer/i18n';
 import { useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { withDates } from '../lib/instant/kinds/taskDates';
@@ -15,6 +15,7 @@ import { visibleRows, type PlanFilter } from '../plan/visibleRows';
 import { useSaid } from '../plan/said';
 import { tasksIn, toggled } from '../plan/selection';
 import { laneSprints } from '../plan/sprintRows';
+import { dayNumber } from '../plan/scale';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { NONE, useChoosing } from '../plan/useChoosing';
 import { usePlanFilter } from '../plan/usePlanFilter';
@@ -24,6 +25,7 @@ import { sprintLabel } from '../sprints/words';
 import { shortcutText } from '../ui/keys';
 import type { Landing, Move } from './Bars';
 import { changeOfCell, savedOver } from './cells';
+import type { Told } from './DateBubble';
 import type { Zoom } from './layout';
 import { canPull, changeOf, fixedBy, type Pull } from './pull';
 import type { Lane } from './SprintLane';
@@ -44,6 +46,8 @@ export interface Layers {
 }
 
 const NO_ROWS: ReadonlyMap<string, ScheduleRow> = new Map();
+/** A bar that was put down goes on saying its days for this long after the server has them. */
+const SAYS_ITS_DAYS = 1600;
 const ZOOMS: readonly Zoom[] = ['fit', 'months', 'weeks'];
 
 /** The day the contract sets for the project, or the two it holds while they aren't settled. */
@@ -172,24 +176,30 @@ export function useSchedule(snapshot: PlanSnapshot) {
   /* ---- dragging ---- */
 
   const [pull, setPull] = useState<Pull | null>(null);
-  const pulling = useMemo<{ pull: Pull; says: Saying[]; moved: ReadonlyMap<string, ScheduleRow> } | null>(() => {
+  const pulling = useMemo<{ pull: Pull; says: Saying[]; told: Told | null; moved: ReadonlyMap<string, ScheduleRow> } | null>(() => {
     const task = pull && snapshot.tasks.find((x) => x.id === pull.id);
     if (!task) return null;
     const only = (words: string): Saying[] => [{ parts: [{ words, tone: 'ink', weight: '600' }], state: true }];
-    if (pull.kind === 'fixed') return { pull, says: only(fixedBy(task) === 'phase' ? m.feel.phaseMoves : m.feel.sprintMoves), moved: NO_ROWS };
-    if (pull.kind === 'link') return { pull, says: pull.to ? only(w.named(w.dragged.from, task.name)) : [], moved: NO_ROWS };
+    if (pull.kind === 'fixed') return { pull, says: only(fixedBy(task) === 'phase' ? m.feel.phaseMoves : m.feel.sprintMoves), told: null, moved: NO_ROWS };
+    if (pull.kind === 'link') return { pull, says: pull.to ? only(w.named(w.dragged.from, task.name)) : [], told: null, moved: NO_ROWS };
     const change = changeOf(snapshot, calendar, pull);
     const next = change ? withDates(snapshot, change) : snapshot;
     const at = next.tasks.find((x) => x.id === pull.id)!;
     const days: SayPart = { words: w.between(at.start, at.finish), tone: 'ink', weight: '600' };
     const key = snapshot.keyDate;
     const live = key ? (next.tasks.find((x) => x.id === key.taskId)?.finish ?? null) : null;
-    const ends: SayPart[] = live && key && live !== key.planned ? [{ words: ` · ${w.fill(w.goLive, { date: w.day(live) })}`, tone: live > key.deadline ? 'lateInk' : 'mute' }] : [];
+    const lands = live && key && live !== key.planned ? { words: w.fill(w.goLive, { date: w.day(live) }), late: live > key.deadline } : null;
+    const ends: SayPart[] = lands ? [{ words: ` · ${lands.words}`, tone: lands.late ? 'lateInk' : 'mute' }] : [];
+    const end = pull.kind === 'start' ? 'start' : 'finish';
+    const told: Told | null = pull.keys ? null : { id: task.id, days: days.words, by: slipMoved(locale, dayNumber(at[end]) - dayNumber(task[end])) ?? w.dragged.same, live: lands };
     // Only the rows that would stand on other days are drawn again.
     const others = new Set(next.tasks.filter((x, i) => x !== snapshot.tasks[i]).map((x) => x.id));
     const moved = new Map([...(others.size ? rowsOf(next) : [])].flatMap(([id, row]) => (others.has(id) ? [[id, { ...row, folded: folded.has(id) }]] : [])));
-    return { pull, says: [{ parts: [days, ...ends], state: true }, { parts: [days], state: true }], moved };
-  }, [pull, snapshot, calendar, folded, m, w]);
+    return { pull, says: [{ parts: [days, ...ends], state: true }, { parts: [days], state: true }], told, moved };
+  }, [pull, snapshot, calendar, folded, locale, m, w]);
+  /** The bar that was just put down says the days it was put on, before anything else it has to say. */
+  const [put, setPut] = useState<{ id: string } | null>(null);
+  const daysSaid = useCallback(({ task }: ScheduleRow): Saying[] => [{ parts: [{ words: w.between(task.start, task.finish), tone: 'ink', weight: '600' }], state: true }], [w]);
 
   const drop = useCallback(
     (done: Pull) => {
@@ -208,7 +218,13 @@ export function useSchedule(snapshot: PlanSnapshot) {
       if (!change || !task) return;
       const words = change.start ? interpolate(m.plan.moved, { name: task.name, date: w.day(change.start) }) : w.named(w.lengthened, task.name);
       const { undo, saved } = actions.setDates(task, change);
-      void saved.then((so) => so && say.success(words, { label: m.plan.undo, run: undo }));
+      const here = { id: task.id };
+      setPut(here);
+      void saved.then((end) => {
+        // The message says the day from here on. What a colleague's plan does to the others is counted by the server alone.
+        setTimeout(() => setPut((now) => (now === here ? null : now)), end ? SAYS_ITS_DAYS : 0);
+        if (end) say.success(`${words} ${end.moved ? w.count(w.dragged.took, end.moved) : w.dragged.alone}`, { label: m.plan.undo, run: undo, name: words });
+      });
     },
     [snapshot, calendar, actions, say, m, w],
   );
@@ -413,6 +429,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
     starting: starting ? (every.find((row) => row.task.id === starting) ?? null) : null,
     stopStarting: () => setStarting(null),
     pulling,
+    put: put?.id ?? null,
+    daysSaid,
     setPull,
     drop,
     step,

@@ -11,6 +11,7 @@ import { NewReport } from '../reports/page/NewReport';
 import { NothingOwed, Owed, useOwed } from '../reports/page/Owed';
 import type { Reports } from '../reports/page/compose';
 import { PAGE_HREF } from '../shell/nav';
+import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useHealth, useSponsorHome, useStatus, useWarning, type StatusView, type Warning } from '../status/data';
 import { forWords } from '../status/words';
@@ -24,6 +25,7 @@ export function Managers({ stage }: { stage: Stage }) {
   const { locale, m } = useLook();
   const { project, projectRole } = useSession();
   const [writing, setWriting] = useState(false);
+  const turn = useTurn(writing, setWriting);
   const w = reportHomeWords(locale);
   const [status, warning, health, home] = [useStatus(), useWarning(), useHealth(), useSponsorHome(project?.id ?? null)];
   const [drafts, sent, readiness, owed] = [useReportsList('drafts'), useReportsList('sent'), useReadiness(), useOwed()];
@@ -92,7 +94,7 @@ export function Managers({ stage }: { stage: Stage }) {
           ]}
         />
       </TilePage>
-      {writing ? <NewReport today={today} onClose={() => setWriting(false)} /> : null}
+      {writing ? <NewReport today={today} onClose={() => turn(false)} /> : null}
     </>
   );
 }

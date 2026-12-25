@@ -163,7 +163,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
         ) : null}
       </Framed>
       {open ? <DutyPanel key={open.key} of={open} due={of.dueOf(open)} parties={read.parties} me={read.me} w={w} saving={giving.isPending} error={giving.error} onSave={(parts) => save(open, parts, () => close() && land(`duty:${open.key}`))} onClose={close} /> : null}
-      {beside?.what === 'aside' ? <Aside draft={beside.draft} w={w} acts={acts} onClose={close} /> : null}
+      {beside?.what === 'aside' ? <Aside key={beside.draft.id} draft={beside.draft} w={w} acts={acts} onClose={close} /> : null}
       <ExportOf open={beside?.what === 'export'} register="responsibilities" name={m.registerPages.names.responsibilities} onClose={close} />
     </>
   );

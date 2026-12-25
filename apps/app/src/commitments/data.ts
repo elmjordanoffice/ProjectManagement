@@ -12,7 +12,6 @@ import { useSession } from '../state/session';
 
 export type CommitmentsData = AppRouterOutputs['commitments']['list'];
 export type Commitment = CommitmentsData['commitments'][number];
-export type Chain = CommitmentsData['chains'][number];
 export type PartyData = AppRouterOutputs['commitments']['party'];
 export type PartyCommitment = PartyData['commitments'][number];
 /** What a client's or vendor's side owes, which alone comes with who has it, how far it is and what they said of it. */

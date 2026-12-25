@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated as Pulled, KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { estimateTextWidth } from '@almodeer/charts';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners, growthOf, styleOf } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
@@ -64,7 +65,7 @@ export function Panel({ open, ...rest }: PanelProps) {
  * The panel while it is open. `inFrame` is Deputy's, which may stand open from one page to the next: on a desktop it has
  * its own place in the frame beside the page, and one left open the last time takes the keyboard from nobody.
  */
-export function Opened({ onClose, title, named = false, onTitle, sub, mark, back, more, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
+export function Opened({ onClose, title, named = false, onTitle, sub, mark, back, more: groups, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
   inFrame?: boolean;
   /** What its close button says where "Close" isn't enough. */
   shut?: string;
@@ -136,6 +137,28 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
     </Words>
   );
   const wide = Math.min(WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5), window.width - IN * 2);
+  const more = groups?.some((group) => group.length) ? groups : null;
+  // What stands beside the title keeps a line of its own where a word of it would break otherwise, and very large letters more than one line.
+  const room = (phone ? window.width : wide) - PAD * 2 - (back ? 36 : mark ? line + 10 : 0) - (more ? 86 : 42);
+  const broad = (words: string) => estimateTextWidth(words, styleOf('name', locale, layout).size * growthOf('name', scale));
+  const apart = broad(title) > room && (scale >= VERY_LARGE || title.split(/\s+/).some((word) => broad(word) > room));
+  const before = back ? (
+    <View style={{ height: line, justifyContent: 'center', marginStart: -12, marginEnd: -6 }}>
+      <Round icon={CaretLeftIcon} label={back.words} onPress={back.onPress} size={18} directional />
+    </View>
+  ) : mark ? (
+    <View style={{ height: line, justifyContent: 'center' }}>{mark}</View>
+  ) : null;
+  const ways = (
+    <View style={{ height: line, flexDirection: 'row', alignItems: 'center', marginHorizontal: -6 }}>
+      {more ? (
+        <View>
+          <Menu label={partsWords(locale).ways} groups={more} button={(way) => <More {...way} />} />
+        </View>
+      ) : null}
+      <Round icon={XIcon} label={shut ?? partsWords(locale).close} onPress={onClose} size={18} />
+    </View>
+  );
   return (
     <Layer modal={over} here={here} onClose={onClose}>
       <KeyboardAvoidingView behavior={isWeb ? undefined : 'padding'} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' }), keys.behind ? { paddingBottom: keys.behind } : null]}>
@@ -161,15 +184,16 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
             >
               <InPanel.Provider value>
                 {phone ? <Handle pull={pull} /> : null}
-                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null, phone && onTitle ? OVER_HANDLE : null]}>
-                  {back ? (
-                    <View style={{ height: line, justifyContent: 'center', marginStart: -12, marginEnd: -6 }}>
-                      <Round icon={CaretLeftIcon} label={back.words} onPress={back.onPress} size={18} directional />
+                <View {...(phone ? pull.handlers : null)} style={[{ paddingHorizontal: PAD }, apart ? null : { flexDirection: 'row', alignItems: 'flex-start', gap: 10 }, phone ? PULLED : null, phone && onTitle ? OVER_HANDLE : null]}>
+                  {apart ? (
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                      {before ?? <View />}
+                      {ways}
                     </View>
-                  ) : mark ? (
-                    <View style={{ height: line, justifyContent: 'center' }}>{mark}</View>
-                  ) : null}
-                  <View style={{ flex: 1, minWidth: 0 }}>
+                  ) : (
+                    before
+                  )}
+                  <View style={apart ? null : { flex: 1, minWidth: 0 }}>
                     {onTitle ? (
                       <Target to={{ onPress: onTitle.onPress }} aria-label={onTitle.words} style={({ hovered }) => ({ marginHorizontal: -6, paddingHorizontal: 6, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
                         {titled}
@@ -186,10 +210,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
                       sub
                     )}
                   </View>
-                  <View style={{ height: line, flexDirection: 'row', alignItems: 'center', marginHorizontal: -6 }}>
-                    {more?.some((group) => group.length) ? <Menu label={partsWords(locale).ways} groups={more} button={(way) => <More {...way} />} /> : null}
-                    <Round icon={XIcon} label={shut ?? partsWords(locale).close} onPress={onClose} size={18} />
-                  </View>
+                  {apart ? null : ways}
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
                 <Pulled.View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null, phone ? (pull.body as object) : null]}>

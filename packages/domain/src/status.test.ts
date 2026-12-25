@@ -6,7 +6,6 @@ import {
   contractDatesOf,
   evidenceText,
   foreseeStatus,
-  isContractDate,
   projectStatus,
   shownStatus,
   snapshotChanged,
@@ -111,13 +110,6 @@ const keys = (r: StatusResult, list: 'reasons' | 'building' = 'reasons') => r[li
 
 describe('a contract date', () => {
   const dated = { deadline: '2027-06-15', deadlineSource: 'Clause 4.3', summary: false };
-  it('is a deadline with a source on a task with none under it, whatever its length; the key date needs no source', () => {
-    expect(isContractDate(dated)).toBe(true);
-    expect(isContractDate({ ...dated, summary: true })).toBe(false);
-    expect(isContractDate({ ...dated, deadlineSource: null })).toBe(false);
-    expect(isContractDate({ ...dated, deadlineSource: null }, true)).toBe(true);
-    expect(isContractDate({ ...dated, deadline: null })).toBe(false);
-  });
 
   it('keeps both dates while the contract gives two, the earlier first, and one when they agree', () => {
     const two = { ...dated, deadline: '2027-06-22', deadlineSource: 'Annex B, M4', altDeadline: '2027-06-15', altDeadlineSource: 'Clause 4.3' };

@@ -6,7 +6,8 @@
 import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
+import { calendarDaysBetween } from '@almodeer/domain';
+import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipLateness, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
@@ -93,12 +94,12 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const how = releaseMethod(locale, forecast);
   const due = { forecast, milestone };
   const stands = useStands()(due);
+  const against = deliveredOn && milestone?.due ? slipLateness(locale, calendarDaysBetween(milestone.due, deliveredOn)) : null;
   const facts: [string, string][] = [
     [one.facts.milestone, milestone ? w.own(milestone.name) : w.backlog.releases.noMilestone],
     ...(milestone?.due ? [[one.facts.due, clause ? `${w.long(milestone.due)}${w.comma}${clause}` : w.long(milestone.due)] as [string, string]] : []),
     ...(milestone?.owedToParty ? [[one.facts.owed, w.own(milestone.owedToParty)] as [string, string]] : []),
     [one.facts.planned, plannedOn ? w.long(plannedOn) : one.noDay],
-    ...(deliveredOn ? [[one.facts.delivered, w.long(deliveredOn)] as [string, string]] : []),
     [one.facts.done, forecast.scope ? w.doneOf(w.tally, forecast.unit, forecast.done, forecast.scope) : w.backlog.releases.empty],
     ...(groups.length ? [[one.facts.left, releaseLeftText(locale, page.left) ?? w.backlog.releases.allAccepted] as [string, string]] : []),
   ];
@@ -123,6 +124,17 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
     >
       <RowStyle hover={c.hover} />
       <View style={{ gap: 30, paddingTop: 8 }}>
+        {deliveredOn ? (
+          <Words as="title" weight="600">
+            <Words weight="600">{one.facts.delivered}</Words> {w.long(deliveredOn)}
+            {against ? (
+              <Words tone="mute" weight="400">
+                {w.comma}
+                {against}
+              </Words>
+            ) : null}
+          </Words>
+        ) : null}
         <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 30 }}>
           {forecast.scope ? (
             <View testID="release-days" style={beside ? { flex: 1, minWidth: 0 } : null}>

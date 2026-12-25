@@ -145,8 +145,12 @@ const flowing: Answers = {
 /** The two late tasks, with what is known of the first of them. */
 const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
 
+/** Both of them can be asked in the app, with one press. */
+const reachable: Matters = { ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
+
 export default {
   trouble: page(living(matters)),
+  ask: page(living(reachable)),
   /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask. */
   given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
   waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),

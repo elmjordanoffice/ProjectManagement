@@ -26,7 +26,6 @@ export type EntryOrigin = (typeof ENTRY_ORIGINS)[number];
 
 /** What an entry can point to: a confirmed fact, the manager's answer to a question, or an issue found in the documents. */
 export const REF_KINDS = ['fact', 'answer', 'finding'] as const;
-export type RefKind = (typeof REF_KINDS)[number];
 
 /** Why an entry is marked for the manager to check. */
 export const ENTRY_CHECKS = ['number_not_in_sources'] as const;
@@ -467,9 +466,6 @@ export function hasDeputyWords(content: PlanContent): boolean {
     return (v.block === 'list' ? v.items : v.rows).some((e) => e.origin === 'deputy');
   });
 }
-
-/** How many sections are written with nothing missing in them: what a tile's bar and its words count. */
-export const completeSections = (filled: number, gaps: readonly Pick<PlanGap, 'section'>[]): number => Math.max(0, filled - new Set(gaps.map((g) => g.section)).size);
 
 /** What stands in Deputy's ready words where a figure is needed that no record gives: a person's to fill in. */
 export const BLANK = '____';

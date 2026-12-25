@@ -124,6 +124,41 @@ async function refusesEverything(): Promise<void> {
   }
 }
 
+describe('what was deleted in a project before it was archived', () => {
+  it.each([
+    ['on the day of the archiving', '1 hour'],
+    ['long before it', '21 days'],
+  ])('stops nobody from deleting tasks in the organisation’s other projects: %s', async (_when, ago) => {
+    await owner.as(U.layla.id, ORG, async (q) => {
+      const id = async () => (await q('select app.uuidv7() as id'))[0]!.id as string;
+      const [open, party, member] = [await id(), await id(), await id()];
+      await q("insert into project select (jsonb_populate_record(p, jsonb_build_object('id', $1::uuid, 'name', 'Still open', 'code', 'OPN'))).* from project p where p.id = $2", [open, P]);
+      await q("insert into party select (jsonb_populate_record(x, jsonb_build_object('id', $1::uuid, 'project_id', $2::uuid))).* from party x join project_member m on m.party_id = x.id where m.project_id = $3 and m.user_id = $4", [party, open, P, U.layla.id]);
+      await q("insert into project_member select (jsonb_populate_record(m, jsonb_build_object('id', $1::uuid, 'project_id', $2::uuid, 'party_id', $3::uuid, 'person_id', null))).* from project_member m where m.project_id = $4 and m.user_id = $5", [member, open, party, P, U.layla.id]);
+      const deleted = async (project: string) => {
+        const task = await id();
+        await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 999999, 'Not needed after all', 1, $4)", [task, ORG, project, U.layla.id]);
+        return (await q('select app.delete_tasks($1, $2) as trash', [project, JSON.stringify([{ id: task, version: 1 }])]))[0]!.trash as string;
+      };
+      const kept = async () => (await q('select id from plan_trash')).map((r) => r.id as string);
+
+      const before = await deleted(P);
+      await q('update plan_trash set deleted_at = deleted_at - $1::interval', [ago]);
+      await q("update project set phase = 'closing' where id = $1", [P]);
+      await q("select app.archive_project($1, 'Closed early for the test.', '{}'::jsonb)", [P]);
+      expect(await kept()).toEqual([before]);
+      // Nothing comes back into it, and nothing more is deleted there.
+      expect(await attempt(q, 'select * from app.restore_tasks($1)', [before])).toBe('projectArchived');
+      expect(await attempt(q, "select app.delete_tasks($1, (select jsonb_agg(jsonb_build_object('id', t.id, 'version', t.version)) from (select id, version from plan_task where project_id = $1 limit 1) t))", [P])).toBe('projectArchived');
+
+      await q("update plan_trash set deleted_at = deleted_at - interval '1 day'");
+      const after = await deleted(open);
+      expect(await kept()).toEqual([after]);
+      expect(await q('select * from app.restore_tasks($1)', [after])).toHaveLength(1);
+    });
+  });
+});
+
 describe('archiving and restoring', () => {
   it('ends the guests’ access and keeps it ended until the project manager ticks them back', async () => {
     await archiveDemo();

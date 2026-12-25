@@ -26,8 +26,6 @@ interface Deps {
 
 const refuse = (c: HonoContext, status: 400 | 401 | 403 | 413 | 415 | 422, error: string) => c.json({ error }, status);
 
-export const jiraImportPath = (projectId: string) => `/api/projects/${projectId}/backlog/jira`;
-
 export function jiraRoutes({ env, db, files, session, orgHeader }: Deps) {
   const routes = new Hono();
   const allowedOrigins = new Set([env.APP_ORIGIN, env.BETTER_AUTH_URL]);

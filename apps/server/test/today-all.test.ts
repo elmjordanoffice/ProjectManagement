@@ -16,10 +16,9 @@ import {
   byRisk,
   heldProjects,
   isLateOrAtRisk,
+  mattersOf,
   placeOf,
   placeOrder,
-  projectPlaceOf,
-  ringKeys,
   sprintMomentKey,
   waitingRows,
   type ProjectRole,
@@ -112,7 +111,8 @@ interface AsToday {
   notHeard: { keys: string[]; more: number } | null;
   reviews: string[];
   due: string[];
-  ring: string[];
+  /** What needs them, for someone who manages nothing: the keys of the matters their page lists. */
+  needs: string[];
 }
 
 async function asToday(who: Person, projectId: string, role: ProjectRole): Promise<AsToday> {
@@ -121,7 +121,7 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
   const guest = role === 'client_rep' || role === 'vendor_rep';
   const pm = role === 'manager';
   const list = manages || role === 'team' ? await api.commitments.list.query({ projectId }) : null;
-  const out: AsToday = { rows: null, warning: null, moments: [], own: [], atRisk: [], owes: [], deliveries: [], asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], ring: [] };
+  const out: AsToday = { rows: null, warning: null, moments: [], own: [], atRisk: [], owes: [], deliveries: [], asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], needs: [] };
   if (role !== 'sponsor') {
     const m = await api.sprintMoments.today.query({ projectId });
     out.moments = m.cards.map((c) => sprintMomentKey(c, m.sprint?.number ?? null));
@@ -141,14 +141,12 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     const alone = notHeard.lines.filter((l) => l.parentKey === null);
     out.notHeard = { keys: alone.slice(0, 3).map((l) => l.key), more: Math.max(0, alone.length - 3) };
     if (pm) out.reviews = (await api.privateReview.list.query({ projectId })).filter((r) => !r.read).map((r) => r.id);
-    // The people to talk to are a row of the card, and never one of the things that need the manager.
-    out.ring = [...out.rows.filter((r) => r.key !== 'people').map((r) => `row:${r.key}`), ...(out.warning ? [out.warning] : []), ...out.moments];
   }
   if (role === 'team' && list) {
-    // Today's own commitments late or at risk, and its ring: those that can start and are not checked in on today.
+    // Today's own commitments late or at risk; those that can start and are not checked in on today need them.
     const mine = list.commitments.filter((c) => !c.kept && c.reasons.length > 0 && c.owners.some((o) => o.personId === me)).sort(byRisk);
     out.own = mine.map((c) => c.taskId);
-    out.ring = [...mine.filter((c) => !c.heldUp && c.owners.find((o) => o.personId === me)!.checkedOn !== list.today).map((c) => `commitment:${c.taskId}`), ...out.moments];
+    out.needs = mine.filter((c) => !c.heldUp && c.owners.find((o) => o.personId === me)!.checkedOn !== list.today).map((c) => `own:${c.taskId}`);
   }
   if (guest) {
     const party = await api.commitments.party.query({ projectId });
@@ -156,14 +154,20 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     out.owes = owes.map((c) => c.taskId).sort();
     out.deliveries = role === 'client_rep' ? (await api.acceptance.waiting.query({ projectId })).map((d) => d.id) : [];
     const late = owes.filter((c) => c.overdue && !c.owners.some((o) => o.checkedOn === party.today));
-    out.ring = [...out.deliveries.map((id) => `delivery:${id}`), ...late.map((c) => `commitment:${c.taskId}`), ...out.moments];
+    out.needs = [...out.deliveries.map((id) => `answer:${id}`), ...late.map((c) => `own:${c.taskId}`)];
   }
   if (role === 'sponsor') {
     out.asks = (await api.sponsor.home.query({ projectId })).asks.map((a) => a.id);
-    out.ring = out.asks.map((id) => `ask:${id}`);
+    out.needs = out.asks.map((id) => `decide:${id}`);
   }
-  if (role === 'team' || guest) out.wordAsks = (await api.notHeard.mine.query({ projectId })).map((r) => r.id);
+  if (role === 'team' || guest) {
+    const asked = await api.notHeard.mine.query({ projectId });
+    out.wordAsks = asked.map((r) => r.id);
+    // A word asked about work that is on the list already is one thing with it.
+    out.needs = [...new Set([...out.needs, ...asked.map((r) => `own:${r.taskId}`)]), ...out.moments];
+  }
   out.due = (await api.benefits.due.query({ projectId })).lines.map((l) => l.benefitId);
+  if (role === 'team' || role === 'sponsor' || guest) out.needs.push(...out.due.map((id) => `value:${id}`));
   return out;
 }
 
@@ -182,7 +186,7 @@ function fromDigest(d: TodayDigest): AsToday {
     notHeard: d.notHeard ? { keys: d.notHeard.lines.map((l) => l.key), more: d.notHeard.more } : null,
     reviews: d.reviews.map((r) => r.id),
     due: d.due.map((x) => x.benefitId),
-    ring: ringKeys(d),
+    needs: MANAGERS.includes(d.role) ? [] : mattersOf(d).map((m) => m.key),
   };
 }
 
@@ -210,23 +214,24 @@ describe('the same lines as each project’s Today (gate item 4; decision E138)'
     }
   });
 
-  it.each(PEOPLE)('%s: each project’s counts, ids, moments and ring keys equal what its own Today reads', async (who) => {
+  it.each(PEOPLE)('%s: each project’s counts, ids, moments and what needs them equal what its own Today reads', async (who) => {
     for (const d of digests.get(who)!) {
       const expected = await asToday(who, d.project.id, d.role);
       expect([d.project.code, fromDigest(d)]).toEqual([d.project.code, expected]);
     }
   });
 
-  it('the ring of All my projects is the sum of each project’s ring, kept under each project (E141)', async () => {
-    for (const who of ['layla', 'hana', 'yousef', 'omar', 'salma'] as const) {
-      const across = digests.get(who)!.map((d) => ({ project: d.project.id, keys: ringKeys(d) }));
-      let sum = 0;
-      for (const d of digests.get(who)!) sum += (await asToday(who, d.project.id, d.role)).ring.length;
-      expect([who, across.reduce((n, x) => n + x.keys.length, 0)]).toEqual([who, sum]);
-      // Keys are kept per project, as each project's Today keeps them: none is shared across two projects' lists.
-      expect(across.every((x) => new Set(x.keys).size === x.keys.length)).toBe(true);
+  it('what needs each person who manages nothing is what their own lists hold, each thing once', async () => {
+    let seen = 0;
+    for (const who of PEOPLE) {
+      for (const d of digests.get(who)!.filter((x) => !MANAGERS.includes(x.role))) {
+        const { matters } = await p.api(who).matters.list.query({ projectId: d.project.id });
+        const { needs } = await asToday(who, d.project.id, d.role);
+        expect([who, d.project.code, matters.map((m) => m.key).sort()]).toEqual([who, d.project.code, needs.sort()]);
+        seen += matters.length;
+      }
     }
-    expect(digests.get('layla')!.reduce((n, d) => n + ringKeys(d).length, 0)).toBeGreaterThan(0);
+    expect(seen).toBeGreaterThan(0);
   });
 });
 
@@ -236,7 +241,7 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     const row = (d: TodayDigest) => [d.project.code, d.status?.status ?? null, d.status?.shown ?? null, on(d), d.status?.contract ?? null];
     const ordered = (who: Person) => {
       const byId = new Map(digests.get(who)!.map((d) => [d.project.id, d]));
-      return placeOrder(digests.get(who)!.map(projectPlaceOf)).map((x) => byId.get(x.projectId)!);
+      return placeOrder(digests.get(who)!.map((d) => ({ projectId: d.project.id, name: d.project.name, status: d.status?.status ?? null, contract: d.status?.contract ?? d.project.finishesOn }))).map((x) => byId.get(x.projectId)!);
     };
     expect(ordered('hana').map(row)).toEqual([
       ['QPP', 'at_risk', 'at_risk', { restToPlan: '2027-09-26', atPace: '2027-12-08' }, '2027-08-31'],
@@ -261,18 +266,16 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     // His other piece waits for Dana's prototype too: it is shown, and is not one of the things that need him.
     const waits = yousef.own.find((c) => c.heldUp)!;
     expect(waits).toMatchObject({ name: 'Integrate with the hospital information system', overdue: false });
-    expect(ringKeys(yousef).filter((k) => k.startsWith('commitment:'))).toEqual([`commitment:${yousef.own[0]!.taskId}`]);
+    expect(mattersOf(yousef).filter((m) => m.kind === 'own').map((m) => m.key)).toEqual([`own:${yousef.own[0]!.taskId}`]);
     // Layla's milestone is among the project's late work, and marked as hers, so she is told that it waits; Hana reads it as late.
     const milestone = (who: Person) => digestOf(who, 'QPP').atRisk.find((c) => c.name === 'Solution design accepted')!;
     expect(milestone('layla')).toMatchObject({ mine: true, overdue: true, heldUp: true });
     expect(milestone('hana')).toMatchObject({ mine: false, overdue: true, heldUp: true });
     const salma = digestOf('salma', 'QPP').guest!;
-    // Her review waits for two late pieces of ours, both on her page: it is told as waiting, is not late to her, and gives her ring no key.
+    // Her review waits for two late pieces of ours, both on her page: it is told as waiting, is not late to her, and is not one of the things that need her.
     expect(salma.owes.map((c) => [c.name, c.due, c.overdue, c.heldUp])).toContainEqual(['Client review of the design', '2027-02-28', false, true]);
     expect(salma.owes.filter((c) => c.overdue)).toEqual([]);
-    expect(ringKeys(digestOf('salma', 'QPP')).filter((k) => k.startsWith('commitment:'))).toEqual([]);
-    // A manager's own commitments are not counted in their ring, as on Today.
-    expect(ringKeys(digestOf('layla', 'QPP')).filter((k) => k.startsWith('commitment:'))).toEqual([]);
+    expect(mattersOf(digestOf('salma', 'QPP')).filter((m) => m.kind === 'own')).toEqual([]);
   });
 
   it('the sponsor’s questions across projects, the earliest “decide by” first (item 9)', async () => {

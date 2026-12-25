@@ -6,6 +6,7 @@ import { bySpace } from './bySpace';
 import { useFollow } from './follow';
 import type { Press } from './hand';
 import { useLook } from './look';
+import { gone } from './parts/landing';
 import { pressed } from './pressed';
 import { useNow } from './useNow';
 import { both, useNear } from './ways';
@@ -60,6 +61,10 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const own = useId();
   const lit = useSyncExternalStore(pressed.listen, () => pressed.lit(own), () => false);
   useImperativeHandle(ref, () => node.current as TargetNode);
+  useLayoutEffect(() => {
+    const it = node.current;
+    return () => gone(it);
+  }, []);
   // On the web a Pressable says only its own `disabled`, and a disabled button can't be reached by the keyboard. So the
   // state is written here.
   useEffect(() => {

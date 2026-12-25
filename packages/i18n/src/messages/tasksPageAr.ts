@@ -57,7 +57,7 @@ export const tasksPageAr: typeof tasksPageEn = {
     can: 'يمكن أن تبدأ',
     more: { zero: 'لا مهام أخرى', one: 'مهمة أخرى', two: 'مهمتان أخريان', few: '{count} مهام أخرى', many: '{count} مهمة أخرى', other: '{count} مهمة أخرى' },
     fewer: 'إظهار أقل',
-    wait: { zero: 'لا ينتظرها شيء', one: 'ينتظرها التزام واحد', two: 'ينتظرها التزامان', few: 'تنتظرها {count} التزامات', many: 'ينتظرها {count} التزامًا', other: 'ينتظرها {count} التزام' },
+    wait: { zero: 'لا التزام بانتظارها', one: 'التزام واحد بانتظارها', two: 'التزامان بانتظارها', few: '{count} التزامات بانتظارها', many: '{count} التزامًا بانتظارها', other: '{count} التزام بانتظارها' },
     show: same('إظهار {count}'),
     showDone: 'إظهار',
     hide: 'إخفاؤها',

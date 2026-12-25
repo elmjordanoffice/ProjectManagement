@@ -155,10 +155,10 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
           <Library lessons={org.lessons} items={library.items} above={new Set(rows.map((o) => o.lessonId))} today={today} address={address} onOpen={show} onAdd={(kind) => setOpen({ is: 'add', kind })} />
         </View>
       </Band>
-      {open?.is === 'item' ? <ItemPanel id={open.id} today={today} tags={tags} onTag={(tag) => (at ? router.replace(`${KNOWLEDGE_HOME}?tag=${encodeURIComponent(tag)}`) : (setOpen(null), put({ tag })))} onClose={shut} /> : null}
-      {open?.is === 'add' ? <AddPanel kind={open.kind} tags={tags} onAdded={show} onClose={shut} /> : null}
+      {open?.is === 'item' ? <ItemPanel key={open.id} id={open.id} today={today} tags={tags} onTag={(tag) => (at ? router.replace(`${KNOWLEDGE_HOME}?tag=${encodeURIComponent(tag)}`) : (setOpen(null), put({ tag })))} onClose={shut} /> : null}
+      {open?.is === 'add' ? <AddPanel key={open.kind ?? 'any'} kind={open.kind} tags={tags} onAdded={show} onClose={shut} /> : null}
       {open?.is === 'by' ? <ByPanel lessons={org.lessons} onNarrow={narrow} onClose={shut} /> : null}
-      {open?.is === 'owner' ? <OwnerPanel of={open.of} today={today} onClose={shut} /> : null}
+      {open?.is === 'owner' ? <OwnerPanel key={open.of.entryId} of={open.of} today={today} onClose={shut} /> : null}
     </Brief>
   );
 }

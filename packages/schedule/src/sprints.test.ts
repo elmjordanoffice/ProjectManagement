@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCalendar, SAUDI_WEEK, WESTERN_WEEK } from './calendar';
 import { moveUnfinishedWork, type MoveTaskInput } from './catchUp';
-import { laySprints, sprintEngineInput, sprintSchedule, sprintsOverlap, weekStartDay, weekStartOnOrAfter, type SprintSpan } from './sprints';
+import { laySprints, sprintEngineInput, sprintSchedule, weekStartDay, weekStartOnOrAfter, type SprintSpan } from './sprints';
 import type { LinkInput } from './types';
 
 const saudi = createCalendar({ workingWeekdays: SAUDI_WEEK });
@@ -56,13 +56,6 @@ describe('sprint dates', () => {
       { startsOn: '2027-02-01', endsOn: '2027-02-11' },
       { startsOn: '2027-02-14', endsOn: '2027-02-25' },
     ]);
-  });
-
-  it('never overlap unless one is cancelled', () => {
-    const a = { startsOn: '2027-01-17', endsOn: '2027-01-28' };
-    expect(sprintsOverlap(a, { startsOn: '2027-01-28', endsOn: '2027-02-04' })).toBe(true);
-    expect(sprintsOverlap(a, { startsOn: '2027-01-31', endsOn: '2027-02-11' })).toBe(false);
-    expect(sprintsOverlap(a, { startsOn: '2027-01-20', endsOn: '2027-02-04', state: 'cancelled' })).toBe(false);
   });
 });
 

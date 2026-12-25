@@ -429,7 +429,6 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, ended: {} } })),
-      // With what a manager can still do meanwhile.
       ready: pack(1, (p, ar) => beside(p, `${words(ar).note.writing} ${deputyDoneWords(localeOf(ar)).pack.own}`)),
     },
     {

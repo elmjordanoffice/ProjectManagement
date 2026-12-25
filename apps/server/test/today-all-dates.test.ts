@@ -6,8 +6,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
-import { heldProjects, ringKeys, type StatusReasonView } from '@almodeer/domain';
-import { benefitDueCaption, benefitDueLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { heldProjects, type StatusReasonView } from '@almodeer/domain';
+import { aheadSaid, benefitDueLine, type ReasonForWords } from '@almodeer/i18n';
 import { code, message } from './helpers';
 import { heldBy, PEOPLE, playedToday, type Person, type PlayedToday } from './today-all-setup';
 
@@ -78,15 +78,14 @@ describe('Since you last looked, as a mark only (gate item 18; decision E140)', 
 });
 
 describe('the warning, across projects (gate item 11)', () => {
-  it('on 17 March 2027 Layla’s and Hana’s QPP open with the warning, counted once; Yousef and Omar hold none', async () => {
+  it('on 17 March 2027 Layla’s and Hana’s QPP open with the warning; Yousef and Omar hold none', async () => {
     p.day('2027-03-17');
     for (const who of ['layla', 'hana'] as const) {
       const d = await digestOf(who, p.ids.qpp);
       const w = d.warning!;
       expect([who, w.worse?.on, w.worse?.status]).toEqual([who, '2027-03-24', 'off_track']);
-      const words = warningLine('en', { on: w.worse!.on, status: w.worse!.status, reasons: w.worse!.reasons.map(forWords) }, w.sponsorName, { money: w.money, owedNames: w.owedNames });
-      expect(`QPP · ${words}`).toBe('QPP · From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier.');
-      expect(ringKeys(d).filter((k) => k.startsWith('sponsorWarning:'))).toEqual(['sponsorWarning:2027-03-24:off_track']);
+      const words = aheadSaid({ locale: 'en', today: d.today }, { worse: { ...w.worse!, reasons: w.worse!.reasons.map(forWords) }, better: null }, { money: w.money, owedNames: w.owedNames })!;
+      expect(words.replaceAll('\u00a0', ' ')).toBe('Off track from 24 March, unless the likely finish comes back to 31 August or earlier.');
     }
     for (const who of ['yousef', 'omar'] as const) {
       for (const h of await heldBy(p, who)) expect([who, h.code, (await digestOf(who, h.id)).warning]).toEqual([who, h.code, null]);
@@ -100,7 +99,7 @@ describe('values due, archived projects included (gate item 12; decision E142)',
     const hana = await digestOf('hana', p.ids.qlr);
     expect(hana.due.map((l) => `QLR · ${benefitDueLine('en', l.title, l.every, l.period)}`)).toEqual(['QLR · Clinic staff print fewer results: the value for March 2027 is due.']);
     const sponsorQlr = async () => (await p.api('omar').sponsor.projects.query()).find((r) => r.id === p.ids.qlr)!;
-    expect((await sponsorQlr()).due.map((l) => [l.title, `QLR · ${benefitDueCaption('en', l.since)}`])).toEqual([['Fewer calls to clinics asking for results.', 'QLR · Record a value · Due since 1 April 2027']]);
+    expect((await sponsorQlr()).due.map((l) => [l.title, l.since])).toEqual([['Fewer calls to clinics asking for results.', '2027-04-01']]);
 
     await p.api('hana').archive.archive.mutate({ projectId: p.ids.qlr, note: 'CR-2’s signed copy is on its way from Qamar.' });
 

@@ -14,6 +14,7 @@ import { chromium, type Browser, type Locator, type Page } from '@playwright/tes
 import { buildSheet } from './build.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
+import { tabBar } from './tabBar.ts';
 import { atRest, openStory, steady } from './picture.ts';
 
 interface Box {
@@ -103,15 +104,6 @@ const boxes: Record<string, Opens> = {
   },
   'a menu': { story: 'frame/today', width: 1440, button: () => '[aria-haspopup="menu"]:has-text("LH")' },
   'the search': { story: 'frame/today', width: 1440, button: () => '[aria-keyshortcuts="Meta+K Control+K"]' },
-  'a sheet of the older pages': { story: 'parts/older', width: 1440, button: (lang) => `button:has-text("${pick(lang, 'Open the sheet', 'فتح النافذة')}")` },
-  'a sheet of the older pages on a phone': {
-    story: 'parts/older',
-    width: 390,
-    height: 844,
-    button: (lang) => `button:has-text("${pick(lang, 'Open the sheet', 'فتح النافذة')}")`,
-    shut: async (page, lang) => page.locator(`[role="dialog"] [aria-label="${pick(lang, 'Close', 'إغلاق')}"]`).click(),
-  },
-  'a menu of the older pages': { story: 'parts/older', width: 1440, button: (lang) => `button:has-text("${pick(lang, 'Open the menu', 'فتح القائمة')}")` },
   'the card of a source': { story: 'parts/sources', width: 1200, button: () => '[aria-haspopup="dialog"]' },
 };
 
@@ -744,7 +736,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar];
 
 async function main() {
   const asked = process.argv.slice(2);
@@ -756,7 +748,7 @@ async function main() {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
         count += 1;
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: check.text ?? 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);

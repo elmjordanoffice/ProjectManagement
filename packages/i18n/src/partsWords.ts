@@ -170,8 +170,6 @@ export function partsWords(locale: Locale) {
   };
 }
 
-export type PartsWords = ReturnType<typeof partsWords>;
-
 /**
  * A row's date in its own column: "15 Mar", or two dates that are one doubt, "15 or 22 Jun", "30 Apr or 4 May". The
  * year stands only where it isn't this one.

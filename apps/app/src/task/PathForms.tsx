@@ -1,7 +1,7 @@
 /** What is filled in on the way to acceptance: the day of a delivery, what the party answered, the day it counts as accepted. */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RECORDED_EVIDENCE, type RecordedEvidence, type TakenBack } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
@@ -12,7 +12,7 @@ import { Words } from '../kit/Words';
 import { useRefreshLiving, type Delivery, type ForTask, type PaymentProblem } from '../living/data';
 import { amountWords } from '../living/words';
 import { enteredDay } from '../lib/dates';
-import { useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { Clause } from './clause';
 import { useLivingWhy } from './Path';
 import { Block } from './parts';
@@ -51,6 +51,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   const { w, task, acceptance, today, go, say, hush } = useTaskPage();
   const tell = useTell();
   const client = useTRPCClient();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
   const { spot, goTo } = useSpots();
@@ -100,7 +102,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     },
     meta: { saysWhy: true },
     onSuccess: async (payment) => {
-      await refresh();
+      // The panel says how it stands from the plan, and its way from the delivery: both are read again first, so that the two never say different things.
+      await Promise.all([refresh(), qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.commitments.pathFilter())]);
       // What was said of it as it was recorded goes with it.
       if (at === 'undeliver') hush();
       // An answer on a delivery that no payment rests on drafts no request, and says nothing of one. Why none could be drafted stands on the way itself.

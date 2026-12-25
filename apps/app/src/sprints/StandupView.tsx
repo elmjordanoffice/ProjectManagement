@@ -112,7 +112,7 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
       ) : null}
       {s.answers.length ? <Given page={page} answers={s.answers} canIssue={records} /> : null}
       <AcceptBox page={page} />
-      {writing ? <WritePanel page={page} person={writing} today={told(writing.id)} sprintId={sprintId} onClose={shut} /> : null}
+      {writing ? <WritePanel key={writing.id} page={page} person={writing} today={told(writing.id)} sprintId={sprintId} onClose={shut} /> : null}
     </View>
   );
 }
@@ -688,7 +688,7 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
           </View>
         </View>
       ))}
-      {issue ? <IssuePanel page={page} at={issue} onClose={shut} /> : null}
+      {issue ? <IssuePanel key={`${issue.answerId} ${issue.taskId}`} page={page} at={issue} onClose={shut} /> : null}
     </Part>
   );
 }

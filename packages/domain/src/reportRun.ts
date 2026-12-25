@@ -44,12 +44,8 @@ export function stateValues(measure: Measure): readonly string[] {
   return TASK_STATE_VALUES;
 }
 
-/** The dimensions and filters whose values are the project's own records, given by id: parties, phases, budget lines, and from version 2 sprints, releases and epics. */
-export const RECORD_VALUED = ['party', 'phase', 'budget_line', 'sprint', 'release', 'epic'] as const;
-
 /** The kinds of item a custom report may group or filter by (version 2): epics are not counted. */
 export const ITEM_KIND_VALUES = ['story', 'bug', 'task'] as const;
-export type RecordValued = (typeof RECORD_VALUED)[number];
 
 /** The fixed values a filter may hold, or null for one whose values are the project's own records. */
 export function fixedValues(name: FilterName, measures: readonly Measure[]): readonly string[] | null {
@@ -67,13 +63,6 @@ export function fixedValues(name: FilterName, measures: readonly Measure[]): rea
     default:
       return null;
   }
-}
-
-/** The values of a filter that are not among those it may hold: an empty list when every value is known. */
-export function unknownValues(filter: { name: FilterName; values: readonly string[] }, measures: readonly Measure[], records: Readonly<Record<RecordValued, ReadonlySet<string>>>): string[] {
-  const fixed = fixedValues(filter.name, measures);
-  const known = fixed ? new Set(fixed) : records[filter.name as RecordValued];
-  return filter.values.filter((v) => !known.has(v));
 }
 
 // ---------------------------------------------------------------------------------------------

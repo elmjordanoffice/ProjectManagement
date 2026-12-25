@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
 import { dayScale } from '../shapes';
-import { ganttAxis, ganttLink, ganttMarks, ganttRange, ganttWords, type GanttWork } from './gantt';
+import { ganttAxis, ganttLink, ganttMarks, ganttRange, ganttTie, ganttWords, type GanttWork } from './gantt';
 
 const day = dayNumber;
 const from = day('2027-01-03');
@@ -53,6 +53,9 @@ describe('ganttMarks', () => {
     const m = ganttMarks(work({ now: [today, day('2027-03-23')] }), scale, 18, { ...look, reading: 'today' });
     expect(m.under[0]).toMatchObject({ line: 'planned', dash: '1.5 3' });
     expect(m.ends.from).toBe(scale.at(today));
+    // It is taken hold of, and goes from the one reading to the other, where its bar stands.
+    expect(m.grip).toEqual([scale.at(today), scale.at(day('2027-03-24'))]);
+    expect(ganttMarks(work({ share: 40, now: [day('2027-03-01'), day('2027-03-23')] }), scale, 18, { ...look, reading: 'today' }).grip).toEqual(m.grip);
   });
 
   it('gives a milestone one look for each state', () => {
@@ -110,6 +113,21 @@ describe('ganttLink', () => {
   it('stays inside a bar too short for its door', () => {
     const [line] = ganttLink({ from: 10, to: 14, y: 18, stone: false }, { from: 80, to: 84, y: 54, stone: false }, 'FS', 36, { line: 'ink', width: 2 });
     expect(line!.d).toBe('M12 24V36H82V46');
+  });
+});
+
+describe('ganttTie', () => {
+  const a = { from: 10, to: 60, y: 18, stone: false };
+  const b = { from: 80, to: 120, y: 126, stone: false };
+  it('hangs from where the link leaves and comes down where it lands, in a box of its own', () => {
+    const { x, y, width, height, d } = ganttTie(a, b, 'FS');
+    expect([x, y, width, height]).toEqual([53, 23, 34, 96]);
+    // The same two places as the link's: 54 24 and 86 118.
+    expect(d).toBe('M1 1C1 27 33 69 33 95');
+  });
+  it('goes up to a row above, and bends sooner between two that are next to each other', () => {
+    expect(ganttTie(b, a, 'SS').d).toBe('M71 95C71 69 1 27 1 1');
+    expect(ganttTie(a, { ...b, y: 54 }, 'FS').d).toBe('M1 1C1 12 33 12 33 23');
   });
 });
 

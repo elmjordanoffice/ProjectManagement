@@ -1,8 +1,8 @@
-import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { ganttLink, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
+import { ganttLink, ganttTie, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
@@ -10,12 +10,16 @@ import { Words } from '../kit/Words';
 import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
 import { isWeb, web } from '../ui/web';
+import { stepsFrom, withPhases } from './carry';
+import { DateBubble, type Told } from './DateBubble';
 import { Hand } from './hand';
+import { HandStyle } from './HandStyle';
 import { drawRow, groundOf, opensAt, paneOf, type Drawn, type Zoom } from './layout';
 import { chooses, useFinger, useRowPresses } from './mark';
 import { canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
+import { Ties, type Tie } from './Ties';
 import { beforeName, indentOf, TimelineRow, type TimelineRowProps } from './TimelineRow';
 import { useFaces } from './type';
 import { usePulls } from './usePulls';
@@ -53,8 +57,13 @@ export interface TimelineProps {
   sayings: (row: ScheduleRow) => Saying[];
   saidOf: (row: ScheduleRow) => string;
   w: ScheduleWords;
-  /** What stands at a bar's end while it is dragged, and the rows as they would be. */
-  pulling: { pull: Pull; says: Saying[]; moved: ReadonlyMap<string, ScheduleRow> } | null;
+  /** What stands at a bar's end while it is moved, or in the bubble over the hand that moves it, and the rows as they would be. */
+  pulling: { pull: Pull; says: Saying[]; told: Told | null; moved: ReadonlyMap<string, ScheduleRow> } | null;
+  /** The one that was just put down: for a moment it says the days it was put on. */
+  put: string | null;
+  daysSaid: (row: ScheduleRow) => Saying[];
+  /** Go-live's row, which answers after everything it waits for. */
+  live: string | null;
   onPull: (pull: Pull | null) => void;
   onDrop: (pull: Pull) => void;
   onOpen: (id: string) => void;
@@ -68,6 +77,11 @@ export interface TimelineProps {
 }
 
 const HEAD = 48;
+
+/** Rows out of sight are drawn this long after those that are seen, so many at a time. */
+const LATER = 400;
+const SLICE = 24;
+const NO_TIES: readonly Tie[] = [];
 
 /** All of a row that its drawing and its words come from. A row is read once, however often the drawing is gone through. */
 const read = new WeakMap<ScheduleRow, string>();
@@ -85,8 +99,8 @@ function textOf(row: ScheduleRow): string {
  * scroll moves both ways, so a drag, a wheel and a finger all do what they do on any page.
  */
 export function Timeline(p: TimelineProps) {
-  const { c, dir, rtl, layout, still, scale: k } = useLook();
-  const { rows, every, w, reading, zoom, layers, today } = p;
+  const { c, dir, rtl, layout, still, firm, appearance, scale: k } = useLook();
+  const { rows, every, w, reading, zoom, layers, today, pulling } = p;
   const faces = useFaces();
   const [room, setRoom] = useState(0);
   const tablet = layout !== 'desktop';
@@ -122,32 +136,92 @@ export function Timeline(p: TimelineProps) {
     [first, last, today, contract, room, pane, zoom, faces, nameOfDay],
   );
 
-  // A row is worked out again only when something of its own has changed, and then only that row is drawn again.
+  const lane = p.lane ? Math.round(44 * k) : 0;
+  const { links } = p;
+  /** What hangs on a task, along the links and then up to the phases over it. Asked for the same one as long as it is moved. */
+  const stepsOf = useMemo(() => {
+    const parents = new Map(every.map(({ task }) => [task.id, task.parentId]));
+    let had: { id: string; steps: ReadonlyMap<string, number> } | null = null;
+    return (id: string) => (had?.id === id ? had : (had = { id, steps: withPhases(stepsFrom(id, links), parents) })).steps;
+  }, [every, links]);
+  const [tied, setTied] = useState<string | null>(null);
+  const area = useRef<ComponentRef<typeof View>>(null);
+  const [hand] = useState(() => new Hand(() => area.current as unknown as HTMLElement | null, { stepsOf, untied: () => setTied(null), look: { outline: c.planned, shadow: '', dims: true } }));
+
+  // A row is worked out again only when something of its own has changed, and then only that row is drawn again: those in
+  // sight at once, and the others a moment later, so that a bar in the hand doesn't wait for hundreds that nobody sees.
   const kept = useRef(new Map<string, { of: unknown[]; drawn: Drawn; said: string; row: ScheduleRow }>());
   const all = { ground, height, reading, path: layers.path, baseline: layers.baseline, faces, sayings: p.sayings };
   const shared = [ground, height, reading, layers.path, layers.baseline, faces, p.sayings, p.saidOf];
-  const drawn = rows.map((at) => {
-    const row = p.pulling?.moved.get(at.task.id) ?? at;
-    const pulled = p.pulling?.pull.id === row.task.id ? p.pulling.says : null;
-    const mine = [...shared, pulled, textOf(row)];
-    const had = kept.current.get(row.task.id);
+  const [nearest, furthest] = hand.rows(height, lane, 1);
+  const spare = useRef(0);
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  let left = spare.current;
+  let behind = 0;
+  const drawn = rows.map((at, i) => {
+    const { id } = at.task;
+    const row = pulling?.moved.get(id) ?? at;
+    const says = pulling?.pull.id === id ? pulling.says : p.put === id ? p.daysSaid : null;
+    const mine = [...shared, says, textOf(row)];
+    const had = kept.current.get(id);
     if (had && had.of.every((x, i) => x === mine[i])) return had;
-    const next = { of: mine, drawn: drawRow(row, pulled ? { ...all, sayings: () => pulled } : all), said: p.saidOf(row), row };
-    kept.current.set(row.task.id, next);
+    if (had && (i < nearest || i > furthest) && had.of[0] === ground && had.of[1] === height && --left < 0) {
+      behind += 1;
+      return had;
+    }
+    const next = { of: mine, drawn: drawRow(row, says ? { ...all, sayings: typeof says === 'function' ? says : () => says } : all), said: p.saidOf(row), row };
+    kept.current.set(id, next);
     return next;
   });
+  const waiting = useRef(false);
+  useEffect(() => {
+    const goesOn = spare.current > 0;
+    spare.current = 0;
+    waiting.current = behind > 0;
+    if (!behind || pulling) return;
+    const wait = setTimeout(
+      () => {
+        spare.current = SLICE;
+        again();
+      },
+      goesOn ? 0 : LATER,
+    );
+    return () => clearTimeout(wait);
+  });
+  useEffect(() => {
+    const scroller = isWeb && (area.current as unknown as HTMLElement | null)?.closest<HTMLElement>('[role="region"]');
+    return scroller ? hand.watch(scroller, () => waiting.current && again()) : undefined;
+  }, [hand]);
 
   const at = new Map(rows.map((row, i) => [row.task.id, i]));
-  const strings = useStrings({ rows, drawn: drawn.map((d) => d.drawn), at, links: p.links, layers, chosen: p.chosen, height, pulling: p.pulling?.pull ?? null });
+  // The links of what hangs on a bar in the hand are seen while it is moved, and a moment longer.
+  const inHand = pulling?.told?.id ?? null;
+  if (inHand && inHand !== tied) setTied(inHand);
+  const ties = tiesOf({ from: isWeb ? tied : null, stepsOf, drawn: drawn.map((d) => d.drawn), at, links, height, seen: hand.rows(height, lane, 0.25) });
+  const strings = stringsOf({ rows, drawn: drawn.map((d) => d.drawn), at, links, ties, layers, chosen: p.chosen, height, pulling: pulling?.pull ?? null });
 
-  const area = useRef<ComponentRef<typeof View>>(null);
-  const [hand] = useState(() => new Hand(() => area.current as unknown as HTMLElement | null));
-  const days = `${reading} ${zoom} ${room} ${pane} ${dir}`;
-  const stood = useRef(days);
+  const order = useMemo(() => rows.map((row) => row.task.id), [rows]);
+  const scale = `${zoom} ${room} ${pane} ${dir} ${height}`;
+  const stood = useRef({ scale, reading, moved: '' });
   useLayoutEffect(() => {
     if (!isWeb) return;
-    hand.commit({ drawn: new Map(drawn.map((d) => [d.row.task.id, d.drawn])), same: stood.current === days, moving: p.pulling !== null, rtl, still });
-    stood.current = days;
+    const was = stood.current;
+    // Once it is let go, and when it is undone, the days go along the links it was moved by.
+    const moved = pulling?.pull.id ?? was.moved;
+    Object.assign(hand.page, { stepsOf, look: { outline: c.planned, shadow: appearance === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(24,24,60,0.34)', dims: !firm } });
+    hand.commit({
+      drawn: new Map(drawn.map((d) => [d.row.task.id, d.drawn])),
+      order,
+      seen: hand.rows(height, lane),
+      as: was.scale !== scale ? 'scale' : was.reading !== reading ? 'reading' : 'days',
+      moving: pulling !== null,
+      speaks: !inHand,
+      steps: stepsOf(moved),
+      live: p.live,
+      rtl,
+      still,
+    });
+    stood.current = { scale, reading, moved };
   });
   usePulls(area, {
     hand,
@@ -176,7 +250,6 @@ export function Timeline(p: TimelineProps) {
 
   useRowPresses(area, { choose: p.canEdit ? p.onChoose : undefined });
 
-  const lane = p.lane ? Math.round(44 * k) : 0;
   const surface = useRef<SurfaceHandle>(null);
   // The days are on their scale, and the surface stands where it opens.
   useLayoutEffect(() => {
@@ -260,6 +333,11 @@ export function Timeline(p: TimelineProps) {
       {ground.axis.lines.map(({ x, faint }, i) => (
         <View key={i} style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + x, width: 1, backgroundColor: c.hair, opacity: faint ? 0.5 : 1 }} />
       ))}
+      {ties.length ? (
+        <View style={{ position: 'absolute', top: 0, start: pane }}>
+          <Ties of={ties} />
+        </View>
+      ) : null}
       {strings.length ? (
         <View style={{ position: 'absolute', top: 0, start: pane, width: ground.width, height: total, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
           <Svg width={ground.width} height={total} viewBox={`0 0 ${ground.width} ${total}`}>
@@ -300,6 +378,8 @@ export function Timeline(p: TimelineProps) {
         placeKey={zoom}
         place={p.place}
       />
+      <HandStyle raised={c.raised} still={still} />
+      {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}
     </View>
   );
 }
@@ -325,6 +405,8 @@ interface StringsOf {
   drawn: readonly Drawn[];
   at: ReadonlyMap<string, number>;
   links: PlanSnapshot['links'];
+  /** Those that are drawn as ties meanwhile. */
+  ties: readonly Tie[];
   layers: TimelineProps['layers'];
   chosen: ReadonlySet<string>;
   height: number;
@@ -332,7 +414,7 @@ interface StringsOf {
 }
 
 /** What waits for what: every link, the critical ones, or those of the chosen rows. Links alike are drawn as one line. */
-function useStrings({ rows, drawn, at, links, layers, chosen, height, pulling }: StringsOf): Shape[] {
+function stringsOf({ rows, drawn, at, links, ties, layers, chosen, height, pulling }: StringsOf): Shape[] {
   const some = layers.links || layers.path || chosen.size > 0;
   const lit = layers.path || chosen.size > 0;
   const all: Shape[] = [];
@@ -341,7 +423,9 @@ function useStrings({ rows, drawn, at, links, layers, chosen, height, pulling }:
     all.push(...ganttLink(put(from), put(to), type, height, look));
   };
   if (some) {
+    const apart = new Set(ties.map((tie) => tie.id));
     for (const link of links) {
+      if (apart.has(link.id)) continue;
       const [a, b] = [at.get(link.predecessorId), at.get(link.successorId)];
       if (a === undefined || b === undefined) continue;
       const critical = layers.path && rows[a]!.task.critical && rows[b]!.task.critical;
@@ -362,4 +446,23 @@ function useStrings({ rows, drawn, at, links, layers, chosen, height, pulling }:
     else alike.set(key, { ...shape });
   }
   return [...alike.values()];
+}
+
+interface TiesOf extends Pick<StringsOf, 'drawn' | 'at' | 'links' | 'height'> {
+  /** The task whose bar is in the hand. */
+  from: string | null;
+  stepsOf: (id: string) => ReadonlyMap<string, number>;
+  seen: readonly [first: number, last: number];
+}
+
+/** The links along which the bar in the hand takes others with it, where they pass through what is in sight. */
+function tiesOf({ from, stepsOf, drawn, at, links, height, seen: [first, last] }: TiesOf): readonly Tie[] {
+  if (!from) return NO_TIES;
+  const steps = stepsOf(from);
+  return links.flatMap(({ id, predecessorId, successorId, type }) => {
+    const [step, a, b] = [steps.get(predecessorId), at.get(predecessorId), at.get(successorId)];
+    if (step === undefined || a === undefined || b === undefined || Math.max(a, b) < first || Math.min(a, b) > last) return [];
+    const put = (i: number) => ({ ...drawn[i]!.marks.ends, y: i * height + height / 2 });
+    return [{ id, to: successorId, end: type[1] === 'F' ? 'to' : 'from', step, type, at: ganttTie(put(a), put(b), type) }];
+  });
 }

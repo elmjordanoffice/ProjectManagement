@@ -175,28 +175,6 @@ export function answerSentence(w: Words, run: RunResult): string {
   return interpolate(r.answerMost, { group: rowLabel(w, run, most.keys), values: valuesOf(w, run, most.values) });
 }
 
-export interface Bar {
-  key: string;
-  label: string;
-  parts: { key: string; count: number; role: 'ink'; name: string }[];
-}
-
-/**
- * The bars of a result with one grouping, in the table's order: each labelled with its group and
- * its value for the first measure the reader may read. Null when the result is drawn as a table
- * alone, or holds nothing.
- */
-export function barsOf(w: Words, run: RunResult): Bar[] | null {
-  if (run.result.chart === 'table' || run.result.empty) return null;
-  const m = shownMeasures(run)[0];
-  if (!m) return null;
-  return run.result.rows.map((row) => {
-    const value = row.values[m.i] ?? 0;
-    const text = valueText(w, m.measure, value, run);
-    return { key: row.keys[0]!, label: interpolate(w.m.customReports.result.answerOne, { group: rowLabel(w, run, row.keys), values: text }).replace(/\.$/, ''), parts: [{ key: m.measure, count: value, role: 'ink', name: text }] };
-  });
-}
-
 export interface DocumentLine {
   id: string;
   /** A report, listed first and opened in Report → Reports. */
