@@ -3,13 +3,14 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
-import { Act, Acts, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Awaited, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
 import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
+import { useLooked } from '../../lib/looked';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { ExportOf, REGISTER_OF } from './ExportOf';
-import { useGaps, usePageViews } from '../data';
+import { useEntries, useGaps, usePageViews } from '../data';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
 import { FirstDay } from './FirstDay';
 import { OpenEntry, type Beside } from './OpenEntry';
@@ -57,6 +58,8 @@ export function Alone({ name, back, children }: { name: string; back: { words: s
   return <Brief name={name} top={children} />;
 }
 
+const ENTRY = [{ kind: 'large' }, { kind: 'drawing', height: 280 }] as const;
+
 /** The list and the entry beside it while they are on their way, each in its own place. */
 function Coming({ name, back }: { name: string; back: { words: string; href: string } }) {
   useInFrame({ name, back });
@@ -76,7 +79,7 @@ function Coming({ name, back }: { name: string; back: { words: string; href: str
         </>
       }
     >
-      <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 280 }]} />
+      <Loading blocks={ENTRY} />
     </OpenList>
   );
 }
@@ -114,6 +117,10 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const back = { words: m.nav.spaces.plan, href: PLAN };
   // On a phone an open entry is a page of its own, and the bar leads back to the list.
   useInFrame({ name: w.title, back: phone && params.entry ? { words: w.title, href: addressOf(show) } : back });
+  const reading = useEntries('raid');
+  const looked = useLooked(params.entry ?? null, !!entry, reading);
+  /** Nobody can say yet that the entry that was asked for isn't here. */
+  const waits = looked === 'coming' || looked === 'unread';
   const openAt = (id: string | null, among: Show = show) => {
     // There it has a place of its own too, so Back returns to the list it was opened from.
     if (phone && id && id !== params.entry) router.push(addressOf(among, id) as Href);
@@ -146,7 +153,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
     </>
   );
 
-  if (empty)
+  if (empty && !waits)
     return (
       <>
         <FirstDay page={page} w={w} onAdd={() => setAsked({ kind: 'risk' })} />
@@ -164,7 +171,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   return (
     <>
       <OpenList
-        open={params.entry && entry ? entry.id : phone ? null : (entry?.id ?? null)}
+        open={open}
         onOpen={openAt}
         groups={groups.map((g) => ({ id: g.id, title: w.groups[g.id], entries: g.entries.map((x) => listed(x, w)) }))}
         above={
@@ -184,7 +191,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
               {[w.inHand(counts.all, counts.attention), ...(counts.drafts ? [w.confirmOf(counts.drafts)] : [])].join(' · ')}
             </Words>
             {phone ? null : <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} />}
-            {groups.length ? null : (
+            {groups.length || waits ? null : (
               <Words tone="mute" style={{ marginTop: 20 }}>
                 {w.noneOf[show]}
               </Words>
@@ -222,6 +229,8 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             onStay={() => openAt(entry.id)}
             onTask={page.plan ? sheet.open : null}
           />
+        ) : waits ? (
+          <Awaited looked={looked} reading={reading} blocks={ENTRY} />
         ) : params.entry ? (
           <NotShared back={{ words: w.title, href: HERE }} />
         ) : (

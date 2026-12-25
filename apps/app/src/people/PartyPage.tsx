@@ -15,11 +15,12 @@ import { commitmentPageWords, dayWords, partsWords, partyPageWords, slipDue, typ
 import { useCommitments } from '../commitments/data';
 import { piecesOf } from '../commitments/page/view';
 import { Face, Sides, type SidesPiece } from '../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Heading, LargeThing, ListPanel, Loading, MessageButton, Nothing, NotLoaded, NotShared, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
+import { Act, Acts, Awaited, BackTo, Band, Brief, Col, Cols, Heading, LargeThing, ListPanel, Loading, MessageButton, Nothing, NotLoaded, NotShared, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
+import { useLooked } from '../lib/looked';
 import { useTRPC } from '../lib/trpc';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
-import { useDocuments, useProject, useReadableContract } from '../screens/hooks';
+import { useDocuments, usePeople, useProject, useReadableContract } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useAbout, Way } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
@@ -35,6 +36,7 @@ import { partyHeadline, sidesOf } from './partyView';
 import { usePersonSheet } from './PersonSheet';
 
 const TEAM = '/plan/team';
+const COMING = [{ kind: 'large' }, { kind: 'drawing', height: 300 }, { kind: 'button' }] as const;
 
 export default function PartyPage() {
   const { m } = useLook();
@@ -63,7 +65,9 @@ function Theirs() {
   const owed = useCommitments();
   usePlanLive();
   const failed = [plan, owed].find((q) => q.isError && !q.data);
+  const people = usePeople();
   const party = read?.parties.find((p) => p.id === partyId);
+  const looked = useLooked(partyId, read && !!party, people);
   const today = read?.today ?? '';
   const w = useMemo(() => partyPageWords(locale, today), [locale, today]);
   const trpc = useTRPC();
@@ -74,12 +78,13 @@ function Theirs() {
   const call = useQuery(trpc.briefs.forCall.queryOptions(of, { enabled: manages && party?.kind === 'client' }));
   const words = useQuery(trpc.notHeard.lastWords.queryOptions(of, { enabled: manages }));
   if (party?.kind === 'internal') return <Redirect href={TEAM} />;
-  if (read && !party) return <Framed name={m.team.title} top={<Nothing words={w.gone} start={{ words: m.team.title, href: TEAM }} />} />;
+  if (looked === 'gone') return <Framed name={m.team.title} top={<Nothing words={w.gone} start={{ words: m.team.title, href: TEAM }} />} />;
+  if (read && !party) return <Framed name={m.team.title} top={<Awaited looked={looked} reading={people} blocks={COMING} />} />;
   if (!read || !party || !plan.data || !owed.data || !project.data || call.isLoading || words.isLoading)
     return (
       <Framed
         name={party?.name ?? m.team.title}
-        top={error || failed ? <NotLoaded error={error ?? failed!.error} onRetry={() => (error ? retry() : void failed!.refetch())} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 300 }, { kind: 'button' }]} />}
+        top={error || failed ? <NotLoaded error={error ?? failed!.error} onRetry={() => (error ? retry() : void failed!.refetch())} /> : <Loading blocks={COMING} />}
       />
     );
   const heard = words.data ? w.quietOf(words.data.parties.find((p) => p.id === party.id)?.on ?? null) : null;
@@ -161,7 +166,7 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
       </Framed>
       <ListPanel open={beside?.what === 'list'} onClose={close} title={party.name} groups={listed(pieces, w, (due) => slipDue({ locale, today }, due, true), task.open)} />
       {beside?.what === 'invite' ? <InvitePanel parties={read.parties} start={beside.of} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
-      {beside?.what === 'invitation' ? <InvitationPanel of={read.invitations?.find((i) => i.id === beside.id) ?? null} read={read} w={tw} onClose={close} /> : null}
+      {beside?.what === 'invitation' ? <InvitationPanel id={beside.id} read={read} w={tw} onClose={close} /> : null}
     </>
   );
 }
