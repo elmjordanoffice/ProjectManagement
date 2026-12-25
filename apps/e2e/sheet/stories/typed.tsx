@@ -9,13 +9,16 @@ import { composeScope } from '@/registers/scope/compose';
 import type { ScopeActs } from '@/registers/scope/contract';
 import { ScopeView } from '@/registers/scope/ScopeView';
 import { check, reads } from '@/registers/scope/test/qamar';
+import BacklogScreen from '@/sprints/BacklogScreen';
 import { StandupPanel } from '@/sprints/StandupView';
 import TasksScreen from '@/tasks/TasksScreen';
 import Conversation from '../../../app/app/(app)/run/conversation';
+import ProjectRoute from '../../../app/app/(app)/settings/project';
 import Today from '../../../app/app/(app)/today/index';
 import talk from '../answers/p1-conversation.json';
 import parties from '../answers/p1-party.json';
 import layla from '../answers/p1-today.json';
+import settings from '../answers/p5-settings.json';
 import project from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
 import task from '../answers/task.json';
@@ -110,7 +113,23 @@ function CheckAgain() {
   return <ScopeView seen={seen} acts={{ ...ACTS, record }} views={{ offered: ['deliverables'], view: 'deliverables', onView: () => {} }} tableHref="/plan/scope" opens={{ is: 'one', id: 'design' }} />;
 }
 
+const agile = captured as unknown as Answers & { 'projects.list': Out['projects']['list']; 'backlog.page': object };
+const backlog: Answers = {
+  ...agile,
+  'projects.list': agile['projects.list'].filter((p) => p.code === 'WGR'),
+  'backlog.page': { ...agile['backlog.page'], readAt: 0 },
+  'jira.latest': null,
+};
+
+/** The backlog, whose first item is refused and whose second isn't. */
+function refusedOnce(): Answers {
+  let refused = false;
+  return { ...backlog, 'backlog.add': () => (refused ? { id: 'made' } : ((refused = true), new Refused('INTERNAL_SERVER_ERROR'))) };
+}
+
 const stories: Stories = {
+  newItem: served({ at: '/plan/backlog', answers: refusedOnce() }, BacklogScreen),
+  template: served({ at: '/settings/project', answers: { ...(settings.qamar as unknown as Answers), 'projects.saveAsTemplate': new Refused('INTERNAL_SERVER_ERROR') } }, ProjectRoute),
   check: whole({ facts: manages(() => ({ here: { space: 'plan', page: 'scope' } })), behind: <CheckAgain /> }),
   meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
   standup: served({ at: '/today', params: {}, answers: lina }, StandupAgain),

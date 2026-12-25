@@ -982,6 +982,65 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'typed again: an item written from the line of names is back with the same name and with no other, and once it is added the line lets its name go',
+    story: 'typed/newItem',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const line = page.getByRole('textbox', { name: pick(lang, 'Name of the item', 'اسم البند') });
+      const [name, terms] = [panel.getByRole('textbox', { name: pick(lang, 'Name', 'الاسم'), exact: true }), panel.getByRole('textbox').last()];
+      const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
+      const whole = async () => {
+        await page.getByRole('button', { name: pick(lang, 'With its conditions', 'بشروطه') }).click();
+        await name.waitFor();
+      };
+      const close = async () => {
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+      };
+      const holds = async () => `${await name.inputValue()} | ${await terms.inputValue()}`;
+      await page.getByRole('button', { name: pick(lang, 'Add an item', 'إضافة بند'), exact: true }).first().click();
+      await line.fill('Remind a patient of a refill');
+      await whole();
+      await terms.fill('Two days before it runs out');
+      await close();
+      await line.fill('Show the nearest branch');
+      await whole();
+      if ((await holds()) !== 'Show the nearest branch | ') return `with another name it holds "${await holds()}"`;
+      await terms.fill('Within ten kilometres');
+      await panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).click();
+      await panel.getByRole('alert').waitFor();
+      await close();
+      await whole();
+      await said.waitFor();
+      if ((await holds()) !== 'Show the nearest branch | Within ten kilometres') return `opened again, it holds "${await holds()}"`;
+      await panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).click();
+      await panel.waitFor({ state: 'hidden' });
+      return (await line.inputValue()) === '' ? null : `once it was added the line still holds "${await line.inputValue()}"`;
+    },
+  },
+  {
+    name: 'typed again: the name of a template and when to use it are back after they were refused',
+    story: 'typed/template',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Save as a template', 'حفظ كقالب') }).last().click();
+      const [name, use] = [panel.getByRole('textbox', { name: pick(lang, 'Name', 'الاسم') }), panel.getByRole('textbox', { name: pick(lang, 'When to use it', 'متى يُستخدم') })];
+      await open();
+      await name.fill('Hospital portal');
+      await use.fill('A portal with four hospitals');
+      await panel.getByRole('button', { name: pick(lang, 'Save as a template', 'حفظ كقالب') }).click();
+      await panel.getByRole('alert').waitFor();
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.')).waitFor();
+      const holds = `${await name.inputValue()} | ${await use.inputValue()}`;
+      return holds === 'Hospital portal | A portal with four hospitals' ? null : `opened again, it holds "${holds}"`;
+    },
+  },
+  {
     name: 'a delivery: what the client began to answer is back when it is opened again, and isn’t offered once it was taken back and delivered again',
     story: 'typed/delivery',
     width: 390,
