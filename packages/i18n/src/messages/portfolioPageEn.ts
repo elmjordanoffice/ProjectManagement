@@ -26,6 +26,10 @@ export const portfolioPageEn = {
   /** The projects that need attention. */
   needs: {
     days: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }),
+    /** Its contract date has passed and nothing says when it finishes: it has no plan. */
+    past: plural({ one: 'day past its contract date', other: 'days past its contract date' }),
+    noPlan: 'No plan yet',
+    noPlanWhy: 'It has no plan yet, so no date can be given for its finish.',
     see: 'See this project',
     seeSaid: 'See this project: {project}',
     noManager: 'Waits for a project manager',

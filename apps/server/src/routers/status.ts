@@ -106,14 +106,15 @@ export const statusRouter = router({
     );
     // Each status is read in a transaction of its own, so a few at a time.
     return inBatches(mine, 4, async (p) => {
-      const view = p.reads ? (await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id)).view : null;
+      const { view, run } = p.reads ? await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id) : { view: null, run: null };
+      const stands = view && (!run || hasStanding(view.status, run.result.forecast.case)) ? view : null;
       const contract = view?.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
       const finish = view?.forecast ? finishOf({ ...view.forecast, contract }) : null;
       return {
         projectId: p.id,
         contract: contract?.date ?? null,
-        status: view?.shown ?? null,
-        since: view?.since ?? null,
+        status: stands?.shown ?? null,
+        since: stands?.since ?? null,
         finish,
         live: finish?.finished ? { done: true, on: finish.finished.on } : p.live,
       };

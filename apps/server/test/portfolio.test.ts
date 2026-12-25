@@ -249,3 +249,20 @@ describe('benefits across the organisation, in the Archived view (gate item 30)'
     }
   });
 });
+
+describe('a project with no plan', () => {
+  it('has no status yet, in the portfolio and in the project menu, however long ago its contract date passed', async () => {
+    const { projectId } = await p.api('layla').newProject.create.mutate({ name: 'Clinic signs', code: 'CLS', client: null, ourParty: null, startsOn: '2026-10-01', finishesOn: '2026-12-16', template: 'blank', approach: 'step_by_step', managerId: null, clientPart: 'our_side', people: [], language: 'en' });
+    const { row } = await p.api('noura').portfolio.project.query({ projectId });
+    expect(row).toMatchObject({ status: null, since: null, planned: false, contract: '2026-12-16', likely: null, doneOn: null, needsManager: false, figuresFailed: false });
+    expect(row.counts).toMatchObject({ commitmentsOpen: 0, commitmentsDone: 0 });
+    const { rows, options } = await p.api('noura').portfolio.list.query({ status: 'none' });
+    expect([rows.map((r) => r.code), options.statuses]).toEqual([['CLS'], ['on_track', 'at_risk', 'none']]);
+    expect((await p.api('noura').portfolio.list.query({ status: 'on_track' })).rows.map((r) => [r.code, r.planned])).toEqual([['WGR', true]]);
+    // Nothing is recorded, so no area of its health is in order: each says that too little is known.
+    const { rings } = await p.api('layla').status.health.query({ projectId });
+    expect(rings.map((r) => [r.domain, r.tooLittleData])).toEqual(['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk'].map((d) => [d, true]));
+    // The manager's own menu and the leaders' say the same of it.
+    for (const who of ['layla', 'noura'] as const) expect([who, (await p.api(who).status.finishes.query()).find((f) => f.projectId === projectId)]).toMatchObject([who, { contract: '2026-12-16', status: null, since: null }]);
+  });
+});
