@@ -133,10 +133,13 @@ const sentAway = ({ queryKey: [root], state: { data } }: Query) => Array.isArray
 const ASKED_BY_WORDS: ReadonlySet<string> = new Set(['lessons.forRisk', 'conversation.recordable']);
 const byWords = ({ queryKey: [root] }: Query) => Array.isArray(root) && ASKED_BY_WORDS.has(root.join('.'));
 
+/** An answer that is let go as soon as its place is closed, such as a message as it is turned into a record, isn't for reading later either. */
+const forNow = (query: Query) => query.gcTime === 0;
+
 /** Only project answers are kept for offline reading. A question to the server names its router first in its key. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
-  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query);
+  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query) && !forNow(query);
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;

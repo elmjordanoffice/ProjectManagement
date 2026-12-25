@@ -5,6 +5,8 @@
 import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { dropDraft } from '../drafts/store';
+import { useDraftName } from '../drafts/useDraft';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Go, Loading, Menu, NotLoaded, NotShared, Tool } from '../kit/parts';
@@ -71,6 +73,7 @@ function Desk({ page }: { page: BacklogPage }) {
   const [open, setOpen] = useState<{ kind: 'item'; name: string } | { kind: 'give'; item: BacklogItem } | { kind: 'epic' | 'release' | 'jira' } | null>(params.open === 'jira' && page.can.importJira ? { kind: 'jira' } : null);
   /** The line where items are typed one after another is open. */
   const [typing, setTyping] = useState(false);
+  const line = useDraftName('typedLine', 'backlog next');
   const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = params.item ?? null;
   const [said, hush] = useHeard(!itemOpen);
@@ -142,7 +145,7 @@ function Desk({ page }: { page: BacklogPage }) {
       </View>
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
-      {open?.kind === 'item' && project ? <AddItemPanel w={w} projectId={project.id} backlog={page} name={open.name} onClose={close} /> : null}
+      {open?.kind === 'item' && project ? <AddItemPanel w={w} projectId={project.id} backlog={page} name={open.name} onClose={close} onAdded={() => open.name && dropDraft(line)} /> : null}
       {open?.kind === 'give' && project ? <GivePanel items={[open.item]} projectId={project.id} w={w} onClose={close} /> : null}
       {open?.kind === 'epic' ? <AddEpicPanel page={page} w={w} onClose={close} /> : null}
       {open?.kind === 'release' ? <ReleasePanel w={w} milestones={page.milestones} release={null} nextNumber={Math.max(0, ...page.releases.map((r) => r.number)) + 1} onClose={close} /> : null}

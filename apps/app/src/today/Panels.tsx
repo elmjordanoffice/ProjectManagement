@@ -7,6 +7,8 @@ import { earlierNotListedText, formatDate, madeWords } from '@almodeer/i18n';
 import { RecordSheet } from '../benefits/Sheets';
 import { briefTitle } from '../commitments/briefWords';
 import { usePeoplePrompts } from '../commitments/peoplePrompts';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Face } from '../drawings';
 import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, useRest, Words, type Did } from '../kit';
 import { parseDay } from '../lib/dates';
@@ -229,10 +231,8 @@ function MeetingPanel() {
   const router = useRouter();
   const atPress = useGoOn();
   const w = say.meeting;
-  const [who, setWho] = useState<MeetingWith>('client');
-  const [company, setCompany] = useState<string | null>(null);
-  const [typed, setTyped] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
+  const form = useForm('meeting', null, { who: 'client' as MeetingWith, company: null as string | null, typed: null as string | null, title: '' });
+  const { who, company, typed, title } = form.written;
   const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId }));
   const companies = (day.work.data?.parties ?? []).filter((p) => p.kind === who);
   const asked = who === 'client' || who === 'vendor';
@@ -245,6 +245,7 @@ function MeetingPanel() {
     meta: { saysWhy: true },
     onMutate: atPress,
     onSuccess: async ({ id }, _day, goOn) => {
+      form.letGo();
       await qc.invalidateQueries(trpc.briefs.pathFilter());
       goOn(() => {
         shut();
@@ -269,6 +270,7 @@ function MeetingPanel() {
       }
     >
       <View style={{ gap: 24 }}>
+        <Brought of={form} />
         <Question
           id="with"
           title={w.with}
@@ -279,25 +281,22 @@ function MeetingPanel() {
               label={w.with}
               answers={MEETING_WITH.map((id) => ({ id, words: m.brief.with[id] }))}
               chosen={who}
-              onAnswer={(id) => {
-                setWho(id);
-                setCompany(null);
-              }}
+              onAnswer={(id) => form.set({ who: id, company: null })}
             />
           }
         />
         {asked && companies.length > 1 ? (
-          <Question id="party" title={w.party} size="name" state="open" answers={<Answers label={w.party} answers={companies.map((p) => ({ id: p.id, words: p.name }))} chosen={party?.id ?? null} onAnswer={setCompany} />} />
+          <Question id="party" title={w.party} size="name" state="open" answers={<Answers label={w.party} answers={companies.map((p) => ({ id: p.id, words: p.name }))} chosen={party?.id ?? null} onAnswer={(id) => form.set({ company: id })} />} />
         ) : asked && day.work.data && !companies.length ? (
           <Words as="note">{m.brief.noParty}</Words>
         ) : null}
         <Field
           label={w.day}
           value={typed ?? formatDate(locale, next, 'long')}
-          onChange={setTyped}
+          onChange={(day) => form.set({ typed: day })}
           help={on === null ? w.example : [typed === null ? null : formatDate(locale, on, 'full'), taken ? w.has : null].filter(Boolean).join(' · ') || undefined}
         />
-        <Field label={w.name} value={title} onChange={setTitle} />
+        <Field label={w.name} value={title} onChange={(name) => form.set({ title: name })} />
         {briefs.data?.length ? (
           <View>
             <Heading size="name">{w.prepared}</Heading>
