@@ -17,9 +17,9 @@ type Face = Pick<TextStyle, 'fontFamily' | 'fontSize' | 'letterSpacing'>;
 export interface Faces {
   locale: Locale;
   dir: 'ltr' | 'rtl';
-  of: (style: 'note' | 'small', weight: StyleWeight, script: Locale) => Face & { lineHeight: number };
+  of: (style: 'body' | 'note' | 'small', weight: StyleWeight, script: Locale) => Face & { lineHeight: number };
   /** How wide words come out in a style. */
-  wide: (text: string, style: 'note' | 'small', weight: StyleWeight) => number;
+  wide: (text: string, style: 'body' | 'note' | 'small', weight: StyleWeight) => number;
 }
 
 let pen: CanvasRenderingContext2D | null = null;
