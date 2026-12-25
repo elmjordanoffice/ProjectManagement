@@ -333,15 +333,27 @@ export function useSchedule(snapshot: PlanSnapshot) {
     },
   });
   const drawn = useMemo(() => (naming && !phone ? withNew(rows, naming, snapshot, calendar) : rows), [naming, phone, rows, snapshot, calendar]);
+  /** Whatever hides a row gives way: the filter, and the phases folded over it. */
+  const reveal = useCallback(
+    (task: Pick<PlanTask, 'parentId'>) => {
+      setFilterTo('all');
+      const over = new Set<string>();
+      for (let up = task.parentId; up; up = snapshot.tasks.find((x) => x.id === up)?.parentId ?? null) over.add(up);
+      setTurned((was) => new Set([...was, ...over].filter((x) => (over.has(x) ? finished.has(x) : true))));
+    },
+    [snapshot.tasks, finished, setFilterTo, setTurned],
+  );
   const add = useCallback(
     (milestone = false) => {
       if (phone) return setOpen(milestone ? 'quickMilestone' : 'quickAdd');
       if (isWeb) opener.current = document.activeElement;
       // What is added stands in none of the filters by itself.
-      setFilterTo('all');
-      startNaming(milestone, rowsNow.current.current);
+      const after = snapshot.tasks.find((x) => x.id === rowsNow.current.current);
+      if (after) reveal(after);
+      else setFilterTo('all');
+      startNaming(milestone, after?.id ?? null);
     },
-    [phone, rowsNow, setFilterTo, startNaming],
+    [phone, rowsNow, setFilterTo, reveal, startNaming, snapshot.tasks],
   );
 
   // "Go to today" and "Add a task" from search, and a task's own "Show it in the Schedule", arrive in the address, also while the Schedule is open.
@@ -374,18 +386,12 @@ export function useSchedule(snapshot: PlanSnapshot) {
       say.error(taskPanelWords(locale, today).gone);
       return;
     }
-    if (!order.includes(id)) {
-      // Whatever hides it gives way: the filter, or the phases folded over it.
-      setFilterTo('all');
-      const over = new Set<string>();
-      for (let up = task.parentId; up; up = snapshot.tasks.find((x) => x.id === up)?.parentId ?? null) over.add(up);
-      setTurned((was) => new Set([...was, ...over].filter((x) => (over.has(x) ? finished.has(x) : true))));
-    }
+    if (!order.includes(id)) reveal(task);
     setCurrent(id);
     setReturnTo(id);
     setAtRow(id);
     setNamed(id);
-  }, [params.row, looked, router, snapshot.tasks, order, finished, setFilterTo, say, locale, today]);
+  }, [params.row, looked, router, snapshot.tasks, order, reveal, say, locale, today]);
 
   const lane = useMemo<Lane | null>(() => {
     const sprints = laneSprints(snapshot);

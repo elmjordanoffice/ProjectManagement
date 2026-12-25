@@ -1,6 +1,7 @@
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
 import { bornOn, NEW_ROW, nextAfter, placeOf, withNew, type Naming } from './newRow';
+import type { ScheduleRow } from './work';
 
 const plan = [
   { id: 'start', level: 1 },
@@ -35,11 +36,23 @@ describe('the row that a new name is written in', () => {
     expect(bornOn({ today: '2027-03-10', projectStart: '2027-01-03' })).toBe('2027-03-10');
     expect(bornOn({ today: '2027-03-10', projectStart: '2027-04-04' })).toBe('2027-04-04');
     const calendar = createCalendar({ workingWeekdays: SAUDI_WEEK });
-    const friday = { today: '2027-03-12', projectStart: '2027-01-03', myPersonId: null };
+    const friday = { today: '2027-03-12', projectStart: '2027-01-03', myPersonId: null, tasks: [] };
     const [task] = withNew([], naming(null), friday, calendar);
     const [milestone] = withNew([], naming(null, true), friday, calendar);
     expect(task!.task).toMatchObject({ id: NEW_ROW, name: '', milestone: false, duration: 1, start: '2027-03-14', finish: '2027-03-14' });
     expect(milestone!.task).toMatchObject({ milestone: true, duration: 0, start: '2027-03-11', finish: '2027-03-11' });
+  });
+
+  it('stands after the phase that holds what it comes after, once that is folded away', () => {
+    const calendar = createCalendar({ workingWeekdays: SAUDI_WEEK });
+    const tasks = [
+      { id: 'start', parentId: null },
+      { id: 'sign', parentId: 'start' },
+      { id: 'build', parentId: null },
+    ];
+    const rows = [{ task: { id: 'start', level: 1 } }, { task: { id: 'build', level: 1 } }] as ScheduleRow[];
+    const drawn = withNew(rows, naming('sign'), { today: '2027-03-10', projectStart: '2027-01-03', myPersonId: null, tasks }, calendar);
+    expect(drawn.map((row) => [row.task.id, row.task.level])).toEqual([['start', 1], [NEW_ROW, 1], ['build', 1]]);
   });
 });
 
