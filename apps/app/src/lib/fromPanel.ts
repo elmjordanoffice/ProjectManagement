@@ -106,8 +106,8 @@ export function pressIn(panel: PanelNow, does: () => void, { repeated = false, u
 /** The press in a panel that is being made at this moment, for whatever it sends. */
 export const sentBy = (): PressIn | null => now;
 
-/** Nobody can read in the panel what became of it. */
-export const unseen = (press: PressIn): boolean => tells !== null && press.whose === whose && press.panel.gone !== null && (press.repeated || press.panel.gone > press.done);
+/** Nobody can read in the panel what became of it. Whose press it was is asked below, so what somebody else had pressed is told to nobody at all. */
+export const unseen = (press: PressIn): boolean => tells !== null && press.panel.gone !== null && (press.repeated || press.panel.gone > press.done);
 
 /** It has just failed: what is said from here on may be the page's own words for it. */
 export function ends(press: PressIn | null): void {

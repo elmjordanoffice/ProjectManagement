@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MutationObserver, onlineManager, type MutationObserverOptions } from '@tanstack/react-query';
 import superjson from 'superjson';
 import { acted, pressIn, spoke, stands, tellLost, type Lost, type PanelNow } from './fromPanel';
-import { asksForFile, queryClient } from './query';
+import { asksForFile, onSaveUnanswered, queryClient } from './query';
 import { createClient } from './trpc';
 
 const id = '01a2309e-27e8-727b-948b-9670cde03c71';
@@ -120,16 +120,21 @@ describe('a change that fails once its panel was closed', () => {
   });
 
   it('is nobody’s once somebody else is signed in, or another organisation is open, and nor is what it would send again', async () => {
-    const sent = answers(500, 500);
+    const sent = answers(500, 'lost', 500);
+    const told = vi.fn();
+    const quiet = onSaveUnanswered(told);
+    // Another's change that was refused, and one that was never answered, without words of the page's own for it.
     await press(add, ({ shut }) => (shut(), stop(), signIn()));
-    expect(lost).toEqual([]);
+    await press(add, ({ shut }) => (shut(), stop(), signIn()), { meta: {} });
+    quiet();
+    expect([lost, told.mock.calls]).toEqual([[], []]);
     await press(add, ({ shut }) => shut());
     const { again } = lost[0]!;
     stop();
     signIn();
     again!();
     await settled();
-    expect([sent.mock.calls.length, lost.length]).toEqual([2, 1]);
+    expect([sent.mock.calls.length, lost.length]).toEqual([3, 1]);
   });
 
   it('is only what the press itself sent, not what an answer went on to', async () => {
