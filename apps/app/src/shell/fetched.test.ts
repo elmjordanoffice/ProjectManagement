@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Fetched } from './fetched';
+import { Fetched, leadsOn } from './fetched';
 
 /** Pages whose code comes when the test says so. */
 function site() {
@@ -137,6 +137,39 @@ describe('the way to a page', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(gone).toHaveLength(2);
     expect(gone[1]).toEqual(['/plan', true]);
+  });
+
+  it('keeps a press that was made while the organisation’s own address led on to the first of its pages', async () => {
+    const open = (pages: Fetched, pathname: string) => pages.arrive(pathname, leadsOn(pathname, 'admin', false));
+    for (const drawn of [false, true]) {
+      const { pages, end, gone, press } = site();
+      void pages.fetch('/organisation');
+      end('/organisation').come();
+      await pages.fetch('/organisation');
+      press('/organisation');
+      // Settings is pressed in the sidebar, before that address is open or as soon as it is.
+      if (drawn) open(pages, '/organisation');
+      press('/organisation/settings');
+      if (!drawn) open(pages, '/organisation');
+      open(pages, '/organisation/members');
+      expect(pages.onTheWay()).toBe('/organisation/settings');
+      end('/organisation/settings').come();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(gone).toEqual([['/organisation', true], ['/organisation/settings', true]]);
+      open(pages, '/organisation/settings');
+      expect(pages.onTheWay()).toBeNull();
+    }
+  });
+
+  it('knows the addresses that only lead on', () => {
+    expect(leadsOn('/', 'guest', true)).toBe(true);
+    expect(leadsOn('/organisation', 'owner', false)).toBe(true);
+    // On a phone it is the list of the pages, and a press there waits for nothing.
+    expect(leadsOn('/organisation', 'owner', true)).toBe(false);
+    expect(leadsOn('/organisation', 'portfolio_lead', true)).toBe(true);
+    // Nobody is led anywhere from where nothing is offered.
+    expect(leadsOn('/organisation', 'member', false)).toBe(false);
+    expect(leadsOn('/organisation/settings', 'owner', false)).toBe(false);
   });
 
   it('is on its way until the page is there, however long a slow phone takes to draw it, and is over soon where it leads to the page that is open', async () => {
