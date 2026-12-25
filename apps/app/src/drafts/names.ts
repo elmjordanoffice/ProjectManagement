@@ -18,6 +18,8 @@ export const DRAFTS = {
   /** A task's own. */
   comment: inProject,
   taskName: inProject,
+  /** The short form of a new task: its name, its phase, who does it and when it is due. */
+  newTask: inProject,
   taskNote: inProject,
   /** What was said about anything else, under its record. */
   thread: inProject,
@@ -60,6 +62,8 @@ export const DRAFTS = {
   /** The sponsor's answer to what they were asked, on their Today and on the decision's page. */
   sponsorAnswer: inProject,
   clientAnswer: inProject,
+  /** The client's answer to a delivery, on their Today: accepted or not, and the words that go with it. */
+  deliveryAnswer: inProject,
   factChange: inProject,
   factAside: inProject,
   contractTerms: inProject,

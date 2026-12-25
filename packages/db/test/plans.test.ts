@@ -530,17 +530,20 @@ describe('the audit trail', () => {
       // The organisation's owner reads the audit trail.
       await actAs(q, U.faris.id);
       const rows = await q("select action, details from audit_event where org_id = $1 and action ~ '^(plan|kickoff|readiness|project\\.stage)' order by at, id", [DEMO.org]);
-      expect(rows.map((r) => r.action)).toEqual([
-        'plan.draft',
-        'plan.edit',
-        'plan_run.challenge',
-        'plan_challenge.dismiss',
-        'plan.approve',
-        'kickoff_draft.draft',
-        'kickoff_draft.sent',
-        'readiness.mark',
-        'project.stage',
-      ]);
+      // Each once, in whatever order: two that are recorded within a millisecond have none.
+      expect(rows.map((r) => r.action).sort()).toEqual(
+        [
+          'plan.draft',
+          'plan.edit',
+          'plan_run.challenge',
+          'plan_challenge.dismiss',
+          'plan.approve',
+          'kickoff_draft.draft',
+          'kickoff_draft.sent',
+          'readiness.mark',
+          'project.stage',
+        ].sort(),
+      );
       expect(JSON.stringify(rows)).not.toMatch(/secret/i);
     });
   });

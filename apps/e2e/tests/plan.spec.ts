@@ -706,9 +706,9 @@ test('After refuses a row number that moved while it was open, rather than link 
 test('Undo never reaches back into a project left by switching organisation', async ({ page, browser }) => {
   // A co-manager of the demo project who also has a personal organisation of their own.
   const email = 'rana.aziz@example.test';
-  await asTable(page);
   await signInAs(page, email, null);
-  const me = await trpc<{ organisations: { kind: string }[] }>(page.request, 'me.get', undefined, 'query');
+  const me = await trpc<{ user: { id: string }; organisations: { kind: string }[] }>(page.request, 'me.get', undefined, 'query');
+  await asTable(page, me.user.id);
   expect(me.organisations.map((o) => o.kind)).toEqual(['personal']);
   const manager = await browser.newContext();
   const pm = await manager.newPage();

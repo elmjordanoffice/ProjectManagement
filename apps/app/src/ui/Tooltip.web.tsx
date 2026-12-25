@@ -6,7 +6,8 @@
  */
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
-import { familyFor, useTheme } from '../theme/ThemeProvider';
+import { useLook } from '../kit/look';
+import { useTheme } from '../theme/ThemeProvider';
 import { shortcutText } from './keys';
 import type { TooltipProps } from './Tooltip';
 
@@ -21,7 +22,7 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
   const t = useTheme();
   const marker = useRef<ComponentRef<typeof View>>(null);
   const keys = shortcut ? shortcutText(shortcut) : null;
-  const look = t.text('footnote');
+  const look = useLook().letters('small', { weight: '600' });
   const colours = { fill: t.c.button, ink: t.c.onButton };
 
   useEffect(() => {
@@ -38,13 +39,14 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
         position: 'fixed',
         zIndex: '10000',
         pointerEvents: 'none',
-        whiteSpace: 'nowrap',
+        width: 'max-content',
+        maxWidth: `calc(100vw - ${2 * EDGE}px)`,
         padding: '5px 10px',
         borderRadius: '8px',
         background: colours.fill,
         color: colours.ink,
         boxShadow: '0 6px 18px rgba(0,0,0,0.25)',
-        fontFamily: familyFor(t.locale, '600') ?? 'inherit',
+        fontFamily: look.fontFamily,
         fontWeight: '600',
         fontSize: `${look.fontSize}px`,
         lineHeight: `${look.lineHeight}px`,
@@ -56,6 +58,7 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
         shortcutPart.dir = 'ltr';
         shortcutPart.style.fontWeight = '500';
         shortcutPart.style.opacity = '0.85';
+        shortcutPart.style.whiteSpace = 'nowrap';
         shortcutPart.textContent = keys;
         bubble.append(' · ', shortcutPart);
       }
@@ -67,7 +70,9 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
       bubble.style.left = `${left}px`;
       bubble.style.top = `${below ? anchor.bottom + GAP : anchor.top - GAP - size.height}px`;
     };
+    // Drawn or still on its way: a button that is pressed at once must not say its name over what it opened.
     const hide = () => {
+      clearTimeout(timer);
       bubble?.remove();
       bubble = null;
     };
@@ -80,13 +85,12 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', hide, true);
     return () => {
-      clearTimeout(timer);
       hide();
       window.removeEventListener('pointerdown', hide, true);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('scroll', hide, true);
     };
-  }, [show, label, keys, t.isRTL, t.locale, look.fontSize, look.lineHeight, colours.fill, colours.ink]);
+  }, [show, label, keys, t.isRTL, t.locale, look.fontFamily, look.fontSize, look.lineHeight, colours.fill, colours.ink]);
 
   return <View ref={marker} aria-hidden pointerEvents="none" style={{ position: 'absolute', width: 0, height: 0 }} />;
 }

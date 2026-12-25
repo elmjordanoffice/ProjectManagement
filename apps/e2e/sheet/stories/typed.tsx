@@ -1,10 +1,13 @@
 /** Fields that somebody types in, leaves and opens again (`apps/app/src/drafts`). */
 import { useState } from 'react';
+import type { Matter } from '@almodeer/domain';
 import { sprintPageWords, tasksWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Go, useLook, Workbench } from '@/kit';
 import { StandupPanel } from '@/sprints/StandupView';
 import TasksScreen from '@/tasks/TasksScreen';
+import Today from '../../../app/app/(app)/today/index';
+import parties from '../answers/p1-party.json';
 import project from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
 import task from '../answers/task.json';
@@ -29,6 +32,25 @@ const manager: Answers = { ...plan, 'commitments.list': (task as unknown as Answ
 const [en, ar] = [tasksWords('en', plan['plan.get'].today), tasksWords('ar', plan['plan.get'].today)];
 const ADD = [bare(en.named(en.list.addTo, 'Design')), bare(ar.named(ar.list.addTo, 'Design'))] as const;
 
+type Delivery = Extract<Matter, { kind: 'answer' }>['delivery'];
+/** The client's day, on which a delivery waits for them. While they write their answer it is taken back and delivered again. */
+function deliveredAgain(): Answers {
+  const { salma } = parties as unknown as { salma: Answers & { 'matters.list': Out['matters']['list'] } };
+  const waits = (over: Partial<Delivery>): Matter => {
+    const delivery = { id: 'd1', taskId: 't-d1', taskName: 'Solution design document', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, ...over };
+    return { kind: 'answer', key: 'answer:d1', parts: [`answer:d1:${delivery.round}`], state: 'open', on: delivery.reviewDue, delivery };
+  };
+  let now = waits({});
+  return {
+    ...salma,
+    'matters.list': () => ({ ...salma['matters.list'], today: '2027-03-21', matters: [now] }),
+    'acceptance.answer': () => {
+      now = waits({ round: 2, deliveredOn: '2027-03-21', version: 3 });
+      return new Refused('changedElsewhere', 409);
+    },
+  };
+}
+
 /** The panel over Today, closed and opened by one button. */
 function StandupAgain() {
   const { locale } = useLook();
@@ -49,6 +71,8 @@ const stories: Stories = {
       <TasksScreen />
     </Pressed>
   )),
+  delivery: served({ at: '/today', answers: deliveredAgain() }, Today),
+  newTask: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, TasksScreen),
 };
 
 export default stories;

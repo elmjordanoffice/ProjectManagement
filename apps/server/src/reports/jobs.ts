@@ -7,14 +7,15 @@
  *   version is no longer the one in its payload, or the date already has its report; otherwise it
  *   composes the report and, when Deputy is set up, queues draft_report.
  * - draft_report asks Deputy for the words around a draft's figures, one run per language, checks
- *   them, and writes what passed into the draft, as the manager who asked. It writes its row to What
- *   Deputy did, and records usage and outcome only: the logs hold no report text.
+ *   them, and writes what passed into the draft, as the manager who asked. Words a manager wrote since
+ *   then stay, and so do those that stood where nothing passed. It writes its row to What Deputy did,
+ *   and records usage and outcome only: the logs hold no report text.
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSIONS, addUsage, type AiSetup, type ReportWords, type Usage } from '@almodeer/ai';
 import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
-import { deputyAtWork, recordAction, type Sent } from '../living/actions';
+import { deputyAtWork, inputKey, recordAction, type Sent } from '../living/actions';
 import { apart } from '../living/apart';
 import { loadDue } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
@@ -29,17 +30,22 @@ const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_i
 /** Whether a report holds the summary Deputy words. The sponsor's one-page summary holds the sponsor home's blocks only (section 12.2). */
 export const holdsSummary = (content: Pick<ReportContent, 'blocks'>) => content.blocks.some((b) => b.key === 'summary');
 
+/** The fingerprint of one language's words as they stand, so that a run can tell whether a manager changed them since it was asked for. */
+export const wordsKey = (words: Words | undefined): string => inputKey(words ?? null);
+
 /**
  * Queues Deputy's words for a draft as the manager asking, unless the report holds no summary for
  * them or a run is already queued or running for it, whichever manager asked: then this one waits for that.
+ * The job keeps how each language's words stood when it was asked for, so what a manager writes meanwhile is never replaced.
  */
 export async function queueDraftWords(tx: Tx, reportId: string): Promise<boolean> {
   const report = await readReport(tx, reportId);
   if (!report || !holdsSummary(report.content)) return false;
   if (await draftingNow(tx, reportId)) return false;
+  const words = Object.fromEntries(languagesOf(report.content.language).map((l) => [l, wordsKey(report.content.words[l])]));
   // Two who ask at the same moment both come this far: the second finds the first's run in its place.
   const queued = await tx.execute(
-    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), '{}'::jsonb)
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), ${JSON.stringify({ words })}::jsonb)
         on conflict (subject_id) where kind = 'draft_report' and status in ('queued', 'running') do nothing returning id`,
   );
   return queued.rows.length > 0;
@@ -199,6 +205,19 @@ function asWords(w: ReportWords, handWritten: boolean, linesKey: string): Words 
   };
 }
 
+/** What became of Deputy's words in one language: they are in the report, a manager had written there meanwhile, or none of them could be kept. */
+export type Came = 'written' | 'theirs' | 'dropped';
+
+/** Whether there are words for the report to open with. */
+const opens = (w: Pick<ReportWords | Words, 'summary' | 'points'> | undefined): boolean => !!w && (w.summary !== null || w.points.length > 0);
+
+/** `asked` is how the words stood when Deputy was asked for them: none, where a run from before that was kept doesn't say. */
+function cameOf(asked: string | undefined, now: Words | undefined, drafted: ReportWords): Came {
+  if ((asked ?? wordsKey(undefined)) !== wordsKey(now)) return 'theirs';
+  // Lines for the slides alone don't take the place of words to open with.
+  return opens(drafted) || (drafted.kept > 0 && !opens(now)) ? 'written' : 'dropped';
+}
+
 export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Promise<JobOutcome> {
   const sent: Sent = {};
   try {
@@ -239,25 +258,35 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Prom
     const kept = Object.values(drafted).reduce((a, d) => a + d.words.kept, 0);
     const dropped = Object.values(drafted).reduce((a, d) => a + d.words.dropped, 0);
     await withContext(db, asJob(job), async (tx) => {
+      // Read again under the document's lock, so a manager's words either came before this and are seen, or wait for it.
+      await tx.execute(sql`select 1 from outgoing where id = ${job.subject_id} for update`);
       const report = await readReport(tx, job.subject_id);
       if (!report || report.status !== 'draft') {
         await log(tx, job, { projectId: loaded.report.project_id, model, input: sent.input, ok: false, error: 'not_draft', kept: 0, dropped: 0, usage });
         return;
       }
+      const asked = (await tx.execute<{ payload: { words?: Partial<Record<'en' | 'ar', string>> } | null }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload?.words ?? {};
       const words: ReportContent['words'] = { ...report.content.words };
-      for (const [language, d] of Object.entries(drafted) as ['en' | 'ar', { words: ReportWords; key: string }][]) words[language] = asWords(d.words, model === FIXTURE_MODEL, d.key);
-      await writeWords(tx, report, report.version, words);
+      const came: Partial<Record<'en' | 'ar', Came>> = {};
+      for (const [language, d] of Object.entries(drafted) as ['en' | 'ar', { words: ReportWords; key: string }][]) {
+        came[language] = cameOf(asked[language], words[language], d.words);
+        if (came[language] === 'written') words[language] = asWords(d.words, model === FIXTURE_MODEL, d.key);
+      }
+      const ends = Object.values(came);
+      if (ends.includes('written')) await writeWords(tx, report, report.version, words);
+      // Where nothing was written because nothing could be kept, Deputy didn't write them, and the managers are told so.
+      const ok = ends.includes('written') || !ends.includes('dropped');
       await log(tx, job, {
         projectId: report.project_id,
         model,
         input: sent.input,
-        ok: true,
-        error: null,
+        ok,
+        error: ok ? null : 'nothing_kept',
         kept,
         dropped,
         usage,
-        // The checked answer as shown, with the lines each part cites.
-        proposal: Object.fromEntries(Object.entries(drafted).map(([language, d]) => [language, { summary: d.words.summary, points: d.words.points, slides: d.words.slides }])),
+        // The checked answer as shown, with the lines each part cites, and what became of it.
+        proposal: Object.fromEntries(Object.entries(drafted).map(([language, d]) => [language, { summary: d.words.summary, points: d.words.points, slides: d.words.slides, came: came[language as 'en' | 'ar'] }])),
       });
     });
     return DONE;

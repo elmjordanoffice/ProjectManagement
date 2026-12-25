@@ -572,8 +572,10 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await switchTo(page, 'layla', `/run/decisions/${slipId}`);
   await option(page, /^Move the date/).click();
   await main.getByRole('textbox', { name: 'Why?' }).fill('The interface specification of the hospital information system is two weeks late.');
-  await record.click();
-  await expect(main.getByText('Write the new date first.')).toBeVisible();
+  // The button waits for the date and says so beside it, to the eye and to a screen reader.
+  await expect(record).toBeDisabled();
+  await expect(record).toHaveAccessibleDescription('Write the new date first.');
+  await expect(main.getByText('Write the new date first.', { exact: true })).toBeVisible();
   await chooseDay(main, 'The new date', '2027-05-14');
   await record.click();
   await expect(main.getByText(/^Decided on 10\sMarch$/)).toBeVisible();
