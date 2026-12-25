@@ -262,7 +262,6 @@ function ReviewRow() {
 function useMore() {
   const { w, m, task, snapshot, canEdit, readOnly, owners, acceptance, go, close, progress } = useTaskPage();
   const actions = usePlanActions();
-  const router = useRouter();
   const can = canUpdateProgress(snapshot, task) && !readOnly;
   const now = recordedProgress(task).status;
   const inside = snapshot.tasks.filter((t) => t.wbs.startsWith(`${task.wbs}.`)).length;
