@@ -93,13 +93,16 @@ export function useShelf() {
       .sort((a, b) => Number(b.of.kind === 'contract') - Number(a.of.kind === 'contract') || a.file.on.localeCompare(b.file.on) || a.file.name.localeCompare(b.file.name));
     const running = state.data?.run?.status === 'queued' || state.data?.run?.status === 'running';
     const waiting = documents.data.some((d) => d.status === 'uploaded' || d.status === 'parsing');
-    const unread = sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
+    const reads = state.data?.ai.available ?? false;
+    // Where Deputy isn't set up, a person goes through the dates, and nothing is left to read once something was kept from them.
+    const byHand = !reads && documents.data.some((d) => d.facts.total > 0);
+    const unread = byHand ? [] : sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
     const gap = lacks ? check.data?.lines.find((l) => l.check === 'signed_copy_missing' && l.state === 'gap')?.items[0] : undefined;
     const unsigned = gap ? files.find((f) => f.id === gap.id) : undefined;
     const named = missing.data ?? [];
     const toRead = running || waiting ? [] : unread;
     // Everything else here rests on what the contract says, so it is read before anyone looks for what it names.
-    const contractFirst = !!state.data?.ai.available && toRead.some((f) => sourceOf.get(f.id)?.kind === 'contract');
+    const contractFirst = reads && toRead.some((f) => sourceOf.get(f.id)?.kind === 'contract');
     const asks: Asks = !files.length
       ? { is: 'none' }
       : !manages
@@ -127,7 +130,7 @@ export function useShelf() {
       asks,
       missing: named,
       reading: running || waiting,
-      canRead: state.data?.ai.available ?? false,
+      canRead: reads,
       today: covers.data.today,
       archived,
       parties: items.data.parties,
