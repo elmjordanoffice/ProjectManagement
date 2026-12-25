@@ -15,7 +15,7 @@ import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { headOf, layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
-import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose } from '../living/payments';
+import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose, unrequested } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
 import { layoutWordRequest, readWordRequest, type WordRequestContent } from '../foresight/wordRequestExport';
@@ -77,6 +77,26 @@ function actionsFor(row: OutgoingRow, pm: boolean) {
   };
 }
 
+
+/**
+ * What stands in the place of a cancelled payment request: another one for the same instalment, or what a new one would be made
+ * from, which only the project manager asks for. Null for any other document.
+ */
+async function insteadOf(tx: Tx, row: OutgoingRow, facts: readonly LiveFact[], isManager: boolean) {
+  if (row.kind !== 'payment_request' || row.status !== 'cancelled') return null;
+  const trigger = linkFrom(row, 'trigger')!;
+  const { fact } = resolveFactLink(trigger, facts);
+  const request = (
+    await tx.execute<{ id: string; sequence: number }>(
+      sql`select id, sequence from outgoing where project_id = ${row.project_id} and kind = 'payment_request' and status <> 'cancelled'
+            and (acceptance_id = ${row.acceptance_id}::uuid or trigger_fact_key = ${trigger.key}) order by sequence desc limit 1`,
+    )
+  ).rows[0];
+  if (request) return { request, delivery: null, event: null };
+  const delivery = row.acceptance_id ? await unrequested(tx, row.acceptance_id, facts, isManager) : null;
+  const again = !row.acceptance_id && row.trigger_on !== null && fact?.item.kind === 'payment_term' && !(await instalmentClaimed(tx, row.project_id, fact.link, null));
+  return { request: null, delivery, event: again ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '' } : null };
+}
 
 /** The due date, computed from the invoice receipt, the payment period and the project's calendar. */
 async function dueFrom(tx: Tx, row: OutgoingRow, receivedOn: string) {
@@ -299,6 +319,7 @@ export const outgoingRouter = router({
       const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const source = await sourceFor(tx, row, now);
       const doc = layoutOutgoing(source, input.language ?? row.language);
+      const isManager = await isProjectManager(tx, row.project_id);
       return {
         view: 'manager' as const,
         id: row.id,
@@ -316,7 +337,8 @@ export const outgoingRouter = router({
         note: row.content.note,
         /** The payment period, for a page that says what the due date waits for. */
         due: { days: row.content.due.days, unit: row.content.due.unit },
-        actions: actionsFor(row, await isProjectManager(tx, row.project_id)),
+        actions: actionsFor(row, isManager),
+        instead: await insteadOf(tx, row, facts, isManager),
         version: row.version,
         today: now,
         approvedOn: row.status === 'approved' || row.status === 'sent' ? approvalDay(row, now) : null,
@@ -529,8 +551,9 @@ export const paymentsRouter = router({
     ),
 
   /**
-   * The payment request for an accepted delivery that could not be composed at once: after "About
-   * the contract" is confirmed, or with the project manager's choice of a percentage or an amount.
+   * The payment request for an accepted delivery that has none: one that could not be composed at once,
+   * because "About the contract" wasn't confirmed yet or the project manager has to choose a percentage
+   * or an amount, or one in the place of a request that the project manager cancelled.
    */
   fromAcceptance: orgProcedure.input(z.object({ acceptanceId: z.uuid(), method: methodInput.optional() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -538,9 +561,10 @@ export const paymentsRouter = router({
       if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, a.project_id);
       if (input.method) await requireProjectManager(tx, a.project_id);
+      const byHand = await isProjectManager(tx, a.project_id);
       const facts = await currentFacts(tx, a.project_id);
       await refreshLinks(tx, a.project_id, facts);
-      return composeFromAcceptance(tx, input.acceptanceId, facts, input.method);
+      return composeFromAcceptance(tx, input.acceptanceId, facts, { method: input.method, byHand });
     }),
   ),
 });
