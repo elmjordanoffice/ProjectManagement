@@ -24,7 +24,7 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, end, unlabelled = false, focused = false, landing, onLeave, grows = false, ...now }: FieldProps) {
+export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, end, unlabelled = false, focused = false, landing, onLeave, grows = false, typesOn = false, ...now }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   // Left by a press on something below it, it keeps what stands under it until the press has landed there.
@@ -71,7 +71,8 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
           onChangeText={grows ? (words) => onChange(words.replace(/\s*\n\s*/g, ' ')) : onChange}
           onSubmitEditing={onSubmit}
           submitBehavior={lines ? 'newline' : grows ? 'blurAndSubmit' : 'submit'}
-          blurOnSubmit={grows || undefined}
+          // By itself a browser takes the keyboard out of a field of one line a moment after Enter.
+          blurOnSubmit={grows || (typesOn ? false : undefined)}
           multiline={grows}
           rows={grows ? 1 : undefined}
           enterKeyHint={!lines && onSubmit ? 'done' : undefined}

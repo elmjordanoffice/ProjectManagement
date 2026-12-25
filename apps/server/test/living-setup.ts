@@ -6,7 +6,7 @@
  */
 import pg from 'pg';
 import { vi } from 'vitest';
-import { AiError, FIXTURE_MODEL, FixtureProvider, type AiProvider, type AiSetup } from '@almodeer/ai';
+import { AiError, FIXTURE_MODEL, FixtureProvider, NO_USAGE, type AiProvider, type AiRequest, type AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
 import type { DueRule } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
@@ -32,6 +32,8 @@ export interface Living {
   calls: string[];
   /** Tasks the AI provider refuses while they are listed here, as a provider that declines would. */
   refusing: Set<string>;
+  /** Tasks that get this hand-written answer while they are listed here, in place of the shared ones. */
+  answering: Map<string, (request: AiRequest<unknown>) => unknown | Promise<unknown>>;
   /** Tasks that fail with an unexpected error while they are listed here, as a fault in the code around them would. */
   breaking: Set<string>;
   /** Every line the server logged. */
@@ -52,15 +54,18 @@ export async function startLiving(): Promise<Living> {
   const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY });
   const calls: string[] = [];
   const refusing = new Set<string>();
+  const answering: Living['answering'] = new Map();
   const breaking = new Set<string>();
   const answers = new FixtureProvider(fixtures);
   const provider: AiProvider = {
     name: 'fixture',
     model: FIXTURE_MODEL,
-    complete: (request) => {
+    complete: async (request) => {
       calls.push(request.task);
-      if (refusing.has(request.task)) return Promise.reject(new AiError('refused'));
-      if (breaking.has(request.task)) return Promise.reject(new Error('fault'));
+      if (refusing.has(request.task)) throw new AiError('refused');
+      if (breaking.has(request.task)) throw new Error('fault');
+      const own = answering.get(request.task);
+      if (own) return { output: request.schema.parse(await own(request)), model: FIXTURE_MODEL, usage: NO_USAGE, replayed: false };
       return answers.complete(request);
     },
   };
@@ -81,6 +86,7 @@ export async function startLiving(): Promise<Living> {
     api: (who) => clientFor(built.app, cookies[who]),
     calls,
     refusing,
+    answering,
     breaking,
     logs,
     setToday: (on) => {
