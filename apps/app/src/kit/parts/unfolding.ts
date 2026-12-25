@@ -85,7 +85,7 @@ function sticks({ beside, whole }: Near): Element[] {
   return [...whole.querySelectorAll('*')].filter((node) => getComputedStyle(node).position === 'sticky' && !known.has(node));
 }
 
-const painted = (node: Element) => {
+export const painted = (node: Element) => {
   const { backgroundColor, boxShadow, borderEndEndRadius } = getComputedStyle(node);
   return parseFloat(borderEndEndRadius) > 0 && (boxShadow !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor)) ? borderEndEndRadius : null;
 };
@@ -184,6 +184,8 @@ export class Unfolding {
   private small: Small | null = null;
   /** What the page has let go of and is still seen on its way shut. */
   private left: HTMLElement | null = null;
+  /** Where everything stood round a part that is about to be drawn otherwise. */
+  private before: { all: Near; places: Places; foot: number } | null = null;
 
   /** It is there now, in the page's flow. */
   opens(node: HTMLElement, still: boolean, bring: boolean): void {
@@ -299,7 +301,44 @@ export class Unfolding {
     this.goes(to, from, false, then);
   }
 
+  /** A part is about to be drawn otherwise. What is in it finds its own way: only the page round it goes along. */
+  changes(node: HTMLElement): void {
+    const all = near(node);
+    this.before = { all, places: read(all), foot: foot(node.parentElement!) };
+  }
+
+  /**
+   * It has been drawn. Where it takes less room, that room is there until what stands under it has moved up, and the tile it
+   * is in may then have it stand a little lower: by how much is what this gives.
+   */
+  changed(node: HTMLElement): number {
+    const { before } = this;
+    this.clear();
+    if (!before) return 0;
+    const { all, places } = before;
+    /** How much further down what holds it ended. */
+    const less = () => places.scrolled - (all.scroller?.scrollTop ?? 0) + before.foot - foot(node.parentElement!);
+    if (less() < 0.5) {
+      this.about = between(all, places, read(all));
+      this.goes(1, { way: 0, speed: 0 }, false);
+      return 0;
+    }
+    const room = document.createElement('div');
+    room.setAttribute(LEAVING, '');
+    room.setAttribute('aria-hidden', 'true');
+    room.style.flexShrink = '0';
+    node.after(room);
+    // Some of it is taken by a tile that was taller than what it holds, beside one that is taller still.
+    for (let height = less(); height > 0 && less() > 0.5; height += less()) room.style.height = `${height}px`;
+    this.about = around(room);
+    this.left = room;
+    this.goes(0, { way: 1, speed: 0 }, false);
+    return this.about.moved.find((moved) => moved.node === node)?.by ?? 0;
+  }
+
   clear(): void {
+    this.before = null;
+    this.held = [];
     this.fades = true;
     this.sizes?.disconnect();
     this.sizes = null;

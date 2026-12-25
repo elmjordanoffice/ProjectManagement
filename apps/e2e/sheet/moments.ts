@@ -310,6 +310,151 @@ const milestone: Check[] = [
   },
 ];
 
+/** The tile of the late work, as it is drawn now: the question on its way to the faces it is asked of. */
+interface Asking {
+  /** Each drop, whole: its three pieces together. */
+  drops: Place[];
+  /** The ticks on the faces, and how strong each is. */
+  ticks: (Place & { strong: number })[];
+  /** What was done, in words, and how strong that is; none before there is anything to say. */
+  said: number | null;
+  /** The button, and how strong it is; none while the question is out. */
+  button: (Place & { strong: number }) | null;
+}
+const asking = (page: Page): Promise<Asking> =>
+  page.evaluate(() => {
+    const placeOf = (node: Element) => {
+      const { left: x, top: y, right: end, bottom: foot } = node.getBoundingClientRect();
+      return { x, y, end, foot };
+    };
+    const strong = (node: Element) => Number(getComputedStyle(node).opacity);
+    const all = [...document.querySelectorAll<HTMLElement>('#main [data-leaving] > div')].filter((node) => node.style.width === '52px' && strong(node) > 0).map(placeOf);
+    const drops = Array.from({ length: all.length / 3 }, (_, i) => all.slice(i * 3, i * 3 + 3)).map((three) => ({ x: Math.min(...three.map(({ x }) => x)), y: Math.min(...three.map(({ y }) => y)), end: Math.max(...three.map(({ end }) => end)), foot: Math.max(...three.map(({ foot }) => foot)) }));
+    const done = document.querySelector('#main [data-settles="part"]:first-child:has(~ [data-settles="each"])');
+    const button = [...document.querySelectorAll('#main [data-settles="each"] [data-go]')][0];
+    return {
+      drops,
+      ticks: [...document.querySelectorAll('#main [data-tick]')].map((node) => ({ ...placeOf(node), strong: strong(node) })),
+      said: done ? strong(done) : null,
+      button: button ? { ...placeOf(button), strong: strong(button) } : null,
+    };
+  });
+const middle = ({ x, y, end, foot }: Place): Place => ({ x: (x + end) / 2, y: (y + foot) / 2, end: (x + end) / 2, foot: (y + foot) / 2 });
+
+/** One press asks, and the server has said that they were asked. */
+const asks = async (page: Page) => {
+  await page.locator('#main [data-go]').first().click();
+  await page.waitForSelector('#main [data-tick]');
+};
+/** Goes on until every drop has landed, and says what is wrong with a frame. */
+async function sent(page: Page, before: Place, faces: number): Promise<string | null> {
+  let last = await asking(page);
+  if (last.drops.length !== faces || last.ticks.length !== faces) return `${last.drops.length} drops go to ${last.ticks.length} faces`;
+  if (apart(together(last.drops), before) > 1.5) return 'they don’t start as the button';
+  if (last.ticks.some(({ strong }) => strong) || last.said) return 'it is said to be asked before anything has moved';
+  for (let frame = 1; frame < 120; frame += 1) {
+    await step(page);
+    const now = await asking(page);
+    if (now.ticks.some(({ strong }, i) => strong < last.ticks[i]!.strong - 0.001) || (now.said ?? 0) < (last.said ?? 0) - 0.001) return `frame ${frame}: something is stronger, then weaker`;
+    if (now.drops.length === last.drops.length) {
+      const far = furthest(last.drops.map(middle), now.drops.map(middle));
+      if (far > STEP.phone) return `frame ${frame}: a drop goes ${Math.round(far)} points`;
+    }
+    if (!now.drops.length) {
+      if (frame < 20) return `it is over in frame ${frame}`;
+      const lands = last.drops.at(-1)!;
+      return now.ticks.some((tick) => apart(middle(tick), middle(lands)) < 2) ? null : 'the last of them doesn’t land on its face';
+    }
+    last = now;
+  }
+  return 'it never comes to rest';
+}
+/** Everybody was asked, and nothing is left of the way there. */
+const asked = async (page: Page, faces: number) => {
+  await settle(page);
+  if (!(await nothingLeft(page))) return 'something of it is left';
+  const { ticks, said, button } = await asking(page);
+  return ticks.length === faces && ticks.every(({ strong }) => strong === 1) && said === 1 && !button ? null : 'what was done isn’t all there';
+};
+const theButton = async (page: Page) => (await asking(page)).button!;
+
+const question = { story: 'p1-today/ask', width: 1440 };
+const toBoth = async (page: Page) => {
+  await hold(page);
+  const button = await theButton(page);
+  await asks(page);
+  return (await sent(page, button, 2)) ?? asked(page, 2);
+};
+const questions: Check[] = [
+  { ...question, name: 'moment: a question goes to both of them', run: toBoth },
+  { ...question, width: 390, height: 844, name: 'moment: a question goes to both of them on a phone', run: toBoth },
+  {
+    ...question,
+    story: 'p1-today/trouble',
+    name: 'moment: a question to one of them goes to that face alone',
+    run: async (page) => {
+      await hold(page);
+      const button = await theButton(page);
+      await asks(page);
+      return (await sent(page, button, 1)) ?? asked(page, 1);
+    },
+  },
+  {
+    ...question,
+    name: 'moment: a question taken back on its way turns round',
+    run: async (page, lang) => {
+      await hold(page);
+      const button = await theButton(page);
+      await asks(page);
+      for (let i = 0; i < 24; i += 1) await step(page);
+      const before = await asking(page);
+      await page.locator('#main').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).first().click();
+      await page.waitForSelector('#main [data-go]');
+      let last = await asking(page);
+      if (last.drops.length !== before.drops.length || furthest(last.drops, before.drops) > 1.5) return 'the drops don’t turn round where they are';
+      for (let frame = 1; frame < 120; frame += 1) {
+        await step(page);
+        const now = await asking(page);
+        if (!now.drops.length) break;
+        if (now.drops.length === last.drops.length && furthest(last.drops.map(middle), now.drops.map(middle)) > STEP.phone) return `frame ${frame}: a drop jumps`;
+        last = now;
+      }
+      if (apart(together(last.drops), button) > 3) return 'they don’t become the button again';
+      await settle(page);
+      const { ticks, button: now } = await asking(page);
+      return ticks.length || now?.strong !== 1 || !(await nothingLeft(page)) ? 'the question doesn’t stand there as it did' : null;
+    },
+  },
+  {
+    ...question,
+    name: 'moment: a question on its way leaves the tile to be pressed',
+    run: async (page, lang) => {
+      await hold(page);
+      await asks(page);
+      for (let i = 0; i < 8; i += 1) await step(page);
+      await page.locator('#main').getByRole('button', { name: pick(lang, 'See what waits', 'عرض ما ينتظر') }).first().click();
+      return page.waitForSelector('[role="dialog"], [role="complementary"]', { timeout: 3000 }).then(() => null, () => 'the press is lost');
+    },
+  },
+  {
+    ...question,
+    still: true,
+    name: 'moment: with less motion a question’s ticks and words only fade in',
+    run: async (page) => {
+      await hold(page);
+      await asks(page);
+      const first = await asking(page);
+      if (first.drops.length) return 'something moves';
+      if (first.said !== 0 || first.ticks.some(({ strong }) => strong)) return 'it doesn’t fade';
+      await step(page, 75);
+      const half = await asking(page);
+      if ([half.said!, ...half.ticks.map(({ strong }) => strong)].some((strong) => Math.abs(strong - 0.5) > 0.02)) return 'it isn’t half as strong halfway';
+      await step(page, 80);
+      return asked(page, 2);
+    },
+  },
+];
+
 /** The page's own orange button, and how strongly what it was before is still seen over it. */
 const orange = (page: Page, words: string) =>
   page.evaluate((said) => {
@@ -365,4 +510,4 @@ const handedOver: Check[] = [
   },
 ];
 
-export const moments: Check[] = [...between, ...milestone, ...handedOver];
+export const moments: Check[] = [...between, ...milestone, ...questions, ...handedOver];
