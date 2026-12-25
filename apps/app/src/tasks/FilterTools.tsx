@@ -76,13 +76,13 @@ export function Whose({ page, most }: { page: TasksPage; most: number }) {
             aria-label={[initialsOf(p.name), p.name].join(w.comma)}
             style={({ hovered }) => ({ width: PITCH, height: 44, borderRadius: corners.field, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? c.hover : undefined })}
           >
-            {({ hovered, focused }) => (
+            {({ pointed, focused }) => (
               <>
                 <View style={{ opacity: some && !on ? 0.35 : 1 }}>
                   <Face initials={initialsOf(p.name)} side={sideOf(p, snapshot.myPersonId)} size="small" />
                 </View>
                 {on ? <View style={{ position: 'absolute', bottom: 0, start: (PITCH - 20) / 2, width: 20, height: 2, borderRadius: 1, backgroundColor: c.ink }} /> : null}
-                <Tooltip label={p.name} show={hovered || focused} />
+                <Tooltip label={p.name} show={pointed || focused} />
               </>
             )}
           </Target>

@@ -639,6 +639,23 @@ const checks: Check[] = [
     },
   })),
   {
+    name: 'a button pressed as soon as the pointer comes to it: its label doesn’t come over the panel that it opened',
+    story: 'p2-backlog/epics',
+    width: 390,
+    run: async (page, lang) => {
+      const add = page.getByRole('button', { name: pick(lang, 'Add an epic', 'إضافة محور'), exact: true });
+      await add.hover();
+      const label = page.getByRole('tooltip');
+      if (!(await label.waitFor({ timeout: 3000 }).then(() => true, () => false))) return 'a pointer that rests on the button shows no label';
+      await page.mouse.move(5, 5);
+      await label.waitFor({ state: 'detached' });
+      await add.click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(700);
+      return (await label.count()) === 0 ? null : 'its label stands over the panel';
+    },
+  },
+  {
     name: 'a new backlog: the first items typed in it are pulled and moved with the keys at once',
     story: 'p2-backlog/typedIn',
     width: 1440,

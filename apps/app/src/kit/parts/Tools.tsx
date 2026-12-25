@@ -32,10 +32,10 @@ export function Tool({ icon, label, onPress, directional = false, off = false, o
       {...(on === undefined ? null : pressedIn(on))}
       style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.fill : hovered && !off ? c.hover : undefined })}
     >
-      {({ hovered, focused }) => (
+      {({ pointed, focused }) => (
         <>
           <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
-          <Tooltip label={label} shortcut={keys} show={(hovered || focused) && !off && !opens?.open} />
+          <Tooltip label={label} shortcut={keys} show={(pointed || focused) && !off && !opens?.open} />
         </>
       )}
     </Target>

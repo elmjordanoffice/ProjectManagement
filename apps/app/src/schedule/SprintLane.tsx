@@ -76,14 +76,14 @@ export function SprintLane({ lane, ground, pane, height, w, quiet }: { lane: Lan
                   closed ? null : edge(s.state === 'active' ? c.ink : c.planned, s.state === 'active' ? 2.25 : 1.5),
                 ]}
               >
-                {({ hovered, focused }) => (
+                {({ pointed, focused }) => (
                   <>
                     {words ? (
                       <Words as="small" weight={s.state === 'active' ? '600' : '500'} tone={closed ? 'paper' : s.state === 'active' ? 'ink' : 'mute'} align="center" piece>
                         {words}
                       </Words>
                     ) : null}
-                    <Tooltip label={name} show={(hovered || focused) && words !== name} />
+                    <Tooltip label={name} show={(pointed || focused) && words !== name} />
                   </>
                 )}
               </Target>
