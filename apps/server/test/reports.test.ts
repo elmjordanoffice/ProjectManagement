@@ -603,7 +603,19 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
     if (page.view !== 'manager') throw new Error('Expected the managers’ page');
     const owed = page.laid[0]!.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text);
-    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (B.3).']);
+    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).']);
+  });
+
+  it('names the clause a date comes from, in each language of the report', async () => {
+    await confirmProposed(l, 'layla', (await fact(l, 'obligation', 'written progress report')).id, { firstOn: '2027-03-11' });
+    const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'both', milestoneTaskId: null });
+    const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+    const owed = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, '')).filter((x) => /progress/.test(x)));
+    expect(owed).toEqual([
+      ['Send the Client a written progress report: due 11 March 2027 (Clause 6.2).', 'Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).'],
+      ['Send the Client a written progress report: الاستحقاق 11 مارس 2027 (البند 6.2).', 'Report progress to the steering committee: الاستحقاق 31 مارس 2027 (Annex B, B.3).'],
+    ]);
   });
 });
 
