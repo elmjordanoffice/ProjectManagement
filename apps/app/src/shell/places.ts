@@ -87,14 +87,17 @@ export class Places {
     return { ...kept, entry, pressed: kept.pressed && { ...kept.pressed }, own: new Map(kept.own), back: true };
   }
 
-  /** Notes how far the open page is scrolled, and what was pressed on it, once the browser is there. */
-  keep(y: number, pressed?: Pressed): void {
+  /**
+   * Notes how far the open page is scrolled, and what was pressed on it, once the browser is there. `null` where nothing scrolls the
+   * page as a whole, as where a table fills it and keeps its own place: what the page keeps of itself is noted all the same.
+   */
+  keep(y: number | null, pressed?: Pressed): void {
     if (this.here.path === '' || plain(this.browser.path()) !== plain(this.here.path)) return;
     const here = this.at(this.here.path);
     if (here.entry === null) return;
     if (pressed) here.pressed = pressed;
-    else if (here.pressed) here.pressed.top -= y - here.y;
-    here.y = y;
+    else if (here.pressed && y !== null) here.pressed.top -= y - here.y;
+    if (y !== null) here.y = y;
     here.address = this.browser.address();
     this.entries.delete(here.entry);
     this.entries.set(here.entry, here);
