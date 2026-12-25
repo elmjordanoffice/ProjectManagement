@@ -129,11 +129,11 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
 
   it('has the plan’s dates saved while Sprint 4 runs, for what moves to be measured against', async () => {
     await t.api('hana').plan.saveBaseline.mutate({ projectId: t.wg.project });
-    const { tasks } = (await t.api('layla').plan.get.query({ projectId: t.wg.project }))!;
+    const { tasks, people } = (await t.api('layla').plan.get.query({ projectId: t.wg.project }))!;
     const item = tasks.find((x) => x.name === 'Choose a branch for pick-up')!;
     expect(item).toMatchObject({ due: '2027-03-11', baseline: { finish: '2027-03-11' } });
     // Reem Khatib of the client takes it on with its owner, and reads the day first agreed for it.
-    const reem = { personId: t.wg.people.reem!, allocation: 100 };
+    const reem = { personId: people.find((p) => p.name === 'Reem Khatib')!.id, allocation: 100 };
     await t.api('layla').plan.assignMany.mutate({ projectId: t.wg.project, tasks: [{ taskId: item.id, assignees: [...item.assignees, reem], expected: item.assignees }] });
     expect(await theirs(item.id)).toMatchObject({ due: '2027-03-11', agreed: true });
   });
