@@ -108,6 +108,18 @@ describe('where a person was', () => {
     expect(go(-1).own.get('folded')).toEqual(['a']);
   });
 
+  it('keeps what was pressed, and what the page keeps of itself, where a table fills the page and nothing scrolls it as a whole', () => {
+    const { places, open, go } = visit();
+    const { here } = open('/plan/decisions/table');
+    here.own.set('table', { sort: 'question' });
+    places.keep(null, { find: '[data-row="d3"]', nth: 0, top: 300 });
+    places.keep(null);
+    open('/plan/decisions/d3');
+    const back = go(-1);
+    expect(back).toMatchObject({ y: 0, back: true, pressed: { find: '[data-row="d3"]', top: 300 } });
+    expect(back.own.get('table')).toEqual({ sort: 'question' });
+  });
+
   it('isn’t written while the browser is between two pages', () => {
     const { places, open } = visit();
     open('/run/commitments');
