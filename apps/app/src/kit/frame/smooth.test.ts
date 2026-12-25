@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, framesOf, isFirst, isSecond, lasts, moves, springAt, strengthAt, towards, type Growth } from './smooth';
+import { answers, countOf, framesOf, isMeant, lasts, moves, springAt, strengthAt, towards, type Growth } from './smooth';
 
 const KINDS = Object.keys(moves) as Growth[];
 const steps = (all: number[]) => all.slice(1).map((way, i) => Math.abs(way - all[i]!));
@@ -108,29 +108,43 @@ describe('how strong it is', () => {
   });
 });
 
-describe('a double press on what opens it', () => {
+describe('a press on what is in it', () => {
   const asked = { x: 200, y: 450, time: 1000 };
+  const drawn = 1020;
+  const finger = countOf({ pointerType: 'touch', detail: 1 });
+  const [first, half] = [1, 2].map((detail) => countOf({ pointerType: 'mouse', detail }));
+  const by = (count = finger, seen: number | null = drawn) => (x: number, time: number) => isMeant(asked, seen, { x, y: 450, time }, count);
 
-  it('is one press, and its second half does nothing in the box', () => {
-    expect(isSecond(asked, { x: 203, y: 452, time: 1090 })).toBe(true);
+  it('isn’t meant for it before it has been on the screen, whatever pressed and wherever', () => {
+    for (const count of [finger, first!, half!])
+      for (const x of [200, 900]) {
+        expect(by(count, null)(x, 5000)).toBe(false);
+        expect(by(count, 1400)(x, 1399)).toBe(false);
+        expect(by(count, 1400)(x, 1540)).toBe(true);
+      }
+    expect(isMeant(null, null, asked, null)).toBe(false);
+    expect(isMeant(null, 990, asked, null)).toBe(true);
   });
 
-  it('leaves every other press alone: a later one, one elsewhere, and one in a box that nothing pressed opened', () => {
-    expect(isSecond(asked, { x: 200, y: 450, time: 1130 })).toBe(false);
-    expect(isSecond(asked, { x: 900, y: 450, time: 1020 })).toBe(false);
-    expect(isSecond(null, { x: 200, y: 450, time: 1020 })).toBe(false);
+  it('by a finger, is only the second half of a double press where it comes soon after there was something to see, near what opened it', () => {
+    expect(by()(203, 1100)).toBe(false);
+    expect(by()(203, 1150)).toBe(true);
+    expect(by()(900, 1100)).toBe(true);
+    // A slow page: the finger is as late as the page was.
+    expect(by(finger, 1400)(203, 1500)).toBe(false);
+    expect(by(finger, 1400)(203, 1530)).toBe(true);
   });
 
-  it('is told from two presses by the count that the browser keeps of a mouse, however soon the second comes', () => {
-    const near = { x: 211, y: 455, time: 1030 };
-    expect(isSecond(asked, near, isFirst({ pointerType: 'mouse', detail: 1 }))).toBe(false);
-    expect(isSecond(asked, near, isFirst({ pointerType: 'mouse', detail: 2 }))).toBe(true);
+  it('by the mouse, is told by the count that the browser keeps, however soon it comes', () => {
+    expect(by(first!)(212, 1030)).toBe(true);
+    expect(by(half!)(212, 1030)).toBe(false);
+    expect(by(half!)(212, 1130)).toBe(true);
     // A hand that shakes: the browser counts two that are further apart than its few points as one each.
-    expect(isSecond(asked, { x: 204, y: 450, time: 1030 }, isFirst({ pointerType: 'mouse', detail: 1 }))).toBe(true);
+    expect(by(first!)(204, 1030)).toBe(false);
   });
 
-  it('is told by time and place alone where nothing is counted: under a finger, and in a browser that does not say what pressed', () => {
-    for (const press of [{ pointerType: 'touch', detail: 1 }, { detail: 1 }]) expect(isSecond(asked, { x: 211, y: 455, time: 1030 }, isFirst(press))).toBe(true);
+  it('is taken as a finger’s where the browser does not say what pressed', () => {
+    expect([countOf({ detail: 1 }), countOf({ pointerType: '', detail: 0 }), countOf({ pointerType: 'touch', detail: 2 })]).toEqual([null, null, null]);
   });
 });
 

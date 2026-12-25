@@ -12,7 +12,7 @@ import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { isolateName, joinList, personName } from './names';
-import type { RingDomainWord } from './reportingWords';
+import { earlyReasons, paceText, type AgileForWords, type RingDomainWord } from './reportingWords';
 import { daysLate, landedLateness, slipDay, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
 
 const messages = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -388,6 +388,17 @@ export function finishRelease(at: SlipReader, release: ReleaseForWords & { flow?
   const average = flow ? flow.perWeek : release.perSprint;
   if (release.case !== 'forecast' || !release.likely || average === null) return null;
   return interpolate(flow ? w.releaseFlow : w.release, { release: own(at.locale, releaseNameOf(at.locale, release)), date: slipDay(at, release.likely), average: amountPhrase(at.locale, flow ? 'items' : release.unit, average, 'of') });
+}
+
+/** What the days left beside the releases are counted at: the pace of the work done step by step, with what it comes from, and what stays as planned while it is too early to measure. */
+export function finishSteps(locale: Locale, { pace, agile }: { pace: { doneDays: number; plannedDays: number; value: number } | null; agile: AgileForWords }): string[] {
+  const w = healthPageWords(locale).finish;
+  const early = earlyReasons(locale, agile);
+  return [
+    ...(early.releases ? [`${w.releasePlanned} ${early.releases}`] : []),
+    ...(pace ? [pace.value < 1 ? interpolate(w.step, { pace: paceText(locale, pace.value), done: workDays(locale, pace.doneDays), planned: workDays(locale, pace.plannedDays) }) : w.stepKept] : []),
+    ...(early.pace ? [`${w.stepPlanned} ${early.pace}`] : []),
+  ];
 }
 
 /** Where a release stands: the day it is likely against the day it is due, the day it was delivered, or why it has no likely day. */

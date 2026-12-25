@@ -970,6 +970,7 @@
   "archived": false,
   "links": [],
   "thingsSaid": 0,
+  "talked": false,
   "packs": [],
   "packLinks": [
    {

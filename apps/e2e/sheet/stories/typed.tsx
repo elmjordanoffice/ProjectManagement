@@ -51,6 +51,12 @@ const plan = project as unknown as { 'plan.get': Out['plan']['get'] } & Answers;
 const manager: Answers = { ...plan, 'commitments.list': (task as unknown as Answers)['commitments.list'], 'commitments.drafts': [], 'notHeard.askedForDate': [] };
 const [en, ar] = [tasksWords('en', plan['plan.get'].today), tasksWords('ar', plan['plan.get'].today)];
 const ADD = [bare(en.named(en.list.addTo, 'Design')), bare(ar.named(ar.list.addTo, 'Design'))] as const;
+/** A server that takes a new task only with the day that was typed for it. What else is read again once it is taken is refused at once, so the form's button isn't left waiting. */
+const takesTheDay: Answers = {
+  ...manager,
+  ...Object.fromEntries(['plans.list', 'briefs.list', 'drafting.state', 'registerPages.reach', 'reports.reach'].map((name) => [name, new Refused('NOT_FOUND', 404)])),
+  'plan.addTask': ({ deadline }: { deadline?: string }) => (deadline === '2027-03-30' ? { id: 'made', version: 1, removedLinks: 0 } : new Refused('INTERNAL_SERVER_ERROR')),
+};
 
 type Delivery = Extract<Matter, { kind: 'answer' }>['delivery'];
 /** The client's day, on which a delivery waits for them. While they write their answer it is taken back and delivered again. */
@@ -119,10 +125,10 @@ function CheckAgain() {
   const [now, setNow] = useState(check('c-1', 'design', 'Every clinical workflow has a named owner'));
   const record: ScopeActs['record'] = async ({ id, version }, { status, on, evidence }) => {
     if (version === 1) {
-      setNow((was) => ({ ...was, status: 'failed', checkedOn: '2027-03-09', evidenceNote: 'Two workflows name nobody', version: 2 }));
+      setNow((was) => ({ ...was, status: 'failed', checkedBy: 'Hana Aziz', checkedOn: '2027-03-09', evidenceNote: 'Two workflows name nobody', version: 2 }));
       throw new TRPCClientError('changedElsewhere');
     }
-    setNow((was) => ({ ...was, id, status, checkedOn: on, evidenceNote: evidence, version: version + 1 }));
+    setNow((was) => ({ ...was, id, status, checkedBy: 'Layla Haddad', checkedOn: on, evidenceNote: evidence, version: version + 1 }));
   };
   const seen = composeScope(reads({ checks: { canManage: true, checks: [now], drafts: [] } }));
   return <ScopeView seen={seen} acts={{ ...ACTS, record }} views={{ offered: ['deliverables'], view: 'deliverables', onView: () => {} }} tableHref="/plan/scope" opens={{ is: 'one', id: 'design' }} />;
@@ -215,6 +221,7 @@ const stories: Stories = {
   message: served({ at: '/run/conversation', answers: meanwhile('removed') }, Conversation),
   messageChanged: served({ at: '/run/conversation', answers: meanwhile('changed') }, Conversation),
   delivery: served({ at: '/today', answers: deliveredAgain() }, Today),
+  taskDay: served({ at: '/run/tasks', params: { view: 'list' }, answers: takesTheDay }, TasksScreen),
   newTask: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, TasksScreen),
 };
 

@@ -9,6 +9,7 @@ import { HowWeKnow } from '../../status/HowWeKnow';
 import type { StatusView } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay } from '../Parts';
 import { Around } from '../party/Around';
@@ -52,6 +53,7 @@ export function ObserverToday({ projectId }: { projectId: string }) {
   const day: Day = { ...read, list: { project, role: 'observer', today, matters: [], later: [], comingUp: [], people: 0 } };
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <TheDay reads={reads} />
       <Panels />
     </DayProvider>

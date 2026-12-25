@@ -12,9 +12,12 @@
  */
 import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
+import { cards } from './cards.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
-import { openStory, steady } from './picture.ts';
+import { morning } from './morning.ts';
+import { tabBar } from './tabBar.ts';
+import { atRest, openStory, steady } from './picture.ts';
 
 interface Box {
   x: number;
@@ -246,6 +249,62 @@ const twice: Check[] = Object.entries(boxes).map(([name, of]) => ({
   },
 }));
 
+type By = 'a finger' | 'the mouse' | 'a key';
+interface Point {
+  x: number;
+  y: number;
+}
+/** Presses without waiting until the page has heard of it, as a hand does; `count` is what the browser would count it as. */
+async function presses(page: Page, by: By) {
+  const browser = await page.context().newCDPSession(page);
+  return ({ x, y }: Point, count = 1): Promise<unknown> => {
+    if (by === 'a finger') return Promise.all([browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }), browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })]);
+    if (by === 'the mouse') return Promise.all((['mousePressed', 'mouseReleased'] as const).map((type) => browser.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: count })));
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    return Promise.all([browser.send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter }), browser.send('Input.dispatchKeyEvent', { type: 'keyUp', ...enter })]);
+  };
+}
+
+/** The page is busy from the moment that a box is in it until this long after, as a slow phone is, and draws nothing meanwhile. Gives what waits for that moment. */
+const BUSY = 400;
+async function busy(page: Page): Promise<() => Promise<unknown>> {
+  await page.evaluate((busy) => {
+    const boxes = '[data-glass="panel"], [data-glass="plain"], [data-solid]';
+    const before = new Set(document.querySelectorAll(boxes));
+    new MutationObserver((_, watches) => {
+      if ([...document.querySelectorAll(boxes)].every((one) => before.has(one))) return;
+      watches.disconnect();
+      console.log('busy');
+      for (const start = performance.now(); performance.now() - start < busy; );
+    }).observe(document.body, { childList: true, subtree: true });
+  }, BUSY);
+  const now = page.waitForEvent('console', (said) => said.text() === 'busy');
+  return () => now;
+}
+
+const slow: Check[] = Object.entries(boxes).flatMap(([name, of]) =>
+  (['a finger', 'the mouse', 'a key'] as const).map((by) => ({
+    name: `${name} stays open after a double press by ${by} that a slow page was late to answer`,
+    ...of,
+    touch: true,
+    run: async (page: Page, lang: Lang) => {
+      await ready(page, of);
+      const button = page.locator(of.button(lang)).first();
+      const at = middle((await button.boundingBox())!);
+      if (by === 'a key') await button.focus();
+      const press = await presses(page, by);
+      const isBusy = await busy(page);
+      const first = press(at);
+      await isBusy();
+      await page.waitForTimeout(100);
+      await Promise.all([first, press(at, 2)]);
+      await settle(page);
+      const now = await box(page);
+      return now && !now.leaving && strength(now) === 1 ? null : 'the second half of the press closed it';
+    },
+  })),
+);
+
 /** What opens each of these stands where something in it can be pressed. */
 const over: [string, Pick<Check, 'story' | 'width' | 'height'>, (lang: Lang) => string, (page: Page, lang: Lang) => Locator, string][] = [
   ['a sheet on a phone', { story: 'p1-sponsor/decide', width: 390, height: 844 }, (lang) => pick(lang, 'How we know', 'كيف عرفنا ذلك'), (page, lang) => page.getByRole('button', { name: pick(lang, 'How this status is set', 'كيف تُحدَّد هذه الحالة') }), 'aria-expanded'],
@@ -300,6 +359,50 @@ const atOnce: Check[] = over.flatMap(([name, story, opener, inside, says]) =>
       );
     },
   })),
+);
+
+/** What is in it when a slow page has opened it: a press that was made before anybody could see it does nothing, and the next one does. */
+const slowInside: Check[] = over.flatMap(([name, story, opener, inside, says]) =>
+  ([true, false] as const).flatMap((still) =>
+    (['a finger', 'the mouse', 'a key'] as const).map((by) => ({
+      name: `${name}${still ? ', with less motion,' : ''} takes no press by ${by} from before a slow page has drawn it, and the next one soon after it has`,
+      ...story,
+      still,
+      touch: true,
+      run: async (page: Page, lang: Lang) => {
+        const button = page.getByRole('button', { name: opener(lang), exact: true }).first();
+        const control = inside(page, lang);
+        await button.click();
+        const from = middle((await button.boundingBox())!);
+        await control.waitFor();
+        await atRest(page);
+        const to = middle((await control.boundingBox())!);
+        await escape(page);
+        await nothingLeft(page);
+        const press = await presses(page, by);
+        if (by === 'a key') await button.focus();
+        const isBusy = await busy(page);
+        const first = press(from);
+        await isBusy();
+        await page.waitForTimeout(100);
+        await Promise.all([first, press(to, 2)]);
+        // A sheet is on its way for a while yet, and what is pressed has to be in its place.
+        const node = await control.elementHandle().catch(() => null);
+        const there = await page.waitForFunction(([one, { x, y }]) => one?.contains(document.elementFromPoint(x, y)), [node, to] as const).then(
+          () => true,
+          () => false,
+        );
+        await page.waitForTimeout(200);
+        if (!(await control.count())) return 'it is shut again';
+        if (!there) return 'it never comes to its place';
+        if ((await control.getAttribute(says)) === 'true') return 'what was in it is pressed before anybody could see it';
+        if (by === 'a key') await control.focus();
+        await press(to);
+        await page.waitForTimeout(200);
+        return (await control.getAttribute(says)) === 'true' ? null : 'the next press on it is lost';
+      },
+    })),
+  ),
 );
 
 const another: Check = {
@@ -635,7 +738,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...atOnce, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar, ...morning, ...cards];
 
 async function main() {
   const asked = process.argv.slice(2);
@@ -647,8 +750,10 @@ async function main() {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
         count += 1;
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: check.text ?? 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
         page.setDefaultTimeout(5000);
+        // Whatever still passes over Today on a new day has checks of its own (`morning.ts`).
+        await page.evaluate(() => window.dispatchEvent(new Event('wheel')));
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);
         await page.close();

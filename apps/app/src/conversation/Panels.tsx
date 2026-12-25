@@ -222,7 +222,7 @@ export function FilesAndPins({ onClose, to }: { onClose: () => void; to: (messag
             <Words>{names(locale, details.readers.map((r) => r.name))}</Words>
             <Mute>{d.readersHelp}</Mute>
           </PartOf>
-          {run ? (
+          {run && held.deputy ? (
             <PartOf title={d.deputy}>
               <Mute>{d.deputyHelp}</Mute>
               <Act small onPress={() => void acts.deputyReads(!details.channel.deputyReads)}>

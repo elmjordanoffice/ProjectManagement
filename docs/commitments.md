@@ -123,7 +123,7 @@ Today is a page of tiles (`docs/design-system.md` section 15): what needs the pe
 
    With nothing late, the dark tile holds whatever comes first. With nothing at all, the page says so. A milestone met in the last days, with who did the work behind it and the payment request it allows, is then the dark tile.
 2. **How the project stands.** Three figures, each with its drawing and the way to the page behind it: **Go-live** (how late or early at the pace so far, against the contract), **Commitments** (how many are late, of how many, and at risk) and **Final cost** (against the budget).
-3. **What can wait.** "Coming up", the next three dates, whoever's they are; and "When you have time", a count and a way in for each kind of undated work: facts to check, issues to settle, drafts to confirm, documents and plans to approve, gaps in the registers.
+3. **What can wait.** "Coming up", the next three dates, whoever's they are; and "When you have time", a count and a way in for each kind of undated work: facts to check, issues to settle, drafts to confirm, documents and plans to approve, payment requests to prepare by their milestone, gaps in the registers.
 4. **At the foot, in words:** "Private to you", a panel with the prompts about people (section 8) and the private reviews; "What changed since you last looked"; and "Prepare another meeting" (section 7).
 
 **On a project's first days** the same page says what to set up, in order: adding the contract, checking its facts, settling its issues and reading the plans. **On a project with no plan or no contract** a tile that has nothing to say isn't drawn. **What didn't load** is said in its own tile, with "Try again", and is never read as nothing.

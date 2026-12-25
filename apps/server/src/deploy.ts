@@ -33,7 +33,7 @@ export interface LoginRole {
 }
 
 /** What start.ts can be asked to do. `start` prepares the database when it has the owner's address, then serves. */
-export const COMMANDS = ['start', 'prepare', 'serve', 'worker', 'copy-files'] as const;
+export const COMMANDS = ['start', 'prepare', 'serve', 'worker', 'copy-files', 'unused-files'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export interface StartPlan {
@@ -245,7 +245,7 @@ export async function prepareDatabase(plan: StartPlan & { ownerUrl: string }, mi
     await owner.query("select pg_advisory_lock(hashtext('almodeer start step'))");
     for (const role of plan.roles) await ensureLoginRole(owner, userOf(plan.ownerUrl), role, (r) => signsInAs(plan.ownerUrl, r));
     if (plan.roles.length === 0) for (const { name } of ROLES) await checkLoginRole(owner, name);
-    const applied = await migrate(again, migrations).catch((error: unknown) => {
+    const applied = await migrate(again, migrations, ({ file, facts }) => log('warn', 'start.migration_found', { migration: file, ...facts })).catch((error: unknown) => {
       if (error instanceof MigrationError) throw new DeployError(notMade(error));
       if (!isRefusal(error)) throw error;
       throw new DeployError(`The database user ${userOf(plan.ownerUrl)} may not make tables in this database. DATABASE_OWNER_URL must be the address of the user that owns the database.`);

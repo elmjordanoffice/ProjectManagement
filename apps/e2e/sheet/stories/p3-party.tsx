@@ -30,6 +30,8 @@ export default {
   vendor: page({ of: BAYAN }),
   silent: page({ over: { 'notHeard.lastWords': { today: '2027-03-10', parties: [] } } }),
   list: page({ press: [/^Show as a list$|^عرضها في قائمة$/] }),
+  adding: page({ of: BAYAN, press: [/^Add someone from |^إضافة شخص من /] }),
+  renaming: page({ of: BAYAN, press: [/^Change the name: |^تغيير الاسم: /] }),
   letter: page({ press: [/^Message to|^رسالة إلى/] }),
   /** Nothing in the plan is owed either way. */
   nothing: page({ of: BAYAN, over: { 'commitments.list': { ...owed, commitments: owed.commitments.filter((c) => c.owners.every((o) => ours.has(o.personId)) && c.owedToPartyId !== BAYAN) } } }),

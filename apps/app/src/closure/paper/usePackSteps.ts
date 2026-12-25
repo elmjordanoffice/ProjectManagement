@@ -1,6 +1,7 @@
 /** What a manager does with one closure pack. Each step is read back from the server before the page shows it, and says itself why it failed. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Locale } from '@almodeer/i18n';
+import { useChangeOf } from '../../lib/changeOf';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { useClosureRefresh, type ManagerPack } from '../data';
@@ -11,6 +12,9 @@ export type PickedItem = Parameters<Client['closurePack']['setItems']['mutate']>
 type Sent = Omit<Parameters<Client['closurePack']['markSent']['mutate']>[0], 'id' | 'version'>;
 type Answer = Omit<Parameters<Client['closurePack']['recordAnswer']['mutate']>[0], 'id' | 'version'>;
 export type Sentences = Parameters<Client['closurePack']['editLetter']['mutate']>[0]['sentences'];
+
+/** What a change of several files at once goes by, and of one its own id. */
+export const together = (items: readonly { id: string }[]): string => items.map(({ id }) => id).sort().join(' ');
 
 /** A step that a file stops which changed since the pack was approved. */
 const held = <T extends { ok: boolean }>(said: T): Extract<T, { ok: true }> => {
@@ -73,8 +77,8 @@ export function usePackSteps(pack: ManagerPack) {
       },
       ...said,
     }),
-    files: useMutation({ mutationFn: ({ items, adds }: { items: readonly PickedItem[]; adds: boolean }) => onNow(put(items, adds)), ...said }),
-    newer: useMutation({ mutationFn: (of: { itemId: string; newerId: string }) => onNow((on) => client.useNewerVersion.mutate({ ...on, ...of })), ...said }),
+    files: useChangeOf({ mutationFn: ({ items, adds }: { items: readonly PickedItem[]; adds: boolean }) => onNow(put(items, adds)), ...said }, ({ items }) => together(items)),
+    newer: useChangeOf({ mutationFn: (of: { itemId: string; newerId: string }) => onNow((on) => client.useNewerVersion.mutate({ ...on, ...of })), ...said }, ({ itemId }) => itemId),
     line: useMutation({ mutationFn: ({ id, back }: { id: string; back: boolean }) => onNow(line(id, back)), ...said }),
     entry: useMutation({ mutationFn: (entryId: string) => onNow((on) => client.includeEntry.mutate({ ...on, entryId })), ...said }),
     link: useMutation({ mutationFn: async (days: number) => held(await client.makeLink.mutate({ id: pack.id, days })), ...said }),

@@ -104,6 +104,8 @@ function Inside({ name, record, under, who, open, tone = 'plain', width, columns
   const lead = tone === 'lead';
   const pad = lead ? space.leadPad : space.pad;
   const room = useMemo(() => ({ width: Math.floor(width - pad * 2), columns }), [width, pad, columns]);
+  // With larger text a narrow tile's name has no room for a long word beside the face and the arrow: they stand over it.
+  const apart = (!!who || !!open) && room.width / scale < 200 && scale >= 1.25;
   // A part made for any page asks how wide its page is: in a tile that is the tile.
   const page = useMemo<Page>(() => ({ width: room.width, wide: room.width / scale >= WIDE, pad }), [room, scale, pad]);
   const lit: ViewStyle | null = lead && !plain ? { backgroundImage: leadLight(appearance, rtl) } : null;
@@ -115,9 +117,9 @@ function Inside({ name, record, under, who, open, tone = 'plain', width, columns
         style={[{ flexGrow: 1, borderRadius: space.radius, ...corner, padding: pad }, line ? edge(line) : { boxShadow: tileLift[appearance].tile }, lit]}
       >
         {name ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginBottom: 4 }}>
+          <View style={{ flexDirection: apart ? 'column' : 'row', alignItems: apart ? 'stretch' : 'center', gap: apart ? 4 : 12, minHeight: apart ? ROUND : 28, marginBottom: 4 }}>
             {who ? <Face {...who} size="tile" /> : null}
-            <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flex: apart ? undefined : 1, minWidth: 0, marginTop: apart && !who ? ROUND : 0 }}>
               <Words as="name" heading={2} record={record ? 'longer' : undefined}>
                 {name}
               </Words>
@@ -127,7 +129,7 @@ function Inside({ name, record, under, who, open, tone = 'plain', width, columns
                 </Words>
               ) : null}
             </View>
-            {open ? <CornerArrow way={open} /> : null}
+            {open ? apart ? <View style={{ position: 'absolute', top: 0, end: 0 }}><CornerArrow way={open} /></View> : <CornerArrow way={open} /> : null}
           </View>
         ) : null}
         <PageArea page={page}>{children}</PageArea>

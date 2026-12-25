@@ -11,6 +11,7 @@ import {
   earlySaid,
   finishDay,
   finishRelease,
+  finishSteps,
   finishSum,
   finishTold,
   forecastMethod,
@@ -176,14 +177,14 @@ export interface FinishPart {
   said: string | null;
   pace: { name: string; sum: { terms: string; comes: string } | null; told: SlipBit[] } | null;
   plan: { name: string; told: SlipBit[] } | null;
-  /** How each release's likely date comes about, where the finish follows the releases. */
-  releases: string[];
+  /** Where the finish follows the releases: how each one's likely date comes about, and what the work beside them is counted at. */
+  follows: string[];
 }
 
 /** How the finish is worked out: the sums a person can redo, or why there are none. */
 export function finishOf(at: HealthAt, { forecast: f, running }: Pick<HealthSeen, 'forecast' | 'running'>): FinishPart {
   const w = healthPageWords(at.locale).finish;
-  const none = { pace: null, plan: null, releases: [] };
+  const none = { pace: null, plan: null, follows: [] };
   const said = forecastSentence(at.locale, f, running ? 'manager' : 'other');
   if (f.delivered) return { ...none, title: w.delivered, said };
   if (f.case === 'finished') return { ...none, title: w.finished, said };
@@ -192,13 +193,13 @@ export function finishOf(at: HealthAt, { forecast: f, running }: Pick<HealthSeen
   const [plan, pace] = [slipBasis(at.locale, ['plan']), slipBasis(at.locale, ['pace'])].map((basis) => basis.charAt(0).toUpperCase() + basis.slice(1)) as [string, string];
   // Where the finish follows the releases, one sum of days doesn't give it: each release has its own line.
   const counted = !f.agile && f.pace && f.remaining !== null && f.needed !== null ? { remaining: f.remaining, planned: f.pace.plannedDays, done: f.pace.doneDays, needed: f.needed, on: f.likely, due } : null;
-  const releases = (f.agile?.releases ?? []).map((release) => finishRelease(at, release)).filter((line) => line !== null);
+  const follows = f.agile ? [...f.agile.releases.map((release) => finishRelease(at, release)).filter((line) => line !== null), ...finishSteps(at.locale, { pace: f.pace, agile: f.agile })] : [];
   return {
     title: w.title,
     said: null,
     pace: { name: pace, sum: counted && finishSum(at.locale, counted), told: counted ? finishTold(at, counted) : finishDay(at, f.likely, due) },
     plan: { name: plan, told: finishDay(at, f.earliest, due) },
-    releases,
+    follows,
   };
 }
 

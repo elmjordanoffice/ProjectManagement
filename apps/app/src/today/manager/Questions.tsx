@@ -245,8 +245,8 @@ function useCards(): (q: OpenQuestion) => StackCard {
     const as = askedAs(q);
     const given = givenAnswers(locale, say, q);
     const needed = neededOf(say, q);
-    const { did, still } = visit.of(q.key);
-    const card = { id: q.key, words: questionTitle(locale, say, q) };
+    const { did, still, busy, chosen } = visit.of(q.key);
+    const card = { id: q.key, words: questionTitle(locale, say, q), chosen: busy ? chosen : null };
     if (as === 'dates') {
       const [one, two] = given;
       const about = q.dated ? day.nameOf(q.dated.taskId) : null;

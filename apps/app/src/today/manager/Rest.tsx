@@ -78,15 +78,19 @@ function useOffer() {
   };
 }
 
+/** What of it the tile holds, beside a dark tile about a milestone that was just met: that one says itself what waits for it. */
+export function useSpareBeside(lead: Lead | null) {
+  return useSpare().filter((row) => !(lead?.kind === 'met' && 'task' in row && row.task === lead.met.taskId));
+}
+
 /** Work with no date: how many of each kind, and the way in. */
-export function SpareTile({ size, name }: { size: TileSize; name: string }) {
+export function SpareTile({ size, name, of: rows }: { size: TileSize; name: string; of: ReturnType<typeof useSpare> }) {
   const { go, open, say } = useDayPage();
-  const rows = useSpare();
   const { end, did, failed } = useOffer();
   const shown = kindsShown(rows);
   return (
     <Tile size={size} name={name} open={rows.length > shown.length ? { words: say.seeAll(rows.length), onPress: () => open('spare') } : undefined}>
-      <CountList none={say.tiles.spareNone} rows={shown.map(({ id, count, words, href, offered }) => ({ id, count, words, open: go({ href }), ...(offered ? { end, did } : {}) }))} />
+      <CountList none={say.tiles.spareNone} rows={shown.map((row) => ({ id: row.id, count: row.count, words: row.words, open: go(row), ...(row.offered ? { end, did } : {}) }))} />
       {failed}
     </Tile>
   );
@@ -99,7 +103,7 @@ export function SparePanel() {
     <Panel open onClose={shut} title={say.parts.spare}>
       <Rows>
         {useSpare().map((row) => (
-          <CountRow key={row.id} count={row.count} words={row.words} open={go({ href: row.href })} {...(row.offered ? { end, did } : {})} />
+          <CountRow key={row.id} count={row.count} words={row.words} open={go(row)} {...(row.offered ? { end, did } : {})} />
         ))}
       </Rows>
       {failed}

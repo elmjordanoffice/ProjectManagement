@@ -465,6 +465,7 @@ export const ar: Messages = {
   team: {
     title: 'الفريق والأدوار',
     intro: 'كل المشاركين في المشروع، حسب الطرف.',
+    add: 'إضافة شخص',
     invite: 'دعوة شخص',
   },
   deputy: {

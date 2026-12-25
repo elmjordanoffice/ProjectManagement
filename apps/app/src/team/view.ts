@@ -80,8 +80,8 @@ export interface Duty {
   parts: Record<RaciLetter, Named[]>;
   /** Whether one person answers for it, counted over those still on the project. `unneeded`: somebody said that nobody has to. */
   stands: 'one' | 'none' | 'several' | 'unneeded';
-  /** Nobody answers for it, and somebody may say that nobody has to. */
-  gap: OpenGap | null;
+  /** The server's own name for the missing answer, open or said to be unneeded. It isn't the name of the work. */
+  gap: string | null;
 }
 
 interface Read {
@@ -112,8 +112,9 @@ export function dutiesOf({ deliverables, letters, onProject, gaps }: Read): Duty
     .map(({ start, letters: held }): Duty => {
       const parts = Object.fromEntries(RACI.map((l) => [l, held.filter((x) => x.letter === l).map((x) => x.person)])) as Duty['parts'];
       const answer = new Set(parts.A.filter((p) => onProject.has(p.id)).map((p) => p.id)).size;
-      const gap = about(gaps?.open, start.key);
-      return { ...start, parts, gap, stands: answer === 1 ? 'one' : answer ? 'several' : about(gaps?.dismissed, start.key) ? 'unneeded' : 'none' };
+      const unneeded = about(gaps?.dismissed, start.key);
+      const gap = (about(gaps?.open, start.key) ?? unneeded)?.key ?? null;
+      return { ...start, parts, gap, stands: answer === 1 ? 'one' : answer ? 'several' : unneeded ? 'unneeded' : 'none' };
     })
     .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.kind === 'deliverable' ? 0 : a.name.localeCompare(b.name)));
 }

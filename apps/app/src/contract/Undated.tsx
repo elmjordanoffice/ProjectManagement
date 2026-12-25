@@ -69,7 +69,16 @@ export function useUndated(undated: readonly UndatedPromise[]): Undating {
     onSettled: () => refresh(),
   });
   const gone = Object.values(kept).filter(({ promise }) => !undated.some((u) => u.id === promise.id)).map(({ promise }) => promise);
-  return { promises: [...undated, ...gone], kept, use: (which) => save.mutate(which), undo: (id) => back.mutate(id), saving: save.isPending || back.isPending, error: save.error ?? back.error };
+  // What the last press failed with is over once the other one is pressed.
+  const use = (which: readonly UndatedPromise[]) => {
+    if (back.isError) back.reset();
+    save.mutate(which);
+  };
+  const undo = (id: string) => {
+    if (save.isError) save.reset();
+    back.mutate(id);
+  };
+  return { promises: [...undated, ...gone], kept, use, undo, saving: save.isPending || back.isPending, error: save.error ?? back.error };
 }
 
 export function UndatedSection({ of, check, today, rhythm, readOnly, clauses, onOpen, onCheck, onList }: { of: Undating; check: readonly CalendarRowView[]; today: string; rhythm: boolean; readOnly: boolean; clauses: FactClauses; onOpen: (id: string) => void; onCheck: (key: string) => void; onList: () => void }) {

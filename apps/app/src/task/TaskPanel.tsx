@@ -25,6 +25,7 @@ import { CommentFoot } from './Comment';
 import { ConversationFold } from './Conversation';
 import { DatesFold } from './Dates';
 import { DonePart } from './DonePart';
+import { Fills, Follows, reach } from './Fills';
 import { useGiveDate } from './GiveDate';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
 import { NotesFold } from './Notes';
@@ -122,7 +123,7 @@ function Opened({ page }: { page: TaskPage }) {
           <Sub />
         </Words>
       }
-      mark={<Stone state={page.stone} size={STONE} />}
+      mark={page.reaching === 'marked' ? <Fills size={STONE} /> : page.reaching ? <Follows size={STONE} /> : <Stone state={page.stone} size={STONE} />}
       more={more}
       foot={readOnly || helping ? undefined : <CommentFoot key={task.id} />}
     >
@@ -182,9 +183,11 @@ function Parts() {
       <Path />
       {lead === 'question' && !done ? null : <UnsentAnswers />}
       {done ? (
-        <Block gap={18}>
-          <DonePart />
-        </Block>
+        <View {...reach('next')}>
+          <Block gap={18}>
+            <DonePart />
+          </Block>
+        </View>
       ) : (
         <LeadPart />
       )}
