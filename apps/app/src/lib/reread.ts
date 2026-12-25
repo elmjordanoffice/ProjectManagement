@@ -12,19 +12,23 @@ export function rereadAfterConflict(qc: QueryClient, error: unknown): Promise<vo
 }
 
 /** The server heard the question and said no: the record is gone, or it is no longer theirs to read. */
-function refused(error: unknown): boolean {
+export function refused(error: unknown): boolean {
   const status = httpStatus(error);
   return status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
+
+/** The question of who is signed in, and what is theirs (`state/who.ts`). */
+export const isAccount = ({ queryKey: [root] }: Pick<Query, 'queryKey'>): boolean => Array.isArray(root) && root.join('.') === 'me.get';
 
 /**
  * A page that has its answer keeps it, with whatever is being typed on it, when the same is asked again and no answer comes: it
  * is as if it hadn't been asked, and the next look asks once more. Without this, a connection that drops for a moment makes
  * "couldn't load" of a page that stands there whole. Only what was never read is an error, and what the server now refuses.
+ * Who is signed in is never taken from an answer that was there before: whoever draws a page by it has to hear that it failed.
  * The cache calls it (lib/query.ts) before anything on screen has heard of the failure.
  */
 export function staysRead(error: unknown, query: Query<unknown, unknown>): void {
-  if (query.state.data !== undefined && !refused(error)) query.setState({ status: 'success', error: null });
+  if (query.state.data !== undefined && !refused(error) && !isAccount(query)) query.setState({ status: 'success', error: null });
 }
 
 /** Whose change it was: the router's name and the change's own. */

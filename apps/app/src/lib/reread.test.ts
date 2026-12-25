@@ -1,4 +1,4 @@
-import { MutationCache, notifyManager, QueryCache, QueryClient, QueryObserver, type MutationKey } from '@tanstack/react-query';
+import { MutationCache, notifyManager, QueryCache, QueryClient, QueryObserver, type MutationKey, type QueryKey } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { describe, expect, it } from 'vitest';
 import { rereadMatters, staysRead } from './reread';
@@ -38,11 +38,11 @@ describe('what a change that is kept reads again', () => {
 describe('a page that is read again and gets no answer', () => {
   const refusal = (httpStatus: number) => new TRPCClientError('no', { result: { error: { message: 'no', code: -32000, data: { httpStatus } } } } as never);
   /** What a page on screen is told, in turn, while its question brings these answers one after another. */
-  async function toldOf(...answers: (string | Error)[]) {
+  async function toldOf(answers: (string | Error)[], queryKey: QueryKey = ['standup']) {
     const qc = new QueryClient({ queryCache: new QueryCache({ onError: staysRead }) });
     const asks = answers[Symbol.iterator]();
     const page = new QueryObserver(qc, {
-      queryKey: ['standup'],
+      queryKey,
       retry: false,
       queryFn: async () => {
         const answer = asks.next().value!;
@@ -67,15 +67,22 @@ describe('a page that is read again and gets no answer', () => {
   }
 
   it('stays as it is, never for a moment an error, and is asked again at the next look', async () => {
-    const { told, isStale } = await toldOf('Layla is stuck', new TypeError('Failed to fetch'), refusal(503), refusal(429));
+    const { told, isStale } = await toldOf(['Layla is stuck', new TypeError('Failed to fetch'), refusal(503), refusal(429)]);
     expect(new Set(told)).toEqual(new Set(['success: Layla is stuck']));
     expect(isStale).toBe(true);
-    expect((await toldOf('Layla is stuck', new TypeError('Failed to fetch'), 'Nobody is stuck')).told.at(-1)).toBe('success: Nobody is stuck');
+    expect((await toldOf(['Layla is stuck', new TypeError('Failed to fetch'), 'Nobody is stuck'])).told.at(-1)).toBe('success: Nobody is stuck');
   });
 
   it('is an error where it never had an answer, and where the server now refuses it', async () => {
-    expect((await toldOf(new TypeError('Failed to fetch'))).told.at(-1)).toBe('error: undefined');
-    expect((await toldOf('Layla is stuck', refusal(404))).told.at(-1)).toBe('error: Layla is stuck');
-    expect((await toldOf('Layla is stuck', refusal(403))).told.at(-1)).toBe('error: Layla is stuck');
+    expect((await toldOf([new TypeError('Failed to fetch')])).told.at(-1)).toBe('error: undefined');
+    expect((await toldOf(['Layla is stuck', refusal(404)])).told.at(-1)).toBe('error: Layla is stuck');
+    expect((await toldOf(['Layla is stuck', refusal(403)])).told.at(-1)).toBe('error: Layla is stuck');
+  });
+
+  it('hears that nobody could say who is signed in, whoever it was before', async () => {
+    const who = [['me', 'get'], { type: 'query' }];
+    expect((await toldOf(['Layla', refusal(503)], who)).told.at(-1)).toBe('error: Layla');
+    expect((await toldOf(['Layla', new TypeError('Failed to fetch')], who)).told.at(-1)).toBe('error: Layla');
+    expect((await toldOf(['Layla', refusal(503), 'Hana'], who)).told.at(-1)).toBe('success: Hana');
   });
 });
