@@ -6,6 +6,7 @@ import { Act, Acts, Choices, Facts, Field, Go, NotSaved, Panel, Second, useCopy,
 import { useTRPCClient } from '../lib/trpc';
 import { useSaving } from '../lib/useSaving';
 import { useSaid } from '../plan/said';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { INVITED_AS, useAreaRefresh, useRefusal, type Waiting } from './data';
 
@@ -24,6 +25,7 @@ function Inviting({ onClose }: { onClose: () => void }) {
   const refresh = useAreaRefresh();
   const refusal = useRefusal();
   const { busy, error, save } = useSaving();
+  const atPress = useGoOn();
   const [typed, setTyped] = useState('');
   const [left, setLeft] = useState(false);
   const [role, setRole] = useState<(typeof INVITED_AS)[number]>('member');
@@ -31,12 +33,14 @@ function Inviting({ onClose }: { onClose: () => void }) {
   const { people, invitation: w } = organisationPageWords(locale);
   const email = typed.trim();
   const whole = ADDRESS.test(email);
-  const make = () =>
-    save(async () => {
+  const make = () => {
+    const goOn = atPress();
+    void save(async () => {
       const { id, link, worksUntil } = await client.organisation.invite.mutate({ email, role });
       await refresh();
-      setMade({ id, link, worksUntil, email, role });
+      goOn(() => setMade({ id, link, worksUntil, email, role }), w.ready);
     });
+  };
   if (made) return <InvitationPanel invitation={made} organisation={org.name} onClose={onClose} />;
   return (
     <Panel

@@ -1690,6 +1690,62 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a late answer: the owner somebody gave in a panel is said when it comes, and the panel they have opened since stays with its words and the keyboard',
+    story: 'p3-risks/slowOwner',
+    width: 1440,
+    run: async (page, lang) => {
+      const [who, aside] = [page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') }), page.getByRole('dialog', { name: pick(lang, 'Set it aside', 'استبعاد البند') })];
+      await page.getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first().click();
+      await listen(page);
+      await who.getByRole('listitem').getByRole('button').first().click();
+      await page.keyboard.press('Escape');
+      await who.waitFor({ state: 'detached' });
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'More', 'المزيد'), exact: true }).first().click();
+      await page.getByRole('menuitem', { name: pick(lang, 'Set aside', 'استبعاد'), exact: true }).click();
+      const why = aside.getByRole('textbox');
+      const words = pick(lang, 'The client approved the hosting', 'وافق العميل على الاستضافة');
+      await why.fill(words);
+      const given = pick(lang, 'watches it now', 'المتابعة الآن لدى');
+      if ((await heard(page)).includes(given)) return 'the answer came before the second panel was open';
+      for (let tries = 0; tries < 40 && !(await heard(page)).includes(given); tries += 1) await page.waitForTimeout(100);
+      if (!(await heard(page)).includes(given)) return `what was saved isn’t said: ${await heard(page)}`;
+      await page.waitForTimeout(700);
+      if (!(await aside.count())) return 'the panel that was opened since is gone';
+      if ((await why.inputValue()) !== words) return `it holds "${await why.inputValue()}"`;
+      return (await why.evaluate((el) => el === document.activeElement)) ? null : `the keyboard went to ${(await focused(page)).tag} "${(await focused(page)).name}"`;
+    },
+  },
+  {
+    name: 'a late answer: a guide that was added opens for whoever waits where they pressed, and for whoever has closed the panel it is said, with the way to it',
+    story: 'p4-knowledge/addSlow',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const [title, body] = [pick(lang, 'Hosting in the Kingdom', 'الاستضافة في المملكة'), pick(lang, 'Ask in the first month.', 'تُطلب في الشهر الأول.')];
+      const add = async () => {
+        await page.getByRole('main').getByRole('button', { name: pick(lang, 'Add to the Library', 'إضافة إلى المكتبة'), exact: true }).click();
+        await panel.getByRole('button', { name: pick(lang, 'How we do something', 'كيف نعمل شيئًا') }).click();
+        await panel.getByRole('textbox', { name: pick(lang, 'Title', 'العنوان') }).fill(title);
+        await panel.getByRole('textbox', { name: lang === 'ar' ? /^كيف نعمل ذلك/ : /^How we do it/ }).fill(body);
+        await panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).click();
+      };
+      await add();
+      await panel.getByRole('button', { name: pick(lang, 'Change it', 'تعديله'), exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+      await add();
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+      const way = page.getByRole('button', { name: pick(lang, 'Open', 'فتح'), exact: true });
+      await way.waitFor();
+      if (await panel.count()) return 'it opened for somebody who had closed the panel';
+      if (!asWritten((await way.locator('..').innerText()).replace(/[\u2066-\u2069]/g, '')).includes(title)) return `beside the way it says "${await way.locator('..').innerText()}"`;
+      await way.click();
+      const went = await page.evaluate(() => document.documentElement.dataset.went ?? '');
+      return /^\/knowledge\/library\/.+/.test(went) ? null : `the way led to "${went}"`;
+    },
+  },
+  {
     name: 'archive: where a check names six papers, the action leads to their list and not into the first of them, and each opens from there',
     story: 'p4-archive/six',
     width: 390,

@@ -15,6 +15,7 @@ import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
 import { PAGE_HREF } from '../shell/nav';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { isRunning, runErrorText, useKickoff } from './data';
 import { Head, Say } from './Head';
@@ -215,7 +216,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
   /** The words that were last copied, or that couldn't be. */
   const [took, setTook] = useState<{ words: string; done: boolean } | null>(null);
   const phone = layout === 'phone';
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
   const { kind, kept, language } = desk;
   const editable = desk.editable && (!held || changing);
   const isEmail = kind === 'client_email';
@@ -524,7 +525,7 @@ function About({ desk, one, state, held, sent, text: { copy, copied, words, mail
   );
 }
 
-function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; changes: KickoffChanges; onClose: () => void }) {
+function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; changes: KickoffChanges; /** Whether it was still open. */ onClose: () => boolean }) {
   const { locale } = useLook();
   const w = kickoffPageWords(locale);
   const tell = useTell();
@@ -535,8 +536,7 @@ function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; c
     have.mutate([desk.kind], {
       onSuccess: () => {
         tell(w.told.writing);
-        onClose();
-        land('about');
+        if (onClose()) land('about');
       },
     });
   };
@@ -562,7 +562,7 @@ function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; c
   );
 }
 
-function Sent({ desk, changes: { sent, why }, lacks, onClose }: { desk: KickoffDesk; changes: KickoffChanges; lacks: string | null; onClose: () => void }) {
+function Sent({ desk, changes: { sent, why }, lacks, onClose }: { desk: KickoffDesk; changes: KickoffChanges; lacks: string | null; /** Whether it was still open. */ onClose: () => boolean }) {
   const { locale } = useLook();
   const w = kickoffPageWords(locale);
   const tell = useTell();
@@ -576,8 +576,7 @@ function Sent({ desk, changes: { sent, why }, lacks, onClose }: { desk: KickoffD
     sent.mutate(desk.rowVersion(), {
       onSuccess: () => {
         tell(w.told.sent);
-        onClose();
-        land('copy');
+        if (onClose()) land('copy');
       },
     });
   };

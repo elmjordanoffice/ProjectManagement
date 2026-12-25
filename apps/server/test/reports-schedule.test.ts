@@ -258,6 +258,21 @@ describe('the status after a change to its evidence (section 9.5, item 4)', { ti
     ).rejects.toSatisfy((e) => message(e) === 'changedElsewhere');
   });
 
+  it('counts a row’s days on when they are set again after a stop, so that whoever read the earlier ones is told of these', async () => {
+    const versionOf = async (id: string) => (await l.owner.query('select version from due_rule where id = $1', [id])).rows[0]!.version as number;
+    const days = { itemId: FIXTURE.message('report'), kind: 'client_progress', audiencePartyId: DEMO.partyClient, language: 'en', templateId: null, firstOn: '2027-05-13', remindDays: 5 } as const;
+    const stopped = await versionOf(ruleId);
+    const setAt = (version: number | null, weeks: number) => l.api('layla').reports.schedule.mutate({ ...days, version, every: { n: weeks, unit: 'weeks' } });
+    const { ruleId: set } = await setAt(null, 4);
+    expect(set).not.toBe(ruleId);
+    const now = await versionOf(set);
+    expect(now).toBeGreaterThan(stopped);
+    // From a window that read the days before the stop nothing goes over the new ones unseen; from one that has read these it does.
+    await expect(setAt(stopped - 1, 2)).rejects.toSatisfy((e) => message(e) === 'changedElsewhere');
+    expect(await setAt(now, 2)).toMatchObject({ ruleId: set });
+    await l.api('layla').reports.stopSchedule.mutate({ id: set, version: await versionOf(set) });
+  });
+
   it('records the status again when deleted tasks are put back, though no one reads the trash they come from', async () => {
     const missed = async () => (await l.owner.query<{ reasons: { key: string; ids?: string[] }[] }>('select reasons from status_snapshot where project_id = $1 order by computed_at desc, id desc limit 1', [P])).rows[0]!.reasons.find((r) => r.key === 'contract_date_missed')?.ids ?? [];
     // Solution design accepted was due on 7 March 2027 and is not done or accepted.

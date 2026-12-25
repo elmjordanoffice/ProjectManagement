@@ -14,6 +14,7 @@ import { httpStatus } from '../lib/trpc';
 import { useRefreshMoney, type DecisionPage as Page } from '../money/data';
 import { optionConsequence } from '../money/decisionWords';
 import { Countdown, Stone } from '../drawings';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Talk } from '../status/Talk';
 import { DotsThreeIcon } from '../ui/icons';
@@ -67,7 +68,7 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
   const stage = found === 'ready' && self ? 'own' : found;
   const name = nameOf(stage, w);
   useInFrame({ name, back });
-  const close = () => setPanel(null);
+  const close = useShut(panel, setPanel);
   const at = { read, acts, w };
 
   const settled = decision.status === 'open' && !ask?.askedAt;

@@ -864,22 +864,24 @@ export const reportsRouter = router({
           )
         ).rows[0];
         if ((existing?.own_version ?? null) !== input.version) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+        // A row's days count on after they are stopped and set again, so that whoever read the earlier ones is told of these.
+        const stood = sql`(select coalesce(max(version), 0) from due_rule where communication_item_id = ${item.id})`;
         let ruleId: string;
         if (existing) {
           const redated = existing.every_n !== input.every.n || existing.every_unit !== input.every.unit || existing.first_on !== input.firstOn;
           await tx.execute(sql`update due_rule set kind = 'report', mode = 'repeats', every_n = ${input.every.n}::smallint, every_unit = ${input.every.unit}::due_unit,
                                  first_on = ${input.firstOn}::date, remind_days = ${input.remindDays}::smallint, audience_party_id = ${input.audiencePartyId}::uuid,
                                  language = ${input.language}::document_language, communication_item_id = ${item.id}, owner_person_id = ${item.owner_person_id}::uuid,
-                                 ${redated ? sql`confirmed_by = app.user_id(), confirmed_on = ${today}::date,` : sql.empty()} updated_at = now(), version = version + 1
+                                 ${redated ? sql`confirmed_by = app.user_id(), confirmed_on = ${today}::date,` : sql.empty()} updated_at = now(), version = greatest(version, ${stood}) + 1
                                where id = ${existing.id}`);
           ruleId = existing.id;
         } else {
           ruleId = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
           await tx.execute(sql`insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, every_n, every_unit, first_on, on_silence, remind_days,
-                                 audience_party_id, language, communication_item_id, owner_person_id, confirmed_by, confirmed_on)
+                                 audience_party_id, language, communication_item_id, owner_person_id, confirmed_by, confirmed_on, version)
                                values (${ruleId}, app.org_id(), ${item.project_id}, 'report', 'repeats', ${item.what}, 'supplier', 'manager', ${input.every.n}::smallint,
                                  ${input.every.unit}::due_unit, ${input.firstOn}::date, 'nothing', ${input.remindDays}::smallint, ${input.audiencePartyId}::uuid,
-                                 ${input.language}::document_language, ${item.id}, ${item.owner_person_id}::uuid, app.user_id(), ${today}::date)`);
+                                 ${input.language}::document_language, ${item.id}, ${item.owner_person_id}::uuid, app.user_id(), ${today}::date, ${stood} + 1)`);
         }
         const queued = await queueRuleDates(tx, item.project_id, ruleId, ctx.userId, ctx.config.ALMODEER_TODAY);
         return { ruleId, queued };

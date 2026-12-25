@@ -8,6 +8,7 @@ import { Facts, Field, Go, Row, Rows, useFound, useLook, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useHere } from '../shell/usePlaces';
 import { Section, Sections } from '../settings/Section';
+import { useShut, useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Area, Read } from './Area';
 import type { People as Those, Someone } from './data';
@@ -22,13 +23,14 @@ export function People() {
   const { locale } = useLook();
   const people = useQuery(useTRPC().organisation.members.queryOptions());
   const [inviting, setInviting] = useState(false);
+  const turn = useTurn(inviting, setInviting);
   const w = organisationPageWords(locale).people;
   return (
     <>
       <Area page="members" end={people.data ? <Go onPress={() => setInviting(true)}>{w.invite}</Go> : undefined}>
         <Read of={people}>{(data) => <Everyone people={data} />}</Read>
       </Area>
-      {people.data ? <InvitePanel open={inviting} onClose={() => setInviting(false)} /> : null}
+      {people.data ? <InvitePanel open={inviting} onClose={() => turn(false)} /> : null}
     </>
   );
 }
@@ -47,7 +49,7 @@ function Everyone({ people }: { people: Those }) {
   useFound(asked, ours.length + theirs.length + waiting.length);
   const person = [...members, ...guests].find(({ userId }) => userId === open);
   const invitation = invitations.find(({ id }) => id === open);
-  const close = () => setOpen(null);
+  const close = useShut(open, setOpen);
   return (
     <>
       {members.length + guests.length > FINDS ? (

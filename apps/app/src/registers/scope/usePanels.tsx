@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { scopePageWords } from '@almodeer/i18n';
 import { useLook } from '../../kit';
+import { useShut } from '../../state/goOn';
 import { ExportPanel } from '../ExportPanel';
 import { useSaid, type Back } from '../useSaid';
 import { CheckForm } from './CheckForm';
@@ -18,11 +19,8 @@ export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = n
   const [now, open] = useState<ScopeOpen>(opens);
   const { tell, said } = useSaid('scope-said', acts.did);
   const w = scopePageWords(locale);
-  const close = () => open(null);
-  const done = (words: string, back?: Back) => {
-    close();
-    tell(words, back);
-  };
+  const close = useShut(now, open);
+  const done = (words: string, back?: Back) => tell(words, back, !close());
   const one = now && 'id' in now ? (seen.deliverables.find(({ id }) => id === now.id) ?? null) : null;
   const panel = () => {
     switch (now?.is) {

@@ -8,6 +8,7 @@ import { useCommitments } from '../commitments/data';
 import { toChoose } from '../lib/toChoose';
 import { useDeliverables, useGaps, useLetters, useManagesRegisters, type Letter } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
+import { useShut } from '../state/goOn';
 import { useDid } from '../state/history';
 import { useSession } from '../state/session';
 import { Icon } from '../ui/Icon';
@@ -91,7 +92,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
   const acts = useDutyActs();
   const { giving, save } = useGiving(w);
   const [beside, setBeside] = useState<Beside | null>(null);
-  const close = () => setBeside(null);
+  const close = useShut(beside, setBeside);
   const work = of.duties.filter((d) => d.kind === 'deliverable');
   const rest = of.duties.filter((d) => d.kind !== 'deliverable');
   const asked = of.edits ? of.duties.find((d) => d.stands === 'none' || d.stands === 'several') : undefined;
@@ -161,7 +162,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
           </Band>
         ) : null}
       </Framed>
-      {open ? <DutyPanel key={open.key} of={open} due={of.dueOf(open)} parties={read.parties} me={read.me} w={w} saving={giving.isPending} error={giving.error} onSave={(parts) => save(open, parts, () => (close(), land(`duty:${open.key}`)))} onClose={close} /> : null}
+      {open ? <DutyPanel key={open.key} of={open} due={of.dueOf(open)} parties={read.parties} me={read.me} w={w} saving={giving.isPending} error={giving.error} onSave={(parts) => save(open, parts, () => close() && land(`duty:${open.key}`))} onClose={close} /> : null}
       {beside?.what === 'aside' ? <Aside draft={beside.draft} w={w} acts={acts} onClose={close} /> : null}
       <ExportOf open={beside?.what === 'export'} register="responsibilities" name={m.registerPages.names.responsibilities} onClose={close} />
     </>
@@ -436,7 +437,7 @@ function Aside({ draft: { id, version, person, letter, subject, why: drafted }, 
   const tell = useTell();
   const [why, setWhy] = useState('');
   const { aside } = acts;
-  const press = () => aside.mutate({ id, version, reason: why.trim() || null }, { onSuccess: () => (onClose(), tell(w.drafts.setAside)) });
+  const press = () => void aside.mutateAsync({ id, version, reason: why.trim() || null }).then(() => (onClose(), tell(w.drafts.setAside)), () => undefined);
   return (
     <Panel
       open
