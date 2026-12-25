@@ -11,7 +11,7 @@ import { Words } from '../Words';
 import { heardAs } from '../Heard';
 
 /** A space on the rail or in a phone's tab bar: its icon over its name, which stops growing before the bar would. */
-export function Tab({ to, words, icon, on, current, count = 0, line, close, grows = BAR_GROWS, countTop, ring, bar, style }: {
+export function Tab({ to, words, icon, on, current, count = 0, line, close, grows = BAR_GROWS, countTop, ring, bar, onWide, style }: {
   to: Press;
   words: string;
   icon: IconComponent;
@@ -29,6 +29,8 @@ export function Tab({ to, words, icon, on, current, count = 0, line, close, grow
   ring: 'inside' | 'around';
   /** The place you are in is a dark pill on either; in dark its grey depends on the bar's own. */
   bar: 'side' | 'tabs';
+  /** Told how wide its name is. */
+  onWide?: (width: number) => void;
   style: (hovered: boolean) => StyleProp<ViewStyle>;
 }) {
   const { appearance, c, firm, locale, scale } = useLook();
@@ -38,7 +40,7 @@ export function Tab({ to, words, icon, on, current, count = 0, line, close, grow
     <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center', }, style(hovered && !on), on ? { backgroundColor: here.ground } : null]}>
       <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={on ? here.words : c.mute} />
       {heard.words}
-      <View aria-hidden={heard.hidden}>
+      <View aria-hidden={heard.hidden} onLayout={onWide ? (e) => onWide(e.nativeEvent.layout.width) : undefined}>
         <Words as="small" align="center" weight={on ? '600' : '500'} tone="mute" grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1), ...(close && locale === 'en' ? { letterSpacing: -0.26 * Math.min(scale, grows) } : null), ...(on ? { color: here.words } : null) }}>
           {words}
         </Words>
@@ -51,7 +53,7 @@ export function Tab({ to, words, icon, on, current, count = 0, line, close, grow
 /** Today's number on its icon. The link's own words say what it counts. */
 function Count({ top, children }: { top: number; children: ReactNode }) {
   return (
-    <View style={{ position: 'absolute', top, start: '50%', marginStart: 7 }}>
+    <View {...(isWeb ? { dataSet: { count: '' } } : null)} style={{ position: 'absolute', top, start: '50%', marginStart: 7 }}>
       <CountBadge>{children}</CountBadge>
     </View>
   );

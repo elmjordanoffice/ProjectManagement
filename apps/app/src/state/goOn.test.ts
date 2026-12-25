@@ -50,6 +50,9 @@ describe('what happens once the server has answered', () => {
     expect(go).not.toHaveBeenCalled();
     expect(say).not.toHaveBeenCalled();
     expect(fail).toHaveBeenCalledExactlyOnceWith('The file wasn’t added. Try again.', undefined);
+    const again = () => undefined;
+    goOn(go, 'The file wasn’t added.', 'error', again);
+    expect(fail).toHaveBeenLastCalledWith('The file wasn’t added.', again);
   });
 
   it('says nothing where there is nothing to say', () => {

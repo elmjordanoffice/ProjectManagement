@@ -18,6 +18,11 @@ function Both() {
   walksTo({ '/today': '/today', '/today/all': '/today', '/plan': '/plan/schedule' });
   return usePathname() === '/today' ? <Today /> : <Schedule />;
 }
+/** Today, whichever of the four spaces the person says they are in: it is the bar under it that is looked at. */
+function Anywhere() {
+  walksTo({ '/today': '/today', '/plan': '/plan', '/run': '/run', '/report': '/report' });
+  return <Today />;
+}
 const answers = { ...(plan as Answers), ...(today as Answers), 'ask.offered': { offered: true } };
 
 /** The Schedule with a server that keeps the days it is sent, and counts what took other days with them. */
@@ -54,6 +59,7 @@ const stories: Stories = {
   crossing: served({ at: '/today', answers }, Both),
   pace: () => <Pace />,
   moving: served({ at: '/plan/schedule', answers: kept() }, Schedule),
+  tabs: served({ at: '/today', answers }, Anywhere),
 };
 
 export default stories;

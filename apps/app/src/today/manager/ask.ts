@@ -16,6 +16,8 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
   const here = toAsk.filter((t) => t.reached.length > 0);
   const away = toAsk.filter((t) => t.reached.length === 0);
   const asked = tasks.filter((t) => t.askedOn === today);
+  /** On this visit those the app can ask were asked, or else those it can't, in person; the list may not have been read again. */
+  const isAsked = (t: MatterTask) => asked.includes(t) || (did !== null && (here.length ? here : toAsk).includes(t));
   /** The reader's own late work, which they say a day for themselves. */
   const yours = tasks.filter((t) => t.needsDay && mine(t));
 
@@ -33,6 +35,7 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
   const apart: LeadFootProps['apart'] = away.length && !here.length && (!did || busy) ? { note: say.unreached(askedOf(away)), ...(said || yours.length ? { act: inPerson } : null) } : undefined;
   return {
     yours,
+    isAsked,
     /** What was said of asking, with the way back where it was done on this visit. */
     said,
     /** How many pieces of work that is. */
