@@ -9,7 +9,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { StakeholderPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
 import { Countdown, Face } from '../drawings';
-import { Act, Acts, AwaitedPanel, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, AwaitedPanel, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
 import { own } from '../knowledge/words';
 import { together, useLooked } from '../lib/looked';
 import { usePlan } from '../plan/data';
@@ -23,11 +23,11 @@ import { useDid } from '../state/history';
 import { Icon } from '../ui/Icon';
 import { LockSimpleIcon } from '../ui/icons';
 import { MessageForm, OpenMessage } from './MessagePanels';
-import { AsidePanel } from './panelParts';
+import { AsidePanel, Refused } from './panelParts';
 import { People, personOf } from './People';
 import { OpenPerson, PersonForm, StandForm } from './PersonPanels';
 import { Told } from './Told';
-import { useStakeActs, useStakeholderWords, useStakes, type StakeActs, type StakesRead } from './useStakes';
+import { useStakeActs, useStakeholderWords, useStakes, type Kept, type StakeActs, type StakesRead } from './useStakes';
 import { aheadOf, headlineFor, type Audience } from './view';
 import { audienceName, nameOf, oftenOf } from './words';
 
@@ -114,10 +114,7 @@ function Loaded({ read }: { read: StakesRead }) {
                     open: (item) => open(item.id),
                     plan: (of) => setBeside({ what: 'plan', to: of.party?.id ?? null }),
                     day: (of) => setBeside({ what: 'days', of }),
-                    unneeded: answer.unneeded,
-                    needed: answer.needed,
-                    busy: answer.busy,
-                    failed: answer.failed,
+                    ...answer,
                   }}
                 />
                 <View style={{ marginTop: 16 }}>
@@ -218,30 +215,27 @@ function ManagersOnly({ w }: { w: StakeholderPageWords }) {
 
 /** "None needed" in one press, with the words pressed as its reason, and the way back beside what took its place. */
 function useNeeded(acts: StakeActs, w: StakeholderPageWords, land: (key: string) => void) {
-  const { unneeded, needed } = acts;
+  const { unneeded } = acts;
   const did = useDid();
   const tell = useTell();
-  const off = (gap: OpenGap) => unneeded.mutateAsync({ gap, reason: w.plan.none });
-  const on = (gap: Pick<OpenGap, 'key'>) => needed.mutateAsync(gap);
-  const [last, setLast] = useState<string | null>(null);
-  const nothing = () => undefined;
+  const keyOf = ({ unplanned, unneeded: answered }: Audience) => (unplanned ?? answered)?.key ?? '';
   return {
-    busy: unneeded.isPending || needed.isPending ? last : null,
-    failed: unneeded.error || needed.error ? { key: last ?? '', error: unneeded.error ?? needed.error } : null,
-    unneeded: (gap: OpenGap, name: string) => {
-      if (unneeded.isPending || needed.isPending) return;
-      const key = gap.target.kind === 'party' ? gap.target.id : gap.key;
-      setLast(key);
-      void off(gap).then(() => {
-        did(w.unneeded, () => on(gap), () => off(gap));
-        tell(`${w.unneeded}: ${name}`);
-        land(key);
-      }, nothing);
+    waits: (of: Audience) => unneeded.of(keyOf(of)).isPending,
+    failed: (of: Audience) => unneeded.of(keyOf(of)).error,
+    unneeded: ({ key, target }: OpenGap, name: string) => {
+      if (unneeded.of(key).isPending) return;
+      const off = { key, reason: w.plan.none };
+      unneeded.mutate(off, {
+        onSuccess: () => {
+          did(w.unneeded, () => unneeded.mutateAsync({ key, reason: null }), () => unneeded.mutateAsync(off));
+          tell(`${w.unneeded}: ${name}`);
+          land(target.kind === 'party' ? target.id : key);
+        },
+      });
     },
     needed: ({ key, unneeded: gap }: Audience) => {
-      if (!gap || unneeded.isPending || needed.isPending) return;
-      setLast(key);
-      void on(gap).then(() => (tell(w.unplanned), land(key)), nothing);
+      if (!gap || unneeded.of(gap.key).isPending) return;
+      unneeded.mutate({ key: gap.key, reason: null }, { onSuccess: () => (tell(w.unplanned), land(key)) });
     },
   };
 }
@@ -282,16 +276,21 @@ function Drafts({ read, w, acts, open, onAside }: { read: StakesRead; w: Stakeho
       open={{ onPress: () => open(of.id) }}
       acts={
         <>
-          <Act small said={`${w.confirm}: ${name}`} waiting={confirm.isPending && confirm.variables.id === of.id} onPress={() => confirm.mutate({ table, id: of.id, version: of.version }, { onSuccess: () => tell(w.confirmed) })}>
+          <Act small said={`${w.confirm}: ${name}`} waiting={confirm.of(of.id).isPending} onPress={() => one({ table, id: of.id, version: of.version })}>
             {w.confirm}
           </Act>
           <Act small said={`${w.notThis}: ${name}`} onPress={() => onAside({ table, of, name })}>
             {w.notThis}
           </Act>
+          <Refused error={confirm.of(of.id).error} w={w} />
         </>
       }
     />
   );
+  const one = (of: Kept) => {
+    if (all.isError) all.reset();
+    confirm.mutate(of, { onSuccess: () => tell(w.confirmed) });
+  };
   const everything = () => all.mutate({ people, messages }, { onSuccess: () => tell(w.allConfirmedOf(n)) });
   return (
     <View style={{ maxWidth: 820 }}>
@@ -306,6 +305,7 @@ function Drafts({ read, w, acts, open, onAside }: { read: StakesRead; w: Stakeho
       >
         {w.toConfirm}
       </Heading>
+      <Refused error={all.error} w={w} />
       <Rows label={w.toConfirm}>
         {[
           ...messages.map((i) => row('communication_item', i, i.what, [own(locale, audienceName(i) ?? ''), oftenOf(locale, m, i.frequency)].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') || null)),
@@ -315,7 +315,6 @@ function Drafts({ read, w, acts, open, onAside }: { read: StakesRead; w: Stakeho
           }),
         ]}
       </Rows>
-      {confirm.error || all.error ? <NotSaved error={confirm.error ?? all.error} why={w.changed} /> : null}
     </View>
   );
 }
