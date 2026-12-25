@@ -40,6 +40,19 @@ describe('work in flow over time', () => {
     expect(phone.days.at(-1)).toBe(desktop.days.at(-1));
   });
 
+  it('names the days inside the drawing at large text, Today first, and none over another', () => {
+    const large = { ...room(280), scale: 2, note: 42, small: 36, sizeOf: () => ({ width: 100, height: 36 }) };
+    for (const own of [large, room(340), room(1100)]) {
+      const named = layPiles(own, data, 360).places.filter((p) => !p.key.startsWith('pile:'));
+      expect(named.map((p) => p.key)).toContain('today');
+      const half = own.sizeOf('today')!.width / 2;
+      const at = named.map((p) => p.s).sort((a, b) => a - b);
+      expect(at[0]).toBeGreaterThanOrEqual(half);
+      expect(at.at(-1)).toBeLessThanOrEqual(own.width - half);
+      for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThan(2 * half);
+    }
+  });
+
   it('is empty before anything was in flow, and still stands', () => {
     const laid = layPiles(room(700), { ...data, days: [] }, 300);
     expect(laid.places.filter((p) => p.key.startsWith('pile:'))).toEqual([]);

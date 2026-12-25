@@ -36,13 +36,21 @@ export function layPiles(room: WorkRoom, data: PilesData, tall: number): PilesLa
   for (const bar of at.bars) for (const part of bar.parts) shapes.push({ d: box(bar.x, part.y, at.barWidth, Math.max(1, part.height), Math.min(2, part.height / 2)), fill: part.role === 'ink' ? 'ink' : 'control' });
   const last = at.bars.at(-1);
   const beside = last ? last.x + at.barWidth + 10 : 0;
+  // A day's words are under its bar, never past the drawing's own edge. Today is always named; a day that has no room beside it isn't.
+  const dayWords = at.ticks.map(({ day, x, today }) => {
+    const key = today ? 'today' : `day:${day}`;
+    const half = (sizeOf(key)?.width ?? 0) / 2;
+    return { key, half, s: Math.max(half, Math.min(width - half, x)), today };
+  });
+  const named = dayWords.filter((one) => one.today);
+  for (const one of dayWords) if (!one.today && named.every((other) => Math.abs(other.s - one.s) >= other.half + one.half + 8)) named.push(one);
   return {
     height: floor + foot,
     shapes,
     days: days.map(({ day }) => day),
     places: [
       ...at.labels.map((label) => ({ key: `pile:${label.columnId}`, s: beside, y: label.y - note / 2, w: Math.max(0, width - beside) })),
-      ...at.ticks.map((tick) => ({ key: tick.today ? 'today' : `day:${tick.day}`, s: tick.x, y: floor + 6, w: 90, a: 'mid' as const })),
+      ...named.map(({ key, s }) => ({ key, s, y: floor + 6, w: 90 * Math.max(1, room.scale), a: 'mid' as const })),
     ],
   };
 }
