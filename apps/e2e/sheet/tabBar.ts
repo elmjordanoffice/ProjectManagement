@@ -1,5 +1,6 @@
 /** The checks of the dark place in a phone's tab bar, which flows to the tab that is pressed and goes along with a thumb. */
 import type { Page } from '@playwright/test';
+import { finger } from './finger.ts';
 import { hold, nothingLeft, pick, settle, step, type Check } from './held.ts';
 
 interface Bar {
@@ -80,28 +81,20 @@ async function flows(page: Page, to: number): Promise<string | null> {
   return 'it never comes to rest';
 }
 
-/** A finger on the bar: down on one tab, over others, and off again, as a browser gets it. */
+/** A thumb on the bar: down on one tab, over others, and off again. */
 const thumb = async (page: Page, tabs: readonly number[]) => {
-  const send = await page.context().newCDPSession(page);
-  const spots = await Promise.all(tabs.map(async (i) => {
+  const one = await finger(page);
+  const [first, ...rest] = await Promise.all(tabs.map(async (i) => {
     const { x, y, width, height } = (await tab(page, i).boundingBox())!;
     return { x: x + width / 2, y: y + height / 2 };
   }));
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => send.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
   return {
     async goes() {
-      await touch('touchStart', spots[0]!);
-      for (let i = 1; i < spots.length; i += 1)
-        for (let part = 1; part <= 6; part += 1) {
-          const [a, b] = [spots[i - 1]!, spots[i]!];
-          await touch('touchMove', { x: a.x + ((b.x - a.x) * part) / 6, y: a.y });
-          await step(page);
-        }
-      // The browser hands touches on with its own pictures, which the held clock knows nothing of.
-      await page.evaluate(() => new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(then))));
+      await one.down(first!);
+      for (const spot of rest) await one.to(spot, 6, () => step(page));
       for (let i = 0; i < 12; i += 1) await step(page);
     },
-    letsGo: () => touch('touchEnd'),
+    letsGo: one.up,
   };
 };
 
