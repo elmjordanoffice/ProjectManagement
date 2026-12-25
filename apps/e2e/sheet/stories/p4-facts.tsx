@@ -18,25 +18,28 @@ const some = facts.map((f, i): Facts[number] => (i % 2 ? waiting(f) : i === 8 ? 
 const long = 'Release of the patient portal for user acceptance testing at every hospital and clinic of the cluster, with the hospital information system connected and every reported severity 1 defect closed';
 const many = [0, 1, 2, 3].flatMap((n) => all.map((f) => ({ ...f, id: `${f.id}${n}`, ...(n === 1 && f.kind === 'milestone' ? { fields: { ...f.fields, title: long } } : {}) }))) as Facts;
 
-/** What is said of a fact stands, as it does on the server, so the page can be worked through to its end. */
-const kept = (() => {
-  let now: Facts = all;
+/** What is said of a fact stands, as it does on the server, so the page can be worked through to its end. A fact takes it at the version it stands at and no other. */
+const keeps = (first: Facts) => {
+  let now: Facts = first.map((f) => ({ ...f, version: f.reviewStatus === 'proposed' ? 1 : 2 }));
   const is = { confirm: 'confirmed', correct: 'corrected', reject: 'rejected', reopen: 'proposed' } as const;
   return {
-    ...read(all),
+    ...read(now),
     'reading.items': () => now,
     'reading.state': () => read(now)['reading.state'],
-    'reading.review': ({ itemId, action, reason }: { itemId: string; action: keyof typeof is; reason?: string }) => {
+    'reading.review': ({ itemId, version, action, reason }: { itemId: string; version: number; action: keyof typeof is; reason?: string }) => {
+      if (now.find((f) => f.id === itemId)?.version !== version) return new Refused('changedElsewhere', 409);
       now = now.map((f) => (f.id === itemId ? { ...f, reviewStatus: is[action], rejectionReason: reason ?? null, reviewedOn: action === 'reopen' ? null : '2027-03-10', version: f.version + 1 } : f)) as Facts;
-      return { version: 2 };
+      return { version: version + 1 };
     },
   } as unknown as Parameters<typeof page>[0];
-})();
+};
 
 export default {
   toCheck: page(read(all)),
   /** What is pressed is kept. */
-  kept: page(kept),
+  kept: page(keeps(all)),
+  /** The same, where some of it was checked before. */
+  goesOn: page(keeps(some)),
   some: page(read(some)),
   checked: page(read(facts)),
   many: page(read(many)),

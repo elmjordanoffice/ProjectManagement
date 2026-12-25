@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DraftKind } from '../drafts/names';
 import { useDraft } from '../drafts/useDraft';
-import { again, beganAt, clashes, letGo, set, settled, tell, toSend, versionFor, type Held, type News } from './correction';
+import { again, beganAt, clashes, judged, letGo, set, settled, tell, toSend, versionFor, type Held, type Judged, type News } from './correction';
 
 const holds = <D extends object>(held: Held<D>) => Object.keys(toSend(held, held.told.now)).length > 0;
 
@@ -34,20 +34,24 @@ export type Correction<D extends object> = ReturnType<typeof correctionOf<D>>;
  */
 export function useCorrection<D extends object>(kind: DraftKind, record: string | null, version: number, now: D) {
   const held = useDraft<Held<D>>(kind, record, beganAt(version, now), { holds, brings: (was) => again(was, version, now) });
-  const [news, setNews] = useState<News<keyof D> | 'to come' | null>(null);
+  // What was said of one record isn't said of another that the same panel shows after it.
+  const [said, setSaid] = useState<{ of: string | null; news: News<keyof D> | 'to come' | null }>({ of: record, news: null });
+  if (said.of !== record) setSaid({ of: record, news: null });
+  const news = said.of === record ? said.news : null;
+  const setNews = useCallback((next: typeof said.news) => setSaid((x) => (x.of === record ? { of: record, news: next } : x)), [record]);
   const { written, write, change, letGo: done, back } = held;
   useEffect(() => {
     if (news !== 'to come' || version <= written.told.version) return;
     const told = tell(written, version, now);
     write(told.held);
     setNews(told.news);
-  }, [news, version, written, write, now]);
+  }, [news, setNews, version, written, write, now]);
   useEffect(() => {
     const next = settled(written, version, now);
     if (next === written) return;
     write(next);
     setNews(null);
-  }, [version, written, write, now]);
+  }, [setNews, version, written, write, now]);
   return {
     ...correctionOf(written, version, now, news === 'to come' ? null : news, change, () => setNews('to come')),
     /** `part` is saved over this version: for a panel or a line that stays open after it. It lets go once the record has been read again. */
@@ -59,15 +63,13 @@ export function useCorrection<D extends object>(kind: DraftKind, record: string 
 }
 export type Correcting<D extends object> = ReturnType<typeof useCorrection<D>>;
 
-/** What a person judges by, in a panel that takes one decision: the record as it was when the panel opened, until they are told that it has changed. */
-export function useTold<T extends { version: number }>(now: T) {
-  const [of, setOf] = useState(now);
-  const [waits, setWaits] = useState(false);
-  if (waits && now.version > of.version) {
-    setOf(now);
-    setWaits(false);
-  }
-  return { of, refused: () => setWaits(true) };
+/** What a person judges by, in a panel that takes one decision: the record as it was when the panel opened for it, until they are told that it has changed. */
+export function useTold<T extends { id: string; version: number }>(now: T) {
+  const [was, setWas] = useState<Judged<T>>({ of: now, refused: false });
+  const held = judged(was, now);
+  if (held !== was) setWas(held);
+  // An answer that comes once another record is shown says nothing of that one.
+  return { of: held.of, refused: () => setWas((x) => (x.of.id === now.id ? { ...x, refused: true } : x)) };
 }
 
 /** `useCorrection` for several records in one panel, each by its id; `record` is what they belong to. What was changed in one is counted from when the person first set something in it. */
