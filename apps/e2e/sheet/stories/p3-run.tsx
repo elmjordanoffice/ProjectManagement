@@ -46,7 +46,7 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
   const lines = [{ key: 'qamar', name: 'Qamar Health Cluster', last: '2027-02-17' }, { key: 'messaging', name: 'Build secure messaging', last: null }];
   const pages: RunPage[] = [
     ...(sprint ? [{ key: 'sprint', name: m.agile.pages.sprint, line: m.agile.sprint.question, href: '/run/sprint' }] : []),
-    { key: 'tasks', name: m.nav.tasks, line: null, href: '/run/tasks', holds: { is: 'tasks', counts: startedCounts(data.commitments, pieces) } },
+    { key: 'tasks', name: m.nav.tasks, line: null, href: '/run/tasks', holds: { is: 'tasks', counts: startedCounts(plan, data.commitments, pieces) } },
     { key: 'runDecisions', name: m.money.nav.decisions, line: w.decisionsOf({ lookBack: 1, open: 0, decides: manages, withSponsor: 2, sponsor: omar }), href: '/run/decisions', holds: { is: 'decisions', days, asks: manages || dated } },
     { key: 'notHeard', name: m.notHeard.title, line: w.notHeard(lines), href: '/run/not-heard', holds: { is: 'heard', lines } },
   ];
