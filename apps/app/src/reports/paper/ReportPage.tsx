@@ -11,6 +11,7 @@ import { daysLate, formatDate, interpolate, personName, pluralise, reportPaperWo
 import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
+import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
 import { errorCode } from '../../lib/trpc';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
@@ -218,7 +219,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   const noteOf = useDraftNotes({ page, laid, steps, settling, onWords: () => setOpen({ is: 'words' }), onAdd: () => setOpen({ is: 'add' }), onOut: (change, part) => inOrOut(change, part, false) });
   const figures = figuresOf(laid);
   const date = (day: string) => slipDay({ locale, today: page.today }, day);
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
 
   const link = async (days = 30): Promise<boolean> => {
     if (made && open?.is !== 'links') return copyIt(made.url);

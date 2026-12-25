@@ -23,6 +23,7 @@ import { InLanguage } from '../../links/InLanguage';
 import { stillOpens, type Made } from '../../links/made';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { REPORTS_PAGE } from '../../reports/page/hrefs';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { lostOf } from '../../ui/untilHere';
@@ -209,7 +210,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   if (made && (draft || !stillOpens(made, links))) setMade(null);
   const offers = usePackOffers(pack.id, edits);
   const settling = useToSettle(pack, language);
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
   const notes = useDraftNotes({
     pack,
     language,
