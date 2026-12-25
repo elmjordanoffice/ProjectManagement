@@ -14,6 +14,7 @@ import { BackTo } from '../kit/parts/BackTo';
 import { useSaving } from '../lib/useSaving';
 import { ClauseSources } from '../registers/clauses';
 import { useSaid } from '../registers/useSaid';
+import { useShut } from '../state/goOn';
 import { lostOf } from '../ui/untilHere';
 import { Came } from './Came';
 import { closed, standingOf } from './compose';
@@ -55,8 +56,8 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const changes = manages && archivedOn === null;
   /** What is written in its record is changed there, so only once that is here. */
   const rewords = changes && !!entry;
-  const close = () => setOpen(null);
-  const done = (words: string, back?: () => Promise<unknown>) => (close(), tell(words, back));
+  const close = useShut(open, setOpen);
+  const done = (words: string, back?: () => Promise<unknown>) => tell(words, back, !close());
   const values = valuesOf(at, benefit);
   const { verdict } = benefit;
   const { lead, others, corrects } = stepsOf(seen, at, changes);
@@ -218,8 +219,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
           action={w.verdict.record[open.verdict]}
           onSave={async (why) => {
             await acts.judge(benefit, open.verdict, why);
-            close();
-            land(VERDICT);
+            if (close()) land(VERDICT);
           }}
           onClose={close}
         />

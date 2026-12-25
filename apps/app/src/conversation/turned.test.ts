@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { draftName } from '../drafts/names';
 import { draftAt, writeDraft } from '../drafts/store';
-import { forgetMessage, forgetRemoved } from './turned';
+import type { Prefill } from './data';
+import { begunFrom, forgetMessage, forgetRemoved, readsOtherwise, type Turning } from './turned';
 
 const LAYLA = { person: 'layla', organisation: 'elm', project: 'qpp' };
 const at = (from: string, kind: string) => draftName('fromMessage', `${from} ${kind}`, LAYLA);
@@ -26,4 +27,19 @@ it('and once the server says so to the panel itself', () => {
   const stand = begun();
   forgetMessage('m2');
   expect(stand()).toEqual([true, true, false]);
+});
+
+it('what was begun stays when the message is changed, and is known to be from other words until it is let go', () => {
+  const read = (id: string, messageMark: string) => ({ message: { id } as Prefill['message'], messageMark });
+  const set = (was: Turning, what: string, from: ReturnType<typeof read>): Turning => ({ ...was, what, ...begunFrom(was, from) });
+  const first = set({}, WORDS, read('m1', 'before'));
+  expect(readsOtherwise(first, read('m1', 'before'))).toBe(false);
+  expect(readsOtherwise(first, read('m1', 'after'))).toBe(true);
+  // One more letter, typed under the new words, doesn't make the change go unsaid.
+  const more = set(first, `${WORDS}.`, read('m1', 'after'));
+  expect(more).toEqual({ what: `${WORDS}.`, about: 'm1', began: 'before' });
+  expect(readsOtherwise(more, read('m1', 'after'))).toBe(true);
+  // Nothing begun, and a card that opens on another message, say nothing.
+  expect(readsOtherwise({}, read('m1', 'after'))).toBe(false);
+  expect(readsOtherwise(first, read('m2', 'other'))).toBe(false);
 });

@@ -881,7 +881,7 @@ describe('writing leaves no trace', () => {
   it('in the audit trail: nothing for posting, replying, editing, pinning, attaching, reading or removing one’s own; ids alone for an announcement and a message the project manager removed', async () => {
     await owner.as(U.layla.id, ORG, async (q) => {
       await pin(q, DAY);
-      const audit = () => q('select action, subject_type, subject_id, actor_user_id, project_id, details from audit_event order by id');
+      const audit = () => q('select action, subject_type, subject_id, actor_user_id, project_id, details from audit_event order by at, cmin::text::bigint');
       const before = (await audit()).length;
       await converse(q);
       expect((await audit()).length).toBe(before);

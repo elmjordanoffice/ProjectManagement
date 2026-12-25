@@ -32,6 +32,8 @@ The demo copy is the fictional company Sarab Systems delivering a patient portal
 | Maha Qasim | maha@sarab.example | Organisation administrator |
 | Salma Rahman | salma@qamar-health.example | Client representative |
 | Rami Aoun | rami@bayan-hosting.example | Vendor representative |
+| Lina Farouk | lina@sarab.example | A member of the company, on no project yet |
+| Reem Khatib | reem@wadi-ghaim.example | A guest of the company, on no project yet |
 
 Any other email address, typed under **Another address**, gets a new, empty account of its own.
 
@@ -45,7 +47,7 @@ Any other email address, typed under **Another address**, gets a new, empty acco
 
 For whoever looks after it:
 
-- `Dockerfile` builds one image: the server, the web app it serves from the same address, the background worker, and the headless Chromium that prints plan exports to PDF.
+- `Dockerfile` builds one image: the server, the web app it serves from the same address, the background worker, and the headless Chromium that prints plans and reports to PDF.
 - The written answers are in the image only because `render.yaml` sets `ALMODEER_DEMO_ANSWERS`, which Render hands to the build with the service's other settings. That is how Render's documentation describes it in search results; the page itself could not be opened and it was not tried on Render. If the log says that the file of answers is missing, this is why.
 - `render.yaml` is the Blueprint: one Docker web service with a 1 GB disk for uploaded files, and one PostgreSQL 16 database. Render generates the secrets (`generateValue`). The health check is `/healthz`.
 - Before the server starts, its start step (`apps/server/src/start.ts`, `apps/server/src/deploy.ts`) connects as the database's owner, creates the two login roles the database rules expect (`almodeer_app` and `almodeer_auth`, without the right to bypass row-level security) and sets their passwords from `ALMODEER_APP_DB_PASSWORD` and `ALMODEER_AUTH_DB_PASSWORD` on every start, applies the migrations, seeds the demo company if it is missing, and then starts the server as an unprivileged user.

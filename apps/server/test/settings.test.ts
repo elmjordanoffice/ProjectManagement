@@ -82,7 +82,7 @@ describe('the project’s details', () => {
     const plan = await api('layla').plan.get.query({ projectId: P });
     expect(plan.projectStart).toBe('2027-01-17');
     expect(plan.calendar.version).toBe(before.version + 1);
-    const audit = await owner.query("select actor_user_id, details from audit_event where action = 'project.details' and subject_id = $1 order by at desc limit 1", [P]);
+    const audit = await owner.query("select actor_user_id, details from audit_event where action = 'project.details' and subject_id = $1 order by at desc, cmin::text::bigint desc limit 1", [P]);
     expect(audit.rows[0]).toEqual({ actor_user_id: DEMO.users.layla.id, details: { changed: ['name', 'startsOn', 'finishesOn', 'approach', 'client'] } });
 
     // Put back as seeded, for the tests after this one.

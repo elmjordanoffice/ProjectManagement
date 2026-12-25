@@ -13,6 +13,7 @@ import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useRegisterReach } from '../registers/data';
 import { managesRegisters } from '../registers/views';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Crew } from './Crew';
 import { Duties } from './Duties';
@@ -67,6 +68,7 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
   const tasks = useTaskSheet();
   const { invite } = useLocalSearchParams<{ invite?: string }>();
   const [beside, setBeside] = useState<Beside | null>(null);
+  const close = useShut(beside, setBeside);
   const asked = !!invite && read.invites;
   useEffect(() => {
     if (!asked) return;
@@ -76,7 +78,6 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
 
   const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + stillOn(p).filter((x) => !x.hasAccount).length, 0);
   const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + stillOn(p).length, 0) < 2;
-  const invitation = beside?.what === 'invitation' ? (read.invitations?.find((i) => i.id === beside.id) ?? null) : null;
   const tools = (leads: boolean) => (
     <Tools
       w={w}
@@ -119,9 +120,9 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
         </Framed>
       )}
       {beside?.what === 'invite' ? (
-        <InvitePanel parties={read.parties} start={beside.of} w={w} onClose={() => setBeside(null)} onMade={(id) => setBeside({ what: 'invitation', id })} />
+        <InvitePanel parties={read.parties} start={beside.of} w={w} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} />
       ) : null}
-      {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} of={invitation} read={read} w={w} onClose={() => setBeside(null)} /> : null}
+      {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={w} onClose={close} /> : null}
     </>
   );
 }

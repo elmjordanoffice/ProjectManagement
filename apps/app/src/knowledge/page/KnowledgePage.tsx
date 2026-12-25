@@ -10,6 +10,7 @@ import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { headlines, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
 import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, Words, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { useLibrary, useOffers, useOrgLessons, useReadsKnowledge, type Library as Kept, type Offer, type OrgLessons } from '../data';
@@ -58,7 +59,7 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   const asked = (KNOWLEDGE_KINDS as readonly string[]).includes(params.kind ?? '') ? (params.kind as KnowledgeKind) : null;
   const [open, setOpen] = useState<Beside | null>(at === 'item' && params.id ? { is: 'item', id: params.id } : at === 'new' ? { is: 'add', kind: asked } : null);
   // A panel that its own address opened leads back to the page it stands beside.
-  const shut = () => (at ? router.replace(KNOWLEDGE_HOME) : setOpen(null));
+  const shut = useShut(open, (to) => (at ? router.replace(KNOWLEDGE_HOME) : setOpen(to)));
   const show = (id: string) => (at ? router.replace(`${KNOWLEDGE_HOME}/library/${id}`) : setOpen({ is: 'item', id }));
 
   // What is answered here stays where it stood until the page is left.

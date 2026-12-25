@@ -7,6 +7,7 @@ import type { Calendar } from '@almodeer/schedule';
 import { useCommitments, type Commitment, type CommitmentsData } from '../commitments/data';
 import { useLook } from '../kit/look';
 import { useManages, type ForTask } from '../living/data';
+import { useLooked } from '../lib/looked';
 import { useTRPC } from '../lib/trpc';
 import { calendarOf, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { usePlanActions, type Saved } from '../plan/actions';
@@ -17,7 +18,6 @@ import { ReadOnlyContext } from '../ui';
 import { withRoom } from '../ui/standing';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useHand } from './hand';
-import { useLooked } from './looked';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
 export type Activity = AppRouterOutputs['tasks']['activity'];
@@ -113,7 +113,7 @@ const NONE: ReadonlySet<FoldId> = new Set();
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];
 
-/** The task on its page, or null while it loads: `unread` where it can't be, and `gone` once the plan doesn't have it any more. */
+/** The task on its page, or null while the plan at hand doesn't have it, with how it is `looked` for. */
 export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
@@ -165,7 +165,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const looked = useLooked(taskId, rows && rows.has(taskId), plan);
 
   const row = rows?.get(taskId);
-  if (!snapshot || !rows || !calendar || !task || !row) return { plan, w, page: null, ...looked } as const;
+  if (!snapshot || !rows || !calendar || !task || !row) return { plan, w, page: null, looked } as const;
   const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
@@ -245,7 +245,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
       letGo();
     },
   };
-  return { plan, w, page, ...looked } as const;
+  return { plan, w, page, looked } as const;
 }
 
 export type { Commitment };

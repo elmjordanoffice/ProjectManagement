@@ -11,11 +11,12 @@ import type { BacklogMove } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
+import { AwaitedPanel, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
 import { Facts } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { placeOfShared } from '../lib/instant/kinds/backlog';
+import { useLooked } from '../lib/looked';
 import { useTRPCClient } from '../lib/trpc';
 import { useHeard, useSaid } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
@@ -71,6 +72,8 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   const [turned, setTurned] = useState<Partial<Record<Id, boolean>>>({});
   const [list, setList] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = items.find((i) => i.id === params.item) ?? null;
+  const reading = useSharedBacklog();
+  const looked = useLooked(params.item ?? null, !!itemOpen, reading);
   const [said, hush] = useHeard(!itemOpen);
   const phone = layout === 'phone';
   const openItem = (id: string | null) => router.setParams({ item: id ?? undefined });
@@ -204,6 +207,9 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
       </View>
       {asking ? <AskPanel w={w} onClose={() => setAsking(false)} /> : null}
       {itemOpen ? <ItemSheet page={page} item={itemOpen} w={w} onClose={() => openItem(null)} /> : null}
+      {looked === 'here' ? null : (
+        <AwaitedPanel looked={looked} reading={reading} title={w.backlog.title} gone={m.common.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={() => openItem(null)} />
+      )}
     </Workbench>
   );
 }

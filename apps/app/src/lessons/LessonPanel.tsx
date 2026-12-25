@@ -3,13 +3,14 @@ import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
 import type { LessonPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
-import { Act, Acts, Answers, Facts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Answers, AwaitedPanel, Facts, Field, Go, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useProjectCurrency } from '../knowledge/cost';
 import { costFromDraft } from '../knowledge/costDraft';
 import { costLines } from '../knowledge/words';
+import { useLooked } from '../lib/looked';
 import { httpStatus } from '../lib/trpc';
 import { useSaid } from '../plan/said';
-import { useEntry, type Entry } from '../registers/data';
+import { useEntries, type Entry } from '../registers/data';
 import { Drafted } from '../registers/log/Part';
 import { ownersOf } from '../registers/log/pick';
 import { OfPeople, WhoPick } from '../registers/log/WhoPick';
@@ -74,15 +75,10 @@ export function OpenLesson({ id, read, w, acts, onClose, onAsk }: Base & { id: s
 
 function Opened({ id, read, w, acts, onClose, onAsk }: Omit<Parameters<typeof OpenLesson>[0], 'id'> & { id: string }) {
   const { locale, m } = useLook();
-  const e = [...read.drafts, ...read.lessons].find((x) => x.id === id) ?? null;
-  // Someone who opens a lesson the list doesn't hold is told what the server says of it.
-  const detail = useEntry(e ? null : id);
-  if (!e)
-    return (
-      <Panel open onClose={onClose} title={m.registerPages.names.lessons}>
-        {detail.isLoading ? <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} /> : <NotLoaded error={detail.error ?? new Error(m.registerPages.sheet.notFound)} onRetry={() => void detail.refetch()} />}
-      </Panel>
-    );
+  const e = [...read.drafts, ...read.lessons].find((x) => x.id === id);
+  const lessons = useEntries('lessons');
+  const looked = useLooked(id, !!e, lessons);
+  if (!e) return <AwaitedPanel looked={looked} reading={lessons} title={m.registerPages.names.lessons} gone={m.registerPages.sheet.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={onClose} />;
   const draft = e.state === 'draft';
   const tags = both(e.tags, locale === 'ar');
   return (

@@ -12,6 +12,7 @@ import { optionLabel, questionOf } from '../money/decisionWords';
 import { usePlan } from '../plan/data';
 import { ExportPanel } from '../registers/ExportPanel';
 import { AddDecision } from '../shell/parts';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { PlusIcon } from '../ui/icons';
 import { initialsOf } from '../ui/initials';
@@ -42,7 +43,7 @@ export function Log({ log, space, views }: { log: DecisionLog; space: DecisionsS
   const choose = (id: Shown) => router.setParams({ [space === 'run' ? 'view' : 'filter']: id === 'all' ? undefined : id });
   const kinds = SHOWS.map((id) => ({ id, words: w.show[id], count: id === 'all' ? all.length : all.filter((d) => groupOf(d) === id).length })).filter((k) => k.id === show || k.count > 0);
   const filters = all.length > 0 && (all.length > MANY || show !== 'all') ? <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} small /> : null;
-  const close = () => setPanel(null);
+  const close = useShut(panel, setPanel);
 
   return (
     <>

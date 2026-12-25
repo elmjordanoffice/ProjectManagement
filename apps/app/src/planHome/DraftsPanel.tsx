@@ -13,6 +13,7 @@ import { useEntry, useRefreshRegisters, type DraftKind, type Proposal, type Visi
 import { DRAFT_HREF, DRAFT_PLACES, type DraftPlace } from '../registers/registerHref';
 import { entryChangeLines, rowChangeLines, type ChangeLine } from '../registers/words';
 import { usePeople } from '../screens/hooks';
+import { useShut } from '../state/goOn';
 import { DeputyStone } from '../ui';
 
 /** The count of Deputy's drafting each kind of draft is told with. Lessons and checks are only composed by Almodeer. */
@@ -37,7 +38,7 @@ export function DraftsPanel({ open, state, proposals, onClose }: Props) {
   const [at, setAt] = useState<string | null>(null);
   const reading = proposals.find(({ id }) => id === at);
   const close = () => (setAt(null), onClose());
-  const back = () => setAt(null);
+  const back = useShut(at, setAt);
   if (reading) return <One key={reading.id} open={open} proposal={reading} byHand={state.deputy.handWritten} onClose={close} onBack={back} />;
   return (
     <Panel open={open} onClose={close} title={m.drafting.waitingTitle} step="all">

@@ -30,7 +30,7 @@ export function useToSettle(pack: ManagerPack, language: Locale) {
   const draft = pack.state === 'draft' && pack.actions.edit;
   const flagged = new Set(pack.flagged.map((f) => f.id));
   const letter = pack.documents.find((d) => d.language === language)?.letter;
-  const stale = draft && pack.letter.deputy && !pack.letter.drafting && !!letter?.stale && !settled.includes(OPENING);
+  const stale = draft && pack.letter.deputy && !!letter?.stale && !settled.includes(OPENING);
   const news = draft ? pack.sheet.items.filter((i) => flagged.has(i.id) && !settled.includes(i.id)) : [];
   const copies = draft ? pack.sheet.items.filter((i) => i.copyHeld === false && !settled.includes(`copy:${i.id}`)) : [];
   const lines = draft ? partOf(pack.sheet.open).shown.filter((l) => flagged.has(l.id) && !settled.includes(l.id)) : [];
@@ -84,14 +84,14 @@ function Plain({ title, body, go, to }: { title: string; body?: string; go?: str
 }
 
 export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<PartKey | typeof OPENING, PartNote>>; file: (item: SheetItem) => LineNote | null; line: (line: OpenLine) => LineNote | null; gone: (part: 'payments' | 'open') => LineNote | null } {
-  const { pack, settling, offers, offersLost, steps, onAdd, onBy } = props;
+  const { pack, language, settling, offers, offersLost, steps, onAdd, onBy } = props;
   const { layout, locale, scale } = useLook();
   const words = closurePaperWords(locale);
   const w = words.note;
   const party = isolateName(locale, pack.party);
   const refused = usePackRefusal(pack.party);
-  const done = deputyDoneWords(locale).pack;
-  useEnded(pack.letter.drafting, pack.letter.failed ? done.failed : done.done);
+  const ended = pack.letter.ended[language];
+  useEnded(pack.letter.drafting, ended ? deputyDoneWords(locale).pack[ended] : null);
   if (!pack.actions.edit) return { parts: {}, file: () => null, line: () => null, gone: () => null };
   const { sheet } = pack;
   const taken = [...partOf(sheet.payments).out, ...partOf(sheet.open).out];
@@ -350,17 +350,20 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const refused = usePackRefusal(pack.party);
   const { letter } = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
-  if (pack.letter.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
-  const unwritten = pack.letter.failed ? <Quiet>{w.failed}</Quiet> : null;
+  // While Deputy is at work a manager can still write them: what a person writes stays, and Deputy's come too late for it.
+  const writing = pack.letter.drafting || write.isPending ? <Quiet>{`${w.writing} ${deputyDoneWords(locale).pack.own}`}</Quiet> : null;
+  const unwritten = pack.letter.ended[language] === 'failed' ? <Quiet>{w.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
-        {unwritten}
+        {writing ?? unwritten}
         <Acts>
-          <Second small onPress={again}>
-            {w.again}
-          </Second>
+          {writing ? null : (
+            <Second small onPress={again}>
+              {w.again}
+            </Second>
+          )}
           <Act small onPress={() => settling.settle(OPENING)}>
             {w.stale.keep}
           </Act>
@@ -370,6 +373,17 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
         </Acts>
         {failed}
       </NoteCard>
+    );
+  if (writing)
+    return (
+      <View>
+        {writing}
+        <Acts>
+          <Act small onPress={onWords} landing="words">
+            {w.change}
+          </Act>
+        </Acts>
+      </View>
     );
   const { sentences } = letter;
   const hand = sentences.filter((s) => s.origin === 'edited' || s.origin === 'added');

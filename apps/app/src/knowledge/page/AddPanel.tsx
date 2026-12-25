@@ -1,13 +1,16 @@
 /** Adding to the Library: what it is first, then only what that kind needs. Whoever adds it keeps it. */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { interpolate, isolateName, knowledgePageWords, lacksLine, messages } from '@almodeer/i18n';
 import { Acts, Go, NotSaved, Panel, Row, Rows, useLook, Words } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSaid } from '../../plan/said';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { useRefreshKnowledge } from '../data';
+import { KNOWLEDGE_HOME } from '../place';
 import { ItemFields, useItemForm, type ItemForm } from './ItemForm';
 
 /** What stops the form from being kept, in words. */
@@ -27,12 +30,22 @@ export function AddPanel({ kind: known, tags, onAdded, onClose }: { kind: Knowle
   const { knowledge } = useTRPCClient();
   const refresh = useRefreshKnowledge();
   const say = useSaid();
+  const router = useRouter();
+  const atPress = useGoOn();
   const save = useMutation({
     mutationFn: () => knowledge.save.mutate({ id: null, version: null, item: form.input }),
-    onSuccess: async ({ id }) => {
+    onMutate: () => ({ goOn: atPress(), words: interpolate(w.done, { name: isolateName(locale, form.input.title) }) }),
+    onSuccess: async ({ id }, _given, { goOn, words }) => {
       await refresh();
-      say.success(interpolate(w.done, { name: isolateName(locale, form.input.title) }));
-      onAdded(id);
+      goOn(
+        () => {
+          say.success(words);
+          onAdded(id);
+        },
+        words,
+        'success',
+        () => router.push(`${KNOWLEDGE_HOME}/library/${id}`),
+      );
     },
     meta: { saysWhy: true },
   });

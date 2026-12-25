@@ -152,6 +152,7 @@ const words = {
       notSent: 'Link ready, not sent',
       open: 'Invitation',
       openOf: 'Invitation for {name}',
+      gone: 'This invitation is no longer open.',
     },
   },
   ar: {
@@ -298,6 +299,7 @@ const words = {
       notSent: 'الرابط جاهز ولم يُرسل',
       open: 'الدعوة',
       openOf: 'رابط دعوة {name}',
+      gone: 'لم تعد هذه الدعوة قائمة.',
     },
   },
 } as const satisfies Record<Locale, unknown>;
