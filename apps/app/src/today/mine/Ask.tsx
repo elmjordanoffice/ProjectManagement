@@ -4,6 +4,8 @@ import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween, type Confidence } from '@almodeer/domain';
 import { isolateName, mineDayWords, type MineDayWords } from '@almodeer/i18n';
 import { Given } from '../../drawings';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
@@ -247,12 +249,18 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const matter = ownMatter(visit.shown, c.taskId);
   const leave = useLeave(c);
 
-  const [on, setOn] = useState<string | null>(word?.expectedOn && word.expectedOn >= today ? word.expectedOn : null);
-  const [level, setLevel] = useState<Confidence | null>(null);
-  const [share, setShare] = useState(String(c.percentComplete));
-  const [help, setHelp] = useState<string | null>(null);
+  // What wasn't chosen here follows the piece, and a day that has passed since is none to send.
+  const none = { on: null as string | null, level: null as Confidence | null, share: null as string | null, help: null as string | null };
+  const form = useForm('ownAnswer', c.taskId, none, { holds: (it) => !!(it.on ?? it.level ?? it.share ?? it.help?.trim()), brings: (was) => ({ ...was, on: was.on && was.on >= today ? was.on : null }) });
+  // A press that is kept by itself is nothing begun.
+  const [pressed, setPressed] = useState<Confidence | null>(null);
+  const { help } = form.written;
+  const level = pressed ?? form.written.level;
+  const on = form.written.on ?? (word?.expectedOn && word.expectedOn >= today ? word.expectedOn : null);
+  const share = form.written.share ?? String(c.percentComplete);
+  const [asks, setAsks] = useState(false);
   const [later, setLater] = useState(false);
-  const [farther, setFarther] = useState(false);
+  const [farther, setFarther] = useState(form.written.share !== null);
   const [missing, setMissing] = useState(false);
   const tell = useTell();
   const done = share === DONE;
@@ -270,9 +278,10 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
       try {
         undo = await acts.word(done ? { ...said, done: true } : late ? { ...said, on: on! } : { ...said, level: sure! });
       } catch (refused) {
-        if (plain) setLevel(null);
+        setPressed(null);
         throw refused;
       }
+      form.letGo();
       onSent();
       return { words: say.has(manager, done), ...(plain ? { undo } : {}) };
     });
@@ -283,8 +292,9 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   };
   const answer = (sure: Confidence) => {
     if (plain && busy) return;
-    setLevel(sure);
+    setPressed(plain ? sure : null);
     if (plain) keep(sure);
+    else form.set({ level: sure });
   };
 
   const after = by.after(c);
@@ -292,7 +302,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const row = !later && inFirstRow(today, on);
   const days = day.calendar ? (
     <>
-      <DayChoice label={say.ask.dayOf} today={today} chosen={on} onChoose={setOn} weeks={weeksTo(today, on, later ? WEEKS * 3 : WEEKS)} row={row} calendar={day.calendar} />
+      <DayChoice label={say.ask.dayOf} today={today} chosen={on} onChoose={(day) => form.set({ on: day })} weeks={weeksTo(today, on, later ? WEEKS * 3 : WEEKS)} row={row} calendar={day.calendar} />
       {/* The lines the day will say are kept free from the start, so that choosing one never moves what sends it. */}
       <View style={{ marginTop: 8, minHeight: letters('note').lineHeight * (after ? 2 : 1) }}>
         <Words as="note" tone="mute">
@@ -311,7 +321,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
     </>
   ) : null;
   const itsDone = !c.milestone ? (
-    <Act small onPress={() => setShare(DONE)}>
+    <Act small onPress={() => form.set({ share: DONE })}>
       {say.ask.itsDone}
     </Act>
   ) : null;
@@ -332,7 +342,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
     <View>
       <Heading size="name">{say.ask.far}</Heading>
       <View style={{ marginTop: 12 }}>
-        <Answers snug label={say.ask.far} answers={[...shares.map((n) => ({ id: String(n), words: say.share(n) })), { id: DONE, words: say.ask.done }]} chosen={share} onAnswer={setShare} />
+        <Answers snug label={say.ask.far} answers={[...shares.map((n) => ({ id: String(n), words: say.share(n) })), { id: DONE, words: say.ask.done }]} chosen={share} onAnswer={(id) => form.set({ share: id })} />
       </View>
     </View>
   );
@@ -340,6 +350,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const lacking = missing && !ready;
   return (
     <View style={{ gap: 22 }}>
+      <Brought of={form} sends />
       <View ref={opened} style={{ gap: 8 }}>
         {done ? far : when}
         {plain ? null : (
@@ -369,7 +380,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
       </View>
       <Unfolds open={!done && farther}>{far}</Unfolds>
       <Unfolds open={help !== null && !done}>
-        <Field label={say.ask.helps} value={help ?? ''} onChange={setHelp} kind="lines" focused />
+        <Field label={say.ask.helps} value={help ?? ''} onChange={(words) => form.set({ help: words })} kind="lines" focused={asks} />
       </Unfolds>
       {done ? null : (
         <Acts>
@@ -382,7 +393,13 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
             </>
           )}
           {help === null ? (
-            <Act small onPress={() => setHelp('')}>
+            <Act
+              small
+              onPress={() => {
+                setAsks(true);
+                form.set({ help: '' });
+              }}
+            >
               {say.ask.help}
             </Act>
           ) : null}

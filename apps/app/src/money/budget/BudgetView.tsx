@@ -34,7 +34,7 @@ export function BudgetView({ seen, acts, opens = null, pages }: BudgetViewProps)
   const lead = leads(seen);
   const begun = page.lines.length > 0;
   const told = (at: 'costs' | 'lines'): ReactNode => (did?.at === at ? <Done key={did.words} {...did} landing={DONE} /> : null);
-  const costs = <CostsTile {...{ seen, open }} enters={lead !== 'behind'} own={!lead && page.lines.length > LOW} href={pages.costs} told={told('costs')} />;
+  const costs = <CostsTile {...{ seen, open }} enters={lead !== 'behind'} fits={!lead && page.lines.length > LOW} href={pages.costs} told={told('costs')} />;
   return (
     <>
       <TilePage head={<PageHead title={name} line={begun ? [lead ? null : w.tiles.calm, budgetCostsTo(locale, forecast.costsTo, today)].filter(Boolean).join('. ') : undefined} />}>

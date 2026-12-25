@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { addCalendarDays, uuidv7, type RecordKind } from '@almodeer/domain';
 import { addButton, saidLaterLine } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm, type Form } from '../drafts/useDraft';
 import { Act, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, useLook, useTell, Words } from '../kit';
 import { toChoose } from '../lib/toChoose';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useCalendar, usePlan } from '../plan/data';
 import { useSession } from '../state/session';
 import { useSpots } from '../task/spots';
@@ -15,6 +17,7 @@ import { ByWhen, ByWhom, type Seat } from './Giving';
 import { useSaving } from './saving';
 import { Quoted, RecordLine } from './Saying';
 import { useTalk } from './talk';
+import { forgetMessage, type Turning } from './turned';
 import { daysOffered, draftOf, OWNED, shownOf, type Typed } from './turning';
 
 /** How far ahead a promise can be due. */
@@ -32,12 +35,18 @@ export function TurnInto({ from, first, onClose }: { from: { messageId: string }
   const tell = useTell();
   const { spot, goTo } = useSpots();
   const [kind, setKind] = useState<RecordKind>(first);
-  // What was typed for one kind is there again when it is chosen again.
-  const [typed, setTyped] = useState<Partial<Record<RecordKind, Typed>>>({});
-  const mine = typed[kind] ?? {};
-  const type = (next: Typed) => setTyped((all) => ({ ...all, [kind]: { ...all[kind], ...next } }));
+  // What was set for one kind is there again when it is chosen again.
+  const form = useForm<Turning>('fromMessage', `${'messageId' in from ? from.messageId : from.proposalId} ${kind}`, {});
+  const mine = form.written;
   const read = useQuery(trpc.conversationRecords.prefill.queryOptions({ projectId, ...from, kind }, { gcTime: 0, refetchOnWindowFocus: false }));
-  const filled = read.data;
+  // Removed meanwhile, nothing is recorded from it, and nothing of it stays here.
+  const removed = errorCode(read.error) === 'messageRemoved';
+  const about = 'messageId' in from ? from.messageId : mine.about;
+  useEffect(() => {
+    if (removed && about) forgetMessage(about);
+  }, [removed, about]);
+  const filled = removed ? undefined : read.data;
+  const type = (next: Typed) => form.set({ ...next, about: filled?.message.id });
   const { busy, refused, save: saving, forget } = useSaving();
   // One press sent again, because its answer was lost, is the same press: the server gives back what it made.
   const pressed = useRef({ of: '', id: '' });
@@ -53,11 +62,13 @@ export function TurnInto({ from, first, onClose }: { from: { messageId: string }
       () => doing(again),
       (code) => {
         // The words changed while this was open: it is filled in from what they are now.
-        if (code === 'messageChanged') void read.refetch();
+        if (code === 'messageChanged' || code === 'messageRemoved') void read.refetch();
         if (code && ANOTHER.has(code) && !again) return { another: () => void save(doing, true) };
       },
     );
-    if (saved) onClose();
+    if (!saved) return;
+    form.letGo();
+    onClose();
   };
   const go = () => {
     if (!filled || !ready?.draft) return;
@@ -119,7 +130,7 @@ export function TurnInto({ from, first, onClose }: { from: { messageId: string }
         <Filled key={kind} filled={filled} kind={kind} onKind={(next) => {
             setKind(next);
             forget();
-          }} typed={mine} type={type} spot={spot} onLink={link} />
+          }} typed={mine} back={form} type={type} spot={spot} onLink={link} />
       ) : read.isError ? (
         acts.refusal(read.error).why ? (
           <NotSaved why={acts.refusal(read.error).why} />
@@ -133,7 +144,7 @@ export function TurnInto({ from, first, onClose }: { from: { messageId: string }
   );
 }
 
-function Filled({ filled, kind, onKind, typed, type, spot, onLink }: { filled: Prefill; kind: RecordKind; onKind: (kind: RecordKind) => void; typed: Typed; type: (next: Typed) => void; spot: ReturnType<typeof useSpots>['spot']; onLink: (alike: Prefill['alike'][number]) => void }) {
+function Filled({ filled, kind, onKind, typed, back, type, spot, onLink }: { filled: Prefill; kind: RecordKind; onKind: (kind: RecordKind) => void; typed: Typed; back: Form<Turning>; type: (next: Typed) => void; spot: ReturnType<typeof useSpots>['spot']; onLink: (alike: Prefill['alike'][number]) => void }) {
   const { locale } = useLook();
   const { w, held } = useTalk();
   const { projectRole } = useSession();
@@ -178,6 +189,7 @@ function Filled({ filled, kind, onKind, typed, type, spot, onLink }: { filled: P
           ))}
         </View>
       ) : null}
+      <Brought of={back} />
       <View ref={spot('what')}>
         <Field label={turn.what[kind]} kind="lines" value={shown.what} onChange={(what) => type({ what })} help={filled.needsTitle && typed.what === undefined ? records.sheet.asSaid : undefined} />
       </View>

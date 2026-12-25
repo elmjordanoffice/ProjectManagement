@@ -37,7 +37,7 @@ export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: Budget
           <Months seen={seen} onCost={(id) => open({ is: 'cost', id })} onImport={() => open({ is: 'import' })} />
         </Tile>
         {readOnly && !spent.length ? null : (
-          <Tile size="beside" own={page.costs.length > LOW} name={spent.length ? tiles.costsByLine : tiles.entering} under={spent.length ? budgetUnit(locale, page.currency) : undefined}>
+          <Tile size="beside" fits={page.costs.length > LOW} name={spent.length ? tiles.costsByLine : tiles.entering} under={spent.length ? budgetUnit(locale, page.currency) : undefined}>
             {spent.length ? (
               <TrackBars
                 none=""

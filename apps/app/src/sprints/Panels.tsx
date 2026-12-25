@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { ItemKind } from '@almodeer/domain';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -242,22 +244,25 @@ type Kind = Exclude<ItemKind, 'epic'>;
 export const homeOf = ({ approach, phases }: Pick<BacklogPage, 'approach' | 'phases'>): string | null => (approach === 'hybrid' ? (phases[0]?.id ?? null) : null);
 
 /** An item for the backlog. Somebody who may only report a bug adds that, and it is asked for by its name. */
-export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed = '', onClose, onAdded }: { w: Work['w']; projectId: string; backlog: Pick<BacklogPage, 'can' | 'epics' | 'phases' | 'approach'>; bug?: boolean; /** What was typed of it already. */ name?: string; onClose: () => void; onAdded?: (id: string) => void }) {
+export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed = '', onClose, onAdded }: { w: Work['w']; projectId: string; backlog: Pick<BacklogPage, 'can' | 'epics' | 'phases' | 'approach'>; bug?: boolean; /** What was typed of it already. */ name?: string; onClose: () => void; onAdded?: () => void }) {
   const client = useTRPCClient();
   const save = useSave();
   const kinds = backlog.can.add;
   const only = kinds.length === 1 ? kinds[0]! : null;
-  const [kind, setKind] = useState<Kind>(bug && kinds.includes('bug') ? 'bug' : (kinds[0] ?? 'story'));
-  const [name, setName] = useState(typed);
-  const [under, setUnder] = useState(backlog.epics[0]?.id ?? 'none');
-  const [criteria, setCriteria] = useState('');
+  const none = { from: typed, kind: (bug && kinds.includes('bug') ? 'bug' : (kinds[0] ?? 'story')) as Kind, name: typed, under: backlog.epics[0]?.id ?? 'none', criteria: '' };
+  // What was begun from the line of names comes back with the same line, and not over another one.
+  const form = useForm('newItem', typed ? 'line' : null, none, {
+    brings: (was) => (was.from !== typed ? none : { ...was, kind: kinds.includes(was.kind) ? was.kind : none.kind, under: was.under === 'none' || backlog.epics.some(({ id }) => id === was.under) ? was.under : none.under }),
+  });
+  const { kind, name, under, criteria } = form.written;
   const parentId = under === 'none' ? homeOf(backlog) : under;
   const add = () =>
     name.trim() &&
     save.run(
       async () => {
-        const made = await client.backlog.add.mutate({ projectId, kind, name: name.trim(), parentId, criteria: criteriaLines(criteria) });
-        onAdded?.(made.id);
+        await client.backlog.add.mutate({ projectId, kind, name: name.trim(), parentId, criteria: criteriaLines(criteria) });
+        form.letGo();
+        onAdded?.();
       },
       w.named(w.add.added, name.trim()),
       onClose,
@@ -278,10 +283,11 @@ export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed =
       }
     >
       <View style={{ gap: 16 }}>
-        <Field label={w.add.name} value={name} onChange={(v) => setName(v.slice(0, 300))} onSubmit={add} focused />
-        {only ? null : <Answers snug label={w.add.kind} answers={kinds.map((id) => ({ id, words: w.kinds[id] }))} chosen={kind} onAnswer={setKind} />}
-        <PickField label={w.add.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={under} onChoose={setUnder} />
-        <Field label={w.item.criteria} help={w.item.criteriaNote} kind="lines" value={criteria} onChange={(v) => setCriteria(v.slice(0, 4000))} />
+        <Brought of={form} />
+        <Field label={w.add.name} value={name} onChange={(v) => form.set({ name: v.slice(0, 300) })} onSubmit={add} focused />
+        {only ? null : <Answers snug label={w.add.kind} answers={kinds.map((id) => ({ id, words: w.kinds[id] }))} chosen={kind} onAnswer={(id) => form.set({ kind: id })} />}
+        <PickField label={w.add.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={under} onChoose={(id) => form.set({ under: id })} />
+        <Field label={w.item.criteria} help={w.item.criteriaNote} kind="lines" value={criteria} onChange={(v) => form.set({ criteria: v.slice(0, 4000) })} />
       </View>
     </Panel>
   );

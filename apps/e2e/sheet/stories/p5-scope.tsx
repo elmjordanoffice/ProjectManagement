@@ -18,7 +18,7 @@ import { manager, whole } from './frame';
 const facts = manager(() => ({ here: { space: 'plan', page: 'scope' } }));
 const none = async () => {};
 const back = async () => none;
-const ACTS: ScopeActs = {
+export const ACTS: ScopeActs = {
   did: (_words, back) => () => void back(),
   useTest: back,
   linkSuggested: back,
