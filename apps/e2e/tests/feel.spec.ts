@@ -1702,7 +1702,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   });
 
   for (const lang of ['en', 'ar'] as const) {
-    const w = { en: { lost: 'This didn’t load', again: 'Try again' }, ar: { lost: 'تعذّر التحميل', again: 'إعادة المحاولة' } }[lang];
+    const w = { en: { task: 'The task didn’t load', lost: 'This didn’t load', again: 'Try again' }, ar: { task: 'تعذّر تحميل المهمة', lost: 'تعذّر التحميل', again: 'إعادة المحاولة' } }[lang];
     test(`because the line is down: a task’s sheet says so with a way to try again, and has the task in it once the line is back, ${lang}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 664 });
       await page.route(TASK, (route) => route.abort('internetdisconnected'));
@@ -1716,6 +1716,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       await row.click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByRole('alert')).toContainText(w.lost);
+      await expect(sheet).toHaveAccessibleName(w.task);
       await expectAccessible(page);
       await page.unroute(TASK);
       await sheet.getByRole('button', { name: w.again }).click();
@@ -1724,6 +1725,20 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       expect(again).toEqual([]);
     });
   }
+
+  test('because the line is down: a task’s sheet opens by itself once the line is back', async ({ page }) => {
+    await page.route(TASK, (route) => route.abort('internetdisconnected'));
+    await signInAs(page, USERS.layla.email, LIST);
+    await expect(firstTask(page)).toBeVisible();
+    await page.context().setOffline(true);
+    await firstTask(page).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toHaveAccessibleName('The task didn’t load');
+    await expect(sheet).toContainText('Check your connection and try again.');
+    await page.unroute(TASK);
+    await page.context().setOffline(false);
+    await expect(sheet.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();
+  });
 
   test('because the line is down: a tab pressed on a phone opens its page within moments, which says so with a way to try again', async ({ page }) => {
     const HOMES = /\/index-[0-9a-f]+\.js/;

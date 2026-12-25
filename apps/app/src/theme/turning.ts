@@ -49,8 +49,18 @@ const at = (x: number, y: number, width: number, height: number) => ({ position:
 /** What is written as a page was then: in its language, with its lines running its way. */
 const asWritten = (page: { dir: string; lang: string }, style: Partial<CSSStyleDeclaration>, ...inside: Node[]) => Object.assign(box(style, ...inside), page);
 
-// The letters of the other language come along: without them its words would show nothing as the page is first seen in it.
-for (const face of document.fonts) if (face.status === 'unloaded') face.load().catch(() => undefined);
+/**
+ * The letters of the other language come once a mouse, a finger or the keyboard is on the words that offer it: without them the
+ * page would show nothing for its words as it is first seen in it. Nobody who only passes by fetches them.
+ */
+const HOW = ['pointerover', 'pointerdown', 'focusin'] as const;
+const nears = ({ target }: Event) => {
+  const offered = target instanceof Element ? target.closest<HTMLElement>('[lang]') : null;
+  if (!offered || offered.lang === document.documentElement.lang) return;
+  for (const how of HOW) window.removeEventListener(how, nears, true);
+  for (const face of document.fonts) if (face.status === 'unloaded') face.load().catch(() => undefined);
+};
+for (const how of HOW) window.addEventListener(how, nears, { capture: true, passive: true });
 
 let copies = 0;
 
