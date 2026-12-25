@@ -6,7 +6,7 @@
 import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
 import { budgetAmounts, moneyUnit } from './budgetPageWords';
 import { secondCount } from './counts';
-import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
@@ -62,7 +62,7 @@ export interface HealthAt extends SlipReader {
 
 const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** A name typed as a sentence loses its full stop inside a line. */
-const own = (locale: Locale, name: string) => isolateName(locale, name.trim().replace(/(?<![.])[.。]$/u, ''));
+const own = (locale: Locale, name: string) => isolateName(locale, asHeading(name));
 const yet = (at: HealthAt, words: string, params: Record<string, string> = {}) => interpolate(words, { yet: at.running ? healthPageWords(at.locale).yet : '', ...params });
 
 /** What each check counts, in the gender Arabic gives it. */

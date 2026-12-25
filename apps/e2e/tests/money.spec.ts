@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
 import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
 
@@ -270,8 +271,8 @@ async function readRequest(page: Page, id: string): Promise<ChangePage> {
   return get();
 }
 
-/** The request itself, which its page is headed by. */
-const requested = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: drawn(words), exact: true });
+/** The request itself, which its page is headed by, without its full stop. */
+const requested = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: drawn(asHeading(words)), exact: true });
 /** How far it has come, in the line under it. */
 const stands = (page: Page, words: string) => page.getByRole('main').getByText(words, { exact: true });
 
