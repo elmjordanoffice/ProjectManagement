@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, PanResponder, View } from 'react-native';
 import { recordDayWords } from '@almodeer/i18n';
-import { dayNumber, dayOnRuler, isoOfDay, layRuler, rulerCentre, rulerPitch, withinRuler } from '@almodeer/charts';
+import { dayNumber, dayOnRuler, isoOfDay, rulerCentre, rulerPitch, withinRuler } from '@almodeer/charts';
+import type { Going } from '../../kit/frame/smooth';
 import { useLook } from '../../kit/look';
 import { Act, Acts } from '../../kit/parts/Buttons';
 import { Round } from '../../kit/parts/Choosing';
@@ -13,15 +14,16 @@ import { vibrate } from '../../kit/vibrate';
 import { Words } from '../../kit/Words';
 import { CaretLeftIcon, CaretRightIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb, web } from '../../ui/web';
-import { Drawing } from '../Drawing';
-import { Shapes } from '../Shapes';
 import type { DayRulerProps } from './contract';
-import { monthOf, placed, useAxisWords, useChainWords, useWorkRoom } from './shared';
-import { Figure } from './Spans';
+import { follows, stopsOn } from './rolling';
+import { RulerBand, type RulerHand } from './RulerBand';
+import { useChainWords } from './shared';
 import { typedDay } from './typed';
 
 /** How far a finger or a pointer goes before a press is a pull. */
 const PULL = 4;
+/** Let go of this long after its last move, in milliseconds, it doesn't throw the days. */
+const STOPPED = 60;
 const WEEK = 7;
 /** Typing a date takes the place of the button that asks for it and gives it back: what stands under them, a Save that has just come, stays where it is. */
 const LINE = { marginTop: 8, minHeight: 48 } as const;
@@ -31,21 +33,24 @@ const LINE = { marginTop: 8, minHeight: 48 } as const;
  * ends, or by typing it. No day before the first, which is tomorrow unless the page says another. A screen reader finds one slider that says the date.
  */
 export function DayRuler({ today, value, onChange, onClear, label, first, last, says, calendar, notes, centred = false }: DayRulerProps) {
-  const { c, locale, rtl, scale, keyboard, focusRing } = useLook();
+  const { c, locale, rtl, scale, keyboard, focusRing, still } = useLook();
   const say = useChainWords(today);
-  const roomOf = useWorkRoom();
-  const axis = useAxisWords(today);
   const [width, setWidth] = useState(0);
-  /** The day under the mark while the ruler is pulled; it is given when the hand lets go. */
-  const [pulled, setPulled] = useState<number | null>(null);
+  /** The day under the mark while the ruler is pulled; it is given when the hand lets go. `plain` where the days go under it one whole day at a time. */
+  const [pulled, setPulled] = useState<{ day: number; plain: boolean } | null>(null);
   const [on, setOn] = useState(false);
   const [typing, setTyping] = useState(false);
   const tell = useTell();
   const slider = useRef<ComponentRef<typeof View>>(null);
+  const band = useRef<RulerHand>(null);
 
   const bounds = { today: dayNumber(today), first: first ? dayNumber(first) : dayNumber(today) + 1, last: dayNumber(last) };
   const given = value === null ? null : dayNumber(value);
-  const shown = pulled ?? given;
+  const shown = pulled?.day ?? given;
+  /** What the days are drawn for: where they go by themselves they need no telling. */
+  const under = pulled?.plain ? pulled.day : given;
+  const ends = useMemo(() => ({ first: bounds.first, last: bounds.last }), [bounds.first, bounds.last]);
+  const isOff = (day: number) => !calendar.isWorkday(isoOfDay(day));
   const near = (day: number) => day - bounds.today;
   const far = (day: number) => (says ? says(isoOfDay(day)) : say.ruler.from(near(day)));
   const said = (day: number | null) => (day === null ? say.ruler.none : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
@@ -58,43 +63,57 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
   const step = (by: number) => () => tell(said(give((given ?? bounds.first - 1) + by)));
 
   // The hand's own movement is watched by one responder, made once. What it needs of the day in hand it reads from here.
-  const now = useRef({ width, scale, rtl, bounds, given, give });
+  const now = useRef({ width, scale, rtl, bounds, given, give, isOff });
   useLayoutEffect(() => {
-    now.current = { width, scale, rtl, bounds, given, give };
+    now.current = { width, scale, rtl, bounds, given, give, isOff };
   });
   const [hand] = useState(() => {
-    let from = { x: 0, day: 0 };
-    let at: number | null = null;
+    /** Where it came down, and the day that stood in the middle then. */
+    let from = { x: 0, way: 0, plain: true };
+    let at: Going & { time: number } = { way: 0, speed: 0, time: 0 };
+    let day: number | null = null;
     let moved = false;
     /** How far it went toward the reading side's end. The days come with the hand, so the day under the mark goes the other way. */
-    const under = (dx: number) => withinRuler(from.day - Math.round((now.current.rtl ? -dx : dx) / rulerPitch(now.current.scale)), now.current.bounds);
-    const rest = () => setPulled(null);
+    const under = (dx: number) => follows(from.way - (now.current.rtl ? -dx : dx) / rulerPitch(now.current.scale), now.current.bounds, rulerPitch(now.current.scale));
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       // Until it is a pull, the page may take the finger to scroll.
       onPanResponderTerminationRequest: () => !moved,
       onPanResponderGrant: (e) => {
-        const { given: day, bounds: of, ...room } = now.current;
+        const { given, bounds: of, ...room } = now.current;
+        const way = band.current?.takes() ?? null;
         moved = false;
-        at = null;
-        from = { x: room.rtl ? room.width - e.nativeEvent.locationX : e.nativeEvent.locationX, day: rulerCentre(room, { today: of.today, value: day }) };
+        day = null;
+        from = { x: room.rtl ? room.width - e.nativeEvent.locationX : e.nativeEvent.locationX, way: way ?? rulerCentre(room, { today: of.today, value: given }), plain: way === null };
+        at = { way: from.way, speed: 0, time: e.timeStamp };
       },
-      onPanResponderMove: (_, { dx }) => {
+      onPanResponderMove: (e, { dx }) => {
         if (Math.abs(dx) > PULL) moved = true;
         if (!moved) return;
-        const day = under(dx);
-        if (at !== null && at !== day) vibrate('passed');
-        at = day;
-        setPulled(day);
+        const way = under(dx);
+        const took = Math.max(1, e.timeStamp - at.time);
+        at = { way, speed: (at.speed + ((way - at.way) / took) * 1000) / 2, time: e.timeStamp };
+        band.current?.follows(way);
+        const next = withinRuler(Math.round(way), now.current.bounds);
+        if (next === day) return;
+        if (day !== null) vibrate('passed');
+        day = next;
+        setPulled({ day, plain: from.plain });
       },
-      onPanResponderRelease: (_, { dx }) => {
-        const { given: day, bounds: of, give: take, ...room } = now.current;
+      onPanResponderRelease: (e) => {
+        const { given: _given, bounds: of, give: take, isOff: off, ...room } = now.current;
         if (moved) vibrate('letGo');
-        take(moved ? under(dx) : dayOnRuler(from.x, room, { ...of, value: day }));
-        rest();
+        // A hand that waited before it let go had stopped them.
+        const speed = from.plain || e.timeStamp - at.time > STOPPED ? 0 : at.speed;
+        band.current?.lets(moved ? speed : 0, moved ? 'letGo' : 'pressed');
+        take(moved ? stopsOn({ way: at.way, speed }, of, off) : dayOnRuler(from.x, room, { ...of, value: from.way }));
+        setPulled(null);
       },
-      onPanResponderTerminate: rest,
+      onPanResponderTerminate: () => {
+        band.current?.lets(0, 'given');
+        setPulled(null);
+      },
     });
   });
 
@@ -186,33 +205,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
         ]}
       >
         <View pointerEvents="none">
-          <Drawing
-            said={said(shown)}
-            draw={(room) => {
-              const laid = layRuler(roomOf(room), { ...bounds, value: shown, isOff: (day) => !calendar.isWorkday(isoOfDay(day)), notes: notes.map((n) => dayNumber(n.on)) });
-              const words = (key: string): ReactNode => {
-                const [kind, at = ''] = key.split(':');
-                if (kind === 'day') return <Figure of={Number(at)} />;
-                if (kind === 'month')
-                  return (
-                    <Words as="small" tone="mute" piece>
-                      {monthOf(locale)(dayNumber(at))}
-                    </Words>
-                  );
-                const note = kind === 'note' ? notes[Number(at)] : undefined;
-                if (!note) return axis(key);
-                return (
-                  <Words as="small" tone="mute" piece>
-                    <Words weight="600" tone="ink">
-                      {say.date(note.on, true)}
-                    </Words>
-                    {` ${note.words}`}
-                  </Words>
-                );
-              };
-              return { height: laid.height, over: <Shapes of={laid.hand ? [...laid.shapes, laid.hand] : laid.shapes} />, labels: placed(laid.places, words) };
-            }}
-          />
+          <RulerBand ref={band} width={width} still={still} rtl={rtl} today={today} ends={ends} value={under} marked={shown !== null} calendar={calendar} notes={notes} said={said(under)} />
         </View>
       </View>
       {centred ? (

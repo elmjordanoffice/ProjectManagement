@@ -3,7 +3,7 @@
  *
  *   node sheet/smooth.ts              every check
  *   node sheet/smooth.ts fold         those whose name holds the word
- *   node sheet/smooth.ts moment:      what moves as the app is used (`moments.ts`, `deputy.ts`)
+ *   node sheet/smooth.ts moment:      what moves as the app is used (`moments.ts`, `deputy.ts`, `ruler.ts`)
  *
  * A box and its words are one thing: they are as strong as each other in every frame, and no edge jumps. It goes the way it
  * came, can be turned round on its way, and while it leaves it takes no press, is out of reach, and has given the keyboard
@@ -17,6 +17,7 @@ import { deputy } from './deputy.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
 import { morning } from './morning.ts';
+import { rulers } from './ruler.ts';
 import { tabBar } from './tabBar.ts';
 import { atRest, openStory, steady } from './picture.ts';
 
@@ -739,7 +740,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...tabBar, ...morning, ...cards];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
 
 async function main() {
   const asked = process.argv.slice(2);
