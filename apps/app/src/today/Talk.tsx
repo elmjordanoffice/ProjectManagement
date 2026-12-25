@@ -35,12 +35,12 @@ export function useTalkRows(marks: Marks | null): { id: string; count: number; w
   ];
 }
 
-/** The same for someone on the team, whose page has no list of what can wait. */
-export function TalkTile({ of }: { of: ReturnType<typeof useTalkRows> }) {
+/** The same for someone on the team, whose page has no other list of what can wait. */
+export function TalkTile({ of, name }: { of: ReturnType<typeof useTalkRows>; /** Where not all of it was said in the conversation. */ name?: string }) {
   const { locale } = useLook();
   const { go, today } = useDayPage();
   return (
-    <Tile size="full" name={todayTalkWords(locale, today).name}>
+    <Tile size="full" name={name ?? todayTalkWords(locale, today).name}>
       <CountList none="" rows={of.map(({ id, count, words, href }) => ({ id, count, words, open: go({ href }) }))} />
     </Tile>
   );

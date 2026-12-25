@@ -242,7 +242,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
 
 test('a full table is found again as it was left, once a decision was opened from it', async ({ page }) => {
   // So low that the last row is out of sight at the top of the table.
-  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.setViewportSize({ width: 1280, height: 340 });
   await signInAs(page, USERS.layla.email, '/plan/decisions/table');
   const table = page.getByRole('table', { name: 'Full table' });
   const first = table.getByRole('columnheader').first();
@@ -256,6 +256,9 @@ test('a full table is found again as it was left, once a decision was opened fro
   expect(left).toBeGreaterThan(0);
   await last.click();
   await expect(table).toHaveCount(0);
+  // On a slow device the rows get their heights late, and the table waits for them.
+  const slow = await page.context().newCDPSession(page);
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 12 });
   await page.goBack();
   await expect(first).toHaveAttribute('aria-sort', 'ascending');
   await expect(table.locator('[data-row]').last()).toHaveText(named);

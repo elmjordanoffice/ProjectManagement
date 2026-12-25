@@ -12,6 +12,7 @@
 import { sql, type Db } from '@almodeer/db';
 import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { log } from '../logger';
+import { takeOut } from '../takeOut';
 
 /** The database's refusal of a deletion no longer due, as the driver reports it: itself or the cause of a failed query. */
 const notDue = (error: unknown) => {
@@ -33,8 +34,7 @@ export async function deleteDueProjects(db: Db, files: FileStore, today: string 
       log('info', 'archive.deletion_not_due', { project: d.project_id });
       continue;
     }
-    let removed = 0;
-    for (const k of keys) if (await files.remove(k.file_key, since)) removed += 1;
+    const removed = await takeOut(db, files, keys.map((k) => k.file_key), since);
     log('info', 'archive.project_deleted', { project: d.project_id, files: removed });
     deleted += 1;
   }
@@ -45,7 +45,7 @@ export async function deleteDueProjects(db: Db, files: FileStore, today: string 
 export async function expireExports(db: Db, files: FileStore): Promise<number> {
   const since = new Date(Date.now() - REMOVAL_GRACE_MS);
   const gone = await db.transaction(async (tx) => (await tx.execute<{ export_id: string; file_key: string | null }>(sql`select export_id, file_key from app.expire_archive_exports(now())`)).rows);
-  for (const g of gone) if (g.file_key) await files.remove(g.file_key, since);
+  await takeOut(db, files, gone.flatMap((g) => g.file_key ?? []), since);
   if (gone.length) log('info', 'archive.exports_expired', { exports: gone.length });
   return gone.length;
 }

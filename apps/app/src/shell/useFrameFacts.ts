@@ -21,7 +21,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
 import { sparing, STILL, useHeading } from './ahead';
-import { aroundOf, countedOf, goLiveOf, hereOf, type WentLive } from './frameFacts';
+import { aroundOf, countedOf, goLiveOf, hereOf, spacesOf, type WentLive } from './frameFacts';
 import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { groupsOf, REHEARSAL } from './navOrder';
 import { useSpaces } from './usePlaces';
@@ -131,7 +131,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const running = projectsFailed ? null : projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
-  const spaces = useMemo(() => (inOrganisation ? organisation : loading ? [] : own), [inOrganisation, organisation, loading, own]);
+  const spaces = useMemo(() => spacesOf({ inOrganisation, loading, none: !project && !projectsFailed, organisation, own }), [inOrganisation, loading, project, projectsFailed, organisation, own]);
   const here = useMemo(() => hereOf(heading, spaces), [heading, spaces]);
   const lastIn = useSpaces(useMemo(() => hereOf(pathname, spaces).space, [pathname, spaces]));
   return useMemo(() => {

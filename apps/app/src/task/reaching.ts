@@ -1,6 +1,6 @@
 /**
  * The numbers of a milestone being reached, apart from the browser: the line runs to its stone, the stone fills, and one thin
- * line goes out from it as from a stone dropped in water. What that line passes has changed because of it, and is seen then.
+ * line goes out from it as from a stone dropped in water. The marks it passes are ink because of it, and are so then.
  * All in milliseconds and points.
  */
 import { framesOf, lasts } from '../kit/frame/smooth';
