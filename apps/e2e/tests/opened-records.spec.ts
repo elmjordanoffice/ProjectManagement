@@ -3,7 +3,7 @@ import { commitmentPageWords, en as m, teamPageWords, whatIfPageWords } from '@a
 import { resetDatabase } from '../global-setup';
 import { newColleague } from './database-clock';
 import { DEMO, USERS, presetLook, said, signInAs, trpc } from './helpers';
-import { lateReading, type LateReading } from './late-reading';
+import { lateReading, leave, type LateReading } from './late-reading';
 
 /**
  * What a press or a link names may be newer than the reading it is looked for in (`src/lib/looked.ts`). A person, an entry of
@@ -80,7 +80,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
       await name(page, never).click();
       await expect(said(page, person.gone)).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
-      await page.context().close();
+      await leave(page);
     });
 
     test('an entry that was recorded after the log was read opens from a link to it, and only a fresh log says that one isn’t here', async ({ browser }) => {
@@ -106,7 +106,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
 
       await page.goto(`/plan/risks?view=raid&entry=${NEVER}`);
       await expect(said(page, m.common.notFound)).toBeVisible();
-      await page.context().close();
+      await leave(page);
     });
 
     test('a change that a colleague kept after What if was read opens from a link to it, and only a fresh reading says that one is no longer kept', async ({ browser }) => {
@@ -125,7 +125,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
 
       await page.goto(`/plan/what-if/${NEVER}`);
       await expect(said(page, w.gone)).toBeVisible();
-      await page.context().close();
+      await leave(page);
     });
 
     test('Commitments shows the person who was asked for and never somebody else, or says that they aren’t here over the list', async ({ browser }) => {
@@ -156,7 +156,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
         await expect(name(page, USERS.layla.name)).toHaveCount(0);
       }
       await trpc(page.request, 'me.updatePreferences', { locale: 'en' }, 'mutation');
-      await page.context().close();
+      await leave(page);
     });
   });
 }
