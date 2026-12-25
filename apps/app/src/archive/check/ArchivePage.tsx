@@ -26,6 +26,8 @@ import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
 import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
 
 const STAGES = PAGE_HREF.stages;
+/** Where a project is moved to its last stage, the one it is archived from. */
+const CLOSING = `${STAGES}?stage=closing`;
 /** How many papers a check names before the rest fold. The one that leads the page names them all. */
 const NAMED = 3;
 /** Where the page's action leads while its first check names several papers. */
@@ -103,7 +105,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       {w.archive}
     </Go>
   ) : of.stage === 'closing' ? null : (
-    <Act href={STAGES}>{w.stages}</Act>
+    <Act href={CLOSING}>{w.stages}</Act>
   );
   const top = (
     <View style={{ gap: 16 }}>
@@ -203,6 +205,14 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
         <Second landing="archive" onPress={archive}>
           {pluralise(locale, w.archiveOpen, open.length)}
         </Second>
+      </View>
+    ) : first && of.stage !== 'closing' ? (
+      // Whoever comes here to archive a project that isn't closing yet is told where that begins, whatever is open.
+      <View key="anyway">
+        <Words tone="mute">{w.notYet}</Words>
+        <Acts>
+          <Act href={CLOSING}>{w.stages}</Act>
+        </Acts>
       </View>
     ) : null;
   const past = <Past key="past" date={date} />;

@@ -11,6 +11,7 @@ import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSaving } from '../../lib/useSaving';
 import { usePlan } from '../../plan/data';
 import { useProject } from '../../screens/hooks';
+import { ARCHIVE } from '../../shell/navOrder';
 import { DeputyStone } from '../../ui';
 import { untilHere } from '../../ui/untilHere';
 import { Held, Section, Sections } from '../Section';
@@ -35,7 +36,12 @@ export function ProjectView() {
       {plan.data ? <Week snapshot={plan.data} one={one} /> : plan.isLoading || plan.isError ? <Section name={settingsPageWords(locale).week.title}>{untilHere(plan, 3)}</Section> : null}
       <WayOfWorking />
       <DeputyMay project={p} />
-      {p.can.manage ? <Template project={p} /> : null}
+      {p.can.manage ? (
+        <>
+          <Template project={p} />
+          {p.archived ? null : <Archive />}
+        </>
+      ) : null}
     </Sections>
   );
 }
@@ -47,6 +53,19 @@ function DeputyMay({ project: { deputyAuthority } }: { project: Project }) {
   return (
     <Section name={w.title} list>
       <Held before={<DeputyStone size={24} />} value={w.may[deputyAuthority]} note={deputyAuthority === 'suggest' ? w.does : undefined} />
+    </Section>
+  );
+}
+
+/** The way out of a project, over or begun by mistake: the page that says what the archive will hold, and archives it. */
+function Archive() {
+  const { locale } = useLook();
+  const { archive: w } = settingsPageWords(locale);
+  return (
+    <Section name={w.title} note={w.note}>
+      <View style={{ alignItems: 'flex-start' }}>
+        <Act href={ARCHIVE}>{w.open}</Act>
+      </View>
     </Section>
   );
 }

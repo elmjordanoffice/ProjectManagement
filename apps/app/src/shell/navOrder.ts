@@ -266,6 +266,8 @@ export const PORTFOLIO = ORG_PAGE_HREF.projects;
 
 /** Where a project is started. It belongs to no project, and none of the bars stand round it. */
 export const NEW_PROJECT = '/projects/new';
+/** The page that says what the archive will hold, and archives the project. */
+export const ARCHIVE = `${PAGE_HREF.stages}/archive`;
 
 /** Today's scope: All my projects, or the project open (docs/one-today.md section 4.1). Only Today reads it. */
 export type TodayScope = 'all' | 'project';
