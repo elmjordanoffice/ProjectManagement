@@ -317,6 +317,7 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | A question goes to those it is asked of | 780 ms | 600 ms | The button parts into a drop for each of them, and each becomes the tick on a face. What was done is said as they land. Undo brings them back the same way |
 | Light turns to dark, and back | 1,000 ms | | The page is dark at once, and is seen to be in a ring that goes out from what was pressed and slows as it goes. An open box turns with it. On a phone it fades, 180 ms. The first press brings the end at once |
 | English turns to Arabic, and back | 980 ms | | The sidebar crosses to its new side and leaves the page behind it in the other language. Its old words go in 110 ms, its new ones come after 560 ms. Without a sidebar, and on a phone, it fades, 180 ms |
+| The first look at Today on a new day | 880 ms, once | | The page is there, and is read and pressed from the first moment. A clear lens with Deputy's stone in it comes from behind the sidebar, passes over the page the way it is read, and gathers into the field that asks Deputy. On a phone it falls from the top and parts into the tab bar and Deputy's round. The first press, key or scroll ends it and still does what it was for |
 
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.
 - Cards that open somewhere lift 2 px on hover with a deeper shadow, and settle to 98.5% while pressed.
