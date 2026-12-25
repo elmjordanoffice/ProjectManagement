@@ -18,6 +18,8 @@ test.describe.configure({ mode: 'serial' });
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PHONE = { width: 390, height: 844 };
+/** Where a message names a record, its words hold this and the record's title is read in its place. */
+const RECORD_MARK = '\uFFFC';
 const PROMISE = 'Section 5 is half written. I will send the interface list by Thursday.';
 const ANNOUNCED = 'The design review has not started. Until the solution design document is complete, please send no draft of it to Qamar.';
 
@@ -307,4 +309,20 @@ test('a file that goes up is told as it starts and once it is there, and one tha
   await hana.getByRole('button', { name: /^Take .?clinics\.txt.? out$/ }).click();
   await expect(hana.getByRole('main').getByText('clinics.txt')).toHaveCount(0);
   await hana.context().close();
+});
+
+test('an announcement that ends with a record and holds an address is read whole on Today', async ({ browser }) => {
+  const yousef = await open(browser, 'yousef', '/today');
+  await expect(heading(yousef, /needs? you/)).toBeVisible();
+  const ctx = await browser.newContext();
+  const layla = await signedIn(ctx.request, USERS.layla.email);
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(layla, 'plan.get', { projectId: DEMO.project }, 'query');
+  const { id, name } = tasks.find((t) => t.name === 'Set up development and test environments')!;
+  await trpc(layla, 'conversation.announce', { projectId: DEMO.project, id: randomUUID(), words: `The steps are on https://qamar.example/environments. Everything waits for this: ${RECORD_MARK}`, records: [{ type: 'plan_task', id }] }, 'mutation');
+  await ctx.close();
+  await yousef.reload();
+  const announced = yousef.getByRole('region', { name: 'Announcement' });
+  await expect(announced).toContainText(`Everything waits for this: ${name}`);
+  await expect(announced.getByRole('link', { name: /^https:\/\/qamar\.example\/environments/ })).toHaveAttribute('href', 'https://qamar.example/environments');
+  await yousef.context().close();
 });

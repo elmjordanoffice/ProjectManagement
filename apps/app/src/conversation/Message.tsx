@@ -125,7 +125,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
           <Words tone="mute">{removedMessageLine(locale, said.removed)}</Words>
         ) : (
           <>
-            <SaidWords said={said} />
+            <SaidWords said={said} cards />
             <RecordCards records={said.records} />
             <Files files={said.files} />
             <Became said={said} />
