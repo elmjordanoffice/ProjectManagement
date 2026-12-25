@@ -63,7 +63,7 @@ function Marks({ of, from, to, height, faint, ground, moves = false }: { of: rea
   const { c, rtl } = useLook();
   const { x, width } = boxOf({ from, to });
   return (
-    <View aria-hidden pointerEvents="none" {...(moves ? mark({ hand: 'bar' }) : null)} style={{ position: 'absolute', top: 0, start: x, width, height, opacity: faint ? 0.3 : 1, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+    <View aria-hidden pointerEvents="none" {...mark({ marks: '', ...(moves ? { hand: 'bar' } : null) })} style={{ position: 'absolute', top: 0, start: x, width, height, opacity: faint ? 0.3 : undefined, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
       <Svg width={width} height={height} viewBox={`${x} 0 ${width} ${height}`}>
         {of.map(({ d, fill, line, width: thick, dash, round }, i) => (
           <Path
@@ -146,7 +146,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
         { height, flexDirection: 'row', borderTopWidth: phase ? 1 : 0, borderColor: c.hair },
         web({ contentVisibility: 'auto', containIntrinsicSize: `auto ${height}px`, containIntrinsicWidth: `${pane + p.width}px`, scrollMarginTop: 56 * scale }),
       ]}
-      {...mark({ line: task.id })}
+      {...mark({ line: task.id, ...(faint ? { faint: '' } : null) })}
     >
       <Names
         still={p.still}

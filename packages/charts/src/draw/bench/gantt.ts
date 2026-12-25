@@ -209,7 +209,7 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
     over.push(upright(middle(work.own), y, reach - 3));
     reached.push(middle(work.own) - 1, middle(work.own) + 1);
   }
-  return give({ from: next ? from : planned[0], to, stone: false }, planned);
+  return give({ from: next ? from : planned[0], to, stone: false }, next ? [work.share > 0 ? Math.max(now, from) : from, to] : planned);
 }
 
 export type GanttLink = 'FS' | 'SS' | 'FF' | 'SF';
@@ -232,6 +232,26 @@ export function ganttLink(a: GanttEnds, b: GanttEnds, type: GanttLink, row: numb
     { d: `M${n(from)} ${n(a.y + way * (a.stone ? 8 : 6))}${turn}V${n(land)}`, line, width },
     { d: `M${n(to - 3.5)} ${n(land - way * 4)}L${n(to)} ${n(land)}L${n(to + 3.5)} ${n(land - way * 4)}`, line, width, round: true },
   ];
+}
+
+/** How far a tie hangs straight before it bends. */
+const HANGS = 26;
+
+/** A link while one of its bars is in the hand: a cord that hangs from the first bar and comes down on the second, in a box of its own. */
+export function ganttTie(a: GanttEnds, b: GanttEnds, type: GanttLink): { x: number; y: number; width: number; height: number; d: string } {
+  const way = b.y > a.y ? 1 : -1;
+  const [from, to] = [door(a, type[0] === 'F'), door(b, type[1] === 'F')];
+  const [out, land] = [a.y + way * (a.stone ? 8 : 6), landing(b, way)];
+  const bend = Math.min(HANGS, Math.abs(land - out) / 2);
+  const [x, y] = [Math.floor(Math.min(from, to)) - 1, Math.floor(Math.min(out, land)) - 1];
+  const at = (across: number, down: number) => `${Math.round((across - x) * 10) / 10} ${Math.round((down - y) * 10) / 10}`;
+  return {
+    x,
+    y,
+    width: Math.ceil(Math.max(from, to)) + 1 - x,
+    height: Math.ceil(Math.max(out, land)) + 1 - y,
+    d: `M${at(from, out)}C${at(from, out + way * bend)} ${at(to, land - way * bend)} ${at(to, land)}`,
+  };
 }
 
 /** Where some words stand at the marks: `x` is their edge at `from`'s side. */

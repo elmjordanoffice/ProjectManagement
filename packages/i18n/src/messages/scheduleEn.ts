@@ -107,7 +107,14 @@ export const scheduleEn = {
   openPhase: 'Open {name}',
   letGo: 'Close this line',
   lengthened: '{name} has a new length.',
-  dragged: { from: 'After {name}' },
+  dragged: {
+    from: 'After {name}',
+    /** While a bar in the hand stands where it stood. */
+    same: 'As it is now',
+    /** Said after what was changed, once the server has worked it out. */
+    took: p('{count} task moved with it.', '{count} tasks moved with it.'),
+    alone: 'Nothing else had to move.',
+  },
   foot: {
     lands: 'Go-live lands on ',
     basis: 'if the rest goes to plan',

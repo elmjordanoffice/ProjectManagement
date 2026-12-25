@@ -14,7 +14,8 @@ export interface PlanSaid {
 /** Who says it where the person is looking: the newest opened says it. */
 const hearing: ((said: PlanSaid) => void)[] = [];
 
-type Say = (words: string, action?: { label: string; run: () => void }) => void;
+/** `name` is what an undo calls the change, where the words say more than that. */
+type Say = (words: string, action?: { label: string; run: () => void; name?: string }) => void;
 
 /** Says it in the page or the panel that listens, and as a notice over any other page. */
 export function useSaid(): { success: Say; error: Say; ask: Say } {
@@ -23,7 +24,7 @@ export function useSaid(): { success: Say; error: Say; ask: Say } {
     const say =
       (tone: PlanSaid['tone']): Say =>
       (words, action) => {
-        if (tone === 'success' && action) nameStep(action.run, words);
+        if (tone === 'success' && action) nameStep(action.run, action.name ?? words);
         const hear = hearing.at(-1);
         if (hear) hear({ tone, words, ...(action ? { undo: action.run } : {}) });
         else toast[tone](words, action);
