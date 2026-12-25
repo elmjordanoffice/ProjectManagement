@@ -841,28 +841,36 @@ const checks: Check[] = [
       width: 1440,
       run: async (page, lang) => {
         const main = page.getByRole('main');
-        const waits = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: pick(lang, 'Confirm', 'تأكيد') }) });
+        const confirm = page.getByRole('button', { name: pick(lang, 'Confirm', 'تأكيد') });
         const more = page.getByRole('button', { name: pick(lang, 'More for this fact', 'المزيد لهذه المعلومة') });
-        const checked = main.getByRole('listitem').filter({ hasNot: page.getByRole('button', { name: pick(lang, 'Confirm', 'تأكيد') }) });
+        const [waits, checked] = [main.getByRole('listitem').filter({ has: confirm }), main.getByRole('listitem').filter({ hasNot: confirm })];
+        // Those that somebody has checked are folded away while others of their kind wait.
+        if (does === 'change') await main.getByRole('button', { name: pick(lang, 'Show the', 'إظهار') }).first().click();
         const [first, then] = [(does === 'leave' ? waits : checked).getByRole('button').and(more).first(), waits.getByRole('button').and(more).nth(1)];
-        const [one, other] = [await first.getAttribute('aria-label'), await then.getAttribute('aria-label')];
-        const named = (name: string | null) => main.getByRole('button', { name: name!, exact: true });
+        const [one, other] = [(await first.getAttribute('aria-label'))!, (await then.getAttribute('aria-label'))!];
+        const named = (name: string) => main.getByRole('button', { name, exact: true });
         const panel = page.getByRole('dialog', { name: does === 'leave' ? pick(lang, 'Leave this fact out?', 'استبعاد هذه المعلومة؟') : pick(lang, 'Change the fact', 'تعديل المعلومة') });
-        const inMenu = does === 'leave' ? pick(lang, 'It isn’t in the ', 'ليست في ') : pick(lang, 'Change it', 'تعديلها');
         const held: string[] = [];
         for (const name of [one, other]) {
-          await named(name).click();
-          await page.getByRole('menuitem', { name: inMenu }).click();
+          // By keyboard: the panel that is open lies over the ends of the rows, at every width, and a pointer doesn't reach them.
+          await named(name).press('Enter');
+          await page.getByRole('menuitem', { name: does === 'leave' ? pick(lang, 'It isn’t in the ', 'ليست في ') : pick(lang, 'Change it', 'تعديلها') }).press('Enter');
           await panel.waitFor();
-          held.push(await panel.innerText());
+          await page.waitForTimeout(400);
+          const fields = await panel.getByRole('textbox').evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value));
+          held.push([await panel.innerText(), ...fields].join(' | '));
         }
-        if (held[0] === held[1]) return `the panel still shows "${one}"`;
+        if (held[0] === held[1]) return `the panel still holds "${one}"`;
         if (does === 'leave') await panel.getByRole('radio').first().click();
         await panel.getByRole('button', { name: does === 'leave' ? pick(lang, 'Leave it out', 'استبعادها') : pick(lang, 'Save', 'حفظ'), exact: true }).click();
         await panel.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => undefined);
         if (await panel.count()) return `it isn’t kept: ${(await panel.innerText()).slice(-160)}`;
         if (!(await named(one).count())) return `what was kept is said of "${one}", which nobody pressed`;
-        return (await named(other).count()) ? `"${other}" still waits` : null;
+        if (await named(other).count()) return `"${other}" still waits`;
+        // It says what it said: nothing in it was changed.
+        const plain = (words: string) => asWritten(words).replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
+        const says = plain(other.slice(other.indexOf(': ') + 2));
+        return plain(await main.innerText()).includes(says) ? null : `"${says}" is nowhere on the page any more`;
       },
     }),
   ),
