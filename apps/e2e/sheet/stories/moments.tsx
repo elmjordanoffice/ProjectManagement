@@ -6,7 +6,7 @@ import { usePathname, walksTo } from '../router';
 import { served, type Answers } from '../served';
 import type { Stories } from '../story';
 
-/** Both pages of the demo project on 10 March 2027. The sidebar leads from one to the other: Plan was left on the Schedule. */
+/** Both pages of the demo project on 10 March 2027. Here the sidebar's Plan stands for every way from the one to the other. */
 function Both() {
   walksTo({ '/today': '/today', '/today/all': '/today', '/plan': '/plan/schedule' });
   return usePathname() === '/today' ? <Today /> : <Schedule />;
