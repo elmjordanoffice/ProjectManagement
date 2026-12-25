@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
-import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
+import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDone, slipDue, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
 const seen = (text: string) => text.replaceAll('\u00A0', ' ').replace(/[\u2066\u2068\u2069]/g, '');
@@ -45,6 +45,11 @@ describe('the words of the dates', () => {
     expect([1, 2, 3, 11].map((n) => seen(slipLateness('en', -n)))).toEqual(['1 day early', '2 days early', '3 days early', '11 days early']);
     expect([1, 2, 3, 11].map((n) => seen(slipLateness('ar', -n)))).toEqual(['قبل موعده بيوم واحد', 'قبل موعده بيومين', 'قبل موعده بـ3 أيام', 'قبل موعده بـ11 يومًا']);
     expect([slipLateness('en', 0), slipLateness('ar', 0)]).toEqual(['on its date', 'في موعده']);
+  });
+
+  it('say after a verb how a day stood to its date', () => {
+    expect([-2, 0, 1, 3].map((n) => seen(slipDone('en', n)))).toEqual(['2 days early', 'on its date', '1 day late', '3 days late']);
+    expect([-2, 0, 1, 2, 3, 11, 100].map((n) => seen(slipDone('ar', n)))).toEqual(['قبل موعده بيومين', 'في موعده', 'بعد موعده بيوم واحد', 'بعد موعده بيومين', 'بعد موعده بـ3 أيام', 'بعد موعده بـ11 يومًا', 'بعد موعده بـ100 يوم']);
   });
 
   it('count lateness against both dates while two stand', () => {
