@@ -188,11 +188,11 @@ describe('a draft', () => {
 });
 
 describe('what stays in memory alone', () => {
-  it('is the private review, how sure somebody is, and the words that go with that', () => {
-    expect(Object.entries(DRAFTS).flatMap(([kind, { on }]) => (on === 'memory' ? [kind] : []))).toEqual(['review', 'habit', 'checkIn', 'landing']);
+  it('is the private review, what is begun from somebody’s message, how sure somebody is, and the words that go with that', () => {
+    expect(Object.entries(DRAFTS).flatMap(([kind, { on }]) => (on === 'memory' ? [kind] : []))).toEqual(['review', 'fromMessage', 'habit', 'checkIn', 'landing']);
   });
 
-  it.each(['review', 'habit', 'checkIn', 'landing'] as const)('%s: never on the device, there again in this tab, and gone with the person', async (kind) => {
+  it.each(['review', 'fromMessage', 'habit', 'checkIn', 'landing'] as const)('%s: never on the device, there again in this tab, and gone with the person', async (kind) => {
     const tab = await openTab();
     await tab.keepFor('layla');
     const name = at(LAYLA, kind, 'x1');
