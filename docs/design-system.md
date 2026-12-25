@@ -297,10 +297,9 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | `standard` | damping ratio 1 | 250 ms | Layout changes, rows inserting, panels opening |
 | `emphasised` | damping ratio 0.85 | 350 ms | Sheets and the command palette arriving; Deputy's panel |
 | `reveal` | timing, ease-out | 450 ms, staggered 45 ms per item (at most 8) | Cards rising 12 px and fading in when a screen opens |
-| `moves.ringFill` | as `standard` | 250 ms | A ring fills from the value the person last saw to the current one (section 14.5) |
 
 - Springs are defined by duration and damping ratio (Reanimated 4 supports both on native and web), so they can be interrupted and reversed mid-flight.
-- The moves are hooks in `apps/app/src/ui/motion.ts` (`useRingFill`, which the Today ring fills with), with their arithmetic in `moves.ts` and its tests. A card opening into its page, the other move the owner names, comes with the native app (`docs/redesign.md` section 6). A ring with no earlier value is drawn at its value without filling.
+- A card opening into its page comes with the native app (`docs/redesign.md` section 6).
 - Sheets follow the finger when dragged and settle with the release velocity.
 - Things appear from their trigger, and go back the way they came: a menu grows from its button; the search from the top centre; a panel comes 28 points from the side of what was pressed. What was pressed stays lit meanwhile. A box and its words move and fade as one, at the box's final size; it is never seen empty or cut (`docs/architecture.md` section 7.6).
 

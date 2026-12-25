@@ -5,7 +5,7 @@ import { healthPageWords, interpolate, overWeeks, weekOver } from '@almodeer/i18
 import { Drawing, Face, Shapes } from '../drawings';
 import { useLook, Words } from '../kit';
 import { PARTY_SIDE } from '../lib/partySide';
-import { initialsOf } from '../ui/Bits';
+import { initialsOf } from '../ui/initials';
 import type { Load } from './contract';
 
 /** A day of work, tall. */
