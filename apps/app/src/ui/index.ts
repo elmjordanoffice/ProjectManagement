@@ -1,5 +1,6 @@
 export * from './DeputyStone';
 export * from './Icon';
+export * from './initials';
 export * from './Press';
 export * from './Spinner';
 export * from './States';
