@@ -13,6 +13,7 @@ import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, Row, Rows, us
 import { useSaving } from '../../lib/useSaving';
 import type { ChangeItem } from '../../money/data';
 import { PAGE_HREF } from '../../shell/navOrder';
+import { useShut } from '../../state/goOn';
 import { Clause } from '../clauses';
 import { ExportPanel } from '../ExportPanel';
 import { Two } from '../Two';
@@ -52,6 +53,8 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
   // The box on the page and the panel with everything a request holds write the same one.
   const written = useRequestForm(null, today);
   const { tell, said } = useSaid('changes-said');
+  const close = useShut(open, setOpen);
+  const done = (words: string) => tell(words, undefined, !close());
   const now = standingRequest(log, just);
   const boxed = !readOnly && (asking || !now);
   const waiting = log.filter(({ status }) => status === 'assessing').length;
@@ -59,9 +62,8 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
   const record = async (input: RequestInput) => {
     const { id } = await acts.record(input);
     setAsking(false);
-    setOpen(null);
     setJust(id);
-    land(RECORDED);
+    if (close()) land(RECORDED);
   };
   return (
     <>
@@ -93,7 +95,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
           </View>
         </Band>
       </ScopeFrame>
-      {open === 'new' ? <RequestPanel request={null} today={today} askers={askers} onSave={record} onClose={() => setOpen(null)} /> : null}
+      {open === 'new' ? <RequestPanel request={null} today={today} askers={askers} onSave={record} onClose={close} /> : null}
       {open === 'words' && now ? (
         <RequestPanel
           key={now.id}
@@ -102,10 +104,9 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
           askers={askers}
           onSave={async (input, version) => {
             await acts.reword({ id: now.id, version }, input);
-            setOpen(null);
-            tell(w.ask.wordsSaved);
+            done(w.ask.wordsSaved);
           }}
-          onClose={() => setOpen(null)}
+          onClose={close}
         />
       ) : null}
       {open === 'day' && now ? (
@@ -115,13 +116,12 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
           from={now.receivedOn}
           onSave={async (day) => {
             await acts.setAssessBy(now, day);
-            setOpen(null);
-            tell(weighTold({ locale, today }, day));
+            done(weighTold({ locale, today }, day));
           }}
-          onClose={() => setOpen(null)}
+          onClose={close}
         />
       ) : null}
-      <ExportPanel open={open === 'export'} onClose={() => setOpen(null)} title={m.money.changes.exportTitle} link={acts.exportLink} />
+      <ExportPanel open={open === 'export'} onClose={close} title={m.money.changes.exportTitle} link={acts.exportLink} />
     </>
   );
 }

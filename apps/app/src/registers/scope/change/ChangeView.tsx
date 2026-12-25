@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { changeStands, interpolate, isolateName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
+import { useShut } from '../../../state/goOn';
 import { Clause, ClauseSources } from '../../clauses';
 import { Refused } from '../../Refused';
 import { Subject } from '../../Subject';
@@ -46,7 +47,9 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
   useInFrame({ name, back: { words: m.registerPages.views.changes, href: CHANGES } });
   const [open, setOpen] = useState<ChangeOpen>(opens);
   const { tell, said } = useSaid('change-said');
-  const paper = usePaperPanels({ seen, acts, open: open === 'words' || open === 'day' ? null : open, onOpen: setOpen, tell, attach });
+  const close = useShut(open, setOpen);
+  const done = (words: string) => tell(words, undefined, !close());
+  const paper = usePaperPanels({ seen, acts, open: open === 'words' || open === 'day' ? null : open, onClose: close, onDone: done, attach });
   const assessing = request.status === 'assessing';
   // What Deputy makes of it helps the answer, so it comes before one; until it has read it, the answer comes first.
   const readFirst = assessing && !!page.reading;
@@ -56,7 +59,6 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
   // It came with no day from the contract, and nobody has set one.
   const undated = assessing && !request.assessBy;
   const at = { locale, today };
-  const close = () => setOpen(null);
   const come = [
     request.origin === 'our_side' ? w.ask.ourOwn : null,
     interpolate(request.from ? w.ask.from : w.ask.on, { name: request.from ? isolateName(locale, request.from.name) : '', day: slipDay(at, request.receivedOn) }),
@@ -130,8 +132,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
           askers={seen.askers}
           onSave={async (input, version) => {
             await acts.reword(version, input);
-            close();
-            tell(w.ask.wordsSaved);
+            done(w.ask.wordsSaved);
           }}
           onClose={close}
         />
@@ -143,8 +144,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
           from={request.receivedOn}
           onSave={async (day) => {
             await acts.setAssessBy(day);
-            close();
-            tell(weighTold({ locale, today }, day));
+            done(weighTold({ locale, today }, day));
           }}
           onClose={close}
         />

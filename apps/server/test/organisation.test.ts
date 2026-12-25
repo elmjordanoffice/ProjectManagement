@@ -66,7 +66,7 @@ describe('changing the organisation', () => {
     const { version } = await h.api('faris').organisation.updateGeneral.mutate({ name: 'Sarab Systems Ltd', projectCreation: 'listed', version: before.version });
     expect(await refusal(h.api('maha').organisation.updateGeneral.mutate({ name: 'Sarab', projectCreation: 'members', version: before.version }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
     expect(await h.api('maha').organisation.general.query()).toEqual({ name: 'Sarab Systems Ltd', projectCreation: 'listed', version });
-    const audit = await h.owner.query("select details from audit_event where action = 'organisation.settings' order by at desc limit 1");
+    const audit = await h.owner.query("select details from audit_event where action = 'organisation.settings' order by at desc, cmin::text::bigint desc limit 1");
     expect(audit.rows[0].details).toEqual({ changed: ['name', 'projectCreation'], project_creation: 'listed' });
     await h.api('faris').organisation.updateGeneral.mutate({ name: 'Sarab Systems', projectCreation: 'members', version });
   });

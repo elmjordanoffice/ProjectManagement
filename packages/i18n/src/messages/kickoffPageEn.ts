@@ -47,7 +47,7 @@ export const kickoffPageEn = {
   check: { title: 'Check {value}', body: 'Neither the confirmed facts nor the charter gives it.' },
   /** Why what was typed isn't kept yet. */
   unfit: { slide: 'A slide needs a title.', email: 'It needs a subject and a message.' },
-  edit: { slides: 'The slides', slide: 'Change slide {number}', email: 'Change the email', add: 'Add a slide', up: 'Move up', place: 'Slide {number} of {count}', out: 'Take it out', took: 'Slide {number} was taken out' },
+  edit: { slides: 'The slides', slide: 'Change slide {number}', email: 'Change the email', add: 'Add a slide', up: 'Move up', place: 'Slide {number} of {count}', out: 'Take it out', took: 'Slide {number} was taken out', gone: 'This slide is no longer there.' },
   again: { menu: 'Have it written again', body: 'Deputy writes it anew from the approved charter. What you changed in this one isn’t kept.', go: 'Write it again' },
   sent: { menu: 'Mark as sent', title: 'Mark the email as sent', body: 'Do this once it has gone from your own email.', after: 'It can’t be changed after that. The open points in it count as raised with the client.' },
   goBack: 'Go back',

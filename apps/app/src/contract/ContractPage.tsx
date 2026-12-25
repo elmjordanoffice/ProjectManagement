@@ -15,6 +15,7 @@ import { useLetter } from '../matters/letter';
 import { askQuestion, type AskedQuestion } from '../matters/questions';
 import { usePlanLive } from '../plan/data';
 import { PAGE_HREF } from '../shell/nav';
+import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
 import { lostOf } from '../ui/untilHere';
@@ -322,7 +323,8 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
   const { project } = useSession();
   const readOnly = !!project?.archivedOn;
   const [open, setOpen] = useState<Open | null>(null);
-  const shut = () => setOpen(null);
+  const turn = useTurn(open, setOpen);
+  const shut = () => turn(null);
   const { dates, view, setup, proposal, proposing, state, contractId } = data;
   /** A rule as it stands by now, for whoever changes it: somebody else may have, or have taken it off the calendar or put it back. */
   const ruleNow = (id: string): { existing?: DueRule; version?: number } => {
@@ -412,7 +414,7 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
   const row = open?.is === 'date' ? rows.concat(check).find((r) => rowKey(r) === open.key) : undefined;
   const share = open?.is === 'share' || open?.is === 'event' ? view.shares.find((s) => s.id === open.id) : undefined;
   const promise = open?.is === 'promise' ? undated.promises.find((p) => p.id === open.id) : undefined;
-  const fromList = (is: 'dates' | 'undated', back: boolean) => () => setOpen(back ? { is } : null);
+  const fromList = (is: 'dates' | 'undated', back: boolean) => () => turn(back ? { is } : null);
   const documentIdOf = (passageId: string) => {
     for (const s of view.shares) {
       const clause = clauses(s.id);

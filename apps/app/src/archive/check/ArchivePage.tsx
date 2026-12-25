@@ -19,6 +19,7 @@ import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh, type ArchiveCheck } from '../data';
@@ -61,7 +62,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const task = useTaskSheet().open;
   const files = useArchiveItems();
   const [panel, setPanel] = useState<Open | null>(null);
-  const shut = () => setPanel(null);
+  const shut = useShut(panel, setPanel);
   const date = (on: string) => slipDay({ locale, today }, on);
   const num = (n: number) => formatNumber(locale, n);
   const manager = projectRole === 'manager';

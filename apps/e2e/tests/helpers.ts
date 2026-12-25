@@ -191,9 +191,9 @@ export const DEMO = {
 
 type ReadingState = { canManage: boolean; run: { status: string } | null; counts: { proposed: number } | null };
 
-/** A tRPC query or mutation over plain HTTP, in the demo organisation. */
-function call(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation') {
-  const headers = { 'x-almodeer-org': DEMO.org };
+/** A tRPC query or mutation over plain HTTP, in the demo organisation unless another is named. */
+function call(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation', org: string = DEMO.org) {
+  const headers = { 'x-almodeer-org': org };
   return kind === 'query'
     ? request.get(`/trpc/${procedure}?input=${encodeURIComponent(JSON.stringify({ json: input }))}`, { headers })
     : request.post(`/trpc/${procedure}`, { data: { json: input }, headers });
@@ -206,8 +206,8 @@ export async function signedIn(request: APIRequestContext, email: string): Promi
 }
 
 /** Calls a tRPC query or mutation over plain HTTP, as the person signed in on this request context. */
-export async function trpc<T>(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
-  const res = await call(request, procedure, input, kind);
+export async function trpc<T>(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation', org?: string): Promise<T> {
+  const res = await call(request, procedure, input, kind, org);
   expect(res.ok(), `${procedure}: ${res.status()}`).toBe(true);
   return ((await res.json()) as { result: { data: { json: T } } }).result.data.json;
 }

@@ -13,6 +13,7 @@ import { useFolding } from '../kit/frame/useFolding';
 import { useKeysRoom } from '../kit/frame/useKeysRoom';
 import { BenchLine } from '../kit/Workbench';
 import { httpStatus, useTRPC } from '../lib/trpc';
+import { useShut } from '../state/goOn';
 import { useSession, type ProjectSummary } from '../state/session';
 import { Icon } from '../ui/Icon';
 import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleTextIcon, DotsThreeIcon, EyeIcon, EyeSlashIcon, ListChecksIcon, MagnifyingGlassIcon, MegaphoneIcon, PushPinIcon, QuotesIcon } from '../ui/icons';
@@ -169,7 +170,7 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
     },
     [cards],
   );
-  const shut = useCallback(() => setOpened(null), []);
+  const shut = useShut(opened, setOpened);
 
   // The first message of all is seen from its press on, and so is a first one that wasn't sent.
   const unsent = outbox.useAll(useOutboxPlace()).length > 0;

@@ -11,7 +11,7 @@ export interface Approving {
   rowVersion: number;
 }
 
-export function ApprovePlan({ of, desk, named, changes: { approve }, why, onClose }: { of: Approving; desk: Desk; named: string; changes: PlanChanges; why: (error: unknown) => string; onClose: () => void }) {
+export function ApprovePlan({ of, desk, named, changes: { approve }, why, onClose }: { of: Approving; desk: Desk; named: string; changes: PlanChanges; why: (error: unknown) => string; /** Whether it was still open. */ onClose: () => boolean }) {
   const { locale, m } = useLook();
   const words = planPageWords(locale);
   const w = words.approve;
@@ -35,8 +35,7 @@ export function ApprovePlan({ of, desk, named, changes: { approve }, why, onClos
                   {
                     onSuccess: () => {
                       tell(words.told.approved);
-                      onClose();
-                      land('about');
+                      if (onClose()) land('about');
                     },
                   },
                 )

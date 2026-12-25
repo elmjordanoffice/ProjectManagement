@@ -37,7 +37,7 @@ const refuses = (error: string) => () => {
 
 /** What a person decided, as the audit trail holds it. */
 const audited = async () =>
-  (await owner.query<{ action: string }>("select action from audit_event where project_id = $1 and action like 'contract_item.%' order by at, id", [DEMO.project])).rows.map((r) => r.action);
+  (await owner.query<{ action: string }>("select action from audit_event where project_id = $1 and action like 'contract_item.%' order by at, cmin::text::bigint", [DEMO.project])).rows.map((r) => r.action);
 
 beforeAll(async () => {
   await prepareTestDatabase();

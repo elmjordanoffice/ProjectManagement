@@ -12,12 +12,13 @@ import { planHomeWords, whatIfPageWords } from '@almodeer/i18n';
 import { Offers } from '../drawings/slip';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, Filter, Go, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
-import type { MenuWay } from '../kit/parts/contract';
+import { Act, Awaited, Filter, Go, Loading, Menu, NotLoaded, Row, Rows, Second, Tool } from '../kit/parts';
+import type { LoadingProps, MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
 import { usePlanLive } from '../plan/data';
+import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
 import { ContractDates, Counts, Headline } from './Answer';
@@ -46,6 +47,10 @@ type Open =
   | { kind: 'rename' | 'delete'; option: Option }
   | null;
 
+/** The room that a change takes, while it is on its way. */
+const coming = (phone: boolean): LoadingProps['blocks'] =>
+  phone ? [{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 200 }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 150 }, { kind: 'title' }, { kind: 'rows', count: 6 }];
+
 export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   const { locale, layout, m } = useLook();
   const manages = useManagesProject();
@@ -63,7 +68,7 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
       {failed ? (
         <NotLoaded error={failed.error} onRetry={() => void Promise.all([dates.refetch(), plan.refetch()])} />
       ) : (
-        <Loading blocks={layout === 'phone' ? [{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 200 }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 150 }, { kind: 'title' }, { kind: 'rows', count: 6 }]} />
+        <Loading blocks={coming(layout === 'phone')} />
       )}
     </Workbench>
   );
@@ -75,7 +80,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   const { layout } = useLook();
   const phone = layout === 'phone';
   const [open, setOpen] = useState<Open>(null);
-  const close = () => setOpen(null);
+  const close = useShut(open, setOpen);
   // Side by side, the bar moves the one that is ticked: the first shown until another is.
   const [ticked, setTicked] = useState<string | null>(null);
   const pickable = page.shown.filter((o) => o.state !== 'moved');
@@ -96,17 +101,24 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       <SideBySide page={page} picked={picked} onPick={(option) => setTicked(option.key)} />
     ) : dates.finished && !chosen ? (
       <Said title={w.finished.title} body={w.finished.body} />
-    ) : nothing && !chosen ? (
-      <Said title={w.noPlan.title} body={w.noPlan.body}>
-        <Go href="/plan/schedule">{w.noPlan.schedule}</Go>
-      </Said>
-    ) : page.missing ? (
+    ) : page.looked === 'gone' && page.arriving && !nothing ? (
+      <View style={{ gap: 18 }}>
+        <Words>{w.says.gone}</Words>
+        <Start page={page} begin={begin} first={!some} />
+      </View>
+    ) : page.looked === 'gone' ? (
       <View style={{ gap: 6, paddingTop: 12 }}>
         <Words>{w.gone}</Words>
         <View style={{ flexDirection: 'row' }}>
           <Act href="/plan/what-if">{w.name}</Act>
         </View>
       </View>
+    ) : page.looked !== 'here' ? (
+      <Awaited looked={page.looked} reading={page.reading} blocks={coming(phone)} />
+    ) : nothing && !chosen ? (
+      <Said title={w.noPlan.title} body={w.noPlan.body}>
+        <Go href="/plan/schedule">{w.noPlan.schedule}</Go>
+      </Said>
     ) : !chosen ? (
       <Start page={page} begin={begin} first={!some} />
     ) : (

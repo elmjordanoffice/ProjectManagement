@@ -261,6 +261,8 @@ test('a full table is found again as it was left, once a decision was opened fro
   await expect(table.locator('[data-row]').last()).toHaveText(named);
   await expect.poll(async () => Math.abs((await down()) - left)).toBeLessThan(4);
   await expect(table.locator('[data-row]').last()).toBeFocused();
+  // It was pressed with a pointer, so the keyboard waits there without a ring.
+  await expect(table.locator('[data-row]').last()).toHaveCSS('outline-style', 'none');
 });
 
 /** How many entries the list holds and how many need attention, in its own line. */
@@ -655,8 +657,21 @@ test('two managers set the days of one report at once: the second is told what t
   const kept = (await rule())!;
   expect(kept).toMatchObject({ every: { n: 1, unit: 'months' }, firstOn: '2027-03-24', remindDays: 3 });
 
-  // The plan as it was, for the tests after this one.
+  // Hana stops them and sets others while Layla changes them: the others are what stands now, and a second press saves over them.
+  await layla.getByRole('button', { name: new RegExp(`^Change the days of: .*${what}`) }).click();
+  await days.getByRole('textbox', { name: 'The first one' }).fill('26 March 2027');
   await trpc(hana.request, 'reports.stopSchedule', { id: kept.id, version: kept.version }, 'mutation');
+  await trpc(hana.request, 'reports.schedule', { itemId, version: null, kind: 'client_progress', audiencePartyId: client, language: 'en', templateId: null, every: { n: 3, unit: 'weeks' }, firstOn: '2027-04-07', remindDays: 4 }, 'mutation');
+  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
+  await expect(days.getByRole('alert')).toContainText('Someone changed “The first one” while you were writing.');
+  await expect(days.getByText(/Now: .*7\sApril/)).toBeVisible();
+  await days.getByRole('button', { name: 'Set these days', exact: true }).click();
+  await expect(days).toHaveCount(0);
+  const last = (await rule())!;
+  expect(last).toMatchObject({ every: { n: 3, unit: 'weeks' }, firstOn: '2027-03-26', remindDays: 4 });
+
+  // The plan as it was, for the tests after this one.
+  await trpc(hana.request, 'reports.stopSchedule', { id: last.id, version: last.version }, 'mutation');
   const now = (await trpc<{ items: { id: string; version: number }[] }>(hana.request, 'communication.items', { projectId: DEMO.project }, 'query')).items.find((one) => one.id === itemId)!;
   await trpc(hana.request, 'registers.setAside', { table: 'communication_item', id: itemId, version: now.version, reason: 'Only for this test' }, 'mutation');
   await Promise.all([layla, hana].map((page) => page.context().close()));

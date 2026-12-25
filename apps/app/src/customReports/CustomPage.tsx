@@ -11,6 +11,7 @@ import { interpolate, isolateName, keptDroppedText, personName, type RefusalForW
 import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, PageHead, Panel, Row, Rows, Second, Tile, TileActs, TilePage, useLook, useTell, useTilesInFrame, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { REPORTS_PAGE } from '../reports/page/hrefs';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { savedReportHref, useAnswer, useCatalogue, useReadsCustomReports, useRefreshSaved, useRun, useSaved } from './data';
 import { QueryForm } from './QueryForm';
@@ -55,6 +56,7 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
   const [draft, setDraft] = useState<ReportQueryDraft | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
   const [open, setOpen] = useState<'form' | 'keep' | null>(null);
+  const shut = useShut(open, setOpen);
   const answer = useAnswer(askId);
   const run = useRun(draft);
   const answered = answer.data?.state === 'answered' ? answer.data : null;
@@ -141,7 +143,7 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
       ) : null}
       {open === 'form' ? (
         <QueryForm
-          onClose={() => setOpen(null)}
+          onClose={shut}
           catalogue={catalogue}
           initial={draft}
           onRun={(next) => {
@@ -152,7 +154,7 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
           }}
         />
       ) : null}
-      {open === 'keep' && draft ? <Keep onClose={() => setOpen(null)} suggested={asked ?? describeQuery({ m, locale }, draft, namesOf(catalogue), null)} request={asked} draft={draft} actionId={actionId} /> : null}
+      {open === 'keep' && draft ? <Keep onClose={shut} suggested={asked ?? describeQuery({ m, locale }, draft, namesOf(catalogue), null)} request={asked} draft={draft} actionId={actionId} /> : null}
     </>
   );
 }

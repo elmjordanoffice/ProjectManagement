@@ -9,6 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { headlines, interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, type HeadlineSum } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode } from '../../lib/trpc';
+import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui/Icon';
 import { DotsThreeIcon, LockSimpleIcon } from '../../ui/icons';
@@ -65,7 +66,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
   const library = useLibrary();
   const org = useOrgLessons();
   const [open, setOpen] = useState<{ is: 'owner'; of: Touch } | { is: 'item'; id: string } | null>(null);
-  const shut = () => setOpen(null);
+  const shut = useShut(open, setOpen);
   const again = useAnswer(l.id);
   const today = library.data?.today ?? l.recordedOn;
   const at = { locale, today };

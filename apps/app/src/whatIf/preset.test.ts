@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WhatIfPlan } from '@almodeer/domain';
 import { signTry, tryHref, wayTry, type RehearsalSign } from '@almodeer/domain';
-import { presetFrom, type PresetParams } from './preset';
+import { planHas, presetFrom, type PresetParams } from './preset';
 
 const ID = (n: number) => `01a230c3-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const task = (id: string, name: string, duration: number, parentId: string | null = null) => ({ id, name, duration, parentId });
@@ -29,6 +29,23 @@ describe('a new scenario started from its address (the rehearsal room’s "Try i
     expect(presetFrom({ change: 'overlap', link: ID(10), from: ID(2), share: '40' }, plan).changes).toEqual([{ kind: 'overlap', linkId: ID(10), fromTaskId: ID(2), percent: 40 }]);
     expect(presetFrom({ change: 'days_off', on: '2027-05-16' }, plan).changes).toEqual([{ kind: 'daysOff', from: '2027-05-16', to: '2027-05-16' }]);
     expect(presetFrom({ change: 'start', task: ID(4), on: '2027-04-01' }, plan).changes).toEqual([{ kind: 'start', taskId: ID(4), on: '2027-04-01' }]);
+  });
+
+  it('knows whether the plan has what each kind is about, which the plan at hand may be too early for', () => {
+    for (const change of ['duration', 'start', 'side_by_side']) {
+      expect(planHas({ change, task: ID(3) }, plan)).toBe(true);
+      expect(planHas({ change, task: ID(99) }, plan)).toBe(false);
+      expect(planHas({ change }, plan)).toBe(false);
+    }
+    expect(planHas({ change: 'dependency', entry: ID(20) }, plan)).toBe(true);
+    expect(planHas({ change: 'dependency', entry: ID(21) }, plan)).toBe(false);
+    expect(planHas({ change: 'assumption', entry: ID(21) }, plan)).toBe(true);
+    expect(planHas({ change: 'assumption', entry: ID(20) }, plan)).toBe(false);
+    expect(planHas({ change: 'overlap', link: ID(10), from: ID(2) }, plan)).toBe(true);
+    expect(planHas({ change: 'overlap', link: ID(99), from: ID(2) }, plan)).toBe(false);
+    expect(planHas({ change: 'overlap', link: ID(10), from: ID(99) }, plan)).toBe(false);
+    // Nothing of the plan is named, so nothing of it can be missing.
+    for (const params of [{}, { change: 'days_off', on: '2027-05-16' }, { change: 'base', base: 'pace' }, { name: 'Mine' }, { change: 'else', task: ID(99) }]) expect(planHas(params, plan)).toBe(true);
   });
 
   it('opens with the name alone for a kind with no change, and empty for anything that does not read', () => {

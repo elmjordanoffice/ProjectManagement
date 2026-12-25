@@ -9,13 +9,15 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { StakeholderPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
 import { Countdown, Face } from '../drawings';
-import { Act, Acts, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, AwaitedPanel, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
 import { own } from '../knowledge/words';
+import { together, useLooked } from '../lib/looked';
 import { usePlan } from '../plan/data';
-import { useRegisterReach, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
+import { useMessages, useRegisterReach, useStakeholders, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { viewsOffered } from '../registers/views';
 import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useDid } from '../state/history';
 import { Icon } from '../ui/Icon';
@@ -74,10 +76,13 @@ function Loaded({ read }: { read: StakesRead }) {
   const answer = useNeeded(acts, w, (key) => land(`next:${key}`));
   const { manages, edits, audiences, people, messages, drafts } = read;
   const open = (id: string | undefined) => router.setParams({ entry: id });
-  const close = () => setBeside(null);
+  const close = useShut(beside, setBeside);
+  const leave = useShut(entry ?? null, () => open(undefined));
   const says = headlineFor({ locale, today: read.today }, { manages, audiences, people: people.length, messages: messages.length });
   const person = [...people, ...drafts.people].find((r) => r.id === entry) ?? null;
   const message = person ? null : ([...messages, ...drafts.messages].find((i) => i.id === entry) ?? null);
+  const reading = together(useStakeholders(), useMessages());
+  const looked = useLooked(entry ?? null, !!person || !!message, reading);
   const nothing = !audiences.length && !people.length && !drafts.people.length && !drafts.messages.length;
   // A team member reads the messages that name them, and nobody's place.
   const dealt = edits || people.length > 0;
@@ -170,6 +175,9 @@ function Loaded({ read }: { read: StakesRead }) {
           onDay={() => setBeside({ what: 'days', of: message })}
         />
       ) : null}
+      {looked === 'here' ? null : (
+        <AwaitedPanel looked={looked} reading={reading} title={m.registerPages.pages.stakeholders} gone={m.common.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={() => open(undefined)} />
+      )}
       {beside?.what === 'plan' ? <MessageForm of={null} to={beside.to} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.message.planned)} /> : null}
       {beside?.what === 'message' ? <MessageForm of={messageNow(beside.of)} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
       {beside?.what === 'add' ? <PersonForm of={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.person.added)} /> : null}
@@ -185,7 +193,7 @@ function Loaded({ read }: { read: StakesRead }) {
           onDone={() => {
             close();
             tell(w.aside.done);
-            if (entry === beside.of.id) open(undefined);
+            if (entry === beside.of.id) leave();
           }}
         />
       ) : null}
