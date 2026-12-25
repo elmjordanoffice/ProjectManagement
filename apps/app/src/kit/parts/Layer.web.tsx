@@ -4,7 +4,7 @@ import { SheetToasts } from '../../ui/Toast';
 import { useLook } from '../look';
 import { OwnWords } from '../Words';
 import type { LayerProps } from './Layer';
-import { giveBack, headingsBefore } from './landing';
+import { giveBack, headingsBefore, stands } from './landing';
 import { useWayBack } from './wayBack';
 
 /** What the keyboard was on when something opened. `in` is what that stood in, where that was open itself. */
@@ -14,7 +14,7 @@ interface Opened {
   in: { node: HTMLElement; from: Opened } | null;
 }
 /** One panel may take the place of another, as a date's own takes its list's. Then the first one's opener is the one to go back to. */
-const openerOf = (from: Opened): Opened => (from.in && !from.in.node.isConnected ? openerOf(from.in.from) : from);
+const openerOf = (from: Opened): Opened => (from.in && !stands(from.in.node) ? openerOf(from.in.from) : from);
 
 /** What is open, the latest last. Escape closes only that one. */
 const open: { close: () => void; holds: (node: Node | null) => boolean; node: () => HTMLElement | null; from: Opened }[] = [];
