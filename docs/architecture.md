@@ -1264,7 +1264,7 @@ Tests: `apps/app/src/shell/places.test.ts`, `apps/e2e/tests/feel.spec.ts`.
 
 ### 7.3 The act in view on a phone
 
-- **A card keeps its height** (`apps/app/src/kit/parts/Whole.tsx`). A card of Today's deck stands between the line over it and the tab bar, and what can be done about it is at its foot, so the first action is whole and in one place on every phone. A proof that needs more goes out at its foot, with *Show all of it* (`WholeWay`); the card grows then and the page scrolls, never the card. What is being answered inside a proof has all of it (`useWhole`). From 160 per cent text, and where the window is too short to read any of the proof, the card is as tall as what is in it and the action comes after the first of it.
+- **The first thing to do stands whole over the tab bar**, on every phone still in use (`apps/e2e/sheet/acts.ts`).
 - **No answer moves what sends it.** What comes of a press is said over a card's button, and the lines a chosen day will say are kept free from the start.
 - **What an answer opens comes into view** (`useBringUp`): the page scrolls by what is missing, stops for a finger, and the keyboard stays on the answer.
 - **How sure somebody is of their own work is kept in one press**, with its Undo. A day, and whatever else is said with it, is sent.
@@ -1325,6 +1325,12 @@ Tests: `pages.test.ts`, `fetched.test.ts` and `places.test.ts` in `apps/app/src/
 - **A link that is copied names its project** (`state/address.ts`: `linkTo`, `?in=`). Opened while another project is on the page it changes to the one it names, or, where a browser's own address names only a record, to the one the server says the record is in (`projects.whereIs`, read under row-level security), before anything is shown (`state/InItsProject.tsx`). A project or a record that the person doesn't read is "not shared", in either case the same.
 
 Tests: `apps/server/src/web.test.ts`, `part.test.ts` and `renew.test.ts` in `apps/app/src/lib`, `parts.test.ts` and `firstLoad.test.ts` in `apps/app/src/shell`, `letters.test.ts` in `apps/app/src/theme` (every letter the app writes is in the files, in every weight), `apps/e2e/tests/letters.spec.ts`, and "a part of the app that the browser doesn't have" in `apps/e2e/tests/feel.spec.ts`.
+
+### 7.8 The moments
+
+What moves because something happened, rather than because a box opened. The rules of section 7.6 hold for all of them: only `transform` and `opacity`, everything can be pressed meanwhile, each can be turned round or ended, and with less motion there is a plain change. The code of a moment comes with the page or the part it belongs to, and never with the first load. `apps/e2e/sheet/moments.ts` holds their checks, which run with `pnpm smooth`.
+
+- **Between Today and the Schedule** (`schedule/way.ts`, with its numbers in `crossing.ts`). Each of the two pages stands in a `Between` (`shell/between.tsx`), which says when it comes and when the router lets go of it. `Between` is all that the first load knows: until the Schedule's own code has come, the page simply changes. The page that was let go of is shown again until it has faded, outside `#main`, `inert` and hidden from a screen reader, as with a box. A late task's ticks (`data-late-days`) and the red end of its bar (`data-late-end`) are found by the task's id, and one plain view for each day goes from the one place to the other. Only what can be seen whole on both pages travels. The way waits a frame or two until the days are on their scale. A press or a scroll on the page that came takes away what travels; the page itself goes on fading in. A row named in the address is there at once while a page is still coming, and is slid to otherwise.
 
 ## 8. Files, exports and email
 

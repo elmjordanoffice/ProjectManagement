@@ -3,6 +3,7 @@
  *
  *   node sheet/smooth.ts              every check
  *   node sheet/smooth.ts fold         those whose name holds the word
+ *   node sheet/smooth.ts moment:      what moves as the app is used (`moments.ts`)
  *
  * A box and its words are one thing: they are as strong as each other in every frame, and no edge jumps. It goes the way it
  * came, can be turned round on its way, and while it leaves it takes no press, is out of reach, and has given the keyboard
@@ -11,55 +12,9 @@
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
-import type { View } from './options.ts';
+import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
+import { moments } from './moments.ts';
 import { openStory, steady } from './picture.ts';
-
-type Lang = View['lang'];
-interface Check {
-  name: string;
-  story: string;
-  width: number;
-  height?: number;
-  still?: boolean;
-  /** What is wrong, in words; nothing where all is well. */
-  run: (page: Page, lang: Lang) => Promise<string | null>;
-}
-
-const pick = (lang: Lang, en: string, ar: string) => (lang === 'ar' ? ar : en);
-const FRAME = 1000 / 60;
-/** An edge goes no further than this between two frames, on a phone and on a computer. */
-const STEP = { phone: 64, desktop: 24 } as const;
-
-/** From here on the browser's own movements stand still, and go on by `step`. */
-const hold = (page: Page) =>
-  page.evaluate(() => {
-    const held = new Set<Animation>();
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (...of: Parameters<typeof animate>) {
-      const one = animate.apply(this, of);
-      one.pause();
-      one.currentTime = 0;
-      held.add(one);
-      return one;
-    };
-    Object.assign(window, {
-      step: (by: number) => {
-        for (const one of [...held]) {
-          const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
-          const next = Number(one.currentTime ?? 0) + by;
-          if (one.playState === 'idle' || next >= end) held.delete(one);
-          if (one.playState === 'idle') continue;
-          if (next >= end) one.finish();
-          else one.currentTime = next;
-        }
-        return new Promise((then) => setTimeout(then, 0));
-      },
-    });
-  });
-const step = (page: Page, by = FRAME) => page.evaluate((ms) => (window as unknown as { step: (by: number) => Promise<void> }).step(ms), by);
-const settle = async (page: Page) => {
-  for (let i = 0; i < 8; i += 1) await step(page, 200);
-};
 
 interface Box {
   x: number;
@@ -98,13 +53,6 @@ const box = (page: Page): Promise<Box | null> =>
 const there = async (page: Page) => {
   for (let i = 0; i < 100 && (await box(page))?.leaving !== false; i += 1) await page.waitForTimeout(10);
 };
-
-/** All that was on its way out has gone from the page. */
-const nothingLeft = (page: Page) =>
-  page.waitForFunction(() => !document.querySelector('[data-leaving]'), undefined, { timeout: 1000 }).then(
-    () => true,
-    () => false,
-  );
 
 const apart = (a: Box, b: Box) => Math.max(...(['x', 'y', 'end', 'foot'] as const).map((edge) => Math.abs(a[edge] - b[edge])));
 const strength = ({ layers }: Box) => layers[0] ?? 1;
@@ -387,7 +335,6 @@ const folds: Record<string, Folds> = {
     width: 1440,
     button: () => '[role="menuitem"][aria-expanded]',
   },
-  'all of a card that is cut': { story: 'parts/deck', width: 390, height: 664, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Show all of it', 'عرض الكل')}")` },
   'the facts that are confirmed': { story: 'p4-facts/some', width: 1440, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'confirmed', 'مؤكدة')}")` },
   'why a point is asked': { story: 'p4-plan/charter', width: 1440, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Why', 'السبب')}")` },
   'a slide that holds too much': { story: 'p4-kickoff/long', width: 1440, button: () => '[role="listitem"] [aria-expanded="false"]' },
@@ -621,7 +568,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments];
 
 async function main() {
   const asked = process.argv.slice(2);

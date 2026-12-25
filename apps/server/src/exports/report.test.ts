@@ -72,6 +72,15 @@ describe('one chart set', { timeout: 120_000 }, () => {
   });
 });
 
+describe('the pictures of the drawings', { timeout: 120_000 }, () => {
+  it('draws each at its own size when many are asked for at once, and one that can’t be drawn holds up none after it', async () => {
+    const box = (width: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="10"><rect width="${width}" height="10"/></svg>`;
+    const widths = [20, 0, 40, 60, 80, 100];
+    const drawn = await Promise.allSettled(widths.map((width) => pdf.png(box(width), width, width ? 10 : 0)));
+    expect(drawn.map((d) => (d.status === 'fulfilled' ? d.value.readUInt32BE(16) / 2 : null))).toEqual([20, null, 40, 60, 80, 100]);
+  });
+});
+
 describe('the read-back check', { timeout: 120_000 }, () => {
   it('finds a block left out, a field left in braces and a chart drawn from other data', async () => {
     const report = sampleReport('en');

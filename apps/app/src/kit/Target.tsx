@@ -17,6 +17,8 @@ export interface TargetState {
   hovered: boolean;
   /** The keyboard is on it. */
   focused: boolean;
+  /** Its name is wanted beside its icon: a pointer or the keyboard is on it, and what it opened isn't open, which would lie under the name. */
+  named: boolean;
 }
 
 /** What `ref` holds: something the keyboard can be put on. */
@@ -73,7 +75,8 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const near = useNear(off ? undefined : to.href);
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
-    return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
+    const [over, focused] = [(on.hovered ?? false) && !off, (on.focused ?? false) && keyboard];
+    return { pressed: s.pressed && !off, hovered: over || (lit && !off), focused, named: (over || focused) && !lit };
   };
   const press = useNow((e: GestureResponderEvent) => {
     if (pressed.twice(own, whenOf(e), rest)) return e.preventDefault();

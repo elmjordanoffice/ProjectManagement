@@ -9,7 +9,8 @@ import type { KeptKey } from '../lib/local';
 const inProject = { of: 'project', on: 'device' } as const;
 const inOrganisation = { of: 'organisation', on: 'device' } as const;
 /**
- * Never written on the device: a person's private review, how sure somebody is of their work, and the words that go with that.
+ * Never written on the device: a person's private review, how sure somebody is of their work, and the words that go with that;
+ * and a message's own words, which whoever wrote them may still take away.
  * It stays in the tab's memory, so it is there again when a panel is, and gone when the app is loaded again.
  */
 const inMemory = { of: 'project', on: 'memory' } as const;
@@ -18,10 +19,17 @@ export const DRAFTS = {
   /** A task's own. */
   comment: inProject,
   taskName: inProject,
+  /** The short form of a new task: its name, its phase, who does it and when it is due. */
+  newTask: inProject,
   taskNote: inProject,
   /** What was said about anything else, under its record. */
   thread: inProject,
   message: inProject,
+  /** An item for the backlog with its conditions, and what a project is kept as for the next ones. */
+  newItem: inProject,
+  template: inProject,
+  /** Whom a meeting to prepare for is with, its day and its name. */
+  meeting: inProject,
   outbox: inProject,
   entry: inProject,
   entryAside: inProject,
@@ -53,6 +61,9 @@ export const DRAFTS = {
   /** The answer to a way to fail, by the way or the sign it is given to. */
   wayAnswer: inProject,
   entryNote: inProject,
+  /** A test for a deliverable, and what a check of one found. */
+  newCheck: inProject,
+  checkResult: inProject,
   question: inProject,
   decisionReason: inProject,
   decisionOption: inProject,
@@ -60,6 +71,8 @@ export const DRAFTS = {
   /** The sponsor's answer to what they were asked, on their Today and on the decision's page. */
   sponsorAnswer: inProject,
   clientAnswer: inProject,
+  /** The client's answer to a delivery, on their Today: accepted or not, and the words that go with it. */
+  deliveryAnswer: inProject,
   factChange: inProject,
   factAside: inProject,
   contractTerms: inProject,
@@ -97,6 +110,10 @@ export const DRAFTS = {
   /** Why an archived project of the organisation's is brought back, from the page of all of them. */
   restoreReason: inOrganisation,
   review: inMemory,
+  /** What a message is being turned into. It begins with somebody else's words, which go when they remove them. */
+  fromMessage: inMemory,
+  /** The answer on My day to when a piece will be done, or how sure its owner is, with what would help. */
+  ownAnswer: inMemory,
   habit: inMemory,
   checkIn: inMemory,
   landing: inMemory,

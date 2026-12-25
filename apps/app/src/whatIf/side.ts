@@ -83,9 +83,12 @@ export function setApart(at: At, [asIs, ...others]: readonly SideOption[]): { ro
   // What is alike in every one is said once: the dates, the forecast cost, and why a sum has no figure.
   const forecast = asIs.money.forecastMinor;
   const same = [...dates.filter(agree).map((row) => w.named(w.side.sameOf, row.name, { date: row.cells[0]!.words })), ...(forecast && agree(costs) ? [w.fill(w.side.sameCost, { amount: sum(forecast) })] : [])];
+  // "No delay penalty is confirmed" already names what it is about; the other reasons go on after its name.
+  const why = (name: string, reason: string, whole: boolean) => (whole ? `${reason}.` : `${name}: ${locale === 'en' ? reason.charAt(0).toLowerCase() + reason.slice(1) : reason}.`);
+  const { unread } = asIs.money;
   const missing = [
-    asIs.money.unread?.payments && agree(payments) ? `${payments.name}: ${payments.cells[0]!.words}.` : null,
-    !asIs.money.penalties.some((p) => p.anchor) && agree(full) ? `${m.whatIf.results.penalty}: ${full.cells[0]!.words}.` : null,
+    unread?.payments && agree(payments) ? why(payments.name, payments.cells[0]!.words, unread.payments === 'terms') : null,
+    !asIs.money.penalties.some((p) => p.anchor) && agree(full) ? why(m.whatIf.results.penalty, full.cells[0]!.words, unread?.penalties === 'none') : null,
   ].filter((x) => x !== null);
   return { rows: [...dates, payments, costs, full, part].filter((row) => !agree(row)), alike: [...(same.length ? [w.fill(w.side.same, { list: same.join(w.comma) })] : []), ...missing] };
 }

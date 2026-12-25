@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { Answers, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { useDayPage } from '../day';
 import { inTurn, type InTurn } from '../sponsor/sponsor';
@@ -70,7 +72,7 @@ export function DeliveryTile({ of: { one, waits } }: { of: Waiting }) {
       {phone ? (
         <Panel open={answering && waits} onClose={() => setAnswering(false)} title={taskName} fills>
           <View style={{ paddingTop: 8 }}>
-            <Reply key={one.key} matter={one} onSent={() => setAnswering(false)} />
+            <Reply key={`${one.key} ${one.delivery.version}`} matter={one} onSent={() => setAnswering(false)} />
           </View>
         </Panel>
       ) : null}
@@ -104,7 +106,7 @@ export function ReplyTile({ of: { one, waits, others, told, pick }, more, childr
     <Tile size={phone ? 'full' : 'beside'} name={answering ? say.delivery.label : sent.length ? say.delivery.given : words.othersNeed(left)}>
       {answering ? (
         <View style={{ marginTop: 10 }}>
-          <Reply key={one.key} matter={one} />
+          <Reply key={`${one.key} ${one.delivery.version}`} matter={one} />
         </View>
       ) : null}
       {sent.map((matter) => (
@@ -144,10 +146,13 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
   const tell = useTell();
   const { id, taskName, version } = matter.delivery;
   const { busy, chosen, error } = visit.of(matter.key);
-  const [reply, setReply] = useState<Answer | null>(null);
-  const [note, setNote] = useState('');
+  const none = { reply: null as Answer | null, note: '', to: version };
+  // Taken back and delivered again it is another delivery, and what was begun for the one before isn't offered on it.
+  const form = useForm('deliveryAnswer', id, none, { holds: (it) => it.reply !== null || !!it.note.trim(), brings: (was) => (was.to === version ? was : none) });
+  const { reply, note } = form.written;
+  const [pressed, setPressed] = useState(false);
   const [missing, setMissing] = useState(false);
-  const opened = useBringUp(reply);
+  const opened = useBringUp(pressed ? reply : null);
   const lacks = missing && reply === 'defects' && !note.trim();
   const send = () => {
     if (reply === 'defects' && !note.trim()) {
@@ -157,6 +162,7 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
     }
     void visit.act(matter.key, async () => {
       await acts.accept({ id, version, accept: reply === 'accept', note: note.trim() || null });
+      form.letGo();
       onSent?.();
       return { words: reply === 'accept' ? say.delivery.accepted : say.delivery.sentBack };
     });
@@ -164,6 +170,7 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
   const words = reply === 'accept' ? say.delivery.sendAccept : say.delivery.sendDefects;
   return (
     <View style={{ gap: 16 }}>
+      <Brought of={form} sends />
       <Answers<Answer>
         label={say.delivery.label}
         answers={[
@@ -172,13 +179,14 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
         ]}
         chosen={reply}
         onAnswer={(next) => {
-          setReply(next);
+          form.set({ reply: next });
+          setPressed(true);
           setMissing(false);
         }}
       />
       <Unfolds open={!!reply}>
         <View ref={opened} style={{ gap: 16 }}>
-          <Field label={reply === 'accept' ? say.delivery.note : say.delivery.wrong} value={note} onChange={(next) => setNote(next.slice(0, reply === 'accept' ? SHORT : LONG))} kind="lines" error={lacks ? say.delivery.needWrong : undefined} focused={reply === 'defects'} />
+          <Field label={reply === 'accept' ? say.delivery.note : say.delivery.wrong} value={note} onChange={(next) => form.set({ note: next.slice(0, reply === 'accept' ? SHORT : LONG) })} kind="lines" error={lacks ? say.delivery.needWrong : undefined} focused={pressed && reply === 'defects'} />
           <View style={{ alignItems: layout === 'phone' ? 'stretch' : 'flex-start' }}>
             <Go onPress={send} waiting={busy && chosen !== LEFT} wide={layout === 'phone'} landing={matter.key} said={say.about(words, taskName)}>
               {words}

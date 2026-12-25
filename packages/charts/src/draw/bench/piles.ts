@@ -27,7 +27,12 @@ export function layPiles(room: WorkRoom, data: PilesData, tall: number): PilesLa
   const days = flowDaysShown(data.days, data.today, width, data.since ?? null);
   const names = Math.min(width * 0.45, Math.max(0, ...data.columns.map(({ id }) => sizeOf(`pile:${id}`)?.width ?? 0)));
   const foot = small + 8;
-  const at = layoutFlowOverTime({ ...data, days, width, drawing, dir: 'ltr', height: tall, labelWidth: names, labelHeight: note });
+  const heightOf = (id: string) => sizeOf(`pile:${id}`)?.height ?? note;
+  const layTo = (height: number) => layoutFlowOverTime({ ...data, days, width, drawing, dir: 'ltr', height, labelWidth: names, labelHeight: note });
+  let at = layTo(tall);
+  // At a large size of text the names can need more height than the bars do: the drawing grows by it.
+  const short = at.labels.reduce((sum, { columnId }) => sum + heightOf(columnId), 0) - (at.plot.y + at.plot.height);
+  if (short > 0) at = layTo(tall + short);
   const floor = at.plot.y + at.plot.height;
   const shapes: Shape[] = [{ d: across(at.plot.x, at.plot.x + at.plot.width, floor + 0.75), line: 'control', width: 1.5 }];
   // Today comes down to its own bar, so what the bar holds is read whole.
@@ -36,13 +41,35 @@ export function layPiles(room: WorkRoom, data: PilesData, tall: number): PilesLa
   for (const bar of at.bars) for (const part of bar.parts) shapes.push({ d: box(bar.x, part.y, at.barWidth, Math.max(1, part.height), Math.min(2, part.height / 2)), fill: part.role === 'ink' ? 'ink' : 'control' });
   const last = at.bars.at(-1);
   const beside = last ? last.x + at.barWidth + 10 : 0;
+  // A day's words are under its bar, never past the drawing's own edge. Today is always named; a day that has no room beside it isn't.
+  const dayWords = at.ticks.map(({ day, x, today }) => {
+    const key = today ? 'today' : `day:${day}`;
+    const half = (sizeOf(key)?.width ?? 0) / 2;
+    return { key, half, s: Math.max(half, Math.min(width - half, x)), today };
+  });
+  // A column's name is at the middle of its part, as tall as its words come out: pushed up from the foot by the one under it, and down again where the top has no room.
+  const parts = last?.parts ?? [];
+  const tops: number[] = [];
+  let under = floor;
+  for (const part of parts) {
+    const height = heightOf(part.columnId);
+    under = Math.min(part.y + part.height / 2 - height / 2, under - height);
+    tops.push(under);
+  }
+  let above = 0;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    tops[i] = Math.max(tops[i]!, above);
+    above = tops[i]! + heightOf(parts[i]!.columnId);
+  }
+  const named = dayWords.filter((one) => one.today);
+  for (const one of dayWords) if (!one.today && named.every((other) => Math.abs(other.s - one.s) >= other.half + one.half + 8)) named.push(one);
   return {
     height: floor + foot,
     shapes,
     days: days.map(({ day }) => day),
     places: [
-      ...at.labels.map((label) => ({ key: `pile:${label.columnId}`, s: beside, y: label.y - note / 2, w: Math.max(0, width - beside) })),
-      ...at.ticks.map((tick) => ({ key: tick.today ? 'today' : `day:${tick.day}`, s: tick.x, y: floor + 6, w: 90, a: 'mid' as const })),
+      ...parts.map(({ columnId }, i) => ({ key: `pile:${columnId}`, s: beside, y: tops[i]!, w: Math.max(0, width - beside) })),
+      ...named.map(({ key, s }) => ({ key, s, y: floor + 6, w: 90 * Math.max(1, room.scale), a: 'mid' as const })),
     ],
   };
 }

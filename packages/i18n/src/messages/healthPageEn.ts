@@ -184,7 +184,7 @@ export const healthPageEn = {
       ask: plural({ one: 'Open Budget', other: 'Open Budget' }),
     },
     forecast_over: {
-      bad: '{over} if costs carry on as they have so far',
+      bad: '{over} the budget if costs carry on as they have so far',
       why: '{over} if costs carry on',
       fine: 'Within the budget if costs carry on as they have so far',
       none: 'It is too early to say what the work will cost',
@@ -356,7 +356,6 @@ export const healthPageEn = {
     title: 'The work done cost {amount} more than planned',
     spent: 'Cost so far',
     worth: 'What the work done is worth',
-    ends: 'If costs carry on as they have so far, the project ends {over} its budget.',
     over: '{amount} over',
     said: 'Cost so far {spent}, for work worth {worth}.',
   },

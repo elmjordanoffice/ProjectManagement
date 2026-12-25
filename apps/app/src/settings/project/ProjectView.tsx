@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
 import { Act, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
 import { WayOfWorking } from '../../approach/WayOfWorking';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSaving } from '../../lib/useSaving';
 import { usePlan } from '../../plan/data';
@@ -89,10 +91,11 @@ function SavePanel({ project, onClose, onSaved }: { project: Project; onClose: (
   const qc = useQueryClient();
   const client = useTRPCClient();
   const { busy, error, save } = useSaving();
-  const [name, setName] = useState('');
-  const [line, setLine] = useState('');
+  const form = useForm('template', null, { name: '', line: '' });
+  const { name, line } = form.written;
   const keep = async () => {
     await client.projects.saveAsTemplate.mutate({ projectId: project.id, name: name.trim(), line: line.trim() || null });
+    form.letGo();
     await Promise.all([qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.newProject.pathFilter())]);
     onSaved(name.trim());
   };
@@ -113,8 +116,9 @@ function SavePanel({ project, onClose, onSaved }: { project: Project; onClose: (
     >
       <View style={{ gap: 20 }}>
         <Words tone="mute">{said.saveBody}</Words>
-        <Field label={said.name} value={name} onChange={(words) => setName(words.slice(0, 80))} focused />
-        <Field label={said.line} kind="lines" value={line} onChange={(words) => setLine(words.slice(0, 300))} />
+        <Brought of={form} />
+        <Field label={said.name} value={name} onChange={(words) => form.set({ name: words.slice(0, 80) })} focused />
+        <Field label={said.line} kind="lines" value={line} onChange={(words) => form.set({ line: words.slice(0, 300) })} />
       </View>
     </Panel>
   );

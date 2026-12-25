@@ -1,5 +1,7 @@
 import { Redirect, type Href } from 'expo-router';
+import type { ProjectRole } from '@almodeer/domain/roles';
 import { ORG_PAGE_HREF } from '../../../src/organisation/pages';
+import { Between } from '../../../src/shell/between';
 import { PAGE_HREF } from '../../../src/shell/navOrder';
 import { useSession } from '../../../src/state/session';
 import { ArchivedToday } from '../../../src/today/ArchivedToday';
@@ -24,16 +26,20 @@ export default function Today() {
   // The sponsor's Today is their own home, archived project or not (docs/reports-and-sponsor.md section 3).
   if (projectRole === 'sponsor') return <Redirect href={PAGE_HREF.sponsorHome as Href} />;
   if (project.archivedOn) return <ArchivedToday projectId={project.id} on={project.archivedOn} />;
-  switch (projectRole) {
+  return <Between side="today">{todayOf(projectRole, project.id)}</Between>;
+}
+
+function todayOf(role: ProjectRole | null, projectId: string) {
+  switch (role) {
     case 'manager':
     case 'co_manager':
-      return <ManagerToday projectId={project.id} />;
+      return <ManagerToday projectId={projectId} />;
     case 'team':
-      return <MineToday projectId={project.id} />;
+      return <MineToday projectId={projectId} />;
     case 'client_rep':
     case 'vendor_rep':
-      return <PartyToday projectId={project.id} />;
+      return <PartyToday projectId={projectId} />;
     default:
-      return <ObserverToday projectId={project.id} />;
+      return <ObserverToday projectId={projectId} />;
   }
 }

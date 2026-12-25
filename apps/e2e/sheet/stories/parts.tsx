@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import { Face, Stone } from '@/drawings';
 import {
@@ -12,14 +12,12 @@ import {
   Choices,
   CountRow,
   DatedRow,
-  Deck,
   Done,
   Facts,
   Field,
   Filter,
   FullTable,
   Go,
-  Ground,
   Heading,
   LargeThing,
   ListPanel,
@@ -615,7 +613,7 @@ function Table() {
 
 /* ---------------------------------------------------------------- matters, questions, the panel, states */
 
-/** The four matters of the day, as the desktop's strip and the phone's deck share them. */
+/** The four matters of the day. */
 function useMatters() {
   const { locale } = useLook();
   const at: HeadlineAt = { locale, today: TODAY };
@@ -647,121 +645,6 @@ function Strips() {
         <Strip matters={matters.slice(0, 1)} />
       </Shelf>
     </>
-  );
-}
-
-/** `many` of them: the same four over and over, each a matter of its own. */
-function PhoneDeck({ many = 4 }: { many?: number }) {
-  const say = useSay();
-  const { columns, locale } = useLook();
-  const four = useMatters();
-  const matters = Array.from({ length: many }, (_, i) => ({ ...four[i % 4]!, id: i < 4 ? four[i]!.id : `${four[i % 4]!.id}-${i}`, of: four[i % 4]!.id as 'late' | 'salma' | 'past' | 'look' }));
-  const [settled, setSettled] = useState<string[]>([]);
-  const settle = (id: string) => setSettled((all) => [...all, id]);
-  const turned = say('How did it turn out?', 'كيف كانت النتيجة؟');
-  const cards = {
-    late: {
-      proof: (
-        <Rows>
-          <Row face={<Face initials="YK" side="us" size="small" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', `أُنجز ${formatPercent('ar', 0.6)}`), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
-          <Row face={<Face initials="DY" side="us" size="small" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', `أُنجز ${formatPercent('ar', 0.5)}`), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
-        </Rows>
-      ),
-      foot: (
-        <>
-          <Go wide onPress={() => settle('late')}>{say('Ask both for a date', 'سؤالهما عن موعد الإنجاز')}</Go>
-          <Acts centred>
-            <Act href="/tasks">{say('Open the tasks', 'فتح المهام')}</Act>
-            <Act onPress={nothing}>{say('Show as a list', 'عرضها كقائمة')}</Act>
-          </Acts>
-        </>
-      ),
-    },
-    salma: {
-      proof: (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            <Face initials="SR" side="client" size="small" />
-            <Words as="note" tone="mute" style={{ flexShrink: 1 }}>{say('Nothing recorded since 17 February.', 'لا شيء مسجّل من العميل منذ 17 فبراير.')}</Words>
-          </View>
-          <Rows>
-            <Row name={<Words>{say('Is Bayan Hosting approved in writing?', 'هل اعتُمدت شركة الاستضافة كتابيًا؟')}</Words>} note={say('Needed in 5 days. It took seven weeks last time.', 'مطلوبة خلال 5 أيام، واستغرقت سبعة أسابيع في المرة السابقة.')} open={{ onPress: nothing }} caret />
-            <Row name={<Words>{say('Which date holds for testing?', 'أي الموعدين هو المعتمد للاختبار؟')}</Words>} note={say('15 or 22 June. 30% of the fee rests on it.', `15 أو 22 يونيو، وقبول الإصدار يُطلق ${formatPercent('ar', 0.3)} من الأتعاب.`)} open={{ onPress: nothing }} caret />
-            <Row name={<Words>{say('Where is Annex A?', 'أين الملحق A؟')}</Words>} note={say('The contract defines the portal by it.', 'يعرّف العقد البوابة به.')} open={{ onPress: nothing }} caret />
-            <Row name={<Words>{say('How often is a report owed?', 'كل كم يُرفع التقرير؟')}</Words>} note={say('Every two weeks, or every month?', 'كل أسبوعين أم كل شهر؟')} open={{ onPress: nothing }} caret />
-          </Rows>
-        </>
-      ),
-      foot: (
-        <>
-          <Second wide href="/call">{say('Brief for the call', 'إحاطة المكالمة')}</Second>
-          <Acts centred>
-            <Act onPress={() => settle('salma')}>{say('Message to Salma', 'رسالة إلى العميل')}</Act>
-          </Acts>
-        </>
-      ),
-    },
-    past: {
-      proof: <Words as="note" tone="mute">{say('With the 16 that follow, go-live moves from 22 August to 26 September.', 'مع 16 مهمة تليها، ينتقل موعد التشغيل من 22 أغسطس إلى 26 سبتمبر.')}</Words>,
-      foot: (
-        <>
-          <Second wide onPress={() => settle('past')}>{say('Move 24 tasks', 'نقل 24 مهمة')}</Second>
-          <Acts centred>
-            <Act onPress={nothing}>{say('See all 24', 'عرضها كلها')}</Act>
-            <Act onPress={nothing}>{say('Not this week', 'ليس هذا الأسبوع')}</Act>
-          </Acts>
-        </>
-      ),
-    },
-    look: {
-      proof: (
-        <View style={{ gap: 12 }}>
-          <Words as="name" record="whole">How do we run the client’s design review?</Words>
-          <Words record="whole">One review workshop with the client</Words>
-          <Words as="note" tone="mute">{say('Decided 24 February.', 'اتُّخذ القرار في 24 فبراير.')}</Words>
-        </View>
-      ),
-      foot: (
-        <>
-          <Words as="note" weight="500" style={{ marginBottom: 10 }}>{turned}</Words>
-          <Answers
-            label={turned}
-            answers={[
-              { id: 'as', words: say('As expected', 'كما كان متوقعًا') },
-              { id: 'better', words: say('Better', 'أفضل من المتوقع') },
-              { id: 'worse', words: say('Worse', 'أسوأ من المتوقع') },
-              { id: 'mixed', words: say('Mixed', 'متفاوتة') },
-            ]}
-            chosen={null}
-            onAnswer={() => settle('look')}
-          />
-        </>
-      ),
-    },
-  };
-  const done: Record<string, string> = {
-    late: say('Asked Yousef and Dana today', 'سُئلا اليوم عن موعد الإنجاز'),
-    salma: say('Marked as sent today', 'أُكّد إرسالها اليوم'),
-    past: say('24 tasks moved', 'نُقلت 24 مهمة'),
-    look: say('Recorded today', 'سُجّلت النتيجة اليوم'),
-  };
-  const left = matters.filter((matter) => !settled.includes(matter.id));
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Ground of="quiet" style={{ paddingTop: 56, paddingHorizontal: columns.start }}>
-        {left.length ? null : <LargeThing says={headlines.today.more({ locale, today: TODAY })} />}
-        <Deck
-          cards={left.map(({ of, ...matter }) => ({ ...matter, ...cards[of] }))}
-          settled={settled.map((id) => ({ id, words: done[id]!, undo: () => setSettled((all) => all.filter((one) => one !== id)) }))}
-        />
-      </Ground>
-      <Ground of="paper" style={{ minHeight: '50%', paddingHorizontal: columns.start, paddingVertical: 36 }}>
-        <Heading>{say('Coming up', 'القادم')}</Heading>
-        <Rows>
-          <DatedRow today={TODAY} when={{ on: '2027-03-21' }} name="Build secure messaging" who={[people.sami]} note={say('no check-in yet', 'لا تقدير بعد')} open={{ href: '/tasks/5' }} />
-        </Rows>
-      </Ground>
-    </ScrollView>
   );
 }
 
@@ -974,9 +857,6 @@ export default {
   folded: page(() => <Register many />),
   table: page(() => <Table />),
   strip: Strips,
-  deck: page(() => <PhoneDeck />),
-  'deck-eight': page(() => <PhoneDeck many={8} />),
-  'deck-twelve': page(() => <PhoneDeck many={12} />),
   questions: Questions,
   panel: page(() => <UnderPanel of="plain" />),
   listpanel: page(() => <UnderPanel of="list" />),
