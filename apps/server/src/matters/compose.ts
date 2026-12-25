@@ -43,7 +43,7 @@ export interface ProjectMatters {
   matters: Matter[];
   /** "When you have time": undated work, never counted. Empty for anyone but the managers. */
   later: LaterRow[];
-  /** Everything dated in the next two weeks that no matter already says. Empty for anyone but the managers. */
+  /** Everything dated in the next two weeks that no matter already says: for the team, the days of the sprints and the releases alone. Empty for anyone else. */
   comingUp: ComingUp[];
   /** People the project manager may want to talk to, as a count beside the list and never in it; 0 for anyone else. */
   people: number;
@@ -65,7 +65,11 @@ export function composeMatters(ctx: DigestContext, projectId: string): Promise<P
       // What the person put off is left here for every role alike, so no list can forget it.
       const putOff = await putOffUntilLater(ctx, projectId, head.today);
       const kept = (matters: Matter[]) => matters.filter((m) => !matterLeft(m, putOff));
-      if (!manages) return { ...head, matters: kept(await mattersOfTheirs(ctx, { projectId, role, today: head.today })), later: [], comingUp: [], people: 0 };
+      if (!manages) {
+        const theirs = await mattersOfTheirs(ctx, { projectId, role, today: head.today });
+        const matters = kept(theirs.matters);
+        return { ...head, matters, later: [], comingUp: comingUpDays(theirs.days, matters, head.today), people: 0 };
+      }
       const { matters: all, rows, later, people } = await forManagers(ctx, projectId, head.today, role === 'manager');
       const matters = kept(all);
       return { ...head, matters, later, comingUp: comingUpDays(rows, matters, head.today), people };
@@ -182,6 +186,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     ...briefs.filter((b) => !b.past).map((b): ComingUp => ({ kind: 'meeting', on: b.meetsOn, briefId: b.id, with: b.with, partyName: b.partyName, title: b.title })),
     ...decisions.decisions.flatMap((d): ComingUp[] => (d.status === 'decided' && d.lookBackOn && d.outcome === null ? [{ kind: 'look_back', on: d.lookBackOn, decisionId: d.id, question: d.question }] : [])),
     ...(warning?.worse ? [{ kind: 'status' as const, on: warning.worse.on, status: warning.worse.status }] : []),
+    ...moments.comingUp,
   ];
   return { matters, rows, later, people: prompts };
 }

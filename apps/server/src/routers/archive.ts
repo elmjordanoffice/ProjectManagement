@@ -38,7 +38,7 @@ import { requireManager } from '../access';
 import { archiveItems, type ArchiveItemRow } from '../archive/items';
 import { archivePaths, signArchiveLink } from '../archive/routes';
 import { packsHolding } from '../closure/store';
-import { keptFrom } from '../conversation/archive';
+import { hasMessages, keptFrom } from '../conversation/archive';
 import { conversationPaths } from '../conversation/paths';
 import { waitingCount } from '../conversationRecords/load';
 import { currentFacts } from '../living/load';
@@ -525,6 +525,8 @@ export const archiveRouter = router({
         archived: head.archived,
         links: links.map((l) => ({ id: l.id, title: l.title, expiresOn: projectDayOf(clock, l.expires_at) })),
         thingsSaid,
+        // Nobody removes a message of an archived project, which is said before it is archived.
+        talked: await hasMessages(tx, input.projectId),
         packs: packs.map((p) => ({ id: p.id, number: p.number, party: p.party, sentOn: p.sent_on })),
         packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: projectDayOf(clock, l.expires_at) })),
         guests,

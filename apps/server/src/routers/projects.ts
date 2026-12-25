@@ -103,8 +103,8 @@ export const projectsRouter = router({
         version: r.version,
         // The project's own date, in its time zone: the same day the plan judges progress against.
         today: todayIn(r.time_zone, ctx.config.ALMODEER_TODAY),
-        // The project's details are the project manager's alone; the working days are the plan's (manage).
-        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm },
+        // The project's details are the project manager's alone, until it is archived; the working days are the plan's (manage).
+        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm && !r.archived_on },
         // How the work runs as it reads now, and what decides the sub-pages it adds for this person
         // (docs/delivery-and-agile.md sections 3.3 and 3.4): until it is chosen the project reads as Step by step.
         approachChoice: approachOf({ approach: r.approach, chosenAt: r.chosen_at ? new Date(r.chosen_at).toISOString() : null, cadence: r.cadence }),
@@ -179,18 +179,19 @@ export const projectsRouter = router({
   people: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const parties = (
-        await tx.execute<{ id: string; name: string; kind: PartyKind }>(
-          sql`select id, name, kind from party where project_id = ${input.projectId}
+        await tx.execute<{ id: string; name: string; kind: PartyKind; version: number }>(
+          sql`select id, name, kind, version from party where project_id = ${input.projectId}
               order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], kind), name`,
         )
       ).rows;
       const people = (
         await tx.execute<{
-          id: string; party_id: string; name: string; role_title: string | null; email: string | null;
-          has_account: boolean; on_project: boolean; project_role: ProjectRole | null;
-        }>(sql`select pe.id, pe.party_id, pe.name, pe.role_title, pe.email, a.has_account, pe.user_id is null or a.has_account as on_project,
+          id: string; party_id: string; name: string; role_title: string | null; email: string | null; version: number;
+          has_account: boolean; on_project: boolean; project_role: ProjectRole | null; guest_on_ours: boolean;
+        }>(sql`select pe.id, pe.party_id, pe.name, pe.role_title, pe.email, pe.version, a.has_account, pe.user_id is null or a.has_account as on_project,
+                      (app.runs_project(pe.project_id) and pa.kind = 'internal' and exists (select 1 from membership g where g.org_id = pe.org_id and g.user_id = pe.user_id and g.role = 'guest')) as guest_on_ours,
                       (select pm.role from project_member pm where a.has_account and pm.project_id = pe.project_id and pm.user_id = pe.user_id) as project_role
-               from person pe cross join lateral (select app.has_account(pe.id) as has_account) a where pe.project_id = ${input.projectId} order by pe.name`)
+               from person pe join party pa on pa.id = pe.party_id cross join lateral (select app.has_account(pe.id) as has_account) a where pe.project_id = ${input.projectId} order by pe.name`)
       ).rows;
       return {
         parties: parties.map((p) => ({
@@ -198,9 +199,11 @@ export const projectsRouter = router({
           people: people
             .filter((pe) => pe.party_id === p.id)
             .map((pe) => ({
-              id: pe.id, name: pe.name, roleTitle: pe.role_title, email: pe.email,
+              id: pe.id, name: pe.name, roleTitle: pe.role_title, email: pe.email, version: pe.version,
               // Whoever was removed can't answer here any more, and is still who their work belongs to.
               hasAccount: pe.has_account, onProject: pe.on_project, projectRole: pe.project_role,
+              // A guest of the organisation on our own side, where none may be: told to whoever runs the project or the organisation, who can put it right (migration 0193).
+              guestOnOurs: pe.guest_on_ours,
             })),
         })),
       };

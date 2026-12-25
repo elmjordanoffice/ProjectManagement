@@ -1,5 +1,5 @@
 import type { Matter } from '@almodeer/domain';
-import { benefitDueLine, sprintCardText, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { benefitDueLine, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { sprintCardAction } from '../rituals/words';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { Headline } from '../kit';
@@ -59,8 +59,9 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'sprint': {
       const { card } = matter;
       const forms = card.kind === 'standup' ? [{ words: w.answerStandup, opens: { form: 'standup' as const } }] : card.kind === 'items_to_accept' ? [{ words: w.acceptItems, opens: { form: 'accept' as const } }] : [];
+      const warning = sprintCardWarning(locale, card);
       // The heading of a stand-up is all there is to say of it.
-      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words: card.kind === 'standup' ? null : sprintCardText(locale, card), note: [], acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
+      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words: card.kind === 'standup' ? null : sprintCardText(locale, card), note: warning ? [{ words: warning, late: false }] : [], acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
     }
     case 'value': {
       const { benefitId, title, every, period } = matter.value;

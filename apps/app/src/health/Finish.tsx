@@ -71,7 +71,7 @@ export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; op
   );
 }
 
-function Worked({ of: { said, pace, plan, releases }, rests }: { of: FinishPart; rests: (() => void) | null }) {
+function Worked({ of: { said, pace, plan, follows }, rests }: { of: FinishPart; rests: (() => void) | null }) {
   const { locale } = useLook();
   const w = healthPageWords(locale).finish;
   return (
@@ -83,9 +83,9 @@ function Worked({ of: { said, pace, plan, releases }, rests }: { of: FinishPart;
             <Bits of={pace.told} />
           </Dated>
         ) : null}
-        {releases.length ? (
+        {follows.length ? (
           <View style={{ gap: 6 }}>
-            {releases.map((line) => (
+            {follows.map((line) => (
               <Words key={line} as="note" tone="mute">
                 {line}
               </Words>

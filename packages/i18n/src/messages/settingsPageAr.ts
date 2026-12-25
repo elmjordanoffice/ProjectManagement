@@ -182,5 +182,6 @@ export const settingsPageAr: typeof settingsPageEn = {
     needed: 'يلزم اسم للقالب',
     found: 'حُفظ {name}، ويمكن أن تبدأ منه مشاريع جديدة.',
   },
+  archive: { title: 'الأرشفة', note: 'عند انتهاء العمل، أو إذا بدأ المشروع عن طريق الخطأ', open: 'أرشفة المشروع' },
   changedElsewhere: 'غيّر أحدهم هذا في الأثناء، ويظهر الآن ما غيّره.',
 };

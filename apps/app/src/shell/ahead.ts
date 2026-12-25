@@ -87,6 +87,7 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
       for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role, orgRole }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
     };
     ways.go = (href, leave) => fetched.go(isWeb ? pageAt(href) : null, leave);
+    ways.arrived = fetched.arrived;
   }, [trpc, client, projectId, role, orgRole]);
 
   // There, or somewhere else, which may be the same page read another way.

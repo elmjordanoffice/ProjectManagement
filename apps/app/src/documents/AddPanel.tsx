@@ -29,6 +29,8 @@ export interface Added {
 
 const MOST = 50 * 1024 * 1024;
 const WORDED = /\.(pdf|docx)$/i;
+/** What a file that is only kept is taken for, until somebody says what it is. */
+const BEGINS = 'correspondence';
 const READ_KINDS = DOCUMENT_KINDS.filter((k): k is Exclude<DocumentKind, 'answer' | 'contract'> => k !== 'answer' && k !== 'contract');
 
 /** A file that a browser let go on the page, as the chooser gives it. */
@@ -72,7 +74,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const rest = useRest();
   const starts = first && adding.is === 'other' ? nameFrom(first.name) : '';
   const asked = adding.is === 'other' ? (adding.kind ?? null) : null;
-  const form = useKeptFields(`new ${adding.is === 'named' ? adding.file : (asked ?? adding.is)}`, 'correspondence', { title: starts, named: starts }, { read: (adding.is === 'other' && !asked ? null : 'yes') as 'yes' | 'no' | null, as: (asked ?? 'annex') as (typeof READ_KINDS)[number] });
+  const form = useKeptFields(`new ${adding.is === 'named' ? adding.file : (asked ?? adding.is)}`, BEGINS, { title: starts, named: starts }, { read: (adding.is === 'other' && !asked ? null : 'yes') as 'yes' | 'no' | null, as: (asked ?? 'annex') as (typeof READ_KINDS)[number] });
   const { title: name, read, as: kind, datedOn, tags: chosen, tag, roles, parties: readers } = form.of;
   // What was typed under "More" is seen when it is back.
   const [more, setMore] = useState(() => [datedOn, tag].some((typed) => typed.trim() !== '') || [chosen, roles, readers].some((all) => all.length > 0));
@@ -88,7 +90,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
     if (!picked) return;
     setFile(picked);
     setRefused(picked.size !== null && picked.size > MOST ? { words: m.upload.tooLarge } : null);
-    form.change((now) => withFile(now, picked.name));
+    form.change((now) => withFile(now, picked.name, BEGINS));
     if (!isWriting()) land('chosen');
   };
   const choose = () => void pickDocument(adding.is === 'contract' ? undefined : ARCHIVE_TYPES).then(take);

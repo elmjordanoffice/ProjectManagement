@@ -43,7 +43,7 @@ export function FilterPanel({ files, now, onNarrow, onClose }: { files: readonly
         {one(w.filter.state, states.map((id) => ({ id, words: w.state[id] })), to.state, (id) => setTo({ ...to, state: id as Narrowing['state'] }))}
         {tags.length ? one(w.filter.tag, tags.map((id) => ({ id, words: id })), to.tag, (tag) => setTo({ ...to, tag })) : null}
         {people.length > 1 ? one(w.filter.by, people.map((id) => ({ id, words: id })), to.by, (by) => setTo({ ...to, by })) : null}
-        {!tags.length && people.length < 2 ? (
+        {!tags.length && people.length < 2 && files.every((f) => f.item.addedBy) ? (
           <Words as="note" tone="mute">
             {w.filter.only}
           </Words>

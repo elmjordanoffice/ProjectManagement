@@ -19,12 +19,24 @@ export const MIGRATIONS = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 /** The names of the migrations in a folder, in the order they are applied. */
 export const migrationFiles = async (dir: string = MIGRATIONS): Promise<string[]> => (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
 
+/** What a migration found that whoever deploys should know of: in words, and as the counts and ids that a log may keep. */
+export interface MigrationNote {
+  file: string;
+  words: string;
+  facts: Record<string, string | number>;
+}
+
 /**
  * Applies pending SQL migrations in order, each in its own transaction. Run as the owner role.
  * `dir` is for a bundled copy of this code (the container's start step), which no longer sits next to the migrations.
+ * `hear` is given what a migration raises as a warning with facts, once that migration is kept.
  */
-export async function migrate(to: Connection, dir: string = MIGRATIONS): Promise<string[]> {
+export async function migrate(to: Connection, dir: string = MIGRATIONS, hear?: (note: MigrationNote) => void): Promise<string[]> {
   const client = new pg.Client(clientConfig(to));
+  const notes: Omit<MigrationNote, 'file'>[] = [];
+  client.on('notice', ({ severity, message, detail }) => {
+    if (severity === 'WARNING' && detail?.startsWith('{')) notes.push({ words: message ?? '', facts: JSON.parse(detail) as MigrationNote['facts'] });
+  });
   await client.connect();
   const applied: string[] = [];
   try {
@@ -42,6 +54,7 @@ export async function migrate(to: Connection, dir: string = MIGRATIONS): Promise
         await client.query('insert into public.schema_migration (name) values ($1)', [file]);
         await client.query('commit');
         applied.push(file);
+        for (const note of notes.splice(0)) hear?.({ file, ...note });
       } catch (error) {
         await client.query('rollback');
         throw new MigrationError(file, error);

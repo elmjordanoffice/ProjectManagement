@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FSI, PDI, pluralise, type Locale } from './format';
+import { FSI, PDI, type Locale } from './format';
 import {
   costOrSavingAmount,
   fitReasonLine,
@@ -8,8 +8,8 @@ import {
   shownOfLine,
   termName,
 } from './knowledgeWords';
+import { knowledgePageWords } from './knowledgePageWords';
 import { ar } from './messages/ar';
-import { en } from './messages/en';
 
 const both = (f: (l: Locale) => string | null) => [f('en'), f('ar')];
 const iso = (s: string) => `${FSI}${s}${PDI}`;
@@ -42,10 +42,6 @@ describe('lessons offered, and why (section 14)', () => {
 });
 
 describe('the Library (section 15)', () => {
-  it('counts what is due for a check', () => {
-    expect(pluralise('ar', ar.knowledge.library.tileDue, 1)).toBe('واحد حان موعد التحقق منه');
-  });
-
   it('names a term in the reader’s language, everything else by its title', () => {
     const goLive = { kind: 'term', title: 'Go-live', fields: { english: 'Go-live', arabic: 'التشغيل' } };
     expect(both((l) => termName(l, goLive))).toEqual(['Go-live', 'التشغيل']);
@@ -61,9 +57,9 @@ describe('the Library (section 15)', () => {
   });
 
   it('keeps contacts to facts, with no guess at anyone’s gender in Arabic', () => {
-    expect(en.knowledge.library.fields.askAboutHint).toBe('What they can help with, not what you think of them.');
-    expect(ar.knowledge.library.fields.askAbout).toBe('ما يمكن السؤال عنه');
-    expect(JSON.stringify(ar.knowledge)).not.toMatch(/اسأله|رأيك فيه/);
+    expect(knowledgePageWords('en').add.askHelp).toBe('What they can help with, not what you think of them.');
+    expect(knowledgePageWords('ar').add.ask).toBe('ما يمكن السؤال عنه');
+    expect(JSON.stringify([ar.knowledge, knowledgePageWords('ar')])).not.toMatch(/اسأله|رأيك فيه/);
   });
 });
 

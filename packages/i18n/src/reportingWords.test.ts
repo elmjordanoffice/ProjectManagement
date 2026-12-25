@@ -121,6 +121,25 @@ describe('the seeded patient portal on 10 March 2027', () => {
     );
   });
 
+  it('says what the dates follow on work in sprints with steps of its own beside it, and what is awaited while it is too early', async () => {
+    const seed = await seedProject();
+    const f = { ...finishForecast(seed.schedule, seed.plan.today), agile: { releases: [{ case: 'forecast' }], tooEarly: [] as ('releases' | 'pace')[] } };
+    const method = forecastMethod('en', f, seed.schedule.calendar)!;
+    expect(method.likelyBody).toBe(
+      'Since the baseline was saved on 1 December 2026, the step-by-step work free to go ahead got 36.5 days of work done, of the 50 days of work the baseline planned by today: a pace of 0.73. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.',
+    );
+    expect(method.earliestBody).toMatch(/Each release is counted on the day planned for it\.$/);
+    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody)).toContain('أي بوتيرة 0.73. وتستغرق كل مهمة متبقية منه أيامها مقسومة على الوتيرة. ويمتد العمل في كل إصدار حتى الموعد المتوقَّع لإنجازه.');
+    // Until the sprints or the weeks say how much gets done, a release stands on its planned day.
+    const counted = (early: ('releases' | 'pace')[], releases: { case: string; flow?: unknown }[]) => forecastMethod('en', { ...f, agile: { releases, tooEarly: early } }, seed.schedule.calendar)!.likelyBody;
+    expect(counted(['releases'], [{ case: 'too_early' }])).toMatch(/divided by the pace\. Each release is counted on the day planned for it\.$/);
+    expect(counted([], [{ case: 'delivered' }])).toMatch(/divided by the pace\.$/);
+    const early = (reasons: ('releases' | 'pace')[], flow?: unknown) => forecastSentence('en', { ...f, case: 'too_early', agile: { releases: [{ case: 'too_early', flow }], tooEarly: reasons } }, 'other');
+    expect(early(['releases'])).toBe('Done per sprint is measured once three sprints have closed.');
+    expect(early(['releases'], {})).toBe('What is finished per week is measured once four weeks have finished items.');
+    expect(early(['releases', 'pace'])).toBe('Done per sprint is measured once three sprints have closed. The pace of the step-by-step work is measured once enough of it was due by today.');
+  });
+
   it('says a finished project’s actual finish against its contract date, never a planned date (decision of 20 December 2026)', () => {
     const f = {
       case: 'finished' as const,

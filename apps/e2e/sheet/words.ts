@@ -6,7 +6,7 @@
  *   node sheet/words.ts --large         every page there is, or the stories named, at twice the text alone
  *   node sheet/words.ts --part=1/4      one part of what it would read, for machines that share it
  *
- * No word may lie on another, and none may be cut by the box it stands in. And a window that was pulled wide and narrow in quick steps must show what one opened at that
+ * No word may lie on another, none may be cut by the box it stands in, and none of a heading may be broken inside itself. And a window that was pulled wide and narrow in quick steps must show what one opened at that
  * width shows: a drawing measures its own words, and one measured on the way must not stay. The run fails where either is not so.
  */
 import { fileURLToPath } from 'node:url';
@@ -137,6 +137,28 @@ function cutShort(page: Page): Promise<string[]> {
   });
 }
 
+/** Words of a heading that are broken inside themselves, as "Commitment" and an "s" under it: there the heading had no room for its longest word. */
+function broken(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const drawn = (el: Element | null): boolean => !el || (!el.matches('[inert], [data-gauge], [style*="clip-path"]') && getComputedStyle(el).opacity !== '0' && drawn(el.parentElement));
+    const found = new Set<string>();
+    const range = document.createRange();
+    for (const heading of document.querySelectorAll('h1, h2, h3, h4, [role=heading]')) {
+      if (!drawn(heading)) continue;
+      const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        for (const { index, 0: word } of (node.textContent ?? '').matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          const lines = new Set([...range.getClientRects()].filter(({ width }) => width > 1).map(({ top }) => Math.round(top)));
+          if (lines.size > 1) found.add(`"${word}" is broken in "${heading.textContent!.trim().slice(0, 60)}"`);
+        }
+      }
+    }
+    return [...found];
+  });
+}
+
 const shared = (a: number, b: number, c: number, d: number) => Math.min(a + b, c + d) - Math.max(a, c);
 
 /** How much of their heights two lines share. What moves with a line meets the whole of it; anything else only what is seen of it, as a line half under a head covers nothing there. */
@@ -171,9 +193,9 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
         read: async () => {
           const page = await open(width, text);
           await inSight(page);
-          const [all, cut] = [await lines(page), await cutShort(page)];
+          const [all, wrong] = [await lines(page), [...(await cutShort(page)), ...(await broken(page))]];
           await page.close();
-          return all.length || WORDLESS.has(story) ? [...cut, ...meeting(all)] : ['no words were found'];
+          return all.length || WORDLESS.has(story) ? [...wrong, ...meeting(all)] : ['no words were found'];
         },
       })),
     );
@@ -199,6 +221,16 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
   });
 }
 
+/** A page that never answers is a fault of its own, and doesn't hold up the views after it. */
+const READ_WITHIN = 4 * 60_000;
+async function inTime<T>(reading: Promise<T>): Promise<T> {
+  let late: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    late = setTimeout(() => reject(new Error(`it could not be read in ${READ_WITHIN / 60_000} minutes`)), READ_WITHIN);
+  });
+  return Promise.race([reading, limit]).finally(() => clearTimeout(late));
+}
+
 async function main() {
   const large = process.argv.includes('--large');
   const { named, mine } = shareOf(process.argv.slice(2));
@@ -206,7 +238,9 @@ async function main() {
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
   const faults: string[] = [];
+  const took: { view: string; seconds: number }[] = [];
   let count = 0;
+  const saying = setInterval(() => console.log(`${took.length} of ${count} views read.`), 5 * 60_000);
   try {
     const known = await storyNames(browser, sheet);
     const stories = known.filter((name) => asked.some((one) => (one === '' || one.endsWith('/') ? name.startsWith(one) : name === one)));
@@ -216,15 +250,22 @@ async function main() {
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
-          const wrong = await job.read().catch((error: Error) => [error.message]);
-          if (wrong.length) faults.push(`${job.view}: ${wrong.slice(0, 4).join('; ')}${wrong.length > 4 ? `; and ${wrong.length - 4} more` : ''}`);
+          const from = Date.now();
+          const wrong = await inTime(job.read()).catch((error: Error) => [error.message]);
+          took.push({ view: job.view, seconds: Math.round((Date.now() - from) / 1000) });
+          if (!wrong.length) continue;
+          // Said at once, so that a run that is stopped has said what it found.
+          faults.push(job.view);
+          console.log(`${job.view}: ${wrong.slice(0, 4).join('; ')}${wrong.length > 4 ? `; and ${wrong.length - 4} more` : ''}`);
         }
       }),
     );
   } finally {
+    clearInterval(saying);
     await browser.close();
   }
-  for (const fault of faults.sort()) console.log(fault);
+  const slowest = took.sort((a, b) => b.seconds - a.seconds).slice(0, 5);
+  console.log(`The slowest: ${slowest.map(({ view, seconds }) => `${view} (${seconds} s)`).join(', ')}.`);
   console.log(faults.length ? `Words are out of place in ${faults.length} of ${count} views.` : `Every word stands clear and in its place, in ${count} views.`);
   if (faults.length) process.exitCode = 1;
 }

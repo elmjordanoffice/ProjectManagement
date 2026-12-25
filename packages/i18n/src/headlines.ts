@@ -184,6 +184,8 @@ export const headlines = {
       ({ early }) => ['مَعلَم في العقد تحقّق', early ? `قبل موعده ${byDays(early)}` : 'في يومه'],
     ),
     contract: noContract,
+    /** The contract is here, and nothing is planned from it. */
+    plan: fixed(['No task in', 'the Schedule yet'], ['لا مهام في', 'الجدول الزمني بعد']),
     /** Nothing is late or due within a week; matters are still open. */
     open: form<{ n: number }>(
       ({ n }) => [atStart(n, 'thing to settle,', 'things to settle,'), n === 1 ? 'and it isn’t late' : 'none of them late'],

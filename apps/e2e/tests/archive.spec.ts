@@ -12,7 +12,7 @@ import { moveDay } from './wadi-ghaim';
  * drafted confirmed or set aside), on a database made afresh, with the day pinned to 10 March 2027:
  *
  * - H1: Hana opens Documents: what waits is the page's first words, CR-2 without its signed copy; then the 17 files by
- *   kind, by stage and newest first, and as a list; on a 390-wide phone they are rows.
+ *   kind, by stage and newest first under their months, and as a list; on a 390-wide phone they are rows.
  * - H2: Yousef, Omar, Salma and Noura Al-Faisal each see what section 17 gives them; Lina is offered no QLR.
  * - H3: Hana finds the user guide by "released" and the certificate by its description; adds version 2
  *   of the guide and marks it Approved; on QPP the scanned contract is kept in the archive instead.
@@ -60,7 +60,7 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('H1: Hana finds what waits for her first, then every file by kind, by stage, by its day and as a list', async ({ browser }) => {
+test('H1: Hana finds what waits for her first, then every file by kind, by stage, by month and as a list', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
   await expectPage(page, 'Documents');
   await expect(heading(page, 'A signed copy is missing')).toBeVisible();
@@ -72,6 +72,10 @@ test('H1: Hana finds what waits for her first, then every file by kind, by stage
   const order = page.getByRole('group', { name: 'Order' });
   await order.getByRole('button', { name: 'Newest first' }).click();
   await expect(files(page)).toHaveCount(17);
+  // The newest month first, each with how many files it has: the 17 between them.
+  const months = page.getByRole('main').getByRole('region').getByRole('heading', { name: /\s20\d\d\s+\d+$/ });
+  await expect(months).toHaveText([/^November 2026\s*7$/, /^October 2026\s*1$/, /^September 2026\s*2$/, /^June 2026\s*2$/, /^May 2026\s*1$/, /^March 2026\s*4$/]);
+  await expect(page.getByRole('region', { name: 'June 2026' }).getByRole('listitem')).toHaveCount(2);
   // The three stages hold all 17 between them. A long one shows its first files, and all of them at a press.
   await order.getByRole('button', { name: 'By stage' }).click();
   for (const [stage, n] of [['Starting up', 2], ['Planning', 2], ['Delivering', 13]] as const) await expect(page.getByRole('region', { name: stage }).getByRole('heading')).toHaveText(new RegExp(`^${stage}\\s*${n}$`));
