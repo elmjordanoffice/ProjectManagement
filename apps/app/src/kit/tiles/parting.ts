@@ -63,7 +63,11 @@ export const tickAt = (p: number, i: number) => part(wayOf(p, i), 0.95, 1);
 /** What a drop is drawn with: two round ends and what is between them, each only moved and scaled from a square of `side`. */
 export function pieces({ x, y, w, h }: Drop, side: number): string[] {
   const [round, along] = [Math.min(w, h), Math.abs(w - h) / 2];
-  const at = (dx: number, dy: number, sx: number, sy: number) => `translate(${(x + dx - side / 2).toFixed(2)}px, ${(y + dy - side / 2).toFixed(2)}px) scale(${(sx / side).toFixed(4)}, ${(sy / side).toFixed(4)})`;
+  const transform = (dx: number, dy: number, sx: number, sy: number) => `translate(${(x + dx - side / 2).toFixed(2)}px, ${(y + dy - side / 2).toFixed(2)}px) scale(${(sx / side).toFixed(4)}, ${(sy / side).toFixed(4)})`;
   const lies = w >= h;
-  return [at(lies ? -along : 0, lies ? 0 : -along, round, round), at(lies ? along : 0, lies ? 0 : along, round, round), at(0, 0, lies ? along * 2 : round, lies ? round : along * 2)];
+  return [
+    transform(lies ? -along : 0, lies ? 0 : -along, round, round),
+    transform(lies ? along : 0, lies ? 0 : along, round, round),
+    transform(0, 0, lies ? along * 2 : round, lies ? round : along * 2),
+  ];
 }

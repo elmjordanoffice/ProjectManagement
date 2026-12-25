@@ -14,6 +14,7 @@ import { chromium, type Browser, type Locator, type Page } from '@playwright/tes
 import { buildSheet } from './build.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
+import { morning } from './morning.ts';
 import { tabBar } from './tabBar.ts';
 import { atRest, openStory, steady } from './picture.ts';
 
@@ -736,7 +737,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...tabBar, ...morning];
 
 async function main() {
   const asked = process.argv.slice(2);
@@ -750,6 +751,8 @@ async function main() {
         count += 1;
         const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: check.text ?? 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
         page.setDefaultTimeout(5000);
+        // Whatever still passes over Today on a new day has checks of its own (`morning.ts`).
+        await page.evaluate(() => window.dispatchEvent(new Event('wheel')));
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);
         await page.close();
