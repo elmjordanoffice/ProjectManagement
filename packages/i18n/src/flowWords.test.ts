@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, formatDateSpan, PDI, type Locale } from './format';
 import {
-  approachesList,
   changeText,
   conversionLine,
   convertedLine,
@@ -190,7 +189,6 @@ describe('converting (section 15)', () => {
     expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'يبقى مَعلَمان في مكانهما أعلى الجدول الزمني.']);
     expect(milestonesStayText('en', 0)).toBeNull();
     expect(both((l) => conversionSummary(l, 3))).toEqual(['3 rows of the plan change. Nothing is deleted.', 'تتغيّر 3 صفوف في الخطة، ولا يُحذف شيء.']);
-    expect(both((l) => approachesList(l, ['mixed', 'sprints', 'flow']))).toEqual(['Mixed, Sprints and Continuous flow', 'مختلط، دورات قصيرة وتدفّق مستمر']);
   });
 
   it('records each conversion with who made it and how many rows changed, the name after a noun', () => {

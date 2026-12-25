@@ -8,6 +8,8 @@ export interface Shifted {
   id: string;
   kind: 'start' | 'length';
   days: number;
+  /** It is moved with the keyboard, a day at a time, and is in no hand. */
+  keys?: true;
 }
 /** A bar taken by its middle moves its start; by its end it changes its length, and off its own row it makes a link. One whose days come from something else is `fixed`. */
 export type Pull = Shifted | { id: string; kind: 'link'; to: string | null } | { id: string; kind: 'fixed' };

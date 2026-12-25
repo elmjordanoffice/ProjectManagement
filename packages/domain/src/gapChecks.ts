@@ -15,7 +15,6 @@
 import type { RaciLetter } from './plans';
 import {
   asksIfHeld,
-  GAP_CHECKS,
   isOpenEntry,
   lacks,
   type EntryLack,
@@ -381,14 +380,4 @@ export function groupGaps<F extends GapFinding>(findings: readonly F[]): GapGrou
     else groups.set(key, { key, check: f.check, variant: groupKey(f) === f.check ? null : f.variant, register: f.register, items: [f] });
   }
   return [...groups.values()];
-}
-
-/** The registers a list of findings belongs to: the RAID log gathers those of its four kinds. */
-export function inRegister(f: Pick<GapFinding, 'register'>, register: GapRegister | 'raid'): boolean {
-  if (register === 'raid') return f.register === 'risks' || f.register === 'assumptions' || f.register === 'issues' || f.register === 'dependencies';
-  return f.register === register;
-}
-
-export function isDismissibleCheck(code: string): code is GapCheck {
-  return (GAP_CHECKS as readonly string[]).includes(code);
 }

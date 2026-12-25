@@ -29,7 +29,8 @@ export const PLAN_FILE_TYPES = [
 
 /** Opens the system's file chooser for one file, a PDF or Word file unless other types are given. Null when the person cancels. */
 export async function pickDocument(types: string[] = ACCEPT): Promise<PickedFile | null> {
-  const result = await getDocumentAsync({ type: types, multiple: false, copyToCacheDirectory: true });
+  // What is sent is the file itself. A browser would read all of it first, to give it as base64 too, unless it is told not to.
+  const result = await getDocumentAsync({ type: types, multiple: false, copyToCacheDirectory: true, base64: false });
   const asset = result.canceled ? undefined : result.assets[0];
   if (!asset) return null;
   return { name: asset.name, size: asset.size ?? null, file: asset.file, uri: asset.uri, mimeType: asset.mimeType ?? null };

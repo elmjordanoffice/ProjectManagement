@@ -209,7 +209,10 @@ export function lateParts(row: Pick<ScheduleRow, 'task' | 'waits'>, today: strin
   return [{ words, tone: 'lateInk', weight: '600' }, ...(row.waits.length ? [{ words: `${w.comma}${w.because(row.waits)}`, tone: 'mute' as const }] : [])];
 }
 
-/** What a row says at its marks' end, from the whole of it down to the least: how it stands, how much is done, and who has it. */
+/**
+ * What a row says at its marks' end, from the whole of it down to the least: how it stands, how much is done, and who has it.
+ * One that waits says who before it says by name what for: who has to move is what a project manager looks for first.
+ */
 export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string, w: ScheduleWords, { names, detail }: { names: boolean; detail?: string | null }): Saying[] {
   const { task } = row;
   const ink = (words: string, weight: SayPart['weight'] = '500'): SayPart => ({ words, tone: 'ink', weight });
@@ -221,6 +224,8 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   const next = reading === 'today' ? row.now : null;
   let state: SayPart[] | null = null;
   let brief: SayPart[] | null = null;
+  /** What it waits for by number, where the name of it leaves no room for who has it. */
+  let counted: SayPart[] | null = null;
   const past = next ? pastFromToday(row, w) : null;
   const how = rowState(task, today);
   if (task.status === 'done') state = null;
@@ -233,9 +238,11 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   } else if (reading === 'plan' && task.late) {
     state = lateParts(row, today, w);
     brief = [state[0]!];
+    if (row.waits.length) counted = [state[0]!, quiet(`${w.comma}${w.because(row.waits, false, true)}`)];
   } else if (reading === 'plan' && how === 'waiting' && row.waits.length && task.start <= today) {
     state = [ink(`${w.because(row.waits, true)}${andDue}`)];
     brief = [ink(`${w.state.waiting}${andDue}`)];
+    counted = [ink(`${w.because(row.waits, true, true)}${andDue}`)];
   } else if (reading === 'plan' && how === 'shouldHaveStarted') {
     state = [ink(`${w.fill(w.shouldHave, { date: w.day(task.start) })}${andDue}`)];
     brief = [ink(`${w.notStarted}${andDue}`)];
@@ -259,6 +266,7 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     { parts: join(state, share, more, own(false)), state: !!state },
     { parts: join(state, share, own(true)), state: !!state },
     { parts: join(state, own(true)), state: !!state },
+    ...(counted && own(true) ? [join(counted, own(false)), join(counted, own(true)), join(brief, own(true))].map((parts) => ({ parts, state: true })) : []),
     { parts: join(state, share), state: !!state },
     { parts: state ?? [], state: true },
     { parts: join(brief, own(true)), state: !!brief },

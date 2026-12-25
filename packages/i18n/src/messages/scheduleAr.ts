@@ -105,8 +105,13 @@ export const scheduleAr: typeof scheduleEn = {
   editHow: 'الضغط مرتين على خلية يفتحها للتعديل، ومفتاح F2 يفتح خلايا الصف.',
   openPhase: 'فتح «{name}»',
   letGo: 'إغلاق هذا السطر',
-  lengthened: 'تغيّرت مدة «{name}»',
-  dragged: { from: 'بعد {name}' },
+  lengthened: 'تغيّرت مدة «{name}».',
+  dragged: {
+    from: 'بعد {name}',
+    same: 'كما هي الآن',
+    took: { zero: 'لم ينتقل شيء آخر.', one: 'انتقلت معها مهمة واحدة.', two: 'انتقلت معها مهمتان.', few: 'انتقلت معها {count} مهام.', many: 'انتقلت معها {count} مهمة.', other: 'انتقلت معها {count} مهمة.' },
+    alone: 'لم ينتقل شيء آخر.',
+  },
   foot: {
     lands: 'موعد التشغيل ',
     basis: 'إذا سار باقي العمل وفق الخطة',

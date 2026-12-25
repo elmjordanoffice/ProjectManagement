@@ -17,7 +17,6 @@ import {
   releaseAxis,
   releaseForecasts,
   releaseProgress,
-  totalsOf,
   releaseLeft,
   velocity,
   type Burndown,
@@ -515,9 +514,4 @@ export function addedOn(data: AgileData, sprint: SprintView, itemId: string): st
     inside = r.sprintId === sprint.id;
   }
   return inside ? added : null;
-}
-
-/** What a sprint holds now, as `app.start_sprint` and `app.close_sprint` would record it. */
-export function sprintTotals(data: AgileData, sprintId: string, doneOnly = false): SprintTotals {
-  return totalsOf(backlogItems(data).filter((i) => i.sprintId === sprintId && (!doneOnly || i.status === 'done')));
 }

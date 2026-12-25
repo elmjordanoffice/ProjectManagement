@@ -14,7 +14,6 @@
  */
 import type { Commitment } from './commitments';
 import type { RegisterKind } from './registers';
-import { calendarDaysBetween } from './workCalendar';
 import { shownStatus, type ProjectStatus, type ShownStatus } from './status';
 import type { DeliveredTo } from './trouble';
 
@@ -76,14 +75,6 @@ type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_RE
 
 /** A project's figures: every count, a register's once it holds an entry, and the budget's totals where it has them. */
 export type PortfolioFigures = Record<Exclude<PortfolioFigureKey, OptionalKey>, number> & Partial<Record<OptionalKey, number>>;
-
-/** Whether a value is a figures object the database admits: only the fixed keys, each count a whole number of 0 or more, each budget amount a whole number. */
-export function validPortfolioFigures(value: unknown): value is Partial<Record<PortfolioFigureKey, number>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  // The budget's three totals are amounts, signed, since credits may exceed costs; every other key is a count.
-  const signed = PORTFOLIO_BUDGET_KEYS as readonly string[];
-  return Object.entries(value).every(([k, v]) => (PORTFOLIO_FIGURE_KEYS as readonly string[]).includes(k) && typeof v === 'number' && Number.isSafeInteger(v) && (v >= 0 || signed.includes(k)));
-}
 
 /**
  * Where a commitment sits when counted by its dates: done; overdue; landing late by the plan; behind
@@ -227,32 +218,6 @@ export interface PortfolioFinish {
   /** While it is not done: the day the key date's milestone was delivered, waiting for its party (E168). It takes the likely finish's place, which would be when it is accepted. */
   deliveredOn?: string | null;
   deliveredTo?: DeliveredTo;
-}
-
-/**
- * The finish the portfolio reads, by the status rule (E144): the done day once the key date's milestone is done,
- * whatever the likely date says; the delivered day while it waits for its party, which is not finished; else the
- * likely finish; where it falls against the contract date; and, once done, the calendar days from the contract
- * date, as every screen words it ("28 days after its contract date"); once delivered, how many after it, 0 by it.
- */
-export function portfolioFinish(f: PortfolioFinish): { at: string | null; done: boolean; delivered: boolean; side: 'before' | 'on' | 'after' | null; doneDays: number | null; deliveredDays: number | null } {
-  const done = f.doneOn !== null;
-  const delivered = !done && !!f.deliveredOn;
-  const at = done ? f.doneOn : delivered ? f.deliveredOn! : f.likely;
-  const side = !f.contract || !at ? null : at === f.contract ? 'on' : at < f.contract ? 'before' : 'after';
-  return {
-    at,
-    done,
-    delivered,
-    side,
-    doneDays: done && f.contract ? calendarDaysBetween(f.contract, f.doneOn!) : null,
-    deliveredDays: delivered && f.contract ? Math.max(0, calendarDaysBetween(f.contract, f.deliveredOn!)) : null,
-  };
-}
-
-/** Where the finish falls against the contract date; null with no contract date, or no likely finish while not done. */
-export function finishSide(f: PortfolioFinish): 'before' | 'on' | 'after' | null {
-  return portfolioFinish(f).side;
 }
 
 /** The status a row shows: "Finished" once its key date's milestone is done with nothing counting, as every screen (shownStatus). */

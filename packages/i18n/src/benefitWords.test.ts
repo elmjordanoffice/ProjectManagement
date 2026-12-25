@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  archivedDueLine,
-  benefitDueCaption,
   benefitDueLine,
   benefitPeriod,
   benefitSentence,
@@ -109,19 +107,8 @@ describe('sentences', () => {
     expect(benefitSentence('en', { ...b, baseline: null, latest: null, m: { ...B1, targetValue: undefined } })).toBe('Calls to Qamar’s clinics asking for lab results, a month: no value recorded yet.');
   });
 
-  it('values due, on Today, the sponsor’s home and an archived project’s Today', () => {
+  it('a value due names its benefit and its period', () => {
     expect(benefitDueLine('en', 'Fewer calls to clinics asking for results.', 'month', '2027-03-31')).toBe('Fewer calls to clinics asking for results: the value for March 2027 is due.');
-    expect(benefitDueCaption('en', '2027-04-01')).toBe('Record a value · Due since 1 April 2027');
-    expect(benefitDueCaption('ar', '2027-04-01')).toBe('تسجيل قيمة · مستحقة منذ 1 أبريل 2027');
-    expect([archivedDueLine('en', '2027-04-02', 1), archivedDueLine('en', '2027-04-02', 2)]).toEqual([
-      'This project was archived on 2 April 2027. 1 benefit value is due.',
-      'This project was archived on 2 April 2027. 2 benefit values are due.',
-    ]);
-    expect([archivedDueLine('ar', '2027-04-02', 1), archivedDueLine('ar', '2027-04-02', 2), archivedDueLine('ar', '2027-04-02', 3)]).toEqual([
-      'أُرشف هذا المشروع في 2 أبريل 2027. قيمة واحدة مستحقة.',
-      'أُرشف هذا المشروع في 2 أبريل 2027. قيمتان مستحقتان.',
-      'أُرشف هذا المشروع في 2 أبريل 2027. 3 قيم مستحقة.',
-    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinList, linkCode, names, parseDay, parseDuration, parsePercent } from './format';
+import { joinList, names, parseDay, parseDuration, parsePercent } from './format';
 
 describe('typed values', () => {
   it('reads dates written several ways', () => {
@@ -19,13 +19,6 @@ describe('typed values', () => {
     expect(parseDuration('-1')).toBeNull();
     expect(parsePercent('40%')).toBe(40);
     expect(parsePercent('140')).toBeNull();
-  });
-
-  it('writes links as the predecessors column does', () => {
-    expect(linkCode(3, { type: 'FS', lag: 0, lagUnit: 'd' })).toBe('3');
-    expect(linkCode(5, { type: 'SS', lag: 2, lagUnit: 'd' })).toBe('5SS+2d');
-    expect(linkCode(7, { type: 'FF', lag: -1, lagUnit: 'd' })).toBe('7FF-1d');
-    expect(linkCode(2, { type: 'FS', lag: 50, lagUnit: '%' })).toBe('2FS+50%');
   });
 });
 

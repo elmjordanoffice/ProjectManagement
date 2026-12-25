@@ -2,14 +2,14 @@ import { Children, isValidElement, useContext, useId, useState, type ReactNode }
 import { View } from 'react-native';
 import { columnDate, formatNumber, partsWords, rowPeople } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
-import { Stone, Stones } from '../../drawings/marks';
+import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
-import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
+import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
 import { Acts, AtEnd, InPanel, LEVEL } from './Buttons';
 import { usePlace } from './landing';
 import { Unfolds } from './Unfolds';
@@ -215,18 +215,6 @@ export function CountRow({ count, words, open }: CountRowProps) {
   );
 }
 
-/** A state, spelt out: a stone for each and their count in words, on the words' own line. */
-export function StonesRow({ of, words }: StonesRowProps) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, rowGap: 2 }}>
-      <Stones of={of} />
-      <Words as="note" tone="mute">
-        {words}
-      </Words>
-    </View>
-  );
-}
-
 /** What each stone in a list means, once under it. */
 export function StonesKey({ of }: StonesKeyProps) {
   return (
@@ -240,18 +228,6 @@ export function StonesKey({ of }: StonesKeyProps) {
         </View>
       ))}
     </View>
-  );
-}
-
-/** A page behind this one. What is missing there is in ink, so the eye finds the gaps. */
-export function RestsOn({ name, fact, missing = false, stones, open }: RestsOnProps) {
-  return (
-    <Row
-      name={<>{name}</>}
-      note={<Words tone={missing ? 'ink' : 'mute'}>{fact}</Words>}
-      end={stones?.length ? <Stones of={stones} /> : undefined}
-      open={open}
-    />
   );
 }
 
@@ -290,24 +266,6 @@ export function Locked({ children, end }: LockedProps) {
           <Acts>{end}</Acts>
         </View>
       ) : null}
-    </View>
-  );
-}
-
-/** Figures and signs alone have no direction of their own, so these are told theirs. */
-const fromLeft = (figures: string) => `\u2066${figures}\u2069`;
-
-/** A sum that can be worked out again. Figures read from the left in both languages, and it breaks only before what it comes to. */
-export function Sum(sum: SumProps) {
-  const { rtl } = useLook();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, direction: 'ltr', justifyContent: rtl ? 'flex-end' : 'flex-start' }}>
-      <Words weight="500" figures piece>
-        {fromLeft(sum.left)}
-      </Words>
-      <Words weight="500" figures piece>
-        {fromLeft(`= ${sum.right}`)}
-      </Words>
     </View>
   );
 }

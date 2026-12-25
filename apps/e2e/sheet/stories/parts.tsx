@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import { Face, Stone } from '@/drawings';
@@ -36,7 +36,6 @@ import {
   Question,
   Quote,
   Reason,
-  RestsOn,
   Row,
   Rows,
   Second,
@@ -45,9 +44,6 @@ import {
   Sources,
   Stepper,
   StonesKey,
-  StonesRow,
-  Strip,
-  Sum,
   Tries,
   useLook,
   Words,
@@ -56,7 +52,7 @@ import {
   type MessageStep,
   type Source,
 } from '@/kit';
-import { Button, Popover, Sheet, Text, ToastProvider, useToast, type PressRef } from '@/ui';
+import { ToastProvider, useToast } from '@/ui';
 import { CopyIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from '@/ui/icons';
 import { headlineExamples } from '../../../../packages/i18n/src/test/headlineExamples';
 import { page, Shelf, useSay, type Stories } from '../story';
@@ -431,7 +427,6 @@ function Fields() {
 function Lists() {
   const say = useSay();
   const source = useSource();
-  const { layout } = useLook();
   const width = { maxWidth: 620 };
   return (
     <WithSources>
@@ -474,14 +469,8 @@ function Lists() {
           </Rows>
         </View>
       </Shelf>
-      <Shelf name={say('stones in a row, what the plan rests on, and the key once under them', 'حالات في صف، وما تقوم عليه الخطة، ومفتاحها مرة واحدة')}>
-        <StonesRow of={['done', 'done', 'open', 'open', 'open']} words={say('2 of 5 ready', '2 من 5 جاهزة')} />
+      <Shelf name={say('the key of the stones, once under them', 'مفتاح الحالات، مرة واحدة تحتها')}>
         <View style={width}>
-          <Rows>
-            <RestsOn name={say('Contract', 'العقد')} fact={say('Three dates disagree', 'ثلاثة مواعيد متعارضة')} missing open={{ href: '/contract' }} />
-            <RestsOn name={say('Risks and issues', 'المخاطر والمشكلات')} fact={say('Two past the date to check', 'بندان تجاوزا موعد المراجعة')} missing stones={['late', 'late', 'risk', 'risk', 'risk', 'open']} open={{ href: '/risks' }} />
-            <RestsOn name={say('Team and roles', 'الفريق والأدوار')} fact={say('Every role is filled', 'كل الأدوار مشغولة')} open={{ href: '/team' }} />
-          </Rows>
           <StonesKey
             of={[
               { state: 'late', words: say('past its date', 'تجاوز موعده') },
@@ -502,12 +491,6 @@ function Lists() {
         >
           <Words style={{ marginTop: 4 }}>{say('Your ten working days would run from 22 March to 4 April, if both finish as planned.', 'أيام العمل العشرة لمراجعتكم تمتد من 22 مارس إلى 4 أبريل، إذا انتهت المهمتان كما هو مخطط.')}</Words>
         </Locked>
-      </Shelf>
-      <Shelf name={say('a sum that can be worked out again', 'حساب يمكن إعادته')}>
-        <Sum left="60 + 20 + 9 + 10" right="99" />
-        <View style={{ width: layout === 'phone' ? 160 : 200 }}>
-          <Sum left="1,284,000 ÷ 0.92" right="1,395,652" />
-        </View>
       </Shelf>
     </WithSources>
   );
@@ -611,42 +594,7 @@ function Table() {
   );
 }
 
-/* ---------------------------------------------------------------- matters, questions, the panel, states */
-
-/** The four matters of the day. */
-function useMatters() {
-  const { locale } = useLook();
-  const at: HeadlineAt = { locale, today: TODAY };
-  return [
-    { id: 'late', state: 'late' as const, says: headlines.today.waits(at, { held: 19, late: 2 }) },
-    { id: 'salma', state: 'open' as const, says: headlines.matters.questions(at, { n: 4, who: 'Salma' }) },
-    { id: 'past', state: 'open' as const, says: headlines.matters.moves(at, { n: 8 }) },
-    { id: 'look', state: 'open' as const, says: headlines.matters.look(at) },
-  ];
-}
-
-function Strips() {
-  const say = useSay();
-  const matters = useMatters();
-  const [gone, setGone] = useState<string[]>([]);
-  const left = matters.filter((matter) => !gone.includes(matter.id));
-  return (
-    <>
-      <Shelf name={say('at the end of the masthead; settle them one by one', 'في آخر سطر الصفحة، وتُحسم واحدًا بعد آخر')}>
-        <View style={{ minHeight: 44 }}>
-          <Strip matters={left} />
-        </View>
-        <Acts>
-          {left.length ? <Act small onPress={() => setGone([...gone, left[0]!.id])}>{say('Settle the first', 'حسم الأول')}</Act> : null}
-          <Act small onPress={() => setGone([])}>{say('Start again', 'من البداية')}</Act>
-        </Acts>
-      </Shelf>
-      <Shelf name={say('one', 'أمر واحد')}>
-        <Strip matters={matters.slice(0, 1)} />
-      </Shelf>
-    </>
-  );
-}
+/* ---------------------------------------------------------------- questions, the panel, states */
 
 function Questions() {
   const say = useSay();
@@ -844,27 +792,6 @@ function States() {
   );
 }
 
-/** The sheet and the menu of the pages that haven't got the new look yet. */
-function Older() {
-  const say = useSay();
-  const [open, setOpen] = useState<'sheet' | 'menu' | null>(null);
-  const menu = useRef<PressRef>(null);
-  const close = () => setOpen(null);
-  return (
-    <View style={{ alignItems: 'flex-start', gap: 12 }}>
-      <Button label={say('Open the sheet', 'فتح النافذة')} onPress={() => setOpen('sheet')} />
-      <Button ref={menu} label={say('Open the menu', 'فتح القائمة')} onPress={() => setOpen('menu')} />
-      <Sheet open={open === 'sheet'} onClose={close} title={say('Approve the plan', 'اعتماد الخطة')} footer={<Button label={say('Approve', 'اعتماد')} variant="primary" onPress={close} />}>
-        <Text>{say('It is sent to the client once it is approved.', 'تُرسل إلى العميل بعد اعتمادها.')}</Text>
-      </Sheet>
-      <Popover open={open === 'menu'} onClose={close} anchor={menu} label={say('The menu', 'القائمة')}>
-        <Button label={say('Copy', 'نسخ')} onPress={close} />
-        <Button label={say('Delete', 'حذف')} onPress={close} />
-      </Popover>
-    </View>
-  );
-}
-
 /** Each press says something, with the way back beside it. */
 function Told() {
   const say = useSay();
@@ -890,7 +817,6 @@ export default {
   openlist: page(() => <Register />),
   folded: page(() => <Register many />),
   table: page(() => <Table />),
-  strip: Strips,
   questions: Questions,
   panel: page(() => <UnderPanel of="plain" />),
   listpanel: page(() => <UnderPanel of="list" />),
@@ -899,11 +825,6 @@ export default {
   mailed: page(() => <UnderPanel of="mailed" />),
   comes: page(() => <Comes />),
   states: States,
-  older: page(() => (
-    <ToastProvider>
-      <Older />
-    </ToastProvider>
-  )),
   told: page(() => (
     <ToastProvider>
       <Told />

@@ -51,19 +51,6 @@ export function figureInputOf(unit: FigureUnit, value: FigureValue, digits: numb
   return String(value);
 }
 
-/** The flagged items the approval dialog lists: each flagged block by its heading, and each flagged entry by its line. */
-export function flaggedList(
-  blocks: readonly { key: string; heading: string; lines: readonly { recordId: string | null; text: string; flagged: boolean }[] }[],
-  flagged: { blocks: readonly string[]; entries: readonly string[] },
-): { id: string; text: string }[] {
-  const out: { id: string; text: string }[] = [];
-  for (const b of blocks) {
-    if (flagged.blocks.includes(b.key)) out.push({ id: b.key, text: b.heading });
-    for (const line of b.lines) if (line.flagged && line.recordId && flagged.entries.includes(line.recordId) && !out.some((x) => x.id === line.recordId)) out.push({ id: line.recordId, text: line.text });
-  }
-  return out;
-}
-
 /** What opening a figure's source does: its task's sheet, the status's reasons on the report, or a page. */
 export type SourceTarget = { kind: 'task'; taskId: string } | { kind: 'reasons' } | { kind: 'href'; href: string };
 

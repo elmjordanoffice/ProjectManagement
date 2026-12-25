@@ -7,7 +7,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
-import { isAtRisk, placeOf, PLACES, ringKeys } from '@almodeer/domain';
+import { isAtRisk, mattersOf, placeOf, PLACES } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addTerms } from '../../../packages/db/test/terms-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -135,10 +135,10 @@ describe('the commitments on the project', () => {
     const review = await theirs('salma', 'Client review of the design');
     expect(review).toMatchObject({ waitsToStart: true, overdue: false, needs: 2, heldUpBy: [] });
     expect(review.owners.map((o) => o.stale)).toEqual([false]);
-    // It is not a thing that needs Salma: her ring holds no key for it.
+    // It is not one of the things that need Salma.
     const digest = await api('salma').today.project.query({ projectId: P });
     expect(digest.guest!.owes.find((c) => c.taskId === review.taskId)).toMatchObject({ overdue: false, heldUp: true, reasons: [], heldUpBy: [], forProjectTeam: true });
-    expect(ringKeys(digest).filter((k) => k.startsWith('commitment:'))).toEqual([]);
+    expect(mattersOf(digest).filter((m) => m.kind === 'own')).toEqual([]);
     // Nor on the search their palette runs.
     const hits = await api('salma').search.find.query({ projectId: P, query: 'Client review', browse: [] });
     expect(hits.hits.find((h) => h.kind === 'commitment')).toMatchObject({ overdue: false });

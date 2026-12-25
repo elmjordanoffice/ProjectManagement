@@ -298,7 +298,7 @@ test.describe('on an upright tablet', () => {
       expect(days.x, late).toBeGreaterThan(name.x + name.width);
       for (const box of [name, days]) expect(box.y >= row.y && box.y + box.height <= row.y + row.height, task).toBe(true);
     }
-    const waits = (await darkTile(page).getByText(/^Waiting behind them: Client review of the design, Solution design accepted and \d+ more\.$/).boundingBox())!;
+    const waits = (await darkTile(page).getByText(/^Waiting on them: Client review of the design, Solution design accepted and \d+ more\.$/).boundingBox())!;
     const last = await boxOf('UX design and clickable prototype');
     expect(waits.y).toBeGreaterThan(last.y + last.height);
     expect(waits.x).toBeGreaterThanOrEqual(0);

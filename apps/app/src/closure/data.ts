@@ -5,17 +5,14 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { errorCode, useTRPC } from '../lib/trpc';
+import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import type { useTheme } from '../theme/ThemeProvider';
-import { itemChangedLine, interpolate } from '@almodeer/i18n';
 
 export type PackPage = AppRouterOutputs['closurePack']['get'];
 export type ManagerPack = Extract<PackPage, { view: 'manager' }>;
 export type SharedPack = Extract<PackPage, { view: 'shared' }>;
 export type PackOffers = AppRouterOutputs['closurePack']['offers'];
 export type PackOffer = PackOffers['offers'][number];
-export type PackDocument = ManagerPack['documents'][number];
 export type ClosureCardData = AppRouterOutputs['closurePack']['card'];
 
 /** Links are signed for five minutes; anything holding one is fetched again well before. */
@@ -80,27 +77,3 @@ export function useClosureRefresh() {
       qc.invalidateQueries(trpc.outgoing.pathFilter()),
     ]);
 }
-
-type Theme = ReturnType<typeof useTheme>;
-
-/** A refusal in words: the pack's own, then the general ones. */
-export function closureErrorText(t: Theme, error: unknown, party = ''): string {
-  const w = t.m.closure.errors;
-  switch (errorCode(error)) {
-    case 'packLive':
-      return interpolate(w.packLive, { party });
-    case 'notOwed':
-      return interpolate(w.notOwed, { party });
-    case 'reasonNeeded':
-      return w.reasonNeeded;
-    case 'shareRefused':
-      return w.shareRefused;
-    case 'projectArchived':
-      return t.m.closure.answer.archived;
-    default:
-      return w.generic;
-  }
-}
-
-/** The refusal when an item changed since the pack was approved, naming it. */
-export const changedText = (t: Theme, item: string) => itemChangedLine(t.locale, item);

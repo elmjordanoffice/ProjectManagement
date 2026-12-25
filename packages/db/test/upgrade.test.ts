@@ -12,7 +12,8 @@
  * And upgrading a database at Phase 5, whose archived projects hold invitations: migrations 0141 and 0150 write
  * to them under that same grant, and pass over the guests invited without a party before every guest needed one.
  * Migration 0175 opens the decision that a request made from a sprint's review was left without, there too, and
- * migration 0179 names the papers of a draft closure pack by the number they carry now.
+ * migration 0179 names the papers of a draft closure pack by the number they carry now. Migration 0192 makes whoever
+ * had joined a project one of its people.
  */
 import { mkdtemp, readFile, readdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -291,6 +292,16 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
           );
           await c.query("insert into report (outgoing_id, org_id, project_id, kind, audience, template_id) values ($1, $2, $3, 'monthly', 'sponsor', $4)", [report, ids.org, project, template]);
         }
+        // Who joined by an invitation where nobody was named yet, and who joined as somebody the project had named by their address.
+        const ours = crypto.randomUUID();
+        await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Upgrade Co', 'internal')", [ours, ids.org, project]);
+        for (const joined of ['Newcomer', 'Named']) {
+          const user = crypto.randomUUID();
+          const email = `${joined}-${code}@upgrade.example`.toLowerCase();
+          await c.query('insert into app_user (id, email, name) values ($1, $2, $3)', [user, email, joined]);
+          await c.query("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (gen_random_uuid(), $1, $2, $3, 'team', $4)", [ids.org, project, user, ours]);
+          if (joined === 'Named') await c.query("insert into person (id, org_id, project_id, party_id, name, role_title, email) values (gen_random_uuid(), $1, $2, $3, 'Named before', 'Engineer', $4)", [ids.org, project, ours, email]);
+        }
         // The paper of request 32, the 27th of its kind here, in a closure pack still a draft and in one approved, both composed when its count named it.
         const [paper, party] = [crypto.randomUUID(), crypto.randomUUID()];
         await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'The client', 'client')", [party, ids.org, project]);
@@ -366,6 +377,23 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
       await expect(c.query('update invitation set revoked_at = now() where project_id = $1', [ids.archived])).rejects.toThrow(/projectArchived/);
     }, PHASE_5);
   }, 180_000);
+
+  it('makes whoever had joined without being named one of the project’s people, once, on an archived project too', async () => {
+    await admin(async (c) => {
+      const people = (
+        await c.query(
+          `select p.code, pe.name, pe.role_title, pe.email, pe.user_id = pm.user_id as theirs, pe.party_id = pm.party_id as same_side
+           from project_member pm join project p on p.id = pm.project_id left join person pe on pe.id = pm.person_id order by p.code, pe.name`,
+        )
+      ).rows;
+      const each = (code: string) => [
+        { code, name: 'Named before', role_title: 'Engineer', email: `named-${code.toLowerCase()}@upgrade.example`, theirs: true, same_side: true },
+        { code, name: 'Newcomer', role_title: null, email: `newcomer-${code.toLowerCase()}@upgrade.example`, theirs: true, same_side: true },
+      ];
+      expect(people).toEqual(['ARC', 'RUN'].flatMap(each));
+      expect((await c.query('select count(*)::int as n from person')).rows[0].n).toBe(4);
+    }, PHASE_5);
+  });
 
   it('gives the rows and the draft reports that still hold a retired report template the one that took its place, or none, and an approved one keeps its own', async () => {
     await admin(async (c) => {

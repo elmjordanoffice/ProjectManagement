@@ -1,5 +1,4 @@
-import { flowDaysShown } from '../../svgFlow';
-import { layoutFlowOverTime, type FlowOverTimeInput } from '../../flow';
+import { flowDaysShown, layoutFlowOverTime, type FlowOverTimeInput } from '../../flow';
 import { drawingFor } from '../../sizes';
 import { across, box, down, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';

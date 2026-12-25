@@ -100,6 +100,7 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   const { project } = useSession();
   const manager = useProjectManager();
   const [writing, setWriting] = useState(false);
+  const turn = useTurn(writing, setWriting);
   const { kind, canManage } = page;
   const plans = usePlanList();
   const list = plans.data?.visible ? plans.data : null;
@@ -127,7 +128,7 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   return (
     <>
       <Brief name={name} back={<BackTo {...back} />} top={says()} />
-      {writing && of ? <WritePlans plans={[{ of, name, named }]} deputy={deputy} onClose={() => setWriting(false)} /> : null}
+      {writing && of ? <WritePlans plans={[{ of, name, named }]} deputy={deputy} onClose={() => turn(false)} /> : null}
     </>
   );
 }
@@ -317,11 +318,12 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
               before={editable && desk.written.meanwhile ? (part) => part.defs.map((d) => <Meanwhile key={d.key} section={d.key} title={partName(locale, kind, part)} />) : undefined}
             />
           </Paper>
-          {open?.is === 'section' ? <SectionPanel open={open.at} title={partName(locale, kind, open.at.part)} why={why} onClose={shut} /> : null}
+          {open?.is === 'section' ? <SectionPanel key={`${open.at.part} ${open.at.entryId ?? ''}`} open={open.at} title={partName(locale, kind, open.at.part)} why={why} onClose={shut} /> : null}
         </ClauseSources>
       </ClausesFrom>
       {open?.is === 'fill' ? (
         <FillPanel
+          key={open.card.id}
           card={open.card}
           desk={desk}
           why={why}
@@ -331,7 +333,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
           }}
         />
       ) : null}
-      {open?.is === 'approve' ? <ApprovePlan of={open.of} desk={desk} named={named} changes={changes} why={why} onClose={shut} /> : null}
+      {open?.is === 'approve' ? <ApprovePlan key={open.of.versionId} of={open.of} desk={desk} named={named} changes={changes} why={why} onClose={shut} /> : null}
       {open?.is === 'again' && of ? <WritePlans again plans={[{ of, name, named }]} deputy={deputy} onClose={shut} /> : null}
       <ExportPanel
         open={open?.is === 'download'}

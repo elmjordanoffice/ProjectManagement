@@ -6,9 +6,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { freshen } from '../lib/freshen';
-import { errorCode, useTRPC } from '../lib/trpc';
+import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import type { useTheme } from '../theme/ThemeProvider';
 
 export type ReportsList = AppRouterOutputs['reports']['list'];
 export type ReportListRow = ReportsList['reports'][number];
@@ -61,15 +60,4 @@ export function useRefreshReports(): () => Promise<unknown> {
   const qc = useQueryClient();
   const trpc = useTRPC();
   return () => freshen(qc, [trpc.reports.pathFilter(), trpc.outgoing.pathFilter(), trpc.readiness.pathFilter(), trpc.deputy.pathFilter()]);
-}
-
-/** The words for a refusal of a report step, by the code the server returns. */
-export function reportsErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
-  const code = errorCode(error);
-  const errors = t.m.reports.errors as Record<string, string>;
-  if (code && code in errors) return errors[code]!;
-  if (code === 'FORBIDDEN') return errors.notAllowed!;
-  if (code === 'NOT_FOUND') return errors.notFound!;
-  if (code === 'CONFLICT') return errors.changedElsewhere!;
-  return errors.generic!;
 }
