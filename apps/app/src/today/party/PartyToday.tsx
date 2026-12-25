@@ -11,6 +11,7 @@ import { firstGroup } from '../manager/layout';
 import { OthersTile } from '../manager/Others';
 import { AskTile } from '../mine/Ask';
 import { lastWord } from '../mine/mine';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { spoken } from '../says';
@@ -38,6 +39,7 @@ export function PartyToday({ projectId }: { projectId: string }) {
   const sides: PartySides = { between, sides: sidesOf(between), reads, manager: whoToAsk(reads.people.data?.parties ?? []).find((p) => p.projectRole === 'manager') ?? null, us: org.name };
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <PartyContext value={sides}>
         <ClauseCards>
           <TheDay />

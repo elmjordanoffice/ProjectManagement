@@ -18,6 +18,7 @@ import { useDay, type Day } from '../dayData';
 import { Ends } from '../Ends';
 import { firstGroup } from '../manager/layout';
 import { OthersTile } from '../manager/Others';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { spoken } from '../says';
@@ -46,6 +47,7 @@ export function SponsorToday({ projectId }: { projectId: string }) {
   if (!day.list || (!waits && !home.data)) return <NoDay name={m.nav.spaces.today} read={!day.list && !archived ? day.read : home} />;
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <TheDay home={home} />
       <Panels />
     </DayProvider>

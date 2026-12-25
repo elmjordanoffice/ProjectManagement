@@ -9,6 +9,7 @@ import { DayProvider, useDayPage } from '../day';
 import { useDay } from '../dayData';
 import { firstGroup } from '../manager/layout';
 import { OthersTile } from '../manager/Others';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { useRetrospective } from '../Retrospective';
@@ -31,6 +32,7 @@ export function MineToday({ projectId }: { projectId: string }) {
   if (!day.list || !day.work.data) return <NoDay name={m.nav.spaces.today} read={!day.list && day.read.isError ? day.read : day.work} />;
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <TheDay />
       <Panels />
     </DayProvider>
