@@ -5,6 +5,8 @@ import { FIGURE_GROWS } from '@almodeer/tokens';
 import { lateTicks } from '@almodeer/charts';
 import { personName } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
+import { Icon } from '../../ui/Icon';
+import { CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
@@ -14,6 +16,7 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
 import { Digits } from './Figure';
+import { Settles, settles } from './Settles';
 import { useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
@@ -71,12 +74,26 @@ export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   );
 }
 
-function Late({ row: { id, who, name, days, late, note, since, open }, wide }: { row: LateRow; wide: boolean }) {
+/** On the corner of a face: whoever it is was asked today. It is the same way round in both languages. */
+function AskedTick({ of }: { of: string }) {
+  const { c } = useLook();
+  return (
+    <View aria-hidden {...settles('tick', of)} style={{ position: 'absolute', end: -3, bottom: -3, width: TICK, height: TICK, borderRadius: TICK / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: c.ink }}>
+      <Icon icon={CheckIcon} weight="bold" size={12} color={c.paper} />
+    </View>
+  );
+}
+const TICK = 20;
+
+function Late({ row: { id, who, name, days, late, note, since, asked, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
   const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
   const inside = (
     <>
-      <Face {...who} size="tile" />
+      <View>
+        <Face {...who} size="tile" />
+        {asked ? <AskedTick of={id} /> : null}
+      </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Words weight="600" record tight>
           {name}
@@ -132,30 +149,44 @@ function DayTicks({ of, days }: { of: string; days: number }) {
 
 /** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
 export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
-  const { layout } = useLook();
+  const { c, layout, rtl, still } = useLook();
   const phone = layout === 'phone';
+  const rest = Children.toArray(children);
   const acts = (
     <View style={{ gap: 4 }}>
-      {done ? <Done {...done} /> : null}
-      {apart ? (
-        <Acts>
-          <Words as="note" tone="mute">
-            {apart.note}
-          </Words>
-          {apart.act ? <Act small {...apart.act} leaves /> : null}
-        </Acts>
+      {done ? (
+        <View {...settles('part')}>
+          <Done {...done} />
+        </View>
       ) : null}
-      {Children.toArray(children).length ? (
-        <View style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>{children}</View>
+      {apart ? (
+        <View {...settles('part')}>
+          <Acts>
+            <Words as="note" tone="mute">
+              {apart.note}
+            </Words>
+            {apart.act ? <Act small {...apart.act} leaves /> : null}
+          </Acts>
+        </View>
+      ) : null}
+      {rest.length ? (
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>
+          {children}
+        </View>
       ) : null}
     </View>
   );
-  return (
-    <View style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
-      {phone ? acts : null}
-      {behind ? <Behind {...behind} /> : null}
-      {phone ? null : acts}
+  const who = behind ? (
+    <View {...settles('part')}>
+      <Behind {...behind} />
     </View>
+  ) : null;
+  return (
+    <Settles when={[done?.words, done?.undo && 'undo', apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+      {phone ? acts : null}
+      {who}
+      {phone ? null : acts}
+    </Settles>
   );
 }
 
