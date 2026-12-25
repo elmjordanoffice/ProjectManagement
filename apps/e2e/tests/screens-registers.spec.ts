@@ -261,6 +261,8 @@ test('a full table is found again as it was left, once a decision was opened fro
   await expect(table.locator('[data-row]').last()).toHaveText(named);
   await expect.poll(async () => Math.abs((await down()) - left)).toBeLessThan(4);
   await expect(table.locator('[data-row]').last()).toBeFocused();
+  // It was pressed with a pointer, so the keyboard waits there without a ring.
+  await expect(table.locator('[data-row]').last()).toHaveCSS('outline-style', 'none');
 });
 
 /** How many entries the list holds and how many need attention, in its own line. */
