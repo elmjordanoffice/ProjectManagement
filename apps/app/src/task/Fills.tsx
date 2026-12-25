@@ -6,8 +6,8 @@ import { isWeb } from '../ui/web';
 import { reaches } from './reached';
 import { useTaskPage } from './useTask';
 
-/** What a part of the panel is to a milestone being met, written on its element (`reached.ts`): `next` comes from a little lower, `mark` where it stands. */
-export const reach = (what: 'line' | 'stone' | 'next' | 'mark'): object => (isWeb ? { dataSet: { reach: what } } : {});
+/** What a part of the panel is to a milestone being met, written on its element (`reached.ts`): the line that runs, the stone it runs to, or a mark that is ink because of it. */
+export const reach = (what: 'line' | 'stone' | 'mark'): object => (isWeb ? { dataSet: { reach: what } } : {});
 
 const OVER = { position: 'absolute', inset: 0 } as const;
 
