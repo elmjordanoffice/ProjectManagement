@@ -137,6 +137,35 @@ test('someone who joins a company from their personal organisation lands in it, 
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('an invitation to a second project of an organisation this tab is in already opens that project, and not the one that stood open', async ({ page, browser }) => {
+  // Somebody with projects of their own asks one person to two of them.
+  const context = await browser.newContext();
+  const host = await context.newPage();
+  await signInAs(host, 'rana.saleh@example.test', null);
+  const { organisations } = await trpc<{ organisations: { id: string }[] }>(host.request, 'me.get', undefined, 'query');
+  const org = organisations[0]!.id;
+  const email = 'sami.odeh@example.test';
+  const askedTo = async (name: string, code: string) => {
+    const plain = { client: null, ourParty: null, startsOn: null, finishesOn: null, template: 'mixed', approach: 'later', managerId: null, clientPart: 'our_side', people: [], language: 'en' };
+    const { projectId } = await trpc<{ projectId: string }>(host.request, 'newProject.create', { name, code, ...plain }, 'mutation', org);
+    const { link } = await trpc<{ link: string }>(host.request, 'invitations.create', { email, orgRole: 'member', projectId, projectRole: 'team' }, 'mutation', org);
+    return new URL(link).pathname;
+  };
+  const join = async (link: string) => {
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Join the project' }).click();
+    await expect(page).not.toHaveURL(/invite/);
+    // Today can be that of all their projects; a page of the plan names the one that is open.
+    await page.goto('/plan/schedule');
+  };
+  await signInAs(page, email, null);
+  await join(await askedTo('Harbour gates', 'HBG'));
+  await expect(projectButton(page, 'Harbour gates')).toBeVisible();
+  await join(await askedTo('Pharmacy kiosks', 'PHK'));
+  await expect(projectButton(page, 'Pharmacy kiosks')).toBeVisible();
+  await context.close();
+});
+
 test('on a phone, the project’s name in the bar switches organisation, by pointer or keyboard', async ({ page, browser }) => {
   const email = 'idris.salem@example.test';
   await personInTwoOrganisations(browser, email);
