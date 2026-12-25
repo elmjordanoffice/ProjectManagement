@@ -40,6 +40,8 @@ const stories: Stories = {
   costs: whole({ facts, behind: <CostsView seen={usual} acts={ACTS} back={HOME} /> }),
   'costs-many': whole({ facts, behind: <CostsView seen={many} acts={ACTS} back={HOME} /> }),
   table: whole({ facts, behind: <BudgetTable seen={usual} acts={ACTS} back={HOME} /> }),
+  /** No line has a category or a role yet. */
+  'table-plain': whole({ facts, behind: <BudgetTable seen={budget({ lines: usual.page.lines.map((line) => [line.name, Number(line.plannedMinor) / 100, Number(line.spentMinor) / 100, line.percent]) })} acts={ACTS} back={HOME} /> }),
   'table-many': whole({ facts, behind: <BudgetTable seen={many} acts={ACTS} back={HOME} /> }),
   line: view(usual, { opens: { is: 'line', id: 'line-1' } }),
   'line-change': view(usual, { opens: { is: 'changeLine', id: 'line-3' } }),

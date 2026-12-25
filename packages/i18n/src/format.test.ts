@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailLine, direction, formatAmountMinor, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise, splitIsolates, textDirection } from './format';
+import { asHeading, detailLine, direction, formatAmountMinor, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise, splitIsolates, textDirection } from './format';
 import { budgetAmount, budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
 
 describe('formatting', () => {
@@ -170,5 +170,12 @@ describe('the money sentences', () => {
     ]);
     expect(splitIsolates('Design')).toEqual([{ text: 'Design', isolated: false }]);
     expect(splitIsolates('').length).toBe(0);
+  });
+
+  it('heads a page with a person’s sentence without its full stop, and leaves what says something', () => {
+    expect(asHeading('Please train 60 of our staff before go-live.')).toBe('Please train 60 of our staff before go-live');
+    expect(asHeading('نرجو تدريب 60 من موظفينا قبل التشغيل. ')).toBe('نرجو تدريب 60 من موظفينا قبل التشغيل');
+    expect(asHeading('Train 60 staff. Then 40 more.')).toBe('Train 60 staff. Then 40 more');
+    for (const kept of ['Can you train 60 of our staff?', 'هل يمكن تدريب 60 من موظفينا؟', 'And the reports…', 'And the reports...', 'Go-live']) expect(asHeading(kept)).toBe(kept);
   });
 });

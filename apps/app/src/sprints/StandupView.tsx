@@ -59,7 +59,9 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
   if (!summary.data || mine.isPending || (records && team.isPending)) return <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: phone ? 3 : 4 }]} />;
   const s = summary.data;
   const opens = s.summary.case !== 'not_running' && s.summary.asked > 0;
-  const others = (team.data?.people ?? []).filter((p) => p.id !== mine.data?.personId);
+  // Whoever still has something here is asked about first; for the others only a line for the day can be written down.
+  const rests = (p: StandupTeamView['people'][number]) => p.items.every((i) => i.done);
+  const others = (team.data?.people ?? []).filter((p) => p.id !== mine.data?.personId).sort((a, b) => Number(rests(a)) - Number(rests(b)));
   const told = (id: string): Today => s.answers.find((a) => a.personId === id && a.asTold !== null) ?? NOTHING_SAID;
   return (
     <View style={{ gap: phone ? 30 : 34, paddingTop: 8, maxWidth: 1104 }}>

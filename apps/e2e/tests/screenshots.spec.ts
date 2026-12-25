@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  asHeading,
   commitmentPageWords,
   contractPageWords,
   contractPaperWords,
@@ -454,7 +455,7 @@ function registerShots(): Shot[] {
     entry(
       'change-request',
       inRegisters(async (r) => `/plan/scope/changes/${(await trpc<{ log: { id: string }[] }>(r, 'changes.list', { projectId: DEMO.project }, 'query')).log[0]!.id}`),
-      (p) => p.getByRole('heading', { level: 1, name: new RegExp(exactly(CHANGE)) }),
+      (p) => p.getByRole('heading', { level: 1, name: new RegExp(`^${exactly(asHeading(CHANGE))}$`) }),
     ),
   ];
 }

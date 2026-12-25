@@ -3,6 +3,17 @@ import { useSyncExternalStore } from 'react';
 /** Stands in for the app's router in the sheet. Where a press led is on the page's root, for whoever tests it: `data-went`. */
 export const went = (href: unknown): void => {
   document.documentElement.dataset.went = String(href);
+  const to = walks[String(href)];
+  if (!to) return;
+  const [path, asks] = to.split('?');
+  place = { path: path!, params: Object.fromEntries(new URLSearchParams(asks)) };
+  for (const tell of watching) tell();
+};
+
+/** Where the links of a story with several pages lead: each link's address, and the page that it opens. */
+let walks: Readonly<Record<string, string>> = {};
+export const walksTo = (pages: typeof walks): void => {
+  walks = pages;
 };
 
 type Params = Record<string, string>;

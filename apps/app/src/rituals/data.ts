@@ -64,7 +64,7 @@ export function useRemoving(save: Save, shown: 'retrospective' | 'sprintReview')
   return (id: string, remove: () => Promise<unknown>, putBack: () => Promise<unknown>) =>
     save.run(remove, undefined, () =>
       say.success(
-        m.rituals.retro.removed,
+        shown === 'retrospective' ? m.rituals.retro.removed : m.rituals.review.feedbackRemoved,
         undo(puttingBack(m, () => putBack().then(refresh), () => standsAgain(qc, trpc[shown].pathFilter(), id), (tone, words, again) => say[tone](words, again && undo(again)))),
       ),
     );
