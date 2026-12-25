@@ -1053,6 +1053,15 @@ test.describe('the first thing to do on a phone', () => {
       await expect(one).toBeChecked();
       expect(Math.abs((await footOf(send)) - at)).toBeLessThanOrEqual(1);
     }
+    // Put away without being sent, the day is there when the question is opened again, until the person clears it.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await say.click();
+    const last = sheet.getByRole('radio', { name: 'Tuesday, 16 March 2027' });
+    await expect(last).toBeChecked();
+    await sheet.getByRole('button', { name: 'Clear it', exact: true }).click();
+    await expect(sheet.getByText('What you wrote is cleared.')).toBeVisible();
+    await expect(last).not.toBeChecked();
   });
 
   test('comes into view when an answer opens it, and the keyboard stays on the answer', async ({ page }) => {
