@@ -58,13 +58,22 @@ export const SHOWS = ['all', 'open', 'lookback', 'decided'] as const satisfies r
 export type Shown = (typeof SHOWS)[number];
 export const showFrom = (asked: string | undefined): Shown => SHOWS.find((s) => s === asked) ?? 'all';
 
-type Listed = Pick<DecisionItem, 'id' | 'status' | 'decideBy' | 'raisedOn' | 'decidedOn' | 'lookBackOn' | 'toLookBack' | 'outcome' | 'late'>;
+type Listed = Pick<DecisionItem, 'id' | 'replacesId' | 'status' | 'decideBy' | 'raisedOn' | 'decidedOn' | 'lookBackOn' | 'toLookBack' | 'outcome' | 'late'>;
 
 /** The group a decision stands in: to decide, to look back on, or decided. */
 export const groupOf = (d: Pick<Listed, 'status' | 'toLookBack'>): Exclude<Shown, 'all'> => (d.status === 'open' ? 'open' : d.toLookBack ? 'lookback' : 'decided');
 
 /** The day a decision stands at in its group: when it is wanted, when it is looked back on, or when it was made. */
 export const dayOf = (d: Listed): string | null => ({ open: d.decideBy, lookback: d.lookBackOn, decided: d.decidedOn })[groupOf(d)];
+
+/**
+ * A decision made again leaves the one before it standing no longer: `after` says that a later one took its place, or that
+ * it is still being decided again, and `before` is the one that this one stands in place of.
+ */
+export function replacedOf<D extends Pick<Listed, 'id' | 'replacesId' | 'status'>>(d: D, all: readonly D[]): { after: 'later' | 'again' | null; before: D | null } {
+  const next = all.find((other) => other.replacesId === d.id);
+  return { after: next ? (next.status === 'decided' ? 'later' : 'again') : null, before: (d.replacesId && all.find((other) => other.id === d.replacesId)) || null };
+}
 
 /** The log in the order of its dates: what comes first stands first, and what is decided latest first. One with no date to decide by comes last. */
 export function groupsOf<D extends Listed>(decisions: readonly D[], show: Shown): { id: Exclude<Shown, 'all'>; decisions: D[] }[] {

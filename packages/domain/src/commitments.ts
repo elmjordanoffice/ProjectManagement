@@ -28,9 +28,10 @@ export const PEOPLE_PROMPT_STATUSES = ['open', 'talked', 'not_now'] as const;
  * Why a commitment is late or at risk, the most serious first (packages/domain/src/trouble.ts holds the
  * rules). `overdue` is the reason of a late one and never of one at risk. `held_up`: it cannot start
  * until earlier work is done, and that is why it is late or will be, so nothing is asked of its owner
- * (`heldUpBy` names the work). `stuck_today`: an item in a sprint whose owner said on today's stand-up
- * that something blocks it (docs/delivery-and-agile.md section 17.2); like `at_risk` it comes from the
- * owner and never reaches the sponsor.
+ * (`heldUpBy` names the work). `stuck_today`: an item whose owner said on today's stand-up that something
+ * holds it up (docs/delivery-and-agile.md section 17.2); like `at_risk` it comes from the owner and never
+ * reaches the sponsor, and unlike it no client or vendor reads it either. It says that the work is stuck,
+ * never what was said about it.
  */
 export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'stuck_today', 'held_up', 'behind'] as const;
 export type RiskReason = (typeof RISK_REASONS)[number];
@@ -62,6 +63,8 @@ export interface CommitmentTaskInput {
   altDeadline?: string | null;
   /** The finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
+  /** It is in a sprint, and due on the sprint's last day (`dueOf` in trouble.ts). */
+  inSprint?: boolean;
   percentComplete: number;
   status: 'not_started' | 'in_progress' | 'done';
   progress: TaskProgress;
@@ -72,6 +75,8 @@ export interface CommitmentTaskInput {
   /** Person ids. */
   assignees: string[];
   owedToPartyId: string | null;
+  /** Who accepts it, for an item of the backlog (`itemAcceptedBy`): they wait on it while nothing after it does. */
+  acceptedBy?: string | null;
   notes: string | null;
   /**
    * An item of continuous flow in progress with no deadline (docs/delivery-and-agile.md section 14.1):
@@ -169,14 +174,15 @@ export interface Commitment {
   expectedOn: string | null;
   /** Past its due date, able to start, and no owner's date for it: the confidence shown is out of date. */
   stale: boolean;
-  /** People who wait on it: those on the unfinished tasks that wait for it, or the project manager. */
+  /** People who wait on it: those on the unfinished tasks that wait for it, or whoever accepts it, or the project manager. */
   waiting: string[];
   /**
    * Where `waiting` comes from: tasks linked after it, or, when there are none and it is owed to no
-   * party, the project manager, who waits on everything the plan holds. Only linked waiting counts
-   * for focus and the map of who waits on whom; the manager's is said on the commitment itself.
+   * party, the product owner, who accepts an item of the backlog, else the project manager, who waits on
+   * everything the plan holds. Only linked waiting counts for focus and the map of who waits on whom;
+   * the other two are said on the commitment itself.
    */
-  waitingSource: 'linked' | 'manager' | 'none';
+  waitingSource: 'linked' | 'product_owner' | 'manager' | 'none';
   owedToPartyId: string | null;
   /** Unfinished commitments this one waits for. */
   waitsOn: string[];
@@ -281,6 +287,8 @@ export function buildCommitments(input: {
   managerPersonId: string | null;
   /** The task that carries the contract's finish date, when one does. */
   keyTaskId?: string | null;
+  /** The items whose owner said on today's stand-up that something holds them up; left out for whoever does not read the team's records. */
+  stuckToday?: ReadonlySet<string>;
 }): Commitment[] {
   const { today } = input;
   const byId = new Map(input.tasks.map((t) => [t.id, t]));
@@ -331,9 +339,15 @@ export function buildCommitments(input: {
     const waitingSet = new Set<string>();
     for (const s of stillWaiting) for (const p of s.assignees) if (!t.assignees.includes(p)) waitingSet.add(p);
     let waitingSource: Commitment['waitingSource'] = waitingSet.size > 0 ? 'linked' : 'none';
-    if (waitingSet.size === 0 && !t.owedToPartyId && input.managerPersonId && !t.assignees.includes(input.managerPersonId)) {
-      waitingSet.add(input.managerPersonId);
-      waitingSource = 'manager';
+    if (waitingSet.size === 0 && !t.owedToPartyId) {
+      const other = (person: string | null | undefined): person is string => !!person && !t.assignees.includes(person);
+      if (other(t.acceptedBy)) {
+        waitingSet.add(t.acceptedBy);
+        waitingSource = 'product_owner';
+      } else if (other(input.managerPersonId)) {
+        waitingSet.add(input.managerPersonId);
+        waitingSource = 'manager';
+      }
     }
     const reasons: RiskReason[] = [];
     if (!kept) {
@@ -341,6 +355,7 @@ export function buildCommitments(input: {
       if (owners.some((o) => o.confidence === 'will_miss')) reasons.push('will_miss');
       if (landsLateBy > 0) reasons.push('lands_late');
       if (owners.some((o) => o.confidence === 'at_risk')) reasons.push('at_risk');
+      if (input.stuckToday?.has(t.id)) reasons.push('stuck_today');
       if (heldUp) reasons.push('held_up');
       if (behind) reasons.push('behind');
     }

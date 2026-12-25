@@ -18,14 +18,16 @@ export type DueSource = 'deadline' | 'baseline' | 'plan';
 
 /**
  * When a piece of work is due: the contract's deadline, the earlier of the two while it gives two, else its
- * finish in the saved baseline, else its planned finish. An item of continuous flow in progress with no
+ * finish in the saved baseline, else its planned finish. An item in a sprint is due on its sprint's last day,
+ * which is the finish the plan gives it, so a baseline that holds another day, as one saved in an earlier
+ * sprint does, no longer dates it (docs/delivery-and-agile.md section 17.2). An item of continuous flow in progress with no
  * deadline has no due date, so it is never late (docs/plan-and-tasks.md; docs/delivery-and-agile.md section 14.1).
  */
-export function dueOf(t: { deadline: string | null; altDeadline?: string | null; baselineFinish: string | null; finish: string; inProgressSince?: string | null }): { due: string; dueSource: DueSource } | { due: null; dueSource: null } {
+export function dueOf(t: { deadline: string | null; altDeadline?: string | null; baselineFinish: string | null; finish: string; inSprint?: boolean; inProgressSince?: string | null }): { due: string; dueSource: DueSource } | { due: null; dueSource: null } {
   const deadline = countedDeadline(t);
   if (deadline) return { due: deadline, dueSource: 'deadline' };
   if (t.inProgressSince) return { due: null, dueSource: null };
-  if (t.baselineFinish) return { due: t.baselineFinish, dueSource: 'baseline' };
+  if (t.baselineFinish && !(t.inSprint && t.baselineFinish !== t.finish)) return { due: t.baselineFinish, dueSource: 'baseline' };
   return { due: t.finish, dueSource: 'plan' };
 }
 
@@ -135,6 +137,8 @@ export interface TroubleTask {
   altDeadline?: string | null;
   /** Its finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
+  /** It is in a sprint, so its finish is the sprint's last day. */
+  inSprint?: boolean;
   inProgressSince?: string | null;
   /** The engine's reading of its progress against the plan's dates. */
   progress: 'not_started' | 'on_track' | 'behind' | 'late' | 'done';

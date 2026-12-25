@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionItem } from '../money/data';
-import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, stageOf, titleSize } from './view';
+import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, replacedOf, stageOf, titleSize } from './view';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -74,7 +74,7 @@ describe('the options a question was written with', () => {
   });
 });
 
-const row = (id: string, over: Partial<DecisionItem>) => ({ id, status: 'open', decideBy: null, raisedOn: '2027-03-01', decidedOn: null, lookBackOn: null, toLookBack: false, outcome: null, late: false, ...over }) as DecisionItem;
+const row = (id: string, over: Partial<DecisionItem>) => ({ id, status: 'open', decideBy: null, raisedOn: '2027-03-01', replacesId: null, decidedOn: null, lookBackOn: null, toLookBack: false, outcome: null, late: false, ...over }) as DecisionItem;
 
 describe('the log', () => {
   const log = [
@@ -93,6 +93,16 @@ describe('the log', () => {
       ['decided', ['new', 'old']],
     ]);
     expect(groupsOf(log, 'decided').map((g) => g.id)).toEqual(['decided']);
+  });
+
+  it('says of a decision made again that it no longer stands, and of the later one which it stands in place of', () => {
+    const first = row('first', { status: 'decided', decidedOn: '2027-03-04' });
+    const again = row('again', { replacesId: 'first' });
+    const settled = row('again', { replacesId: 'first', status: 'decided', decidedOn: '2027-03-09' });
+    const read = (list: DecisionItem[]) => list.map((d) => [d.id, replacedOf(d, list).after, replacedOf(d, list).before?.id ?? null]);
+    expect(read([again, first])).toEqual([['again', null, 'first'], ['first', 'again', null]]);
+    expect(read([settled, first])).toEqual([['again', null, 'first'], ['first', 'later', null]]);
+    expect(read([row('alone', { status: 'decided' })])).toEqual([['alone', null, null]]);
   });
 
   it('opens on what is past its date, then what is wanted in two weeks, then what to look back on', () => {
