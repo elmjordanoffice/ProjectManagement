@@ -345,10 +345,11 @@ function Over({ opened: { what, kind }, onClose }: { opened: { what: Opened; kin
   }
 }
 
-/** Whether Deputy reads the channel, as something to choose. */
+/** Whether Deputy reads the channel, as something to choose: nothing where this copy has no Deputy, or for whoever doesn't run the channel. */
 function useDeputyWay() {
   const { w, held, acts } = useTalk();
-  const { deputyReads } = held.channel;
+  const { deputyReads, may } = held.channel;
+  if (!held.deputy || !may.run) return null;
   return { words: deputyReads ? w.readBy.stop : w.readBy.start, icon: deputyReads ? EyeSlashIcon : EyeIcon, onPress: () => void acts.deputyReads(!deputyReads) };
 }
 
@@ -369,7 +370,7 @@ function Tools({ shows, show, empty }: { shows: 'messages' | 'recorded'; show: (
       { words: w.menu.find, icon: MagnifyingGlassIcon, onPress: () => open({ is: 'find' }) },
       ...(teamsUrl ? [{ words: w.conversation.details.openInTeams, icon: ArrowUpRightIcon, directional: true, onPress: () => void Linking.openURL(teamsUrl) }] : []),
     ],
-    phone && may.run ? [deputy] : [],
+    phone && deputy ? [deputy] : [],
   ];
   return (
     <>
@@ -496,7 +497,7 @@ function ReadBy() {
   const { w, held, beside, acts } = useTalk();
   const deputy = useDeputyWay();
   const { layout } = useLook();
-  const { deputyReads, may } = held.channel;
+  const deputyReads = held.deputy && held.channel.deputyReads;
   const others = held.readers.filter((r) => r.personId !== held.me.personId).map((r) => r.name);
   const long = layout !== 'phone' && others.length <= 6;
   const why = acts.why('deputy');
@@ -504,7 +505,7 @@ function ReadBy() {
     const words = deputyReads ? w.readBy.teamAndDeputy : w.readBy.team;
     return (
       <>
-        {may.run ? <Menu label={words} groups={[[deputy]]} button={(way) => <ReadByLine words={words} to={way} />} /> : <ReadByLine words={words} />}
+        {deputy ? <Menu label={words} groups={[[deputy]]} button={(way) => <ReadByLine words={words} to={way} />} /> : <ReadByLine words={words} />}
         {why ? <NotSaved {...why} /> : null}
       </>
     );
@@ -514,7 +515,7 @@ function ReadBy() {
       <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
         {long && others.length ? w.readers(others, deputyReads) : deputyReads ? w.readBy.teamAndDeputy : w.readBy.team}
       </Words>
-      {may.run ? (
+      {deputy ? (
         <Acts>
           <Act small onPress={deputy.onPress}>
             {deputy.words}
