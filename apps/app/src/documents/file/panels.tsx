@@ -14,6 +14,7 @@ import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
 import { useGoOn } from '../../state/goOn';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
+import { isWriting } from '../picked';
 import { tagsOf, tagWaits } from '../tags';
 import { alike, detailsOf, type FileChange, type FileDetails } from './change';
 import type { Seer } from './seers';
@@ -242,7 +243,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
     if (!picked) return;
     setFile(picked);
     setRefused(null);
-    land('chosen');
+    if (!isWriting()) land('chosen');
   };
   const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
   const send = useMutation({

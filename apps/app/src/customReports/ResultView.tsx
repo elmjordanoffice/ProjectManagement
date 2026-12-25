@@ -81,7 +81,7 @@ function Shown({ run, query, notes, acts }: { run: RunResult; query: ReportQuery
         </View>
       ) : null}
       {acts ? <TileActs>{acts}</TileActs> : null}
-      {opened ? <Behind run={run} group={opened} onClose={() => setOpened(null)} /> : null}
+      {opened ? <Behind key={opened.id} run={run} group={opened} onClose={() => setOpened(null)} /> : null}
     </Tile>
   );
 }

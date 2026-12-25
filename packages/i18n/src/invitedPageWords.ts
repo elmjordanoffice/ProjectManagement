@@ -98,8 +98,6 @@ const words = {
   },
 } as const satisfies Record<Locale, unknown>;
 
-export type InvitedPageWords = ReturnType<typeof invitedPageWords>;
-
 export function invitedPageWords(locale: Locale) {
   const w = words[locale];
   return {

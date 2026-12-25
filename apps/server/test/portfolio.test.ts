@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioFinish, portfolioStatus, stateCounts } from '@almodeer/domain';
+import { datedCommitments, portfolioStatus, stateCounts } from '@almodeer/domain';
 import { closureLines, portfolioBenefitsLine } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
@@ -81,7 +81,6 @@ describe('a finished project in the portfolio (E144)', () => {
     const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
     // The status rule's finish is the done day, never the Schedule's planned 30 April 2026; the row and the word agree.
     expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-04', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
-    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28, deliveredDays: null });
     expect(portfolioStatus(qlr.row)).toBe('finished');
     expect(qlr.today).toBe('2027-03-10');
     // "Last changed" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the

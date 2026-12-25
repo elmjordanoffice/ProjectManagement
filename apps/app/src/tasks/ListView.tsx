@@ -30,6 +30,8 @@ import type { TasksPage } from './useTasks';
 
 /** A drawing of a phase's pieces holds about this many; a longer one is said in words. */
 const STONES = 24;
+/** Before a milestone's name stands its stone. */
+const STONE = 20;
 
 interface Shape {
   columns: { id: ListColumn; words: string; width: number; end?: boolean }[];
@@ -38,28 +40,31 @@ interface Shape {
   mid: boolean;
 }
 
-/** Which columns there is room for, with the reader's own letters; null where rows read better under each other, as on a phone. */
-function shapeOf(room: number, scale: number, w: TasksPage['w']): Shape | null {
+/**
+ * Which columns there is room for, with the reader's own letters; null where rows read better under each other, as on a phone.
+ * `longest`: how wide the names would stand on one line. The state gives them what it can spare, and has what they leave.
+ */
+function shapeOf(room: number, scale: number, longest: number, w: TasksPage['w']): Shape | null {
   const k = Math.min(scale, 1.7);
-  const of = (mid: boolean, wide: { state: number; due: number; person: number; waits: number; name: number }): Shape | null => {
+  const of = (mid: boolean, wide: { state: number; due: number; person: number; waits: number; name: number }, least: number, most: number): Shape | null => {
     const tick = 52;
-    const rest = (wide.state + wide.due + wide.person + wide.waits) * k;
-    const name = room - tick - rest;
-    if (name < wide.name * k) return null;
+    const left = room - tick - (wide.due + wide.person + wide.waits) * k;
+    if (left - wide.state * k < wide.name * k) return null;
+    const state = Math.min(most * k, Math.max(least * k, left - longest));
     const c = w.schedule.columns;
     return {
       tick,
       mid,
       columns: [
-        { id: 'name', words: c.name, width: name },
-        { id: 'state', words: c.state, width: wide.state * k },
+        { id: 'name', words: c.name, width: left - state },
+        { id: 'state', words: c.state, width: state },
         { id: 'due', words: c.due, width: wide.due * k, end: true },
         { id: 'person', words: w.list.person, width: wide.person * k },
         ...(wide.waits ? [{ id: 'waits' as const, words: w.list.waitsFor, width: wide.waits * k }] : []),
       ],
     };
   };
-  return of(false, { state: 252, due: 130, person: 188, waits: 230, name: 220 }) ?? of(true, { state: 232, due: 100, person: 96, waits: 0, name: 180 });
+  return of(false, { state: 252, due: 130, person: 188, waits: 230, name: 220 }, 192, 252) ?? of(true, { state: 232, due: 100, person: 96, waits: 0, name: 180 }, 232, 340);
 }
 
 /** Every piece by its phase. Each phase says how it stands; those that are over, or still ahead, are folded. A phone's list and a wide one are two, each with its own keys and presses, so that both still work after a tablet is turned. */
@@ -79,7 +84,9 @@ function List({ page, after }: ListProps) {
   const area = useRef<ComponentRef<typeof View>>(null);
   const faces = useFaces();
   const foot = useFootRoom();
-  const shape = useMemo(() => (phone || !room ? null : shapeOf(room, scale, page.w)), [phone, room, scale, page.w]);
+  // Every name there is, so that the columns stay where they are while a filter is on.
+  const longest = useMemo(() => Math.ceil(Math.max(0, ...groups.flatMap(({ all }) => all.map(({ task }) => faces.wide(task.name, 'note', '500') + (task.milestone ? STONE * scale : 0)))) + 14), [groups, faces, scale]);
+  const shape = useMemo(() => (phone || !room ? null : shapeOf(room, scale, longest, page.w)), [phone, room, scale, longest, page.w]);
   useRowPresses(area, { choose: canEdit ? choose : undefined });
   useListKeys(page, area);
 

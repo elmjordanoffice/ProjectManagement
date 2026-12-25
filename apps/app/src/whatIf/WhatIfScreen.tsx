@@ -105,12 +105,16 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       <Said title={w.finished.title} body={w.finished.body} />
     ) : page.looked === 'gone' && page.arriving && !nothing ? (
       <View style={{ gap: 18 }}>
-        <Words>{w.says.gone}</Words>
+        <View role="alert">
+          <Words>{w.says.gone}</Words>
+        </View>
         <Start page={page} begin={begin} first={!some} />
       </View>
     ) : page.looked === 'gone' ? (
       <View style={{ gap: 6, paddingTop: 12 }}>
-        <Words>{w.gone}</Words>
+        <View role="alert">
+          <Words>{w.gone}</Words>
+        </View>
         <View style={{ flexDirection: 'row' }}>
           <Act href="/plan/what-if">{w.name}</Act>
         </View>
@@ -186,6 +190,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       )}
       {open?.kind === 'try' ? (
         <TryPanel
+          key={String(open.adding)}
           page={page}
           adding={open.adding}
           onClose={close}
@@ -200,8 +205,8 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       {open?.kind === 'late' ? <LatePanel page={page} onClose={close} /> : null}
       {open?.kind === 'tasks' ? <TasksPanel page={page} onClose={close} /> : null}
       {open?.kind === 'money' ? <MoneyPanel page={page} onClose={close} /> : null}
-      {open?.kind === 'rename' ? <RenamePanel page={page} option={open.option} onClose={close} /> : null}
-      {open?.kind === 'delete' ? <DeletePanel page={page} option={open.option} onClose={close} /> : null}
+      {open?.kind === 'rename' ? <RenamePanel key={open.option.id} page={page} option={open.option} onClose={close} /> : null}
+      {open?.kind === 'delete' ? <DeletePanel key={open.option.id} page={page} option={open.option} onClose={close} /> : null}
     </Workbench>
   );
 }

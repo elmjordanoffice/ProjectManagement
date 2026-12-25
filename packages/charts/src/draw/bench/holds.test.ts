@@ -84,4 +84,17 @@ describe('the same box lying down', () => {
     const sizes = layLying(room(350), empty).places.filter((p) => p.key.startsWith('size:'));
     expect(sizes.map((p) => p.key)).toEqual(['size:approve', 'size:branch', 'size:hours']);
   });
+
+  it('says the figure of one point at twice the letters too, as large as its box lets it, and never under 13', () => {
+    const said = (key: string) => [{ text: key === 'average' ? '16 average' : key === 'size:hours' ? '1' : key === 'size:many' ? '60' : '5', size: 14, line: 20 }];
+    const figures = (width: number, data: HoldData) => settle(width, 2, said, (room) => layLying(room, data)).laid.places.filter((p) => p.key.startsWith('size:'));
+    for (const width of [350, 280]) {
+      const [five, three, one] = figures(width, empty);
+      expect([five!.share, three!.share]).toEqual([undefined, undefined]);
+      expect(one!.share).toBeLessThan(1);
+      expect(one!.share! * 28).toBeGreaterThanOrEqual(13);
+    }
+    // Where even that has no room, the box stands alone.
+    expect(figures(280, { ...empty, items: [...back, { key: 'many', size: 60, dashed: false }] }).map((p) => p.key)).not.toContain('size:hours');
+  });
 });

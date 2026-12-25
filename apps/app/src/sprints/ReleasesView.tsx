@@ -1,4 +1,5 @@
 /** The releases: on one line of time, when each is likely done and the day it is due, and under it what each sprint finished, which that rests on. */
+import { useState } from 'react';
 import { View } from 'react-native';
 import { dayNumber, layDues } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
@@ -11,6 +12,7 @@ import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useFaces } from '../schedule/type';
+import { Measured } from '../ui/Measured';
 import type { BacklogPage } from './data';
 import { PastDrawing, useTall } from './Points';
 import { isAfter } from './ReleaseBars';
@@ -18,11 +20,18 @@ import { clauseLabel, releaseLabel } from './words';
 
 type Release = BacklogPage['releases'][number];
 
+/** The name over the drawing of what each sprint finished. */
+const HEAD = 34;
+
 export function ReleasesView({ page, w }: { page: BacklogPage; w: SprintPageWords }) {
   const { layout, scale } = useLook();
   const { releases, velocity } = page;
   const b = w.backlog.releases;
-  const height = useTall();
+  const tall = useTall();
+  // On a wide page what the days rest on stands beside them, as high as they are.
+  const beside = layout === 'desktop' && scale < 1.5;
+  const [lines, setLines] = useState(0);
+  const height = beside ? Math.min(tall, Math.max(200, lines - HEAD)) : tall;
   const bars = velocity.sprints.map((s) => ({ number: s.number, name: w.sprint({ number: s.number, name: null }), planned: s.planned, done: s.done, href: `/run/sprint/${s.number}` }));
   if (!releases.length)
     return (
@@ -34,11 +43,13 @@ export function ReleasesView({ page, w }: { page: BacklogPage; w: SprintPageWord
       </View>
     );
   return (
-    <View style={{ gap: 40, paddingTop: 8 }}>
-      <Dues releases={releases} today={page.today} w={w} />
+    <View style={[{ paddingTop: 8 }, beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 40 }]}>
+      <Measured onSize={({ height }) => setLines(height)} style={beside ? { flex: 1, minWidth: 0 } : null}>
+        <Dues releases={releases} today={page.today} w={w} />
+      </Measured>
       {velocity.sprints.length ? (
-        <View testID="velocity" style={layout === 'phone' || scale >= 1.5 ? null : { maxWidth: 560 }}>
-          <PastDrawing bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most: Math.max(1, ...bars.flatMap((bar) => [bar.planned ?? 0, bar.done])), height }} />
+        <View testID="velocity" style={beside ? { width: 356 } : null}>
+          <PastDrawing most={Infinity} bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most: Math.max(1, ...bars.flatMap((bar) => [bar.planned ?? 0, bar.done])), height }} />
         </View>
       ) : null}
     </View>

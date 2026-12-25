@@ -1129,15 +1129,17 @@ export interface GoLiveDays {
 /**
  * Go-live's small line: what has passed is solid, the contract is a diamond, and the pace so far is dashed, red past the
  * contract and ink up to it. It stands on glass, where no mark can hide a line under it, so its lines stop short of the diamonds.
+ * `per` is how many points a day takes from its first day on, at 1, and `stones` is where the contract's diamonds stand.
  */
-export function goLiveLine({ start, today, due, or, pace, live, untold = false }: GoLiveDays, width: number): SlipLayers & { height: number } {
+export function goLiveLine({ start, today, due, or, pace, live, untold = false }: GoLiveDays, width: number): SlipLayers & { height: number; per: number; stones: readonly number[] } {
   const y = 8;
   const now = live ?? (untold ? Math.min(today, due) : today);
   const from = start ?? Math.min(now, due);
   const to = Math.max(due, or ?? 0, pace ?? 0, now);
   // A line may end at the edge; a diamond needs its own half before it.
   const end = Math.max(due, or ?? 0, live ?? 0) === to ? width - 8 : width - 1;
-  const at = (day: number) => 1 + ((day - from) * (end - 1)) / Math.max(1, to - from);
+  const per = (end - 1) / Math.max(1, to - from);
+  const at = (day: number) => 1 + (day - from) * per;
   const met = live === null ? null : at(live);
   // Where two would lie on each other one is drawn: the day it went live, then the contract's first date. The words say both.
   const promised = [due, ...(or === null ? [] : [or])].map(at).filter((x, i, all) => (met === null || !touching(x, met, 5.5)) && (i === 0 || !touching(x, all[0]!)));
@@ -1150,6 +1152,8 @@ export function goLiveLine({ start, today, due, or, pace, live, untold = false }
   };
   return {
     height: 16,
+    per,
+    stones: promised,
     under: live === null ? ahead() : [],
     over: [
       ...(start !== null && now > start ? clearOf(promised, at(start), met === null ? past : met - 6, 7).map(([a, b]) => spanBar(a, b, y, { height: 4 })) : []),

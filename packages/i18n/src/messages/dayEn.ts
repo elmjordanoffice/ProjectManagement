@@ -185,7 +185,7 @@ export const dayEn = {
     facts: plural({ one: 'fact in the contract to check', other: 'facts in the contract to check' }),
     met: plural({ one: 'day early, a contract date is met', other: 'days early, a contract date is met' }),
     metOnDay: 'A contract date is met, on its day',
-    behind: plural({ one: 'Waiting behind it: {what}.', other: 'Waiting behind them: {what}.' }),
+    behind: plural({ one: 'Waiting on it: {what}.', other: 'Waiting on them: {what}.' }),
     more: plural({ one: '1 more', other: '{count} more' }),
     seeBehind: 'See what waits',
     worked: 'Done by {names}.',

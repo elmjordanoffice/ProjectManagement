@@ -87,8 +87,8 @@ function Everyone({ people }: { people: Those }) {
         ) : null}
         {ours.length + theirs.length + waiting.length ? null : <Words tone="mute">{interpolate(w.nobodyFound, { words: isolateName(locale, find.trim()) })}</Words>}
       </Sections>
-      {person ? <PersonPanel person={person} myRole={people.myRole} listed={people.projectCreation === 'listed'} onClose={close} /> : null}
-      {invitation ? <InvitationPanel invitation={invitation} organisation={org.name} onClose={close} /> : null}
+      {person ? <PersonPanel key={person.userId} person={person} myRole={people.myRole} listed={people.projectCreation === 'listed'} onClose={close} /> : null}
+      {invitation ? <InvitationPanel key={invitation.id} invitation={invitation} organisation={org.name} onClose={close} /> : null}
     </>
   );
 }

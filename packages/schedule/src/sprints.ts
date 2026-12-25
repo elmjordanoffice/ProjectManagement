@@ -83,12 +83,6 @@ export function sprintWorkingDays(weeks: number, calendar: Calendar): number {
   return weeks * calendar.workingWeekdays.length;
 }
 
-/** Whether two sprints share a day; a cancelled sprint takes no days (decision E50). */
-export function sprintsOverlap(a: SprintDates & { state?: SprintState }, b: SprintDates & { state?: SprintState }): boolean {
-  if (a.state === 'cancelled' || b.state === 'cancelled') return false;
-  return a.startsOn <= b.endsOn && b.startsOn <= a.endsOn;
-}
-
 /** The parts of a plan that run in sprints. */
 export interface SprintParts {
   /** Top-level rows of a Mixed project that run in sprints, with how many sprints each plans for. */

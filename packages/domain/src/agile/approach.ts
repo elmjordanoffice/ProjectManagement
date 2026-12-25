@@ -35,35 +35,6 @@ export function approachOf(project: { approach: DeliveryApproach; chosenAt: stri
   return { choice: project.approach === 'hybrid' ? 'mixed' : 'step_by_step', chosen: true };
 }
 
-/** What the approach changes (section 5.2). */
-export interface ProjectShape {
-  /** What the Schedule holds: phases and milestones; milestones, releases and the sprint lane; both, with the sprint lane inside the phases that run in sprints; or, in continuous flow, milestones and releases with no dates for items. */
-  schedule: 'phases' | 'releases_and_sprints' | 'phases_and_sprints' | 'releases';
-  /** Where the work is planned. */
-  planned: 'schedule' | 'backlog' | 'both';
-  /** Which board the work moves on: Run → Tasks, Run → Sprint, each for its own work, or Run → Flow. */
-  board: 'tasks' | 'sprint' | 'both' | 'flow';
-  /** How the finish is forecast: step 3c's; by release from the points done per sprint; step 3c's for the Schedule with each release's milestone held to its release; or by release from the items finished per week. */
-  forecast: 'step_by_step' | 'releases' | 'mixed' | 'releases_by_week';
-  /** The ceremonies: none; planning, the stand-up, the review and the retrospective; or, in continuous flow, the stand-up and the retrospective. */
-  ceremonies: false | 'sprint' | 'flow';
-  /** The status rule's version. */
-  ruleVersion: 1 | 2;
-}
-
-export function projectShape(choice: ApproachChoice): ProjectShape {
-  switch (choice) {
-    case 'step_by_step':
-      return { schedule: 'phases', planned: 'schedule', board: 'tasks', forecast: 'step_by_step', ceremonies: false, ruleVersion: 1 };
-    case 'sprints':
-      return { schedule: 'releases_and_sprints', planned: 'backlog', board: 'sprint', forecast: 'releases', ceremonies: 'sprint', ruleVersion: 2 };
-    case 'mixed':
-      return { schedule: 'phases_and_sprints', planned: 'both', board: 'both', forecast: 'mixed', ceremonies: 'sprint', ruleVersion: 2 };
-    case 'flow':
-      return { schedule: 'releases', planned: 'backlog', board: 'flow', forecast: 'releases_by_week', ceremonies: 'flow', ruleVersion: 2 };
-  }
-}
-
 /** The views of Plan → Backlog and Run → Sprint (section 3.1). */
 export const BACKLOG_VIEWS = ['backlog', 'epics', 'releases'] as const;
 export type BacklogView = (typeof BACKLOG_VIEWS)[number];

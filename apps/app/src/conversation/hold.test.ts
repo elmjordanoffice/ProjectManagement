@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { announcements, joinNews, joinPage, joinReplies, levels, opensAt, rowsOf, threadOf, undrawn, type Held, type News, type Said, type Thread } from './hold';
+import { announcements, joinNews, joinPage, joinReplies, levels, opensAt, rowsOf, undrawn, type Held, type News, type Said, type Thread } from './hold';
 
 const LAYLA = 'layla';
 const said = (number: number, over: Partial<Said> = {}): Said => ({
@@ -154,8 +154,6 @@ describe('where it opens, and what stands over it', () => {
     expect(opensAt(held(messages, { place: 1, focus: { messageId: 'm3', replyTo: null } }))).toBe('m3');
     expect(opensAt(held(messages, { place: 1 }))).toBe('m2');
     expect(opensAt(held(messages, { place: 3 }))).toBeNull();
-    expect(threadOf(held([thread(1, {}, [said(2, { replyTo: 'm1' })])]), 'm2')).toBe('m1');
-    expect(threadOf(held(messages), 'gone')).toBeNull();
   });
 
   it('shows an announcement whole until "Got it", then as a line, and to its writer as a line from the start', () => {

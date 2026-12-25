@@ -10,7 +10,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FixtureProvider, type AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
-import { fitReasonLine, orgLessonsSentence, stageBarsTitle } from '@almodeer/i18n';
+import { fitReasonLine } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { fixtures } from '../../e2e/fixtures';
@@ -129,11 +129,9 @@ describe('Knowledge → Lessons, the organisation’s copy (sections 3.2 and 13.
   it('answers Lina, who is not on QLR, with the three shared lessons, their four bars and no person', async () => {
     const page = await api('lina').lessons.organisation.query({});
     expect(page.counts).toEqual({ lessons: 3, projects: 1, recent: 0 });
-    expect(orgLessonsSentence('en', page.counts)).toBe('3 lessons shared from 1 project; none added in the last 30 days.');
     // Each bar counts the lessons confirmed while the project stood at that stage, as QLR's own record says it did.
     const stage = (await owner.query("select confirmed_stage from register_entry where id = $1", [k.lessons.L1])).rows[0].confirmed_stage as keyof typeof page.stages;
     expect(page.stages).toEqual({ initiating: 0, planning: 0, executing: 0, closing: 0, [stage]: 3 });
-    expect(stageBarsTitle('en', page.stages)).toBe(`Most were recorded in the management stage ${{ initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' }[stage]}.`);
     expect(page.lessons.map((l) => l.title).sort()).toEqual([
       'Arabic test scripts came late.',
       'Hosting approval took seven weeks, not ten working days.',

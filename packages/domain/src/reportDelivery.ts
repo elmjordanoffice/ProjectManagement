@@ -236,16 +236,6 @@ export function templateLanguage(fields: readonly string[], chosen: 'en' | 'ar')
   return chosen;
 }
 
-/** Who it went to, frozen when the report is marked sent: a name and a party, and their ids when picked from the project. */
-export const Recipient = z.strictObject({
-  name: z.string().trim().min(1).max(200),
-  party: z.string().trim().min(1).max(200),
-  personId: z.uuid().optional(),
-  partyId: z.uuid().optional(),
-});
-export type Recipient = z.infer<typeof Recipient>;
-export const MAX_RECIPIENTS = 50;
-
 /** Who besides the party addressed may read a sent document in the app, ticked by the project manager. */
 export const SHARE_ROLES = ['team', 'sponsor', 'observer'] as const;
 export type ShareRole = (typeof SHARE_ROLES)[number];
@@ -272,16 +262,6 @@ export function shareChoices(refusals: readonly RoleRefusal[]): { role: ShareRol
 
 /** The live link's life (decision E28): 1 to 90 days, 30 by default. */
 export const LIVE_LINK_DAYS = { min: 1, max: 90, standard: 30 } as const;
-
-export function validLinkDays(days: number): boolean {
-  return Number.isInteger(days) && days >= LIVE_LINK_DAYS.min && days <= LIVE_LINK_DAYS.max;
-}
-
-/** A link's state at a moment: live, past its expiry, or revoked. */
-export function liveLinkState(link: { expiresAt: Date; revokedAt: Date | null }, now: Date): 'live' | 'expired' | 'revoked' {
-  if (link.revokedAt) return 'revoked';
-  return link.expiresAt.getTime() <= now.getTime() ? 'expired' : 'live';
-}
 
 const DAY_MS = 86_400_000;
 const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;

@@ -146,8 +146,8 @@ function Desk({ page }: { page: BacklogPage }) {
       </View>
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
-      {open?.kind === 'item' && project ? <AddItemPanel w={w} projectId={project.id} backlog={page} name={open.name} onClose={close} onAdded={() => open.name && dropDraft(line)} /> : null}
-      {open?.kind === 'give' && project ? <GivePanel items={[open.item]} projectId={project.id} w={w} onClose={close} /> : null}
+      {open?.kind === 'item' && project ? <AddItemPanel key={open.name ?? 'new'} w={w} projectId={project.id} backlog={page} name={open.name} onClose={close} onAdded={() => open.name && dropDraft(line)} /> : null}
+      {open?.kind === 'give' && project ? <GivePanel key={open.item.id} items={[open.item]} projectId={project.id} w={w} onClose={close} /> : null}
       {open?.kind === 'epic' ? <AddEpicPanel page={page} w={w} onClose={close} /> : null}
       {open?.kind === 'release' ? <ReleasePanel w={w} milestones={page.milestones} release={null} nextNumber={Math.max(0, ...page.releases.map((r) => r.number)) + 1} onClose={close} /> : null}
       {open?.kind === 'jira' ? <JiraPanel onClose={close} /> : null}

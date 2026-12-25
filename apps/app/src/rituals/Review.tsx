@@ -26,6 +26,7 @@ import { useSave, useSprintWords } from '../sprints/useWork';
 import { LEVEL } from '../tasks/pieces';
 import { Icon } from '../ui/Icon';
 import { ArrowRightIcon, ArrowUUpLeftIcon, CheckIcon, DotsThreeIcon, FileTextIcon, TrashIcon } from '../ui/icons';
+import { useTurn } from '../state/goOn';
 import { ritualsWhy, useProjectId, useRemoving, type ReviewView } from './data';
 import { AnswersPanel, DetailsPanel, ReturnPanel, useRecord, type DoneItem, type ReviewPage } from './ReviewPanels';
 import { TypedLine } from './TypedLine';
@@ -77,6 +78,7 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
   const { review: r } = m.rituals;
   const record = useRecord(page);
   const [open, setOpen] = useState(false);
+  const turn = useTurn(open, setOpen);
   const phone = layout === 'phone';
   const beside = layout === 'desktop' && scale < 1.6;
   const starts = can.record && !review && sprint.offered;
@@ -136,7 +138,7 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
         </View>
         {phone ? next : null}
       </View>
-      {open ? <DetailsPanel {...page} record={record} onClose={() => setOpen(false)} /> : null}
+      {open ? <DetailsPanel {...page} record={record} onClose={() => turn(false)} /> : null}
     </Workbench>
   );
 }
@@ -164,6 +166,7 @@ function Done(page: ReviewPage) {
   const { view, w } = page;
   const { m, layout } = useLook();
   const [open, setOpen] = useState(false);
+  const turn = useTurn(open, setOpen);
   const { review: words } = m.agile;
   const { review: r } = m.rituals;
   const { done, can, productOwner } = view;
@@ -213,7 +216,7 @@ function Done(page: ReviewPage) {
       ) : (
         <Words tone="mute">{r.nothingDone}</Words>
       )}
-      {open && asks.length ? <AnswersPanel {...page} items={asks} phone={layout === 'phone'} onClose={() => setOpen(false)} /> : null}
+      {open && asks.length ? <AnswersPanel {...page} items={asks} phone={layout === 'phone'} onClose={() => turn(false)} /> : null}
     </View>
   );
 }
@@ -225,6 +228,7 @@ function DoneRow({ item, told, ...page }: ReviewPage & { item: DoneItem; told: s
   const projectId = useProjectId();
   const save = useSave(ritualsWhy);
   const [open, setOpen] = useState(false);
+  const turn = useTurn(open, setOpen);
   const { accept, return: giveBack } = m.agile.review;
   const { answer } = m.rituals.review;
   const wide = layout !== 'phone' && scale < 1.5;
@@ -276,7 +280,7 @@ function DoneRow({ item, told, ...page }: ReviewPage & { item: DoneItem; told: s
         </View>
       ) : null}
       {save.why ? <NotSaved why={save.why} /> : null}
-      {open ? <ReturnPanel {...page} item={item} onClose={() => setOpen(false)} /> : null}
+      {open ? <ReturnPanel {...page} item={item} onClose={() => turn(false)} /> : null}
     </View>
   );
 }

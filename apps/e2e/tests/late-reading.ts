@@ -35,6 +35,12 @@ async function onDevice(page: Page): Promise<{ queryKey: [string[], { input?: In
 
 const proceduresOf = (url: URL) => decodeURIComponent(url.pathname).split('/trpc/')[1]?.split(',') ?? [];
 
+/** Closes the page. An answer that is still on its way to it then, such as to a page it was on before, isn't waited for and is no failure. */
+export async function leave(page: Page): Promise<void> {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.context().close();
+}
+
 /**
  * What this page is told when it asks for one thing, `of` the project or of what is given with it: the server's own answer, a
  * failure, nothing until it is let go, or what it read before somebody else changed it. What is asked for in the same request is

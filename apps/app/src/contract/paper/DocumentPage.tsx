@@ -81,6 +81,7 @@ function NoWords({ document }: { document: PaperDocument }) {
   const back = useBack(document.kind);
   const manages = useManages();
   const [keeping, setKeeping] = useState(false);
+  const turn = useTurn(keeping, setKeeping);
   const coming = document.status === 'uploaded' || document.status === 'parsing';
   const { refusalReason, refusalPages } = document;
   useInFrame({ name: document.title, back, wide: true, alone: true, quiet: true });
@@ -109,7 +110,7 @@ function NoWords({ document }: { document: PaperDocument }) {
           ) : null}
         </>
       )}
-      {keeping ? <KeepInstead id={document.id} version={document.version} onClose={() => setKeeping(false)} /> : null}
+      {keeping ? <KeepInstead id={document.id} version={document.version} onClose={() => turn(false)} /> : null}
     </Paper>
   );
 }

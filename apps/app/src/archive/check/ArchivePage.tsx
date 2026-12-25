@@ -232,8 +232,8 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
           </Col>
         </Cols>
       </Band>
-      {panel?.is === 'answer' ? <AnswerPanel line={panel.line} onClose={shut} /> : null}
-      {panel?.is === 'signed' ? <SignedPanel id={panel.id} name={panel.name} onDone={shut} onClose={shut} /> : null}
+      {panel?.is === 'answer' ? <AnswerPanel key={panel.line.check} line={panel.line} onClose={shut} /> : null}
+      {panel?.is === 'signed' ? <SignedPanel key={panel.id} id={panel.id} name={panel.name} onDone={shut} onClose={shut} /> : null}
       {panel?.is === 'archive' ? <ArchivePanel of={of} onClose={shut} /> : null}
       {panel?.is === 'restore' ? <RestorePanel onClose={shut} /> : null}
       {panel?.is === 'export' ? <ExportAll onClose={shut} /> : null}

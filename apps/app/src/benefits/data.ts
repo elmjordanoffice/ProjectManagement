@@ -16,7 +16,6 @@ export type BenefitsList = AppRouterOutputs['benefits']['list'];
 export type BenefitItem = BenefitsList['benefits'][number];
 export type BenefitPage = AppRouterOutputs['benefits']['get'];
 export type BenefitHistory = BenefitPage['history'][number];
-export type DueLine = AppRouterOutputs['benefits']['due']['lines'][number];
 export type ImportPreview = AppRouterOutputs['benefits']['importPreview'];
 export type ImportRow = ImportPreview['rows'][number];
 export type ImportsData = AppRouterOutputs['benefits']['imports'];

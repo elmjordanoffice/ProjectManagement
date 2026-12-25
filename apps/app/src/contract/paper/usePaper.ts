@@ -1,5 +1,5 @@
 /** What a contract that is being read is made of, put together from the server's own answers. The sheet is there as soon as its words are; what stands beside them comes after. */
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { sumWords } from '@almodeer/i18n';
 import { useLook } from '../../kit';
@@ -7,7 +7,6 @@ import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { moneyWords } from '../../living/words';
 import { askQuestion, type AskedQuestion } from '../../matters/questions';
-import { markContractOpened } from '../../overview/contractOpened';
 import { useSession } from '../../state/session';
 import { milestoneOf } from '../terms';
 import { settledPoints, useContract } from '../useContract';
@@ -17,16 +16,9 @@ const NOTHING: ReadonlyMap<string, BesideClause> = new Map();
 
 export function usePaperDocument(documentId: string) {
   const trpc = useTRPC();
-  const { me } = useSession();
-  const document = useQuery(
+  return useQuery(
     trpc.projects.document.queryOptions({ documentId }, { refetchInterval: (q) => (q.state.data?.status === 'uploaded' || q.state.data?.status === 'parsing' ? 2000 : false) }),
   );
-  // Once someone has the contract's words in front of them, Start stops offering to read it.
-  const shown = document.data?.kind === 'contract' && document.data.access === 'content' ? document.data.id : null;
-  useEffect(() => {
-    if (shown) markContractOpened(me.user.id, shown);
-  }, [shown, me.user.id]);
-  return document;
 }
 
 /** What was read from this file, for the managers. Null for whoever only reads the file. */
@@ -87,5 +79,3 @@ export function useBeside(document: NonNullable<ReturnType<typeof usePaperDocume
     clauses: contract.clauses,
   };
 }
-
-export type Beside = ReturnType<typeof useBeside>;

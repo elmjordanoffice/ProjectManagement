@@ -484,10 +484,6 @@ export const en = {
     milestone: 'Milestone',
     summary: 'Summary task',
     rowLabel: 'Row {row}, {name}',
-    /** What a task is doing today, on the Schedule's rows (docs/plan-and-tasks.md, "Today in the Schedule"). */
-    todayState: { underway: 'Under way today', startsToday: 'Starts today', dueToday: 'Due today' },
-    /** A row's state where it is neither a stage of the plan's progress nor one of today's: the shared words (troubleWords.ts), agreeing in Arabic with a task. */
-    rowState: { waiting: troubleEn.waiting, pastPlannedDay: troubleEn.pastPlannedDay, shouldHaveStarted: troubleEn.shouldHaveStarted, delivered: 'Delivered' },
     expand: 'Show the tasks under {name}',
     collapse: 'Hide the tasks under {name}',
     timeline: 'Timeline',
@@ -496,7 +492,6 @@ export const en = {
     noSlack: 'No slack: on the critical path',
     deadline: 'Deadline {date}',
     deadlineMissed: 'Misses its deadline of {date}',
-    progress: { not_started: 'Not started', on_track: 'On track', behind: 'Behind', late: 'Late', done: 'Done' },
     linkTypes: { FS: 'Finish to start', SS: 'Start to start', FF: 'Finish to finish', SF: 'Start to finish' },
     linkTypeHints: {
       FS: 'Starts after the task before it finishes',
@@ -2100,8 +2095,6 @@ export const en = {
   visuals: {
     today: 'Today',
     late: 'Late',
-    /** A mark's name followed by a word that needs attention ("Likelihood 3, impact 3: 2 risks · Overdue"). */
-    withWord: '{text} · {word}',
     riskMap: {
       incomplete: 'Incomplete',
       overdue: 'Overdue',

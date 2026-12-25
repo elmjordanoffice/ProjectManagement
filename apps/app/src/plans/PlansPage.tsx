@@ -13,6 +13,7 @@ import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
 import { registerHref } from '../registers/registerHref';
 import { PAGE_HREF } from '../shell/nav';
+import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { runErrorText, type KickoffDrafts } from './data';
 import { FirstFactGo, goesOn } from './FirstFact';
@@ -39,6 +40,7 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   const { project, projectRole } = useSession();
   const manages = data.canManage && !project?.archivedOn;
   const [writing, setWriting] = useState<{ plans: Plan[]; again: boolean } | null>(null);
+  const shut = useShut(writing, setWriting);
   const rows = layout === 'phone' || scale >= 1.5;
   const at = { locale, today: data.today };
   const registers = projectRole === 'team';
@@ -65,7 +67,7 @@ function Shown({ name, data }: { name: string; data: Plans }) {
           </View>
         </Band>
       ) : null}
-      {writing ? <WritePlans {...writing} deputy={data.deputy} onClose={() => setWriting(null)} /> : null}
+      {writing ? <WritePlans key={writing.plans.map((p) => p.of.kind).join()} {...writing} deputy={data.deputy} onClose={shut} /> : null}
     </Brief>
   );
 }

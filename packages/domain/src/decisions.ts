@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { resolveFactLink, type CurrentFact } from './factLink';
-import { toLookBackOn, type DecisionEvidence, type DecisionKind, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
+import { toLookBackOn, type DecisionEvidence, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
 import type { OutgoingOutcome, OutgoingStatus } from './outgoing';
 import type { HeldUpBy } from './commitments';
 import { addCalendarDays } from './workCalendar';
@@ -22,11 +22,9 @@ const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)')
 
 /** The three options of a client request, worded by code (docs/living-plans.md section 8.2). */
 export const REQUEST_OPTIONS = ['in_scope', 'change', 'ask_client'] as const;
-export type RequestOption = (typeof REQUEST_OPTIONS)[number];
 
 /** The options of a slip, worded by code (docs/living-plans.md section 10.2). */
 export const SLIP_OPTIONS = ['move_date', 'change_plan', 'accept_slip'] as const;
-export type SlipOption = (typeof SLIP_OPTIONS)[number];
 
 /**
  * The options of an issue from the reading that code can read (docs/living-plans.md section 10.4):
@@ -134,13 +132,6 @@ export function slipLookBack(newDueOn: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The option a decision of each kind is given by code when it opens. */
-export function codeOptionIds(kind: DecisionKind): readonly string[] {
-  if (kind === 'request') return REQUEST_OPTIONS;
-  if (kind === 'slip') return SLIP_OPTIONS;
-  return [];
-}
-
 // ---------------------------------------------------------------------------------------------
 // The change log
 // ---------------------------------------------------------------------------------------------
@@ -191,7 +182,6 @@ export function latestOf<D extends { id: string; replacesId: string | null }>(de
 
 /** Deputy's reading of a client request, as the checks kept it (docs/living-plans.md section 12). Quotes are citations, never text. */
 export const REQUEST_READINGS = ['in_scope', 'change', 'unclear'] as const;
-export type RequestReading = (typeof REQUEST_READINGS)[number];
 
 export const DeputyReadingSchema = z.strictObject({
   reading: z.enum(REQUEST_READINGS),
