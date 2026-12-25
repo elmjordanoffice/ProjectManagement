@@ -44,10 +44,10 @@ export function scheduleWords(locale: Locale, today: string) {
     past: (days: number, or?: number, milestone = false) => (or !== undefined && or !== days ? slipLateness(locale, days, or) : milestone ? slipLateness(locale, days) : chain.workLate(days)),
     names: (list: readonly string[], short = false) => nameList(locale, short ? list.map(firstName) : list),
     list: (items: readonly string[]) => joinList(locale, items),
-    /** What keeps it from starting, the one piece by name or how many: after how late it is, or as the whole of what is said. */
-    because: (waits: readonly string[], alone = false) => {
+    /** What keeps it from starting, the one piece by name or how many: after how late it is, or as the whole of what is said. `counted`: a name takes too much room. */
+    because: (waits: readonly string[], alone = false, counted = false) => {
       const by = alone ? w.waitsFor : w.because;
-      return waits.length === 1 ? interpolate(by.one, { name: isolateName(locale, waits[0]!) }) : count(by.many, waits.length);
+      return waits.length === 1 && !counted ? interpolate(by.one, { name: isolateName(locale, waits[0]!) }) : count(by.many, waits.length);
     },
     /** A milestone that was delivered and waits for its party (E168): the whole of it, the day alone, and whom it waits for alone. */
     delivered: (d: DeliveredForWords, party: string | null = null) => deliveredText(locale, d, { party, length: near(d.on) }),
