@@ -192,29 +192,16 @@ export const projectsRouter = router({
                       (select pm.role from project_member pm where a.has_account and pm.project_id = pe.project_id and pm.user_id = pe.user_id) as project_role
                from person pe cross join lateral (select app.has_account(pe.id) as has_account) a where pe.project_id = ${input.projectId} order by pe.name`)
       ).rows;
-      // Members who are not yet recorded as a person on a party (for example, someone invited directly).
-      const members = (
-        await tx.execute<{ user_id: string; name: string; email: string; role: ProjectRole; party_id: string }>(
-          sql`select pm.user_id, u.name, u.email, pm.role, pm.party_id from project_member pm
-              join app_user u on u.id = pm.user_id
-              where pm.project_id = ${input.projectId} and pm.person_id is null order by u.name`,
-        )
-      ).rows;
       return {
         parties: parties.map((p) => ({
           ...p,
-          people: [
-            ...people
-              .filter((pe) => pe.party_id === p.id)
-              .map((pe) => ({
-                id: pe.id, name: pe.name, roleTitle: pe.role_title, email: pe.email,
-                // Whoever was removed can't answer here any more, and is still who their work belongs to.
-                hasAccount: pe.has_account, onProject: pe.on_project, projectRole: pe.project_role,
-              })),
-            ...members
-              .filter((m) => m.party_id === p.id)
-              .map((m) => ({ id: m.user_id, name: m.name, roleTitle: null, email: m.email, hasAccount: true, onProject: true, projectRole: m.role })),
-          ],
+          people: people
+            .filter((pe) => pe.party_id === p.id)
+            .map((pe) => ({
+              id: pe.id, name: pe.name, roleTitle: pe.role_title, email: pe.email,
+              // Whoever was removed can't answer here any more, and is still who their work belongs to.
+              hasAccount: pe.has_account, onProject: pe.on_project, projectRole: pe.project_role,
+            })),
         })),
       };
     }),

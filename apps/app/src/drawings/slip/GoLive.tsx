@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
-import Svg from 'react-native-svg';
-import { dayNumber, goLiveLine } from '@almodeer/charts';
+import Svg, { G } from 'react-native-svg';
+import { dayNumber, goLiveLine, type Shape } from '@almodeer/charts';
 import { goLiveDays, slipText, slipWords, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
+import { domProps } from '../../ui/web';
 import { Shapes } from '../Shapes';
 import type { GoLiveProps } from './contract';
+import { useTravels, type Part } from './useTravels';
 
 /** One of go-live's days with what it rests on. The day that isn't the contract's is the one to read, and all of it is red once it is past. */
 export function GoLiveDay({ of }: { of: readonly SlipBit[] }) {
@@ -21,17 +23,25 @@ export function GoLiveDay({ of }: { of: readonly SlipBit[] }) {
 
 /** Go-live's small line, at the head of the sidebar, with its two dates in words under it. */
 export function GoLiveLine(props: GoLiveProps) {
-  const { locale, rtl } = useLook();
+  const { locale, rtl, still } = useLook();
   const { start, today, due, lands, metOn, untold } = props;
   const [width, setWidth] = useState(0);
   const day = (on: string | null | undefined) => (on ? dayNumber(on) : null);
-  const { under, over, height } = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
+  const line = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
+  const { under, over, height } = line;
+  const box = useRef<ComponentRef<typeof View>>(null);
+  useTravels(box, line, width, still);
+  const parts: Record<Part, Shape[]> = { far: under.filter((shape) => shape.line === 'late'), near: [...under.filter((shape) => shape.line !== 'late'), ...over.filter((shape) => !shape.line)], stones: over.filter((shape) => shape.line) };
   return (
     <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch' }}>
-      <View aria-hidden style={{ height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+      <View ref={box} aria-hidden style={{ height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
         {width > 0 ? (
           <Svg width={width} height={height}>
-            <Shapes of={[...under, ...over]} />
+            {(['far', 'near', 'stones'] as const).map((part) => (
+              <G key={part} {...domProps({ 'data-part': part })}>
+                <Shapes of={parts[part]} />
+              </G>
+            ))}
           </Svg>
         ) : null}
       </View>

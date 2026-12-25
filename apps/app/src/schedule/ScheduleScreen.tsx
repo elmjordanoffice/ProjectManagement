@@ -338,6 +338,9 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
       saidOf={page.saidOf}
       w={w}
       pulling={page.pulling}
+      put={page.put}
+      daysSaid={page.daysSaid}
+      live={snapshot.keyDate?.taskId ?? null}
       onPull={page.setPull}
       onDrop={(pull) => void page.drop(pull)}
       onOpen={page.openTask}

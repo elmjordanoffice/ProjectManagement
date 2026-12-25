@@ -13,6 +13,7 @@ import { afterChange } from '../status/afterChange';
 import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
+import { movedWith, type DateFields } from '../plan/movedWith';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -265,7 +266,10 @@ export const planRouter = router({
       ctx.run((tx) => addTask(tx, ctx, input)),
     ),
 
-  /** Changes what the manager decides about a task. Progress goes through tasks.updateProgress. */
+  /**
+   * Changes what the manager decides about a task. Progress goes through tasks.updateProgress. `moved` is how many other
+   * tasks took new days with it, which a change to anything but its days never does.
+   */
   updateTask: orgProcedure.input(taskPatch).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const task = await taskFacts(tx, input.taskId);
@@ -277,6 +281,7 @@ export const planRouter = router({
         await requireOwedParty(tx, task.project_id, input.owedToPartyId);
       }
 
+      const before = scheduling ? await readPlan(tx, task.project_id, ctx.userId) : null;
       const set = [sql`version = version + 1`, sql`updated_at = now()`];
       if (input.name !== undefined) set.push(sql`name = ${input.name}`);
       if (input.notes !== undefined) set.push(sql`notes = ${input.notes || null}`);
@@ -294,11 +299,7 @@ export const planRouter = router({
       if (input.mode === 'auto') set.push(sql`mode = 'auto', manual_start = null`);
       if (input.mode === 'manual') {
         // A task made manual keeps the dates it has now unless a new start is given.
-        let start = input.start;
-        if (!start) {
-          const snapshot = await loadSnapshot(tx, task.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
-          start = snapshot.tasks.find((t) => t.id === task.id)?.start;
-        }
+        const start = input.start ?? (before && computePlan(before, todayIn(before.project.time_zone, ctx.config.ALMODEER_TODAY)).snapshot.tasks.find((t) => t.id === task.id)?.start);
         set.push(sql`mode = 'manual', manual_start = ${start ?? null}`);
       } else if (input.start !== undefined && mode === 'manual') {
         set.push(sql`manual_start = ${input.start}`);
@@ -316,11 +317,13 @@ export const planRouter = router({
         set.push(sql`constraint_type = ${moved.type}, constraint_date = ${moved.date}`);
       }
       const rows = (
-        await tx.execute<{ version: number }>(
-          sql`update plan_task set ${sql.join(set, sql`, `)} where id = ${input.taskId} and version = ${input.version} returning version`,
+        await tx.execute<{ version: number } & DateFields>(
+          sql`update plan_task set ${sql.join(set, sql`, `)} where id = ${input.taskId} and version = ${input.version}
+              returning version, mode, manual_start::text, constraint_type, constraint_date::text, duration`,
         )
       ).rows;
-      return { version: await expectUpdated(tx, rows, 'plan_task', input.taskId) };
+      const version = await expectUpdated(tx, rows, 'plan_task', input.taskId);
+      return { version, moved: before ? movedWith(before, input.taskId, rows[0]!, ctx.config.ALMODEER_TODAY) : 0 };
     }),
   ),
 

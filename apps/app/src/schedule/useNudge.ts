@@ -48,7 +48,7 @@ export function useNudge(of: NudgeOf): { nudge: (id: string, kind: Shifted['kind
         end();
         // Brought back to where it was, there is nothing to save.
         if (!changeOf(snapshot, calendar, pull)) return onPull(null);
-        onPull(pull);
+        onPull({ ...pull, keys: true });
         going.current = { pull, waits: [setTimeout(() => onRest(pull), SAYS), setTimeout(save, RESTS)] };
       },
       giveUp: () => {
