@@ -4,6 +4,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTaskSheet } from '@/plan/TaskSheet';
 import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import project from '../answers/schedule.json';
+import { people } from '../answers/p3Team';
 import captured from '../answers/task.json';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
@@ -228,7 +229,7 @@ const stories: Stories = {
   list: task(DESIGN, { press: [its((w) => w.fill(w.waits.all, { count: w.number(19) }))] }),
   who: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) }))] }),
   /** Somebody who isn't on the project yet is put onto it from the task. */
-  whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)] }),
+  whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)], over: { 'projects.people': people, 'invitations.list': [] } }),
   name: task(DESIGN, { press: [its((w) => w.named(w.name.press, 'Write the solution design document'))] }),
   recorded: task(PROTOTYPE),
   milestone: task(ACCEPTED, { over: { 'acceptance.forTask': owed } }),
