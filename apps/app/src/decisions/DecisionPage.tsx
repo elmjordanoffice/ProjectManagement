@@ -96,8 +96,7 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
     drop: <DropPanel {...at} onClose={close} />,
     remove: (
       <RemovePanel
-        acts={acts}
-        w={w}
+        {...at}
         onClose={close}
         onGone={() => {
           router.replace(back.href as Href);

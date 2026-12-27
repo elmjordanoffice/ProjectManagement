@@ -24,6 +24,7 @@ import { SeerFace } from './SeerFace';
 import type { FileSteps } from './useFileSteps';
 
 interface Change<D extends object> {
+  f: ArchiveFile;
   title: string;
   steps: FileSteps;
   /** What is chosen, over what the file says now. */
@@ -38,7 +39,7 @@ interface Change<D extends object> {
   children: ReactNode;
 }
 
-function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs = null, onClose, children }: Change<D>) {
+function ChangePanel<D extends object>({ f, title, steps, form, as, go, said, needs = null, onClose, children }: Change<D>) {
   const { locale } = useLook();
   const part = form.changed;
   const before = Object.fromEntries(Object.keys(part).map((key) => [key, form.stands[key as keyof D]])) as Partial<D>;
@@ -50,6 +51,7 @@ function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs
       fills
       onClose={onClose}
       title={title}
+      about={f.title}
       foot={
         <>
           {steps.error ? <NotSaved error={steps.error} why={form.why} /> : null}
@@ -86,7 +88,7 @@ export function SeersPanel({ f, seers, steps, onClose }: Of & { seers: readonly 
   const form = useWrittenOver('file', `${f.id} sees`, f.version, { sees }, { sees: { label: w.title, said: names.length ? joinList(locale, names) : null } });
   const on = form.draft.sees;
   return (
-    <ChangePanel title={w.title} steps={steps} form={form} as={(all) => ({ is: 'sharing', roles: all.sees.filter(isRole), parties: all.sees.filter((id) => !isRole(id)) })} go={w.save} said={w.saved} onClose={onClose}>
+    <ChangePanel f={f} title={w.title} steps={steps} form={form} as={(all) => ({ is: 'sharing', roles: all.sees.filter(isRole), parties: all.sees.filter((id) => !isRole(id)) })} go={w.save} said={w.saved} onClose={onClose}>
       <View>
         <Ticks
           label={w.title}
@@ -111,6 +113,7 @@ export function WordsPanel({ f, steps, onClose }: Of) {
   const needed = f.textState === 'scan' || f.textState === 'image';
   return (
     <ChangePanel
+      f={f}
       title={w.title}
       steps={steps}
       form={form}
@@ -134,7 +137,7 @@ export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: s
   const form = useWrittenOver('file', `${f.id} tags`, f.version, { tags: f.tags, tag: '' }, { tag: { label: w.tags, said: null }, tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
   const waits = tagWaits(form.draft);
   return (
-    <ChangePanel title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: tagsOf(all) })} needs={waits && m.archive.add.errors[waits]} go={w.saveTags} said={w.savedTags} onClose={onClose}>
+    <ChangePanel f={f} title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: tagsOf(all) })} needs={waits && m.archive.add.errors[waits]} go={w.saveTags} said={w.savedTags} onClose={onClose}>
       <View>
         {/* The same tags in another order are no change. */}
         <TagsField form={{ of: form.draft, put: ({ tags: next, ...some }) => form.set({ ...some, ...(next ? { tags: alike(next, f.tags) ? f.tags : next } : {}) }) }} tags={tags} />
@@ -164,6 +167,7 @@ export function DetailsPanel({ f, steps, onClose }: Of) {
   const kinds = ARCHIVE_FILE_KINDS.filter((k) => (k === 'signed_copy') === (before.kind === 'signed_copy'));
   return (
     <ChangePanel
+      f={f}
       title={w.title}
       steps={steps}
       form={form}
@@ -207,6 +211,7 @@ export function StatePanel({ f, steps, onClose }: Of) {
   const { state } = form.draft;
   return (
     <ChangePanel
+      f={f}
       title={w.title}
       steps={steps}
       form={form}
@@ -280,6 +285,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       fills
       onClose={onClose}
       title={w.title}
+      about={f.title}
       foot={
         <>
           {send.error ? <NotSaved error={send.error} /> : null}

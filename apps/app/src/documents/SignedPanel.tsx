@@ -74,6 +74,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
       fills
       onClose={onClose}
       title={w.add.signedTitle}
+      about={name}
       foot={
         <>
           {send.error ? <NotSaved error={send.error} /> : null}

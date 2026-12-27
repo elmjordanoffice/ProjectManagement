@@ -1545,7 +1545,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'panel: what is refused once it was closed is told by its name, takes the keyboard from nothing, and is sent again from there',
+    name: 'panel: what is refused once it was closed is told by the record’s name, takes the keyboard from nothing, and is sent again from there',
     story: 'p3-stakeholders/asideLate',
     width: 1440,
     run: async (page, lang) => {
@@ -1560,7 +1560,7 @@ const checks: Check[] = [
       await page.getByRole('main').getByRole('button').first().focus();
       const on = (await focused(page)).name;
       await listen(page);
-      const refused = await answered(page, pick(lang, 'It wasn’t saved.', 'لم يُحفظ.'));
+      const refused = await answered(page, `Send the Client a written progress report: ${pick(lang, 'It wasn’t saved.', 'لم يُحفظ.')}`);
       if (refused) return refused;
       if ((await focused(page)).name !== on) return `the keyboard went from "${on}" to "${(await focused(page)).name}"`;
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();

@@ -70,6 +70,7 @@ export function MeasurePanel({ seen: { benefit, milestones }, onSave, onClose }:
       fills
       onClose={onClose}
       title={w.title}
+      about={benefitName(benefit.title)}
       foot={
         <>
           {error ? <NotDone error={error} why={form.why} /> : null}
