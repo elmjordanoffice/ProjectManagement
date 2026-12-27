@@ -237,7 +237,7 @@ interface OneProps {
 
 /** One option: what it asks, the end date that answers it, a drawing for each change, and what they would do together. */
 function One({ page, option, setOpen, replace }: OneProps) {
-  const { w, result, failed, frozen, recordPending } = page;
+  const { w, result, frozen, recordPending } = page;
   const { c, layout, locale } = useLook();
   const phone = layout === 'phone';
   const moved = option.state === 'moved';
@@ -275,7 +275,7 @@ function One({ page, option, setOpen, replace }: OneProps) {
       end={add}
     />
   );
-  const notes = [failed ? w.answer.failed : null, result?.skipped.length ? w.count(w.answer.skipped, result.skipped.length) : null].filter((x) => x !== null);
+  const skipped = result?.skipped.length ?? 0;
   const rule = <View style={{ height: 1, backgroundColor: c.hair }} />;
   return (
     <View style={{ gap: phone ? 24 : 12 }}>
@@ -286,11 +286,11 @@ function One({ page, option, setOpen, replace }: OneProps) {
           {rule}
           <View style={{ gap: phone ? 14 : 10 }}>
             <Counts page={page} />
-            {notes.map((words) => (
-              <Words key={words} as="note" tone="mute">
-                {words}
+            {skipped ? (
+              <Words as="note" tone="mute">
+                {w.count(w.answer.skipped, skipped)}
               </Words>
-            ))}
+            ) : null}
           </View>
           <ContractDates page={page} />
           <Rest page={page} onLate={() => setOpen({ kind: 'late' })} onTasks={() => setOpen({ kind: 'tasks' })} onMoney={() => setOpen({ kind: 'money' })} />
