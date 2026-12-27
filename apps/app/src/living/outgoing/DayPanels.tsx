@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import { interpolate, outgoingPageWords, slipDay } from '@almodeer/i18n';
-import { Acts, Choices, DayField, Go, NotSaved, Panel, Second, useLook, Words } from '../../kit';
+import { Acts, Choices, DayField, Go, NotSaved, Panel, useLook, Words } from '../../kit';
 import { Ticks } from '../../documents/FileFields';
 import { enteredDay } from '../../lib/dates';
 import type { Shared } from './useOutgoingPage';
@@ -53,7 +53,7 @@ export function useDay({ today, from }: Within, { label, first, early, chosen: b
 }
 
 /** One question, and the day that answers it. */
-export function DayPanel({ title, within, early, saving, error, why, onSave, onClose }: { title: string; within: Within; early: string; saving: boolean; error: unknown; why: string | undefined; onSave: (day: string) => void; onClose: () => void }) {
+export function DayPanel({ title, about, within, early, saving, error, why, onSave, onClose }: { title: string; /** The paper's name. */ about: string; within: Within; early: string; saving: boolean; error: unknown; why: string | undefined; onSave: (day: string) => void; onClose: () => void }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale).day;
   const { day, field } = useDay(within, { label: title, early, chosen: null });
@@ -62,6 +62,7 @@ export function DayPanel({ title, within, early, saving, error, why, onSave, onC
       open
       onClose={onClose}
       title={title}
+      about={about}
       foot={
         <>
           <Acts>
@@ -101,7 +102,9 @@ export function SentPanel({ within, how, onKeep, onClose }: { within: Within & {
       title={w.title}
       foot={
         <Acts>
-          <Second onPress={() => day && onKeep({ on: day, share })}>{w.keep}</Second>
+          <Go notYet={day ? null : words.day.choose} onPress={() => day && onKeep({ on: day, share })}>
+            {w.keep}
+          </Go>
         </Acts>
       }
     >

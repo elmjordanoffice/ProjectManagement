@@ -26,7 +26,7 @@ import { loadEnv } from '../src/env';
 import { reportDocument } from '../src/delivery/document';
 import { frozenLogo, readReport, reportFacts } from '../src/delivery/load';
 import { LocalEncryptedStore } from '../src/files';
-import { expectedCharts, expectedTexts, readBackDocx, readBackPdf, readBackPptx, readBackTemplate } from '../src/exports/readBack';
+import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate } from '../src/exports/readBack';
 import { renderReport, type ReportDocument } from '../src/exports/report';
 import { fillReportTemplate, templateBranding } from '../src/exports/reportTemplates';
 import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
@@ -126,27 +126,30 @@ describe('the nine files of the approved client progress report (C2)', { timeout
         expect(file.status).toBe(200);
         const doc = await documentOf(REPORT_FILES.client, language);
         const texts = expectedTexts(doc);
-        const charts = expectedCharts(doc, format);
+        const charts = await expectedCharts(doc, format, built.pdf);
         // The client's file carries what a client report may: no internal risk, no sources, no hand-edit notes.
         expect(texts.map((t) => t.text)).toContain(language === 'ar' ? 'خلافات على النطاق لأن الملحق أ مفقود.' : 'Scope disputes because Annex A is missing.');
         expect(texts.map((t) => t.text).join(' ')).not.toMatch(/testing release|Sources|المصادر/);
         let problems;
-        let svgs: string[];
+        let drawings: { svg: string | null; png: Uint8Array | null }[];
         if (format === 'pdf') {
           // The page Chromium printed is the same for the same report; the PDF itself must hold every text.
           const html = (await renderReport(doc, 'pdf', built.pdf)).html!;
           problems = await readBackPdf(file.bytes, html, texts, charts, { pair: language === 'both' });
-          svgs = [...html.matchAll(/<svg[\s\S]*?<\/svg>/g)].map((m) => m[0]);
+          drawings = [...html.matchAll(/<svg[\s\S]*?<\/svg>/g)].map((m) => ({ svg: m[0], png: null }));
         } else if (format === 'docx') {
           problems = readBackDocx(file.bytes, texts, charts);
-          svgs = readDocxLayout(file.bytes).pictures.flatMap((p) => (p.svg ? [p.svg] : []));
+          drawings = readDocxLayout(file.bytes).pictures;
         } else {
           problems = readBackPptx(file.bytes, texts, charts);
-          svgs = readPptx(file.bytes).flatMap((s) => s.pictures.flatMap((p) => (p.svg ? [p.svg] : [])));
+          drawings = readPptx(file.bytes).flatMap((s) => s.pictures);
         }
         expect(problems).toEqual([]);
         // Every drawing in the file is one of the report's own charts: the milestone track, never a ring.
-        expect(svgs.sort()).toEqual(charts.map((c) => c.svg).sort());
+        const { logo } = doc;
+        const drawn = drawings.filter((d) => !logo || !isDrawing(d, { svg: null, png: logo.data }));
+        expect(drawn).toHaveLength(charts.length);
+        for (const c of charts) expect(drawn.some((d) => isDrawing(d, c))).toBe(true);
         expect(charts.length).toBe(language === 'both' ? 2 : 1);
       });
     }

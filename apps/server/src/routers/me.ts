@@ -20,7 +20,7 @@ async function load(tx: Tx) {
   // emailVerified: whether the sign-in confirmed the address. Without it no invitation is shown, and
   // the invitation page says why.
   const row = (
-    await tx.execute<{ id: string; email: string; name: string; locale: 'en' | 'ar'; appearance: 'system' | 'light' | 'dark'; vibration: boolean; one_key_shortcuts: boolean; email_verified: boolean }>(
+    await tx.execute<{ id: string; email: string; name: string; locale: 'en' | 'ar' | null; appearance: 'system' | 'light' | 'dark'; vibration: boolean; one_key_shortcuts: boolean; email_verified: boolean }>(
       sql`select id, email, name, locale, appearance, vibration, one_key_shortcuts, email_verified from app_user where id = app.user_id()`,
     )
   ).rows[0];

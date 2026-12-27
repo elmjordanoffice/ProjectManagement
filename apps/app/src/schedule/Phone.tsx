@@ -125,12 +125,11 @@ function Press({ row, picked, said, lines, inner, w, onOpen, onChoose, children,
 /** Letters this large leave no room beside a name: what stood there goes under it, and the name takes the lines it needs. */
 const BIG = 1.4;
 
-const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; wash: Wash | null; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, first, late, day, column, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; wash: Wash | null; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; /** What the days take, the longest of them whole. */ column: number; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, scale, locale, columns } = useLook();
   const washes = useWashes();
   const reach = useReach();
   const { task } = row;
-  const column = (locale === 'ar' ? 68 : 52) * scale;
   const [owner] = row.owners;
   const room = wide - (big ? 0 : column + 12 + 44 + (picked === null ? 0 : PICK));
   const name = nameIn(faces, task.name, 'note', '600', room, big ? Infinity : 2);
@@ -183,10 +182,14 @@ const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, f
 export function ByDate(p: PhoneProps) {
   const { rows, reading, today, w } = p;
   const faces = useFaces();
-  const { scale } = useLook();
+  const { scale, locale } = useLook();
   const [wide, setWide] = useState(0);
   const [doneOpen, setDoneOpen] = useState(false);
   const sections = useMemo(() => byDate(rows, reading, today), [rows, reading, today]);
+  const column = useMemo(() => {
+    const days = new Set(sections.flatMap((section) => section.rows.map(({ on }) => w.day(on))));
+    return Math.ceil(Math.max((locale === 'ar' ? 68 : 52) * scale, ...[...days].map((day) => faces.wide(day, 'note', '600')))) + 1;
+  }, [sections, faces, w, locale, scale]);
   const title = (section: DateSection) => {
     if (section.month) return section.month.slice(0, 4) === today.slice(0, 4) ? w.month(section.month, true) : `${w.month(section.month, true)} ${section.month.slice(0, 4)}`;
     return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
@@ -230,6 +233,7 @@ export function ByDate(p: PhoneProps) {
                         first={n === 0}
                         late={section.id === 'late'}
                         day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                        column={column}
                         wide={wide}
                         w={w}
                         faces={faces}

@@ -12,7 +12,7 @@ import { Cover } from '../../kit/sheet';
 import { parseDay } from '../../lib/dates';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDay } from '../../living/outgoing/DayPanels';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useWrittenOver } from '../../registers/Stands';
@@ -336,7 +336,7 @@ export function DownloadPanel({ pack, steps: { reopen }, language: first, onClos
               {building ? w.building : go.isPending ? w.preparing : w.go}
             </Go>
           </Acts>
-          {error ? <NotSaved error={error} what={w.didnt} why={error instanceof ItemChanged || errorCode(error) ? refused(error) : undefined} /> : null}
+          {error ? <NotSaved asked="file" error={error} why={refused(error)} /> : null}
           {error instanceof ItemChanged && pack.actions.reopen ? (
             <Acts>
               <Act waiting={reopen.isPending} onPress={() => reopen.mutate(undefined, { onSuccess: ({ composed }) => { tell(composed ? told.reopened : told.reopenedAsItWas); onClose(); } })}>

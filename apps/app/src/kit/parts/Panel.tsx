@@ -67,15 +67,15 @@ export function Panel({ open, ...rest }: PanelProps) {
  * The panel while it is open. `inFrame` is Deputy's, which may stand open from one page to the next: on a desktop it has
  * its own place in the frame beside the page, and one left open the last time takes the keyboard from nobody.
  */
-export function Opened({ onClose: leave, title, named = false, onTitle, sub, mark, back, more: groups, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
+export function Opened({ onClose: leave, title, named = false, about = title, onTitle, sub, mark, back, more: groups, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
   inFrame?: boolean;
   /** What its close button says where "Close" isn't enough. */
   shut?: string;
 }) {
   const { c, dir, rtl, layout, locale, window, scale } = useLook();
   // For what is pressed in it: a change that fails once somebody has closed it is told by its name.
-  const [own] = useState<PanelNow>(() => ({ about: title, gone: null }));
-  useLayoutEffect(() => stands(own, title), [own, title]);
+  const [own] = useState<PanelNow>(() => ({ about, gone: null }));
+  useLayoutEffect(() => stands(own, about), [own, about]);
   const onClose = () => {
     acted();
     leave();

@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { clauseLabel, stakeholderPageWords } from '@almodeer/i18n';
+import { clausePlace, stakeholderPageWords } from '@almodeer/i18n';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import { useChangeOf } from '../lib/changeOf';
@@ -93,8 +93,8 @@ export function useStakes(): { read: StakesRead | null; error: unknown; retry: (
       nextOf: (item) => known[item.id]?.nextOn ?? ruleOf.get(item.id)?.next ?? null,
       notice: (item) => known[item.id]?.notice ?? false,
       clauseOf: (item) => {
-        const clause = duties.find((d) => d.factId === known[item.id]?.obligationFactId)?.clause;
-        return clause ? clauseLabel(locale, clause) : null;
+        const duty = duties.find((d) => d.factId === known[item.id]?.obligationFactId);
+        return duty?.clause ? clausePlace(locale, duty.clause, duty.file) : null;
       },
       dutyOf: (item) => known[item.id]?.obligationFactId ?? null,
       dated: (item) => ruleOf.has(item.id) || !!known[item.id]?.nextOn,

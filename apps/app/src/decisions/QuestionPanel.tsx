@@ -270,6 +270,7 @@ export function ChangePanel({ read, acts, w, onClose }: { read: DecisionRead; ac
       fills
       onClose={onClose}
       title={w.panel.change}
+      about={decision.question}
       foot={
         <View style={{ gap: 10 }}>
           <Refused error={update.error} changed={stands.why} />

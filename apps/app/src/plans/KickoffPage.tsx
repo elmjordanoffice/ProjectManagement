@@ -11,6 +11,7 @@ import { ClauseSources } from '../contract/clauses';
 import { Act, Acts, BackTo, Brief, ByHand, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { copied as copies } from '../lib/copied';
+import { ofThisPress } from '../lib/fromPanel';
 import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
@@ -532,14 +533,17 @@ function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; c
   const tell = useTell();
   const land = useLanding();
   const write = async () => {
+    const own = ofThisPress();
     // What is on its way would come back as a change to the new one.
     await desk.flush();
-    have.mutate([desk.kind], {
-      onSuccess: () => {
-        tell(w.told.writing);
-        if (onClose()) land('about');
-      },
-    });
+    own.sends(() =>
+      have.mutate([desk.kind], {
+        onSuccess: () => {
+          tell(w.told.writing);
+          if (onClose()) land('about');
+        },
+      }),
+    );
   };
   return (
     <Panel
@@ -570,16 +574,19 @@ function Sent({ desk, changes: { sent, why }, lacks, onClose }: { desk: KickoffD
   const land = useLanding();
   const [unkept, setUnkept] = useState(false);
   const mark = async () => {
+    const own = ofThisPress();
     // It is frozen with the words that stand here now, so what was typed is kept first.
     const kept = await desk.flush();
     setUnkept(!kept);
-    if (!kept) return;
-    sent.mutate(desk.rowVersion(), {
-      onSuccess: () => {
-        tell(w.told.sent);
-        if (onClose()) land('copy');
-      },
-    });
+    if (!kept) return own.stops();
+    own.sends(() =>
+      sent.mutate(desk.rowVersion(), {
+        onSuccess: () => {
+          tell(w.told.sent);
+          if (onClose()) land('copy');
+        },
+      }),
+    );
   };
   return (
     <Panel

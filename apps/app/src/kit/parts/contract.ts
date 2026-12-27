@@ -473,8 +473,8 @@ export interface RowProps {
   landing?: string;
 }
 
-/** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain' | 'whole'> {
+/** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. On a phone, a name that is never cut has the whole line under its date. */
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
   /** Null where it should have a date and has none, which the column says. */
   when: Due | null;
   /** The project's day: a date in another year says its year. */
@@ -646,6 +646,8 @@ export interface PanelProps {
   title: string;
   /** The title is the name a person gave the thing: it keeps its own language, and is never cut. */
   named?: boolean;
+  /** The name of the record that is changed in it, where its title says something else, such as what is asked: what fails once it was closed is told by this name. */
+  about?: string | undefined;
   /** Pressing the title changes it. What a screen reader hears of the press, and the press. */
   onTitle?: { words: string; onPress: () => void };
   /** A line under the title: where it belongs, how it stands. */
@@ -671,7 +673,7 @@ export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 't
   groups: readonly {
     id: string;
     title?: string;
-    /** The title says its number in words, so no figure follows it. */
+    /** The title says its number in words, or ends in a figure of its own, so no figure follows it. */
     counted?: boolean;
     items: readonly { id: string; name: string; note?: ReactNode; end?: ReactNode; state?: StoneState; open?: Press }[];
   }[];
@@ -729,8 +731,8 @@ export interface NotSavedProps {
   error?: unknown;
   /** When the server says why in words a person can use. */
   why?: string;
-  /** What didn't happen, where that isn't keeping something: "It didn't download." */
-  what?: string;
+  /** A file or a link was asked for. Nothing was to be kept, so it says that this didn't come, and never that it wasn't saved. */
+  asked?: 'file' | 'link';
 }
 /** `Nothing`: one line on what belongs here, and the one way to start. */
 export interface NothingProps {

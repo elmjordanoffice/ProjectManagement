@@ -67,7 +67,7 @@ function Since({ read, w }: Pick<Props, 'read' | 'w'>) {
   const { locale, m } = useLook();
   const { rests, task, changed, today, decision } = read.of;
   const said = changed ? changesSaid(m, locale, changed, rests && task ? task.id : null) : [];
-  const still = changed !== null && !changed.length && !rests;
+  const still = changed !== null && !changed.length && !rests && decision.decidedOn !== today;
   if (!rests && !said.length && !still) return null;
   const late = rests ? lateBy(rests, today) : 0;
   const held = changed && task ? heldBy(locale, changed, task.id) : null;
@@ -103,7 +103,7 @@ function Since({ read, w }: Pick<Props, 'read' | 'w'>) {
           {line}
         </Words>
       ))}
-      {still && decision.decidedOn !== today ? (
+      {still ? (
         <Words as="note" tone="mute">
           {m.money.decisions.noChange}
         </Words>

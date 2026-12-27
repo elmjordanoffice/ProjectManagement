@@ -64,7 +64,7 @@ test('H1: Hana finds what waits for her first, then every file by kind, by stage
   const page = await open(browser, 'hana', '/plan/documents');
   await expectPage(page, 'Documents');
   await expect(heading(page, 'A signed copy is missing')).toBeVisible();
-  await expect(page.getByText(drawn('CR-2 is signed, and only our own copy is kept here.'))).toBeVisible();
+  await expect(page.getByText(drawn('CR-2 is signed, and only the unsigned copy is kept here.'))).toBeVisible();
   await expect(page.getByRole('main').getByRole('link').first()).toHaveAccessibleName(/^CR-\u2060?2: .*Signed/);
   await expect(page.getByRole('button', { name: 'Add the signed copy', exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -214,7 +214,7 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await find(page).fill('hosting approval');
   await file(page, /^Hosting approval letter/).first().click();
   await page.getByRole('button', { name: 'Add a tag' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Tags' });
+  const sheet = page.getByRole('dialog', { name: 'Add a tag' });
   for (const tag of ['hosting', 'approvals']) {
     await sheet.getByRole('textbox', { name: 'Tags' }).fill(tag);
     await sheet.getByRole('button', { name: 'Add', exact: true }).click();

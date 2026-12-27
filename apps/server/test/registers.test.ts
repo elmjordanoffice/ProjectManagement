@@ -403,7 +403,7 @@ describe('where somebody stands is never told to them', () => {
     expect((await api('hana').stakeholders.assessments.query({ stakeholderId: row.id })).assessments).toEqual([]);
   });
 
-  it('nor in a change proposed to her line, which says the rest of it', async () => {
+  it('nor in a change proposed to her line, which says the rest of it and that it is about her, but not why', async () => {
     const row = await hanas('layla');
     const propose = (changes: Record<string, string>) =>
       owner.query(
@@ -412,10 +412,10 @@ describe('where somebody stands is never told to them', () => {
       );
     await propose({ role: 'Plans the work', influence: 'low' });
     await propose({ influence: 'medium' });
-    const read = async (who: Who) => (await api(who).registers.proposals.query({ projectId: P })).proposals.filter((p) => p.subjectId === row.id).map((p) => [p.changes, Object.keys(p.now!).sort()]);
+    const read = async (who: Who) => (await api(who).registers.proposals.query({ projectId: P })).proposals.filter((p) => p.subjectId === row.id).map((p) => [p.changes, Object.keys(p.now!).sort(), p.reason, p.ofReader]);
     const all = ['influence', 'interest', 'relationship_owner_id', 'role'];
-    expect((await read('layla')).sort((a, b) => Object.keys(a[0]!).length - Object.keys(b[0]!).length)).toEqual([[{ influence: 'medium' }, all], [{ role: 'Plans the work', influence: 'low' }, all]]);
-    expect(await read('hana')).toEqual([[{ role: 'Plans the work' }, ['relationship_owner_id', 'role']]]);
+    expect((await read('layla')).sort((a, b) => Object.keys(a[0]!).length - Object.keys(b[0]!).length)).toEqual([[{ influence: 'medium' }, all, 'The minutes say so.', false], [{ role: 'Plans the work', influence: 'low' }, all, 'The minutes say so.', false]]);
+    expect(await read('hana')).toEqual([[{ role: 'Plans the work' }, ['relationship_owner_id', 'role'], null, true]]);
     await owner.query('delete from register_proposal where subject_id = $1', [row.id]);
   });
 });

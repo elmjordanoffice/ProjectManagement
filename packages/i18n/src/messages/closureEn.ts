@@ -33,7 +33,7 @@ export const closureEn = {
     draft: '{items} and {milestones} for {party}; {flags} to settle before approval.',
     draftReady: '{items} and {milestones} for {party}; ready for approval.',
     approved: 'Approved on {date}; export it or make a link, give it to them, then mark it as given.',
-    sent: 'Given to {party} on {date}; an answer is asked by {due}.',
+    sent: 'Given on {date}; an answer is asked by {due}.',
     accepted: 'Accepted in Almodeer on {date} · {name}.',
     signed: 'Signed on {date}; the signed copy is in the archive.',
     signedNoCopy: 'Signed on {date}; attach the signed copy.',
@@ -145,7 +145,7 @@ export const closureEn = {
     archived: 'This project is archived. An answer can be recorded once it is restored.',
   },
   errors: {
-    itemChanged: 'An item changed since the pack was approved: {item}. Prepare it again.',
+    itemChanged: 'An item changed since the pack was approved: {item}. Reopen the pack and read it again.',
     packLive: 'A closure pack to {party} is still open. Finish it before preparing another.',
     notOwed: 'No milestone is owed to {party}, so there is nothing to hand over to it.',
     reasonNeeded: 'Say what should change.',

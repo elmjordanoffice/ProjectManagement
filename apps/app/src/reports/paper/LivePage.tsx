@@ -63,7 +63,7 @@ function Report({ token, shown, version }: { token: string; shown: Shown; versio
           <OtherLanguage />
         </>
       }
-      above={take.error ? <NotSaved error={take.error} why={w.download.failed} /> : undefined}
+      above={take.error ? <NotSaved asked="file" error={take.error} /> : undefined}
       below={
         <Words as="note" tone="mute">
           {interpolate(w.open.counted, { organisation: isolateName(locale, shown.organisation) })}

@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
-import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, interpolate, isolateName, joinList, personName, pluralise, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, inMarks, interpolate, isolateName, joinList, personName, pluralise, type Locale } from '@almodeer/i18n';
 import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
@@ -70,7 +70,7 @@ function For({ returned: { number, reason } }: { returned: NonNullable<Returned>
         {interpolate(w.title, { k: formatNumber(locale, number) })}
       </Words>
       <Words as="note" record="whole">
-        {interpolate(w.body, { what: isolateName(locale, reason) })}
+        {inMarks(reason)}
       </Words>
     </View>
   ) : null;

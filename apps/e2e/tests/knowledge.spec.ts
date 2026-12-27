@@ -73,11 +73,12 @@ test('H12: Hana writes a lesson down with a cost, tags and "This project only", 
   const row = (title: string) => page.getByRole('list', { name: 'Written down', exact: true }).getByRole('listitem').filter({ hasText: title });
   for (const title of [L1, L2, 'Training clinic staff in groups of eight worked.']) await expect(row(title)).toContainText('Shared with the organisation');
   for (const title of ['We priced the results screen too low.', 'Ask for history screens before the design is approved.']) await expect(row(title)).toContainText('This project only');
-  await expect(row('Ask for history screens before the design is approved.')).toContainText('Cost: SAR 22,000.00');
+  await expect(row('Ask for history screens before the design is approved.')).toContainText('Cost: SAR 22,000');
   // How the cost was worked out stands under the amount in the lesson itself.
   await row(L1).getByRole('button').first().click();
   const lesson = page.getByRole('dialog', { name: L1 });
-  await expect(lesson.getByText('Cost: SAR 64,000.00', { exact: true })).toBeVisible();
+  await expect(lesson.getByText('Cost', { exact: true })).toBeVisible();
+  await expect(lesson.getByText('SAR 64,000', { exact: true })).toBeVisible();
   await expect(lesson.getByText('four weeks of the test environment and the team on standby', { exact: true })).toBeVisible();
   await page.context().close();
 });

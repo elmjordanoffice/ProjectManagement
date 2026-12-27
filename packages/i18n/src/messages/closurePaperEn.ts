@@ -96,7 +96,6 @@ export const closurePaperEn = {
     yours: 'What stands beside the sheet is for you. {party} never gets it.',
     from: {
       title: 'What pack {k} was returned for',
-      body: '“{what}”',
       plain: 'It was made from pack {k}.',
       /** Where no file of this pack is other than pack {k}'s was. */
       same: 'Its files are still those of pack {k}.',
@@ -119,7 +118,7 @@ export const closurePaperEn = {
     late: { title: 'The pack doesn’t say why it was late', body: 'If a letter or a change request explains it, it can go with the pack.', go: 'Add a file' },
     files: { some: '{n} of the project’s {all} files', press: 'Press a page to leave it out.', tick: 'Press a tick to leave a file out.', none: 'Nothing goes with the pack yet' },
     new: { title: plural({ one: '{party} hasn’t had this one before', other: '{party} hasn’t had {count} of these before' }), body: 'Giving them the pack shares what is in it. That needs your word.', send: 'Give it anyway', out: 'Leave it out' },
-    copy: { title: 'The signed copy of {name} isn’t here', body: 'Both signed it on {date}, and only our own copy is kept.', add: 'Add the signed copy', without: 'Go without it' },
+    copy: { title: 'The signed copy of {name} isn’t here', body: 'Both signed it on {date}, and only the unsigned copy is kept.', add: 'Add the signed copy', without: 'Go without it' },
     newer: { title: 'There is a newer version of {name}', go: 'Use the newer version' },
     changed: { title: '{name} changed after it was put in', body: 'Put the pack together again to take it as it is now.' },
     payments: { title: 'No payment is recorded', some: 'No payment is recorded for {what}', body: 'So the pack says requested, not paid.', go: 'Record a payment' },
@@ -232,13 +231,12 @@ export const closurePaperEn = {
     ready: 'Ready until {date}',
     old: { stale: 'The pack changed since it was made.', itemChanged: 'A file changed since the pack was approved.', itemUnprintable: 'The copy of one file couldn’t be printed.', tooLarge: 'The files come to more than 1 GB.', failed: 'It couldn’t be put together.', approvalStale: 'The pack changed since it was made.' },
     made: 'Put together before',
-    didnt: 'It didn’t download.',
     changed: '{name} changed since the pack was approved.',
     reopen: 'Reopen the pack',
-    failed: 'The file couldn’t be made. Try again.',
   },
   record: {
     title: 'What came back on paper?',
+    first: 'Signed, or returned?',
     signed: 'Signed',
     returned: 'Returned',
     on: 'On which day',

@@ -131,15 +131,16 @@ export function NoConnection() {
 }
 
 /** Beside the button that was pressed. What was typed or chosen stays. Where it says why, that says what to do as well. */
-export function NotSaved({ error, why, what }: NotSavedProps) {
+export function NotSaved({ error, why, asked }: NotSavedProps) {
   const { locale, m } = useLook();
-  const { notSaved, tryAgain } = partsWords(locale);
-  const known = !error || ['ours', 'unknown'].includes(faultOf(error));
+  const { notSaved, notCome, tryAgain } = partsWords(locale);
+  const known = !error || ['ours', 'unknown', ...(asked ? ['unreachable'] : [])].includes(faultOf(error));
+  const lead = asked ? notCome[asked] : notSaved;
   return (
     <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>
       <Warning beside="note" size={18} />
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
-        {!known && !what ? saveErrorText({ m }, error) : why ? (what ?? notSaved) : `${what ?? notSaved} ${tryAgain}`}
+        {!known ? saveErrorText({ m }, error) : why ? lead : `${lead} ${tryAgain}`}
         {why ? ' ' : null}
         {why ? (
           <Words weight="400" tone="mute">

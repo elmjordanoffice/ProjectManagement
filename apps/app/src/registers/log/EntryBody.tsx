@@ -54,7 +54,8 @@ export function Does({ page, e, w, onGive }: Of & { /** Left out where the page'
         : kind === 'assumption'
           ? [[p.fields.restsOn, told(e, 'restsOn')]]
           : [[p.fields.needed, told(e, 'needed')]];
-  const role = named ? (kind === 'assumption' && e.verifier ? w.checkerOf(named) : w.ownerOf(named)) : w.lacks[lacks ?? (kind === 'assumption' ? 'verifier' : 'owner')];
+  // The heading over who can check it has said so.
+  const role = named ? (kind === 'assumption' && e.verifier ? w.people([named]) : w.ownerOf(named)) : w.lacks[lacks ?? (kind === 'assumption' ? 'verifier' : 'owner')];
   return (
     <Part title={kind === 'assumption' && !e.verifier && e.owner ? w.does.watched : w.does[kind]}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
@@ -163,7 +164,6 @@ export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said:
   else
     body = (
       <>
-        {e.asksIfHeld ? <Words style={{ marginBottom: 10 }}>{w.asks}</Words> : null}
         {answers.length > 1 ? (
           <Answers label={w.stands} answers={answers} chosen={asking ? 'still' : null} onAnswer={answer} />
         ) : (

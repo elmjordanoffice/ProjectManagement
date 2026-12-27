@@ -122,7 +122,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
-        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...answered.map(() => 'forecast' as const), ...open.map(() => 'open' as const)]} size={1.2} fixed />
+        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...answered.map(() => 'forecast' as const), ...open.map(() => 'open' as const)]} size={1.2} fixed level />
         <Words as="note" tone="mute">
           {interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
         </Words>

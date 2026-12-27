@@ -22,9 +22,10 @@ export function Stuck({ children }: { children: ReactNode }) {
   const ground = useGround();
   const { covered, inset, away } = useContext(PageInFrameContext);
   const up = Math.max(0, covered - inset);
-  const goes = useAnimatedStyle(() => (isWeb ? { top: covered - Math.min(away?.get() ?? 0, up) } : {}));
+  // Where it stops goes up, and not the thing itself: until it has come that far it goes with the page, under what stands before it.
+  const stops = useAnimatedStyle(() => (isWeb ? { top: covered - Math.min(away?.get() ?? 0, up) } : {}));
   return (
-    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -columns.start, marginEnd: -columns.end, paddingStart: columns.start, paddingEnd: columns.end, backgroundColor: ground }, web({ position: 'sticky', top: covered }), goes]}>
+    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -columns.start, marginEnd: -columns.end, paddingStart: columns.start, paddingEnd: columns.end, backgroundColor: ground }, web({ position: 'sticky' }), stops]}>
       {children}
     </Animated.View>
   );

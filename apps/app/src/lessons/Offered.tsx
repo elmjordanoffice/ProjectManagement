@@ -35,12 +35,12 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
   const useful = all.filter((o) => o.answer === 'useful' || o.answer === 'made_risk').length;
   const at: HeadlineAt = { locale, today: '' };
   const says = left.length ? headlines.knowledge.fit(at, { n: left.length }) : useful ? headlines.knowledge.used(at, { n: useful }) : headlines.knowledge.noFit(at);
-  const list = (title: string, of: Offer[]) => (
+  const list = (title: string, of: Offer[], under = true) => (
     <View>
-      <Heading size="title">{title}</Heading>
+      {under ? <Heading size="title">{title}</Heading> : null}
       <View role="list" aria-label={title}>
         {of.map((offer, i) => (
-          <One key={offer.lessonId} offer={offer} first={!i} w={w} onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))} />
+          <One key={offer.lessonId} offer={offer} under={under} first={!i} w={w} onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))} />
         ))}
       </View>
     </View>
@@ -54,7 +54,8 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
         <Band>
           <View style={{ gap: 40, maxWidth: 820 }}>
             {all.length ? null : <Words tone="mute">{w.offered.none}</Words>}
-            {waiting.length ? list(w.offered.fits, waiting) : null}
+            {/* The page's own heading has said it while one of them still waits. */}
+            {waiting.length ? list(w.offered.fits, waiting, !left.length) : null}
             {past.length ? list(w.offered.answered, past) : null}
           </View>
         </Band>
@@ -66,7 +67,7 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
 }
 
 /** One lesson: what it says, what to do next time, why it fits, and the three answers, or the one that was given. */
-function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w: LessonPageWords; onAnswered: () => void }) {
+function One({ offer, under, first, w, onAnswered }: { offer: Offer; /** Its list has a heading of its own. */ under: boolean; first: boolean; w: LessonPageWords; onAnswered: () => void }) {
   const { c, locale, m } = useLook();
   const o = m.knowledge.offers;
   const client = useTRPCClient();
@@ -91,7 +92,7 @@ function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w:
   return (
     <View role="listitem" style={{ paddingVertical: 24, gap: 10, borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
       <View style={{ gap: 2 }}>
-        <Words as="name" heading={3} record="whole">
+        <Words as="name" heading={under ? 3 : 2} record="whole">
           {offer.title}
         </Words>
         <Words as="note" tone="mute">

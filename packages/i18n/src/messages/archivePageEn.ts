@@ -91,7 +91,7 @@ export const archivePageEn = {
     ours: 'People on our side keep reading what they read now.',
     /** Where the project has a conversation (docs/conversation.md section 7.4). */
     messagesStay: 'Nobody can remove a message from the conversation once the project is archived, unless it is restored first.',
-    lose: 'Lose access',
+    lose: 'Who loses access',
     loseNote: 'What was sent to them stays theirs.',
     none: 'Nobody outside our organisation has access to lose.',
     invitations: plural({ one: '1 open invitation is withdrawn, and doesn’t come back if the project is restored.', other: '{count} open invitations are withdrawn, and don’t come back if the project is restored.' }),

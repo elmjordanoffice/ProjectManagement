@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Line, Rect } from 'react-native-svg';
 import { layMoveBars, layPins, moveBarsHeight } from '@almodeer/charts';
 import { formatDate, tileWords } from '@almodeer/i18n';
-import { corner, toneGround } from '@almodeer/tokens';
+import { corner, recordLines, toneGround } from '@almodeer/tokens';
 import { Drawing, type Label } from '../../drawings/Drawing';
 import { Measured } from '../../ui/Measured';
 import { edge } from '../edge';
@@ -149,7 +149,7 @@ export function DayCards({ cards, none }: DayCardsProps) {
 }
 
 function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][number], 'id'>) {
-  const { appearance, c, layout, locale } = useLook();
+  const { appearance, c, layout, locale, scale } = useLook();
   const { space, timeInk, agreedInk, line } = useTiled();
   const ink = { risk: c.riskInk, time: timeInk, late: c.lateInk, agreed: agreedInk }[tone];
   // The figure of the day and its month, in the order both languages write them.
@@ -166,7 +166,8 @@ function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][num
           {month}
         </Words>
       </View>
-      <Words weight="600" record="longer" tight style={{ marginTop: 2 }}>
+      {/* Beside others a card is narrow and as high as they are, so a long name has the lines to stand whole. */}
+      <Words weight="600" record={recordLines(scale) + 4} tight style={{ marginTop: 2 }}>
         {name}
       </Words>
       <Words as="small" weight="400" tone="mute" style={{ marginTop: 'auto' }}>

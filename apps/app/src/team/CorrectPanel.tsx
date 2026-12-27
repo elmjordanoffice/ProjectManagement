@@ -15,6 +15,8 @@ import type { Invitation, Member, Party } from './view';
 
 interface CorrectingProps<D extends object> {
   title: string;
+  /** Whose it is, by name. */
+  about: string;
   form: WrittenOver<D>;
   w: TeamPageWords;
   error: unknown;
@@ -29,7 +31,7 @@ interface CorrectingProps<D extends object> {
   children: ReactNode;
 }
 
-function Correcting<D extends object>({ title, form, w, error, waiting, missing, onMissing, onSave, onClose, back, children }: CorrectingProps<D>) {
+function Correcting<D extends object>({ title, about, form, w, error, waiting, missing, onMissing, onSave, onClose, back, children }: CorrectingProps<D>) {
   const same = !Object.keys(form.changed).length;
   return (
     <Panel
@@ -39,6 +41,7 @@ function Correcting<D extends object>({ title, form, w, error, waiting, missing,
       onClose={onClose}
       {...(back ? { back } : null)}
       title={title}
+      about={about}
       foot={
         <>
           {error ? <NotSaved error={error} why={form.why} /> : null}
@@ -109,7 +112,7 @@ export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Mem
     );
   };
   return (
-    <Correcting title={k.title} back={{ words: person.name, onPress: onBack }} form={form} w={w} error={taken ? null : correct.error} waiting={correct.isPending} missing={missing?.words ?? null} onMissing={save} onSave={save} onClose={onClose}>
+    <Correcting title={k.title} about={person.name} back={{ words: person.name, onPress: onBack }} form={form} w={w} error={taken ? null : correct.error} waiting={correct.isPending} missing={missing?.words ?? null} onMissing={save} onSave={save} onClose={onClose}>
       {person.hasAccount ? (
         <Words>{k.theirOwn}</Words>
       ) : (
@@ -165,7 +168,7 @@ export function RenamePanel({ party, w, onClose }: { party: Party; w: TeamPageWo
     );
   };
   return (
-    <Correcting title={k.rename} form={form} w={w} error={taken ? null : rename.error} waiting={rename.isPending} missing={name ? null : w.adding.needsCompany} onMissing={save} onSave={save} onClose={onClose}>
+    <Correcting title={k.rename} about={party.name} form={form} w={w} error={taken ? null : rename.error} waiting={rename.isPending} missing={name ? null : w.adding.needsCompany} onMissing={save} onSave={save} onClose={onClose}>
       <View ref={spot('name')}>
         <Field
           label={k.company}

@@ -48,7 +48,7 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   const page = await open(browser, 'hana', '/report/stages/archive');
   await page.getByRole('button', { name: 'Archive the project' }).click();
   const sheet = page.getByRole('dialog', { name: 'Archive the project' });
-  const guest = sheet.getByRole('list', { name: 'Lose access' }).getByRole('listitem');
+  const guest = sheet.getByRole('list', { name: 'Who loses access' }).getByRole('listitem');
   await expect(guest).toHaveCount(1);
   await expect(guest).toContainText('Salma Rahman');
   await expect(guest).toContainText('Qamar Health Cluster');
@@ -136,7 +136,7 @@ test('H11: Hana exports QLR’s archive in English and Arabic, each naming its 1
     await all.getByRole('button', { name: prepare }).click();
     await expect(all.getByText(new RegExp(`^19 files, with their list in ${language}\\. Kept until `))).toBeVisible({ timeout: 60_000 });
   }
-  await expect(all.getByRole('list', { name: 'Earlier copies' }).getByRole('listitem').filter({ hasText: 'English' })).toContainText(/19 files, until/);
+  await expect(all.getByRole('list', { name: 'Earlier copies' }).getByRole('listitem').filter({ hasText: 'English' })).toContainText(/19 files, kept until/);
   await expectAccessible(page);
   // The package downloads through its signed link as a ZIP; apps/server/test/archiving.test.ts opens it and checks every item's SHA-256.
   const download = page.waitForEvent('download');

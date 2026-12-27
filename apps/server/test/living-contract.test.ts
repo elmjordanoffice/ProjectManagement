@@ -822,6 +822,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     const sequence = doc.sequence;
     expect(await unrequested('layla')).toEqual({ acceptanceId: m6.id, cancelled: sequence, problem: 'choose_method', choice: sums });
     expect((await share('layla')).delivery!.unrequested).toMatchObject({ cancelled: sequence });
+    // Beside the contract's dates the share says which one was cancelled, and with a new one there are both.
+    const requests = async () => (await l.api('layla').dates.view.query({ projectId: P })).instalments.find((i) => i.fact.label.includes('Go-live'))!.requests;
+    expect(await requests()).toEqual([{ id: composed.id, sequence, status: 'cancelled', fromDelivery: true }]);
     expect((await managerDoc('layla', composed.id)).instead).toEqual({ request: null, delivery: await unrequested('layla'), event: null });
     const again = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' });
     if (!again.ok || !again.id) throw new Error('expected a payment request');
@@ -829,6 +832,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     doc = await managerDoc('layla', again.id);
     expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000.00');
     expect(await unrequested('layla')).toBeNull();
+    expect((await requests()).map((r) => [r.sequence, r.status])).toEqual([[sequence, 'cancelled'], [doc.sequence, 'draft']]);
     expect((await managerDoc('layla', composed.id)).instead).toEqual({ request: { id: again.id, sequence: doc.sequence }, delivery: null, event: null });
 
     // It was cancelled because the term was read wrong. Once that is put right, what they ask for by hand follows it, and

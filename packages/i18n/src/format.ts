@@ -84,8 +84,9 @@ export function isolate(text: string): string {
  */
 export const asHeading = (words: string): string => words.trim().replace(/(?<!\.)[.。۔]$/u, '');
 
-const STRONG_RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
-const STRONG_LTR = /[A-Za-z\u00C0-\u024F]/;
+/** The marks that stand for a letter of either direction count as one: a sum in Arabic begins with it. */
+const STRONG_RTL = /[\u0590-\u08FF\u200F\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const STRONG_LTR = /[A-Za-z\u00C0-\u024F\u200E]/;
 
 /**
  * The direction of a piece of text: that of its first letter, or the fallback when it has none.

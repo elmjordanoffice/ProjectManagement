@@ -22,6 +22,9 @@
  * - Constraint dates: a start date D is boundary index(D), a non-working D moving to the next
  *   working day; a finish date D is the end of D (a non-working D moves back to the previous
  *   working day). For a milestone both mean the end of D.
+ * - A milestone with a deadline that nothing leads to yet stands on its deadline, where Microsoft Project
+ *   leaves it on the project start: the day it was promised for is all the plan knows of it. The
+ *   first link into it, or a date rule of its own, decides from then on.
  * - Forward pass, predecessors first: links (FS, SS, FF, SF, with lag or lead) push auto tasks
  *   later, and no auto task starts before the project start. SNET and FNET only push later;
  *   SNLT, FNLT, MSO and MFO win over links, and each link they break is reported as
@@ -261,7 +264,8 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
     if (manual[v]) {
       start = task.start ? startAt(task.start, milestone[v]!) : projectStart;
     } else {
-      const earliest = Math.max(linkedStart[v]!, (linkedFinish[v] ?? -Infinity) - d);
+      const promised = milestone[v] && kind[v] === 'ASAP' && incoming[v]!.length === 0 && deadline[v]! < Infinity;
+      const earliest = Math.max(linkedStart[v]!, (linkedFinish[v] ?? -Infinity) - d, promised ? deadline[v]! : -Infinity);
       start = constrainStart(kind[v]!, earliest, constraintStart[v]!, constraintFinish[v]! - d);
     }
     for (const k of incoming[v]!) {
