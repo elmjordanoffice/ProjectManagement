@@ -279,6 +279,53 @@ describe('the Arabic glossary', () => {
   });
 });
 
+/** The words of `RULES` that a page's own words outside the shared messages could bring back, so they are looked for in every string of the app and the server. */
+const EVERYWHERE: Pick<Rule, 'idea' | 'use' | 'rejects'>[] = [
+  // «مواد» is what a kickoff or a training is held with; one «مادة» with its number is a clause under another name.
+  { idea: 'clause', use: 'البند', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?مادة(?![\u0621-\u064A])/ },
+  { idea: 'Documents', use: 'المستندات', rejects: /وثائق|وثيقة/ },
+  { idea: 'dependency', use: 'اعتمادية', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?تبعي(?:ة|ات)/ },
+  { idea: 'go-live', use: 'التشغيل', rejects: /(?<![\u0621-\u064A])[وفبكل]?(?:ال)?إطلاق|بدء (?:ال)?تشغيل/ },
+];
+
+describe('one word for each idea, in every string of the app, the server and the messages', () => {
+  it.each(EVERYWHERE)('calls a $idea "$use"', { timeout: 30_000 }, ({ rejects }) => {
+    const wrong = allFiles()
+      .filter(({ text }) => rejects.test(text))
+      .flatMap(({ file, text }) => strings(file, text))
+      .filter(({ said }) => rejects.test(said));
+    expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
+  });
+
+  it('and the other word for each is found', () => {
+    expect(['المادة 6.2', 'فتح الوثائق', 'كما تذكره التبعية «أ»', 'موعد بدء التشغيل'].map((said) => EVERYWHERE.find(({ rejects }) => rejects.test(said))?.idea)).toEqual(['clause', 'Documents', 'dependency', 'go-live']);
+    expect(['صاغ مواد الانطلاق', 'المستندات', 'الاعتماديات', 'بعد التشغيل', 'لا مستند بعد'].filter((said) => EVERYWHERE.some(({ rejects }) => rejects.test(said)))).toEqual([]);
+  });
+});
+
+/**
+ * Late is said of the work, never of whoever has it (decision of 27 December 2026): «يوسف كريم، متأخر 24 يومًا» says that the man
+ * is late. So no line puts how late a thing is after a person's name and a comma, in the words themselves or where they are joined.
+ */
+const AFTER_WHO = /\{(?:who|person|owner|first|holder)\}[»\u2069”]?[,،] [^'"`]{0,20}(?:متأخ|\{late|[^'"`,،]* late\b)/;
+const JOINED = /\bpersonName\([^;]{0,160}?['"`}][،,] ?['"`$][^;]{0,160}?\b(?:late\b|[a-z]*Lateness\(|lateBy\()/;
+const FILLED = /interpolate\([^;]{0,40}?late[^;]{0,60}?personName\([^;]{0,80}?late/i;
+const saysSomebodyIsLate = (text: string) => [AFTER_WHO, JOINED, FILLED].some((pattern) => pattern.test(text));
+/** The two lines of Today that still do, until its new ones are joined. */
+const STILL = ['apps/app/src/kit/tiles/Lead.tsx', 'packages/i18n/src/allDayWords.ts'];
+
+describe('how late a thing is', () => {
+  it('never stands after a person’s name and a comma', () => {
+    expect(allFiles().filter(({ file, text }) => !STILL.includes(file) && saysSomebodyIsLate(text)).map(({ file }) => file)).toEqual([]);
+  });
+
+  it('and a line that says so of a person is found, and one that says it of the work is not', () => {
+    const wrong = ["who: '{who}، متأخر {days}'", "late: '{owner}, {late}'", "<>{personName(locale, who.name)}{locale === 'ar' ? '، ' : ', '}{late}</>", 'interpolate(w.lateBy, { name: personName(locale, name), late: slipLateness(locale, days) })'];
+    expect(wrong.filter((text) => !saysSomebodyIsLate(text))).toEqual([]);
+    expect(["late: '{date}، {late}'", "row: '{name} · {late}'", "names: '{who}، {role}'"].filter(saysSomebodyIsLate)).toEqual([]);
+  });
+});
+
 /**
  * A role is named for what it is, never for the man who might have it: «إدارة المشروع», «إدارة مشاركة», «قيادة المحفظة»,
  * «إدارة النظام», «قيادة الفريق» (decision of 27 December 2026). «المدير» between its marks is the app's own name.

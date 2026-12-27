@@ -1157,10 +1157,10 @@ export const headlines = {
     /** For whoever isn't told the status: the contract's date for go-live. */
     goLive: form<{ on: string }>(
       ({ on: day }, on) => ['Go-live is', `on ${on(day)}`],
-      ({ on: day }, on) => ['بدء التشغيل', `في ${on(day)}`],
+      ({ on: day }, on) => ['التشغيل', `في ${on(day)}`],
     ),
     /** The same, before the contract's date is known. */
-    undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد بدء التشغيل']),
+    undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد التشغيل']),
   },
   /** A milestone looked back on in private. Its name stands over the form. */
   review: {
