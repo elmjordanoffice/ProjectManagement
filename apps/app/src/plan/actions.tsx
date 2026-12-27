@@ -86,7 +86,7 @@ export interface PlanActions {
    * made meanwhile is not overwritten. The person's own changes since are not counted against it.
    */
   updateTask: (task: PlanTask, patch: TaskPatch) => Promise<Saved | null>;
-  /** `refused` hears why it wasn't added, for a page that says it beside the name as well. */
+  /** `refused` hears why it wasn't added, for a page that says it beside the name as well; `added` hears that the server has it, before the plan is read again. */
   addTask: (
     input: {
       name: string;
@@ -99,6 +99,7 @@ export interface PlanActions {
       assignees?: Assignee[];
     },
     refused?: (error: unknown) => void,
+    added?: (id: string) => void,
   ) => Promise<string | null>;
   /** Deletes tasks, each with what is under it, in one change; says so in a toast with Undo. */
   deleteTasks: (tasks: PlanTask[]) => Promise<boolean>;
@@ -449,14 +450,14 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         return done ? saved(done.id) : null;
       },
 
-      addTask: async (input, refused) => {
+      addTask: async (input, refused, added) => {
         const result = await attempt(async () => {
-          const added = await client.plan.addTask.mutate({ projectId, ...input });
+          const one = await client.plan.addTask.mutate({ projectId, ...input });
           // Undoing keeps the task aside for a day, so a redo brings back the same task with what was added to it since.
           let trashId = '';
           keep({
             before: null,
-            after: { id: added.id, version: added.version },
+            after: { id: one.id, version: one.version },
             revert: async (expected) => {
               trashId = (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
               return null;
@@ -466,7 +467,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
               return { id: back.taskId, version: back.version };
             },
           });
-          return added;
+          added?.(one.id);
+          return one;
         }, refused);
         if (!result) return null;
         if (result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, result.removedLinks));

@@ -402,10 +402,7 @@ function Adding({ page, id, name, from, open }: { page: TasksPage; id: string; n
   const { m } = useLook();
   const lines = useTypedLines(
     `tasks ${id}`,
-    async (each) => {
-      let why: unknown;
-      if (!(await add(id, each, (error) => (why = error)))) throw why;
-    },
+    (each) => add(id, each),
     // With no answer, whether it was added isn't known. Any other reason is said as with every change of the plan.
     (error) => (faultOf(error) === 'unreachable' ? saveErrorText({ m }, error) : w.list.notAdded),
   );

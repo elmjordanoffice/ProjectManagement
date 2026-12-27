@@ -4,6 +4,7 @@ import { useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { faultOf, saveErrorText } from '../lib/readErrorText';
 import type { PlanActions } from '../plan/actions';
+import { addNamed } from '../plan/addNamed';
 import type { PlanSnapshot } from '../plan/data';
 import { useTypedLines } from '../sprints/useTypedLines';
 import { bornOn, nextAfter, type Naming } from './newRow';
@@ -31,9 +32,7 @@ export function useNaming({ snapshot, actions, w, onAdded, onStop }: { snapshot:
     'schedule',
     async (line, as) => {
       const now = own.current;
-      let why: unknown;
-      const id = await actions.addTask({ name: line, afterTaskId: nextAfter(now.added, now.drawn, now.plan, now.after), milestone: as === MILESTONE, ...(snapshot.projectStart < snapshot.today ? { start: bornOn(snapshot) } : {}) }, (error) => (why = error));
-      if (!id) throw why;
+      const id = await addNamed(actions, { name: line, afterTaskId: nextAfter(now.added, now.drawn, now.plan, now.after), milestone: as === MILESTONE, ...(snapshot.projectStart < snapshot.today ? { start: bornOn(snapshot) } : {}) });
       now.added.push(id);
       onAdded(id);
       tell(w.named(as === MILESTONE ? w.adding.addedMilestone : w.adding.added, line));

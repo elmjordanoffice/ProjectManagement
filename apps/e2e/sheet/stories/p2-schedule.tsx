@@ -2,6 +2,7 @@ import { scheduleWords, type ScheduleWords } from '@almodeer/i18n';
 import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import captured from '../answers/schedule.json';
+import task from '../answers/task.json';
 import { bare, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
@@ -140,6 +141,8 @@ const adding = (from: Plan): Answers => {
     },
     // Read again with the plan, before the change is told.
     'briefs.list': [],
+    'commitments.list': (task as unknown as Answers)['commitments.list'],
+    'commitments.drafts': [],
     'plans.list': new Refused('FORBIDDEN', 403),
     'drafting.state': new Refused('FORBIDDEN', 403),
   };
