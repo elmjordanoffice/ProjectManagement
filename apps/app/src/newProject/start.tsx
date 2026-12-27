@@ -5,6 +5,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { interpolate, newProjectPageWords } from '@almodeer/i18n';
 import type { ApproachChoice } from '@almodeer/domain';
+import type { DraftName } from '../drafts/names';
 import { pickDocument, type PickedFile } from '../lib/files';
 import { useLook } from '../kit';
 import { useSaid } from '../plan/said';
@@ -61,7 +62,7 @@ let made = 0;
 export const nextKey = () => `new-${opened}-${++made}`;
 
 /** The draft as it was sent, once its project exists and what follows it is still on its way. */
-const sentOf = (key: string): Draft | null => {
+const sentOf = (key: DraftName): Draft | null => {
   const going = goingOf(key);
   return going?.state === 'going' && !draftOf(key) ? going.draft : null;
 };
