@@ -1,4 +1,6 @@
-import { Loading, Paper, useLook } from '../kit';
+import { useLook } from '../kit/look';
+import { Paper } from '../kit/Paper';
+import { Loading } from '../kit/parts/States';
 import { OtherLanguage } from './Gone';
 
 /** A paper on its way to whoever opened its link: the empty sheet at once, and the shape of its lines. Whose it is comes with it: the link alone doesn't say. */
