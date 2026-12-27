@@ -8,10 +8,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, BackTo, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Brief, Field, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
 import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
+import { InLanguage } from '../../links/InLanguage';
 import { ExportPanel } from '../../registers/ExportPanel';
 import { useWrittenOver } from '../../registers/Stands';
 import { PAGE_HREF } from '../../shell/nav';
@@ -45,23 +46,12 @@ export function OutgoingPage({ id }: { id: string }) {
   return page.view === 'manager' ? <Managed key={page.id} page={page} {...shown} /> : <ToRead page={page} {...shown} />;
 }
 
+/** A request is written in both languages. */
+const BOTH = ['en', 'ar'] as const satisfies readonly Locale[];
+
 interface Shown {
   language: Locale;
   onLanguage: (language: Locale) => void;
-}
-
-/** The sheet's own language. A phone has room for the other one's name alone. */
-function InLanguage({ language, onLanguage }: Shown) {
-  const { layout, locale } = useLook();
-  const { read: label, languages } = outgoingPageWords(locale);
-  const other: Locale = language === 'en' ? 'ar' : 'en';
-  if (layout === 'phone')
-    return (
-      <Act small onPress={() => onLanguage(other)}>
-        {languages[other]}
-      </Act>
-    );
-  return <Filter small label={label} kinds={(['en', 'ar'] as const).map((id) => ({ id, words: languages[id] }))} chosen={language} onChoose={onLanguage} />;
 }
 
 /** Someone it was given to reads it: the same sheet, and its signed copy where there is one. */
@@ -76,7 +66,7 @@ function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> 
       state={paperState({ locale, today: page.today }, page)}
       back={useBack()}
       language={page.doc.language}
-      end={<InLanguage {...shown} />}
+      end={<InLanguage label={w.read} languages={BOTH} {...shown} />}
       aside={
         signed.id || signed.lost || from ? (
           <>
@@ -145,7 +135,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
         language={page.doc.language}
         end={
           <>
-            {tight ? null : <InLanguage {...shown} />}
+            {tight ? null : <InLanguage label={w.read} languages={BOTH} {...shown} />}
             <More page={page} steps={steps} readOnly={readOnly} language={tight ? shown : null} onOpen={setOpen} />
             {draft && !phone ? <Approve page={page} steps={steps} manager={manager} readOnly={readOnly} onSettle={settle} /> : null}
           </>

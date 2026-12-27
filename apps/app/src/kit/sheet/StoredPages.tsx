@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, View, type ViewStyle } from 'react-native';
 import { filePageWords, formatNumber, pluralise, type Locale } from '@almodeer/i18n';
-import { isWeb, web } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
@@ -156,7 +156,7 @@ export function StoredPages({ pages, language }: { pages: readonly StoredPage[];
   const up = at ? Math.min(0, NEAR.over - (at.top * wide) / shape) : 0;
   return (
     <>
-      <Ground of="raised" style={{ height: NEAR.height, overflow: 'hidden', direction: 'ltr' }}>
+      <Ground of="raised" {...domProps({ dir: 'ltr' })} style={{ height: NEAR.height, overflow: 'hidden', direction: 'ltr' }}>
         <Drawn page={first} stretch style={{ position: 'absolute', start: Math.min(0, Math.max(width - wide, off)), top: up, width: wide, height: wide / shape }} />
       </Ground>
       {way}

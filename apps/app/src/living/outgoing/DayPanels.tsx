@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import { interpolate, outgoingPageWords, slipDay } from '@almodeer/i18n';
-import { Acts, Choices, DayField, Go, NotSaved, Panel, Second, useLook, Words } from '../../kit';
+import { Acts, Choices, DayField, Go, NotSaved, Panel, useLook, Words } from '../../kit';
 import { Ticks } from '../../documents/FileFields';
 import { enteredDay } from '../../lib/dates';
 import type { Shared } from './useOutgoingPage';
@@ -101,7 +101,9 @@ export function SentPanel({ within, how, onKeep, onClose }: { within: Within & {
       title={w.title}
       foot={
         <Acts>
-          <Second onPress={() => day && onKeep({ on: day, share })}>{w.keep}</Second>
+          <Go notYet={day ? null : words.day.choose} onPress={() => day && onKeep({ on: day, share })}>
+            {w.keep}
+          </Go>
         </Acts>
       }
     >
