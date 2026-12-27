@@ -1285,12 +1285,12 @@ test.describe('a long list on a phone', () => {
     const sheet = page.getByRole('dialog', { name: 'What is shown' });
     // A press applies at once, and the sheet stays for a second one.
     await sheet.getByRole('radio', { name: /^Late \d+$/ }).click();
-    await expect(control(page).or(page.locator('[aria-haspopup="dialog"]').filter({ hasText: /^List · Late \d+$/ }))).toHaveCount(1);
+    await expect(control(page).or(page.locator('[aria-haspopup="dialog"]').filter({ hasText: /^List\s· Late \d+$/ }))).toHaveCount(1);
     await expect(sheet).toBeVisible();
     await page.goBack();
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/run\/tasks/);
-    await expect(control(page)).toHaveText(/^List · Late \d+$/);
+    await expect(control(page)).toHaveText(/^List\s· Late \d+$/);
     await expect(control(page)).toBeFocused();
 
     await control(page).click();
@@ -1303,7 +1303,7 @@ test.describe('a long list on a phone', () => {
     await expect(page).toHaveURL(/view=board/);
     await expect(page.getByRole('group', { name: 'Column' })).toBeVisible();
     await page.goBack();
-    await expect(control(page)).toHaveText(/^List · Late \d+$/);
+    await expect(control(page)).toHaveText(/^List\s· Late \d+$/);
   });
 
   /** A finger put down at `from` and brought `by` along, which is still down when this is over. */

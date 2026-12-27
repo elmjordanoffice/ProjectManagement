@@ -190,7 +190,7 @@ describe('the finish', () => {
     // More may be done than was planned and the end late all the same, which is said.
     const late = { ...sum, remaining: 134, done: 52, needed: 134, on: '2027-09-30' };
     expect(said(finishTold(at('en'), late))).toBe(
-      "134 working days of work remain. By today 50 were planned and 52 got done, so the rest is counted as planned. That counts all the work together: the tasks that hold go-live still end after the contract's date. That is 134 working days from today, to 30 September, 30 days late.",
+      "134 working days of work remain. By today 50 were planned and 52 got done, so the rest is counted as planned. That counts all the work together: the tasks that hold go-live still end after the contract’s date. That is 134 working days from today, to 30 September, 30 days late.",
     );
     expect(red(finishTold(at('en'), late))).toBe('30 days late');
   });

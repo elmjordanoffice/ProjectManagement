@@ -12,6 +12,9 @@ import { slipDay, slipLateness, type SlipReader } from './slipWords';
 
 export const scopePageWords = (locale: Locale): typeof en.scopePage => (locale === 'ar' ? ar : en).scopePage;
 
+/** What a change that somebody asked for is called on its own page, and in a message about it: "Request CR-3". */
+export const requestName = (locale: Locale, label: string): string => interpolate(scopePageWords(locale).change.name, { label });
+
 const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A count said as a word up to nine: "Link these two", "Five milestones linked". */

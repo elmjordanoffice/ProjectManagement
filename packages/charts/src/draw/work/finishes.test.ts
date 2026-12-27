@@ -26,7 +26,7 @@ const say = (key: string): Said =>
         : key.startsWith('end:')
           ? [{ text: '8 December', size: 20, line: 27 }, { text: '99 days late at the pace so far' }]
           : [{ text: 'Wadi Ghaim refill app', size: 16, line: 22 }, { text: 'On track' }, { text: 'Changes since your last visit' }];
-const lay = (width: number, scale: number, rows: readonly FinishesRow[]) => settle(width, scale, say, (r) => layFinishes(r, { today: d('2027-03-10'), rows, quarterName: (_, year) => (year ? 'Apr 2027' : 'Jul') }));
+const lay = (width: number, scale: number, rows: readonly FinishesRow[], alone = false) => settle(width, scale, say, (r) => layFinishes(r, { today: d('2027-03-10'), rows, alone, quarterName: (_, year) => (year ? 'Apr 2027' : 'Jul') }));
 
 describe('several projects on one calendar', () => {
   it.each([[1064, 1], [756, 1], [700, 1], [350, 1], [320, 1], [1064, 2], [350, 2]])('keeps its words apart, off its marks and on the page at %i and text %i', (width, scale) => {
@@ -37,6 +37,18 @@ describe('several projects on one calendar', () => {
       expect(outside(all, width, laid.height), named).toEqual([]);
       expect(overlapping(all), named).toEqual([]);
       expect(crossed(all, laid.over), named).toEqual([]);
+    }
+  });
+
+  it.each([[1064, 1], [756, 1], [350, 1], [320, 1], [1064, 2], [350, 2]])('gives one project the place of its name where the page says it, at %i and text %i', (width, scale) => {
+    for (const one of [QAMAR, WADI, LAB]) {
+      const { laid, room } = lay(width, scale, [one], true);
+      const all = setWords(laid.places, room);
+      expect(laid.places.some((p) => p.key.startsWith('name:')), one.id).toBe(false);
+      expect(outside(all, width, laid.height), one.id).toEqual([]);
+      expect(overlapping(all), one.id).toEqual([]);
+      expect(crossed(all, laid.over), one.id).toEqual([]);
+      expect(laid.height, one.id).toBeLessThanOrEqual(lay(width, scale, [one]).laid.height);
     }
   });
 

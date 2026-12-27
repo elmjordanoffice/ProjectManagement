@@ -187,7 +187,7 @@ test.describe('on a phone', () => {
     await expect(sheet).toHaveCount(0);
     // That one is on stands over the board, which counts only what it keeps, and its panel lets it go again.
     await expect(page.getByRole('group', { name: 'Column' }).getByRole('button', { name: 'Not started 3' })).toBeVisible();
-    await expect(shownBy(page)).toHaveText(/^Board · All \d+ · \+1$/);
+    await expect(shownBy(page)).toHaveText(/^Board\s· All \d+\s· \+1$/);
     await shownBy(page).click();
     await page.getByRole('dialog', { name: 'What is shown' }).getByRole('button', { name: 'By person, phase or due date' }).click();
     await sheet.getByRole('button', { name: 'Show all', exact: true }).click();

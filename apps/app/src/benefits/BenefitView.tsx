@@ -6,8 +6,8 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import type { BenefitVerdictKey } from '@almodeer/domain';
-import { benefitAmount, benefitHeadline, benefitName, benefitPageWords, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
+import type { BenefitStateKey, BenefitVerdictKey } from '@almodeer/domain';
+import { benefitAmount, benefitHeadline, benefitName, benefitPageWords, benefitStateWord, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Values } from '../drawings/benefit';
 import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Panel, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
@@ -59,8 +59,15 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const close = useShut(open, setOpen);
   const done = (words: string, back?: () => Promise<unknown>) => tell(words, back, !close());
   const values = valuesOf(at, benefit);
-  const { verdict } = benefit;
   const { lead, others, corrects } = stepsOf(seen, at, changes);
+  const markedBy = benefit.verdict?.on === today ? verdictBy : null;
+  const told = TOLD.has(benefit.state);
+  const under = underOf(at, benefit);
+  /** Whether the page has more to say of how it stands than its head does. */
+  const stands = !!markedBy || !told || !!under || !!values || others.length > 0;
+  const standing = standingOf(benefit);
+  // Where the page asks for what is missing, its head says how the benefit stands without it.
+  const headed = lead && (standing.is === 'undated' || standing.is === 'unset') ? benefitStateWord(locale, benefit.state) : benefitHeadline(at, standing, benefit.measure).lines.join(' ');
   const excuse = () => setOpen({ is: 'excuse' });
   const fine = (
     <Act small onPress={excuse}>
@@ -95,7 +102,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   );
   return (
     <ClauseSources>
-      <TilePage head={<PageHead back={<BackTo {...back} />} title={benefitName(benefit.title)} record stands={benefitHeadline(at, standingOf(benefit), benefit.measure).lines.join(' ')} line={name} />}>
+      <TilePage head={<PageHead back={<BackTo {...back} />} title={benefitName(benefit.title)} record stands={headed} line={name} />}>
         {lead ? (
           <>
             <Tile tone="lead" size="lead">
@@ -110,31 +117,35 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
           </>
         ) : null}
         {said ? <Told>{said}</Told> : null}
-        {lead ? <GroupHeading>{w.tiles.itStands}</GroupHeading> : null}
-        <Tile size="full" name={benefit.words.measure ? benefitName(benefit.words.measure) : lead ? undefined : w.tiles.itStands} record={!!benefit.words.measure}>
-          {verdict?.on === today && verdictBy ? (
-            <Words as="note" weight="500">
-              {interpolate(w.page.markedToday, { name: isolateName(locale, personName(locale, verdictBy)) })}
-            </Words>
-          ) : (
-            <StandsAt benefit={benefit} today={today} plain={!benefit.measureReady} />
-          )}
-          <Under benefit={benefit} at={at} />
-          {values ? (
-            <View style={{ marginTop: 20 }}>
-              <Values {...values} />
-            </View>
-          ) : null}
-          {others.length ? (
-            <TileActs>
-              {others.map((step) => (
-                <Second key={step.words} onPress={() => setOpen(step.opens)}>
-                  {step.words}
-                </Second>
-              ))}
-            </TileActs>
-          ) : null}
-        </Tile>
+        {stands ? (
+          <>
+            {lead ? <GroupHeading>{w.tiles.itStands}</GroupHeading> : null}
+            <Tile size="full" name={benefit.words.measure ? benefitName(benefit.words.measure) : lead ? undefined : w.tiles.itStands} record={!!benefit.words.measure}>
+              {markedBy ? (
+                <Words as="note" weight="500">
+                  {interpolate(w.page.markedToday, { name: isolateName(locale, personName(locale, markedBy)) })}
+                </Words>
+              ) : told ? null : (
+                <StandsAt benefit={benefit} today={today} />
+              )}
+              {under ? <Words style={{ marginTop: 8 }}>{under}</Words> : null}
+              {values ? (
+                <View style={{ marginTop: 20 }}>
+                  <Values {...values} />
+                </View>
+              ) : null}
+              {others.length ? (
+                <TileActs>
+                  {others.map((step) => (
+                    <Second key={step.words} onPress={() => setOpen(step.opens)}>
+                      {step.words}
+                    </Second>
+                  ))}
+                </TileActs>
+              ) : null}
+            </Tile>
+          </>
+        ) : null}
         <GroupHeading>{w.tiles.details}</GroupHeading>
         {lead ? null : owner}
         {lead ? null : verdictTile}
@@ -239,22 +250,19 @@ function keepsOf(at: SlipReader, { latest, measure, words }: BenefitSeen['benefi
   return target ? interpolate(w.keeps, { ...kept, target }) : interpolate(w.keepsNoTarget, kept);
 }
 
-/** Under the large thing, what neither it nor the drawing says: what the figures wait for. */
-function Under({ benefit, at }: { benefit: BenefitSeen['benefit']; at: SlipReader }) {
+/** The states that the page's head says whole, with its day or what is still to come. The others stand in the page with what they mean. */
+const TOLD: ReadonlySet<BenefitStateKey> = new Set(['too_early', 'no_value', 'not_started', 'realised', 'not_realised', 'stopped']);
+
+/** What neither the head nor the drawing says: what the figures wait for. */
+function underOf(at: SlipReader, benefit: BenefitSeen['benefit']): string | null {
   const { locale } = at;
   const w = benefitPageWords(locale).page;
   const { state, reading, startedOn, start, measureReady, baseline } = benefit;
-  const says =
-    state === 'too_early' && startedOn
-      ? pluralise(locale, w.early, reading.key === 'too_early' ? reading.count : 0, { date: slipDay(at, startedOn) })
-      : state === 'not_started' && measureReady && start && (start.kind === 'milestone' || ('undated' in start && start.undated))
-        ? notStartedLine(locale, start)
-        : state === 'no_value'
-          ? nothingOf(at, benefit)
-          : baseline === null && benefit.latest && !closed(benefit)
-            ? w.noBefore
-            : null;
-  return says ? <Words style={{ marginTop: 8 }}>{says}</Words> : null;
+  if (state === 'too_early' && startedOn) return pluralise(locale, w.early, reading.key === 'too_early' ? reading.count : 0, { date: slipDay(at, startedOn) });
+  if (state === 'not_started' && measureReady && start && (start.kind === 'milestone' || ('undated' in start && start.undated))) return notStartedLine(locale, start);
+  if (state === 'no_value') return nothingOf(at, benefit);
+  if (reading.key === 'awaited' && state === 'awaited') return interpolate(w.awaited, { date: slipDay(at, reading.targetDate), last: benefitWhen(at, benefit.measure.every, reading.latest.for) });
+  return baseline === null && benefit.latest && !closed(benefit) ? w.noBefore : null;
 }
 
 /** Once the target is met and no value waits, what is left is to say so: the page's own next step. */
@@ -278,7 +286,7 @@ function stepsOf(seen: BenefitSeen, at: SlipReader, changes: boolean): { lead: (
   const value = kinds.includes('value');
   const period = due[0] ? benefitWhen(at, measure.every, due[0]) : '';
   const leads: (Step & { says: string })[] = [
-    ...(changes && !measureReady ? [{ says: w.tiles.unset, words: w.page.setMeasure, opens: { is: 'measure' } as const }] : []),
+    ...(changes && !measureReady ? [{ says: w.stands.unset, words: w.page.setMeasure, opens: { is: 'measure' } as const }] : []),
     ...(changes && measureReady && undated ? [{ says: w.nothing.undated, words: w.page.setDay, opens: { is: 'measure' } as const }] : []),
     ...(value && due[0] ? [{ says: due.length > 1 ? pluralise(locale, w.next.dueMore, due.length) : interpolate(w.next.due, { period }), words: interpolate(w.page.record, { period }), opens: { is: 'record', of: { correcting: false, kind: 'value', for: due[0] } } as const }] : []),
     ...(first ? [{ says: w.tiles.ready, words: w.verdict[first], opens: { is: 'judge', verdict: first } as const }] : []),

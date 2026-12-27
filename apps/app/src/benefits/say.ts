@@ -13,6 +13,7 @@ import {
   benefitStands,
   benefitStarted,
   benefitValuesSaid,
+  benefitWhen,
   interpolate,
   isolateName,
   type SlipReader,
@@ -27,11 +28,15 @@ export const IMPORT_HREF = '/plan/scope/benefits/import';
 export const BENEFITS_HREF = '/plan/scope?view=benefits';
 
 /** How it stands, in a few words. */
-export const standsOf = ({ locale }: SlipReader, b: BenefitItem): string =>
-  benefitStands(locale, { state: b.state, values: b.measured.length, needed: VALUES_NEEDED, ready: b.measureReady, aimed: aimed(b) });
+export const standsOf = (at: SlipReader, b: BenefitItem): string =>
+  benefitStands(at.locale, { state: b.state, values: b.measured.length, needed: VALUES_NEEDED, ready: b.measureReady, aimed: aimed(b), awaits: awaitsOf(at, b) });
+
+/** The month or the quarter whose value says whether its target was reached; null where nothing waits for one, or for no period. */
+const awaitsOf = (at: SlipReader, { reading, measure: { every } }: BenefitItem): string | null =>
+  reading.key === 'awaited' && (every === 'month' || every === 'quarter') ? benefitWhen(at, every, reading.awaits) : null;
 
 export const goalOf = (at: SlipReader, b: BenefitItem) =>
-  b.measure.targetValue === undefined ? null : benefitGoal(at, { target: b.measure.targetValue, targetDate: b.targetDate, metOn: metOn(b), closed: closed(b) }, b.measure);
+  b.measure.targetValue === undefined ? null : benefitGoal(at, { target: b.measure.targetValue, targetDate: b.targetDate, metOn: metOn(b), closed: closed(b), awaited: b.state === 'awaited' }, b.measure);
 
 export const nothingOf = (at: SlipReader, b: BenefitItem): string =>
   benefitNothing(at, { state: b.state, ready: b.measureReady, start: b.start, startedOn: b.startedOn, firstFor: b.reading.key === 'no_value' ? b.reading.firstFor : null, target: b.words.target }, b.measure.every);

@@ -102,7 +102,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     const early = chances({ case: 'too_early', k: 5, m: null, fastest: null, slowest: null });
     const m = chancesMethod('en', early, 'Go-live', 'manager')!;
     expect(m.replayBody).toBe(
-      "Once the project has eight stretches, the rest of the Schedule is worked out once at each one's pace, with its links and the project's working days, to see when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
+      "Once the project has eight stretches, the rest of the Schedule is worked out once at each one’s pace, with its links and the project’s working days, to see when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
     );
     expect(m.replayBody).not.toMatch(/of the 5|by the contract date/);
     expect(chancesMethod('ar', early, 'Go-live', 'manager')!.replayBody).not.toMatch(/من أصل/);
@@ -112,7 +112,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
   });
 
   it('tells the managers that check-ins are left out, and tells the sponsor, who is given none, nothing of them', () => {
-    expect(chancesMethod('en', chances(), 'Go-live', 'manager')!.limits).toMatch(/^Owners' check-ins are not used, so saying "at risk" never moves these dates\. A stretch/);
+    expect(chancesMethod('en', chances(), 'Go-live', 'manager')!.limits).toMatch(/^Owners’ check-ins are not used, so saying “at risk” never moves these dates\. A stretch/);
     expect(chancesMethod('en', chances(), 'Go-live', 'other')!.limits).toMatch(/^A stretch in which less than 5 days/);
     for (const locale of ['en', 'ar'] as const) {
       const theirs = Object.values(chancesMethod(locale, chances(), 'Go-live', 'other')!).join(' ');
@@ -142,9 +142,9 @@ describe('a release\'s chances (section 5.5)', () => {
 describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
     expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1 other finished project run step by step.');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline’s date, by 13 to 45 days.");
     expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و45 يومًا');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline’s date, by 34 days.");
   });
 
   it('counts two days as Arabic does after «بفارق» and «بين»', () => {
@@ -159,7 +159,7 @@ describe('the outside view (section 5.6)', () => {
     expect(outsideCard('en', { approach: 'mixed', n: 0 }).body).toBe('3 are needed, and the organisation has no other finished project run with a mixed approach.');
     expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ آخر لدى المؤسسة سار خطوة بخطوة.');
     expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان آخران سارا خطوة بخطوة.');
-    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.", body: null });
+    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 other finished step-by-step projects, 3 finished after their first baseline’s date, by 13 to 45 days.", body: null });
   });
 });
 

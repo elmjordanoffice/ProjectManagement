@@ -376,7 +376,7 @@ export const healthPageEn = {
     /** In place of `done` where the work has kept to its plan: more may be done than was planned. */
     kept: '{left}. By today {planned} were planned and {done} got done, so the rest is counted as planned.',
     /** After it, where the end is late all the same: the days count all the work, and one chain of it decides the end. */
-    keptLate: 'That counts all the work together: the tasks that hold go-live still end after the contract\'s date.',
+    keptLate: 'That counts all the work together: the tasks that hold go-live still end after the contract’s date.',
     inTime: 'in time',
     /** Where the finish follows the releases: how each one's date comes about. */
     release: '{release} is likely done by {date}, at the average of the last three sprints: {average}.',
