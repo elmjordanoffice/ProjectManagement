@@ -9,6 +9,7 @@ import { interpolate, planPageWords } from '@almodeer/i18n';
 import { Loading, Part, useLook, Words } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { Letterhead, SheetTitle } from '../../kit/sheet';
+import { useGrowth } from '../../kit/useGrowth';
 import { partName, sectionWordsIn, type PlanPart } from '../parts';
 import { DatesPart } from './Dates';
 import { ColumnsPart, EntriesPart } from './Entries';
@@ -18,6 +19,9 @@ import { PaymentsPart } from './Payments';
 import { Pencil } from './Pencil';
 import { PeoplePart } from './People';
 import { RaciPart } from './Raci';
+
+/** What the pencil takes beside a section's name, with the room before it. */
+const PENCIL = 40;
 
 export interface PlanSheetProps {
   name: string;
@@ -48,9 +52,10 @@ export function PlanSheet({ name, from, project, parts, onChange, before, foot }
 function Section({ part, alone, onChange, before }: { part: PlanPart; /** Its plan has no other, so the plan's own name says what it is. */ alone: boolean; onChange: (() => void) | undefined; before: ReactNode }) {
   const { locale } = useLook();
   const { desk, inPlace, spot } = useOnSheet();
-  const { reader } = useSheet();
+  const { reader, words } = useSheet();
   const [near, setNear] = useState(false);
   const title = partName(locale, desk.page.kind, part);
+  const grows = useGrowth(words - (onChange ? PENCIL : 0), [{ words: title, as: 'name' }]);
   const { content } = desk;
   // What is typed over in place needs its pencil only when someone is there. A table is changed nowhere else.
   const always = !inPlace || part.defs.some((d) => d.block === 'table');
@@ -59,7 +64,7 @@ function Section({ part, alone, onChange, before }: { part: PlanPart; /** Its pl
       <View onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} onFocus={() => setNear(true)} onBlur={() => setNear(false)}>
         {alone ? null : (
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', columnGap: 8, marginBottom: 10 }}>
-            <Words as="name" heading={3} landing style={{ flexShrink: 1, flexGrow: 1 }}>
+            <Words as="name" heading={3} landing grows={grows} style={{ flexShrink: 1, flexGrow: 1 }}>
               {title}
             </Words>
             {onChange ? <Pencil label={interpolate(planPageWords(reader).edit.open, { section: partName(reader, desk.page.kind, part) })} shown={always || near} onPress={onChange} landing={`pencil:${part.key}`} /> : null}

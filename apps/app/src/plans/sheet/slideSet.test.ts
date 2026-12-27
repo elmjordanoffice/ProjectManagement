@@ -32,6 +32,15 @@ describe('how a slide is set', () => {
     expect(large.loose).toBe(true);
   });
 
+  it('sets a title smaller sooner than it breaks a word of it, beside its pencil too', () => {
+    const [free, held] = [slideSet(280, 2, 0, 'en'), slideSet(280, 2, 0, 'en', { word: 6.2, beside: 44 })];
+    expect(held.title.fontSize).toBeLessThan(free.title.fontSize);
+    expect(held.title.fontSize * 6.2).toBeLessThan(280 - held.margin.side * 2 - 44);
+    expect(slideSet(280, 2, 0, 'en', { word: 5, beside: 44 }).title).toEqual(free.title);
+    // However long the word, a title is never smaller than on a phone in the usual size of text.
+    expect(slideSet(280, 2, 0, 'en', { word: 40, beside: 44 }).title.fontSize).toBe(17);
+  });
+
   it('says more with each point, however short', () => {
     expect(saidOn({ title: 'Key dates', points: ['', ''] })).toBeGreaterThan(saidOn({ title: 'Key dates', points: [''] }));
   });
