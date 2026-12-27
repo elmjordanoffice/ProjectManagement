@@ -90,7 +90,7 @@ export const light: ColorRoles = {
   canvas: '#F2F2F5',
   card: brand.white,
   todayWash: 'rgba(0,102,204,0.07)',
-  notStartedWash: 'rgba(232,161,0,0.14)',
+  notStartedWash: 'rgba(232,161,0,0.11)',
 };
 
 export const dark: ColorRoles = {
@@ -112,8 +112,8 @@ export const dark: ColorRoles = {
   redInk: crimson.dark.words,
   canvas: '#0F0F11',
   card: '#19191C',
-  todayWash: 'rgba(64,156,255,0.12)',
-  notStartedWash: 'rgba(232,161,0,0.10)',
+  todayWash: 'rgba(64,156,255,0.09)',
+  notStartedWash: 'rgba(232,161,0,0.08)',
 };
 
 /** Overrides when the system asks for more contrast. */

@@ -165,18 +165,29 @@ function SaidOnce({ at, said: here }: { at: string; said: TaskSaid }) {
       {here.tone === 'asked' ? <LastElsewhere words={here.words} undo={here.undo} /> : <Done words={here.words} undo={here.undo} landing={at} />}
     </View>
   ) : (
-    <View ref={node} role="alert" style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }, CLEAR]}>
+    <View ref={node} style={CLEAR}>
+      <WhyNot words={here.words}>
+        {here.undo ? (
+          <View style={{ marginVertical: -10 }}>
+            <Act small onPress={here.undo}>
+              {w.schedule.undo}
+            </Act>
+          </View>
+        ) : null}
+      </WhyNot>
+    </View>
+  );
+}
+
+/** Why what was asked for wasn't done, and what can be done about it. */
+export function WhyNot({ words, children }: { words: string; children?: ReactNode }) {
+  return (
+    <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
       <Warning beside="note" size={18} />
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
-        {here.words}
+        {words}
       </Words>
-      {here.undo ? (
-        <View style={{ marginVertical: -10 }}>
-          <Act small onPress={here.undo}>
-            {w.schedule.undo}
-          </Act>
-        </View>
-      ) : null}
+      {children}
     </View>
   );
 }

@@ -9,6 +9,7 @@ import { useLook } from '../kit/look';
 import { kept as device } from '../lib/kept';
 import { useKeptKey } from '../lib/useKept';
 import { usePlanActions } from '../plan/actions';
+import { addNamed } from '../plan/addNamed';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { useSaid } from '../plan/said';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -171,11 +172,10 @@ export function useTasks(snapshot: PlanSnapshot) {
   /** Adds a piece at the end of a phase, by its name alone. */
   const [adding, setAdding] = useState<string | null>(null);
   const add = useCallback(
-    async (phaseId: string, name: string, refused?: (error: unknown) => void) => {
+    async (phaseId: string, name: string) => {
       // A project under way gets its new work from today, rather than on its first day and late at once.
-      const id = await actions.addTask({ name, parentId: phaseId === 'none' ? null : phaseId, ...(snapshot.projectStart < today ? { start: today } : {}) }, refused);
-      if (id) tell(w.named(w.list.added, name));
-      return !!id;
+      await addNamed(actions, { name, parentId: phaseId === 'none' ? null : phaseId, ...(snapshot.projectStart < today ? { start: today } : {}) });
+      tell(w.named(w.list.added, name));
     },
     [actions, snapshot.projectStart, today, tell, w],
   );

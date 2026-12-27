@@ -1,5 +1,5 @@
 /**
- * Adding a task from a phone (UX-09): its name, the phase it belongs to, who does it and when it is due, in one short
+ * Adding a task or a milestone from a phone (UX-09): its name, the phase it belongs to, who does it and when it is due, in one short
  * panel and one change that a single undo takes back. It is planned from today, so it doesn't land in the past; links and
  * the rest are set in the task.
  */
@@ -25,13 +25,22 @@ const NONE = '';
 /** How far ahead a task can be due, in days. */
 const FAR = 1500;
 
-export function QuickAddSheet({ open, ...rest }: { open: boolean; onClose: () => void; snapshot: PlanSnapshot; onAdded: (taskId: string) => void }) {
+interface QuickAddProps {
+  /** A milestone rather than a task. */
+  milestone?: boolean;
+  snapshot: PlanSnapshot;
+  onClose: () => void;
+  onAdded: (taskId: string) => void;
+}
+
+export function QuickAddSheet({ open, ...rest }: QuickAddProps & { open: boolean }) {
   return open ? <Opened {...rest} /> : null;
 }
 
-function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot: PlanSnapshot; onAdded: (taskId: string) => void }) {
+function Opened({ milestone = false, snapshot, onClose, onAdded }: QuickAddProps) {
   const { locale, m } = useLook();
   const q = m.handheld.quickAdd;
+  const its = milestone ? q.milestone : q;
   const actions = usePlanActions();
   const say = useSaid();
   const phases = useMemo(() => snapshot.tasks.filter((x) => x.summary && x.parentId === null), [snapshot.tasks]);
@@ -41,7 +50,7 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
     const today = todayRow(snapshot.tasks, snapshot.today);
     return (today && phaseOf(snapshot, today)?.id) ?? NONE;
   });
-  const form = useForm('newTask', null, { name: '', phase: usual, person: NONE, due: null as string | null }, {
+  const form = useForm('newTask', milestone ? 'milestone' : null, { name: '', phase: usual, person: NONE, due: null as string | null }, {
     holds: (it) => !!it.name.trim() || it.person !== NONE || it.due !== null,
     // A phase or a person that has left the project since, or a day that has passed, can't be chosen any more.
     brings: (was) => ({
@@ -61,12 +70,12 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
     setTried(true);
     if (!trimmed) return;
     setSaving(true);
-    const id = await actions.addTask({ name: trimmed, parentId: phase || null, start: from, ...(due ? { deadline: due } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}) });
+    const id = await actions.addTask({ name: trimmed, milestone, parentId: phase || null, start: from, ...(due ? { deadline: due } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}) });
     setSaving(false);
     if (!id) return;
     form.letGo();
     onClose();
-    say.success(interpolate(q.added, { name: trimmed }));
+    say.success(interpolate(its.added, { name: trimmed }));
     onAdded(id);
   };
 
@@ -75,16 +84,16 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
       open
       fills
       onClose={onClose}
-      title={q.title}
+      title={its.title}
       foot={
         <Go wide waiting={saving} onPress={() => void submit()}>
-          {q.add}
+          {its.add}
         </Go>
       }
     >
       <View style={{ gap: 20 }}>
         <Brought of={form} />
-        <Field label={q.name} value={name} onChange={(to) => form.set({ name: to })} placeholder={q.namePlaceholder} error={tried && !name.trim() ? q.nameNeeded : null} onSubmit={() => void submit()} />
+        <Field label={its.name} value={name} onChange={(to) => form.set({ name: to })} placeholder={its.namePlaceholder} error={tried && !name.trim() ? its.nameNeeded : null} onSubmit={() => void submit()} />
         {phases.length ? <PickField label={q.phase} groups={[phases.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noPhase }]]} chosen={phase} onChoose={(to) => form.set({ phase: to })} /> : null}
         {snapshot.people.length ? <PickField label={q.person} groups={[toChoose(snapshot.people).map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noOne }]]} chosen={person} onChoose={(to) => form.set({ person: to })} /> : null}
         <View>
@@ -108,7 +117,7 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
           </Words>
         </View>
         <Words as="note" tone="mute">
-          {interpolate(q.planned, { date: day(locale, from) })}
+          {interpolate(its.planned, { date: day(locale, from) })}
         </Words>
       </View>
     </Panel>

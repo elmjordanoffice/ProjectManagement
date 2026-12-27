@@ -40,9 +40,11 @@ export interface PressIn {
   online: boolean;
   done: number;
   kept: number;
-  /** How much had been said by the time it failed, and whether that has been told. */
+  /** How many of its changes are on their way. */
+  going: number;
+  /** How much had been said by the time it was answered, and what has been told of it. A failure is told also after a part of it was. */
   said: number;
-  told: boolean;
+  told: 'lost' | 'kept' | null;
 }
 
 /** The page that a press was made on: its address where it has one, and the project that is open. */
@@ -91,16 +93,40 @@ export function tellLost(to: Tells, at: () => Standing): () => void {
 
 let now: PressIn | null = null;
 
-/** Does what was pressed in a panel. Whatever is sent before it returns was sent by this press; what is sent later, once something was answered or read again, was not. */
-export function pressIn(panel: PanelNow, does: () => void, { repeated = false, unsure = false } = {}): void {
+function within<T>(press: PressIn | null, does: () => T): T {
   const before = now;
-  const press: PressIn = { panel, about: panel.about, again: () => (whose === press.whose ? pressIn(panel, does, { repeated: true, unsure: press.unsure }) : undefined), repeated, unsure, whose, at: standing(), online: onlineManager.isOnline(), done, kept: changesKept(), said, told: false };
   now = press;
   try {
-    does();
+    return does();
   } finally {
     now = before;
   }
+}
+
+/** Does what was pressed in a panel. Whatever is sent before it returns was sent by this press; what is sent later, once something was answered or read again, was not (but see `ofThisPress`). */
+export function pressIn(panel: PanelNow, does: () => void, { repeated = false, unsure = false } = {}): void {
+  const press: PressIn = { panel, about: panel.about, again: () => (whose === press.whose ? pressIn(panel, does, { repeated: true, unsure: press.unsure }) : undefined), repeated, unsure, whose, at: standing(), online: onlineManager.isOnline(), done, kept: changesKept(), going: 0, said, told: null };
+  within(press, does);
+}
+
+/** What a press goes on with once something it waited for is there. */
+export interface ThisPress {
+  /** Sends a later part of it as its own. */
+  sends: <T>(part: () => T) => T;
+  /** The rest was never sent, because what it waited for wasn't kept. `again`: the whole press can be made once more as it was. */
+  stops: (again?: boolean) => void;
+}
+
+/** For a press that waits before it sends the rest: for words that are kept first, or for one change after another. Asked for in the press itself, before the first wait. */
+export function ofThisPress(): ThisPress {
+  const press = now;
+  return {
+    sends: (part) => within(press, part),
+    stops: (again = true) => {
+      ends(press);
+      told(press, 'lost', (to) => to.lost({ ...lostAs(press!), error: null, again: again ? press!.again : null }));
+    },
+  };
 }
 
 /** The press in a panel that is being made at this moment, for whatever it sends. */
@@ -113,6 +139,8 @@ export const unseen = (press: PressIn): boolean => tells !== null && press.panel
 export function ends(press: PressIn | null): void {
   if (press) press.said = said;
 }
+
+const lostAs = (press: PressIn): Pick<Lost, 'about' | 'saved' | 'at'> => ({ about: press.about, saved: press.unsure ? 'unknown' : 'no', at: press.at });
 
 /**
  * What to tell of it. Pressing again is offered only where it can't save anything twice: the server refused it for a fault
@@ -131,15 +159,18 @@ export function lostOf(press: PressIn, error: unknown): Lost | null {
   const passes = status !== null ? status >= 500 || status === 429 : unanswered && (!lost || once);
   // Another change that was kept since, or may yet be, can be a part of the same press.
   const whole = changesKept() === press.kept && !changesGoing();
-  return { about: press.about, error, saved: press.unsure ? 'unknown' : 'no', again: passes && whole ? press.again : null, at: press.at };
+  return { ...lostAs(press), error, again: passes && whole ? press.again : null };
 }
 
 /** Once the page has had its say. */
-function told(press: PressIn | null, tell: (to: Tells) => void): void {
-  if (!press || press.told || !unseen(press)) return;
-  press.told = true;
+function told(press: PressIn | null, what: 'lost' | 'kept', tell: (to: Tells) => void): void {
+  if (!press || press.told === 'lost' || !unseen(press)) return;
+  if (what === 'lost') press.told = what;
   setTimeout(() => {
     if (!tells || said !== press.said || press.whose !== whose) return;
+    // It is saved once all of it is.
+    if (what === 'kept' && (press.going || press.told)) return;
+    press.told = what;
     const before = said;
     tell(tells);
     // This was about one change alone. Another that ended with it is told as well.
@@ -149,10 +180,10 @@ function told(press: PressIn | null, tell: (to: Tells) => void): void {
 
 /** It failed. Where its panel still stands, that says so. */
 export const failed = (press: PressIn | null, error: unknown): void =>
-  told(press, (to) => {
+  told(press, 'lost', (to) => {
     const lost = lostOf(press!, error);
     if (lost) to.lost(lost);
   });
 
 /** It was kept. Nobody waits to hear so, but for whoever pressed again in a message. */
-export const kept = (press: PressIn | null): void => (press?.repeated ? told(press, (to) => to.kept(press.about)) : undefined);
+export const kept = (press: PressIn | null): void => (press?.repeated ? told(press, 'kept', (to) => to.kept(press.about)) : undefined);

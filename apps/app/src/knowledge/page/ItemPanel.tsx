@@ -81,6 +81,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         fills
         onClose={onClose}
         title={w.change}
+        about={name}
         sub={name}
         step={step}
         back={back}
@@ -108,6 +109,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         fills
         onClose={onClose}
         title={words.hand.title}
+        about={name}
         sub={name}
         step={step}
         back={back}
@@ -143,6 +145,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         open
         onClose={onClose}
         title={words.leave.title}
+        about={name}
         sub={name}
         step={step}
         back={back}

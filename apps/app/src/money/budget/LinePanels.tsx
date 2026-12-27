@@ -161,6 +161,7 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
       fills
       onClose={onClose}
       title={line ? b.editLine : b.addLine}
+      about={line?.name}
       foot={
         <>
           {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}

@@ -3,6 +3,7 @@ import { taskPanelWords, type TaskPanelWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTaskSheet } from '@/plan/TaskSheet';
 import { ScheduleScreen } from '@/schedule/ScheduleScreen';
+import { lists } from '../answers/plans';
 import project from '../answers/schedule.json';
 import { people } from '../answers/p3Team';
 import captured from '../answers/task.json';
@@ -125,6 +126,23 @@ const given = waiting(TODAY, 3);
 type Said = Extract<Activity['items'][number], { kind: 'checkin' }>;
 const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedOn: null, recordedBy: null, expectedOn: null, on: TODAY, ...over });
 const activity = (id: string, item: Said) => (input: { taskId: string }) => (input.taskId === id ? { ...(said.activity[id] ?? { files: [] }), items: [...(said.activity[id]?.items ?? []), item] } : { items: [], files: [] });
+/** The design document was deleted, today or yesterday by the reader's own clock, and is back in the plan once it is asked for. */
+const deleted = (day: 'today' | 'yesterday', from: Answers, told: Partial<NonNullable<Out['plan']['deletedTask']>> = {}): Answers => {
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const at = day === 'today' ? Math.max(midnight, Date.now() - 2 * 3_600_000) : Math.min(midnight - 60_000, Date.now() - 20 * 3_600_000);
+  const its = from['plan.get'] as Out['plan']['get'];
+  let gone = true;
+  return {
+    'plan.get': () => (gone ? { ...its, tasks: its.tasks.filter((t) => t.id !== DESIGN), links: its.links.filter((l) => l.predecessorId !== DESIGN && l.successorId !== DESIGN) } : its),
+    'plan.deletedTask': () => (gone ? { projectId: its.projectId, name: 'Write the solution design document', deletedBy: 'Layla Haddad', deletedAt: new Date(at).toISOString(), trashId: null, ...told } : null),
+    'plan.restoreTasks': () => ((gone = false), { tasks: [{ taskId: DESIGN, version: 1 }] }),
+    'plan.deleteTasks': () => ((gone = true), { trashId: 'trash', deleted: 1 }),
+    // Read again with the plan, before the change is told.
+    'briefs.list': [],
+    'plans.list': lists['7'],
+    'drafting.state': new Refused('FORBIDDEN', 403),
+  };
+};
 /** Two comments, the first the reader's own, removed and put back. */
 const commented = (): Answers => {
   const items = [
@@ -265,6 +283,13 @@ const stories: Stories = {
   done: task(DONE),
   phase: task(PHASE),
   reader: task(DESIGN, { by: reader }),
+  deleted: task(DESIGN, { over: deleted('today', manager, { trashId: 'trash' }) }),
+  deletedBy: task(DESIGN, { by: own, over: deleted('yesterday', own) }),
+  deletedByNobody: task(DESIGN, { by: own, over: deleted('today', own, { deletedBy: null }) }),
+  deletedKept: task(DESIGN, { over: { ...deleted('today', manager, { trashId: 'trash' }), 'plan.restoreTasks': new Refused('INTERNAL_SERVER_ERROR') }, press: [its((w) => w.deleted.back)] }),
+  deletedAsked: task(DESIGN, { over: { ...deleted('today', manager), 'plan.deletedTask': undefined } }),
+  deletedUnread: task(DESIGN, { over: { ...deleted('today', manager), 'plan.deletedTask': new Refused('INTERNAL_SERVER_ERROR') } }),
+  deletedUntold: task(DESIGN, { by: reader, over: { ...deleted('today', reader), 'plan.deletedTask': null } }),
   loading: task(DESIGN, { over: { 'plan.get': undefined } }),
   failed: task(DESIGN, { over: { 'plan.get': new Refused('INTERNAL_SERVER_ERROR') } }),
   unheard: task(DESIGN, { over: { 'tasks.activity': new Refused('INTERNAL_SERVER_ERROR') } }),

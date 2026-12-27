@@ -271,7 +271,7 @@ export function AskFirst({ asks }: { asks: readonly DecideMatter['ask'][] }) {
   const { over, projectId, shut } = useDayPage();
   const say = useSponsorWords();
   return asks.map((ask) => (
-    <Panel key={ask.id} open={typeof over === 'object' && over !== null && 'ask' in over && over.ask === ask.id} onClose={shut} title={say.ask} fills>
+    <Panel key={ask.id} open={typeof over === 'object' && over !== null && 'ask' in over && over.ask === ask.id} onClose={shut} title={say.ask} about={ask.question} fills>
       <View style={{ gap: 20 }}>
         <Words as="name" record="whole">
           {ask.question}

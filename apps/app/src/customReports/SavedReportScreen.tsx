@@ -94,6 +94,7 @@ function Rename({ of, onClose }: { of: OpenedReport['report']; onClose: () => vo
       fills
       onClose={onClose}
       title={c.renameTitle}
+      about={of.name}
       foot={
         <>
           <Acts>
@@ -138,6 +139,7 @@ function Remove({ of, atPress, onClose }: { of: OpenedReport['report']; atPress:
       open
       onClose={onClose}
       title={c.removeTitle}
+      about={of.name}
       foot={
         <>
           <Acts>
