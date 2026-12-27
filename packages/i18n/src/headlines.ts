@@ -549,7 +549,7 @@ export const headlines = {
     /** Decisions due within two weeks. The date is the last of them. */
     due: form<{ n: number; by: string }>(
       ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
-      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
+      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `بحلول ${on(by)}`],
     ),
     /** None is past or due soon, and the day to look back on some has come. */
     back: form<{ n: number }>(

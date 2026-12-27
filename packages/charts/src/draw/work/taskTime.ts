@@ -72,7 +72,7 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     if (b > a) shapes.push(spanBar(a, b, y - MIDDLE, { height: marks.bar.thick }));
   };
   if (milestone) {
-    if (done === undefined && delivered === undefined && !late) shapes.push({ d: across(xt + 4, xd - 10, y - MIDDLE), line: 'planned', width: 1 });
+    if (done === undefined && delivered === undefined && lands === undefined && !late) shapes.push({ d: across(xt + 4, xd - 10, y - MIDDLE), line: 'planned', width: 1 });
   } else if (done !== undefined) {
     lived(x1, Math.max(x1 + 1.5, days.at(done)));
   } else if (started) {
@@ -108,7 +108,12 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
   if (lands !== undefined && done === undefined) {
     const tone = lands > last ? 'late' : 'ink';
     const x = Math.max(days.at(lands), Math.min(w - edge, xt + 13));
-    over.push(...dashes(xt + 4, x - 11, y - MIDDLE, [5, 4], { line: tone, width: 2.5 }), ...diamond('forecast', x, y - MIDDLE, { r: 7.5, tone }));
+    const run = (a: number, b: number, line: 'late' | 'ink') => over.push(...dashes(a, b, y - MIDDLE, [5, 4], { line, width: 2.5 }));
+    // Nothing is late before its date, so the way there is red only past it.
+    const turn = tone === 'late' && last > today ? days.at(last) : null;
+    if (turn !== null) run(xt + 4, turn - (milestone ? 10 : 4), 'ink');
+    run(turn === null ? xt + 4 : turn + (milestone ? 10 : 4), x - 11, tone);
+    over.push(...diamond('forecast', x, y - MIDDLE, { r: 7.5, tone }));
   }
 
   if (delivered !== undefined) {

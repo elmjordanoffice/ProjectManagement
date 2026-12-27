@@ -904,7 +904,7 @@ const checks: Check[] = [
     story: 'p3-decisions/demo',
     width: 390,
     run: async (page, lang) => {
-      const add = page.getByRole('button', { name: pick(lang, 'A question to decide', 'سؤال للبتّ فيه'), exact: true });
+      const add = page.getByRole('button', { name: pick(lang, 'Add a question', 'إضافة سؤال'), exact: true });
       const named = page.getByRole('tooltip', { includeHidden: true });
       const lies = async (press: () => Promise<unknown>) => {
         await press();
@@ -929,7 +929,7 @@ const checks: Check[] = [
       await add.focus();
       if (await lies(() => page.keyboard.press('Enter'))) return 'the keyboard opens the panel under the name of what it pressed';
       const back = asWritten((await focused(page)).name);
-      if (back !== pick(lang, 'A question to decide', 'سؤال للبتّ فيه')) return `the keyboard is on "${back}" once the panel is shut`;
+      if (back !== pick(lang, 'Add a question', 'إضافة سؤال')) return `the keyboard is on "${back}" once the panel is shut`;
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
     },
   },

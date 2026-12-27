@@ -92,6 +92,9 @@ describe('one task in time', () => {
     const dashed = (data: Partial<TaskTimeData>) => lay(data).laid.shapes.filter((s) => s.width === 2.5 && s.line !== 'today').map((s) => s.line);
     expect(dashed({ lands: d('2027-03-17') })).toEqual(['late']);
     expect(dashed({ from: d('2027-03-01'), due: d('2027-04-18'), to: d('2027-04-18'), lands: d('2027-04-10') })).toEqual(['ink']);
+    // It isn't late before its date: only the days past that are red.
+    expect(dashed({ from: d('2027-03-01'), due: d('2027-04-18'), to: d('2027-04-18'), lands: d('2027-05-10') })).toEqual(['ink', 'late']);
+    expect(dashed({ milestone: true, from: d('2027-04-30'), due: d('2027-04-30'), to: d('2027-04-30'), started: false, lands: d('2027-05-30') })).toEqual(['ink', 'late']);
     expect(keys({ lands: d('2027-03-17') })).toContain('lands');
   });
 
