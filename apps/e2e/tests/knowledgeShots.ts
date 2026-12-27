@@ -157,7 +157,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       path: lessonPath,
       ready: async (p, ar) => {
         await whole(p, words(ar).lesson.name);
-        await expect(main(p).getByRole('heading', { level: 2, name: L1 })).toBeVisible();
+        await expect(main(p).getByRole('heading', { level: 1, name: L1.slice(0, -1) })).toBeVisible();
         await expect(main(p).getByTestId('lesson-source-closed')).toHaveText(words(ar).lesson.closed);
       },
     },

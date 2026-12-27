@@ -1,14 +1,15 @@
 /**
- * One lesson of the organisation (docs/knowledge-and-archive.md sections 13.2 and 15): what it cost or saved last time, what to
- * do about it this time, and under that what happened, why it fits the open project and what else is kept about it. Everyone
- * reads it without who wrote it, the people in it or its records.
+ * One lesson of the organisation (docs/knowledge-and-archive.md sections 13.2 and 15): the lesson itself, what it cost or saved
+ * last time, what to do about it this time, and under that what happened where that adds to it, why it fits the open project and
+ * what else is kept about it. Everyone reads it without who wrote it, the people in it or its records.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { headlines, interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, type HeadlineSum } from '@almodeer/i18n';
+import { interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, slipSum } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLanding, useLook, useTell, Words, type MenuProps } from '../../kit';
 import { errorCode } from '../../lib/trpc';
+import { Subject } from '../../registers/Subject';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui/Icon';
@@ -22,7 +23,7 @@ import { ItemPanel } from './ItemPanel';
 import { OwnerPanel } from './OwnerPanel';
 import { RiskPanel } from './RiskPanel';
 import { ThingRow } from './Things';
-import { near, stepOf, tagsOf, thingsOf, type Touch } from './ways';
+import { near, saysMore, stepOf, tagsOf, thingsOf, type Touch } from './ways';
 
 /** How much else is shown about the same thing before the rest is asked for. */
 const NEAR = 5;
@@ -73,9 +74,8 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
   const at = { locale, today };
   const project = isolateName(locale, l.projectName);
   const cost = l.costOrSaving;
-  const sum: HeadlineSum | null = cost ? { minor: String(cost.amountMinor), digits: l.digits, currency: cost.currency } : null;
-  const h = headlines.lesson;
-  const says = sum && cost ? (cost.kind === 'cost' ? h.cost(at, { sum }) : h.saved(at, { sum })) : h.learned(at);
+  const happened = saysMore(l.whatHappened, l.title, l.nextTime) ? l.whatHappened : null;
+  const learned = saysMore(l.learned, l.title, l.nextTime, happened) ? l.learned : null;
   const things = thingsOf(org.data?.lessons ?? [], library.data?.items ?? []);
   const about = near(things, l);
   const lost = l.tags.length ? (lostOf(org) ?? lostOf(library)) : null;
@@ -104,16 +104,23 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       top={
         <>
           {byHand ? <View style={{ marginBottom: 20, maxWidth: 560 }}>{byHand}</View> : null}
-          <LargeThing says={says} />
-          {cost?.how ? (
-            <Words tone="mute" record="whole" style={{ marginTop: 8, maxWidth: 640 }}>
-              {opening(cost.how)}
-            </Words>
-          ) : null}
-          <View style={{ marginTop: phone ? 24 : 32, gap: 16, maxWidth: 760 }}>
-            <Words as="title" heading={2} record="whole">
-              {l.title}
-            </Words>
+          <Subject words={l.title} />
+          <View style={{ marginTop: phone ? 16 : 20, gap: 16, maxWidth: 760 }}>
+            {cost ? (
+              <View style={{ gap: 2 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+                  <Words as="title" weight="600" figures>
+                    {slipSum(locale, String(cost.amountMinor), l.digits, cost.currency)}
+                  </Words>
+                  <Words tone="mute">{w.last[cost.kind]}</Words>
+                </View>
+                {cost.how ? (
+                  <Words tone="mute" record="whole" style={{ maxWidth: 640 }}>
+                    {opening(cost.how)}
+                  </Words>
+                ) : null}
+              </View>
+            ) : null}
             {l.nextTime ? <ThisTime large>{l.nextTime}</ThisTime> : null}
             {offer ? (
               <View style={{ gap: 10 }}>
@@ -138,8 +145,8 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
         <Cols>
           <Col of={6}>
             <View style={{ gap: 28, maxWidth: 560 }}>
-              {written(w.lesson.happened, l.whatHappened, 'title')}
-              {written(w.lesson.learned, l.learned, l.whatHappened ? 'name' : 'title')}
+              {written(w.lesson.happened, happened, 'title')}
+              {written(w.lesson.learned, learned, happened ? 'name' : 'title')}
               <View style={{ gap: 10 }}>
                 <Words as="note" tone="mute">
                   {recordedLine(locale, l.recordedOn, l.stage)}
@@ -202,9 +209,12 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       {open?.is === 'owner' ? <OwnerPanel key={open.of.entryId} of={open.of} today={today} onClose={shut} /> : null}
       {open?.is === 'risk' && here ? (
         <RiskPanel
-          of={{ lessonId: l.id, title: l.title, nextTime: l.nextTime, projectName: l.projectName }}
+          of={{ lessonId: l.id, title: l.title, nextTime: l.nextTime, projectName: l.projectName, touches: offer?.touches }}
           projectId={here.id}
           onClose={shut}
+          onAdded={() => {
+            if (shut()) land(answeredPlace(l.id));
+          }}
           onMade={() => {
             if (shut()) land(answeredPlace(l.id));
             say(w.did.made);

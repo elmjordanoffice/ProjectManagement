@@ -2851,6 +2851,23 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
+    story: 'p4-lesson/riskHere',
+    width: 1440,
+    run: async (page, lang) => {
+      const [before, advice] = ['Layla asks the client’s IT office for a date.', 'Send the hosting form'];
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إلى/ : /^Add the advice to/ }).click();
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      const response = () => page.evaluate(() => document.documentElement.dataset.response ?? '');
+      if (!(await response()).startsWith(`${before}\n${advice}`)) return `the risk says "${await response()}"`;
+      if (!asWritten(await page.getByRole('main').innerText()).includes(pick(lang, 'Kept for this project', 'محفوظ لهذا المشروع'))) return 'the lesson isn’t kept for this project';
+      await page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).first().click();
+      await page.waitForFunction((was) => document.documentElement.dataset.response === was, before, { timeout: 3000 }).catch(() => null);
+      return (await response()) === before ? null : `after Undo the risk says "${await response()}"`;
+    },
+  },
+  {
     name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
     story: 'p4-file/readersMeanwhile',
     width: 1440,

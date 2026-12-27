@@ -1,14 +1,14 @@
 /**
  * Knowledge (docs/knowledge-and-archive.md sections 13 to 15), for every member of the organisation and no guest: the lessons
- * of other projects that fit the open one, what each cost and what to do this time, and under them the Library. An item, and
- * adding one, stand beside the page, also at an address of their own.
+ * of other projects that fit the open one, what each cost and what to do this time, or else the lessons themselves, and under
+ * them the Library. An item, and adding one, stand beside the page, also at an address of their own.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
-import { headlines, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
-import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLanding, useLook, useTell, Words, type Headline } from '../../kit';
+import { formatNumber, headlines, interpolate, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
+import { Act, Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLanding, useLook, useTell, Words, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -19,13 +19,16 @@ import { AddPanel } from './AddPanel';
 import { ItemPanel } from './ItemPanel';
 import { Library } from './Library';
 import { answeredPlace, OfferRow } from './Offered';
+import { LessonRows } from './Things';
 import { OwnerPanel } from './OwnerPanel';
 import { RiskPanel } from './RiskPanel';
 import { ByPanel } from './panels';
 import { useAddress } from './useAddress';
-import { tagsOf, thingsOf, worstFirst, type Narrowing, type Touch } from './ways';
+import { newest, tagsOf, thingsOf, WHOLE, worstFirst, type Narrowing, type Touch } from './ways';
 
 const NO_OFFERS: readonly Offer[] = [];
+/** How many lessons stand under the words that count them before the rest are a press away. */
+const SHOWN = 5;
 
 /** `at`: what its address opens beside it. */
 export function KnowledgePage({ at }: { at?: 'item' | 'new' }) {
@@ -76,10 +79,13 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   const here = waiting.length || answered.size ? all.filter((o) => o.answer === null || answered.has(o.lessonId)) : used;
   const rows = worstFirst(here, costOf);
   const lead = rows.find((o) => o.answer === null);
-  const others = org.lessons.filter((l) => l.projectId !== project?.id).length;
+  const elsewhere = org.lessons.filter((l) => l.projectId !== project?.id);
+  const others = elsewhere.length;
   const h = headlines.knowledge;
   const say = { locale, today };
   const says: Headline = waiting.length ? h.fit(say, { n: waiting.length }) : used.length ? h.used(say, { n: used.length }) : !org.lessons.length ? h.none(say) : others ? h.clear(say, { n: others }) : h.own(say, { n: org.lessons.length });
+  // With none to answer here, the lessons that the page counts stand under it themselves.
+  const named = rows.length ? [] : newest(thingsOf(others ? elsewhere : org.lessons, [])).flatMap((t) => ('lesson' in t ? [t.lesson] : []));
   const from = (of: readonly Offer[]) => lessonsFrom(locale, [...new Set(of.map((o) => o.projectName))], of.every((o) => o.why.some((r) => r.kind === 'client')));
   const line = waiting.length ? from(waiting) : used.length ? from(used) : !org.lessons.length ? w.first : offers && others ? w.clear : w.open;
   const manages = offers !== null;
@@ -151,13 +157,31 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
               </View>
             ) : null}
             {below ? <Words tone="mute">{line}</Words> : null}
+            {named.length ? (
+              <View style={{ marginTop: phone ? 16 : 28 }}>
+                <LessonRows of={named.slice(0, SHOWN)} label={says.lines.join(' ')} today={today} />
+                {named.length > SHOWN ? (
+                  <Acts>
+                    <Act
+                      small
+                      onPress={() => {
+                        put({ kind: 'lesson', narrow: WHOLE });
+                        requestAnimationFrame(() => goTo('library'));
+                      }}
+                    >
+                      {interpolate(w.library.all, { count: formatNumber(locale, named.length) })}
+                    </Act>
+                  </Acts>
+                ) : null}
+              </View>
+            ) : null}
           </>
         )
       }
     >
       <Band ground="quiet" close={looking}>
         <View ref={spot('library')}>
-          <Library lessons={org.lessons} items={library.items} above={new Set(rows.map((o) => o.lessonId))} today={today} address={address} onOpen={show} onAdd={(kind) => setOpen({ is: 'add', kind })} />
+          <Library lessons={org.lessons} items={library.items} above={new Set(rows.map((o) => o.lessonId))} named={new Set(named.map((l) => l.id))} today={today} address={address} onOpen={show} onAdd={(kind) => setOpen({ is: 'add', kind })} />
         </View>
       </Band>
       {open?.is === 'item' ? <ItemPanel key={open.id} id={open.id} today={today} tags={tags} onTag={(tag) => (at ? router.replace(`${KNOWLEDGE_HOME}?tag=${encodeURIComponent(tag)}`) : (setOpen(null), put({ tag })))} onClose={shut} /> : null}
@@ -170,6 +194,10 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
           of={open.of}
           projectId={project.id}
           onClose={shut}
+          onAdded={() => {
+            stays(open.of.lessonId);
+            if (shut()) land(answeredPlace(open.of.lessonId));
+          }}
           onMade={() => {
             stays(open.of.lessonId);
             if (shut()) land(answeredPlace(open.of.lessonId));

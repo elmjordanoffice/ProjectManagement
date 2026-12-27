@@ -21,9 +21,25 @@ const makes = (): Answers => {
     },
   };
 };
+/** A risk of the open project speaks of hosting already. The server keeps what is written there, and what was answered. */
+const holds = (): Answers => {
+  let [response, answer]: [string, string | null] = ['Layla asks the client’s IT office for a date.', null];
+  return {
+    'lessons.offers': () => ({ canManage: true, offers: offers.offers.map((o) => (o.tags.includes('hosting') ? { ...o, touches: [RISK], answer } : o)) }),
+    'registers.entry': () => ({ entry: { id: 'r1', kind: 'risk', version: 1, title: RISK.title, description: null, owner: { id: 'p1', name: 'Hana Aziz' }, named: [], reviewOn: null, sharing: 'managers', status: 'open', closedOn: null, fields: { response } } }),
+    'registers.correct': ({ fields }: { fields: { response: string } }) => {
+      response = fields.response;
+      document.documentElement.dataset.response = response;
+      return { version: 2 };
+    },
+    'lessons.answer': ({ answer: said }: { answer: string }) => ((answer = said), { ok: true }),
+    'lessons.takeBack': () => ((answer = null), { ok: true }),
+  };
+};
 const [hosting, training] = [by('hosting'), by('training')];
 
 const Apart = page(hosting, makes());
+const Holds = page(hosting, holds());
 
 export default {
   /** It cost, and the open project has a dependency about it that nobody owns. */
@@ -35,6 +51,12 @@ export default {
   asRisk: () => (
     <Pressed each={[['Make it a risk', 'تحويله إلى خطر']]}>
       <Apart />
+    </Pressed>
+  ),
+  /** A risk speaks of it already: the advice can go there, and a new one is worded under it. */
+  riskHere: () => (
+    <Pressed each={[['More', 'المزيد'], ['Make it a new risk', 'تحويله إلى خطر جديد']]}>
+      <Holds />
     </Pressed>
   ),
   useful: page(hosting, given({ answer: 'useful' })),

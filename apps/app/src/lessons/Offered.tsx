@@ -153,6 +153,11 @@ function One({ offer, under, first, w, onAnswered }: { offer: Offer; /** Its lis
           of={offer}
           projectId={project.id}
           onClose={() => setWords(false)}
+          onAdded={() => {
+            onAnswered();
+            setWords(false);
+            land(landing);
+          }}
           onMade={() => {
             onAnswered();
             setWords(false);

@@ -1059,24 +1059,6 @@ export const headlines = {
     /** None of the other projects' lessons fits this one. */
     noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
   },
-  /** One lesson, by what it did last time. */
-  lesson: {
-    cost: form<{ sum: HeadlineSum }>(
-      ({ sum }) => ['Last time this cost', amount('en', sum)],
-      ({ sum }) => ['كلّف في المرة السابقة', amount('ar', sum)],
-    ),
-    saved: form<{ sum: HeadlineSum }>(
-      ({ sum }) => ['Last time this saved', amount('en', sum)],
-      ({ sum }) => ['وفّر في المرة السابقة', amount('ar', sum)],
-    ),
-    /** It has no sum, and how long it took is recorded. */
-    took: form<{ weeks: number }>(
-      ({ weeks }) => ['Last time this took', `${word(weeks)}${NB}${weeks === 1 ? 'week' : 'weeks'}`],
-      ({ weeks }) => ['استغرق في المرة السابقة', spelt(weeks, ['أسبوعًا واحدًا', 'أسبوعين', 'أسابيع', 'أسبوعًا', 'أسبوع'])],
-    ),
-    /** Neither is recorded. */
-    learned: fixed(['What we learned', 'last time'], ['ما تعلّمناه', 'في المرة السابقة']),
-  },
   /** All projects, for a portfolio lead. */
   portfolio: {
     /** Projects that are At risk or Off track. */

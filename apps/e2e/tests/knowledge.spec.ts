@@ -97,12 +97,14 @@ test('H13: Lina reads the organisation’s lessons, where they come from and L1 
   await by.getByRole('list', { name: 'Stages' }).getByRole('button', { name: /Delivering/ }).click();
   await expect(by).toHaveCount(0);
   await expect(page).toHaveURL(/kind=lesson/);
-  const lessons = page.getByRole('list', { name: 'Lessons' });
+  const lessons = page.getByRole('list', { name: 'Lessons', exact: true });
   await expect(lessons.getByRole('link')).toHaveCount(3);
   await expect(lessons).toContainText('SAR\u00a064,000 cost last time');
   await lessons.getByRole('link', { name: new RegExp(`^${L1}`) }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Last time this cost\s+SAR\s64,000$/ })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: L1 })).toBeVisible();
+  // The lesson itself first, then what it cost.
+  await expect(page.getByRole('heading', { level: 1, name: L1.slice(0, -1) })).toBeVisible();
+  await expect(page.getByText('SAR 64,000', { exact: true })).toBeVisible();
+  await expect(page.getByText('cost last time', { exact: true })).toBeVisible();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText('You aren’t on that project, so who wrote it, the people in it and its records aren’t shown.');
   await expect(page.getByText('Four weeks of the test environment and the team on standby', { exact: true })).toBeVisible();
   await expect(page.getByText('Hana Aziz')).toHaveCount(0);
