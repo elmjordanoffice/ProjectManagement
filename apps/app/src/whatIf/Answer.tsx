@@ -27,7 +27,7 @@ export function Headline({ page }: { page: WhatIf }) {
 }
 
 function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates; result: NonNullable<WhatIf['result']> }) {
-  const { w, base, setBase, settled, plan } = page;
+  const { w, base, setBase, settled, plan, failed } = page;
   const { layout, scale } = useLook();
   const { key } = answer;
   const at = base === 'pace' ? 'likely' : 'earliest';
@@ -41,7 +41,8 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
   const before = now && was && !stays ? w.fill(w.answer.was, { date: w.long(was) }) : null;
   // Whoever moves the change without seeing the page hears what it comes to, once it is worked out.
-  useToldChange(now ? [line.map((bit) => ('part' in bit ? w.long(now) : bit.words)).join(''), stands?.words, before].filter(Boolean).join(w.comma) : w.answer.noPace, settled);
+  const comesTo = now ? [line.map((bit) => ('part' in bit ? w.long(now) : bit.words)).join(''), stands?.words, before].filter(Boolean).join(w.comma) : w.answer.noPace;
+  useToldChange(failed ? `${comesTo}${now ? '. ' : ' '}${w.answer.failed}` : comesTo, settled);
   return (
     <View style={{ gap: phone ? 14 : 8 }}>
       <View aria-busy={!settled} style={{ gap: 4 }}>
@@ -78,6 +79,7 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
         ) : why ? (
           <Words tone="mute">{why.why === 'still' ? w.answer.why.still : w.count(w.answer.why[why.why], why.tasks)}</Words>
         ) : null}
+        {failed ? <Words as="note">{w.answer.failed}</Words> : null}
       </View>
       {plan.pace || base === 'pace' ? (
         <View style={phone || scale >= 1.6 ? null : { alignSelf: 'flex-start' }}>

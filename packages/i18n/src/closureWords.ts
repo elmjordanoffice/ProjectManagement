@@ -30,7 +30,7 @@ export type PackSentenceInput =
   /** `done`: the milestones done; with no item and none done, nothing is ready to hand over. */
   | { state: 'draft'; party: string; items: number; milestones: number; flags: number; done?: number }
   | { state: 'approved'; approvedOn: string }
-  | { state: 'sent'; party: string; sentOn: string; answerBy: string }
+  | { state: 'sent'; sentOn: string; answerBy: string }
   | { state: 'accepted'; on: string; name: string }
   | { state: 'signed'; on: string; copy: boolean }
   | { state: 'returned'; on: string; party: string; reason: string }
@@ -56,7 +56,7 @@ export function packSentence(locale: Locale, p: PackSentenceInput): string {
     case 'approved':
       return interpolate(w.approved, { date: longDate(locale, p.approvedOn) });
     case 'sent':
-      return interpolate(w.sent, { party: apart(locale, p.party), date: longDate(locale, p.sentOn), due: longDate(locale, p.answerBy) });
+      return interpolate(w.sent, { date: longDate(locale, p.sentOn), due: longDate(locale, p.answerBy) });
     case 'accepted':
       return interpolate(w.accepted, { date: longDate(locale, p.on), name: apart(locale, p.name) });
     case 'signed':

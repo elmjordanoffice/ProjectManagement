@@ -45,7 +45,7 @@ export function ExportAll({ onClose }: { onClose: () => void }) {
             {w.go}
           </Second>
         </View>
-        {ask.error ? <NotSaved error={ask.error} /> : null}
+        {ask.error ? <NotSaved asked="file" error={ask.error} /> : null}
         <Named title={w.earlier} note={exports.data && !rows.length ? w.none : undefined}>
           {exports.isPending ? <Loading blocks={[{ kind: 'rows', count: 2 }]} /> : null}
           {exports.isError && !exports.data ? <NotLoaded error={exports.error} onRetry={() => void exports.refetch()} /> : null}

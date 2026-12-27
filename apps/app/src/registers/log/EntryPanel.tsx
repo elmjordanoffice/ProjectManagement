@@ -233,6 +233,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
         fills
         onClose={goOn}
         title={p.title[untied.row.kind]}
+        about={entryLabel(untied.row.kind, untied.row.number) ?? undefined}
         foot={
           <View style={{ gap: 10 }}>
             {again.error ? <NotSaved error={again.error} /> : null}
@@ -259,6 +260,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       fills
       onClose={onClose}
       title={entry ? p.correct[kind] : p.title[kind]}
+      about={entry?.title}
       foot={
         <View style={{ gap: 10 }}>
           {save.error ? <NotSaved error={save.error} why={refused} /> : null}

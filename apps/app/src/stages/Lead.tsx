@@ -20,7 +20,7 @@ export function LeadCheck({ item, size, ...of }: ChecksOf & { item: ReadinessIte
   const says = both ? w.mark : w.out;
   return (
     <Tile tone="lead" size={size}>
-      <LeadLine words={readinessTodo(locale, item.key)} />
+      <LeadLine words={readinessTodo(locale, item)} />
       <Words tone="mute" style={{ marginTop: 10 }}>
         {why}
       </Words>

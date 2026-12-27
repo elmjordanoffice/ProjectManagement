@@ -118,10 +118,11 @@ function Told({ e, date, w, task, proof, today, again, large }: { e: Entry; proo
       </Words>,
     );
   };
-  if (e.asksIfHeld) say(w.ahead.held);
+  if (e.asksIfHeld && task) named(w.ahead.heldIn, task);
+  else if (e.asksIfHeld) say(w.ahead.held);
   else if (date.on && date.for === 'act' && date.by) named(interpolate(w.ahead[past ? 'wasBy' : 'by'], { date: day }), date.by.title, quote);
   else if (date.on && date.for !== 'act') say(interpolate(w.ahead[({ review: past ? 'wasReview' : 'review', check: past ? 'wasCheck' : 'check', need: past ? 'wasNeed' : 'need', give: past ? 'wasGive' : 'give' } as const)[date.for]], { date: day }));
-  if (!again && task && (e.kind === 'assumption' || e.kind === 'dependency')) named(e.kind === 'assumption' ? w.ahead.rests : w.ahead.waits, task);
+  if (!again && task && !e.asksIfHeld && (e.kind === 'assumption' || e.kind === 'dependency')) named(e.kind === 'assumption' ? w.ahead.rests : w.ahead.waits, task);
   if (again) say(again);
   endLine();
   if (!lines.length) return null;

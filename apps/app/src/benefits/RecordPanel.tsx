@@ -64,6 +64,7 @@ export function RecordPanel({ benefit, today, of, onSave, onClose, onDone }: Rec
       fills
       onClose={onClose}
       title={of.correcting ? w.titleCorrect : w.title}
+      about={benefitName(benefit.title)}
       foot={
         <>
           {error ? <NotDone error={error} /> : null}

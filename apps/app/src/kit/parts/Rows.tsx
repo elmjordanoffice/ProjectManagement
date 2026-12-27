@@ -166,21 +166,22 @@ const COLUMN = { en: { phone: 68, other: 84 }, ar: { phone: 84, other: 92 } };
 const COLUMN_OF_TWO = { en: 108, ar: 124 };
 
 /** The date first, then the thing, then whose it is and what is said of it. */
-export function DatedRow({ when, today, two = false, who = [], name, note, acts, end, open, caret = false, here = false, landing }: DatedRowProps) {
+export function DatedRow({ when, today, two = false, who = [], name, whole = false, note, acts, end, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
+  const over = stacked || (whole && layout === 'phone');
   const day = when ? columnDate(locale, today, { on: when.on, ...(when.or ? { or: when.or } : {}) }) : partsWords(locale).noDate;
   const wide = two || !!when?.or || (when?.on ?? today).slice(0, 4) !== today.slice(0, 4);
   const column = (wide ? COLUMN_OF_TWO[locale] : COLUMN[locale][layout === 'phone' ? 'phone' : 'other']) * scale;
   const facts = [who.length ? rowPeople(locale, who.map((person) => person.name)) : null, note].filter((fact) => fact !== null && fact !== undefined && fact !== '');
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: 16 }, frame(layout === 'phone')]}>
-      <View style={[LEVEL, { flex: 1, minWidth: 0 }, stacked ? null : { flexDirection: 'row', alignItems: 'baseline', gap: 16 }]}>
-        <Words weight="600" tight style={stacked ? undefined : { width: column }}>
+      <View style={[LEVEL, { flex: 1, minWidth: 0 }, over ? null : { flexDirection: 'row', alignItems: 'baseline', gap: 16 }]}>
+        <Words weight="600" tight style={over ? undefined : { width: column }}>
           {day}
         </Words>
-        <View style={[LEVEL, { minWidth: 0 }, stacked ? null : { flex: 1 }]}>
-          <Name name={name} weight="500" open={open} label={typeof name === 'string' ? `${name}${locale === 'ar' ? '، ' : ', '}${day}` : undefined} here={here} landing={landing} />
+        <View style={[LEVEL, { minWidth: 0 }, over ? null : { flex: 1 }]}>
+          <Name name={name} whole={whole} weight="500" open={open} label={typeof name === 'string' ? `${name}${locale === 'ar' ? '، ' : ', '}${day}` : undefined} here={here} landing={landing} />
           <Under note={facts.length > 1 ? <Facts of={facts} /> : facts[0]} />
           <OnRow acts={acts} />
           {stacked ? <End under>{end}</End> : null}

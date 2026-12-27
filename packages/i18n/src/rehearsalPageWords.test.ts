@@ -14,16 +14,16 @@ describe('when a way to fail bites', () => {
   it('is now for a date that has passed, and in so many days for one ahead', () => {
     expect(both((w) => w.whenOf(design))).toEqual(['Now. Solution design accepted was due on 7 March.', 'الآن، فقد كان موعد «Solution design accepted» 7 مارس.']);
     expect(both((w) => w.whenOf({ ...design, facts: { ...design.facts, date: '2027-04-30', finish: '2027-05-30' } }))[0]).toBe('Solution design accepted is due on 30 April and lands on 30 May if the rest goes to plan.');
-    expect(both((w) => w.whenOf(approval))).toEqual(['In 5 days. D1 is needed by 15 March.', 'بعد 5 أيام، فالاعتمادية D1 مطلوبة بحلول 15 مارس.']);
+    expect(both((w) => w.whenOf(approval))).toEqual(['In 5 days. Dependency D1 is needed by 15 March.', 'بعد 5 أيام، فالاعتمادية D1 مطلوبة بحلول 15 مارس.']);
     expect(both((w) => w.wholeWhen(approval).before)).toEqual(['In 5 days. Needed by 15 March: The client’s written approval of the hosting company', 'بعد 5 أيام. مطلوب بحلول 15 مارس: The client’s written approval of the hosting company']);
-    expect(both((w) => w.whenOf({ ...approval, facts: { ...approval.facts, date: '2027-01-25' } }))[0]).toBe('Now. D1 was needed by 25 January.');
+    expect(both((w) => w.whenOf({ ...approval, facts: { ...approval.facts, date: '2027-01-25' } }))[0]).toBe('Now. Dependency D1 was needed by 25 January.');
     expect(['2027-03-10', '2027-03-11', '2027-03-12'].map((date) => bare(ar.whenOf({ ...approval, facts: { ...approval.facts, date } })).split('،')[0])).toEqual(['اليوم', 'غدًا', 'بعد يومين']);
   });
 
   it('leaves the work out where the name over it has said which', () => {
     expect(both((w) => w.whenOf(design, true))).toEqual(['Now. It was due on 7 March.', 'الآن، فقد كان الموعد 7 مارس.']);
     expect(both((w) => w.whenOf({ ...design, facts: { ...design.facts, date: '2027-04-30', finish: '2027-05-30' } }, true))).toEqual(['Due on 30 April. It lands on 30 May if the rest goes to plan.', 'الموعد 30 أبريل، والمتوقّع 30 مايو إن سار الباقي حسب الخطة.']);
-    expect(bare(en.wholeWhen(approval, true).before)).toBe('In 5 days. D1 is needed by 15 March');
+    expect(bare(en.wholeWhen(approval, true).before)).toBe('In 5 days. Dependency D1 is needed by 15 March');
   });
 
   it('gives both of two dates, the month once where they share it', () => {
@@ -34,7 +34,7 @@ describe('when a way to fail bites', () => {
 
   it('says so where there is no date', () => {
     expect(both((w) => w.whenOf({ key: 'holidays_missing', facts: {} }))).toEqual(['No date. The Schedule holds no holidays.', 'بلا موعد، فالجدول الزمني لا يتضمن أي عطلة.']);
-    expect(bare(en.whenOf({ key: 'assumption_under_critical_task', facts: { number: 'A2' } }))).toBe('No date. A2 is still open.');
+    expect(bare(en.whenOf({ key: 'assumption_under_critical_task', facts: { number: 'A2' } }))).toBe('No date. Assumption A2 is still open.');
     expect(bare(en.whenOf({ key: 'party_task_on_critical_path', facts: { workingDays: 3 } }))).toBe('3 working days from the critical path.');
   });
 

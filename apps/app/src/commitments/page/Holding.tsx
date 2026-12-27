@@ -143,7 +143,7 @@ function Holder({ w, c, pieces, asks, sayFor, onSay, onOpen, wide }: Pick<Holdin
               </Words>
             ) : null}
             <Words as="note" tone="mute">
-              {w.word(word.confidence, word.on, true)}
+              {`${w.list.word}: ${w.word(word.confidence, word.on)}`}
               {word.toldTo ? `${comma(w)}${interpolate(w.toldBy, { name: w.name(word.toldTo) })}` : ''}
             </Words>
             {word.expected ? (

@@ -100,6 +100,7 @@ export function FormPanel({ entry, answerers, onSave, onClose }: FormPanelProps)
       fills
       onClose={onClose}
       title={entry ? w.change : w.add}
+      about={entry?.title}
       foot={
         <>
           {error ? <NotDone error={error} why={form.why} /> : null}

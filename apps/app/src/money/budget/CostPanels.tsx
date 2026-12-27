@@ -144,6 +144,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       fills
       onClose={onClose}
       title={cost ? b.costSheet : b.addCost}
+      about={cost?.description}
       foot={
         <>
           {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}

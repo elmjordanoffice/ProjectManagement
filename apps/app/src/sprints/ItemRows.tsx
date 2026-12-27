@@ -23,7 +23,7 @@ import { estimateChipName } from './words';
 const LONG = 60;
 
 /** A group's own line: it folds, says how much is in it, and stays at the head of the window while its rows go by. One that holds nothing is this line alone. */
-export function GroupHead({ id, name, record = false, note, folded = false, onFold, end }: { id: string; name: string; /** A person gave it its name. */ record?: boolean; note?: ReactNode; folded?: boolean; /** Left out where it holds nothing to fold. */ onFold?: () => void; end?: ReactNode }) {
+export function GroupHead({ id, name, record = false, note, folded = false, onFold, end, under }: { id: string; name: string; /** A person gave it its name. */ record?: boolean; note?: ReactNode; folded?: boolean; /** Left out where it holds nothing to fold. */ onFold?: () => void; end?: ReactNode; /** What the line holds where it has no room beside its words. */ under?: ReactNode }) {
   const { c, layout, scale } = useLook();
   const place = usePlace<TargetNode>(`group:${id}`);
   const stays = layout !== 'phone' && scale < 1.6;
@@ -56,6 +56,7 @@ export function GroupHead({ id, name, record = false, note, folded = false, onFo
         note
       )}
       {end ? <View style={{ marginStart: 'auto' }}>{end}</View> : null}
+      {under ? <View style={{ width: '100%', paddingTop: 4, paddingBottom: 14 }}>{under}</View> : null}
     </View>
   );
 }

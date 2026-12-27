@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { BAR_GROWS } from '@almodeer/tokens';
-import { frameWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { frameWords, interpolate, isolate, projectCount } from '@almodeer/i18n';
 import { GoLiveWords } from '../../drawings/slip/GoLive';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../../ui/icons';
@@ -32,8 +32,7 @@ export function useHeadLine(facts: FrameFacts, page: ByPath | null) {
     // Read beside someone else, a page says no forecast.
     if (around.kind === 'project') return around.goLive && !shared ? <GoLiveWords {...around.goLive} brief={brief} /> : null;
     if (around.count === null) return null;
-    const w = frameWords(locale);
-    const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { name: isolate(around.open) }) : pluralise(locale, w.projects, around.count);
+    const words = around.kind === 'projects' && around.open ? interpolate(frameWords(locale).isOpen, { name: isolate(around.open) }) : projectCount(locale, around.count);
     return (
       <Words as="small" tone="mute">
         {words}

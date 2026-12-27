@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { ShareRole } from '@almodeer/domain';
-import { interpolate, slipDay } from '@almodeer/i18n';
+import { interpolate, outgoingPageWords, slipDay } from '@almodeer/i18n';
 import { Acts, Go, Panel, useLook, Words } from '../kit';
 import { Ticks } from '../documents/FileFields';
 import { useDay } from '../living/outgoing/DayPanels';
@@ -47,7 +47,7 @@ export function HowPanel({ words: w, always, nobody, today, approved, how, peopl
       title={w.title}
       foot={
         <Acts>
-          <Go notYet={to.length ? null : nobody} onPress={() => day && onKeep({ on: day, share, to })}>
+          <Go notYet={!to.length ? nobody : day ? null : outgoingPageWords(locale).day.choose} onPress={() => day && onKeep({ on: day, share, to })}>
             {w.keep}
           </Go>
         </Acts>

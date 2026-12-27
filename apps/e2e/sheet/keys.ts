@@ -125,6 +125,17 @@ async function answered(page: Page, words: string): Promise<string | null> {
   return (await said()).includes(words) ? null : `"${words}" isn’t said. What is said: ${await said()}`;
 }
 
+/** What is uploaded waits on its way until the check lets it through, and then the line breaks. */
+const uploadsBreak = (page: Page) =>
+  page.evaluate(() => {
+    window.fetch = () =>
+      new Promise((_, broken) => {
+        document.documentElement.toggleAttribute('data-held', true);
+        window.addEventListener('answer', () => broken(new TypeError('Failed to fetch')), { once: true });
+      });
+  });
+const noAnswer = (lang: Lang) => pick(lang, 'No answer came back.', 'لم يصل أي رد.');
+
 /** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
 async function firstAction(page: Page): Promise<string | null> {
   const found = await page.evaluate(() => {
@@ -1227,6 +1238,27 @@ const checks: Check[] = [
       return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
     },
   },
+  {
+    name: 'a card beside a paper that is answered leaves no room behind: what stands under it follows what is there now',
+    story: 'p4-pack/settle',
+    width: 1440,
+    run: async (page, lang) => {
+      const notes = page.getByRole('note');
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      await late.waitFor();
+      const between = async () => {
+        const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];
+        return Math.round(under.y - over.y - over.height);
+      };
+      await page.waitForTimeout(700);
+      const before = await between();
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).press('Enter');
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).waitFor({ state: 'detached' });
+      await page.waitForTimeout(700);
+      const after = await between();
+      return after > before + 12 ? `${after} pixels stand between them, and ${before} did while it was a card` : null;
+    },
+  },
   ...(['leave', 'change'] as const).map(
     (does): Check => ({
       name: `one panel after another: a fact that is ${does === 'leave' ? 'left out' : 'changed'} is the one on the screen, also where another was open before it`,
@@ -1776,6 +1808,28 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'before the first project, on a phone: the page leads to the company’s name, and Knowledge is in the menu and in search',
+    story: 'first-days/projects',
+    width: 390,
+    run: async (page, lang) => {
+      const name = page.getByRole('link', { name: pick(lang, 'Name the company', 'تسمية الشركة') });
+      const to = await name.getAttribute('href');
+      if (to !== '/organisation/settings') return `the company is named at ${to}`;
+      const knowledge = pick(lang, 'Knowledge', 'المعرفة');
+      await page.locator('[aria-haspopup=menu]').first().focus();
+      await page.keyboard.press('Enter');
+      await menuOnScreen(page);
+      if (!(await page.getByRole('menuitem', { name: knowledge, exact: true }).count())) return 'the menu doesn’t have Knowledge';
+      await page.keyboard.press('Escape');
+      await page.locator('[role=menu]').waitFor({ state: 'hidden' });
+      await page.locator('[aria-haspopup=dialog]').first().click();
+      await page.getByRole('combobox').fill(knowledge);
+      const found = page.getByRole('option', { name: knowledge }).first();
+      await found.waitFor();
+      return (await found.getAttribute('id'))?.endsWith('knowledge') ? null : `search finds “${await found.innerText()}” first`;
+    },
+  },
+  {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
     width: 1440,
@@ -1852,7 +1906,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'panel: what is refused once it was closed is told by its name, takes the keyboard from nothing, and is sent again from there',
+    name: 'panel: what is refused once it was closed is told by the record’s name, takes the keyboard from nothing, and is sent again from there',
     story: 'p3-stakeholders/asideLate',
     width: 1440,
     run: async (page, lang) => {
@@ -1867,9 +1921,28 @@ const checks: Check[] = [
       await page.getByRole('main').getByRole('button').first().focus();
       const on = (await focused(page)).name;
       await listen(page);
-      const refused = await answered(page, pick(lang, 'It wasn’t saved.', 'لم يُحفظ.'));
+      const refused = await answered(page, `Send the Client a written progress report: ${pick(lang, 'It wasn’t saved.', 'لم يُحفظ.')}`);
       if (refused) return refused;
       if ((await focused(page)).name !== on) return `the keyboard went from "${on}" to "${(await focused(page)).name}"`;
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
+    name: 'panel: what waits for the words to be kept before it is sent is told too, when it is refused once the panel was closed',
+    story: 'p4-kickoff/sentLate',
+    width: 1440,
+    run: async (page, lang) => {
+      const mark = pick(lang, 'Mark as sent', 'تأكيد الإرسال');
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Mark the email as sent', 'تأكيد إرسال الرسالة') });
+      await page.getByRole('main').getByRole('button', { name: mark, exact: true }).click();
+      await panel.waitFor();
+      await panel.getByRole('button', { name: mark, exact: true }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      const refused = await answered(page, pick(lang, 'Mark the email as sent: It wasn’t saved.', 'تأكيد إرسال الرسالة: لم يُحفظ.'));
+      if (refused) return refused;
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
     },
@@ -1894,6 +1967,66 @@ const checks: Check[] = [
       if (told !== 1) return `it is said ${told} times that it wasn’t saved`;
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
+    name: 'an upload with no answer: a template whose panel was closed is told by the file’s name, and nobody hears that it wasn’t added',
+    story: 'p5-organisation/reports',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a template', 'إضافة قالب') });
+      await uploadsBreak(page);
+      await page.getByRole('button', { name: pick(lang, 'Add a template', 'إضافة قالب'), exact: true }).first().click();
+      await panel.waitFor();
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name: pick(lang, 'Choose the file', 'اختيار الملف'), exact: true }).click();
+      await (await chooser).setFiles({ name: 'weekly.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await page.locator('html[data-held]').waitFor({ state: 'attached' });
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      return answered(page, `weekly.docx: ${noAnswer(lang)}`);
+    },
+  },
+  {
+    name: 'an upload with no answer: the panel for a document says that nobody knows, and the file can be sent again',
+    story: 'p4-documents/here',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a file', 'إضافة ملف') });
+      await uploadsBreak(page);
+      await page.getByRole('button', { name: pick(lang, 'Add a file', 'إضافة ملف'), exact: true }).first().click();
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name: pick(lang, 'Choose the file, or drop it here', 'اختيار الملف أو إفلاته هنا') }).click();
+      await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await panel.getByRole('radio', { name: pick(lang, 'Read it', 'قراءته'), exact: true }).click();
+      const add = panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true });
+      await add.click();
+      await answers(page);
+      await panel.getByRole('alert').waitFor({ timeout: 4000 });
+      const said = await panel.getByRole('alert').first().innerText();
+      if (!said.includes(noAnswer(lang))) return `the panel says "${said}"`;
+      await add.click();
+      return page
+        .locator('html[data-held]')
+        .waitFor({ state: 'attached', timeout: 4000 })
+        .then(() => null)
+        .catch(() => 'pressed again, it isn’t sent');
+    },
+  },
+  {
+    name: 'an upload with no answer: a file for a comment isn’t with the comment, and the box says so by its name',
+    story: 'p2-task/commented',
+    width: 1440,
+    run: async (page, lang) => {
+      await uploadsBreak(page);
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: pick(lang, 'Attach a file or a photo', 'إرفاق ملف أو صورة'), exact: true }).click();
+      await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await answers(page);
+      await page.getByRole('alert').first().waitFor({ timeout: 4000 });
+      const said = asWritten(await page.getByRole('alert').first().innerText()).replace(/[\u2066-\u2069]/g, '');
+      return said.includes(`floor_2.docx: ${pick(lang, 'It isn’t attached to the comment.', 'لم يُرفق بالتعليق.')}`) ? null : `the box says "${said}"`;
     },
   },
   {

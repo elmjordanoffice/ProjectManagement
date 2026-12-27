@@ -101,7 +101,8 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
     ...(milestone?.owedToParty ? [[one.facts.owed, w.own(milestone.owedToParty)] as [string, string]] : []),
     [one.facts.planned, plannedOn ? w.long(plannedOn) : one.noDay],
     [one.facts.done, forecast.scope ? w.doneOf(w.tally, forecast.unit, forecast.done, forecast.scope) : w.backlog.releases.empty],
-    ...(groups.length ? [[one.facts.left, releaseLeftText(locale, page.left) ?? w.backlog.releases.allAccepted] as [string, string]] : []),
+    // A sentence in the panel; here it stands in a list of facts, none of which ends in a full stop.
+    ...(groups.length ? [[one.facts.left, releaseLeftText(locale, page.left)?.replace(/\.$/, '') ?? w.backlog.releases.allAccepted] as [string, string]] : []),
   ];
   return (
     <Workbench

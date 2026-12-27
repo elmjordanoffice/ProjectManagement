@@ -156,7 +156,7 @@ const words = {
     empty: 'يُكتب هنا كل سؤال يحتاج إلى بتّ، مع الخيارات المطروحة. وبعد البتّ فيه يبقى سبب القرار معه.',
     late: 'متأخر {days}',
     noneIn: { all: 'لا قرارات بعد.', open: 'لا قرار بالانتظار.', lookback: 'لا قرار حان وقت مراجعته.', decided: 'لا قرار متّخذ بعد.' },
-    whose: { you: 'القرار لك', manager: 'لدى مدير المشروع', with: 'لدى {name}', ready: 'جاهز ولم يُرسل بعد إلى {name}', short: { you: 'بقرارك', manager: 'مدير المشروع' } },
+    whose: { you: 'القرار لك', manager: 'لدى مدير المشروع', with: 'لدى {name}', ready: 'جاهز ولم يُرسل بعد إلى {name}', short: { you: 'أنت', manager: 'مدير المشروع' } },
     noOption: 'بلا خيارات بعد',
     options: plural({ one: 'خيار واحد', two: 'خياران', few: '{count} خيارات', many: '{count} خيارًا', other: '{count} خيار' }),
     chose: 'الخيار المتّخذ: {option}',

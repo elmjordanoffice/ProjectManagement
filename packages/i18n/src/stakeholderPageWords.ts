@@ -27,7 +27,8 @@ const words = {
     noTiming: 'No timing yet',
     plan: { first: 'Plan a message', one: 'Plan one', none: 'None needed', another: 'Add another message', any: 'Add a message', day: 'Set the first day', days: 'Change its days' },
     to: { party: ' to {name}', for: ' for {name}' },
-    settle: 'Settle which one holds',
+    /** What the contract says twice, by the question's own name on the Contract page. */
+    settle: 'Settle “Every two weeks or monthly?”',
     communication: 'Communication plan',
     ahead: 'In the next weeks',
     deal: 'How to deal with each person',
@@ -139,7 +140,7 @@ const words = {
     noTiming: 'بلا توقيت بعد',
     plan: { first: 'تخطيط رسالة', one: 'تخطيط رسالة', none: 'لا حاجة إليها', another: 'إضافة رسالة أخرى', any: 'إضافة رسالة', day: 'تحديد اليوم الأول', days: 'تغيير أيامها' },
     to: { party: ' إلى {name}', for: ' إلى {name}' },
-    settle: 'حسم أيهما المعتمد',
+    settle: 'حسم «كل أسبوعين أم شهريًا؟»',
     communication: 'خطة التواصل',
     ahead: 'في الأسابيع القادمة',
     deal: 'كيفية التعامل مع كل شخص',

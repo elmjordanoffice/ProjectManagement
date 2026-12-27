@@ -126,6 +126,7 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
       onClose={onClose}
       back={{ words: row.name, onPress: onBack }}
       title={w.title}
+      about={row.name}
       sub={row.name}
       foot={
         <>

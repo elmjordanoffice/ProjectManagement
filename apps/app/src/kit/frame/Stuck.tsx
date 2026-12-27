@@ -1,7 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { web } from '../../ui/web';
+import { isWeb, web } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
 import { useInTile } from '../tiles/look';
@@ -27,9 +27,10 @@ export function Stuck({ children }: { children: ReactNode }) {
   const ground = useGround();
   const { covered, inset, away } = useContext(PageInFrameContext);
   const up = Math.max(0, covered - inset);
-  const goes = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.min(away?.get() ?? 0, up) }] }));
+  // Where it stops goes up, and not the thing itself: until it has come that far it goes with the page, under what stands before it.
+  const stops = useAnimatedStyle(() => (isWeb ? { top: covered - Math.min(away?.get() ?? 0, up) } : {}));
   return (
-    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -start, marginEnd: -end, paddingStart: start, paddingEnd: end, backgroundColor: ground }, web({ position: 'sticky', top: covered }), goes]}>
+    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -start, marginEnd: -end, paddingStart: start, paddingEnd: end, backgroundColor: ground }, web({ position: 'sticky' }), stops]}>
       {children}
     </Animated.View>
   );
