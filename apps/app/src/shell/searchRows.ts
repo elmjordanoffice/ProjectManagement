@@ -7,10 +7,11 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
-import { frameWords } from '@almodeer/i18n';
+import { frameWords, knowledgePageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { isManagerRole, useCommitments } from '../commitments/data';
 import { useLook } from '../kit';
+import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useTRPC } from '../lib/trpc';
 import { useCreateAccess } from '../newProject/data';
 import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
@@ -25,6 +26,7 @@ import { useSession } from '../state/session';
 import { initialsOf, isWeb, type IconComponent } from '../ui';
 import {
   ArchiveIcon,
+  BookOpenTextIcon,
   BuildingsIcon,
   CalendarCheckIcon,
   ChartBarHorizontalIcon,
@@ -106,7 +108,7 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
 
 /** The person's spaces, then each page with its space beside it, only those they are offered; and the settings, found by what they hold too. */
 export function usePlaces(words: string): Row[] {
-  const { m, touch } = useLook();
+  const { locale, m, touch } = useLook();
   const { chooseAllProjects, held, org, orgRole, project } = useSession();
   const { spaces } = useNav();
   return useMemo(() => {
@@ -123,11 +125,13 @@ export function usePlaces(words: string): Row[] {
     if (project && runsProject(project.myRole)) place('archive', project.archivedOn ? m.archive.check.title : m.archive.archiving.title, project.name, ArchiveIcon, go(ARCHIVE), m.archive.check.title);
     const area = organisationPages(orgRole);
     const o = m.projects.organisation;
-    if (area.length) place('organisation', o.title, org.name, BuildingsIcon, go(ORGANISATION_HOME), ...area.map((page) => o.pages[page]));
+    if (area.length) place('organisation', o.title, orgName(m, org), BuildingsIcon, go(ORGANISATION_HOME), ...area.map((page) => o.pages[page]));
+    // The organisation's, for its members, whatever project they are on (docs/knowledge-and-archive.md section 3.4).
+    if (orgRole !== 'guest') place('knowledge', m.knowledge.nav.knowledge, orgName(m, org), BookOpenTextIcon, go(KNOWLEDGE_HOME), knowledgePageWords(locale).library.lessons, ...Object.values(m.knowledge.library.kinds));
     const holds = isWeb && !touch ? m.settings.paletteDetail : m.settings.paletteDetailPhone;
     place('settings', m.settings.title, holds, GearSixIcon, go('/settings'), holds, m.account.language, m.account.appearance, m.account.dark, m.account.light, 'English', 'العربية');
     return rows;
-  }, [chooseAllProjects, held.offered, m, org.name, orgRole, project, spaces, touch, words]);
+  }, [chooseAllProjects, held.offered, locale, m, org, orgRole, project, spaces, touch, words]);
 }
 
 /** The lists of the open project that search looks through itself: which of them didn't come, and whether one is still coming. */
