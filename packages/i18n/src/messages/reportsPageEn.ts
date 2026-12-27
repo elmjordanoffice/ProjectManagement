@@ -16,6 +16,8 @@ export const reportsPageEn = {
     /** For whoever a report is given to. */
     readers: plural({ one: '1 report for you', other: '{count} reports for you' }),
     noneForYou: 'No report for you yet',
+    /** A closure pack that whoever reads this answers for the client. */
+    answer: plural({ one: 'A closure pack waits for your answer', other: '{count} closure packs wait for your answer' }),
   },
   line: 'Reports. None goes out until the project manager approves it.',
   lineReader: 'Reports. A report comes here once it has been given to you.',
@@ -90,6 +92,8 @@ export const reportsPageEn = {
     count: plural({ one: 'report given', other: 'reports given' }),
     last: 'The last on {date}',
     none: 'No report has been given to anyone yet.',
+    /** Nothing is marked as given, and somebody has read one at its link. */
+    opened: plural({ one: 'A report was opened by its link. It isn’t marked as given.', other: '{count} reports were opened by their links. They aren’t marked as given.' }),
     all: 'See all of them',
     on: 'Given on {date}',
     onTo: 'Given on {date} to {names}',
@@ -115,6 +119,8 @@ export const reportsPageEn = {
     earlier: 'Earlier ones',
     empty: 'The project’s reports come here once they have been given to you.',
   },
+  /** The pack that the client answers: by which day, and the way to it. */
+  answer: { by: 'Answer by {date}', was: 'An answer was asked for by {date}', go: 'Read and answer', reports: 'Reports for you' },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },
   foot: { communication: 'Communication plan', documents: 'Documents', health: 'Project health' },
   /** The panel that prepares one. */

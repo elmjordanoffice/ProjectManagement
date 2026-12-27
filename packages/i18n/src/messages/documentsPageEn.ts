@@ -14,9 +14,10 @@ export const documentsPageEn = {
     reading: 'Deputy is reading them now. What it finds waits for you to check it.',
     unread: 'Deputy hasn’t read them yet. It takes the dates, the money and the promises out of them, for you to confirm.',
     noContract: 'Start with the contract. Deputy reads its dates, money and promises, and you confirm each one.',
+    /** To a colleague on the project. Whoever is there for the client or a vendor is told nothing of who decides. */
     open: 'The project’s managers decide who reads each file.',
-    /** The same, where some were sent in the project's conversation: beside the ones counted, or all of them. */
-    openMore: plural({ one: 'The project’s managers decide who reads each file. 1 more was sent in the conversation, for everyone who reads it.', other: 'The project’s managers decide who reads each file. {count} more were sent in the conversation, for everyone who reads it.' }),
+    /** Some were sent in the project's conversation: beside the ones counted, or all of them. */
+    openMore: plural({ one: '1 more was sent in the conversation, for everyone who reads it.', other: '{count} more were sent in the conversation, for everyone who reads it.' }),
     openSent: plural({ one: 'It was sent in the conversation, and everyone who reads it can open it.', other: 'They were sent in the conversation, and everyone who reads it can open them.' }),
     noneYet: 'The project’s files stand here once a manager shares them with you.',
   },

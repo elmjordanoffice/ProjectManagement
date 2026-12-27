@@ -184,6 +184,9 @@ export const reportsRouter = router({
       if (!managing) {
         if (input.view !== 'sent') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         const shared = await readSharedReports(tx, input.projectId);
+        const packs = await readSharedPacks(tx, input.projectId);
+        // Who answers for a party is asked by a day; whoever else reads the pack isn't.
+        const answersFor = packs.length ? (await tx.execute<{ party: string | null }>(sql`select app.guest_party(${input.projectId}) as party where not app.project_archived(${input.projectId})`)).rows[0]?.party : null;
         return {
           view: 'shared' as const,
           today,
@@ -207,7 +210,7 @@ export const reportsRouter = router({
           })),
           rules: [],
           // Closure packs shared with them (docs/closure-and-portfolio.md section 4.7): "What did we hand Qamar?" has one answer.
-          others: (await readSharedPacks(tx, input.projectId)).map((p) => ({
+          others: packs.map((p) => ({
             id: p.id,
             kind: 'closure_pack',
             title: p.title,
@@ -215,6 +218,8 @@ export const reportsRouter = router({
             sentOn: p.sent_on,
             sentBy: p.sent_by_name,
             changeRequestId: null as string | null,
+            /** The day by which whoever reads this is to answer it, while it is open. */
+            answerBy: p.outcome === null && p.to_party_id === answersFor ? p.content.answerBy : null,
           })),
         };
       }
@@ -313,6 +318,7 @@ export const reportsRouter = router({
               sentBy: o.sent_by,
               // A change request opens its request's page.
               changeRequestId: o.change_request_id,
+              answerBy: null as string | null,
             }))
           : [];
       const shown =
