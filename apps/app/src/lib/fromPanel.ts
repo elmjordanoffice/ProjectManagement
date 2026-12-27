@@ -109,7 +109,7 @@ export const sentBy = (): PressIn | null => now;
 /** Nobody can read in the panel what became of it. Whose press it was is asked below, so what somebody else had pressed is told to nobody at all. */
 export const unseen = (press: PressIn): boolean => tells !== null && press.panel.gone !== null && (press.repeated || press.panel.gone > press.done);
 
-/** It has just failed: what is said from here on may be the page's own words for it. */
+/** Its answer has just come: what is said from here on may be the page's own words for it. */
 export function ends(press: PressIn | null): void {
   if (press) press.said = said;
 }
@@ -139,7 +139,11 @@ function told(press: PressIn | null, tell: (to: Tells) => void): void {
   if (!press || press.told || !unseen(press)) return;
   press.told = true;
   setTimeout(() => {
-    if (tells && said === press.said && press.whose === whose) tell(tells);
+    if (!tells || said !== press.said || press.whose !== whose) return;
+    const before = said;
+    tell(tells);
+    // This was about one change alone. Another that ended with it is told as well.
+    said = before;
   }, 0);
 }
 

@@ -26,7 +26,9 @@ let lost: Lost[] = [];
 let kept: string[] = [];
 let stop = () => undefined as void;
 const signIn = () => {
-  stop = tellLost({ lost: (one) => lost.push(one), kept: (about) => kept.push(about) }, () => ({ address: '/run/risks', project: 'p' }));
+  // As the message it is told in does.
+  const say = <T,>(all: T[], one: T) => (spoke(), all.push(one));
+  stop = tellLost({ lost: (one) => say(lost, one), kept: (about) => say(kept, about) }, () => ({ address: '/run/risks', project: 'p' }));
 };
 beforeEach(() => {
   [lost, kept] = [[], []];
@@ -65,6 +67,16 @@ describe('a change that fails once its panel was closed', () => {
     lost[0]!.again!();
     await settled();
     expect([sent.mock.calls.length, kept, lost.length]).toEqual([2, ['Set it aside'], 1]);
+  });
+
+  it('is told also where another failed in the same moment, and that it was saved after all also where something else was said meanwhile', async () => {
+    answers(500, 500, 200, 200);
+    await Promise.all([press(add, ({ shut }) => shut()), press(add, ({ shut }) => shut())]);
+    expect(lost.length).toBe(2);
+    for (const { again } of lost) again!();
+    spoke();
+    await settled();
+    expect(kept.length).toBe(2);
   });
 
   it('is left to the panel while that stands, to the page where the press itself shut it, and to whoever has said it, and nothing is said where nothing was to be saved', async () => {

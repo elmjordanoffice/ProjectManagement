@@ -46,7 +46,10 @@ export const queryClient: QueryClient = new QueryClient({
       if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
     },
     // A file that is sent has no name of the server's, and is not heard below.
-    onSuccess: (_data, _sent, _context, change) => void (change.options.mutationKey ? null : rereadMatters(queryClient)),
+    onSuccess: (_data, _sent, _context, change) => {
+      ends(presses.get(change) ?? null);
+      if (!change.options.mutationKey) rereadMatters(queryClient);
+    },
   }),
   defaultOptions: {
     // A save made offline fails at once and says so. Waiting for the connection, it would spin without a word and then
