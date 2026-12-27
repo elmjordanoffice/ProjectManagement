@@ -44,7 +44,7 @@ export const closurePaperEn = {
     accept: 'Accepted',
     approve: 'Approved',
     signed: 'Signed',
-    inApp: 'in Almodeer, {date}',
+    inApp: '{date}',
     onPaper: 'on paper, {date}',
     answerBy: 'Please answer by {date}.',
     prepared: 'Prepared by {name}, {date}',

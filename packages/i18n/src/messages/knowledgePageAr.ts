@@ -62,7 +62,7 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     asList: plural({ one: 'عرضه في قائمة', two: 'عرضهما في قائمة', few: 'عرضها في قائمة', many: 'عرضها في قائمة', other: 'عرضها في قائمة' }),
     due: 'حان وقت مراجعته',
     since: 'منذ {date}',
-    checkedToday: 'روجع اليوم',
+    checkedToday: 'آخر مراجعة اليوم',
     writeTo: 'مراسلة {name}',
     address: 'نسخ العنوان',
     copied: 'نُسخ',

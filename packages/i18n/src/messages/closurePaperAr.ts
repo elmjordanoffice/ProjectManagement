@@ -44,7 +44,7 @@ export const closurePaperAr: typeof closurePaperEn = {
     accept: 'القبول',
     approve: 'الاعتماد',
     signed: 'التوقيع',
-    inApp: 'في التطبيق، {date}',
+    inApp: '{date}',
     onPaper: 'على الورق، {date}',
     answerBy: 'يُرجى الرد بحلول {date}.',
     prepared: 'الإعداد: {name}، {date}',

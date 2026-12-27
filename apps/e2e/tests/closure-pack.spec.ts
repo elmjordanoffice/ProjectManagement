@@ -151,16 +151,16 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await expect(page.getByRole('heading', { name: 'The pack changed after this was written' })).toBeVisible();
   await page.getByRole('button', { name: 'Write it again' }).click();
   await expect(page.getByText('What no record bears out was left out of it.')).toBeVisible({ timeout: 60_000 });
-  await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026.'))).toBeVisible();
+  await expect(sheet.getByText(drawn('Go-live was accepted on 3 November 2026.'))).toBeVisible();
   await expect(page.getByText(drawn('A hand-written test answer, not from Deputy.'))).toBeVisible();
   // The heading licenses no state since the review of Phase 5 (finding 3): neither "hands over" nor the figure is kept.
   await expect(page.getByText('This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.')).toHaveCount(0);
   await expect(page.getByText('The app now serves 14 clinics.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Change it' }).click();
   const letter = page.getByRole('dialog', { name: 'The opening words' });
-  await letter.getByRole('textbox', { name: 'Sentence 1' }).fill('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.');
+  await letter.getByRole('textbox', { name: 'Sentence 1' }).fill('Go-live was accepted on 3 November 2026 by Qamar Health Cluster.');
   await letter.getByRole('button', { name: 'Keep the words' }).click();
-  await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.'))).toBeVisible();
+  await expect(sheet.getByText(drawn('Go-live was accepted on 3 November 2026 by Qamar Health Cluster.'))).toBeVisible();
   await expect(page.getByText(drawn('A hand-written test answer, not from Deputy. Hana Aziz changed it.'))).toBeVisible();
   // What asks stands beside the sheet, one card for each, and the page's action leads to the first of them.
   const approve = page.getByRole('button', { name: 'Approve the pack' });

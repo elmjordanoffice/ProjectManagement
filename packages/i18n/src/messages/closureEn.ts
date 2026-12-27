@@ -123,7 +123,7 @@ export const closureEn = {
     date: 'Date',
     /** On a certificate that was answered. */
     accepted: 'Accepted',
-    signedOff: { app: 'in Almodeer, {date}', paper: 'on paper, {date}' },
+    signedOff: { app: '{date}', paper: 'on paper, {date}' },
     noExceptions: 'none',
     handedFor: 'Handed over for {org}',
   },

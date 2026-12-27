@@ -209,7 +209,7 @@ describe('the letter (gate item 4)', () => {
     const ar = v.documents.find((d) => d.language === 'ar')!.letter;
     // The heading names the document; since the review of Phase 5 (finding 3) it licenses no state, so "This pack hands
     // over the lab results app…", citing it alone, is dropped as the figure is.
-    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([1, 2, true, ['Go-live was accepted in Almodeer on 3 November 2026.']]);
+    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([1, 2, true, ['Go-live was accepted on 3 November 2026.']]);
     expect([ar.kept, ar.dropped, ar.sentences.every((s) => s.origin === 'deputy')]).toEqual([1, 1, true]);
     expect(v.letterFrom).toBe('deputy');
     const action = (await p.owner.query("select status, kept, dropped from assistant_action where task = 'draft_handover_letter' and subject_id = $1", [pack])).rows;
@@ -223,7 +223,7 @@ describe('the letter (gate item 4)', () => {
       id: pack,
       version: v.version,
       language: 'en',
-      sentences: [{ text: 'Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.', from: 0 }],
+      sentences: [{ text: 'Go-live was accepted on 3 November 2026 by Qamar Health Cluster.', from: 0 }],
     });
     expect(en.sentences.map((s) => s.origin)).toEqual(['deputy']);
     const after = (await managerView()).documents.find((d) => d.language === 'en')!.letter.sentences;
@@ -395,7 +395,7 @@ describe('the answer (gate item 9, first run)', () => {
     // The file that is taken from now on says so on its certificate.
     const content = ClosurePackContent.parse((await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content);
     const certificate = JSON.stringify(packExportDoc(content, 'en', v.answer).sections.at(-1));
-    for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: in Almodeer, 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
+    for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
     expect(certificate).not.toMatch(/Please answer/);
     // The photo's page says how far the pack got.
     expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([

@@ -137,7 +137,7 @@ export const closureAr: typeof closureEn = {
     signature: 'التوقيع',
     date: 'التاريخ',
     accepted: 'القبول',
-    signedOff: { app: 'في التطبيق، {date}', paper: 'على الورق، {date}' },
+    signedOff: { app: '{date}', paper: 'على الورق، {date}' },
     noExceptions: 'لا يوجد',
     handedFor: 'سُلِّم عن {org}',
   },

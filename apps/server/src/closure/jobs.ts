@@ -27,6 +27,7 @@ import { signLink as signExportScope, signReportLink } from '../exports/links';
 import { signExportLink } from '../plans/export';
 import { ExportTooLarge, MAX_EXPORT_BYTES, zipPath, type ExportFetch } from '../archive/export';
 import { packExportDoc } from './layout';
+import { withoutOurName } from './ourName';
 import { languagesOf, linesInput, linesKey, readPack, writeContent, type PackRow } from './store';
 
 const DONE: JobOutcome = { outcome: 'done' };
@@ -139,7 +140,7 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
         came[language] = asked[language] !== letterKey(now.content.letter[language]) ? 'theirs' : d.letter.kept === 0 ? 'dropped' : 'written';
         if (came[language] !== 'written') continue;
         letter[language] = {
-          sentences: d.letter.sentences.map((s) => ({ text: s.text, refs: s.refs, origin: 'deputy' as const, by: null })),
+          sentences: d.letter.sentences.map((s) => ({ text: withoutOurName(language, s.text, now.content), refs: s.refs, origin: 'deputy' as const, by: null })),
           kept: d.letter.kept,
           dropped: d.letter.dropped,
           handWritten: model === FIXTURE_MODEL,
