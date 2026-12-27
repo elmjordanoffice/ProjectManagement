@@ -57,6 +57,7 @@ export const rehearsalAr: typeof rehearsalEn = {
       many: 'تنتهي «{task}» في {finish} إن سار الباقي حسب الخطة، بعد موعدها {date} ({source}) بـ{count} يوم عمل.',
       other: 'تنتهي «{task}» في {finish} إن سار الباقي حسب الخطة، بعد موعدها {date} ({source}) بـ{count} يوم عمل.',
     }),
+    no_room_two_dates: 'تنتهي «{task}» في {finish} إن سار الباقي حسب الخطة، ولها في العقد موعدان، {date} و{altDate}.',
     penalty_on_tight_date: 'غرامة التأخير المؤكدة ({penalty}) تسري على «{task}»، ولا هامش قبل موعدها {date}.',
     assumption_under_critical_task: 'الافتراض {number} «{title}» تستند إليه «{task}» على المسار الحرج، وما زال مفتوحًا.',
     assumption_past: 'كان التحقق من الافتراض {number} «{title}» مقررًا بحلول {date}، وما زال مفتوحًا، وتستند إليه «{task}» على المسار الحرج.',

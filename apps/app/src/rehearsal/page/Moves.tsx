@@ -12,9 +12,9 @@ import { betweenOf, datesOf, monthsRound, storyOf } from './reach';
 import type { RoomPage } from './usePage';
 
 /** What an open way to fail does to the dates, drawn. */
-export function Moves({ of, tried, page, w, who }: { of: Picture; tried: boolean; page: RoomPage; w: RehearsalPageWords; who: (id: string) => Person | null }) {
+export function Moves({ of, tried, rested, page, w, who }: { of: Picture; tried: boolean; /** What its days rest on is said over it. */ rested: boolean; page: RoomPage; w: RehearsalPageWords; who: (id: string) => Person | null }) {
   const { locale } = useLook();
-  if (of.kind === 'reach') return <Reach of={of} tried={tried} page={page} w={w} who={who} />;
+  if (of.kind === 'reach') return <Reach of={of} tried={tried} rested={rested} page={page} w={w} who={who} />;
   if (of.kind === 'wait') {
     const risk = riskPageWords(locale, page.today);
     const again = againSaid(of.of, risk);
@@ -60,7 +60,7 @@ function Named({ name, page, fall }: { name: string | null; page: RoomPage; fall
   );
 }
 
-function Reach({ of, tried, page, w, who }: { of: Extract<Picture, { kind: 'reach' }>; tried: boolean; page: RoomPage; w: RehearsalPageWords; who: (id: string) => Person | null }) {
+function Reach({ of, tried, rested, page, w, who }: { of: Extract<Picture, { kind: 'reach' }>; tried: boolean; rested: boolean; page: RoomPage; w: RehearsalPageWords; who: (id: string) => Person | null }) {
   const { layout, locale } = useLook();
   const phone = layout === 'phone';
   const [listed, setListed] = useState(false);
@@ -76,7 +76,7 @@ function Reach({ of, tried, page, w, who }: { of: Extract<Picture, { kind: 'reac
   return (
     <>
       <Words weight="600" heading={3} style={{ marginBottom: 6 }}>
-        {w.moves}
+        {rested ? w.moves : w.movesToPlan}
       </Words>
       <Cascade today={page.today} over={over} rows={rows} tried={tried} onList={() => setListed(true)} />
       <View style={{ marginTop: phone ? 6 : 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24 }}>

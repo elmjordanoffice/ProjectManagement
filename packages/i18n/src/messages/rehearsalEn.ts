@@ -53,6 +53,7 @@ export const rehearsalEn = {
       one: '{task} finishes on {finish} if the rest goes to plan, 1 working day after its date of {date} ({source}).',
       other: '{task} finishes on {finish} if the rest goes to plan, {count} working days after its date of {date} ({source}).',
     }),
+    no_room_two_dates: '{task} finishes on {finish} if the rest goes to plan, and the contract gives it two dates, {date} and {altDate}.',
     penalty_on_tight_date: 'The confirmed delay penalty ({penalty}) applies to {task}, which has no room before {date}.',
     assumption_under_critical_task: '{number} “{title}” rests on {task}, on the critical path, and is still open.',
     assumption_past: '{number} “{title}” was to be verified by {date}, is still open, and rests on {task}, on the critical path.',

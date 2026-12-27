@@ -10,6 +10,7 @@ import { useRouter, type Href } from 'expo-router';
 import { headlines, isolate, rehearsalPageWords, type RehearsalPageWords } from '@almodeer/i18n';
 import { ClauseSources } from '../../contract/clauses';
 import { Stones } from '../../drawings';
+import { Bits } from '../../health/Bits';
 import { Act, Acts, Brief, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useFold } from '../../kit/parts/Fold';
 import { Warning } from '../../kit/parts/Warning';
@@ -206,7 +207,7 @@ function Asked({ items, page, acts, w, first, whole = false }: { items: readonly
             <ItemRow
               key={item.id}
               name={name}
-              note={item.answer ? [w.said[item.answer.answer], ...(item.answer.reason ? [isolate(item.answer.reason)] : [])].join(': ') : item.lead ? w.whenOf(item.lead, !item.way) : ''}
+              note={item.answer ? [w.said[item.answer.answer], ...(item.answer.reason ? [isolate(item.answer.reason)] : [])].join(': ') : item.lead ? <Bits of={w.whenOf(item.lead, !item.way)} /> : ''}
               answered={!!item.answer}
               open={open === item.id}
               onToggle={() => setOpen(open === item.id ? null : item.id)}
