@@ -28,8 +28,8 @@ export const backlogPageAr: typeof backlogPageEn = {
   },
   noRelease: 'لا إصدار بعد.',
   sizes: 'الرقم على البند هو تقديره بالنقاط.',
-  seen: 'يراها {party}',
-  seenMostly: 'يراها {party}، إلا ما كُتب عنده غير ذلك',
+  seen: 'البنود ظاهرة لدى {party}',
+  seenMostly: 'البنود ظاهرة لدى {party}، إلا ما كُتب عنده غير ذلك',
   typing: {
     name: 'اسم البند',
     bug: 'ما الذي لا يعمل',

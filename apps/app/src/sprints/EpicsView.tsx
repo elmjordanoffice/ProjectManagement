@@ -47,7 +47,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
                   <Some of={e.items} w={w}>
                     {(item) => {
                       const at = item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null;
-                      return <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={[item.release ? releaseLabel(locale, item.release) : null, at].filter(Boolean).join(' · ') || null} onOpen={() => onOpen(item.id)} />;
+                      return <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={[item.release && !e.wholeInRelease ? releaseLabel(locale, item.release) : null, at].filter(Boolean).join(' · ') || null} onOpen={() => onOpen(item.id)} />;
                     }}
                   </Some>
                 ) : (
