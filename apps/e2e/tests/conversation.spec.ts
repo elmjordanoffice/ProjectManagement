@@ -335,7 +335,7 @@ test('a file that goes up is told as it starts and once it is there, and one tha
 });
 
 test('Layla keeps the whiteboard’s photo with the project from its message, once; its page leads back to the message for who reads both, and tells the sponsor nothing of it', async ({ browser }) => {
-  const KEEP = 'Keep in the archive';
+  const KEEP = 'Save in the archive';
   const photo = (page: Page) => message(page, 'The whiteboard from this morning');
   const ways = async (page: Page, of: Locator) => {
     await of.hover();
@@ -358,14 +358,14 @@ test('Layla keeps the whiteboard’s photo with the project from its message, on
   const panel = layla.getByRole('dialog', { name: KEEP });
   await expect(panel).toContainText('A copy of its own in Documents, which stays if the message is removed.');
   // A picture is found by what is said of it alone.
-  await expect(panel.getByRole('button', { name: 'Keep it' })).toHaveAccessibleDescription('Say in a few words what it is first');
+  await expect(panel.getByRole('button', { name: 'Save', exact: true })).toHaveAccessibleDescription('Say in a few words what it is first');
   await panel.getByRole('textbox', { name: 'Its name' }).fill('The booking flow on the whiteboard');
   await panel.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('The booking flow as it was drawn with the clinicians.');
   await panel.getByRole('checkbox', { name: 'The sponsor' }).click();
   await expectAccessible(layla);
-  await panel.getByRole('button', { name: 'Keep it' }).click();
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel).toHaveCount(0);
-  await expect(said(layla, 'Kept in the archive.').first()).toBeVisible();
+  await expect(said(layla, 'Saved in the archive.').first()).toBeVisible();
 
   // Asked for again, from the photo itself, it is there already: nothing is filled in, and it opens.
   await photo(layla).getByRole('button', { name: /^Photo: / }).click();
@@ -405,13 +405,13 @@ test('of a message with several files, Layla says which one she keeps', async ({
   await expect(lists.getByRole('button', { name: /^Download .?wards\.txt/ })).toBeVisible();
   await lists.hover();
   await lists.getByRole('button', { name: 'More' }).click();
-  await layla.getByRole('menuitem', { name: 'Keep a file in the archive' }).click();
-  const panel = layla.getByRole('dialog', { name: 'Keep in the archive' });
+  await layla.getByRole('menuitem', { name: 'Save a file in the archive' }).click();
+  const panel = layla.getByRole('dialog', { name: 'Save in the archive' });
   await expect(panel.getByRole('textbox', { name: 'Its name' })).toHaveValue('clinics');
   await panel.getByRole('button', { name: /^Which file: / }).click();
   await layla.getByRole('menuitemradio', { name: 'wards.txt' }).click();
   await expect(panel.getByRole('textbox', { name: 'Its name' })).toHaveValue('wards');
-  await panel.getByRole('button', { name: 'Keep it' }).click();
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel).toHaveCount(0);
   const { items, conversationFiles } = await trpc<{ items: { title: string }[]; conversationFiles: { fileName: string | null }[] }>(layla.request, 'archive.items', { projectId: DEMO.project }, 'query');
   expect([items.filter((i) => ['clinics', 'wards'].includes(i.title)).map((i) => i.title), conversationFiles.map((f) => f.fileName).filter((n) => /clinics|wards/.test(n ?? ''))]).toEqual([['wards'], ['clinics.txt']]);

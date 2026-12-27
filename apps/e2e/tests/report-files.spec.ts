@@ -428,7 +428,7 @@ test.describe('C5: the live link', () => {
     await page.getByRole('button', { name: 'Change it', exact: true }).click();
     const words = page.getByRole('dialog', { name: 'The opening words' });
     await words.getByRole('textbox', { name: 'What the reader gets first' }).fill('The committee is asked to agree the new date of the solution design.');
-    await words.getByRole('button', { name: 'Keep the words' }).click();
+    await words.getByRole('button', { name: 'Save the words' }).click();
     await expect(words).toBeHidden();
     await approveHere(page);
     await expect(again).toHaveCount(0);

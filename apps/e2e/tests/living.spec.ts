@@ -824,7 +824,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   const how = page.getByRole('dialog', { name: 'How it was sent' });
   await expect(how).toContainText('Today, 10 March');
   await how.getByRole('checkbox', { name: 'The team' }).click();
-  await how.getByRole('button', { name: 'Keep these' }).click();
+  await how.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(how).toBeHidden();
   await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'The client has it' })).toBeVisible();
@@ -963,7 +963,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   await expect(steps).toHaveText([/^Prepared/, /^Approve/, /^Send/]);
   await page.getByRole('button', { name: 'Add a note' }).click();
   await page.getByRole('textbox', { name: 'A note to the client' }).fill(PAYMENT_NOTE);
-  await page.getByRole('button', { name: 'Keep the note' }).click();
+  await page.getByRole('button', { name: 'Save the note' }).click();
   await expect(page.getByText('Saved', { exact: true }).first()).toBeAttached();
   await expect(page.getByText(PAYMENT_NOTE).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Draft, not approved').filter({ visible: true }).first()).toBeVisible();

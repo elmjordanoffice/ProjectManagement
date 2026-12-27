@@ -51,7 +51,7 @@ export const outgoingPageAr: typeof outgoingPageEn = {
     first: 'يوم اعتماده',
     readers: 'من يقرؤه أيضًا في التطبيق',
     readersNote: 'تقرؤه إدارة المشروع دائمًا، ويقرؤه كل من لدى العميل بعد إرساله.',
-    keep: 'حفظ التفاصيل',
+    keep: 'حفظ',
     early: 'اعتُمد في {date}، فلا يمكن أن يكون قد أُرسل قبله.',
   },
   day: { today: 'اليوم', yesterday: 'أمس', other: 'تاريخ آخر', choose: 'يلزم اختيار اليوم أولًا', save: 'حفظ اليوم' },

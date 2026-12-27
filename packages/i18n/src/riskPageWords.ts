@@ -193,7 +193,7 @@ const words = {
       saved: 'Saved',
       lesson: { cost: 'Last time this cost {sum}', saving: 'Last time this saved {sum}', plain: 'An earlier project learned from this', from: 'in {project}' },
     },
-    gaps: { title: 'What it lacks', all: 'Gaps', allTitle: 'What the registers lack', none: 'Nothing is missing.', not: 'Not needed here', why: 'Why not', keep: 'Keep the reason', done: 'Not needed here', dismissed: 'Said to be not needed', again: 'Check it again', by: '{name}, {date}', count: plural({ one: '1 gap', other: '{count} gaps' }), some: 'None of these is needed', open: 'Open the entry' },
+    gaps: { title: 'What it lacks', all: 'Gaps', allTitle: 'What the registers lack', none: 'Nothing is missing.', not: 'Not needed here', why: 'Why not', keep: 'Save the reason', done: 'Not needed here', dismissed: 'Said to be not needed', again: 'Check it again', by: '{name}, {date}', count: plural({ one: '1 gap', other: '{count} gaps' }), some: 'None of these is needed', open: 'Open the entry' },
     log: {
       title: 'Full table',
       count: '{count} in the log',

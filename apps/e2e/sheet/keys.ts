@@ -680,7 +680,7 @@ const checks: Check[] = [
     story: 'p2-whatif/slowly',
     width: 1440,
     run: async (page, lang) => {
-      const [hand, keep] = [page.getByRole('slider').first(), page.getByRole('button', { name: pick(lang, 'Keep it', 'حفظه'), exact: true })];
+      const [hand, keep] = [page.getByRole('slider').first(), page.getByRole('button', { name: pick(lang, 'Save it', 'حفظه'), exact: true })];
       const at = () => hand.getAttribute('aria-valuenow');
       const on = pick(lang, 'ArrowRight', 'ArrowLeft');
       await hand.press(on);
@@ -1329,7 +1329,7 @@ const checks: Check[] = [
         const field = panel.getByRole('textbox', { name: pick(lang, 'Name', 'الاسم'), exact: true });
         if ((await field.inputValue()) !== name) return `pressed ${name}, and the panel holds ${await field.inputValue()}`;
       }
-      await panel.getByRole('button', { name: pick(lang, 'Keep the changes', 'حفظ التعديل') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save the changes', 'حفظ التعديل') }).click();
       await panel.waitFor({ state: 'detached' });
       for (const name of names) if ((await main.getByRole('button', { name, exact: true }).count()) !== 1) return `${name} is on the list ${await main.getByRole('button', { name, exact: true }).count()} times`;
       return null;
@@ -1578,7 +1578,7 @@ const checks: Check[] = [
         await open(name);
         await said.waitFor();
       };
-      const [event, paper] = [pick(lang, 'Prepare', 'جهّز'), pick(lang, 'Keep the scan in the archive', 'حفظ النسخة الممسوحة ضوئيًا في الأرشيف')];
+      const [event, paper] = [pick(lang, 'Prepare', 'جهّز'), pick(lang, 'Save the scan in the archive', 'حفظ النسخة الممسوحة ضوئيًا في الأرشيف')];
       const [day, note] = [panel.getByRole('textbox', { name: pick(lang, 'It happened on', 'وقع في') }), panel.getByRole('textbox', { name: pick(lang, 'What happened', 'ما حدث') })];
       await open(event);
       await day.fill('9/3/2027');
@@ -1595,7 +1595,7 @@ const checks: Check[] = [
       if (await said.count()) return 'the paper’s panel says that something was written in it';
       await letter.click();
       await words.fill('The letter of award');
-      await panel.getByRole('button', { name: pick(lang, 'Keep in the archive', 'حفظه في الأرشيف') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save in the archive', 'حفظه في الأرشيف') }).click();
       await again(paper);
       return (await letter.getAttribute('aria-checked')) === 'true' && (await words.inputValue()) === 'The letter of award' ? null : `the paper holds "${await words.inputValue()}"`;
     },
@@ -2371,7 +2371,7 @@ const checks: Check[] = [
       const why = pick(lang, 'The client signs it with the contract.', 'يوقّعه العميل مع العقد.');
       const reason = main.getByRole('textbox', { name: pick(lang, 'Why doesn’t it apply?', 'لماذا لا تنطبق؟') });
       await reason.fill(why);
-      const keep = main.getByRole('button', { name: pick(lang, 'Keep the reason', 'حفظ السبب'), exact: true });
+      const keep = main.getByRole('button', { name: pick(lang, 'Save the reason', 'حفظ السبب'), exact: true });
       await keep.click();
       await lost.waitFor({ timeout: 3000 });
       if ((await reason.inputValue()) !== why) return 'the reason that was typed is gone';
@@ -2438,7 +2438,7 @@ const checks: Check[] = [
       await ways.nth(0).click();
       await why.fill(pick(lang, 'The client has the plan', 'الخطة لدى العميل'));
       await listen(page);
-      await panel.getByRole('button', { name: pick(lang, 'Keep the answer', 'حفظ السبب'), exact: true }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save the answer', 'حفظ السبب'), exact: true }).click();
       await ways.nth(1).click();
       if ((await why.inputValue()) !== '') return `the second panel opened with "${await why.inputValue()}"`;
       await why.fill(words);

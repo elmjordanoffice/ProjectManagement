@@ -117,7 +117,7 @@ async function rested(page: Page): Promise<string> {
 
 /** Keeps what is open and gives it the name the journeys know it by. */
 async function keep(page: Page, name: keyof typeof WHAT_IF_NAMES) {
-  await act(page, 'Keep it').click();
+  await act(page, 'Save it').click();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
   ids[name] = page.url().split('/').at(-1)!;
   await act(page, 'More').click();
@@ -125,7 +125,7 @@ async function keep(page: Page, name: keyof typeof WHAT_IF_NAMES) {
   await panel(page, 'Rename this change').getByRole('textbox', { name: 'Name' }).fill(WHAT_IF_NAMES[name]);
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: words(WHAT_IF_NAMES[name]) })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Changes saved' }).getByRole('link', { name: words(WHAT_IF_NAMES[name]) })).toBeVisible();
 }
 
 test('F4a: What if changes nothing until it is moved: the hosting approval seven weeks late', async ({ browser }) => {
@@ -136,7 +136,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await main(page).getByText('Try something else', { exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
   // Nothing is kept yet, so it asks what might change, from this plan's own work, each question with what that would do.
-  await expect(page.getByRole('heading', { name: 'Nothing kept yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
   await expect(page.getByRole('button', { name: /hosting company.* arrives two weeks late\? .*Go-\u2060?live doesn’t move\.$/ })).toBeVisible();
   await expectAccessible(page);
 
@@ -246,12 +246,12 @@ test('F4c: moving work after go-live drafts a change request and moves nothing',
 
 test('F4d: up to three beside the plan as it is; a fourth refused', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
-  await expect(page.getByText('4 changes kept')).toBeVisible();
+  await expect(page.getByText('4 changes saved')).toBeVisible();
   await page.getByRole('button', { name: 'Side by side' }).or(page.getByRole('link', { name: 'Side by side' })).first().click();
   await expect(page).toHaveURL(/\/plan\/what-if\/compare/);
   // The first three stand there, and the fourth is named, with the way to change which are shown.
   const names = Object.values(WHAT_IF_NAMES);
-  await expect(main(page)).toContainText('Kept but not shown');
+  await expect(main(page)).toContainText('Saved but not shown');
   expect(await trpcRefusal(page.request, 'whatIf.compare', { projectId: DEMO.project, ids: Object.values(ids) }, 'query')).toEqual({ status: 400, message: 'compareThree' });
   await page.goto(`/plan/what-if/compare?ids=${[ids.hosting, ids.overlap, ids.holidays].join(',')}`);
   await expect(main(page).getByText('The plan as it is', { exact: true }).first()).toBeVisible();
@@ -365,7 +365,7 @@ test('F4g: one that was moved is deleted, and what it moved stays in the Schedul
   );
   expect(await trpc(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: made.id, version: made.version }, 'mutation')).toEqual({ ok: true, tasks: 1 });
   await page.goto(`/plan/what-if/${made.id}`);
-  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: 'A longer handbook' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Changes saved' }).getByRole('link', { name: 'A longer handbook' })).toBeVisible();
   await act(page, 'More').click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const asked = panel(page, /^Delete .*A longer handbook/);

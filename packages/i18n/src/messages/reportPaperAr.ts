@@ -84,7 +84,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     fixed: 'هذا الرقم يتبع السجلات دائمًا.',
     source: 'فتح مصدره',
     other: 'كتابة قيمة أخرى',
-    keep: 'حفظ القيمة',
+    keep: 'حفظ',
     back: 'الرجوع إلى السجلات',
     told: { changed: 'في التقرير الآن {value}', back: 'عاد إلى ما في السجلات' },
   },
@@ -169,7 +169,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     readers: 'من يقرؤه أيضًا في التطبيق',
     readersNote: 'تقرؤه إدارة المشروع دائمًا، ويقرؤه العميل بعد تسليمه إليه.',
     readersOurs: 'تقرؤه إدارة المشروع دائمًا.',
-    keep: 'حفظ التفاصيل',
+    keep: 'حفظ',
   },
   download: {
     title: 'تنزيل التقرير',

@@ -65,11 +65,11 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
 
   await ask(page, 'Open risks by attention');
   await expect(answer(page)).toHaveText('3 of the 5 open risks need attention.');
-  await page.getByRole('button', { name: 'Keep this report', exact: true }).click();
-  const keep = page.getByRole('dialog', { name: 'Keep this report' });
+  await page.getByRole('button', { name: 'Save this report', exact: true }).click();
+  const keep = page.getByRole('dialog', { name: 'Save this report' });
   await expect(keep.getByRole('textbox', { name: 'Name' })).toHaveValue('Open risks by attention');
-  await keep.getByRole('button', { name: 'Keep this report', exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Kept reports' }).getByRole('link', { name: /Open risks by attention/ })).toBeVisible();
+  await keep.getByRole('button', { name: 'Save this report', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Saved reports' }).getByRole('link', { name: /Open risks by attention/ })).toBeVisible();
 });
 
 test('C7: "Open risks by party" and "Show each person’s overtime" are refused with code’s explanations', async ({ page }) => {
@@ -100,7 +100,7 @@ test('C7: with Deputy’s answer set aside, the same report is built by choosing
 test('C7: Yousef Karim opens the saved report and sees only the risks they own or are named in', async ({ page }) => {
   await signInAs(page, USERS.yousef.email, CUSTOM);
   await expect(page.getByRole('textbox', { name: 'Ask in words' })).toHaveCount(0);
-  await page.getByRole('list', { name: 'Kept reports' }).getByRole('link', { name: /Open risks by attention/ }).click();
+  await page.getByRole('list', { name: 'Saved reports' }).getByRole('link', { name: /Open risks by attention/ }).click();
   await expect(heading(page, 'Open risks by attention')).toBeVisible();
   await expect(answer(page)).toHaveText('Needs attention: 1 open risk.');
   await expect(page.getByText('Counted from what you may read.')).toBeVisible();
@@ -113,7 +113,7 @@ test('C7: Yousef Karim opens the saved report and sees only the risks they own o
 
 test('C7: the saved report is renamed, and a refused rename or removal is not offered to the team', async ({ page }) => {
   await signInAs(page, USERS.layla.email, CUSTOM);
-  await page.getByRole('list', { name: 'Kept reports' }).getByRole('link', { name: /Open risks by attention/ }).click();
+  await page.getByRole('list', { name: 'Saved reports' }).getByRole('link', { name: /Open risks by attention/ }).click();
   await expect(answer(page)).toHaveText('3 of the 5 open risks need attention.');
   await fromMore(page, 'Rename');
   const rename = page.getByRole('dialog', { name: 'Rename this report' });
@@ -142,7 +142,7 @@ async function lookAt(browser: Browser, locale: 'en' | 'ar', appearance: 'light'
   await expect(page.getByRole('dialog', { name: ar ? 'ما يعدّه التقرير' : 'What the report counts' })).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
-  await page.getByRole('list', { name: ar ? 'التقارير المحفوظة' : 'Kept reports' }).getByRole('link').first().click();
+  await page.getByRole('list', { name: ar ? 'التقارير المحفوظة' : 'Saved reports' }).getByRole('link').first().click();
   await expect(answer(page)).toBeVisible();
   await expectAccessible(page);
   await ctx.close();

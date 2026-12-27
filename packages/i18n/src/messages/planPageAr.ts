@@ -104,7 +104,7 @@ export const planPageAr: typeof planPageEn = {
     from: 'في العقد',
     use: 'استخدام هذا النص',
     skip: 'تركه',
-    keep: 'حفظ ما كُتب',
+    keep: 'حفظ',
     first: 'يلزم كتابة واحد على الأقل أولًا.',
   },
   opinion: {

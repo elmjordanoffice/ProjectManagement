@@ -102,7 +102,7 @@ test('C1: Hana changes a figure by hand, and the note beside it keeps the value 
   await page.getByRole('dialog', { name: 'The figures of: Expected dates of milestones' }).getByRole('button', { name: 'Integration complete: expected if the rest goes to plan' }).click();
   const panel = page.getByRole('dialog', { name: 'Integration complete: expected if the rest goes to plan' });
   await panel.getByRole('textbox', { name: 'Say something else' }).fill('2027-05-20');
-  await panel.getByRole('button', { name: 'Keep this' }).click();
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByText('You see 20 May 2027 because Hana Aziz changed it. The records say 30 May 2027.').first()).toBeVisible();
   await expect(page.getByRole('article').getByRole('button', { name: '20 May 2027, open where it comes from' }).first()).toBeVisible();

@@ -138,7 +138,7 @@ export const closurePaperAr: typeof closurePaperEn = {
   },
   entries: { title: 'إضافة بند من السجلات', body: 'يرد تحت «{part}».', ours: 'لنا وحدنا حتى الآن', none: 'لم يبقَ بند مؤكَّد لإضافته.' },
   words: { title: 'الكلمات الافتتاحية', body: 'أول ما يُقرأ لدى {party}.', line: 'الجملة {n}', add: 'إضافة جملة', out: 'حذف الجملة {n}', keep: 'حفظ الكلمات', language: 'بأي لغة' },
-  by: { title: 'متى يُطلب الرد من {party}؟', field: 'اليوم', keep: 'حفظ اليوم', past: 'مضى هذا اليوم.' },
+  by: { title: 'متى يُطلب الرد من {party}؟', field: 'اليوم', keep: 'حفظ', past: 'مضى هذا اليوم.' },
   give: {
     title: 'تسليمها إلى {party}',
     fixed: 'لا تتغيّر بعد الآن إلا بإعادة فتحها.',
@@ -197,7 +197,7 @@ export const closurePaperAr: typeof closurePaperEn = {
     toNote: 'المعروفون في المشروع من {party}.',
     readers: 'من يقرؤها أيضًا هنا',
     readersNote: 'تقرؤها إدارة المشروع دائمًا، وتُقرأ لدى {party} بعد تسليمها.',
-    keep: 'حفظ التفاصيل',
+    keep: 'حفظ',
   },
   links: {
     title: 'روابط هذه الحزمة',
