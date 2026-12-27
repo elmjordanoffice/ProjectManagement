@@ -6,11 +6,12 @@ import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
+import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
-import { Acts, AtEnd, InPanel, LEVEL } from './Buttons';
+import { Acts, AtEnd, LEVEL } from './Buttons';
 import { usePlace } from './landing';
 import { Unfolds } from './Unfolds';
 

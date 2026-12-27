@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { spoke } from '../lib/fromPanel';
 import { nameStep } from '../lib/instant/naming';
 import { useToast } from '../ui';
 
@@ -26,8 +27,10 @@ export function useSaid(): { success: Say; error: Say; ask: Say } {
       (words, action) => {
         if (tone === 'success' && action) nameStep(action.run, action.name ?? words);
         const hear = hearing.at(-1);
-        if (hear) hear({ tone, words, ...(action ? { undo: action.run } : {}) });
-        else toast[tone](words, action);
+        if (hear) {
+          spoke();
+          hear({ tone, words, ...(action ? { undo: action.run } : {}) });
+        } else toast[tone](words, action);
       };
     return { success: say('success'), error: say('error'), ask: say('asked') };
   }, [toast]);

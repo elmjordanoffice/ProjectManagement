@@ -6,6 +6,7 @@ import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark } from '../../ui/web';
 import { PageArea, usePageWidth } from '../Brief';
+import { slides } from '../frame/useAside';
 import { FrameTop, useScroller } from '../frame/FrameTop';
 import { useKeptClear } from '../frame/room';
 import { Stuck, STUCK } from '../frame/Stuck';
@@ -111,6 +112,7 @@ export function OpenList({ groups, open, onOpen, above, one, below, children }: 
           // Another entry starts at its top.
           key={open}
           {...domProps({ id: beside })}
+          {...slides}
           ref={alone ? scroller : undefined}
           style={[{ flex: 1, backgroundColor: c.paper }, kept]}
           contentContainerStyle={{ paddingTop: phone ? 8 : 32, paddingStart: alone ? columns.start : narrow ? 28 : 56, paddingEnd: columns.end, paddingBottom: foot, maxWidth: alone ? undefined : 1240 }}

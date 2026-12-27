@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
+import { onItsWay } from '../kit/frame/useAside';
 import { useLook } from '../kit/look';
 import { useTheme } from '../theme/ThemeProvider';
 import { shortcutText } from './keys';
@@ -65,7 +66,7 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
       document.body.append(bubble);
       const anchor = host.getBoundingClientRect();
       const size = bubble.getBoundingClientRect();
-      const left = Math.max(EDGE, Math.min(anchor.left + anchor.width / 2 - size.width / 2, window.innerWidth - size.width - EDGE));
+      const left = Math.max(EDGE, Math.min(anchor.left + onItsWay(host) + anchor.width / 2 - size.width / 2, window.innerWidth - size.width - EDGE));
       const below = anchor.bottom + GAP + size.height <= window.innerHeight - EDGE;
       bubble.style.left = `${left}px`;
       bubble.style.top = `${below ? anchor.bottom + GAP : anchor.top - GAP - size.height}px`;
