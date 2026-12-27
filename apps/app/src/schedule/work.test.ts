@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { scheduleWords } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, onlyToStart, owes, rowsOf, sayingsOf, standingOf, type ScheduleRow } from './work';
+import { washOf, washOver } from '../plan/todayState';
+import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, onlyToStart, owes, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
 
 const today = '2027-03-10';
 /** The days that are left of a piece of work, as the server says them. */
@@ -228,6 +229,42 @@ describe('how a row stands', () => {
   });
   it('is done once it is done', () => {
     expect(stands({ status: 'done', late: true })[0]).toBe('done');
+  });
+});
+
+describe('what today asks of a row', () => {
+  const begun = { status: 'in_progress', progress: 'on_track', start: '2027-03-01', finish: '2027-03-21', percentComplete: 40 } as const;
+  it.each([
+    ['en', 'Under way today', 'Behind plan'],
+    ['ar', 'قيد التنفيذ اليوم', 'دون المخطط'],
+  ] as const)('says in words, %s, what its wash says of work that is on today, and beside what else there is to know of it', (locale, words, behind) => {
+    const w = scheduleWords(locale, today);
+    expect(standingToday(only(begun), today, w)).toMatchObject({ words, also: null });
+    expect(standingToday(only({ ...begun, progress: 'behind', behind: true }), today, w)).toMatchObject({ words: behind, also: words });
+  });
+  it('says no such thing of late work, or of work that isn’t on today', () => {
+    const w = scheduleWords('en', today);
+    expect(standingToday(only({ ...begun, late: true, due: '2027-03-07' }), today, w)).toMatchObject({ words: '3 days late', also: null });
+    expect(standingToday(only({ ...begun, start: '2027-03-14' }), today, w)).toMatchObject({ words: 'In progress', also: null });
+  });
+
+  const starts = { start: today, progress: 'not_started' } as const;
+  const missed = { start: '2027-03-01' } as const;
+  const milestone = { milestone: true, start: today, finish: today } as const;
+  it.each<[string, Partial<PlanTask>, plan: 'now' | 'due' | null, fromToday: 'now' | null]>([
+    ['work under way', begun, 'now', 'now'],
+    ['work that starts today', starts, 'now', null],
+    ['work that should have started', missed, 'due', null],
+    ['a milestone due today', milestone, 'due', null],
+    ['late work', { ...begun, late: true }, null, null],
+    ['work that waits', { ...missed, waiting: true }, null, null],
+    ['a milestone that was reached', { ...milestone, status: 'done' }, null, null],
+    ['a phase over today', { ...begun, summary: true }, null, null],
+    ['work to come', {}, null, null],
+  ])('gives %s its wash, or none, and from today only to what is under way', (_, more, plan, fromToday) => {
+    expect(washOf(task(more), today)).toBe(plan);
+    expect(washOver(task(more), today, 'plan')).toBe(plan);
+    expect(washOver(task(more), today, 'today')).toBe(fromToday);
   });
 });
 

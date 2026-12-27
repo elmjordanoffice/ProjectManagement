@@ -59,8 +59,8 @@ export interface Room {
 }
 
 export interface DrawingProps {
-  /** The one sentence a screen reader hears for the picture. */
-  said: string;
+  /** The one sentence a screen reader hears for the picture, where it shows less in less room by its width. */
+  said: string | ((width: number) => string);
   draw: (room: Room) => Drawn;
   /** The clock of a movement from one plan to another, 0 to 1. Landings' words follow it (`wordsAt`). */
   clock?: SharedValue<number>;
@@ -98,7 +98,7 @@ export function Drawing({ said, draw, clock }: DrawingProps) {
   const picture: ViewStyle = { position: 'absolute', top: 0, start: -reach, width: width + reach, height };
   return (
     <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ alignSelf: 'stretch', height, opacity: shown ? 1 : 0, direction: dir }}>
-      <View role="img" aria-label={said} accessible pointerEvents="none" style={[picture, turned]}>
+      <View role="img" aria-label={typeof said === 'string' ? said : said(width)} accessible pointerEvents="none" style={[picture, turned]}>
         {drawn?.under ? layer(drawn.under) : null}
       </View>
       {drawn?.press ? (

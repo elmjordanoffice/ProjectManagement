@@ -14,6 +14,7 @@
  * Schedule"), is also a light wash across the row, said in words too, so the colour is never the only
  * sign. Phases, work already done, late work and work that waits carry none.
  */
+import type { GanttReading } from '@almodeer/charts';
 import type { PlanTask } from './data';
 
 export type TodayState = 'underway' | 'startsToday' | 'shouldHaveStarted' | 'dueToday';
@@ -41,3 +42,19 @@ export function todayState(task: Stated, today: string): TodayState | null {
   if (task.summary || task.milestone || (state !== 'behind' && state !== 'on_track')) return null;
   return task.start <= today && task.finish >= today ? 'underway' : null;
 }
+
+/** What a row is to today: work that is on now, or something that should have come by now. */
+export type Wash = 'now' | 'due';
+
+/**
+ * The light wash a row takes across its name and its days (docs/plan-and-tasks.md, "today in the Schedule"): what is under
+ * way or starts today, and what should have started or is due today. Late work, work that waits and a phase have none.
+ */
+export function washOf(task: Stated, today: string): Wash | null {
+  const state = todayState(task, today);
+  return state === null ? null : state === 'underway' || state === 'startsToday' ? 'now' : 'due';
+}
+
+/** The same on a drawing of the days. From today, everything unfinished starts today and no row says that it should have: only what is under way has its wash. */
+export const washOver = (task: Stated, today: string, reading: GanttReading): Wash | null =>
+  reading === 'today' && todayState(task, today) !== 'underway' ? null : washOf(task, today);

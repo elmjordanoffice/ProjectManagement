@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Commitment } from '@almodeer/domain';
 import type { Piece } from '../commitments/page/view';
+import type { PlanTask } from '../plan/data';
+import { shouldHaveStarted as isDue } from '../tasks/board';
 import { byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
 
 const TODAY = '2027-03-10';
@@ -89,6 +91,26 @@ describe('the work planned to have started', () => {
   it('tells what waits for earlier work apart from what is at risk by itself, and leaves out what starts later', () => {
     const all = [done('1', '2027-01-20'), late('2', 0), piece('3', { state: 'risk', group: 'behind' }), piece('4', { state: 'risk', group: 'risk' }), piece('5'), piece('6')];
     const commitments = all.map((c) => ({ taskId: c.id, start: c.id === '6' ? '2027-04-01' : '2027-03-01', percentComplete: c.id === '5' ? 20 : 0, kept: false, overdue: false, milestone: false, waitsToStart: false })) as unknown as Commitment[];
-    expect(startedCounts(commitments, at(all))).toEqual({ done: 1, onTrack: 1, late: 1, risk: 1, held: 1 });
+    const tasks = all.map((c) => ({ id: c.id })) as PlanTask[];
+    expect(startedCounts(tasks, commitments, at(all))).toEqual({ done: 1, onTrack: 1, late: 1, risk: 1, held: 1 });
+  });
+
+  it('counts what nobody has yet as Tasks does, so that Run never says that none was planned while Tasks says that one should have started', () => {
+    const task = (id: string, over: Partial<PlanTask>) =>
+      ({ id, summary: false, milestone: false, status: 'not_started', start: '2027-03-02', finish: '2027-03-20', percentComplete: 0, progress: 'behind', ready: true, late: false, waiting: false, behind: true, delivered: null, ...over }) as PlanTask;
+    const should = task('1', {});
+    const today = { byId: new Map(), today: TODAY };
+    expect(isDue(should, TODAY)).toBe(true);
+    expect(startedCounts([should], [], today)).toEqual({ done: 0, onTrack: 0, late: 0, risk: 1, held: 0 });
+    const rest = [
+      task('2', { status: 'done', percentComplete: 100, progress: 'done' }),
+      task('3', { late: true }),
+      task('4', { waiting: true, ready: false }),
+      task('5', { status: 'in_progress', percentComplete: 40, progress: 'on_track', behind: false }),
+      task('6', { start: TODAY, progress: 'not_started', behind: false }),
+      task('7', { start: '2027-04-01', progress: 'not_started', behind: false }),
+      task('8', { summary: true, behind: false }),
+    ];
+    expect(startedCounts(rest, [], today)).toEqual({ done: 1, onTrack: 2, late: 1, risk: 0, held: 1 });
   });
 });

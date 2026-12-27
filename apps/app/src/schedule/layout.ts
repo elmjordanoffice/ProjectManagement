@@ -1,5 +1,5 @@
 /** Where everything of the Schedule's drawing stands, worked out for all its rows before any is drawn. */
-import { dayScale, ganttAxis, ganttRange, ganttWords, type DayScale, type GanttAxis, type GanttMarks, type GanttReading, type GanttWords, type Shape } from '@almodeer/charts';
+import { dayScale, ganttAxis, ganttRange, ganttUntil, ganttWords, type DayScale, type GanttAxis, type GanttMarks, type GanttReading, type GanttTold, type GanttWords, type Shape } from '@almodeer/charts';
 import type { SayPart } from '@almodeer/i18n';
 import { barMarks } from './barMarks';
 import { linesIn, type Faces } from './type';
@@ -23,9 +23,16 @@ export interface Ground {
   axis: GanttAxis;
 }
 
-export function groundOf(days: readonly number[], today: number, contract: number | null, room: number, zoom: Zoom, nameWidth: (day: number) => number): Ground {
-  const [from, to] = ganttRange(contract === null ? days : [...days, contract], today);
-  const width = Math.round(Math.max(room, zoom === 'fit' ? 0 : PER[zoom] * (to - from)));
+const perOf = (zoom: Zoom): number => (zoom === 'fit' ? 0 : PER[zoom]);
+
+/** The first day of the drawing and the one it ends before, once every row has room for what it must say. */
+export function rangeOf(days: readonly number[], today: number, contract: number | null, room: number, zoom: Zoom, told: readonly GanttTold[]): readonly [from: number, to: number] {
+  const range = ganttRange(contract === null ? days : [...days, contract], today);
+  return [range[0], ganttUntil(range, told, room, perOf(zoom))];
+}
+
+export function groundOf([from, to]: readonly [from: number, to: number], today: number, contract: number | null, room: number, zoom: Zoom, nameWidth: (day: number) => number): Ground {
+  const width = Math.round(Math.max(room, perOf(zoom) * (to - from)));
   const scale = dayScale(from, to, 0, width);
   return { scale, from, to, width, today, contractX: contract === null ? null : scale.at(contract + 1), todayX: scale.at(today), axis: ganttAxis(scale, from, to, zoom === 'weeks', nameWidth) };
 }
@@ -51,6 +58,19 @@ export interface Drawing {
   sayings: (row: ScheduleRow) => Saying[];
 }
 
+const wideIn = (faces: Faces, parts: readonly SayPart[]) => parts.reduce((sum, part) => sum + faces.wide(part.words, 'small', part.weight ?? '400'), 0) + 6;
+
+/** The days a row's marks take and the least it must say, from which the drawing knows how far to go on. Null where it must say nothing. */
+export function toldOf(row: ScheduleRow, { reading, today, faces, sayings }: Pick<Drawing, 'reading' | 'faces' | 'sayings'> & { today: number }): GanttTold | null {
+  const { from, to, now, began, dues, own, late, done, kind } = row.work;
+  if (kind === 'phase' || done) return null;
+  const least = sayings(row).findLast((one) => one.state);
+  if (!least) return null;
+  const next = reading === 'today' ? now : null;
+  const owed = [...dues, ...(own === null ? [] : [own])];
+  return { from: Math.min(from, began ?? from, ...owed), to: Math.max((next?.[1] ?? to) + 1, late && !next ? today : 0, ...owed.map((day) => day + 1)), width: wideIn(faces, least.parts) };
+}
+
 /** One row of the drawing. */
 export function drawRow(row: ScheduleRow, { ground, height, reading, path, baseline, faces, sayings }: Drawing): Drawn {
   const { scale, width, contractX, todayX, today } = ground;
@@ -61,7 +81,7 @@ export function drawRow(row: ScheduleRow, { ground, height, reading, path, basel
   const line = faces.of('small', '500', faces.locale).lineHeight;
   const tall = height >= line * 2 + 6;
   const measured = says.map(({ parts, state }) => {
-    const whole = parts.reduce((sum, part) => sum + faces.wide(part.words, 'small', part.weight ?? '400'), 0) + 6;
+    const whole = wideIn(faces, parts);
     if (!tall || !state) return { width: whole, narrow: whole, state };
     const text = parts.map((part) => part.words).join('');
     const least = Math.max(...text.split(' ').map(wide)) + 6;
@@ -72,10 +92,10 @@ export function drawRow(row: ScheduleRow, { ground, height, reading, path, basel
   return { marks, stays, words: put ? { ...put, parts: says[put.say]!.parts } : null };
 }
 
-/** The pane of names is as wide as the longest of them, so that none is cut where there is room; past `most` they take two lines. */
-export function paneOf(rows: readonly ScheduleRow[], faces: Faces, { most, before, indent }: { most: number; before: number; indent: (row: ScheduleRow) => number }): number {
+/** The pane of names is as wide as the longest of them and no narrower than `least`, so that none is cut where there is room; past `most` they take two lines. */
+export function paneOf(rows: readonly ScheduleRow[], faces: Faces, { least, most, before, indent }: { least: number; most: number; before: number; indent: (row: ScheduleRow) => number }): number {
   const longest = Math.max(
-    160,
+    least,
     ...rows.map((row) => faces.wide(row.task.name, 'note', row.phase ? '600' : '500') + indent(row) + (row.phase ? 20 + 96 : before + (row.task.commentCount ? 38 : 0))),
   );
   return Math.min(Math.round(most), Math.ceil(longest) + 18);

@@ -35,6 +35,8 @@ async function takeAway(request: APIRequestContext): Promise<void> {
 
 const opened = (page: Page): Locator => page.getByRole('dialog', { name: TASK });
 const opening = (page: Page): Locator => page.getByRole('dialog', { name: w.loading });
+/** The panel of one that was deleted within a day, for whoever works in the plan. */
+const deleted = (page: Page, of = w): Locator => page.getByRole('dialog', { name: of.deleted.title });
 const row = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: new RegExp(TASK) }).first();
 
 /** The panel's own code comes once the page is still. A line that goes before it has come is told of in feel.spec. */
@@ -140,13 +142,14 @@ for (const { on, size } of VIEWS) {
       await leave(page);
     });
 
-    test('a task that somebody else deletes closes its panel and says why, and one that a person deletes in it needs no word more', async ({ browser }) => {
+    test('a task that is deleted elsewhere closes its panel for one that says what it was, and one that a person deletes in it needs no word more', async ({ browser }) => {
       const { page, plan, id } = await before(browser, size);
       plan.now();
       await page.goto(`/plan/schedule?task=${id}`);
       await expect(opened(page)).toContainText(USERS.yousef.name);
       await takeAway(page.request);
-      await expect(said(page, w.gone)).toBeVisible();
+      await expect(deleted(page)).toContainText(TASK);
+      await expect(deleted(page).getByRole('button', { name: w.deleted.back })).toBeVisible();
       await expect(opened(page)).toHaveCount(0);
 
       await page.goto(`/plan/schedule?task=${await add(page.request)}`);
@@ -156,23 +159,38 @@ for (const { on, size } of VIEWS) {
       await expect.poll(async () => (await planNow(page.request)).tasks.some((t) => t.name === TASK)).toBe(false);
       await expect(page.getByRole('button', { name: /^Undo/ }).first()).toBeVisible();
       await expect(said(page, w.gone)).toHaveCount(0);
+      await expect(deleted(page)).toHaveCount(0);
       await leave(page);
     });
   });
 }
 
-test('a link to a task that was deleted and one to a task that never was say the same, in the reader’s language', async ({ browser }) => {
+test('a link to a task that was deleted says what it was to who works in the plan, and to anybody else the same as one to a task that never was, in the reader’s language', async ({ browser }) => {
+  const NEVER = '01a2309e-0000-7000-8000-000000000001';
   const { page, plan, id } = await before(browser, VIEWS[1].size);
   plan.now();
   await takeAway(page.request);
+  const guest = await (await browser.newContext({ viewport: VIEWS[1].size, hasTouch: true, reducedMotion: 'reduce' })).newPage();
+  await signInAs(guest, USERS.omar.email, '/today');
   for (const locale of ['en', 'ar'] as const) {
-    await trpc(page.request, 'me.updatePreferences', { locale }, 'mutation');
-    await presetLook(page, locale, 'light');
-    for (const link of [id, '01a2309e-0000-7000-8000-000000000001']) {
-      await page.goto(`/run/tasks?task=${link}`);
-      await expect(said(page, taskPanelWords(locale, '2027-03-10').gone)).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+    const its = taskPanelWords(locale, '2027-03-10');
+    for (const reader of [page, guest]) {
+      await trpc(reader.request, 'me.updatePreferences', { locale }, 'mutation');
+      await presetLook(reader, locale, 'light');
+    }
+    await page.goto(`/run/tasks?task=${id}`);
+    await expect(deleted(page, its)).toContainText(TASK);
+    await expect(said(page, its.gone)).toHaveCount(0);
+    for (const [reader, link] of [
+      [page, `/run/tasks?task=${NEVER}`],
+      [guest, `/plan/schedule?task=${id}`],
+      [guest, `/plan/schedule?task=${NEVER}`],
+    ] as const) {
+      await reader.goto(link);
+      await expect(said(reader, its.gone)).toBeVisible();
+      await expect(reader.getByRole('dialog')).toHaveCount(0);
     }
   }
+  await leave(guest);
   await leave(page);
 });
