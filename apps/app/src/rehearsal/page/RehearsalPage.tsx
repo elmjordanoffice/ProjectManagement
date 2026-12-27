@@ -4,7 +4,7 @@
  * of four. Deputy writes the ways; with it off, or while it writes, the signs that code found are asked about by themselves.
  * No way carries a chance: Almodeer orders them by how close each is.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { headlines, isolate, rehearsalPageWords, type RehearsalPageWords } from '@almodeer/i18n';
@@ -121,6 +121,13 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
   ) : null;
   const byHand = byWays && rehearsal.handWritten ? w.byHand : null;
   const held = w.heldBy(rehearsal.heldOn, rehearsal.heldBy);
+  // Where Deputy couldn't write the ways, trying once more stands with the words that say so.
+  const failed = noWays(rehearsal) && rehearsal.waysState === 'failed';
+  const again = (
+    <Act small waiting={acts.start.isPending} onPress={onRehearse}>
+      {w.ways.again}
+    </Act>
+  );
   const quiet = (words: string) => (
     <Words as="note" tone="mute" style={{ maxWidth: 640 }}>
       {words}
@@ -136,7 +143,7 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
           <View style={{ marginTop: phone ? 4 : 8, gap: 10 }}>
             {phone && left < items.length ? state : null}
             {rehearsal.readOnly ? quiet(w.keptAs(rehearsal.heldBy)) : phone || !items.length ? null : quiet([byHand, held].filter(Boolean).join(' '))}
-            {page.live ? <Deputy of={rehearsal} w={w} /> : null}
+            {page.live ? <Deputy of={rehearsal} w={w} again={again} /> : null}
             {items.length ? null : quiet(`${held} ${w.checks}`)}
           </View>
           {/* Once Deputy has written its ways, they are asked about in the signs' place. */}
@@ -150,11 +157,7 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
                   {w.ways.more}
                 </Act>
               ) : null}
-              {page.live ? (
-                <Act small waiting={acts.start.isPending} onPress={onRehearse}>
-                  {w.ways.again}
-                </Act>
-              ) : null}
+              {page.live && !failed ? again : null}
               {page.room.earlier.length ? (
                 <Act small onPress={() => onBeside('earlier')}>
                   {w.ways.earlier}
@@ -223,9 +226,12 @@ function Asked({ items, page, acts, w, first, whole = false }: { items: readonly
   );
 }
 
+/** There are signs, and none is joined into a way yet. */
+const noWays = (of: Rehearsal) => !of.ways.length && of.signs.length > 0 && of.waysState !== 'done';
+
 /** Whether Deputy is still joining the signs, couldn't, or is off. The signs can be answered meanwhile. */
-function Deputy({ of, w }: { of: Rehearsal; w: RehearsalPageWords }) {
-  if (of.ways.length || !of.signs.length || of.waysState === 'done') return null;
+function Deputy({ of, w, again }: { of: Rehearsal; w: RehearsalPageWords; again: ReactNode }) {
+  if (!noWays(of)) return null;
   if (of.waysState === 'off') return of.deputy ? null : <Words tone="mute" balance style={{ maxWidth: 640 }}>{w.deputy.off}</Words>;
   const failed = of.waysState === 'failed';
   return (
@@ -237,9 +243,12 @@ function Deputy({ of, w }: { of: Rehearsal; w: RehearsalPageWords }) {
           <ByDeputy size={18} />
         </View>
       )}
-      <Words style={{ flexShrink: 1 }}>
-        {failed ? w.deputy.failed : w.deputy.waiting} <Words tone="mute">{w.deputy.meanwhile}</Words>
-      </Words>
+      <View style={{ flexShrink: 1, alignItems: 'flex-start', gap: 6 }}>
+        <Words>
+          {failed ? w.deputy.failed : w.deputy.waiting} <Words tone="mute">{w.deputy.meanwhile}</Words>
+        </Words>
+        {failed ? again : null}
+      </View>
     </View>
   );
 }

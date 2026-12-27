@@ -30,10 +30,10 @@ const words = {
     movesToPlan: 'What it moves, if the rest goes to plan',
     couldChange: 'What could change it',
     couldHave: 'What could have changed it',
-    measured: 'Work is measured against the Schedule, milestones against the contract.',
-    between: plural({ one: 'The work between: 1 day later', other: 'The work between: {count} days later' }),
-    betweenTo: 'The work between: {least} to {most} days later',
-    betweenSame: 'The work between: no later',
+    measured: 'Work with no agreed date is measured from its place in the Schedule.',
+    between: plural({ one: 'The work between: 1 day late', other: 'The work between: {count} days late' }),
+    betweenTo: 'The work between: {least} to {most} days late',
+    betweenSame: 'The work between: on time',
     why: 'Why this could happen',
     yours: 'Your answer',
     toPlan: 'if the rest goes to plan',
@@ -61,11 +61,13 @@ const words = {
     asks: 'A rehearsal asks how the project could still fail, and what we would change now.',
     addContract: 'Add the contract',
     to: { client: 'Message to the client', someone: 'Message to {name}', sponsor: 'Note to {name}', noSponsor: 'Note to the sponsor', nobody: 'The sponsor' },
-    open: { entry: 'Open {label}', schedule: 'Open the Schedule', lesson: 'Open the lesson', changes: 'Open Scope and quality' },
+    open: { entry: 'Open {label}', check: 'Open {label} to check it', set: 'Open {label} to set it', schedule: 'Open the Schedule', lesson: 'Open the lesson', changes: 'Open Scope and quality' },
     in: { today: 'Today', tomorrow: 'Tomorrow', days: plural({ one: 'In 1 day', other: 'In {count} days' }) },
     /** What a sign is called where it stands by itself. Where the record has a title of its own, that is its name. */
     name: {
       party_task_on_critical_path: '{party} owes {task}',
+      /** Its title says how things are if it holds, which reads as good news by itself. */
+      assumption: 'Not checked: {title}',
       no_room: '{task} has no room before its date',
       little_room: '{task} has little room before its date',
       after: '{task} lands after its date',
@@ -147,9 +149,9 @@ const words = {
     movesToPlan: 'ما يتأخر بسببه، إن سار الباقي حسب الخطة',
     couldChange: 'ما قد يغيّره',
     couldHave: 'ما كان قد يغيّره',
-    measured: 'يُقاس العمل بالجدول الزمني، والمعالم بالعقد.',
-    between: plural({ one: 'العمل بينها: أبعد بيوم واحد', two: 'العمل بينها: أبعد بيومين', few: 'العمل بينها: أبعد بـ{count} أيام', many: 'العمل بينها: أبعد بـ{count} يومًا', other: 'العمل بينها: أبعد بـ{count} يوم' }),
-    betweenTo: 'العمل بينها: أبعد بما بين {least} و{most} يومًا',
+    measured: 'العمل الذي لا موعد متفقًا عليه له يُقاس بمكانه في الجدول الزمني.',
+    between: plural({ one: 'العمل بينها: متأخر يومًا واحدًا', two: 'العمل بينها: متأخر يومين', few: 'العمل بينها: متأخر {count} أيام', many: 'العمل بينها: متأخر {count} يومًا', other: 'العمل بينها: متأخر {count} يوم' }),
+    betweenTo: 'العمل بينها: متأخر ما بين {least} و{most} يومًا',
     betweenSame: 'العمل بينها: في موعده',
     why: 'لماذا قد يحدث هذا',
     yours: 'إجابتك',
@@ -178,10 +180,11 @@ const words = {
     asks: 'التمرين يسأل كيف قد يتعثّر المشروع، وما الذي يمكن تغييره الآن.',
     addContract: 'إضافة العقد',
     to: { client: 'رسالة إلى العميل', someone: 'رسالة إلى {name}', sponsor: 'مذكرة إلى {name}', noSponsor: 'مذكرة إلى الراعي', nobody: 'الراعي' },
-    open: { entry: 'فتح {label}', schedule: 'فتح الجدول الزمني', lesson: 'فتح الدرس', changes: 'فتح النطاق والجودة' },
+    open: { entry: 'فتح {label}', check: 'فتح {label} للتحقق منه', set: 'فتح {label} لتحديد ذلك', schedule: 'فتح الجدول الزمني', lesson: 'فتح الدرس', changes: 'فتح النطاق والجودة' },
     in: { today: 'اليوم', tomorrow: 'غدًا', days: plural({ one: 'بعد يوم واحد', two: 'بعد يومين', few: 'بعد {count} أيام', many: 'بعد {count} يومًا', other: 'بعد {count} يوم' }) },
     name: {
       party_task_on_critical_path: 'عمل مستحق على {party}: {task}',
+      assumption: 'لم يُتحقَّق منه بعد: {title}',
       no_room: 'لا هامش قبل موعد {task}',
       little_room: 'هامش ضيّق قبل موعد {task}',
       after: 'تأخر متوقّع عن موعد {task}',
@@ -331,7 +334,8 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     entries: (n: number) => (n ? pluralise(locale, w.reads.entries, n) : w.reads.empty),
     messageTo: (name: string | null) => (name ? interpolate(w.to.someone, { name: personName(locale, firstName(name)) }) : w.to.client),
     noteTo: (name: string | null) => (name ? interpolate(w.to.sponsor, { name: personName(locale, firstName(name)) }) : w.to.noSponsor),
-    openEntry: (label: string) => interpolate(w.open.entry, { label: own(label) }),
+    /** Opens an entry: by its label, or with what is to be done to it there, where two actions lead to the same one. */
+    openEntry: (label: string, to: 'entry' | 'check' | 'set' = 'entry') => interpolate(w.open[to], { label: own(label) }),
     /** What a sign is called where it stands by itself: the record's own title, or what it says of the work. */
     nameOf: ({ key, facts: f }: SignWordsInput): string => {
       const at = { task: own(f.task), party: own(f.party) };
@@ -343,6 +347,7 @@ export function rehearsalPageWords(locale: Locale, today: string) {
         case 'forecast_after_date':
           return f.task ? interpolate(w.name.forecast_after_date, at) : w.name.finish_after_date;
         case 'assumption_under_critical_task':
+          return interpolate(w.name.assumption, { title: isolate(bare(f.title ?? '')) });
         case 'dependency_soon':
         case 'lesson_offered':
           return bare(f.title ?? '');

@@ -67,7 +67,7 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await page.getByRole('button', { name: 'How they are chosen', exact: true }).click();
   const chosen = page.getByRole('dialog', { name: 'How they are chosen' });
   await expect(chosen).toContainText('Almodeer orders the ways by how close each is');
-  await expect(chosen).toContainText('Kept 4 of 5.');
+  await expect(chosen).toContainText('Kept 4 of the 5 ways written.');
   await page.keyboard.press('Escape');
   await expect(chosen).toHaveCount(0);
   await expect(ways(page)).toContainText([

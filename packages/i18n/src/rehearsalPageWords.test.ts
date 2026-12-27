@@ -59,6 +59,10 @@ describe('when a way to fail bites', () => {
     expect(en.wholeWhen({ key: 'holidays_missing', facts: {} })).toEqual({ before: [{ words: 'No date. The Schedule holds no holidays' }], source: null, after: '.' });
   });
 
+  it('says of an assumption that nobody has checked it, since its title alone reads as good news', () => {
+    expect(both((w) => w.nameOf({ key: 'assumption_under_critical_task', facts: { title: 'The test environments are ready.' } }))).toEqual(['Not checked: The test environments are ready', 'لم يُتحقَّق منه بعد: The test environments are ready']);
+  });
+
   it('never leaves a gap, whatever sign it is', () => {
     for (const key of ['party_task_on_critical_path', 'no_room_before_date', 'penalty_on_tight_date', 'assumption_under_critical_task', 'dependency_soon', 'two_dates', 'holidays_missing', 'acceptance_without_silence_rule', 'one_person_many_critical', 'lesson_offered', 'outside_view', 'forecast_after_date'])
       for (const w of [en, ar]) {
@@ -73,10 +77,10 @@ describe('what the room says of itself', () => {
   it('counts what is left to answer, and how far the work between the dates moves', () => {
     expect(both((w) => w.left(3, 'ways'))).toEqual(['3 to answer', '3 طرق بلا إجابة']);
     expect(bare(ar.left(2, 'signs'))).toBe('مؤشران بلا إجابة');
-    expect(both((w) => w.betweenOf({ least: 35, most: 35 }))).toEqual(['The work between: 35 days later', 'العمل بينها: أبعد بـ35 يومًا']);
-    expect(both((w) => w.betweenOf({ least: 9, most: 35 }))).toEqual(['The work between: 9 to 35 days later', 'العمل بينها: أبعد بما بين 9 و35 يومًا']);
-    expect(bare(en.betweenOf({ least: -3, most: 0 }))).toBe('The work between: no later');
-    expect(both((w) => w.keptOf(4, 1))).toEqual(['Kept 4 of 5.', 'أُبقي منها 4 من أصل 5.']);
+    expect(both((w) => w.betweenOf({ least: 35, most: 35 }))).toEqual(['The work between: 35 days late', 'العمل بينها: متأخر 35 يومًا']);
+    expect(both((w) => w.betweenOf({ least: 9, most: 35 }))).toEqual(['The work between: 9 to 35 days late', 'العمل بينها: متأخر ما بين 9 و35 يومًا']);
+    expect(bare(en.betweenOf({ least: -3, most: 0 }))).toBe('The work between: on time');
+    expect(both((w) => w.keptOf(4, 1))).toEqual(['Kept 4 of the 5 ways written.', 'عدد الطرق المكتوبة 5، وأُبقي على 4 منها.']);
   });
 });
 

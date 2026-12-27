@@ -81,7 +81,7 @@ function Reach({ of, tried, rested, page, w, who }: { of: Extract<Picture, { kin
       <Cascade today={page.today} over={over} rows={rows} tried={tried} onList={() => setListed(true)} />
       <View style={{ marginTop: phone ? 6 : 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24 }}>
         <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
-          {phone && between ? w.betweenOf(between) : w.measured}
+          {phone && between ? w.betweenOf(between) : rows.some((r) => !r.due) ? w.measured : ''}
         </Words>
         <Act small={phone} onPress={() => setListed(true)}>
           {partsWords(locale).asList}
