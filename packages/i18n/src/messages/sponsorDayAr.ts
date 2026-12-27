@@ -36,5 +36,5 @@ export const sponsorDayAr: typeof sponsorDayEn = {
     title: plural({ one: 'مشروعك الآخر', two: 'مشروعاك الآخران', few: 'مشاريعك الـ{count} الأخرى', other: 'مشاريعك الـ{count} الأخرى' }),
     waiting: plural({ one: 'أمر واحد بحاجة إليك', two: 'أمران بحاجة إليك', few: '{count} أمور بحاجة إليك', many: '{count} أمرًا بحاجة إليك', other: '{count} أمر بحاجة إليك' }),
   },
-  preview: { inert: 'أزرار هذه الصفحة تخص الراعي، ولا تعمل هنا.', none: 'لا راعي للمشروع بعد', invite: 'دعوة الراعي' },
+  preview: { inert: 'الأزرار الباهتة تخص الراعي، ولا تعمل هنا.', none: 'لا راعي للمشروع بعد', invite: 'دعوة الراعي' },
 };

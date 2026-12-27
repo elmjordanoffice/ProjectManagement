@@ -43,5 +43,5 @@ export const sponsorDayEn = {
   since: { title: 'Since you last looked', all: 'All that changed' },
   others: { title: plural({ one: 'Your other project', other: 'Your other {count} projects' }), waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }) },
   /** The managers' view of it, from Report. */
-  preview: { inert: 'The buttons on this page are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
+  preview: { inert: 'The faded buttons are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
 };

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { partsWords } from '@almodeer/i18n';
 import { dueSince, finishOf, type Matter } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
-import { BackTo, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { BackTo, PageHead, Pictured, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
 import { HowWeKnow } from '../../status/HowWeKnow';
 import { useBenefits, useBenefitsDue } from '../../benefits/data';
 import { useSponsorHome, type SponsorHome } from '../../status/data';
@@ -77,12 +77,14 @@ export function SponsorPreview({ projectId }: { projectId: string }) {
   );
 }
 
-/** What is there to be read and not pressed. */
+/** What is there to be read and not pressed: the sponsor's page as a picture, its buttons faded. */
 const Inert = ({ on, children }: { on: boolean; children: ReactNode }) =>
   on ? (
-    <View {...domProps({ inert: true })} pointerEvents="none" style={{ display: 'contents' }}>
-      {children}
-    </View>
+    <Pictured.Provider value={true}>
+      <View {...domProps({ inert: true })} pointerEvents="none" style={{ display: 'contents' }}>
+        {children}
+      </View>
+    </Pictured.Provider>
   ) : (
     children
   );
@@ -133,7 +135,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
       <TilePage
         head={
           preview !== undefined ? (
-            <PageHead title={preview} line={say.preview.inert} back={<BackTo {...back!} />} onAsk={ask} />
+            <PageHead title={preview} line={decisions || value ? say.preview.inert : undefined} back={<BackTo {...back!} />} onAsk={ask} />
           ) : n || !data ? (
             <PageHead on={today} title={n ? partsWords(locale).needs(n) : words.tiles.clear} line={line} onAsk={ask} />
           ) : (
