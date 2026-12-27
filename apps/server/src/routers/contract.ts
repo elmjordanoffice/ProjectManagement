@@ -226,6 +226,9 @@ export const contractRouter = router({
           currency: fee?.currency ?? null,
           digits: fee?.digits ?? null,
           feeCitation: fee?.citationId ?? null,
+          // What comes with no words of the contract is the project manager's own.
+          feeByHand: !!input.fee && !input.fee.quote,
+          vatByHand: input.vat.basis !== 'not_stated' && !input.vat.quote,
         };
         const rows = existing
           ? (
@@ -233,17 +236,18 @@ export const contractRouter = router({
                 update contract_setup set client_party_id = ${values.party}, fee_minor = ${values.minor}::bigint, currency = ${values.currency},
                   minor_digits = ${values.digits}::smallint, vat_basis = ${input.vat.basis}, fee_citation_id = ${values.feeCitation}::uuid,
                   vat_citation_id = ${vatCitationId}::uuid, pay_fact_id = ${pay?.id ?? null}::uuid, pay_fact_key = ${pay?.key ?? null},
-                  pay_fact_hash = ${pay?.hash ?? null}, pay_fact_label = ${pay?.label ?? null}, pay_unit = ${payUnit}, confirmed_by = app.user_id(), confirmed_at = now(),
+                  pay_fact_hash = ${pay?.hash ?? null}, pay_fact_label = ${pay?.label ?? null}, pay_unit = ${payUnit},
+                  fee_by_hand = ${values.feeByHand}, vat_by_hand = ${values.vatByHand}, confirmed_by = app.user_id(), confirmed_at = now(),
                   updated_at = now(), version = version + 1
                 where id = ${id} returning version`)
             ).rows
           : (
               await tx.execute<{ version: number }>(sql`
                 insert into contract_setup (id, org_id, project_id, client_party_id, fee_minor, currency, minor_digits, vat_basis, fee_citation_id,
-                  vat_citation_id, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, pay_unit, confirmed_by)
+                  vat_citation_id, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, pay_unit, fee_by_hand, vat_by_hand, confirmed_by)
                 values (${id}, app.org_id(), ${input.projectId}, ${values.party}, ${values.minor}::bigint, ${values.currency}, ${values.digits}::smallint,
                   ${input.vat.basis}, ${values.feeCitation}::uuid, ${vatCitationId}::uuid, ${pay?.id ?? null}::uuid, ${pay?.key ?? null},
-                  ${pay?.hash ?? null}, ${pay?.label ?? null}, ${payUnit}, app.user_id())
+                  ${pay?.hash ?? null}, ${pay?.label ?? null}, ${payUnit}, ${values.feeByHand}, ${values.vatByHand}, app.user_id())
                 returning version`)
             ).rows;
         return { id, version: rows[0]!.version };

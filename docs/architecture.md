@@ -202,7 +202,7 @@ The design is `docs/living-plans.md` sections 4 to 7 and 12.1. The migration is 
 
 | Table | Key fields |
 |---|---|
-| `contract_setup` | the client party; the fee in the currency's smallest unit (halalas for SAR) with its currency; the VAT basis as the contract states it (`excluded`, `included`, `not_stated`); the citations they rest on; the payment-period fact |
+| `contract_setup` | the client party; the fee in the currency's smallest unit (halalas for SAR) with its currency; the VAT basis as the contract states it (`excluded`, `included`, `not_stated`); the citations they rest on, or that the project manager wrote the figure by hand (`fee_by_hand`, `vat_by_hand`), never neither; the payment-period fact, and how its days are counted where its words don't say (`pay_unit`) |
 | `due_rule` | kind (`duty`; `report` and `meeting` are held back by the named check `due_rule_kind_3a`), mode (`once`, `repeats`, `on_event`, `ongoing`), label, who owes it, source (a fact, a clause or the manager), anchor and offset, interval and first date, event kind, what silence means, reminder days, status (`active`, `stopped`, `off_calendar`), confirmed by and on. It stores how a date follows from its source, never the date |
 | `due_mark` | a rule's date marked `done` or `not_needed`, with a note |
 | `acceptance` | the delivered milestone task and the party it is owed to, round, delivered on, review end, status (`delivered`, `defects`, `accepted`, `deemed`), evidence, the instalment it releases, and the round the last new delivery replaced (`replaced`, for its Undo) |

@@ -3,12 +3,16 @@
  * from its first deliverable to its acceptance and its payment request; who may add, change and take back, and who may not; and what
  * Deputy reads later of what somebody had typed, which never stands twice.
  */
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { itemKey } from '@almodeer/ai';
 import { DEMO } from '@almodeer/db';
 import type { ContractItemKind } from '@almodeer/domain';
-import { DEPUTY_OFF, deputyOn, refusal, startHarness, WADI_CONTRACT, type Harness, type Who } from './new-project-setup';
+import { DEPUTY_OFF, deputyOn, refusal, startHarness, type Harness, type Who } from './new-project-setup';
 import { docText } from './living-setup';
+
+/** A contract whose words give a fee. */
+const WITH_FEE = readFileSync(new URL('../../e2e/fixtures/contracts/qamar-lab-contract.docx', import.meta.url));
 
 let h: Harness;
 /** Made with nothing in it: no file, no plan. */
@@ -34,6 +38,8 @@ beforeAll(async () => {
   h = await startHarness();
   h.setAi(DEPUTY_OFF);
   empty = await create('RWD', 'Al Rawda archive');
+  const invite = await h.api('layla').invitations.create.mutate({ email: 'hana@sarab.example', orgRole: 'member', projectId: empty, projectRole: 'co_manager' });
+  await h.api('hana').invitations.accept.mutate({ id: invite.id });
 }, 60_000);
 
 afterAll(async () => {
@@ -82,7 +88,9 @@ describe('a project with no file and no Deputy', () => {
       ['obligation', { owedBy: 'nobody', kind: 'provide', description: 'x', dueRule: null, recurrence: null, noticeDays: null }],
     ] as [ContractItemKind, unknown][])
       expect(await refusal(add(kind, fields)), JSON.stringify(fields)).toEqual({ code: 'BAD_REQUEST', message: 'invalidFields' });
-    expect(await refusal(add('deliverable', deliverable('x'.repeat(1100))))).toEqual({ code: 'BAD_REQUEST', message: 'factTooLong' });
+    // Too much for one field, and too much for the whole.
+    expect(await refusal(add('deliverable', deliverable('x'.repeat(601))))).toEqual({ code: 'BAD_REQUEST', message: 'invalidFields' });
+    expect(await refusal(add('deliverable', deliverable('x'.repeat(600), { description: 'y'.repeat(600) })))).toEqual({ code: 'BAD_REQUEST', message: 'factTooLong' });
   });
 
   it('doesn’t take the same thing twice, whoever adds it and however its letters are written', async () => {
@@ -104,7 +112,7 @@ describe('a project with no file and no Deputy', () => {
     // Its first words again: it is what it was, and its check is still its own.
     await h.api('layla').reading.review.mutate({ action: 'correct', itemId: guide, version: back.version, fields: deliverable('Search guide', { dueDate: '2026-12-20' }) });
     expect(await item(guide)).toMatchObject({ reviewStatus: 'confirmed', extractedFields: null });
-    expect((await checks()).map((c) => c.subjectKey)).toEqual([`deliverable:${itemKey({ kind: 'deliverable', fields: deliverable('Search guide') } as never)}`]);
+    expect((await checks()).map((c) => c.subjectKey)).toEqual([`deliverable:${itemKey({ kind: 'deliverable', fields: deliverable('Search guide', { dueDate: '2026-12-20' }) } as never)}`]);
   });
 
   it('takes an addition back in one step, with the test and the check that came with it, and only as it stands', async () => {
@@ -159,7 +167,7 @@ describe('a project with no file and no Deputy', () => {
     for (const wrong of [{ fee: { amount: '0', currency: 'SAR' } }, { payUnit: undefined }, { fee: { amount: '80000', currency: 'SAR', quote: 'The fee is SAR 80,000' } }])
       expect(await refusal(api.contract.confirm.mutate({ ...basics, ...wrong })), JSON.stringify(wrong)).toEqual({ code: 'BAD_REQUEST', message: 'invalid' });
     await api.contract.confirm.mutate(basics);
-    expect(await setup()).toMatchObject({ fee: { minor: '8000000', currency: 'SAR', quote: null }, vat: { basis: 'excluded', quote: null }, pay: { daysToPay: 30, unit: 'working_days', clause: null, state: 'current' }, confirmed: { by: 'Layla Haddad', on: '2026-12-31' } });
+    expect(await setup()).toMatchObject({ fee: { minor: '8000000', currency: 'SAR', quote: null }, vat: { basis: 'excluded', quote: null }, payment: { daysToPay: 30, unit: 'working_days', clause: null, state: 'current' }, confirmed: { by: 'Layla Haddad', on: '2026-12-31' } });
 
     const share = (await items()).find((i) => i.kind === 'payment_term' && (i.fields as { percentage: number | null }).percentage === 25)!;
     const delivered = await api.acceptance.deliver.mutate({ taskId: milestone.id, deliveredOn: '2026-12-30', reviewRuleId: null, payFactId: share.id });
@@ -185,7 +193,7 @@ describe('a project with no file and no Deputy', () => {
     const now = await setup();
     await h.api('layla').contract.confirm.mutate({ projectId: empty, version: now.version, clientPartyId: now.clientPartyId, fee: { amount: '80000', currency: 'SAR' }, vat: { basis: 'not_stated' }, payFactId: null, payDays: 45, payUnit: 'calendar_days' });
     expect(await terms()).toEqual([45]);
-    expect(await setup()).toMatchObject({ vat: { basis: 'not_stated' }, pay: { daysToPay: 45, unit: 'calendar_days', state: 'current' } });
+    expect(await setup()).toMatchObject({ vat: { basis: 'not_stated' }, payment: { daysToPay: 45, unit: 'calendar_days', state: 'current' } });
   });
 });
 
@@ -307,9 +315,11 @@ describe('what Deputy reads later of what was typed', () => {
 it('reads a contract in a project whose facts were typed first', async () => {
   // The words are typed before the file is there; the file is then read for its fee, without Deputy.
   h.setAi(DEPUTY_OFF);
-  const later = await create('LTR', 'Refill app');
-  await h.api('layla').reading.add.mutate({ projectId: later, kind: 'deliverable', fields: deliverable('Refill app') });
-  expect((await h.upload('layla', later, WADI_CONTRACT, 'contract.docx')).status).toBeLessThan(300);
+  const later = await create('LTR', 'Lab results app');
+  await h.api('layla').reading.add.mutate({ projectId: later, kind: 'deliverable', fields: deliverable('Lab results app') });
+  expect((await h.upload('layla', later, WITH_FEE, 'contract.docx')).status).toBe(201);
   await h.built.worker.drain();
-  expect((await h.api('layla').contract.propose.query({ projectId: later })).fees.length).toBeGreaterThan(0);
+  const { fees } = await h.api('layla').contract.propose.query({ projectId: later });
+  expect(fees).toEqual([expect.objectContaining({ amount: '1200000.00', currency: 'SAR', quote: expect.stringContaining('SAR 1,200,000.00') })]);
+  expect((await items(later)).map((i) => (i.fields as { title: string }).title)).toEqual(['Lab results app']);
 });

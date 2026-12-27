@@ -146,13 +146,19 @@ export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days:
 }
 
 /** Takes back what was just added, all of it in one step. Each stays among what was left out, from where it can be put back. */
-export async function takeBack(tx: Tx, { facts, check, reason }: Added & { reason: string }): Promise<void> {
+export async function takeBack(tx: Tx, { projectId, facts, check, reason }: Added & { projectId: string; reason: string }): Promise<void> {
+  // One of another project isn't found here, whoever asks.
+  const here = async (table: 'quality_check' | 'contract_item', id: string) => {
+    if (!(await tx.execute(sql`select 1 from ${sql.identifier(table)} where id = ${id} and project_id = ${projectId}`)).rows[0]) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  };
   if (check) {
+    await here('quality_check', check.id);
     const rows = (await tx.execute<{ version: number }>(sql`update quality_check set state = 'set_aside', set_aside_reason = ${reason}
                                                              where id = ${check.id} and version = ${check.version} and state <> 'set_aside' returning version`)).rows;
     await expectUpdated(tx, rows, 'quality_check', check.id);
   }
   for (const { id, version } of facts) {
+    await here('contract_item', id);
     const rows = (await tx.execute<{ version: number }>(sql`update contract_item set review_status = 'rejected', rejection_reason = 'not_relevant', review_note = null, reviewed_by = app.user_id(), reviewed_at = now(),
                                                                version = version + 1, updated_at = now()
                                                              where id = ${id} and version = ${version} and origin = 'manual' returning version`)).rows;

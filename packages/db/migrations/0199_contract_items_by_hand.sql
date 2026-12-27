@@ -24,6 +24,7 @@ begin
   new.added_by := case when new.origin = 'manual' then coalesce(app.user_id(), new.added_by) end;
   return new;
 end $$;
+revoke all on function app.stamp_added_by() from public;
 create trigger contract_item_added_by before insert on contract_item for each row execute function app.stamp_added_by();
 
 -- A fact that a person typed and then changed keeps what they first typed, also while it is taken back: putting it back finds the same
@@ -65,16 +66,21 @@ grant execute on function app.take_off_quotes(uuid, uuid[]) to almodeer_app;
 
 -- About the contract, typed. The fee, the basis of its VAT and how the days to pay are counted still come with their words where the
 -- contract's file has them. Where it hasn't, or there is no file, the project manager who confirms them says them: `confirmed_by` and
--- `confirmed_at` are whose word it is, and the app says that no clause stands behind the figure.
+-- `confirmed_at` are whose word it is, and the app says that no clause stands behind the figure. The row says which of the two it is, so a
+-- figure rests on its quote or on somebody's word, and never on neither.
 alter table contract_setup
   drop constraint contract_setup_check1,
   drop constraint contract_setup_check2,
-  add constraint contract_setup_fee_quote_check check (fee_citation_id is null or fee_minor is not null),
-  add constraint contract_setup_vat_quote_check check (vat_citation_id is null or coalesce(vat_basis in ('excluded', 'included'), false)),
+  add column fee_by_hand boolean not null default false,
+  add column vat_by_hand boolean not null default false,
+  add constraint contract_setup_fee_quote_check check (
+    case when fee_minor is null then fee_citation_id is null and not fee_by_hand else (fee_citation_id is null) = fee_by_hand end),
+  add constraint contract_setup_vat_quote_check check (
+    case when coalesce(vat_basis in ('excluded', 'included'), false) then (vat_citation_id is null) = vat_by_hand else vat_citation_id is null and not vat_by_hand end),
   -- How the days to pay are counted, where the term's own words don't say it.
   add column pay_unit text check (pay_unit in ('calendar_days', 'working_days')),
   add constraint contract_setup_pay_unit_with_term check (pay_unit is null or pay_fact_id is not null);
-grant update (pay_unit) on contract_setup to almodeer_app;
+grant update (pay_unit, fee_by_hand, vat_by_hand) on contract_setup to almodeer_app;
 
 -- As migration 0013 has it, and a fact added by hand with no clause is cited by an empty list: there is nothing to quote. One that has a
 -- quote is still cited by it. A delivery is never counted as accepted on such a fact: app.record_deemed_acceptance asks for the quote itself.

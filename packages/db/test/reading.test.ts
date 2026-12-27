@@ -340,7 +340,9 @@ describe('a fact added by hand (migration 0199)', () => {
   });
 
   it('is cited by nothing while it has no quote, and by its quote once it has one', async () => {
-    await app.as(U.layla.id, DEMO.org, async (q) => {
+    // Only the guards of the database ask this, as its owner.
+    await owner.as(null, null, async (q) => {
+      await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
       const { id } = await add(q);
       const cites = async (ids: string[], fact = id) => (await q('select app.cites_fact($1::jsonb, $2, $3) as is', [JSON.stringify(ids), DEMO.project, fact]))[0]!.is;
       expect(await cites([])).toBe(true);
