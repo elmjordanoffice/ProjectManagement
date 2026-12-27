@@ -25,7 +25,7 @@ import { currentFacts, linkFrom, type LiveFact } from './load';
  * - no_setup: "About the contract" is not confirmed;
  * - instalment_changed: the instalment's fact changed or is gone since it was picked;
  * - payment_period_changed: the payment term confirmed in "About the contract" changed or is gone;
- * - payment_period_unclear: its quote does not say plainly how its days are counted;
+ * - payment_period_unclear: its quote does not say plainly how its days are counted, and nobody has said it;
  * - duplicate: another delivery or another live payment request already claims the instalment.
  */
 export type PaymentProblem = ComposeProblem | 'no_setup' | 'instalment_changed' | 'payment_period_changed' | 'payment_period_unclear' | 'duplicate';
@@ -53,6 +53,9 @@ function choiceOf(setup: SetupRow | undefined, instalment: LiveFact): MethodChoi
   return { percent: percentage, percentage: figures.percentage?.toString() ?? null, amount: figures.amount?.toString() ?? null, currency: setup.currency, digits: setup.minor_digits };
 }
 
+/** How the days to pay are counted. */
+export type DueCount = 'calendar_days' | 'working_days';
+
 export type SetupRow = {
   id: string;
   client_party_id: string;
@@ -66,16 +69,20 @@ export type SetupRow = {
   pay_fact_key: string | null;
   pay_fact_hash: string | null;
   pay_fact_label: string | null;
+  /** How the days to pay are counted, said by the project manager where the term's own words don't. */
+  pay_unit: DueCount | null;
   confirmed_by: string;
+  confirmed_by_name: string | null;
+  confirmed_at: Date;
   version: number;
 };
 
 export async function readSetup(tx: Tx, projectId: string): Promise<SetupRow | undefined> {
   return (
     await tx.execute<SetupRow>(
-      sql`select id, client_party_id, fee_minor::text, currency, minor_digits, vat_basis, fee_citation_id, vat_citation_id,
-                 pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, confirmed_by, version
-          from contract_setup where project_id = ${projectId}`,
+      sql`select s.id, s.client_party_id, s.fee_minor::text, s.currency, s.minor_digits, s.vat_basis, s.fee_citation_id, s.vat_citation_id,
+                 s.pay_fact_id, s.pay_fact_key, s.pay_fact_hash, s.pay_fact_label, s.pay_unit, s.confirmed_by, u.name as confirmed_by_name, s.confirmed_at, s.version
+          from contract_setup s left join app_user u on u.id = s.confirmed_by where s.project_id = ${projectId}`,
     )
   ).rows[0];
 }
@@ -99,7 +106,7 @@ export async function myLanguage(tx: Tx): Promise<'en' | 'ar'> {
  * How the payment period's days are counted, read from the quotes of the payment term: calendar
  * days unless a quote says working days. Null when no quote says plainly, or two disagree.
  */
-export function dueUnitOf(quotes: readonly string[], days: number): 'calendar_days' | 'working_days' | null {
+export function dueUnitOf(quotes: readonly string[], days: number): DueCount | null {
   const units = new Set(quotes.map((q) => dueUnitFromQuote(q, days)).filter((u) => u !== null));
   return units.size === 1 ? [...units][0]! : null;
 }
@@ -157,10 +164,11 @@ async function compose(
   if (!termLink || !term || term.item.kind !== 'payment_term' || term.item.fields.daysToPay === null) return { ok: false, problem: 'payment_period_changed' };
   const days = term.item.fields.daysToPay;
   const termQuotes = await quotesOf(tx, termLink.id);
-  const unit = dueUnitOf(
-    termQuotes.map((q) => q.quote),
-    days,
-  );
+  const unit =
+    dueUnitOf(
+      termQuotes.map((q) => q.quote),
+      days,
+    ) ?? setup.pay_unit;
   if (!unit) return { ok: false, problem: 'payment_period_unclear' };
   if (instalment.item.kind !== 'payment_term') return { ok: false, problem: 'instalment_changed' };
   const fields = instalment.item.fields;
@@ -175,7 +183,7 @@ async function compose(
     },
     method: options.method,
     fee:
-      setup.fee_minor !== null && setup.currency !== null && setup.minor_digits !== null && setup.fee_citation_id !== null
+      setup.fee_minor !== null && setup.currency !== null && setup.minor_digits !== null
         ? { minor: BigInt(setup.fee_minor), digits: setup.minor_digits, currency: setup.currency, citationId: setup.fee_citation_id }
         : null,
     vat: { basis: setup.vat_basis ?? 'not_stated', citationId: setup.vat_citation_id },

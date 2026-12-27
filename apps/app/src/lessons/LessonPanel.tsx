@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
 import type { LessonPageWords } from '@almodeer/i18n';
+import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, AwaitedPanel, Facts, Field, Go, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useProjectCurrency } from '../knowledge/cost';
@@ -78,6 +79,7 @@ function Opened({ id, read, w, acts, onClose, onAsk }: Omit<Parameters<typeof Op
   const e = [...read.drafts, ...read.lessons].find((x) => x.id === id);
   const lessons = useEntries('lessons');
   const looked = useLooked(id, !!e, lessons);
+  const talk = useSaidOf({ type: 'register_entry', id });
   if (!e) return <AwaitedPanel looked={looked} reading={lessons} title={m.registerPages.names.lessons} gone={m.registerPages.sheet.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={onClose} />;
   const draft = e.state === 'draft';
   const tags = both(e.tags, locale === 'ar');
@@ -103,6 +105,11 @@ function Opened({ id, read, w, acts, onClose, onAsk }: Omit<Parameters<typeof Op
         <Told e={e} />
         {draft ? null : <Shared e={e} edits={read.edits} w={w} acts={acts} />}
         <Origins e={e} w={w} />
+        {talk ? (
+          <Said label={talk.w.title}>
+            <SaidOf of={talk} />
+          </Said>
+        ) : null}
         <Facts
           of={[w.writtenOn(e.raisedOn, e.owner?.name ?? null), ...(tags ? [`${m.knowledge.tags.label}: ${tags}`] : [])]}
         />
@@ -144,12 +151,13 @@ function Shared({ e, edits, w, acts }: { e: Entry; edits: boolean; w: LessonPage
   const did = useDid();
   const [scope, setScope] = useState<LessonScope>(e.scope);
   const { share } = acts;
+  const { isPending, error } = share.of(e.id);
   if (!edits) return <Said label={s.question}>{s[e.scope === 'organisation' ? 'shared' : 'kept']}</Said>;
   const press = async (next: LessonScope) => {
-    if (next === scope || share.isPending) return;
+    if (next === scope || isPending) return;
     let { version } = e;
     const turn = async (to: LessonScope) => {
-      version = (await share.mutateAsync({ id: e.id, version, scope: to })).version;
+      version = (await share.mutateAsync({ e: { id: e.id, version }, scope: to })).version;
       setScope(to);
     };
     await turn(next).then(
@@ -161,7 +169,7 @@ function Shared({ e, edits, w, acts }: { e: Entry; edits: boolean; w: LessonPage
     <View>
       <Label>{s.question}</Label>
       <Scope value={scope} onChange={(next) => void press(next)} />
-      <Refused error={share.error} w={w} />
+      <Refused error={error} w={w} />
     </View>
   );
 }
@@ -193,6 +201,7 @@ function Applied({ e, w, acts }: { e: Entry; w: LessonPageWords; acts: LessonAct
   const say = useSaid();
   const did = useDid();
   const { status } = acts;
+  const { isPending, error } = status.of(e.id);
   if (!e.canSetStatus || e.status === 'applied')
     return e.status === 'applied' ? (
       <Words as="note" weight="600">
@@ -203,7 +212,7 @@ function Applied({ e, w, acts }: { e: Entry; w: LessonPageWords; acts: LessonAct
     const was = e.status;
     let { version } = e;
     const turn = async (to: string) => {
-      version = (await status.mutateAsync({ id: e.id, version, status: to })).version;
+      version = (await status.mutateAsync({ e: { id: e.id, version }, status: to })).version;
     };
     await turn('applied').then(
       () => say.success(w.appliedDone, { label: m.plan.undo, run: did(w.appliedDone, () => turn(was), () => turn('applied')) }),
@@ -212,10 +221,10 @@ function Applied({ e, w, acts }: { e: Entry; w: LessonPageWords; acts: LessonAct
   };
   return (
     <View style={{ alignItems: 'flex-start' }}>
-      <Second onPress={() => void press()} waiting={status.isPending}>
+      <Second onPress={() => void press()} waiting={isPending}>
         {w.applied}
       </Second>
-      <Refused error={status.error} w={w} />
+      <Refused error={error} w={w} />
     </View>
   );
 }
@@ -226,6 +235,7 @@ export function ConfirmLesson({ of, w, acts, onClose }: Base & { of: Entry }) {
   const tell = useTell();
   const [scope, setScope] = useState<LessonScope>(DEFAULT_LESSON_SCOPE);
   const { confirm } = acts;
+  const { isPending, error } = confirm.of(of.id);
   return (
     <Panel
       open
@@ -233,8 +243,8 @@ export function ConfirmLesson({ of, w, acts, onClose }: Base & { of: Entry }) {
       title={m.knowledge.scope.confirm}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={confirm.error} w={w} />
-          <Go wide waiting={confirm.isPending} onPress={() => confirm.mutate({ e: of, scope }, { onSuccess: () => (tell(w.confirmed), onClose()) })}>
+          <Refused error={error} w={w} />
+          <Go wide waiting={isPending} onPress={() => confirm.mutate({ e: of, scope }, { onSuccess: () => (tell(w.confirmed), onClose()) })}>
             {m.knowledge.scope.confirm}
           </Go>
         </View>
@@ -259,6 +269,7 @@ export function ConfirmLesson({ of, w, acts, onClose }: Base & { of: Entry }) {
 export function LessonAside({ of, w, acts, onClose, onDone }: Base & { of: Entry; onDone: () => void }) {
   const [why, setWhy] = useState('');
   const { aside } = acts;
+  const { isPending, error } = aside.of(of.id);
   return (
     <Panel
       open
@@ -266,8 +277,8 @@ export function LessonAside({ of, w, acts, onClose, onDone }: Base & { of: Entry
       title={w.aside.title}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={aside.error} w={w} />
-          <Second wide waiting={aside.isPending} onPress={() => aside.mutate({ e: of, reason: why.trim() || null }, { onSuccess: () => (onDone(), onClose()) })}>
+          <Refused error={error} w={w} />
+          <Second wide waiting={isPending} onPress={() => aside.mutate({ e: of, reason: why.trim() || null }, { onSuccess: () => (onDone(), onClose()) })}>
             {w.aside.act}
           </Second>
         </View>
@@ -307,11 +318,11 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
   const [more, setMore] = useState(!!of || !!correction.back);
   const [tried, setTried] = useState(false);
   const sum = costFromDraft(cost, currency);
-  const save = of ? acts.correct : acts.write;
+  const { isPending, error } = of ? acts.correct.of(of.id) : acts.write;
   const press = () => {
     setTried(true);
     if (sum === undefined) setMore(true);
-    if (!draft.title.trim() || sum === undefined || save.isPending) return;
+    if (!draft.title.trim() || sum === undefined || isPending) return;
     const close = () => (onDone(), onClose());
     if (!of) {
       const { entry, fields, tags } = asSent(draft, sum);
@@ -370,8 +381,8 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
       title={of ? p.correct : p.title}
       foot={
         <View style={{ gap: 10 }}>
-          {save.error ? httpStatus(save.error) === 409 && of ? <NotSaved error={save.error} why={stands.why} /> : <Refused error={save.error} w={w} /> : null}
-          <Go wide onPress={press} waiting={save.isPending}>
+          {error ? httpStatus(error) === 409 && of ? <NotSaved error={error} why={stands.why} /> : <Refused error={error} w={w} /> : null}
+          <Go wide onPress={press} waiting={isPending}>
             {of ? p.save : w.add}
           </Go>
         </View>

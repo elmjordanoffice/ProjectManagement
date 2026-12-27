@@ -9,6 +9,7 @@ import { panelOf, unfold } from './plan-pages';
  * - Layla brings a vendor's company onto the project with somebody who won't sign in, gives them a task and writes down how
  *   sure they said they are.
  * - She adds a colleague who will sign in and gives them a task before they accept. They accept, and find it on their tasks.
+ * - She looks for somebody on a task, finds that they aren't on the project yet, and adds them there: the task is theirs at once.
  * - She corrects a name, and takes back somebody she has just added.
  * - Maha, an administrator with no part in the project, still invites somebody by their address alone, and adds nobody.
  */
@@ -120,6 +121,24 @@ for (const [where, phone, made] of [
     await theirs.context().close();
   });
 }
+
+test('somebody who isn’t on the project yet is added from the task they are to do, and has it at once', async ({ browser }) => {
+  const page = await open(browser, USERS.layla.email, null, true);
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+  await page.goto(`/run/tasks?task=${tasks.find((t) => t.name === BOOKING)!.id}`);
+  await panelOf(page, BOOKING).getByRole('button', { name: /Press to change who does it|^Nobody has it yet$/ }).click();
+  const who = page.getByRole('dialog', { name: 'Who does it' });
+  await who.getByRole('button', { name: /^Someone else/ }).click();
+  await who.getByRole('searchbox', { name: 'Find a name' }).fill('Widad Barakat');
+  await who.getByRole('button', { name: 'Someone who isn’t on the project yet' }).click();
+  // The name they were looked for by is written already, and the way back leads to the task's own people.
+  const adding = page.getByRole('dialog', { name: 'Add someone' });
+  await expect(adding.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Widad Barakat');
+  await adding.getByRole('radio', { name: /^Sarab Systems/ }).click();
+  await adding.getByRole('button', { name: 'Add them', exact: true }).click();
+  await expect(who.getByRole('list', { name: 'Does it now' }).getByRole('button', { name: 'Take Widad Barakat off it' })).toBeVisible();
+  await page.context().close();
+});
 
 test('a name written wrongly is corrected, and so is a company’s; whoever has an account changes their own', async ({ browser }) => {
   const page = await open(browser, USERS.layla.email, '/plan/team', false);

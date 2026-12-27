@@ -137,7 +137,7 @@ A failure in any of these fails the build.
 1. **Next step.** As now. Then, when nothing earlier applies, the first of these:
    1. "Set the contract's dates", while a confirmed fact has no place;
    2. "Approve Payment request 1" or another draft waiting for approval (manager only);
-   3. "Mark Solution design accepted as done", when an accepted milestone is still open in the plan;
+   3. "Mark Solution design accepted as done", when an accepted milestone is still open in the plan; *(On Today it is one of the things that need them, section 6.1.)*
    4. "Check the client's request", for the oldest request not yet decided (3b).
 2. **Waiting for your decision.** The Phase 2 rows stay. New rows appear only when there is something:
    - "{n} dates to set";
@@ -257,11 +257,22 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
 The project manager confirms these once. The co-manager can read them.
 
 - **The client party.** It is pre-set when the project has one client party.
-- **The fee.** Code looks for an amount next to a currency code in the contract's passages. In the demo it finds clause 8.1: "The total fee is SAR 4,800,000". Every match is listed with its quote, and the manager picks one. Code never picks. The quote is stored as a verified citation. When nothing is found, the screen says so.
+- **The fee.** Code looks for an amount next to a currency code in the contract's passages. In the demo it finds clause 8.1: "The total fee is SAR 4,800,000". Every match is listed with its quote, and the manager picks one. Code never picks. The quote is stored as a verified citation. When nothing is found, the screen says so, and the project manager can write the fee and its currency themselves.
 - **VAT.** Excluded, included or not stated, read from the same passage ("excluding VAT"). No rate is asked for, because the contract gives none.
-- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days.
+- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days. Where no term gives them, the project manager writes the days and which of them count; that makes a payment term like any other. Where a term's own words don't say which days count, they are asked for that alone.
+
+A figure that was written and not found has no clause beside it. Under the four the page says who wrote it and on which day.
 
 This adds nothing to the reading. The demo still has 33 facts, 4 issues and 3 questions.
+
+**Any fact can be added by hand** (migration 0199), with or without Deputy and with or without the contract's file, by the project manager or the co-manager: a deliverable, an acceptance test, an obligation (the page says "promise"), a milestone, a payment, a penalty, a line of the scope, a party, and what the agreement is for with its dates.
+
+- **It is confirmed as it is added.** It keeps who added it and when, which the database sets and nobody can write (`contract_item.added_by`), and the page says "Added by hand" with both. Its words are never checked against a quote, because it has none.
+- **A clause can be named, and doesn't have to be.** The person finds the clause in the documents and marks the words that say it. Those words are then a citation like any other, checked against the passage.
+- **It can be changed and taken off the list,** each with Undo. What it said first stays with it, as with a fact that was read and corrected.
+- **A deliverable can be added with how it is accepted.** That becomes its first check (section 6). From its panel a milestone can be made for it in the Schedule, with its day and its clause, and from there it is delivered and accepted like any other.
+- **It never stands twice.** When Deputy later reads the contract and finds the same fact, the reading keeps what was found as a proposal that points to the one added by hand (`same_as`) and says so beside it. Confirmed, its words and clause take the place of what was written there; the fact keeps its id, so its milestone, its checks and its deliveries stay. This is the rule that the contract's own dates follow: a reading doesn't ask again about a date that was kept.
+- **On the client's side nothing changes.** They read the facts that have a clause and no others (`app.my_party_terms`).
 
 ### 4.6 The demo's dates
 
@@ -346,7 +357,7 @@ The task sheet of a milestone owed to a party gains **Delivery and acceptance**.
 
 **After an acceptance:**
 - the payment request is composed, at once when a manager recorded it, or on the manager's next visit when the client answered in the app;
-- the next step offers "Mark Solution design accepted as done". The plan stays the project manager's own edit.
+- the milestone counts as done on every page, on the day it was delivered, and the Schedule stays the managers' own to edit. So until one of them marks it met it is one of the things that need them on Today, "An accepted milestone still open in the Schedule" «مَعلَم مقبول ما زال مفتوحًا في الجدول الزمني», with its name and the day it was accepted, or counts as accepted from. "Mark it met" «تسجيل تحققه» does it there, with Undo, which puts back what the Schedule held; "Not this week" puts it off; and the task's own panel offers the same. It never leads the page, since nothing waits on it. All my projects lists it, and opens the task (`acceptedStillOpen` of `acceptance.forProject`; the matter `accepted`).
 
 An acceptance is frozen once its payment request is approved.
 

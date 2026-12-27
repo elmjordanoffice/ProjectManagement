@@ -1,20 +1,26 @@
 /**
  * About the contract (docs/living-plans.md 4.5): the client party, the fee and the VAT basis quoted
  * from the contract, and the payment term that gives the payment period. Code finds candidates and
- * lists every one with its quote; the project manager picks and confirms. Code never picks.
+ * lists every one with its quote; the project manager picks and confirms. Code never picks. What the
+ * contract's file doesn't have, or a project with no file, is typed by the project manager who
+ * confirms it, and says that no clause stands behind it.
  */
-import { findAmounts, readVatBasis, resolveFactLink, toMinor, vatMentions } from '@almodeer/domain';
-import { sql } from '@almodeer/db';
+import { findAmounts, projectDayOf, readVatBasis, resolveFactLink, toMinor, vatMentions, type FactLink } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
+import { projectClock } from '../plan/clock';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor, latestRun } from '../reading/shared';
 import { clauseOf, currentFacts, factById, linkFrom } from '../living/load';
 import { dueUnitOf, readSetup } from '../living/payments';
+import { addPayTerm } from '../reading/byHand';
 import { exactQuote, passageOf, sentenceAround, storeQuote } from '../living/quotes';
 
 const projectInput = z.object({ projectId: z.uuid() });
+/** The sentence that a figure stands in; none for one that was typed. */
+const quoteInput = { passageId: z.uuid().optional(), quote: z.string().min(1).max(2000).optional() };
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 
 /** The smallest unit a currency is counted in: 2 decimal places for SAR, 3 for KWD, none for JPY. */
@@ -26,10 +32,25 @@ function minorDigits(currency: string): number {
   }
 }
 
-async function clientParties(tx: Parameters<typeof readSetup>[0], projectId: string) {
+async function clientParties(tx: Tx, projectId: string) {
   return (
     await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${projectId} and kind = 'client' order by created_at, id`)
   ).rows;
+}
+
+/** The sentence that a figure is said to stand in, word for word; null for one that was typed. */
+async function quoted(tx: Tx, projectId: string, given: { passageId?: string | undefined; quote?: string | undefined }) {
+  if (!given.passageId && !given.quote) return null;
+  if (!given.passageId || !given.quote) throw bad('invalid');
+  const passage = await passageOf(tx, projectId, given.passageId);
+  return { passage, quote: exactQuote(passage, given.quote).quote };
+}
+
+/** A confirmed payment term that gives days to pay. */
+async function payTerm(tx: Tx, projectId: string, factId: string): Promise<FactLink> {
+  const fact = factById(await currentFacts(tx, projectId), factId, ['payment_term']);
+  if (fact.item.kind !== 'payment_term' || fact.item.fields.daysToPay === null) throw bad('invalid');
+  return fact.link;
 }
 
 export const contractRouter = router({
@@ -62,8 +83,10 @@ export const contractRouter = router({
           vat: { basis: setup.vat_basis ?? 'not_stated', quote: quote(setup.vat_citation_id) },
           payment:
             pay && resolved
-              ? { fact: pay, state: resolved.state, clause: clauseOf(resolved.fact), daysToPay: days, unit: days !== null ? dueUnitOf(payQuotes.map((q) => q.quote), days) : null }
+              ? { fact: pay, state: resolved.state, clause: clauseOf(resolved.fact), daysToPay: days, unit: days !== null ? (dueUnitOf(payQuotes.map((q) => q.quote), days) ?? setup.pay_unit) : null, quote: payQuotes[0] ?? null }
               : null,
+          /** Whose word the four are, and the day: a fee or a basis with no quote was typed by them. */
+          confirmed: { by: setup.confirmed_by_name, on: projectDayOf(await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY), setup.confirmed_at) },
         },
         clientParties: parties,
         canConfirm,
@@ -72,24 +95,27 @@ export const contractRouter = router({
   ),
 
   /**
-   * Every amount written next to a currency in the latest reading's documents, every place they say
-   * whether VAT is in the price, each with the sentence around it; the client parties; and the
+   * Every amount written next to a currency in the latest reading's documents, or in the contract and its
+   * annexes while nothing has been read, every place they say whether VAT is in the price, each with the sentence around it; the client parties; and the
    * confirmed payment terms that give days to pay.
    */
   propose: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const run = await latestRun(tx, input.projectId, true);
-      const passages = run
-        ? (
-            await tx.execute<{ id: string; text: string; clause_ref: string | null; document_title: string }>(
-              sql`select p.id, p.text, p.clause_ref, d.title as document_title
+      const passages = (
+        await tx.execute<{ id: string; text: string; clause_ref: string | null; document_title: string }>(
+          run
+            ? sql`select p.id, p.text, p.clause_ref, d.title as document_title
                   from passage p join source_document d on d.id = p.document_id
                   where d.id = any((select document_ids from extraction_run where id = ${run})::uuid[])
-                  order by array_position((select document_ids from extraction_run where id = ${run})::uuid[], d.id), p.ordinal`,
-            )
-          ).rows
-        : [];
+                  order by array_position((select document_ids from extraction_run where id = ${run})::uuid[], d.id), p.ordinal`
+            : sql`select p.id, p.text, p.clause_ref, d.title as document_title
+                  from passage p join source_document d on d.id = p.document_id
+                  where d.project_id = ${input.projectId} and d.purpose = 'source' and d.status = 'parsed' and d.kind in ('contract', 'annex')
+                  order by d.kind <> 'contract', d.created_at, p.ordinal`,
+        )
+      ).rows;
       const fees = passages.flatMap((p) =>
         findAmounts(p.text).map((a) => ({
           passageId: p.id,
@@ -116,9 +142,10 @@ export const contractRouter = router({
   ),
 
   /**
-   * Confirms the contract basics. The project manager only. The fee and the VAT basis must be in the
-   * quotes the manager picked, and the payment period must be a confirmed payment term with days to
-   * pay. The fee is kept in whole minor units of its currency.
+   * Confirms the contract basics. The project manager only. A fee or a VAT basis that names its passage
+   * must be in the quote the manager picked; one that names none is what they typed. The payment period
+   * is a confirmed payment term with days to pay, or the days they type, which then are such a term.
+   * The fee is kept in whole minor units of its currency.
    */
   confirm: orgProcedure
     .input(
@@ -128,14 +155,18 @@ export const contractRouter = router({
         clientPartyId: z.uuid(),
         fee: z
           .object({
-            passageId: z.uuid(),
-            quote: z.string().min(1).max(2000),
+            ...quoteInput,
             amount: z.string().regex(/^\d{1,15}(\.\d{1,3})?$/),
             currency: z.string().regex(/^[A-Z]{3}$/),
           })
           .nullable(),
-        vat: z.object({ basis: z.enum(['excluded', 'included', 'not_stated']), passageId: z.uuid().optional(), quote: z.string().min(1).max(2000).optional() }),
+        vat: z.object({ basis: z.enum(['excluded', 'included', 'not_stated']), ...quoteInput }),
+        /** The term that gives the days to pay. */
         payFactId: z.uuid().nullable(),
+        /** The days themselves, typed where no term gives them. */
+        payDays: z.number().int().min(1).max(3650).optional(),
+        /** How they are counted, where the term's own words don't say it. */
+        payUnit: z.enum(['calendar_days', 'working_days']).optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -149,7 +180,7 @@ export const contractRouter = router({
         if (existing && input.version !== existing.version) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
         const id = existing?.id ?? (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
 
-        let fee: { minor: bigint; digits: number; currency: string; citationId: string } | null = null;
+        let fee: { minor: bigint; digits: number; currency: string; citationId: string | null } | null = null;
         if (input.fee) {
           const digits = minorDigits(input.fee.currency);
           let minor: bigint;
@@ -158,36 +189,36 @@ export const contractRouter = router({
           } catch {
             throw bad('invalid');
           }
-          const passage = await passageOf(tx, input.projectId, input.fee.passageId);
-          const { quote } = exactQuote(passage, input.fee.quote);
-          // The figure must be one the quote states, in the same currency: nothing typed, nothing guessed.
-          const stated = findAmounts(quote).some((a) => {
-            if (a.currency !== input.fee!.currency) return false;
-            try {
-              return toMinor(a.amount, digits) === minor;
-            } catch {
-              return false;
-            }
-          });
-          if (!stated || minor <= 0n) throw bad('feeNotInQuote');
-          fee = { minor, digits, currency: input.fee.currency, citationId: await storeQuote(tx, input.projectId, { type: 'contract_setup', id }, passage, quote) };
+          if (minor <= 0n) throw bad(input.fee.quote ? 'feeNotInQuote' : 'invalid');
+          let citationId: string | null = null;
+          const from = await quoted(tx, input.projectId, input.fee);
+          if (from) {
+            // One that says it stands in the contract is one the quote states, in the same currency.
+            const stated = findAmounts(from.quote).some((a) => {
+              if (a.currency !== input.fee!.currency) return false;
+              try {
+                return toMinor(a.amount, digits) === minor;
+              } catch {
+                return false;
+              }
+            });
+            if (!stated) throw bad('feeNotInQuote');
+            citationId = await storeQuote(tx, input.projectId, { type: 'contract_setup', id }, from.passage, from.quote);
+          }
+          fee = { minor, digits, currency: input.fee.currency, citationId };
         }
 
         let vatCitationId: string | null = null;
-        if (input.vat.basis !== 'not_stated') {
-          if (!input.vat.passageId || !input.vat.quote) throw bad('invalid');
-          const passage = await passageOf(tx, input.projectId, input.vat.passageId);
-          const { quote } = exactQuote(passage, input.vat.quote);
-          if (readVatBasis(quote) !== input.vat.basis) throw bad('vatNotInQuote');
-          vatCitationId = await storeQuote(tx, input.projectId, { type: 'contract_setup', id }, passage, quote);
+        const vat = input.vat.basis === 'not_stated' ? null : await quoted(tx, input.projectId, input.vat);
+        if (vat) {
+          if (readVatBasis(vat.quote) !== input.vat.basis) throw bad('vatNotInQuote');
+          vatCitationId = await storeQuote(tx, input.projectId, { type: 'contract_setup', id }, vat.passage, vat.quote);
         }
 
-        let pay: { id: string; key: string; hash: string; label: string } | null = null;
-        if (input.payFactId) {
-          const fact = factById(await currentFacts(tx, input.projectId), input.payFactId, ['payment_term']);
-          if (fact.item.kind !== 'payment_term' || fact.item.fields.daysToPay === null) throw bad('invalid');
-          pay = fact.link;
-        }
+        const pay = input.payFactId ? await payTerm(tx, input.projectId, input.payFactId) : input.payDays ? await addPayTerm(tx, ctx.orgId, input.projectId, input.payDays) : null;
+        // Days that were typed have no words of their own to say how they are counted.
+        if (!input.payFactId && input.payDays && !input.payUnit) throw bad('invalid');
+        const payUnit = pay ? (input.payUnit ?? null) : null;
 
         const values = {
           party: input.clientPartyId,
@@ -195,6 +226,9 @@ export const contractRouter = router({
           currency: fee?.currency ?? null,
           digits: fee?.digits ?? null,
           feeCitation: fee?.citationId ?? null,
+          // What comes with no words of the contract is the project manager's own.
+          feeByHand: !!input.fee && !input.fee.quote,
+          vatByHand: input.vat.basis !== 'not_stated' && !input.vat.quote,
         };
         const rows = existing
           ? (
@@ -202,17 +236,18 @@ export const contractRouter = router({
                 update contract_setup set client_party_id = ${values.party}, fee_minor = ${values.minor}::bigint, currency = ${values.currency},
                   minor_digits = ${values.digits}::smallint, vat_basis = ${input.vat.basis}, fee_citation_id = ${values.feeCitation}::uuid,
                   vat_citation_id = ${vatCitationId}::uuid, pay_fact_id = ${pay?.id ?? null}::uuid, pay_fact_key = ${pay?.key ?? null},
-                  pay_fact_hash = ${pay?.hash ?? null}, pay_fact_label = ${pay?.label ?? null}, confirmed_by = app.user_id(), confirmed_at = now(),
+                  pay_fact_hash = ${pay?.hash ?? null}, pay_fact_label = ${pay?.label ?? null}, pay_unit = ${payUnit},
+                  fee_by_hand = ${values.feeByHand}, vat_by_hand = ${values.vatByHand}, confirmed_by = app.user_id(), confirmed_at = now(),
                   updated_at = now(), version = version + 1
                 where id = ${id} returning version`)
             ).rows
           : (
               await tx.execute<{ version: number }>(sql`
                 insert into contract_setup (id, org_id, project_id, client_party_id, fee_minor, currency, minor_digits, vat_basis, fee_citation_id,
-                  vat_citation_id, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, confirmed_by)
+                  vat_citation_id, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, pay_unit, fee_by_hand, vat_by_hand, confirmed_by)
                 values (${id}, app.org_id(), ${input.projectId}, ${values.party}, ${values.minor}::bigint, ${values.currency}, ${values.digits}::smallint,
                   ${input.vat.basis}, ${values.feeCitation}::uuid, ${vatCitationId}::uuid, ${pay?.id ?? null}::uuid, ${pay?.key ?? null},
-                  ${pay?.hash ?? null}, ${pay?.label ?? null}, app.user_id())
+                  ${pay?.hash ?? null}, ${pay?.label ?? null}, ${payUnit}, ${values.feeByHand}, ${values.vatByHand}, app.user_id())
                 returning version`)
             ).rows;
         return { id, version: rows[0]!.version };

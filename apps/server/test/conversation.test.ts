@@ -652,10 +652,12 @@ describe('files', () => {
     expect(await refusalOf(c.talk('hana').keepFile.mutate(waiting))).toEqual(['NOT_FOUND', 'notFound']);
     const m = await post('yousef', 'The whiteboard.', { files: [f.id] });
     expect(await refusalOf(c.talk('yousef').keepFile.mutate(waiting))).toEqual(['FORBIDDEN', 'notAllowed']);
-    expect(await c.talk('hana').fileText.query({ fileId: f.id })).toEqual({ textState: 'image' });
+    expect(await c.talk('hana').fileText.query({ fileId: f.id })).toEqual({ textState: 'image', keptAs: null });
     expect(await refusalOf(c.talk('hana').keepFile.mutate(waiting))).toEqual(['BAD_REQUEST', 'descriptionNeeded']);
     const { id } = await c.talk('hana').keepFile.mutate({ ...waiting, description: 'The booking flow drawn with the clinicians.' });
     expect(await refusalOf(c.talk('hana').keepFile.mutate({ ...waiting, description: 'Again.' }))).toEqual(['CONFLICT', 'duplicate']);
+    // Asked for once more, it says so before anything is filled in.
+    expect(await c.talk('hana').fileText.query({ fileId: f.id })).toEqual({ textState: 'image', keptAs: id });
     await c.talk('yousef').remove.mutate({ messageId: m.id });
     const items = (await c.api('yousef').archive.items.query({ projectId: P })).items;
     expect(items.find((i) => i.id === id)).toMatchObject({ title: 'The booking flow on the whiteboard' });

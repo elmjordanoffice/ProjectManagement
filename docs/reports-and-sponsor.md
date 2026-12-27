@@ -176,10 +176,10 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Domain | Check | Amber when | Red when | No data when | Source |
 |---|---|---|---|---|---|
 | Governance | Decisions past their "decide by" date, including those addressed to the sponsor | – | Any | No decision recorded | Decision log (3b); section 11.2 |
-| Governance | Requests decided as changes with no change request sent | Any | – | Never | Change log (3b) |
+| Governance | Requests decided as changes with no change request sent | Any | – | No request recorded | Change log (3b) |
 | Scope | Deliverables with no acceptance criteria | Any | – | No deliverable confirmed | Quality and acceptance checklist (3b) |
 | Scope | Quality checks not passed | Any | – | No quality check confirmed | Quality and acceptance checklist (3b) |
-| Scope | Client requests past their assessment date | – | Any | Never: none recorded is fine | Change log (3b) |
+| Scope | Client requests past their assessment date | – | Any | No request recorded | Change log (3b) |
 | Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted, nor delivered and waiting to be: E168) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
 | Schedule | Dates the contract sets that the Schedule expects to miss | Any | – | As above | The Schedule with unfinished work moved after today (section 6.1) |
 | Schedule | Work on the critical path that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
@@ -188,8 +188,8 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Schedule | Our contract duties past their date and not marked done | – | Any | No contract rule confirmed | Contract dates (3a); those under "Earlier" are left out |
 | Finance | Budget lines over their budget | Any | – | No budget line | Budget (3b, `line_over_budget`) |
 | Finance | The forecast to completion against the budget | – | The forecast at the rate so far is above the budget | The forecast has too little data (section 7.4) | Section 7 |
-| Finance | Acceptances whose payment request is not sent | Any | – | Never: nothing accepted is fine | Payment requests (3a) |
-| Finance | Client payments past their due date | – | Any | Never | Payment requests (3a) |
+| Finance | Acceptances whose payment request is not sent | Any | – | Nothing accepted | Payment requests (3a) |
+| Finance | Client payments past their due date | – | Any | No payment asked for | Payment requests (3a) |
 | Stakeholders | Reports due and not sent | – | Any | No report rule confirmed | Report rules (section 12.9) |
 | Stakeholders | Commitments owed to the client that are late, or at risk for any reason, counted apart | At risk | Late | Nothing owed to the client | Commitments (`docs/commitments.md` section 4) |
 | Stakeholders | Parties no message in the communication plan reaches | Any | – | No communication item confirmed | Communication plan (3b) |
@@ -226,11 +226,11 @@ The **schedule** ring reads "4 need attention · 2 without data":
 - red: the likely finish, 8 December 2027, is after the contract date;
 - without data: dependencies, because none is confirmed yet, and our contract duties, because the seed confirms no contract rule.
 
-The **finance** ring reads "1 needs attention": the forecast at the rate so far is above the budget (section 7.5). No line has spent more than its budget so far, nothing is accepted yet and no payment is due.
+The **finance** ring reads "1 needs attention": the forecast at the rate so far is above the budget (section 7.5). No line has spent more than its budget so far; nothing is accepted and no payment asked for yet, so both checks are without data.
 
 The other rings, on the seed:
-- **governance** reads "All fine": the one seeded decision is decided (`docs/living-plans.md` section 15), and the two questions for Omar are not past their "decide by" dates, 15 and 24 March 2027;
-- **scope** reads "Nothing needs attention · 2 without data": no client request is late, and no deliverable or quality check is confirmed yet;
+- **governance** reads "Nothing needs attention · 1 without data": no request is recorded, the one seeded decision is decided (`docs/living-plans.md` section 15), and the two questions for Omar are not past their "decide by" dates, 15 and 24 March 2027;
+- **scope** reads "Too little data": no request, deliverable or quality check is recorded yet;
 - **stakeholders** needs attention for Solution design accepted, which is owed to Qamar Health Cluster and overdue; its other checks have no data until the journeys confirm a report rule, the communication plan and the stakeholder register;
 - **resources** reads the Schedule and the workload; its accountability check has no data until the responsibility matrix is confirmed;
 - **risk** reads "Too little data" until the risk register is confirmed.

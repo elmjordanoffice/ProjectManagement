@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addCalendarDays, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
+import { addCalendarDays, type AcceptedMilestone, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
 import { useCommitments } from '../commitments/data';
+import { vibrate } from '../kit/vibrate';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useMatters } from '../matters/data';
 import { usePlanActions } from '../plan/actions';
 import { useCalendar, usePlan } from '../plan/data';
+import { refreshFromPlan } from '../plan/refresh';
 import type { MovePreview } from './manager/moves';
 
 /** What an answer to a question sends besides its words. */
@@ -114,6 +116,8 @@ export function useDayActs(projectId: string, today: string) {
       () => Promise.all([trpc.acceptance, trpc.commitments, trpc.since].map((part) => qc.invalidateQueries(part.pathFilter()))),
     ),
   );
+  const progress = useMutation(change('progress', (input: { taskId: string; version: number; status: AcceptedMilestone['recorded']['status'] | 'done'; percent?: number }) => client.tasks.updateProgress.mutate(input), () => refreshFromPlan(qc, trpc)));
+  const offer = useMutation(change('offer', (stands: boolean) => (stands ? client.rehearsal.offerAgain : client.rehearsal.dismissOffer).mutate({ projectId }), () => qc.invalidateQueries(trpc.rehearsal.pathFilter())));
   const remind = useMutation(change('remind', (input: { id: string; on: boolean }) => client.decisions.remind.mutate(input), () => qc.invalidateQueries(trpc.decisions.pathFilter())));
 
   return {
@@ -139,6 +143,23 @@ export function useDayActs(projectId: string, today: string) {
     word: async (said: Word) => {
       const { checkinId } = await word.mutateAsync(said);
       return () => takeBack.mutateAsync({ checkinId });
+    },
+    /** Marks an accepted milestone met in the Schedule, as often as it is done again, and gives the way back each time. */
+    markMet: ({ taskId, recorded, ...milestone }: AcceptedMilestone) => {
+      let { version } = milestone;
+      const set = async (to: { status: 'done' } | AcceptedMilestone['recorded']) => {
+        ({ version } = await progress.mutateAsync({ taskId, version, ...to }));
+      };
+      return async () => {
+        await set({ status: 'done' });
+        vibrate('met');
+        return () => set(recorded);
+      };
+    },
+    /** Stops offering the rehearsal while the stage lasts, and gives the way back. */
+    dismissRehearsal: async () => {
+      await offer.mutateAsync(false);
+      return () => offer.mutateAsync(true);
     },
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {

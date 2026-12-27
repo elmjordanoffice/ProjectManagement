@@ -50,7 +50,7 @@ import { signExportLink } from '../plans/export';
 import { lateWorkIn } from '../plan/catchUp';
 import { dayOrNone, keptDay, projectClock } from '../plan/clock';
 import { loadSnapshot, saveBaseline } from './plan';
-import { composeDraft, registerPlanData, unengaged } from '../plans/fromRegisters';
+import { composeDraft, registerPlanData, unengaged, withoutOwn } from '../plans/fromRegisters';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const kindInput = z.enum(PLAN_KINDS);
@@ -397,7 +397,8 @@ export const plansRouter = router({
       if (!v && !input.versionId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, marks: [], acceptance: [], changed: null };
       if (!v) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const review = roles.manages ? ((await reviewsOf(tx, clock, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
-      const content = parsePlanContent(input.kind, v.content);
+      const asRead = (c: PlanContent) => withoutOwn(tx, input.projectId, input.kind, c);
+      const content = await asRead(parsePlanContent(input.kind, v.content));
       // A schedule drafted before the Project plan's milestones moved cannot be approved until it shows their dates again.
       const scheduleOutOfDate =
         roles.manages && input.kind === 'schedule' && v.status === 'draft' && v.id === doc.current_version_id
@@ -412,9 +413,9 @@ export const plansRouter = router({
       const changed = !isRegisterPlan(input.kind) || !roles.manages
         ? null
         : v.status !== 'draft' && v.composed
-          ? planChanges(input.kind, content, composedNow ?? composeRegisterPlan(input.kind, await registerPlanData(tx, input.projectId, content.language)))
+          ? planChanges(input.kind, content, await asRead(composedNow ?? composeRegisterPlan(input.kind, await registerPlanData(tx, input.projectId, content.language))))
           : frozen
-            ? planChanges(input.kind, parsePlanContent(input.kind, frozen.content), content)
+            ? planChanges(input.kind, await asRead(parsePlanContent(input.kind, frozen.content)), content)
             : null;
       return {
         ...base,

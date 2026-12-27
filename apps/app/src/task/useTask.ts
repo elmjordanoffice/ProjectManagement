@@ -28,6 +28,10 @@ export type Step =
   | { at: 'task' }
   | { at: 'name' }
   | { at: 'who' }
+  /** Somebody who isn't on the project yet, by the name they were looked for. */
+  | { at: 'newPerson'; named: string }
+  /** The invitation of whoever was added so. */
+  | { at: 'invited'; id: string }
   /** Everything that waits on it. */
   | { at: 'list' }
   /** The day it lands, for one of its owners. */
@@ -40,7 +44,7 @@ export type Step =
 
 /** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
 export type TaskSaid = PlanSaid & { askedAt?: number | null };
-export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'notes';
+export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'conversation' | 'notes';
 
 export interface TaskPage {
   w: TaskPanelWords;

@@ -7,8 +7,9 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { useSaidPanel } from '../../conversation/SaidOf';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, BackTo, Brief, Field, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Brief, Field, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words, type MenuWay } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
 import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
@@ -60,29 +61,38 @@ function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> 
   const w = outgoingPageWords(locale);
   const signed = useSignedCopy(page.id);
   const from = page.kind === 'word_request' && page.status !== 'sent';
+  const talk = useSaidPanel({ type: 'outgoing', id: page.id });
   return (
-    <Paper
-      name={paperNamed(locale, page)}
-      state={paperState({ locale, today: page.today }, page)}
-      back={useBack()}
-      language={page.doc.language}
-      end={<InLanguage label={w.read} languages={BOTH} {...shown} />}
-      aside={
-        signed.id || signed.lost || from ? (
+    <>
+      <Paper
+        name={paperNamed(locale, page)}
+        state={paperState({ locale, today: page.today }, page)}
+        back={useBack()}
+        language={page.doc.language}
+        end={
           <>
-            {signed.id || from ? (
-              <Acts>
-                {signed.id ? <Act href={`${PAGE_HREF.documents}/${signed.id}`}>{w.has.signed}</Act> : null}
-                {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
-              </Acts>
-            ) : null}
-            {signed.lost}
+            <InLanguage label={w.read} languages={BOTH} {...shown} />
+            <PaperMore groups={[talk.ways]} />
           </>
-        ) : undefined
-      }
-    >
-      <RequestSheet page={page} />
-    </Paper>
+        }
+        aside={
+          signed.id || signed.lost || from ? (
+            <>
+              {signed.id || from ? (
+                <Acts>
+                  {signed.id ? <Act href={`${PAGE_HREF.documents}/${signed.id}`}>{w.has.signed}</Act> : null}
+                  {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
+                </Acts>
+              ) : null}
+              {signed.lost}
+            </>
+          ) : undefined
+        }
+      >
+        <RequestSheet page={page} />
+      </Paper>
+      {talk.panel}
+    </>
   );
 }
 
@@ -115,6 +125,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
   const spots = useSpots();
   const land = useLanding();
   const [open, setOpen] = useState<'name' | 'cancel' | 'download' | null>(null);
+  const talk = useSaidPanel({ type: 'outgoing', id: page.id });
   // Only what was taken as it stands now counts: a reopened request starts again.
   const [taken, setTaken] = useState<number | null>(null);
   const noteOf = useDraftNotes({ page, steps, isManager: projectRole === 'manager', manager, readOnly });
@@ -136,7 +147,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
         end={
           <>
             {tight ? null : <InLanguage label={w.read} languages={BOTH} {...shown} />}
-            <More page={page} steps={steps} readOnly={readOnly} language={tight ? shown : null} onOpen={setOpen} />
+            <More page={page} steps={steps} readOnly={readOnly} language={tight ? shown : null} talk={talk.ways} onOpen={setOpen} />
             {draft && !phone ? <Approve page={page} steps={steps} manager={manager} readOnly={readOnly} onSettle={settle} /> : null}
           </>
         }
@@ -147,6 +158,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
       </Paper>
       {open === 'name' ? <Rename page={page} steps={steps} onClose={shut} /> : null}
       {open === 'cancel' ? <Cancel steps={steps} onClose={shut} /> : null}
+      {talk.panel}
       <ExportPanel
         open={open === 'download'}
         onClose={shut}
@@ -168,8 +180,8 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
   }
 }
 
-/** What is rarely needed. Nothing is left in it once the request was sent. */
-function More({ page, steps, readOnly, language, onOpen }: { page: ManagerPage; steps: Steps; readOnly: boolean; /** The sheet's language, where the bar has no room for it. */ language: Shown | null; onOpen: (panel: 'name' | 'cancel') => void }) {
+/** What is rarely needed. Once the request was sent, only what was said of it is left. */
+function More({ page, steps, readOnly, language, talk, onOpen }: { page: ManagerPage; steps: Steps; readOnly: boolean; /** The sheet's language, where the bar has no room for it. */ language: Shown | null; talk: readonly MenuWay[]; onOpen: (panel: 'name' | 'cancel') => void }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
@@ -181,7 +193,7 @@ function More({ page, steps, readOnly, language, onOpen }: { page: ManagerPage; 
     ...(reopen ? [{ words: w.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(w.told.reopened) }) }] : []),
   ];
   const last = cancel && !readOnly ? [{ words: w.menu.cancel, onPress: () => onOpen('cancel') }] : [];
-  return <PaperMore groups={[spoken, ways, last]} />;
+  return <PaperMore groups={[spoken, ways, talk, last]} />;
 }
 
 /** The one action of a draft: what must be settled first, one after the other, and then approving it. */
@@ -218,9 +230,10 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
   const tell = useTell();
   const form = useWrittenOver('paper', `${page.id} name`, page.version, { title: page.title }, { title: { label: w.name.label, said: page.title } });
   const name = form.draft.title;
+  const { error } = edit.of('name');
   const save = () =>
     edit.mutate(
-      { title: name.trim(), version: form.version },
+      { part: 'name', set: { title: name.trim() }, version: form.version },
       {
         onSuccess: () => {
           form.done();
@@ -242,7 +255,7 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
               {w.name.save}
             </Go>
           </Acts>
-          {edit.error ? <NotSaved error={edit.error} why={form.why ?? why(edit.error)} /> : null}
+          {error ? <NotSaved error={error} why={form.why ?? why(error)} /> : null}
         </>
       }
     >

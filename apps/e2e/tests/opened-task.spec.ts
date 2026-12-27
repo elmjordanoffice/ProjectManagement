@@ -37,6 +37,10 @@ const opened = (page: Page): Locator => page.getByRole('dialog', { name: TASK })
 const opening = (page: Page): Locator => page.getByRole('dialog', { name: w.loading });
 const row = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: new RegExp(TASK) }).first();
 
+/** The panel's own code comes once the page is still. A line that goes before it has come is told of in feel.spec. */
+const panelCode = (page: Page) =>
+  expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((got) => /\/TaskPanel-[0-9a-f]+\.js/.test(got.name) && (got as PerformanceResourceTiming).responseEnd > 0))).toBe(true);
+
 /** Layla, whose page has read the plan before the task is added to it. */
 async function before(browser: Browser, size: { width: number; height: number }): Promise<{ page: Page; plan: LateReading; id: string }> {
   const page = await (await browser.newContext({ viewport: size, hasTouch: size.width < 700, reducedMotion: 'reduce' })).newPage();
@@ -124,6 +128,7 @@ for (const { on, size } of VIEWS) {
       const { page, plan } = await before(browser, size);
       await page.goto('/run/commitments?view=list');
       await expect(row(page)).toBeVisible();
+      await panelCode(page);
       await page.context().setOffline(true);
       await row(page).click();
       await expect(page.getByRole('dialog', { name: w.failed })).toContainText('Check your connection and try again.');

@@ -21,6 +21,7 @@ import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleTextIcon, Do
 import { useChannel, useKept, type RecordedView } from './data';
 import { announcements, everyMessage, type Held, type Said } from './hold';
 import { outbox, useOutboxPlace } from './outbox';
+import { Keep } from './Keep';
 import { Announce, FilesAndPins, Find, Photo, Remove, SaidElsewhere } from './Panels';
 import { lineOf } from './record';
 import { Recorded } from './Recorded';
@@ -178,7 +179,7 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
   const empty = !held.messages.length && !held.hasOlder && !unsent;
   // The cards keep their column while none waits, so nothing moves across the page as the last is dealt with.
   const beside = wide && !empty && shows === 'messages';
-  const talk: Talk = { w, projectId: project.id, held, waiting: waiting.data ?? null, became, beside, manages, acts, lit, to, open, answer: setAnswering };
+  const talk: Talk = { w, projectId: project.id, held, waiting: waiting.data ?? null, became, beside, manages, keeps: manages && held.channel.may.write, acts, lit, to, open, answer: setAnswering };
 
   // Each press goes on to the next of them, in the order of the messages.
   const next = useRef(0);
@@ -342,6 +343,8 @@ function Over({ opened: { what, kind }, onClose }: { opened: { what: Opened; kin
       return <Find onClose={onClose} to={to} />;
     case 'photo':
       return <Photo key={what.file.id} file={what.file} onClose={onClose} />;
+    case 'keep':
+      return <Keep key={what.files[0]!.id} files={what.files} onClose={onClose} />;
     case 'remove':
       return <Remove key={what.said.id} said={what.said} onClose={onClose} />;
   }

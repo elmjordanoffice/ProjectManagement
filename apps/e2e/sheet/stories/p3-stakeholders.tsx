@@ -5,7 +5,7 @@ import type { Reader } from '../answers/p3Decisions';
 import { finished } from '../answers/p3Risks';
 import { BAYAN, DATED, of, reads, REPORT, type State } from '../answers/p3Stakeholders';
 import { usePressed } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 
 type Items = AppRouterOutputs['communication']['items'];
 type Rows = AppRouterOutputs['stakeholders']['list'];
@@ -29,6 +29,27 @@ const { 'stakeholders.list': rows, 'communication.items': items, 'gaps.list': ga
 const salma = rows.rows.find((r) => r.person?.name === 'Salma Rahman')!;
 const yousef = rows.rows.find((r) => r.person?.name === 'Yousef Karim')!;
 const report = items.items.find((i) => i.id === REPORT)!;
+/** How Salma stands was written down twice before. */
+const twice: Answers = {
+  'stakeholders.list': { ...rows, rows: rows.rows.map((r) => (r.id === salma.id ? { ...r, assessment: { ...r.assessment!, earlier: true } } : r)) },
+  'stakeholders.assessments': {
+    assessments: [
+      salma.assessment!,
+      { id: '01a2a6e6-0000-7000-8000-000000000022', attitude: 'neutral', engagementNow: 'low', engagementWanted: 'high', needs: 'What the portal does for the clinics, in one page.', approach: null, assessedBy: 'Hana Aziz', assessedOn: '2027-01-18' },
+      { id: '01a2a6e6-0000-7000-8000-000000000021', attitude: 'unknown', engagementNow: null, engagementWanted: null, needs: null, approach: 'She answers the phone before noon.', assessedBy: 'Layla Haddad', assessedOn: '2026-11-04' },
+    ],
+  } satisfies AppRouterOutputs['stakeholders']['assessments'],
+};
+
+/** Hana, the co-manager, reads everybody's place and standing but her own, which nothing on the page says anything of. */
+const hana = rows.rows.find((r) => r.person?.name === 'Hana Aziz')!;
+const toHana: Answers = { 'stakeholders.list': { ...rows, me: [hana.person!.id] } };
+/** She isn't on the list, and the project writes her name in another way than her account does. */
+const people = reads('hana', 'started')['projects.people'] as AppRouterOutputs['projects']['people'];
+const others: Answers = {
+  'stakeholders.list': { ...rows, me: [hana.person!.id], rows: rows.rows.filter((r) => r.id !== hana.id) },
+  'projects.people': { ...people, parties: people.parties.map((p) => ({ ...p, people: p.people.map((one) => (one.id === hana.person!.id ? { ...one, name: 'Hana M. Aziz' } : one)) })) },
+};
 
 /** Bayan is told nothing, and somebody has said that nothing is needed. */
 const gap = gaps.open.find((g) => g.target.kind === 'party' && g.target.id === BAYAN)!;
@@ -68,6 +89,12 @@ const meanwhile = (): Answers => {
   };
 };
 
+/** Each answer to setting something aside waits to be let through: it is refused once, and then taken. */
+const refusedOnce = (): Answers => {
+  let asked = 0;
+  return { 'registers.setAside': onceAsked(() => ((asked += 1) === 1 ? new Refused('INTERNAL_SERVER_ERROR') : {})) };
+};
+
 export default {
   started: page(),
   dated: page({ over: DATED }),
@@ -79,6 +106,7 @@ export default {
   map: page({ over: reached, press: [/^Show on the map$|^عرضها على الخريطة$/] }),
   empty: page({ state: 'demo', over: { 'projects.people': { parties: [] }, 'gaps.list': { ...gaps, open: [] } } }),
   finished: page({ over: finished }),
+  coManager: page({ who: 'hana', over: toHana }),
   sponsor: page({ who: 'omar', state: 'omar' }),
   member: page({ who: 'yousef', state: 'yousef' }),
   loading: page({ over: { 'stakeholders.list': undefined } }),
@@ -90,14 +118,19 @@ export default {
   correcting: page({ params: { entry: REPORT }, press: [/^Correct it$|^تصحيح$/] }),
   correctingBoth: page({ params: { entry: REPORT }, over: meanwhile() }),
   person: page({ params: { entry: salma.id } }),
+  personBefore: page({ params: { entry: salma.id }, over: twice, press: [/^What was written before$|^ما كُتب سابقًا$/] }),
   personUnplaced: page({ params: { entry: yousef.id } }),
+  personMe: page({ who: 'hana', over: toHana, params: { entry: hana.id } }),
   personSponsor: page({ who: 'omar', state: 'omar', params: { entry: salma.id } }),
   personDraft: page({ params: { entry: rows.drafts[0]!.id } }),
   placing: page({ press: [/^Yousef\sKarim, give them a place$|^\u2068?Yousef\sKarim\u2069?، تحديد الموقع$/] }),
   placingBoth: page({ params: { entry: yousef.id }, over: meanwhile() }),
+  placingMe: page({ who: 'hana', over: toHana, params: { entry: hana.id }, press: [/^Correct it$|^تصحيح$/] }),
+  addingMe: page({ who: 'hana', over: others, press: [/^Add a person or group$|^إضافة شخص أو جهة$/, /Hana M\. Aziz$/] }),
   adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
   assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
   aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),
+  asideLate: page({ params: { entry: REPORT }, over: refusedOnce() }),
   table: table(),
   tableMessages: table({ params: { view: 'messages' }, over: DATED }),
   tableSponsor: table({ who: 'omar', state: 'omar' }),

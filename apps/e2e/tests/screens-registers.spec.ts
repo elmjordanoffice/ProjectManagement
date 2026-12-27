@@ -205,13 +205,17 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(heading(page, 'Responsibilities')).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /Yousef/ })).toBeVisible();
   // Scope and quality opens on the deliverables that can't be accepted yet. Journey R2 gave a reason why the five need no criteria
-  // and opened one of them again, so one lacks them and is offered the way to write them; the four others say that none are needed.
+  // and opened one of them again, so one lacks them and is offered the way to write them. Go-live was delivered and accepted in the
+  // journey of the cancelled payment request, and the production release with it, so that one says so; the three others say that no
+  // criteria are needed.
   await page.goto('/plan/scope');
   await expect(heading(page, 'One deliverable lacks acceptance criteria')).toBeVisible();
   const deliverables = page.getByRole('main').getByRole('list', { name: 'The deliverables' });
   await expect(deliverables.getByRole('button', { name: 'Production release', exact: true })).toBeVisible();
   await expect(deliverables.getByRole('button', { name: /^Write the criteria: / })).toHaveCount(1);
-  await expect(deliverables.getByText('No criteria needed', { exact: true })).toHaveCount(4);
+  await expect(deliverables.getByRole('listitem').filter({ hasText: 'Production release' })).toContainText(/Accepted 4\sMar/);
+  await expect(deliverables.getByText('No criteria needed', { exact: true })).toHaveCount(3);
+  await expect(deliverables.getByRole('listitem')).toHaveCount(5);
   // The benefits the contract gives can be measured from go-live on.
   await page.goto('/plan/scope?view=benefits');
   await expect(heading(page, drawn('Benefits are measured after go-live'))).toBeVisible();

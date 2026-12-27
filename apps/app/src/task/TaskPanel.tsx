@@ -17,16 +17,20 @@ import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
+import { ItemPanel } from '../shell/parts';
 import { recordedProgress } from '../plan/data';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
 import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
+import { ConversationFold } from './Conversation';
 import { DatesFold } from './Dates';
 import { DonePart } from './DonePart';
 import { Fills, Follows } from './Fills';
 import { useGiveDate } from './GiveDate';
+import { useInBacklog } from './inBacklog';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
+import { Invited, NewPerson } from './NewPerson';
 import { NotesFold } from './Notes';
 import { AddLink, OrderFold, useLinkForm } from './Order';
 import { Block, Said } from './parts';
@@ -48,12 +52,14 @@ const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked } = useTask(taskId, { see: onSee, close: onClose });
+  const { plan, w, page, looked: inPlan } = useTask(taskId, { see: onSee, close: onClose });
+  const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
+  if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
   if (!page)
     return (
       <AwaitedPanel
         looked={looked}
-        reading={plan}
+        reading={reading}
         title={looked === 'unread' ? w.failed : w.loading}
         gone={w.gone}
         blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]}
@@ -105,6 +111,9 @@ function Opened({ page }: { page: TaskPage }) {
         <Who />
       </Panel>
     );
+  const toWho = { words: w.who.title, onPress: () => go({ at: 'who' }) };
+  if (step.at === 'newPerson') return <NewPerson named={step.named} within={{ back: toWho, sub: inside.sub }} />;
+  if (step.at === 'invited') return <Invited id={step.id} back={toWho} />;
   if (step.at === 'list')
     return (
       <Panel {...inside} title={w.waits.fold}>
@@ -204,15 +213,21 @@ function Folds() {
   const { task, lead, mine } = useTaskPage();
   // What a client's milestone, and one's own work, hold up is folded with the rest; for late work of someone else's it stands open.
   const waits = !task.late || lead === 'path' || !!mine;
+  const talk = (
+    <>
+      <Voices />
+      <ConversationFold key={task.id} />
+    </>
+  );
   return (
     <View style={{ marginTop: 26 }}>
       {waits ? <WaitsFold /> : null}
       <ReviewRow />
-      {lead === 'path' ? null : <Voices />}
+      {lead === 'path' ? null : talk}
       <SprintsFold />
       <DatesFold />
       <OrderFold />
-      {lead === 'path' ? <Voices /> : null}
+      {lead === 'path' ? talk : null}
       <NotesFold />
     </View>
   );

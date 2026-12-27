@@ -4,7 +4,7 @@ import { ATTITUDES, LEVELS, stakeholderQuarter, type Attitude, type Level } from
 import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Face } from '../drawings';
-import { Act, Acts, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
+import { Act, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
 import { toChoose } from '../lib/toChoose';
 import { httpStatus } from '../lib/trpc';
 import type { Item, StakeholderRow } from '../registers/data';
@@ -16,8 +16,9 @@ import { useCorrection } from '../registers/useCorrection';
 import { placeDraftOf, ratingsFrom, type PlaceDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
 import { partOf, personOf } from './People';
-import type { StakeActs, StakesRead } from './useStakes';
-import { lessEngaged, reaching } from './view';
+import { Standing } from './Standing';
+import { placeOf, type StakeActs, type StakesRead } from './useStakes';
+import { isReader, reaching } from './view';
 import { nameOf, oftenOf } from './words';
 
 interface Base {
@@ -35,6 +36,7 @@ export function OpenPerson({ of, read, w, acts, onClose, onPlace, onAssess, onAs
   const who = personOf(read, of);
   const level = (l: Level | null) => (l ? m.plans.levels[l] : null);
   const messages = reaching(of, read.messages);
+  const me = isReader(read, of);
   return (
     <Panel
       open
@@ -71,54 +73,10 @@ export function OpenPerson({ of, read, w, acts, onClose, onPlace, onAssess, onAs
             <Words>{w.person.hearsNothing}</Words>
           )}
         </Said>
-        {read.manages && !draft ? <Stands of={of} read={read} w={w} onAssess={onAssess} /> : null}
-        {read.edits ? <Ways draft={draft} w={w} correct={draft ? w.correct : of.quarter ? w.person.replace : w.person.place} onCorrect={onPlace} onAside={onAside} /> : null}
+        {!read.manages ? null : me ? <Words tone="mute">{w.person.own}</Words> : draft ? null : <Standing of={of} edits={read.edits} w={w} onAssess={onAssess} />}
+        {read.edits ? <Ways draft={draft} w={w} correct={draft || me ? w.correct : of.quarter ? w.person.replace : w.person.place} onCorrect={onPlace} onAside={onAside} /> : null}
       </View>
     </Panel>
-  );
-}
-
-/** How they stand, as a manager wrote it down. It is never drafted, and only the managers read it. */
-function Stands({ of, read, w, onAssess }: { of: StakeholderRow; read: StakesRead; w: StakeholderPageWords; onAssess: () => void }) {
-  const { m, c: colour } = useLook();
-  const c = m.registerPages.columns;
-  const a = of.assessment;
-  const level = (l: Level | null) => (l ? m.plans.levels[l] : null);
-  return (
-    <View style={{ gap: 14, borderTopWidth: 1, borderColor: colour.hair, paddingTop: 18 }}>
-      <View>
-        <Words as="name" heading={3}>
-          {w.person.stand}
-        </Words>
-        <Words as="note" tone="mute">
-          {w.managersOnly}
-        </Words>
-      </View>
-      {a ? (
-        <>
-          <Said label={c.attitude}>{m.registerPages.stakeholders.attitudes[a.attitude]}</Said>
-          {a.engagementNow || a.engagementWanted ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 14 }}>
-              <Said label={c.engagementNow}>{level(a.engagementNow)}</Said>
-              <Said label={c.engagementWanted}>{level(a.engagementWanted)}</Said>
-            </View>
-          ) : null}
-          {lessEngaged(of) ? <Words weight="600">{w.person.less}</Words> : null}
-          <Said label={c.needs}>{a.needs}</Said>
-          <Said label={c.approach}>{a.approach}</Said>
-          <Words as="note" tone="mute">
-            {w.writtenOf(a.assessedBy, a.assessedOn)}
-          </Words>
-        </>
-      ) : (
-        <Words tone="mute">{w.person.standNone}</Words>
-      )}
-      {read.edits ? (
-        <Acts>
-          <Act onPress={onAssess}>{a ? w.person.reassess : w.person.assess}</Act>
-        </Acts>
-      ) : null}
-    </View>
   );
 }
 
@@ -144,15 +102,17 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
   });
   const [tried, setTried] = useState(false);
   const { place } = acts;
+  const { isPending, error } = place.of(placeOf(of));
   const listed = new Set([...read.people, ...read.drafts.people].map((r) => r.person?.id));
   const people = toChoose(peopleOf(read.parties)).filter((p) => !listed.has(p.id));
   const who = grouped ? (partyId && group.trim() ? { kind: 'group' as const, partyId, name: group.trim() } : null) : personId && people.some((p) => p.id === personId) ? { kind: 'person' as const, personId } : null;
   const missing = tried && !of && !who ? f.missing : null;
+  const me = isReader(read, { person: of?.person ?? null }) || (!!personId && !grouped && read.me.includes(personId));
   const press = () => {
     setTried(true);
-    if ((!of && !who) || place.isPending) return;
+    if ((!of && !who) || isPending) return;
     void place
-      .mutateAsync({ of: of && { id: of.id, version: correction.version }, who, ratings: ratingsFrom(draft) }, { onSuccess: onDone, onError: (why) => void (of && httpStatus(why) === 409 && correction.refused()) })
+      .mutateAsync({ of: of && { id: of.id, version: correction.version }, who, ratings: ratingsFrom(me ? { ...draft, influence: null, interest: null } : draft) }, { onSuccess: onDone, onError: (why) => void (of && httpStatus(why) === 409 && correction.refused()) })
       .then(correction.done, () => undefined);
   };
   const quarter = stakeholderQuarter(influence, interest);
@@ -166,8 +126,8 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
       sub={of ? <Words record>{of.partyName}</Words> : undefined}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={place.error} w={w} changed={stands.why} />
-          <Go wide onPress={press} waiting={place.isPending}>
+          <Refused error={error} w={w} changed={stands.why} />
+          <Go wide onPress={press} waiting={isPending}>
             {of ? w.message.save : f.add_}
           </Go>
         </View>
@@ -192,12 +152,18 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
             </Act>
           </View>
         )}
-        <Asks label={f.influence} under={stands.under('influence')}>
-          <Answers label={f.influence} answers={levels(f.ratings)} chosen={influence} onAnswer={(to) => set({ influence: to })} snug />
-        </Asks>
-        <Asks label={f.interest} {...(quarter ? { help: w.wayOf(quarter) } : null)} under={stands.under('interest')}>
-          <Answers label={f.interest} answers={levels(f.ratings)} chosen={interest} onAnswer={(to) => set({ interest: to })} snug />
-        </Asks>
+        {me ? (
+          <Words tone="mute">{f.own}</Words>
+        ) : (
+          <>
+            <Asks label={f.influence} under={stands.under('influence')}>
+              <Answers label={f.influence} answers={levels(f.ratings)} chosen={influence} onAnswer={(to) => set({ influence: to })} snug />
+            </Asks>
+            <Asks label={f.interest} {...(quarter ? { help: w.wayOf(quarter) } : null)} under={stands.under('interest')}>
+              <Answers label={f.interest} answers={levels(f.ratings)} chosen={interest} onAnswer={(to) => set({ interest: to })} snug />
+            </Asks>
+          </>
+        )}
         <View>
           <Field label={f.part} value={draft.part} onChange={(v) => set({ part: v.slice(0, 200) })} help={stands.help('part')} />
           {stands.under('part', true)}
@@ -222,8 +188,9 @@ export function StandForm({ of, w, acts, onClose, onDone }: Omit<Base, 'read'> &
   const [needs, setNeeds] = useState(was?.needs ?? '');
   const [approach, setApproach] = useState(was?.approach ?? '');
   const { assess } = acts;
+  const { isPending, error } = assess.of(of.id);
   const press = () => {
-    if (assess.isPending) return;
+    if (isPending) return;
     assess.mutate({ of, attitude, engagementNow: now, engagementWanted: wanted, needs: needs.trim() || null, approach: approach.trim() || null }, { onSuccess: onDone });
   };
   return (
@@ -235,8 +202,8 @@ export function StandForm({ of, w, acts, onClose, onDone }: Omit<Base, 'read'> &
       sub={<Words record>{nameOf(of)}</Words>}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={assess.error} w={w} />
-          <Go wide onPress={press} waiting={assess.isPending}>
+          <Refused error={error} w={w} />
+          <Go wide onPress={press} waiting={isPending}>
             {w.message.save}
           </Go>
         </View>

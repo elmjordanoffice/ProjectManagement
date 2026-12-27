@@ -8,13 +8,13 @@ import { useDocuments, useReadingState } from '../screens/hooks';
 import { PAGE_HREF } from '../shell/nav';
 import { firstFact, type FirstFact } from './nextAction';
 
-const PLACE = { contract: `${PAGE_HREF.documents}?add=contract`, check: `${PAGE_HREF.documents}/review`, dates: PAGE_HREF.contract } as const;
+const PLACE = { contract: `${PAGE_HREF.documents}?add=contract`, check: `${PAGE_HREF.documents}/review`, dates: PAGE_HREF.contract, byHand: `${PAGE_HREF.documents}/review` } as const;
 
 /** `needed`: no fact is confirmed, and its reader may have a plan written. `is` comes once what it rests on is known. */
 export function useFirstFact(needed: boolean, deputy: boolean) {
   const documents = useDocuments();
   const reading = useReadingState();
-  // Without Deputy the first fact is a date that somebody confirms by hand.
+  // Without Deputy the first fact is a date that somebody confirms by hand, or what they write down.
   const written = useWritten(needed && !deputy);
   const counts = reading.data?.counts;
   const is: FirstFact | null =
@@ -30,12 +30,12 @@ export function useFirstFact(needed: boolean, deputy: boolean) {
   return { is, asked: needed ? [documents, reading] : [] };
 }
 
-/** The one way on from there. While Deputy reads, and where nothing is left to confirm, there is none. */
-export function FirstFactGo({ is, wide = false }: { is: Exclude<FirstFact, 'reading' | 'nothing'>; wide?: boolean }) {
+/** The one way on from there. While Deputy reads there is none. */
+export function FirstFactGo({ is, wide = false }: { is: Exclude<FirstFact, 'reading'>; wide?: boolean }) {
   const { locale } = useLook();
   const w = plansPageWords(locale).go.first;
   const reading = useStartReading();
-  if (is === 'contract' || is === 'check' || is === 'dates') {
+  if (is === 'contract' || is === 'check' || is === 'dates' || is === 'byHand') {
     return (
       <Go wide={wide} href={PLACE[is]}>
         {w[is]}
@@ -53,4 +53,4 @@ export function FirstFactGo({ is, wide = false }: { is: Exclude<FirstFact, 'read
 }
 
 /** Whether there is anything to press. */
-export const goesOn = (is: FirstFact): is is Exclude<FirstFact, 'reading' | 'nothing'> => is !== 'reading' && is !== 'nothing';
+export const goesOn = (is: FirstFact): is is Exclude<FirstFact, 'reading'> => is !== 'reading';

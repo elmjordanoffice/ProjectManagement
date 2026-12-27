@@ -24,7 +24,7 @@ const ANSWERED: readonly Matter['kind'][] = ['decision', 'request'];
 export const pressing = (matters: readonly Matter[], today: string): Matter[] =>
   matters.filter((m) => ANSWERED.includes(m.kind) && m.on !== null && calendarDaysBetween(today, m.on) <= SOON).sort((a, b) => a.on!.localeCompare(b.on!));
 
-export function leadOf({ matters, today, met, hasContract, hasPlan }: { matters: readonly Matter[]; today: string; met: DateMet | null; /** Null while it isn't known, which is never taken for none. */ hasContract: boolean | null; /** The same, of anything planned. */ hasPlan: boolean | null }): Lead | null {
+export function leadOf({ matters, today, met, hasContract, hasPlan }: { matters: readonly Matter[]; today: string; met: DateMet | null; /** Null while it isn't known, and 'unread' where the papers can't be read: neither is taken for none. */ hasContract: boolean | 'unread' | null; /** Null while it isn't known. */ hasPlan: boolean | null }): Lead | null {
   const late = matters.find((m) => m.kind === 'chain') ?? matters.find((m) => m.kind === 'late');
   if (late) return { kind: late.kind === 'chain' ? 'chain' : 'late', key: late.key };
   const passed = matters.find((m) => m.state === 'late' && !OWN_TILE.includes(m.kind));

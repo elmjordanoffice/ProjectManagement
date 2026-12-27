@@ -29,11 +29,13 @@ import {
   CHANGE_QUOTE,
   confirmContract,
   confirmJ1Rules,
+  docText,
   fact,
   holdPaymentLock,
   instalment,
   P,
   passage,
+  plain,
   readAndConfirm,
   startLiving,
   stopLiving,
@@ -60,8 +62,6 @@ const SHARE_QUOTE = '20% on acceptance of the solution design document';
 /** Everyone in the organisation but the manager and the co-manager: the project's other roles, and the organisation's own. */
 const NON_MANAGERS = ['yousef', 'omar', 'salma', 'rami', 'faris', 'maha', 'noura'] as const;
 
-/** Intl puts a no-break space between the currency code and the figure. */
-const plain = (s: string) => s.replace(/ /g, ' ');
 const refused = (e: unknown) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND';
 /** Refused for the reason named, one the app words in English and Arabic (the type checks the English). */
 const because = (reason: keyof Messages['contractErrors']) => (e: unknown) =>
@@ -80,19 +80,6 @@ type Groups = Record<string, CalendarRow[]>;
 const view = async (who: Who = 'layla') => (await l.api(who).dates.view.query({ projectId: P })).groups as Groups;
 const rowsOf = (groups: Groups, ruleId: string) =>
   Object.entries(groups).flatMap(([group, rows]) => rows.filter((r) => r.rule?.id === ruleId && r.source === 'rule').map((r) => ({ group, row: r })));
-
-/** The paragraphs, notes and label-value pairs of a laid-out document, as plain text. */
-function docText(doc: { title: string; meta: string[]; sections: { heading: string; blocks: { type: string }[] }[] }): string[] {
-  const out = [doc.title, ...doc.meta];
-  for (const s of doc.sections) {
-    out.push(s.heading);
-    for (const b of s.blocks as ({ type: 'paragraph' | 'note'; text: string } | { type: 'fields'; rows: { label: string; value: string }[] } | { type: string })[]) {
-      if ('text' in b) out.push(b.text);
-      if ('rows' in b) for (const r of b.rows) out.push(`${r.label}: ${r.value}`);
-    }
-  }
-  return out.map(plain);
-}
 
 async function getDoc(who: Who, id: string) {
   return l.api(who).outgoing.get.query({ projectId: P, id });
@@ -781,8 +768,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(byTask(planId('handover'))).toMatchObject({ status: 'delivered', reviewDue: null, reviewState: 'no_window' });
     expect(all.unansweredInTime).toBe(1);
     const open = tasks.filter((t) => t.status !== 'done' && ['accepted', 'deemed'].includes(all.deliveries.find((d) => d.id === t.id)!.status)).map((t) => t.task_id);
-    expect(all.acceptedStillOpen.map((t) => t.id).sort()).toEqual(open.sort());
-    expect(all.acceptedStillOpen.map((t) => t.id)).toContain(planId('m5'));
+    expect(all.acceptedStillOpen.map((t) => t.taskId).sort()).toEqual(open.sort());
+    // The end of the acceptance testing counts as accepted since the client was silent, which is said of it.
+    expect(all.acceptedStillOpen).toContainEqual(expect.objectContaining({ taskId: planId('m5'), acceptedOn: '2027-03-01', deemed: true }));
     for (const who of NON_MANAGERS) await expect(l.api(who).acceptance.forProject.query({ projectId: P }), who).rejects.toSatisfy(refused);
   });
 

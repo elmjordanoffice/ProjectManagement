@@ -1,5 +1,5 @@
 import { Platform, type TextStyle } from 'react-native';
-import { estimateTextWidth } from '@almodeer/charts';
+import { estimateTextWidth } from '@almodeer/charts/geometry';
 
 /** The letters words are set in. */
 export type Face = Pick<TextStyle, 'fontFamily' | 'fontSize' | 'letterSpacing'>;

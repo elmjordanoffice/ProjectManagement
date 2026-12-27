@@ -340,7 +340,7 @@ describe('stakeholders', () => {
     expect(omar.rows.every((r) => r.assessment === null)).toBe(true);
     expect(omar.rows.find((r) => r.person?.name === 'Omar Saleh')).toMatchObject({ influence: null, interest: null, quarter: null });
     expect(omar.rows.filter((r) => r.quarter === 'manage_closely').map((r) => r.person?.name)).toEqual(['Salma Rahman']);
-    for (const who of ['yousef', ...NO_READERS] as const) expect([who, await api(who).stakeholders.list.query({ projectId: P })]).toEqual([who, { canManage: false, rows: [], drafts: [] }]);
+    for (const who of ['yousef', ...NO_READERS] as const) expect([who, await api(who).stakeholders.list.query({ projectId: P })]).toEqual([who, { canManage: false, me: [], rows: [], drafts: [] }]);
   });
 
   it('assessments are the managers’ alone, and each is a new row', async () => {
@@ -351,10 +351,72 @@ describe('stakeholders', () => {
       ['supportive', 'Layla Haddad'],
       ['neutral', 'Hana Aziz'],
     ]);
+    // The row says that there is more to read, and only where there is.
+    const { rows } = await api('layla').stakeholders.list.query({ projectId: P });
+    expect(rows.find((r) => r.id === khalid.id)!.assessment).toMatchObject({ attitude: 'supportive', earlier: true });
+    expect(rows.find((r) => r.person?.name === 'Salma Rahman')!.assessment).toMatchObject({ earlier: false });
     for (const who of ['yousef', 'omar', 'salma'] as const) {
       await expect(api(who).stakeholders.assess.mutate({ stakeholderId: khalid.id, attitude: 'opposed', engagementNow: null, engagementWanted: null, needs: null, approach: null })).rejects.toSatisfy(refused);
       await expect(api(who).stakeholders.assessments.query({ stakeholderId: khalid.id })).rejects.toSatisfy(refused);
     }
+  });
+});
+
+describe('where somebody stands is never told to them', () => {
+  const list = async (who: Who) => api(who).stakeholders.list.query({ projectId: P });
+  const hanas = async (who: Who) => (await list(who)).rows.find((r) => r.person?.id === PEOPLE.hana)!;
+  const words = { attitude: 'supportive', engagementNow: 'low', engagementWanted: 'high', needs: 'More time for the plan.', approach: 'A walk after lunch.' } as const;
+
+  it('not to the co-manager, who reads everybody else’s: her own line says neither her place nor that anything is written', async () => {
+    const before = await hanas('hana');
+    const row = await hanas('layla');
+    await api('layla').stakeholders.update.mutate({ id: row.id, version: row.version, ratings: { role: row.role, influence: 'high', interest: 'high', relationshipOwnerId: null } });
+    for (const attitude of ['neutral', 'supportive'] as const) await api('layla').stakeholders.assess.mutate({ stakeholderId: row.id, ...words, attitude });
+    expect(await hanas('layla')).toMatchObject({ influence: 'high', interest: 'high', quarter: 'manage_closely', assessment: { ...words, earlier: true } });
+    const read = await hanas('hana');
+    expect(read).toEqual({ ...before, version: read.version });
+    expect(read).toMatchObject({ influence: null, interest: null, quarter: null, assessment: null });
+    expect((await api('hana').stakeholders.assessments.query({ stakeholderId: row.id })).assessments).toEqual([]);
+    expect((await api('layla').stakeholders.assessments.query({ stakeholderId: row.id })).assessments).toHaveLength(2);
+    // It says which line is hers, and Layla, who has none, reads of herself too.
+    expect([(await list('hana')).me, (await list('layla')).me, (await list('omar')).me]).toEqual([[PEOPLE.hana], [PEOPLE.layla], [PEOPLE.omar]]);
+    const salma = (all: Awaited<ReturnType<typeof list>>) => all.rows.find((r) => r.person?.id === PEOPLE.salma);
+    expect(salma(await list('hana'))).toEqual(salma(await list('layla')));
+    // The figures under Health count it for Layla, and leave Hana out for Hana.
+    const less = async (who: Who) => (await api(who).status.health.query({ projectId: P })).rings.flatMap((r) => r.checks).find((c) => c.key === 'engagement_gaps')!.count;
+    expect(await less('layla')).toBe((await less('hana')) + 1);
+  });
+
+  it('and she writes none of it herself: what she corrects of her line leaves the place she was given', async () => {
+    const row = await hanas('hana');
+    const ratings = { role: 'Runs the plan with Layla', influence: null, interest: null, relationshipOwnerId: null };
+    await expect(api('hana').stakeholders.assess.mutate({ stakeholderId: row.id, ...words })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('hana').stakeholders.update.mutate({ id: row.id, version: row.version, ratings: { ...ratings, interest: 'low' } })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await api('hana').stakeholders.update.mutate({ id: row.id, version: row.version, ratings });
+    expect(await hanas('hana')).toMatchObject({ role: ratings.role, influence: null, interest: null });
+    expect(await hanas('layla')).toMatchObject({ role: ratings.role, influence: 'high', interest: 'high', assessment: words });
+    // Set aside and added again, her line is still hers.
+    await api('hana').registers.setAside.mutate({ table: 'stakeholder', id: row.id, version: (await hanas('hana')).version, reason: 'Written twice.' });
+    const add = (influence: 'high' | null) => api('hana').stakeholders.add.mutate({ projectId: P, who: { kind: 'person', personId: PEOPLE.hana }, ratings: { ...ratings, influence } });
+    await expect(add('high')).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await add(null);
+    expect((await api('hana').stakeholders.assessments.query({ stakeholderId: row.id })).assessments).toEqual([]);
+  });
+
+  it('nor in a change proposed to her line, which says the rest of it', async () => {
+    const row = await hanas('layla');
+    const propose = (changes: Record<string, string>) =>
+      owner.query(
+        "insert into register_proposal (id, org_id, project_id, subject_table, subject_id, read_version, action, changes, reason, origin, created_by) values (gen_random_uuid(), $1, $2, 'stakeholder', $3, $4, 'change', $5, 'The minutes say so.', 'code', $6)",
+        [DEMO.org, P, row.id, row.version, changes, DEMO.users.layla.id],
+      );
+    await propose({ role: 'Plans the work', influence: 'low' });
+    await propose({ influence: 'medium' });
+    const read = async (who: Who) => (await api(who).registers.proposals.query({ projectId: P })).proposals.filter((p) => p.subjectId === row.id).map((p) => [p.changes, Object.keys(p.now!).sort()]);
+    const all = ['influence', 'interest', 'relationship_owner_id', 'role'];
+    expect((await read('layla')).sort((a, b) => Object.keys(a[0]!).length - Object.keys(b[0]!).length)).toEqual([[{ influence: 'medium' }, all], [{ role: 'Plans the work', influence: 'low' }, all]]);
+    expect(await read('hana')).toEqual([[{ role: 'Plans the work' }, ['relationship_owner_id', 'role']]]);
+    await owner.query('delete from register_proposal where subject_id = $1', [row.id]);
   });
 });
 

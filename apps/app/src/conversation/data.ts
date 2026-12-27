@@ -66,6 +66,8 @@ export function useChannel(projectId: string, around: string | null) {
         const got = await client.conversation.newer.query({ channelId: held.channel.id, after: held.lastNumber, asOf: held.asOf, photos: undrawn(held) });
         // Also of one further back than the page that is held.
         forgetRemoved(got.messages);
+        // What is sent here stands in Documents as well, as long as it stands here.
+        if (got.gap || got.messages.length || got.thumbnails.length) for (const of of [trpc.archive.items, trpc.archive.thumbnails]) void qc.invalidateQueries(of.pathFilter());
         if (got.gap) await qc.invalidateQueries({ queryKey: options.queryKey });
         else change((was) => joinNews(was, got) ?? was);
       }
@@ -74,7 +76,7 @@ export function useChannel(projectId: string, around: string | null) {
     } finally {
       asking.current = null;
     }
-  }, [client, qc, key, change]);
+  }, [client, trpc, qc, key, change]);
 
   const heldProposals = useCallback(() => void qc.invalidateQueries(trpc.conversationRecords.pathFilter()), [qc, trpc]);
   useEffect(
