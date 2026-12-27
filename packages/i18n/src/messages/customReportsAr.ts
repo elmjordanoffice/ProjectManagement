@@ -12,7 +12,7 @@ export const customReportsAr: typeof customReportsEn = {
   title: 'تقرير بطلب منك',
   intro: 'كل رقم محسوب من سجلات المشروع.',
   introReader: 'تقارير حفظتها إدارة المشروع، ويعرض كلٌّ منها ما يحقّ لك الاطلاع عليه.',
-  notYours: 'يقرأ هذه التقارير مديرو المشروع وفريقه وراعيه وحدهم.',
+  notYours: 'هذه التقارير لإدارة المشروع وفريقه وراعيه وحدهم.',
   ask: {
     title: 'السؤال بكلماتك',
     label: 'طلب تقرير بالكلمات',
@@ -106,12 +106,12 @@ export const customReportsAr: typeof customReportsEn = {
       other: '{count} التزام فات موعده',
     }),
     commitments_at_risk: plural({
-      zero: 'لا التزامات في خطر',
-      one: 'التزام واحد في خطر',
-      two: 'التزامان في خطر',
-      few: '{count} التزامات في خطر',
-      many: '{count} التزامًا في خطر',
-      other: '{count} التزام في خطر',
+      zero: 'لا التزامات معرّضة للخطر',
+      one: 'التزام واحد معرّض للخطر',
+      two: 'التزامان معرّضان للخطر',
+      few: '{count} التزامات معرّضة للخطر',
+      many: '{count} التزامًا معرّضًا للخطر',
+      other: '{count} التزام معرّض للخطر',
     }),
     risks_open: plural({ zero: 'لا مخاطر مفتوحة', one: 'خطر واحد مفتوح', two: 'خطران مفتوحان', few: '{count} مخاطر مفتوحة', many: '{count} خطرًا مفتوحًا', other: '{count} خطر مفتوح' }),
     risks_attention: plural({

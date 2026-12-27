@@ -126,7 +126,7 @@ const words = {
     noMessages: 'No message is planned yet.',
   },
   ar: {
-    managersOnly: 'للمديرين فقط',
+    managersOnly: 'لإدارة المشروع فقط',
     heads: { owed: 'ما يُبلَّغون به', since: 'منذ آخر خبر منهم', next: 'الرسالة التالية' },
     kinds: { client: 'العميل', vendor: 'مورّد', internal: 'من جانبنا', sponsor: 'من جهة الراعي', other: 'في المشروع' },
     today: 'اليوم',
@@ -216,7 +216,7 @@ const words = {
       hearsNothing: 'لا تصل أي رسالة.',
       stand: 'الموقف من المشروع',
       standNone: 'لم يُكتب شيء عن الموقف بعد.',
-      own: 'كتابة موقفك من المشروع شأن المديرين الآخرين، ولا يظهر لك.',
+      own: 'كتابة موقفك من المشروع شأن غيرك في إدارة المشروع، ولا يظهر لك.',
       assess: 'كتابة الموقف',
       reassess: 'كتابته من جديد',
       attitude: 'ما الرأي في المشروع؟',

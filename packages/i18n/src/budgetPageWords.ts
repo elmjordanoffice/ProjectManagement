@@ -47,7 +47,7 @@ export function budgetHeadline(
 /** "in riyals", said once over a column of amounts. */
 export function budgetUnit(locale: Locale, currency: string): string {
   const w = budgetPageWords(locale);
-  return (w.unit as Record<string, string>)[currency] ?? interpolate(w.unitOther, { currency });
+  return w.unit[currency] ?? interpolate(w.unitOther, { currency });
 }
 
 /** To the nearest whole unit, a half away from nothing. */
@@ -155,11 +155,3 @@ export function budgetSums(
   };
 }
 
-/** The currency as it stands small before a large figure: "SAR", «ريال». */
-export const moneyUnit = (locale: Locale, currency: string): string => (locale === 'ar' ? ((ar.money.budget.currency as Record<string, string>)[currency] ?? currency) : currency);
-
-/** A figure already written, with its currency: "SAR 118,500.50", «118,500.50 ريال». */
-export function budgetIn(locale: Locale, figure: string, currency: string): string {
-  const unit = moneyUnit(locale, currency);
-  return locale === 'ar' ? `${figure}\u00a0${unit}` : `${unit}\u00a0${figure}`;
-}

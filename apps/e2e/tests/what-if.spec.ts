@@ -117,7 +117,7 @@ async function rested(page: Page): Promise<string> {
 
 /** Keeps what is open and gives it the name the journeys know it by. */
 async function keep(page: Page, name: keyof typeof WHAT_IF_NAMES) {
-  await act(page, 'Keep it').click();
+  await act(page, 'Save it').click();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
   ids[name] = page.url().split('/').at(-1)!;
   await act(page, 'More').click();
@@ -125,7 +125,7 @@ async function keep(page: Page, name: keyof typeof WHAT_IF_NAMES) {
   await panel(page, 'Rename this change').getByRole('textbox', { name: 'Name' }).fill(WHAT_IF_NAMES[name]);
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: words(WHAT_IF_NAMES[name]) })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Changes saved' }).getByRole('link', { name: words(WHAT_IF_NAMES[name]) })).toBeVisible();
 }
 
 test('F4a: What if changes nothing until it is moved: the hosting approval seven weeks late', async ({ browser }) => {
@@ -136,7 +136,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await main(page).getByText('Try something else', { exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
   // Nothing is kept yet, so it asks what might change, from this plan's own work, each question with what that would do.
-  await expect(page.getByRole('heading', { name: 'Nothing kept yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
   await expect(page.getByRole('button', { name: /hosting company.* arrives two weeks late\? .*Go-\u2060?live doesn’t move\.$/ })).toBeVisible();
   await expectAccessible(page);
 
@@ -193,7 +193,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await act(page, 'See the money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
   await expect(payments).toHaveCount(2);
-  await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000.00'));
+  await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000'));
   await expect(payments.last()).toContainText(/Invoiced when .*live.* is done: 31\sAug\s2027\s· due by 15\sOct\s2027/);
   await expect(payments.last()).toContainText(/Due 45\s(calendar\s)?days after the invoice arrives \(Clause\s8\.3\)\./);
   await page.keyboard.press('Escape');
@@ -212,12 +212,12 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await money.getByRole('radio', { name: words('Go-live') }).click();
   await money.getByRole('button', { name: 'Count from this date' }).click();
   // The terms once, then each date read both ways.
-  await expect(money.getByText(/^If the delay is ours: SAR\s24,000\.00 for each full week \(Clause\s9\.1\), at most SAR\s480,000\.00 \(Clause\s9\.2\), counted from .*live.*, due 31\sAug\s2027\./)).toBeVisible();
+  await expect(money.getByText(/^If the delay is ours: SAR\s24,000 for each full week \(Clause\s9\.1\), at most SAR\s480,000 \(Clause\s9\.2\), counted from .*live.*, due 31\sAug\s2027\./)).toBeVisible();
   await expect(money).toContainText('Whether a delay is ours is for the contract and the parties to settle.');
   // At the plan as it is, likely 8 December 2027: 14 weeks and 1 day after 31 August 2027; and 26 September 2027, 26 days after.
   const row = (text: RegExp) => money.getByRole('row').filter({ hasText: text });
-  await expect(row(/As it is: 8\sDec\s2027/)).toContainText(/SAR\s336,000\.00.*SAR\s360,000\.00/);
-  await expect(row(/As it is: 26\sSep\s2027/)).toContainText(/SAR\s72,000\.00.*SAR\s96,000\.00/);
+  await expect(row(/As it is: 8\sDec\s2027/)).toContainText(/SAR\s336,000.*SAR\s360,000/);
+  await expect(row(/As it is: 26\sSep\s2027/)).toContainText(/SAR\s72,000.*SAR\s96,000/);
   await page.keyboard.press('Escape');
   await expect(main(page).getByText(/the penalty needs the date it counts from/)).toHaveCount(0);
   await keep(page, 'holidays');
@@ -246,12 +246,12 @@ test('F4c: moving work after go-live drafts a change request and moves nothing',
 
 test('F4d: up to three beside the plan as it is; a fourth refused', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
-  await expect(page.getByText('4 changes kept')).toBeVisible();
+  await expect(page.getByText('4 changes saved')).toBeVisible();
   await page.getByRole('button', { name: 'Side by side' }).or(page.getByRole('link', { name: 'Side by side' })).first().click();
   await expect(page).toHaveURL(/\/plan\/what-if\/compare/);
   // The first three stand there, and the fourth is named, with the way to change which are shown.
   const names = Object.values(WHAT_IF_NAMES);
-  await expect(main(page)).toContainText('Kept but not shown');
+  await expect(main(page)).toContainText('Saved but not shown');
   expect(await trpcRefusal(page.request, 'whatIf.compare', { projectId: DEMO.project, ids: Object.values(ids) }, 'query')).toEqual({ status: 400, message: 'compareThree' });
   await page.goto(`/plan/what-if/compare?ids=${[ids.hosting, ids.overlap, ids.holidays].join(',')}`);
   await expect(main(page).getByText('The plan as it is', { exact: true }).first()).toBeVisible();
@@ -365,7 +365,7 @@ test('F4g: one that was moved is deleted, and what it moved stays in the Schedul
   );
   expect(await trpc(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: made.id, version: made.version }, 'mutation')).toEqual({ ok: true, tasks: 1 });
   await page.goto(`/plan/what-if/${made.id}`);
-  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: 'A longer handbook' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Changes saved' }).getByRole('link', { name: 'A longer handbook' })).toBeVisible();
   await act(page, 'More').click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const asked = panel(page, /^Delete .*A longer handbook/);
