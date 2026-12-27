@@ -104,7 +104,7 @@ export default {
   adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
   assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
   aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),
-  asideLate: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/], over: refusedOnce() }),
+  asideLate: page({ params: { entry: REPORT }, over: refusedOnce() }),
   table: table(),
   tableMessages: table({ params: { view: 'messages' }, over: DATED }),
   tableSponsor: table({ who: 'omar', state: 'omar' }),

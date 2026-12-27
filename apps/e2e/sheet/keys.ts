@@ -1478,8 +1478,12 @@ const checks: Check[] = [
     story: 'p3-stakeholders/asideLate',
     width: 1440,
     run: async (page, lang) => {
+      const aside = page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Set it aside', 'استبعاد'), exact: true });
       const panel = page.getByRole('dialog', { name: pick(lang, 'Set it aside', 'استبعاد') });
-      await panel.getByRole('button', { name: pick(lang, 'Set it aside', 'استبعاد'), exact: true }).click();
+      // Once in the message's panel, which opens the other, and once in that one.
+      await aside.click();
+      await panel.waitFor();
+      await aside.click();
       await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
       await panel.waitFor({ state: 'detached' });
       await page.getByRole('main').getByRole('button').first().focus();
