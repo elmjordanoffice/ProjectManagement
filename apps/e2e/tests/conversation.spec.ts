@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { E2E_DB, SERVER_ENV } from '../server-env';
-import { answerTo, DEMO, USERS, expectAccessible, expectPage, heading, mainNav, openFromSidebar, presetLook, said, signedIn, signInAs, tile, todayLink, trpc } from './helpers';
+import { answerTo, confirmRegisters, DEMO, USERS, expectAccessible, expectPage, heading, mainNav, openFromSidebar, presetLook, said, signedIn, signInAs, startRegisters, tile, todayLink, trpc } from './helpers';
 
 /**
  * The team's conversation on the Qamar patient portal (docs/conversation.md section 14.3: CV1 to CV3, CV5 and CV6), on
@@ -257,6 +257,8 @@ test('what the conversation says of a record stands on the record’s own page f
   await expect(message(layla, 'This is what holds messaging up')).toBeInViewport();
 
   // Yousef's own risk, linked to Sami's words, says so to Yousef, and nothing at all to the sponsor, who reads it too.
+  await startRegisters(layla.request);
+  await confirmRegisters(layla.request, ['risks']);
   const { entries } = await trpc<{ entries: { id: string; title: string }[] }>(layla.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query');
   const risk = entries.find((e) => e.title === 'The production environment is late because hosting is not approved.')!;
   const { messages } = await trpc<{ messages: { id: string; words: string | null }[] }>(layla.request, 'conversation.page', { projectId: DEMO.project }, 'query');
@@ -476,7 +478,7 @@ test('an announcement that ends with a record and holds an address is read whole
   await trpc(layla, 'conversation.announce', { projectId: DEMO.project, id: randomUUID(), words: `The steps are on https://qamar.example/environments. Everything waits for this: ${RECORD_MARK}`, records: [{ type: 'plan_task', id }] }, 'mutation');
   await ctx.close();
   await yousef.reload();
-  const announced = yousef.getByRole('region', { name: 'Announcement' });
+  const announced = yousef.getByRole('region', { name: 'Announcement' }).filter({ hasText: 'The steps are on' });
   await expect(announced).toContainText(`Everything waits for this: ${name}`);
   await expect(announced.getByRole('link', { name: /^https:\/\/qamar\.example\/environments/ })).toHaveAttribute('href', 'https://qamar.example/environments');
   await yousef.context().close();
