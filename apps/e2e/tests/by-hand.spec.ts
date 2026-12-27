@@ -135,7 +135,7 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
 
     // It has no milestone, so one is made for it in the Schedule, on its day.
     await list.getByRole('button', { name: within(scope.board.linkSaid) }).click();
-    await expect(panel(renamed)).toContainText(like(scope.link.help));
+    await expect(panel(renamed).getByText(like(scope.link.help))).toBeVisible();
     await press(panel(renamed), scope.link.make);
     await expect(main.getByText(like(scope.link.made))).toBeVisible();
     const { tasks } = await trpc<{ tasks: { name: string; milestone: boolean; deadlines: { date: string }[] }[] }>(page.request, 'plan.get', { projectId }, 'query');
