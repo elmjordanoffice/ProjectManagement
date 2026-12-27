@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MutationObserver, onlineManager, type MutationObserverOptions } from '@tanstack/react-query';
 import superjson from 'superjson';
-import { acted, pressIn, spoke, stands, tellLost, type Lost, type PanelNow } from './fromPanel';
+import { acted, ofThisPress, pressIn, spoke, stands, tellLost, type Lost, type PanelNow } from './fromPanel';
 import { asksForFile, onSaveUnanswered, queryClient } from './query';
 import { createClient } from './trpc';
 
@@ -147,6 +147,87 @@ describe('a change that fails once its panel was closed', () => {
     again!();
     await settled();
     expect([sent.mock.calls.length, lost.length]).toEqual([3, 1]);
+  });
+
+  const save = () => new MutationObserver(queryClient, { mutationFn: (does: () => Promise<unknown>) => does(), meta: { saysWhy: true } });
+  /** A press that keeps something first, and one change after another then. */
+  const inTurn =
+    (...each: (() => Promise<unknown>)[]) =>
+    async () => {
+      const own = ofThisPress();
+      await Promise.resolve();
+      for (const does of each) await own.sends(() => save().mutate(does));
+    };
+  const pressAll = async (does: () => Promise<unknown>) => {
+    const panel: PanelNow = { about: '', gone: null };
+    const gone = stands(panel, 'Mark it as sent');
+    acted();
+    pressIn(panel, () => void does().catch(() => undefined));
+    acted();
+    gone();
+    await settled();
+  };
+
+  it('is also what the press sends after a wait, one change after another', async () => {
+    answers(200, 500);
+    await pressAll(inTurn(add, add));
+    expect(lost.map(({ about, saved, again }) => [about, saved, !!again])).toEqual([['Mark it as sent', 'no', false]]);
+  });
+
+  it('is saved once all of it is, and what fails after a part of it is told', async () => {
+    answers(500, 200, 200, 500, 200, 500);
+    const both = inTurn(add, add);
+    await pressAll(both);
+    lost[0]!.again!();
+    await settled();
+    expect([kept, lost.length]).toEqual([['Mark it as sent'], 1]);
+    await pressAll(both);
+    lost[1]!.again!();
+    await settled();
+    expect([kept.length, lost.length]).toEqual([1, 3]);
+  });
+
+  it('says one thing of changes that a press sends together: that they aren’t saved, where one of them isn’t', async () => {
+    const sent = answers(500, 500, 200, 500);
+    const together = () => Promise.all([add, add].map((does) => save().mutate(does)));
+    await pressAll(together);
+    expect(lost.length).toBe(1);
+    lost[0]!.again!();
+    await settled();
+    expect([sent.mock.calls.length, kept, lost.length]).toEqual([4, [], 2]);
+  });
+
+  it('is told where a later part fails, also after the first was said to be saved', async () => {
+    const sent = answers(500, 200, 500);
+    const later = async () => {
+      const own = ofThisPress();
+      await own.sends(() => save().mutate(add));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await own.sends(() => save().mutate(add));
+    };
+    await pressAll(later);
+    lost[0]!.again!();
+    await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(3));
+    await settled();
+    expect([kept.length, lost.length]).toEqual([1, 2]);
+  });
+
+  it('says so where what it waited for wasn’t kept, and starts again from there', async () => {
+    let ready = false;
+    const does = inTurn(add);
+    const sent = answers(200);
+    await pressAll(async () => {
+      const own = ofThisPress();
+      await Promise.resolve();
+      // What is said before that has nothing to do with it.
+      spoke();
+      return ready ? own.sends(does) : own.stops();
+    });
+    expect([sent.mock.calls.length, lost.map(({ about, saved }) => [about, saved])]).toEqual([0, [['Mark it as sent', 'no']]]);
+    ready = true;
+    lost[0]!.again!();
+    await settled();
+    expect([kept, lost.length]).toEqual([['Mark it as sent'], 1]);
   });
 
   it('is only what the press itself sent, not what an answer went on to', async () => {

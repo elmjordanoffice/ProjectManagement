@@ -1,10 +1,14 @@
 /** Answering the second opinion on a plan: what each press does to the plan's words and to the point, and how it is taken back. */
 import { useMemo, useRef, useState } from 'react';
 import { useLanding } from '../kit';
+import { ofThisPress, type ThisPress } from '../lib/fromPanel';
 import { pointCards, type PointCard } from './points';
 import { withWords, type Put } from './putting';
 import type { Desk } from './usePlan';
 import { newItem } from './sheet/Lines';
+
+/** Words that weren't kept settle nothing. */
+const UNKEPT = new Error('notSaved');
 
 export interface Points {
   cards: readonly PointCard[];
@@ -31,25 +35,26 @@ export function usePoints(desk: Desk): Points {
   const cards = useMemo(() => pointCards(page.kind, version.content, page.points, page.fromRegister), [page.kind, version.content, page.points, page.fromRegister]);
   const { sections } = desk.content;
 
-  const doing = async (card: PointCard, work: () => Promise<void>) => {
+  const doing = async (card: PointCard, work: (own: ThisPress) => Promise<void>) => {
     if (busy) return false;
+    const own = ofThisPress();
     setBusy(card.id);
     setFailed(null);
     try {
-      await work();
+      await work(own);
       land(`note:${card.id}`);
       return true;
     } catch (error) {
+      if (error === UNKEPT) own.stops(false);
       setFailed({ card: card.id, error });
       return false;
     } finally {
       setBusy(null);
     }
   };
-  const settle = async (card: PointCard) => {
-    // Words that weren't kept settle nothing.
-    if (!(await flush())) throw new Error('notSaved');
-    await answer.mutateAsync({ points: card.points.filter((p) => p.response === 'open'), response: 'accepted' });
+  const settle = async (card: PointCard, own: ThisPress) => {
+    if (!(await flush())) throw UNKEPT;
+    await own.sends(() => answer.mutateAsync({ points: card.points.filter((p) => p.response === 'open'), response: 'accepted' }));
   };
 
   return {
@@ -57,16 +62,16 @@ export function usePoints(desk: Desk): Points {
     open: cards.reduce((n, card) => n + card.open, 0),
     busy,
     failed,
-    accept: (card) => doing(card, () => settle(card)),
+    accept: (card) => doing(card, (own) => settle(card, own)),
     add: (card, words) =>
-      doing(card, async () => {
+      doing(card, async (own) => {
         const next = withWords(card.section, sections[card.section], words, newItem, put.current.get(card.id));
         if (next) write(card.section, next.value);
         if (next?.put) put.current.set(card.id, next.put);
-        await settle(card);
+        await settle(card, own);
       }),
     change: (card, words) =>
-      doing(card, async () => {
+      doing(card, async (own) => {
         const value = sections[card.section];
         // Changed again because the answer wasn't kept: taking it back leads to what it said before the first time.
         const before = put.current.get(card.id);
@@ -81,14 +86,14 @@ export function usePoints(desk: Desk): Points {
             write(card.section, { ...value, items: value.items.map((i) => (i.id === item.id ? { ...i, text: words } : i)) });
           }
         }
-        await settle(card);
+        await settle(card, own);
       }),
     refuse: (card, reason) =>
       doing(card, async () => {
         await answer.mutateAsync({ points: card.points.filter((p) => p.response === 'open'), response: 'dismissed', reason });
       }),
     undo: (card) =>
-      doing(card, async () => {
+      doing(card, async (own) => {
         const of = put.current.get(card.id);
         const value = of ? sections[of.section] : undefined;
         if (of && value?.block === 'list' && 'id' in of) {
@@ -100,7 +105,7 @@ export function usePoints(desk: Desk): Points {
         put.current.delete(card.id);
         leaveOpen(card.points);
         await flush();
-        await answer.mutateAsync({ points: card.points.filter((p) => p.response !== 'open'), response: 'open' });
+        await own.sends(() => answer.mutateAsync({ points: card.points.filter((p) => p.response !== 'open'), response: 'open' }));
       }),
   };
 }

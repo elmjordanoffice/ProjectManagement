@@ -1557,6 +1557,25 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'panel: what waits for the words to be kept before it is sent is told too, when it is refused once the panel was closed',
+    story: 'p4-kickoff/sentLate',
+    width: 1440,
+    run: async (page, lang) => {
+      const mark = pick(lang, 'Mark as sent', 'تأكيد الإرسال');
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Mark the email as sent', 'تأكيد إرسال الرسالة') });
+      await page.getByRole('main').getByRole('button', { name: mark, exact: true }).click();
+      await panel.waitFor();
+      await panel.getByRole('button', { name: mark, exact: true }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      const refused = await answered(page, pick(lang, 'Mark the email as sent: It wasn’t saved.', 'تأكيد إرسال الرسالة: لم يُحفظ.'));
+      if (refused) return refused;
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
     name: 'contract: what one promise failed with goes once another one’s date is taken back',
     story: 'p4-contract/undating',
     width: 1440,

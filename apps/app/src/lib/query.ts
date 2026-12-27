@@ -74,12 +74,16 @@ export const queryClient: QueryClient = new QueryClient({
 queryClient.getMutationCache().subscribe((news) => {
   if (news.type === 'added') {
     const press = sentBy();
-    if (press && !news.mutation.meta?.savesNothing) presses.set(news.mutation, press);
+    if (!press || news.mutation.meta?.savesNothing) return;
+    press.going += 1;
+    presses.set(news.mutation, press);
   }
   if (news.type !== 'updated') return;
-  const press = presses.get(news.mutation) ?? null;
+  const press = presses.get(news.mutation);
+  if (!press || (news.action.type !== 'error' && news.action.type !== 'success')) return;
+  press.going -= 1;
   if (news.action.type === 'error') failed(press, news.action.error);
-  if (news.action.type === 'success') kept(press);
+  else kept(press);
 });
 
 /**
