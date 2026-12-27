@@ -247,7 +247,7 @@ export const agileEn = {
     yours: 'Yours',
     makeTask: 'Make it a task in Sprint {number}',
     makeLesson: 'Make it a lesson',
-    lastTries: 'Last time’s tries',
+    lastTries: 'To try, from last time',
     tryStates: { done: 'Done', not_done: 'Not done yet', not_made: 'Not made a task' },
     sentence: '{helped} helped, {heldBack} held us back, {try} to try.',
   },

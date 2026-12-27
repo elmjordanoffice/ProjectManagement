@@ -136,13 +136,15 @@ function AgeRow({ page, item, line, share, column, wide }: { page: Page; item: F
   const place = usePlace<TargetNode>(`item:${item.itemId}`);
   const past = item.olderThanMost && line !== null;
   const days = countPhrase(locale, 'workingDays', item.days);
+  /** Its days stand where its bar ends, but in a column of their own where the line of the others runs past the bars. */
+  const near = wide && line === null;
   const said = (
-    <Words as="note" tone={past ? 'riskInk' : 'mute'} weight={past ? '600' : '400'} style={wide ? { width: SAID, paddingStart: 20 } : null}>
+    <Words as="note" tone={past ? 'riskInk' : 'mute'} weight={past ? '600' : '400'} style={wide ? { width: SAID, paddingStart: near ? 12 : 20 } : null}>
       {past ? `${days} · ${older}` : days}
     </Words>
   );
   const bar = (
-    <View aria-hidden style={[{ height: BAR + 8, justifyContent: 'center' }, wide ? { flex: 1 } : null]}>
+    <View aria-hidden style={[{ height: BAR + 8, justifyContent: 'center' }, wide && !near ? { flex: 1 } : null]}>
       <View style={{ flexDirection: 'row' }}>
         <View style={{ width: share(past ? line : item.days), minWidth: BAR, height: BAR, borderRadius: BAR / 2, backgroundColor: c.ink }} />
         {past ? <View style={{ width: share(item.days - line), height: BAR, paddingStart: 4 }}><View style={{ flex: 1, borderRadius: BAR / 2, backgroundColor: c.risk }} /></View> : null}
@@ -166,7 +168,15 @@ function AgeRow({ page, item, line, share, column, wide }: { page: Page; item: F
               ) : null}
             </View>
           );
-          return wide ? (
+          return near ? (
+            <>
+              {named}
+              <View style={{ flex: 1, marginEnd: SAID }}>
+                {bar}
+                <View style={{ position: 'absolute', top: 0, bottom: 0, start: share(item.days), justifyContent: 'center' }}>{said}</View>
+              </View>
+            </>
+          ) : wide ? (
             <>
               {named}
               {bar}

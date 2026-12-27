@@ -72,7 +72,7 @@ export function ChangePanel({ data, onClose, onDone }: { data: ApproachView; onC
       foot={
         <>
           {error ? <NotSaved error={error} why={whyNot(m, error, to ?? undefined)} /> : null}
-          <Go waiting={busy} notYet={missing} onPress={() => save(change)}>
+          <Go wide waiting={busy} notYet={missing} onPress={() => save(change)}>
             {!to ? w.change : interpolate(to === data.choice ? w.keep : w.act, { approach: name })}
           </Go>
         </>

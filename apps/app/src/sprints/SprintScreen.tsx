@@ -44,6 +44,7 @@ export default function SprintScreen() {
   usePlanLive();
   const nav = useAgileNav();
   const { m, layout } = useLook();
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const sprint = useSprint();
   const board = useBoard();
   const w = useSprintWords(sprint.data?.today ?? '');
@@ -61,7 +62,7 @@ export default function SprintScreen() {
       ) : failed ? (
         <NotLoaded error={failed.error} onRetry={() => void Promise.all([sprint.refetch(), board.refetch()])} />
       ) : (
-        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 420 }]} />
+        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 4 }] : view === 'sprint' ? [{ kind: 'title' }, { kind: 'drawing', height: 360, ...(layout === 'desktop' ? { beside: 356 } : null) }, { kind: 'rows', count: 3 }] : [{ kind: 'title' }, { kind: 'drawing', height: 420 }]} />
       )}
     </Workbench>
   );

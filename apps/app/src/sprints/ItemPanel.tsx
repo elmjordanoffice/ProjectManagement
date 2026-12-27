@@ -1,7 +1,7 @@
 /**
- * An item of the backlog, opened from the board, the backlog or a release. What planning needs first: its estimate, its
- * sprint and its release, each saved as it is chosen; then who does it, what it has to do, and the product owner's answer.
- * Its name, kind, epic and conditions are written with one Save. Who sees it outside the team is the project manager's
+ * An item of the backlog, opened from the board, the backlog or a release. The product owner's answer where there is one or
+ * it is waited for, then what it has to do, which the rest is about; then what planning needs: its estimate, its sprint and
+ * its release, each saved as it is chosen, and who does it. Its name, kind, epic and conditions are written with one Save. Who sees it outside the team is the project manager's
  * alone to change. Each part is changed only by those the server lets change it.
  */
 import { useState } from 'react';
@@ -127,6 +127,40 @@ function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: B
             {waits && answers ? <AnswerActs page={page} item={{ id: item.id, name: item.name, can: answers }} /> : null}
           </Section>
         ) : null}
+        {writing ? (
+          <View style={{ gap: 16 }}>
+            <Brought of={correction} changed={correction.clashes.length > 0} />
+            <View>
+              <Field label={w.item.name} help={stands.help('name')} value={now.name} onChange={(v) => set({ name: v.slice(0, 300) })} focused />
+              {stands.under('name', true)}
+            </View>
+            <View>
+              <Field label={w.item.criteria} help={stands.help('criteria') ?? w.item.criteriaNote} kind="lines" value={now.criteria} onChange={(v) => set({ criteria: v.slice(0, 4000) })} />
+              {stands.under('criteria', true)}
+            </View>
+            <View>
+              <Answers snug label={w.item.kind} answers={(['story', 'bug', 'task'] as const).map((id) => ({ id, words: w.kinds[id] }))} chosen={now.kind} onAnswer={(kind) => set({ kind })} />
+              {stands.under('kind')}
+            </View>
+            <View>
+              <PickField label={w.item.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={now.epic} onChoose={(epic) => set({ epic })} />
+              {stands.under('epic')}
+            </View>
+          </View>
+        ) : (
+          <Section
+            title={w.item.criteria}
+            end={
+              can.edit ? (
+                <Act small landing="write" said={`${w.item.change}: ${item.name}`} onPress={() => setWriting(true)}>
+                  {w.item.change}
+                </Act>
+              ) : null
+            }
+          >
+            {item.criteria.length ? <Lines of={item.criteria} label={w.item.criteria} /> : <Words tone="mute">{w.item.noCriteria}</Words>}
+          </Section>
+        )}
         <Section title={w.item.estimate}>
           {can.estimate ? <EstimatePick key={item.estimate} w={w} value={item.estimate} busy={quick.busy} onPick={(estimate) => quick.run(() => client.backlog.estimate.mutate({ ...base, estimate }), done)} /> : <SizeRow item={item} w={w} />}
         </Section>
@@ -171,40 +205,6 @@ function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: B
             ) : null}
           </View>
         </Section>
-        {writing ? (
-          <View style={{ gap: 16 }}>
-            <Brought of={correction} changed={correction.clashes.length > 0} />
-            <View>
-              <Field label={w.item.name} help={stands.help('name')} value={now.name} onChange={(v) => set({ name: v.slice(0, 300) })} focused />
-              {stands.under('name', true)}
-            </View>
-            <View>
-              <Field label={w.item.criteria} help={stands.help('criteria') ?? w.item.criteriaNote} kind="lines" value={now.criteria} onChange={(v) => set({ criteria: v.slice(0, 4000) })} />
-              {stands.under('criteria', true)}
-            </View>
-            <View>
-              <Answers snug label={w.item.kind} answers={(['story', 'bug', 'task'] as const).map((id) => ({ id, words: w.kinds[id] }))} chosen={now.kind} onAnswer={(kind) => set({ kind })} />
-              {stands.under('kind')}
-            </View>
-            <View>
-              <PickField label={w.item.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={now.epic} onChoose={(epic) => set({ epic })} />
-              {stands.under('epic')}
-            </View>
-          </View>
-        ) : (
-          <Section
-            title={w.item.criteria}
-            end={
-              can.edit ? (
-                <Act small landing="write" said={`${w.item.change}: ${item.name}`} onPress={() => setWriting(true)}>
-                  {w.item.change}
-                </Act>
-              ) : null
-            }
-          >
-            {item.criteria.length ? <Lines of={item.criteria} label={w.item.criteria} /> : <Words tone="mute">{w.item.noCriteria}</Words>}
-          </Section>
-        )}
         {data.definitionOfDone.length ? (
           <Section title={w.item.means}>
             <Lines of={data.definitionOfDone} label={w.item.means} />

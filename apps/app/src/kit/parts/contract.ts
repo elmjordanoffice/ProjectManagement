@@ -717,7 +717,7 @@ export interface Copying {
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number; /** Rows that begin with a figure in a box, not with a face or a sign. */ boxed?: true } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number; /** The width of a second one that stands beside it. */ beside?: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {

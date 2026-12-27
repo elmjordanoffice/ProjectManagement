@@ -112,6 +112,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const open = releases.filter((r) => r.forecast.case !== 'delivered');
   // What holds for the whole list is said once over it: what the numbers are, and who else reads it.
   const over = [
+    releases.length ? null : b.noRelease,
     everything.some((i) => i.estimate !== null) ? b.sizes : null,
     seen.parties.length ? `${w.fill(seen.all ? b.seen : b.seenMostly, { party: w.names(seen.parties) })}.` : null,
   ].filter((words) => words !== null);

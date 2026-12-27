@@ -26,7 +26,8 @@ export const backlogPageEn = {
     /** What the running sprint still has to do: what is done in it stands under Done. */
     left: plural({ one: '1 item left', other: '{count} items left' }),
   },
-  /** What the number before each item is, said once over the list. */
+  /** Said once over the list: that no release holds any of it, and what the number on an item is. */
+  noRelease: 'No release yet.',
   sizes: 'The number on an item is its estimate in points.',
   /** Who else reads the list, said once over it. */
   seen: 'Seen by {party}',

@@ -480,7 +480,7 @@ function SayRow({ page, who, item, today, sprintId, first, lead = null, together
                       if (again) save.reset();
                     }}
                   >
-                    {w.schedule.undo}
+                    {w.standup.notStuck}
                   </Act>
                 ) : null}
               </Acts>

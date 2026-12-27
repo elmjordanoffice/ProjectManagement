@@ -264,7 +264,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's retrospective: no note carries a name; Yousef's own read "Yours".
   await yousef.goto('/run/sprint/3/retrospective');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 retrospective' })).toBeVisible();
-  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not\smade\sa\stask/]);
+  await expect(yousef.getByRole('list', { name: 'To try, from last time' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not\smade\sa\stask/]);
   for (const list of ['helped', 'held_back', 'try']) await expect(yousef.getByTestId(`retro-${list}`).getByRole('listitem')).toHaveCount(1);
   await expect(yousef.getByTestId('retro-no-name')).toHaveText('Notes carry no name. Only you see which are yours.');
   const tryNote = yousef.getByTestId('retro-try').getByRole('listitem').filter({ hasText: 'Agree the branch list with Wadi Ghaim before planning.' });

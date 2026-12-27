@@ -182,6 +182,7 @@ export const sprintPageAr: typeof sprintPageEn = {
     lastSaid: 'آخر إجابة: {level}',
     help: 'ما الذي يساعد؟',
     sayWhy: 'اكتب أولًا ما الذي يساعد',
+    notStuck: 'ليس متعثّرًا',
     miss: 'سيفوت موعده',
     missed: 'سيفوت موعده. يُحدَّد له موعد جديد في المهمة.',
     save: 'حفظ',

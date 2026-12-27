@@ -56,7 +56,7 @@ function Team() {
       ) : page.isError ? (
         <NotLoaded error={page.error} onRetry={() => void page.refetch()} />
       ) : (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: layout === 'phone' ? 6 : 10 }]} />
+        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: layout === 'phone' ? 6 : 10, boxed: true }]} />
       )}
     </Workbench>
   );

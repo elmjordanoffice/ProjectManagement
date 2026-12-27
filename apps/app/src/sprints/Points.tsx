@@ -119,7 +119,7 @@ export function LeftDrawing({ b, w, today, endsOn, scale, told = false }: { b: B
     if (kind === 'left')
       return (
         <Words as="note" weight="600" piece>
-          {w.fill(w.left.left, { n: w.n(b.now ?? 0) })}
+          {w.fill(w.left.left, { n: w.n(b.now ?? b.left.at(-1)?.left ?? 0) })}
         </Words>
       );
     if (kind === 'gap' && behind)

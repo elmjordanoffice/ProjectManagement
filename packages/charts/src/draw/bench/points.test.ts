@@ -129,10 +129,23 @@ describe('what is left, day by day', () => {
     }
   });
 
-  it('has neither today nor a gap once it closed', () => {
-    const laid = layBurn(room(900), { ...four, remaining: [...four.remaining, 4, 2], now: null, today: null, steady: null }, scale);
+  it('has neither today nor a gap once it closed, and says at the end of its line what was left', () => {
+    const closed = (...ends: number[]) => layBurn(room(900), { ...four, remaining: [...four.remaining, ...ends], now: null, today: null, steady: null }, scale);
+    const laid = closed(4, 2);
     expect(place(laid, 'today')).toBeUndefined();
-    expect(place(laid, 'left')).toBeUndefined();
+    expect(place(laid, 'gap')).toBeUndefined();
+    const line = laid.shapes.find((s) => s.line === 'ink' && s.width === 3)!;
+    const end = Number(line.d.match(/H([\d.]+)$/)![1]);
+    // Over the last level alone, clear of the step that came down to it.
+    expect(place(laid, 'left')!.s).toBeGreaterThan(Number([...line.d.matchAll(/H([\d.]+)V/g)].at(-1)![1]));
+    expect(place(laid, 'left')!.s).toBeLessThan(end);
+    expect(place(closed(4, 0), 'left')).toBeUndefined();
+  });
+
+  it('has each day’s name under where the day begins, so today’s line stands over today', () => {
+    const laid = layBurn(room(900), four, scale);
+    const today = laid.shapes.find((s) => s.line === 'today')!;
+    expect(place(laid, 'day:8')!.s).toBeCloseTo(Number(today.d.match(/M([\d.]+)/)![1]), 0);
   });
 });
 

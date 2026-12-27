@@ -185,6 +185,8 @@ export const sprintPageEn = {
     lastSaid: 'Said last: {level}',
     help: 'What would help?',
     sayWhy: 'Say what would help first',
+    /** Takes “Stuck” back before it is saved. */
+    notStuck: 'It isn’t stuck',
     miss: 'It will miss its day',
     missed: 'It will miss its day. Give it a new one in the task.',
     save: 'Save',

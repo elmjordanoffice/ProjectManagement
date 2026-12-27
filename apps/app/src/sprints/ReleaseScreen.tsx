@@ -54,7 +54,7 @@ export default function ReleaseScreen() {
       ) : page.isError ? (
         <NotLoaded error={page.error} onRetry={() => void page.refetch()} />
       ) : (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 280 }, { kind: 'rows', count: 5 }]} />
+        <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 280 }, { kind: 'rows', count: 5, boxed: true }]} />
       )}
     </Workbench>
   );

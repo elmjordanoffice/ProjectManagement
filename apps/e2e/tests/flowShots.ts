@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { approachName, dayWords, flowOverTimeSoFar, flowOverTimeTitle, healthPageWords, itemAgeTitle, settingsPageWords, sprintPageWords } from '@almodeer/i18n';
+import { approachName, dayWords, flowOverTimeSoFar, flowOverTimeTitle, flowRetrospectiveName, healthPageWords, itemAgeTitle, settingsPageWords, sprintPageWords } from '@almodeer/i18n';
 import { lastLookedAgo } from './database-clock';
 import { trpc, USERS, whole } from './helpers';
 import { DEMO_DAY, ensureJabalFlow, FLOW_MOVES, JABAL_SAHR, moveItem } from './jabal-sahr';
@@ -155,6 +155,23 @@ async function historyProject(request: APIRequestContext): Promise<string> {
 
 const history = (request: APIRequestContext) => historyProject(request);
 
+/** The same project with its first retrospective of continuous flow started and three notes in it, once. */
+async function withRetrospective(request: APIRequestContext): Promise<string> {
+  const projectId = await historyProject(request);
+  type Retro = { retrospective: { id: string }; counts: unknown };
+  const first = () => trpc<Retro>(request, 'retrospective.flowGet', { projectId, number: 1 }, 'query');
+  if (await first().catch(() => null)) return projectId;
+  await trpc(request, 'flow.startRetrospective', { projectId }, 'mutation');
+  const { retrospective } = await first();
+  for (const [list, text] of [
+    ['helped', 'One screen at a time, finished before the next is begun.'],
+    ['held_back', 'The insurer answers questions once a week.'],
+    ['try', 'Send the insurer every open question on Sunday.'],
+  ] as const)
+    await trpc(request, 'retrospective.addNote', { projectId, retrospectiveId: retrospective.id, list, text }, 'mutation');
+  return projectId;
+}
+
 /** Qamar patient portal, the demo's project run step by step, for the preview of converting to Mixed; nothing is converted. */
 async function qamar(request: APIRequestContext): Promise<string> {
   await ensureJabalFlow(request);
@@ -264,6 +281,20 @@ export function flowShots(): FlowShot[] {
       path: '/run/flow?view=age',
       project: history,
       ready: (p, ar) => flow(p, ar, (main) => main.getByRole('listitem').filter({ hasText: wordsOf(ar).m.flow.age.older })),
+    },
+    // The stand-up of work in continuous flow, a tab of the page itself.
+    { name: 'flow-standup', signedIn: true, as: 'layla', path: '/run/flow?view=standup', project, ready: (p, ar) => flow(p, ar, (main) => main.getByRole('heading', { level: 2 })) },
+    // A retrospective of continuous flow, which is held every four weeks and belongs to no sprint.
+    {
+      name: 'flow-retrospective',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow/retrospective/1',
+      project: withRetrospective,
+      ready: async (p, ar) => {
+        await whole(p, flowRetrospectiveName(localeOf(ar), 1));
+        await expect(p.getByRole('main').getByText('The insurer answers questions once a week.')).toBeVisible();
+      },
     },
     // The forecast by the week (section 14.4): drawn with five weeks of finished items, and too early on Jabal Sahr clinics booking.
     { name: 'flow-forecast', signedIn: true, as: 'layla', path: '/report/health?ring=schedule', project: history, ready: (p, ar) => releases(p, ar, false) },

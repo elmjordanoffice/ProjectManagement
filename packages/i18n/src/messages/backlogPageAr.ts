@@ -26,6 +26,7 @@ export const backlogPageAr: typeof backlogPageEn = {
     none: 'لا شيء فيها بعد',
     left: plural({ one: 'بقي بند واحد', two: 'بقي بندان', few: 'بقيت {count} بنود', many: 'بقي {count} بندًا', other: 'بقي {count} بند' }),
   },
+  noRelease: 'لا إصدار بعد.',
   sizes: 'الرقم على البند هو تقديره بالنقاط.',
   seen: 'يراها {party}',
   seenMostly: 'يراها {party}، إلا ما كُتب عنده غير ذلك',

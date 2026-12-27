@@ -64,7 +64,7 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
   if (block.kind === 'rows') {
     return Array.from({ length: block.count }, (_, i) => (
       <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 50 * scale }}>
-        <Bar width={32} height={32} round={16} />
+        <Bar width={32} height={32} round={block.boxed ? 8 : 16} />
         <Bar width={ROWS[i % ROWS.length]!} height={12} />
       </View>
     ));
@@ -86,7 +86,15 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
   }
   if (block.kind === 'title') return <Bar width="44%" height={height} />;
   if (block.kind === 'button') return <Bar width={168 * scale} height={height} round={corners.full} />;
-  return <Bar width="100%" height={height} round={corners.choice} />;
+  if (!block.beside) return <Bar width="100%" height={height} round={corners.choice} />;
+  return (
+    <View style={{ flexDirection: 'row', gap: 40 }}>
+      <View style={{ flex: 1 }}>
+        <Bar width="100%" height={height} round={corners.choice} />
+      </View>
+      <Bar width={block.beside} height={height} round={corners.choice} />
+    </View>
+  );
 }
 
 function Bar({ width, most = '100%', height, round = corners.field }: { width: DimensionValue; most?: DimensionValue; height: number; round?: number }) {
