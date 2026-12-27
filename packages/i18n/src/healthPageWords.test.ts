@@ -179,7 +179,7 @@ describe('the finish', () => {
     expect(finishSum('ar', sum)!.comes).toBe('194.5 يوم عمل');
     expect(said(finishTold(at('en'), sum))).toBe('142 working days of work remain, and 36.5 of the 50 planned by today are done. That is 195 working days from today, to 8 December, 99 days late.');
     expect(red(finishTold(at('en'), sum))).toBe('99 days late');
-    expect(said(finishTold(at('ar'), sum))).toBe('بقي 142 يوم عمل، وأُنجز 36.5 من أصل 50 كانت مخططة حتى اليوم. أي 195 يوم عمل من اليوم، حتى 8 ديسمبر، متأخر 99 يومًا.');
+    expect(said(finishTold(at('ar'), sum))).toBe('بقي 142 يوم عمل. وكان المخطط حتى اليوم 50، وأُنجز منه 36.5. أي 195 يوم عمل من اليوم، حتى 8 ديسمبر، متأخر 99 يومًا.');
     expect(said(finishDay(at('en'), '2027-09-26', '2027-08-31'))).toBe('26 September, 26 days late');
     expect(said(finishDay(at('en'), '2027-08-20', '2027-08-31'))).toBe('20 August, in time');
   });

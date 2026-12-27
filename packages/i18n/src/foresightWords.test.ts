@@ -53,7 +53,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
   it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once in each sentence', () => {
     const { said, each } = chancesSaid('ar', chances({ m: 0 }))!;
     expect(said).toBe('ولا واحدة من 8 تنتهي بحلول 31 أغسطس 2027. أبطؤها: 3 فبراير 2028.');
-    expect(each).toBe('كل واحدة منها هي باقي الخطة على وتيرة إحدى فترات الأسابيع الأربعة حتى الآن، وعددها 8.');
+    expect(each).toBe('كل واحدة منها هي باقي الخطة بوتيرة إحدى فترات الأسابيع الأربعة حتى الآن، وعددها 8.');
     expect([1, 2, 3, 8].map((m) => chancesSaid('ar', chances({ m }))!.said.split('. ')[0])).toEqual([
       'واحدة من 8 تنتهي بحلول 31 أغسطس 2027',
       'اثنتان من 8 تنتهيان بحلول 31 أغسطس 2027',

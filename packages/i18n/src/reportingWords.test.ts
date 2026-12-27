@@ -118,7 +118,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     // A sponsor reads it too, and has no such button: what the date assumes is said, not the command that would do it.
     expect(method.earliestBody).toBe('The unfinished work starts from today, and the rest of the plan stays as it is.');
     expect(method.basis).toBe('Worked out from the baseline saved on 1 December 2026, the Schedule as it is today, the progress recorded on each task, and the project calendar: Sunday to Thursday, with no holidays entered.');
-    expect(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody).toBe('أُنجز 36.5 من أصل 50 يوم عمل كانت مخططة حتى اليوم. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها 142، إلى 195 يوم عمل.');
+    expect(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody).toBe('كان المخطط حتى اليوم 50 يوم عمل، وأُنجز منه 36.5. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها 142، إلى 195 يوم عمل.');
     // Where as much got done as was planned, the rest isn't stretched, and no pace is spoken of.
     const kept = { ...f, pace: { ...f.pace!, doneDays: 52, value: 1 } };
     expect(forecastMethod('en', kept, seed.schedule.calendar)!.likelyBody).toBe('By today 50 days of work were planned and 52 got done, so the rest is counted as planned.');

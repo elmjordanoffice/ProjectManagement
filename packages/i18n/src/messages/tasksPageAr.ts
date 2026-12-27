@@ -24,7 +24,7 @@ export const tasksPageAr: typeof tasksPageEn = {
     dues: { overdue: 'فات موعدها', thisWeek: 'هذا الأسبوع', twoWeeks: 'خلال الأسبوعين القادمين' },
     status: 'الحالة',
     also: 'فقط المهام التي',
-    switches: { critical: 'تحدد موعد التشغيل', waiting: 'تنتظر عملًا آخر', risk: 'هي متأخرة أو في خطر' },
+    switches: { critical: 'تحدد موعد التشغيل', waiting: 'تنتظر عملًا آخر', risk: 'هي متأخرة أو معرّضة للخطر' },
     rows: 'صفوف اللوحة',
     group: { none: 'معًا', person: 'حسب الشخص', phase: 'حسب المرحلة' },
     clear: 'إظهار الكل',

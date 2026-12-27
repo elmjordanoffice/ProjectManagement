@@ -351,7 +351,7 @@ export const healthPageAr: typeof healthPageEn = {
     finished: 'متى انتهى',
     delivered: 'ما سُلِّم',
     left: plural({ one: 'بقي يوم عمل واحد', two: 'بقي يوما عمل', few: 'بقيت {count} أيام عمل', many: 'بقي {count} يوم عمل', other: 'بقي {count} يوم عمل' }),
-    done: '{left}، وأُنجز {done} من أصل {planned} كانت مخططة حتى اليوم.',
+    done: '{left}. وكان المخطط حتى اليوم {planned}، وأُنجز منه {done}.',
     takes: plural({ one: 'أي يوم عمل واحد من اليوم، حتى {date}، {stands}.', two: 'أي يوما عمل من اليوم، حتى {date}، {stands}.', few: 'أي {count} أيام عمل من اليوم، حتى {date}، {stands}.', many: 'أي {count} يوم عمل من اليوم، حتى {date}، {stands}.', other: 'أي {count} يوم عمل من اليوم، حتى {date}، {stands}.' }),
     takesOnly: plural({ one: 'أي يوم عمل واحد من اليوم، حتى {date}.', two: 'أي يوما عمل من اليوم، حتى {date}.', few: 'أي {count} أيام عمل من اليوم، حتى {date}.', many: 'أي {count} يوم عمل من اليوم، حتى {date}.', other: 'أي {count} يوم عمل من اليوم، حتى {date}.' }),
     kept: '{left}. كان المخطط حتى اليوم {planned}، وأُنجز {done}، فيُحسب الباقي كما خُطِّط له.',
