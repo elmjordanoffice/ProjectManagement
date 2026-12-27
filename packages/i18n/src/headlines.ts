@@ -661,6 +661,16 @@ export const headlines = {
       ({ people, parties }) => [atStart(people, 'person', 'people'), `in ${word(parties)} ${parties === 1 ? 'party' : 'parties'}`],
       ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, PARTY_OF)}`],
     ),
+    /** For whoever brings people in: some of the project can't open it yet. */
+    shut: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person', 'people'), 'can’t sign in yet'],
+      ({ n }) => [counted(n, PERSON), `لا ${pick(n, ['يمكنه', 'يمكنهما', 'يمكنهم', 'يمكنهم'])} الدخول بعد`],
+    ),
+    /** For the managers: some have more planned than their weeks hold. */
+    over: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person has', 'people have'), 'more than a week’s work'],
+      ({ n }) => [counted(n, PERSON), 'بعمل يفوق أيام الأسبوع'],
+    ),
     /** Nobody else is on the project. */
     alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),
   },

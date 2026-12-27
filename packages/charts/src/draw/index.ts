@@ -7,6 +7,7 @@ export * from './outline';
 export * from './work';
 export * from './projects';
 export * from './web';
+export * from './held';
 export * from './waiting';
 export * from './nameSteps';
 export * from './budget';

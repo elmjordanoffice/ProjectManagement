@@ -31,6 +31,29 @@ export function pastTheirDates({ all }: Pick<Pieces, 'all'>): PastTheirDates {
   return { first: late.filter((c) => c.group === 'own').sort(byHold), behind: late.filter((c) => c.group !== 'own').sort(byDue) };
 }
 
+/**
+ * What is late in the order it is read, each with the late work it waits for: straight away, or through work between them
+ * that isn't late itself.
+ */
+export function lateChain(pieces: Pick<Pieces, 'all' | 'byId'>): { piece: Piece; before: string[] }[] {
+  const { first, behind } = pastTheirDates(pieces);
+  return [...first, ...behind].map((piece) => {
+    const seen = new Set<string>([piece.id]);
+    const before: string[] = [];
+    const look = (ids: readonly string[]) => {
+      for (const id of ids) {
+        const c = pieces.byId.get(id);
+        if (!c || seen.has(id)) continue;
+        seen.add(id);
+        if (c.state === 'late') before.push(id);
+        else if (c.state !== 'done') look(c.before);
+      }
+    };
+    look(piece.before);
+    return { piece, before };
+  });
+}
+
 export type RunLead =
   | { kind: 'late'; n: number }
   | { kind: 'unheard'; n: number }

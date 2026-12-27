@@ -3,7 +3,7 @@ import type { Commitment } from '@almodeer/domain';
 import type { Piece } from '../commitments/page/view';
 import type { PlanTask } from '../plan/data';
 import { shouldHaveStarted as isDue } from '../tasks/board';
-import { byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
+import { byMonth, contractDays, decisionDays, lateChain, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
 
 const TODAY = '2027-03-10';
 const piece = (id: string, over: Partial<Piece> = {}): Piece =>
@@ -17,6 +17,11 @@ describe('what Run opens with', () => {
     const past = pastTheirDates(at([late('1', 2, { lateBy: 90 }), late('2', 19), late('3', 4, { group: 'behind', due: '2027-02-28' }), late('5', 0, { group: 'behind', due: '2027-02-21' }), piece('4')]));
     expect(past.first.map((c) => c.id)).toEqual(['2', '1']);
     expect(past.behind.map((c) => c.id)).toEqual(['5', '3']);
+  });
+
+  it('ties what is late to the late work it waits for, straight away or through work that isn’t late, and never through work that is done', () => {
+    const chain = lateChain(at([late('1', 19), late('2', 3, { group: 'behind', before: ['1', '6'] }), late('3', 0, { group: 'behind', due: '2027-03-01', before: ['4', '7'] }), piece('4', { state: 'risk', before: ['2'] }), late('5', 0, { before: ['6', 'gone'] }), { ...done('6', '2027-02-01'), before: ['1'] }, piece('7', { before: ['4'] })]));
+    expect(chain.map(({ piece: c, before }) => [c.id, before])).toEqual([['1', []], ['5', []], ['2', ['1']], ['3', ['2']]]);
   });
 
   it('says the first thing that is true', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DismissedGap, Letter, OpenGap } from '../registers/data';
 import { ahead, task } from '../tasks/fixture';
-import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, withLetter, withPart, type Duty, type Invitation, type Member, type Party } from './view';
+import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Invitation, type Member, type Party } from './view';
 
 const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, onProject: true, projectRole }) as Member;
 /** Somebody who was removed, whose work still carries their name. */
@@ -45,6 +45,22 @@ describe('who stands where', () => {
     expect(sidesFor('client_rep', all).map((p) => p.kind)).toEqual(['client']);
     expect(sidesFor('vendor_rep', all).map((p) => p.kind)).toEqual(['vendor', 'partner']);
     expect(sidesFor('observer', all)).toHaveLength(4);
+  });
+
+  it('leads with who can’t sign in yet, then with who has too much planned, and with who is on it where nothing waits', () => {
+    const at = { locale: 'en', today: '2027-03-10' } as const;
+    const said = (waits?: { shut: number; over: number }) => teamHeadline(at, [party('internal', [person('a'), person('b')])], waits).lines.join(' ').replaceAll('\u00a0', ' ');
+    expect(said({ shut: 5, over: 1 })).toBe('5 people can’t sign in yet');
+    expect(said({ shut: 0, over: 1 })).toBe('1 person has more than a week’s work');
+    expect(said()).toBe('2 people in one party');
+  });
+
+  it('names whose weeks hold more than their days, in the page’s own order', () => {
+    const week = (assignedDays: number) => ({ assignedDays, capacityDays: 5, taskIds: [] });
+    const load = { weeks: [{ start: '2027-03-07' }, { start: '2027-03-14' }], people: [{ personId: 'dana', cells: [week(8), week(3)] }, { personId: 'yousef', cells: [week(6), week(9)] }, { personId: 'lina', cells: [week(5), week(0)] }] } as unknown as Parameters<typeof tooMuch>[1];
+    const all = [party('internal', [person('dana'), person('yousef', 'team'), person('lina')]), party('client', [person('salma')])];
+    expect(tooMuch(all, load).map(({ person: p, over }) => [p.id, over.most, over.on])).toEqual([['yousef', 9, '2027-03-14'], ['dana', 8, '2027-03-07']]);
+    expect(tooMuch(all, null)).toEqual([]);
   });
 
   it('says how many people and parties, or that nobody else is here', () => {

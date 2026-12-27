@@ -86,7 +86,7 @@ const at = (as: At = {}, reader: 'manager' | 'team' | 'sponsor' = 'manager') => 
 const later = (all: readonly Piece[]) => all.filter((c) => c.due > TODAY).map((c): Piece => ({ ...c, state: 'open', group: 'open', doneOn: null }));
 /** A project of four hundred commitments, forty of them late. */
 const many = (all: readonly Piece[]) =>
-  Array.from({ length: 14 }, (_, n) => all.map((c): Piece => ({ ...c, id: `${c.id}.${n}`, row: c.row + n * 40, downstream: c.downstream + n, ...(n === 3 && c.state === 'late' ? { due: '2026-11-20', lateBy: 110 } : {}) }))).flat();
+  Array.from({ length: 14 }, (_, n) => all.map((c): Piece => ({ ...c, id: `${c.id}.${n}`, before: c.before.map((id) => `${id}.${n}`), row: c.row + n * 40, downstream: c.downstream + n, ...(n === 3 && c.state === 'late' ? { due: '2026-11-20', lateBy: 110 } : {}) }))).flat();
 
 const stories: Stories = {
   late: at(),

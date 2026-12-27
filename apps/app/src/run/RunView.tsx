@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { heldOf } from '@almodeer/charts';
 import { canBeAsked } from '@almodeer/domain';
 import { formatNumber, headlines, interpolate, partsWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
 import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
-import { Face, Months } from '../drawings';
+import { Face, HeldUp, Months } from '../drawings';
 import {
   Act,
   DatedRow,
@@ -35,7 +36,7 @@ import {
   type Person,
   type Way,
 } from '../kit';
-import { byMonth, nextDates, pastTheirDates, type DecisionDay, type RunLead } from './view';
+import { byMonth, lateChain, nextDates, pastTheirDates, type DecisionDay, type RunLead } from './view';
 
 /** A page of the space, and what of it stands on its tile. One that holds nothing to count is there by what it is for. */
 export interface RunPage {
@@ -162,7 +163,10 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
   );
 }
 
-/** What is past its date, whose it is and what would move it. What is late only behind it stands on a tile beside. */
+/**
+ * What is past its date, whose it is and what would move it. Where one late piece waits for another, the whole of it is one
+ * chain: what Today's card can't show.
+ */
 function Late(props: RunViewProps) {
   const { w, cw, pieces, asks, lead, onOpen } = props;
   const { layout } = useLook();
@@ -172,70 +176,57 @@ function Late(props: RunViewProps) {
   const { first, behind } = pastTheirDates(pieces);
   const { roots, behind: held } = pieces.holding;
   const ahead = held.filter((c) => c.state !== 'late');
+  const chain = lateChain(pieces);
+  const { columns } = heldOf(chain.map(({ piece, before }) => ({ id: piece.id, before })));
+  const linked = columns.length > 1;
   // What is known of a late piece since: an answer, or that it was asked for. That nothing is known is said by the action.
   const since = (c: Piece) => {
     const asked = asks?.asked.get(c.id);
     if (c.word?.expected && c.word.expected >= pieces.today) return interpolate(w.expected, { date: w.day(c.word.expected) });
     if (asked) return cw.askedOn(asked.on);
-    return c.owners.length === 0 || phone ? undefined : w.noDate;
+    return c.owners.length === 0 || phone || c.group !== 'own' ? undefined : w.noDate;
   };
   const person = (c: Piece): Person => (c.owners[0] ? { ...c.owners[0], name: whose(props, c)! } : { name: w.nobody, initials: '?', side: 'none' });
   const row = (c: Piece): LateRow => ({ id: c.id, who: person(c), name: c.name, days: c.lateBy, late: cw.lateBy(c.lateBy), since: since(c), open: { onPress: () => onOpen(c.id) } });
   const shown = (first.length > 0 ? first : behind).slice(0, 2);
-  const says = held.length > 0 ? w.waitOn(held.length, all, roots.length) : { words: first.length > 0 ? w.alone(all) : w.earlierWork(all) };
-  const heading = behind.length === 0 ? undefined : first.length === 0 ? w.also : w.behindThem(behind.length, first.length);
-  const beside = first.length > 0 && behind.length > 0;
-  const more = first.length > shown.length || (!beside && behind.length > shown.length);
-  const seeAll = (n: number) => <Second onPress={() => setListed(true)}>{w.seeAllOf(n)}</Second>;
+  const drawn = linked ? columns.flat().length : shown.length;
   const faces = ahead.flatMap((c) => c.owners.slice(0, 1)).filter((p, i, list) => list.findIndex((x) => x.id === p.id) === i);
+  const waits = (ids: readonly string[]) => cw.works(ids.map((id) => pieces.byId.get(id)!.name));
+  const label = cw.views.people[0];
   return (
     <>
-      <Tile tone="lead" size="lead">
-        <LeadLine {...says} />
-        <LateRows rows={shown.map(row)} />
-        <Asking {...props} first={first} behind={!beside && ahead.length > 0 ? { people: faces.slice(0, 2), more: Math.max(0, ahead.length - Math.min(2, faces.length)) || undefined, words: w.stillAhead(ahead.length, false) } : undefined}>
-          {more ? seeAll(first.length > 0 ? first.length : all) : null}
+      <Tile tone="lead" size={linked ? 'full' : 'lead'} {...(linked ? { name: label, under: ahead.length > 0 ? w.behindThem(ahead.length) : undefined } : null)}>
+        {linked ? (
+          <View style={{ marginTop: phone ? 4 : 18, marginBottom: phone ? 0 : 6 }}>
+            <HeldUp
+              label={label}
+              pieces={chain.map(({ piece: c, before }) => ({ id: c.id, name: c.name, who: person(c), facts: <Facts of={[whose(props, c) ?? w.nobody, since(c)]} />, late: cw.lateBy(c.lateBy), before, open: { onPress: () => onOpen(c.id) } }))}
+              words={{ waitsFor: (ids) => interpolate(cw.waitsOnAlone, { what: waits(ids) }), alsoFor: (ids) => w.alsoWaitsFor(waits(ids)) }}
+            />
+          </View>
+        ) : (
+          <>
+            <LeadLine {...(held.length > 0 ? w.waitOn(held.length, all, roots.length) : { words: first.length > 0 ? w.alone(all) : w.earlierWork(all) })} />
+            <LateRows rows={shown.map(row)} />
+          </>
+        )}
+        <Asking {...props} first={first} behind={!linked && ahead.length > 0 ? { people: faces.slice(0, 2), more: Math.max(0, ahead.length - Math.min(2, faces.length)) || undefined, words: w.stillAhead(ahead.length) } : undefined}>
+          {all > drawn ? <Second onPress={() => setListed(true)}>{w.seeAllOf(all)}</Second> : null}
         </Asking>
       </Tile>
-      {beside ? (
-        <Tile size="beside" name={heading} under={ahead.length > 0 ? w.stillAhead(ahead.length, true) : undefined}>
-          <Rows label={heading!}>
-            {behind.slice(0, MOST).map((c) => (
-              <Row
-                key={c.id}
-                name={c.name}
-                note={<Facts of={[whose(props, c) ?? w.nobody, waitsFor(props, c, first)]} />}
-                end={
-                  <Words as="note" weight="600" tone="lateInk" align="end" piece>
-                    {cw.lateBy(c.lateBy)}
-                  </Words>
-                }
-                open={{ onPress: () => onOpen(c.id) }}
-              />
-            ))}
-          </Rows>
-          {behind.length > MOST ? <TileActs>{seeAll(behind.length)}</TileActs> : null}
-        </Tile>
-      ) : null}
       <ListPanel
         open={listed}
         onClose={() => setListed(false)}
         title={w.list.late}
         groups={[
           { id: 'first', title: undefined, items: first },
-          { id: 'behind', title: heading, items: behind },
+          { id: 'behind', title: w.also, items: behind },
         ]
           .filter((group) => group.items.length > 0)
           .map(({ items, ...group }) => ({ ...group, counted: true, items: items.map((c) => item(props, c)) }))}
       />
     </>
   );
-}
-
-/** What a piece late behind others waits for: both of the two above, or the first by its name. */
-function waitsFor({ w, cw }: Seen, c: Piece, first: readonly Piece[]): string | null {
-  if (first.length === 2 && c.waitsFor.length > 1 && first.every((root) => c.before.includes(root.id))) return w.forBoth;
-  return c.waitsFor.length > 0 ? interpolate(cw.waitsOnAlone, { what: cw.awaited(c.waitsFor.slice(0, 1)) }) : null;
 }
 
 const item = (props: RunViewProps, c: Piece) => ({

@@ -8,8 +8,9 @@ const ar = runWords('ar', '2027-03-10');
 
 describe('what Run says', () => {
   it('counts what is late behind the late work, in words, and names it by how many there are', () => {
-    expect([en.behindThem(1, 1), en.behindThem(3, 2), en.behindThem(12, 4)]).toEqual(['One more is late behind it', 'Three more are late behind them', '12 more are late behind them']);
-    expect([ar.behindThem(1, 1), ar.behindThem(2, 2), ar.behindThem(3, 2), ar.behindThem(12, 3)].map(plain)).toEqual(['التزام آخر متأخر بسببه', 'التزامان آخران متأخران بسببهما', 'ثلاثة أخرى متأخرة بسببهما', '12 أخرى متأخرة بسببها']);
+    expect([en.behindThem(1), en.behindThem(16)]).toEqual(['1 more waits behind them and still has time', '16 more wait behind them and still have time']);
+    expect([ar.behindThem(1), ar.behindThem(2), ar.behindThem(3), ar.behindThem(12)].map(plain)).toEqual(['التزام آخر بانتظارها، ولم يحن موعده بعد', 'التزامان آخران بانتظارها، ولم يحن موعدهما بعد', '3 أخرى بانتظارها، ولم يحن موعدها بعد', '12 أخرى بانتظارها، ولم يحن موعدها بعد']);
+    expect([en.alsoWaitsFor('Review'), ar.alsoWaitsFor('Review')]).toEqual(['Also waits for Review', 'وبانتظار Review أيضًا']);
   });
 
   it('says the days the contract gives in a month once with their month', () => {
@@ -49,7 +50,7 @@ describe('what Run says', () => {
       '5 | التزامات بانتظار ثلاثة منها',
     ]);
     expect([en.alone(1), en.alone(3), ar.alone(1), ar.alone(2), ar.alone(3)]).toEqual(['Nothing else waits on it', 'Nothing else waits on them', 'لا شيء آخر بانتظاره', 'لا شيء آخر بانتظارهما', 'لا شيء آخر بانتظارها']);
-    expect([en.stillAhead(1, true), en.stillAhead(16, true), en.stillAhead(4, false), ar.stillAhead(16, true), ar.stillAhead(1, false)]).toEqual(['1 other still has time', '16 others still have time', 'They still have time', '16 أخرى لم يحن موعدها بعد', 'لم يحن موعده بعد']);
+    expect([en.stillAhead(1), en.stillAhead(4), ar.stillAhead(1), ar.stillAhead(2), ar.stillAhead(16)]).toEqual(['It still has time', 'They still have time', 'لم يحن موعده بعد', 'لم يحن موعدهما بعد', 'لم يحن موعدها بعد']);
   });
 
   it('says of the work planned to have started how many there are and how each part stands', () => {

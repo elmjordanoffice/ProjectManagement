@@ -16,5 +16,6 @@ export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
 export { Months } from './Months';
 export { RatingPick, RatingSquare, useRatingWords } from './RatingSquare';
+export { HeldUp, type HeldUpPiece } from './HeldUp';
 export { WaitsRuns, WaitsWeb, type WaitsWebProps, type WebPiece } from './WaitsWeb';
 export { TaskTime } from './TaskTime';

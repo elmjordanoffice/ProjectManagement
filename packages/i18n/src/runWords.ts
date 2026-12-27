@@ -19,15 +19,16 @@ const words = {
     noDate: 'No new date yet',
     expected: 'Expected {date}',
     nobody: 'No one has it yet',
-    behind: { one: '{Count} more is late behind {these}', other: '{Count} more are late behind {these}', these: ['it', 'them', 'them'] },
-    forBoth: 'Waits for both of them',
+    /** What waits behind the late work and isn't late itself. */
+    behind: plural({ one: '{count} more waits behind them and still has time', other: '{count} more wait behind them and still have time' }),
+    alsoFor: 'Also waits for {what}',
     also: 'Late, waiting for earlier work',
     say: 'Say when yours will land',
     open: 'Open Commitments',
     months: { title: plural({ one: 'One commitment, by its month', other: '{count} commitments, month by month' }), said: '{all}: {states}' },
     key: { done: '{count} done', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: plural({ one: '{count} at risk, can’t start on its date', other: '{count} at risk, can’t start on their dates' }), open: '{count} to come', delivered: '{count} delivered, waiting to be accepted', both: '{open}, {delivered}' },
     list: { late: 'Past their dates', risk: 'At risk', held: 'At risk, can’t start on their dates', delivered: 'Delivered, waiting to be accepted', open: 'To come', done: 'Done' },
-    wait: { held: plural({ one: 'commitment waits {on}', other: 'commitments wait {on}' }), on: { it: 'on it', both: 'on them', all: 'on them', some: 'on {count} of them' }, alone: 'Nothing else waits {on}', ahead: { others: plural({ one: '{count} other still has time', other: '{count} others still have time' }), all: plural({ one: 'It still has time', other: 'They still have time' }) } },
+    wait: { held: plural({ one: 'commitment waits {on}', other: 'commitments wait {on}' }), on: { it: 'on it', both: 'on them', all: 'on them', some: 'on {count} of them' }, alone: 'Nothing else waits {on}', ahead: plural({ one: 'It still has time', other: 'They still have time' }) },
     /** Work that is late only because of what comes before it, and that isn't late itself. */
     earlier: plural({ one: 'It waits for earlier work', other: 'They wait for earlier work' }),
     itStands: 'How the work stands',
@@ -51,15 +52,15 @@ const words = {
     noDate: 'بلا موعد جديد بعد',
     expected: 'المتوقع {date}',
     nobody: 'بلا مسؤول بعد',
-    behind: { one: 'التزام آخر متأخر {these}', two: 'التزامان آخران متأخران {these}', other: '{Count} أخرى متأخرة {these}', these: ['بسببه', 'بسببهما', 'بسببها'] },
-    forBoth: 'بانتظار كليهما',
+    behind: plural({ one: 'التزام آخر بانتظارها، ولم يحن موعده بعد', two: 'التزامان آخران بانتظارها، ولم يحن موعدهما بعد', other: '{count} أخرى بانتظارها، ولم يحن موعدها بعد' }),
+    alsoFor: 'وبانتظار {what} أيضًا',
     also: 'متأخرة بانتظار عمل قبلها',
     say: 'تحديد موعد إنجاز ما عليك',
     open: 'فتح الالتزامات',
     months: { title: plural({ one: 'التزام واحد في شهره', two: 'التزامان، شهرًا بشهر', few: '{count} التزامات، شهرًا بشهر', many: '{count} التزامًا، شهرًا بشهر', other: '{count} التزام، شهرًا بشهر' }), said: '{all}: {states}' },
     key: { done: '{count} منجزة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: plural({ one: '{count} معرّض للخطر، لا يمكن بدؤه في موعده', other: '{count} معرّضة للخطر، لا يمكن بدؤها في مواعيدها' }), open: '{count} قادمة', delivered: plural({ one: '{count} سُلِّم وينتظر القبول', two: '{count} سُلِّما وينتظران القبول', other: '{count} سُلِّمت وتنتظر القبول' }), both: '{open}، و{delivered}' },
     list: { late: 'تجاوزت مواعيدها', risk: 'معرّضة للخطر', held: 'معرّضة للخطر، لا يمكن بدؤها في مواعيدها', delivered: 'سُلِّمت وتنتظر القبول', open: 'قادمة', done: 'منجزة' },
-    wait: { held: plural({ one: 'التزام واحد {on}', two: 'التزامان {on}', few: 'التزامات {on}', many: 'التزامًا {on}', other: 'التزام {on}' }), on: { it: 'بانتظاره', both: 'بانتظارهما', all: 'بانتظارها', some: 'بانتظار {count} منها', one: 'بانتظار أحدها', oneOfTwo: 'بانتظار أحدهما', two: 'بانتظار اثنين منها' }, alone: 'لا شيء آخر {on}', ahead: { others: plural({ one: 'التزام آخر لم يحن موعده بعد', two: 'التزامان آخران لم يحن موعدهما بعد', other: '{count} أخرى لم يحن موعدها بعد' }), all: plural({ one: 'لم يحن موعده بعد', two: 'لم يحن موعدهما بعد', other: 'لم يحن موعدها بعد' }) } },
+    wait: { held: plural({ one: 'التزام واحد {on}', two: 'التزامان {on}', few: 'التزامات {on}', many: 'التزامًا {on}', other: 'التزام {on}' }), on: { it: 'بانتظاره', both: 'بانتظارهما', all: 'بانتظارها', some: 'بانتظار {count} منها', one: 'بانتظار أحدها', oneOfTwo: 'بانتظار أحدهما', two: 'بانتظار اثنين منها' }, alone: 'لا شيء آخر {on}', ahead: plural({ one: 'لم يحن موعده بعد', two: 'لم يحن موعدهما بعد', other: 'لم يحن موعدها بعد' }) },
     earlier: plural({ one: 'بانتظار عمل قبله', two: 'بانتظار عمل قبلهما', other: 'بانتظار عمل قبلها' }),
     itStands: 'وضع العمل',
     openPage: 'فتح {page}',
@@ -74,9 +75,6 @@ const words = {
     none: { body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', go: 'فتح الجدول الزمني' },
   },
 } as const satisfies Record<Locale, unknown>;
-
-/** A Latin letter at the head of a sentence. */
-const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export interface RunCounts {
   done: number;
@@ -125,11 +123,9 @@ export function runWords(locale: Locale, today: string) {
       return at.toDateString() === now.toDateString() ? interpolate(w.updated.today, { time }) : interpolate(w.updated.on, { time, date: formatDate(locale, at, 'short', 'local') });
     },
     movedSince: (n: number, on: string) => pluralise(locale, w.moved, n, { date: day(on) }),
-    /** "Three more are late behind them". */
-    behindThem: (n: number, roots: number) => {
-      const text = n === 2 && 'two' in w.behind ? w.behind.two : n === 1 ? w.behind.one : w.behind.other;
-      return interpolate(text, { Count: opening(secondCount(locale, n)), these: w.behind.these[Math.min(roots, 3) - 1]! });
-    },
+    /** "16 more wait behind them and still have time". */
+    behindThem: (n: number) => pluralise(locale, w.behind, n),
+    alsoWaitsFor: (what: string) => interpolate(w.alsoFor, { what }),
     ...askDateWords(locale),
     inMonths: (n: number) => pluralise(locale, w.months.title, n),
     keyOf: (state: 'done' | 'late' | 'risk' | 'held' | 'open', n: number) => {
@@ -153,8 +149,8 @@ export function runWords(locale: Locale, today: string) {
     /** Of late work that holds nothing up. */
     alone: (late: number) => interpolate(w.wait.alone, { on: onThem(late, late) }),
     earlierWork: (late: number) => pluralise(locale, w.earlier, late),
-    /** What waits and isn't late: beside what is late behind the same work, or all there is. */
-    stillAhead: (n: number, others: boolean) => pluralise(locale, others ? w.wait.ahead.others : w.wait.ahead.all, n),
+    /** What waits, where none of it is late. */
+    stillAhead: (n: number) => pluralise(locale, w.wait.ahead, n),
     openPageOf: (page: string) => interpolate(w.openPage, { page }),
     seeAllOf: (n: number) => of(w.seeAll, n),
     orOn: (on: string) => interpolate(w.or, { date: day(on) }),
