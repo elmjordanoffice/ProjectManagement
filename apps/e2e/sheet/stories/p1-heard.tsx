@@ -1,6 +1,7 @@
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
 import Page from '../../../app/app/(app)/run/not-heard';
 import manager from '../answers/p1-today.json';
+import { Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 type List = AppRouterOutputs['notHeard']['list'];
@@ -82,6 +83,16 @@ function living(lines: Line[], over: Answers = {}, given: List['next'] = next): 
 
 const at = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/run/not-heard', params, answers }, Page);
 const two = [qamar, review, messaging];
+/** The same with something pressed; each line's own ways are said with its name. */
+const then = (answers: Answers, each: readonly Name[]) =>
+  served({ at: '/run/not-heard', params: {}, answers }, () => (
+    <Pressed each={each}>
+      <Page />
+    </Pressed>
+  ));
+const HEARD: Name = /^(We heard|وصل الخبر).+Qamar/;
+const PHONE: Name = ['By phone', 'هاتفيًا'];
+const UNNEEDED: Name = /^(Not needed|غير مطلوب).+Build secure messaging/;
 
 /** Not heard yet, for the project's managers: silences with their days, one with nothing due, and one that can't be read. */
 export default {
@@ -98,8 +109,12 @@ export default {
   party: at(living([messaging, { ...qamar, neededOn: '2027-03-28' }, { ...review, neededOn: '2027-03-28' }]), { party: QAMAR.id }),
   nothing: at(living([], {}, [])),
   notsaved: at(living(two, { 'notHeard.answer': new Refused('INTERNAL_SERVER_ERROR', 500), 'notHeard.askForWord': new Refused('INTERNAL_SERVER_ERROR', 500) })),
-  /** A day before one of the things a company owes word on had begun. */
-  tooearly: at(living(two, { 'notHeard.answer': new Refused('beforeItBegan', 400) })),
+  /** What was heard: the day, which starts at today, a line of what was said, and how it came. */
+  how: then(living(two), [HEARD]),
+  heard: then(living(two), [HEARD, PHONE]),
+  /** The day given was before one of the things the company owes word on had begun: the form stays. */
+  tooearly: then(living(two, { 'notHeard.answer': new Refused('beforeItBegan', 400) }), [HEARD, PHONE]),
+  unneeded: then(living(two), [UNNEEDED]),
   loading: at({ ...manager, 'notHeard.list': undefined }),
   failed: at({ ...manager, 'notHeard.list': new Refused('INTERNAL_SERVER_ERROR', 500) }),
 };

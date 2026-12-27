@@ -46,7 +46,7 @@ export const reviewEn = {
   next: {
     title: 'Next time',
     lead: 'Pick one habit to try, if you want one. Your next review opens with it.',
-    kept: 'Kept. It will stand at the top of your next review.',
+    kept: 'Saved. It will stand at the top of your next review.',
     choices: 'One habit for next time',
     /** What the reader chooses from. Deputy reads the same six in the words its evaluation recorded (`habitWords`). */
     habits: {

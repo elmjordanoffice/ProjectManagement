@@ -85,7 +85,7 @@ test('F8: Layla keeps their own words and a habit they write, each at once, and 
   expect(await kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });
   // A habit of the list is kept as it is chosen, and leaves the words alone.
   await main.getByRole('radio', { name: /^When the client owes us something, record it as a risk/ }).click();
-  await expect(main.getByText('Kept. It will stand at the top of your next review.', { exact: true })).toBeVisible();
+  await expect(main.getByText('Saved. It will stand at the top of your next review.', { exact: true })).toBeVisible();
   await expect.poll(() => kept(page, id)).toEqual({ habitKey: 'raise_duty_as_risk', habitOwn: null, ownWords: words });
   // One of their own takes its place.
   await main.getByRole('radio', { name: 'One of your own', exact: true }).click();
