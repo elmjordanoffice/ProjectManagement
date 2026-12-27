@@ -58,7 +58,7 @@ async function addPerson(page: Page, side: string, person: { name: string; email
 }
 
 /** The first line of a clause's passage: the clause, and the document it stands in. */
-const standsIn = (clause: string) => new RegExp(`^Clause\\s${clause.replace('.', '\\.')} · \u2068?wadi-\u2060?ghaim-\u2060?contract`);
+const standsIn = (clause: string) => new RegExp(`^Clause\\s${clause.replace('.', '\\.')}\\s· \u2068?wadi-\u2060?ghaim-\u2060?contract`);
 
 const step = (page: Page, says: string) => page.getByRole('heading', { level: 1, name: says });
 
@@ -167,7 +167,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await page.context().close();
 });
 
-test('F1 on a 390-wide phone: a page of its own with its main action at its foot, which keeps what is written when it is left', async ({ browser }) => {
+test('F1 on a 390-wide phone: a page of its own with its main action at its foot, which keeps what is written when it is left and when the app is loaded anew', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today', { phone: true });
   await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
@@ -188,6 +188,11 @@ test('F1 on a 390-wide phone: a page of its own with its main action at its foot
   await expectPage(page, 'Today');
   await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Pharmacy kiosk pilot');
+  await expect(page.getByRole('radio', { name: /^Sprints\b/ })).toHaveAttribute('aria-checked', 'true');
+  // It is a draft on this device: loaded anew, the app opens it at the same step.
+  await expect(page.getByText('Step 2 of 3, kept as a draft', { exact: true })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Pharmacy kiosk pilot');
   await expect(page.getByRole('radio', { name: /^Sprints\b/ })).toHaveAttribute('aria-checked', 'true');
   await next.click();

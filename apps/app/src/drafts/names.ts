@@ -119,6 +119,8 @@ export const DRAFTS = {
   /** Lines typed one after another, by what they are added to: the next one, and those that are on their way or were refused. */
   typedLine: inProject,
   libraryItem: inOrganisation,
+  /** A project that is being started: all of it but its files. */
+  newProject: inOrganisation,
   /** Why an archived project of the organisation's is brought back, from the page of all of them. */
   restoreReason: inOrganisation,
   review: inMemory,

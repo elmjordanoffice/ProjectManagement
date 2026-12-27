@@ -10,7 +10,7 @@ import { Finishes } from '../drawings';
 import { Act, FootLinks, Go, GroupHeading, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame } from '../kit';
 import { NEW_PROJECT } from '../shell/navOrder';
 import { EndsList } from '../today/Ends';
-import { endOf, lateWork, needsAttention, openThings, portfolioHeadline } from './compose';
+import { endOf, endsTitle, lateWork, needsAttention, openThings, portfolioHeadline } from './compose';
 import type { PortfolioFilters, PortfolioList } from './data';
 import { filteredBy, filterGroups } from './filters';
 import { OPEN, projectHref } from './hrefs';
@@ -61,7 +61,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
     <TilePage
       head={
         <>
-          <PageHead title={rows.length ? portfolioHeadline(at, rows).lines.join(' ') : w.filter.none} line={w.counted} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
+          <PageHead title={rows.length ? portfolioHeadline(at, rows, total).lines.join(' ') : w.filter.none} line={w.counted} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
           {views}
         </>
       }
@@ -102,7 +102,7 @@ function EndsTile({ list: { rows, today }, acts, opened = false }: { list: Portf
   const { locale } = useLook();
   const { ends } = portfolioPageWords(locale);
   const [listed, setListed] = useState(opened);
-  const title = rows.length === 1 ? ends.one : ends.title;
+  const title = endsTitle(locale, rows);
   const of = rows.map((row) => endOf(locale, today, row, { open: { href: projectHref(row.id) }, onAgain: acts.onAgain, note: row.client }));
   return (
     <Tile size="full" name={title}>

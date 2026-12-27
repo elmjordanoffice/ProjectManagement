@@ -39,6 +39,7 @@ const stories: Stories = {
   list: show({}, { is: 'list' }),
   due: show({ benefits: [waits, ...THREE.slice(1)] }),
   record: show({ benefits: [waits, ...THREE.slice(1)] }, { is: 'record', id: 'B1', for: '2027-01-31' }),
+  awaited: show({ today: '2027-05-03', benefits: [CALLS, SOONER, PRINTS].map((one) => benefit(one, '2027-05-03')) }),
   missed: show({ benefits: [missed, benefit({ ...PRINTS, verdict: { verdict: 'not_realised', on: '2027-03-02', reason: 'The clinics still print for the file.' } }), THREE[1]!] }),
   before: show({ benefits: [benefit({ ...CALLS, ...later }), benefit({ ...SOONER, ...later, before: null, verdict: null }), bare], lastImport: null }),
   fresh: show({ benefits: fresh, lastImport: null }),

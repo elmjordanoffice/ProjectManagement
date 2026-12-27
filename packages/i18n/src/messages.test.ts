@@ -42,4 +42,10 @@ describe('messages', () => {
       expect(value, key).not.toMatch(/!/);
     }
   });
+
+  it('has the quotation marks and apostrophes of print in both languages', () => {
+    const typed = (of: Map<string, string>) => [...of].filter(([, words]) => /['"]/.test(words)).map(([key, words]) => `${key}: ${words}`);
+    expect(typed(e)).toEqual([]);
+    expect(typed(a)).toEqual([]);
+  });
 });
