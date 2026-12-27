@@ -279,9 +279,9 @@ test('a client report leaves the releases’ likely dates out until added, flagg
     await expectAccessible(page);
     await add.click();
     const panel = page.getByRole('dialog', { name: ar ? 'إضافة جزء' : 'Add a part' });
-    // Offered among what comes of the sprints, and said to be ours alone.
+    // Offered among what comes of the sprints, and said to be ours alone: on its row, or once of all that may be added.
     const offered = panel.getByRole('list', { name: ar ? 'من العمل على دورات' : 'From the work in sprints' }).getByRole('listitem').filter({ hasText: likely });
-    await expect(offered).toContainText(ar ? 'لنا وحدنا' : 'Ours alone');
+    await expect(offered.getByText(ar ? 'لنا وحدنا' : 'Ours alone', { exact: true }).or(panel.getByText(ar ? /^هذه لنا وحدنا\./ : /^These are ours alone\./))).toBeVisible();
     await expectAccessible(page);
     if (!ar) {
       await offered.getByRole('button').click();

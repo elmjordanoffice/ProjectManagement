@@ -119,7 +119,7 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await expect(sheet.getByText(ANNEX)).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a part' }).click();
-  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('button', { name: drawn(PENALTY) }).click();
+  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('listitem').filter({ hasText: drawn(PENALTY) }).getByRole('button', { name: /^Add: / }).click();
   // On the sheet among the risks, and named again by the note that asks.
   await expect(sheet.getByRole('listitem').filter({ hasText: drawn(PENALTY) })).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toBeVisible();

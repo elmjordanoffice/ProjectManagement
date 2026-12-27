@@ -250,15 +250,19 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
   const aside = reason ? (reason === 'internal' ? w.aside : reportPaperWords(locale).note.aside[reason]) : null;
   const notes = (...of: (string | null | undefined | false)[]) => of.filter(Boolean).join(locale === 'ar' ? '، ' : ', ') || undefined;
   const sprints = [...new Set([...page.parts.offered, ...page.parts.added])];
-  const groups: { title: string; note?: string; rows: { id: string; name: ReactNode; said: string; note?: string | undefined; change: Change; adds?: boolean }[] }[] = [
-    { title: w.parts, rows: page.addable.map((b) => { const name = partName(m, b.key); const by = left(b.key); return { id: b.key, name: <>{name}</>, said: name, note: notes(by && interpolate(w.left, { name: personName(locale, by) }), b.flagged && aside), change: { of: 'block', key: b.key } }; }) },
-    { title: w.sprints, rows: sprints.map((p) => { const on = page.parts.added.includes(p); const name = m.agilePlan.parts[p]; return { id: p, name: <>{name}</>, said: name, note: notes(aside, on && w.takeOut), change: { of: 'part', key: p }, adds: !on }; }) },
-    { title: w.custom, rows: page.customChoices.map((c) => ({ id: c.id, name: c.name, said: c.name, note: notes(c.flagged && aside), change: { of: 'custom', id: c.id } })) },
-    { title: w.entries, note: w.entriesNote, rows: page.entryChoices.map((e) => ({ id: e.id, name: e.title, said: e.title, note: notes(!e.safe && aside), change: { of: 'entry', ids: [e.id] } })) },
+  // What its readers don't get without a manager's word is said once where it is all there is, and row by row where it isn't.
+  const marks = [...page.addable.map((b) => b.flagged), ...sprints.map(() => true), ...page.customChoices.map((c) => c.flagged), ...page.entryChoices.map((e) => !e.safe)];
+  const all = !!reason && marks.length > 0 && marks.every(Boolean);
+  const mark = all ? null : aside;
+  const groups: { title: string; rows: { id: string; name: ReactNode; said: string; note?: string | undefined; change: Change; adds?: boolean }[] }[] = [
+    { title: w.parts, rows: page.addable.map((b) => { const name = partName(m, b.key); const by = left(b.key); return { id: b.key, name: <>{name}</>, said: name, note: notes(by && interpolate(w.left, { name: personName(locale, by) }), b.flagged && mark), change: { of: 'block', key: b.key } }; }) },
+    { title: w.sprints, rows: sprints.map((p) => { const on = page.parts.added.includes(p); const name = m.agilePlan.parts[p]; return { id: p, name: <>{name}</>, said: name, note: notes(mark), change: { of: 'part', key: p }, adds: !on }; }) },
+    { title: w.custom, rows: page.customChoices.map((c) => ({ id: c.id, name: c.name, said: c.name, note: notes(c.flagged && mark), change: { of: 'custom', id: c.id } })) },
+    { title: w.entries, rows: page.entryChoices.map((e) => ({ id: e.id, name: e.title, said: e.title, note: notes(!e.safe && mark), change: { of: 'entry', ids: [e.id] } })) },
   ];
   const full = groups.filter((g) => g.rows.length);
   return (
-    <Panel open onClose={onClose} title={w.title} sub={page.audience === 'client' ? w.client : w.ours} foot={failed ? <NotSaved error={failed} why={refused(failed)} /> : undefined}>
+    <Panel open onClose={onClose} title={w.title} sub={reason && marks.some(Boolean) ? (all ? w.asks[reason] : w.asks.some) : page.audience === 'client' ? w.client : w.ours} foot={failed ? <NotSaved error={failed} why={refused(failed)} /> : undefined}>
       <View style={{ gap: 28 }}>
         {full.length ? null : <Words tone="mute">{w.none}</Words>}
         {full.map((g) => (
@@ -266,12 +270,23 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
             <Words as="name" heading={3}>
               {g.title}
             </Words>
-            {g.note ? <Quiet>{g.note}</Quiet> : null}
             <View aria-busy={steps.set.isPending && g.rows.some((r) => r.id === pressed?.id)} style={{ marginTop: 6 }}>
               <Rows label={g.title}>
-                {g.rows.map((r) => (
-                  <Row key={r.id} name={r.name} note={r.note} open={{ onPress: () => add(r.id, r.change, r.said, r.adds ?? true) }} />
-                ))}
+                {g.rows.map((r) => {
+                  const adds = r.adds ?? true;
+                  return (
+                    <Row
+                      key={r.id}
+                      name={r.name}
+                      note={r.note}
+                      end={
+                        <Act small waiting={steps.set.of(putOf(r.change, adds)).isPending} said={interpolate(adds ? w.addSaid : w.takeOutSaid, { name: isolateName(locale, r.said) })} onPress={() => add(r.id, r.change, r.said, adds)}>
+                          {adds ? w.add : w.takeOut}
+                        </Act>
+                      }
+                    />
+                  );
+                })}
               </Rows>
             </View>
           </View>

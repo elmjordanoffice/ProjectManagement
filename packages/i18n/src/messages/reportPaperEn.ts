@@ -109,12 +109,20 @@ export const reportPaperEn = {
   words: { title: 'The opening words', summary: 'What the reader gets first', points: 'Points under it', point: 'Point {n}', add: 'Add a point', out: 'Take out point {n}', keep: 'Keep the words' },
   add: {
     title: 'Add a part',
-    client: 'Only what a client may see stands here, or is marked where it is ours alone.',
+    client: 'What a client may see.',
     ours: 'What this report’s readers may see.',
+    /** Its readers don't get them unless a manager says so: all of them, or some, which are marked. */
+    asks: {
+      internal: 'These are ours alone. One that you add asks you again before the report is approved.',
+      not_whole_team: 'These aren’t for the whole team. One that you add asks you again before the report is approved.',
+      some: 'One that is marked asks you again before the report is approved.',
+    },
+    add: 'Add',
+    addSaid: 'Add: {name}',
+    takeOutSaid: 'Take out: {name}',
     parts: 'Parts',
     custom: 'Reports that were kept',
     entries: 'One risk or issue',
-    entriesNote: 'None of these is marked as safe to share. One that you add waits for your word before the report is approved.',
     sprints: 'From the work in sprints',
     aside: 'Ours alone',
     left: 'Left out by {name}',
