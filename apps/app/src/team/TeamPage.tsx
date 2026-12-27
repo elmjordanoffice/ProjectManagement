@@ -126,7 +126,7 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
           />
         </Framed>
       )}
-      {beside?.what === 'add' ? <AddPanel parties={read.parties} w={w} onClose={close} onInvited={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'add' ? <AddPanel parties={read.parties} w={w} onClose={close} onAdded={({ invitationId: id }) => (id ? setBeside({ what: 'invitation', id }) : close())} /> : null}
       {renamed ? <RenamePanel key={renamed.id} party={renamed} w={w} onClose={close} /> : null}
       {beside?.what === 'invite' ? (
         <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} adds={edits} w={w} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} />

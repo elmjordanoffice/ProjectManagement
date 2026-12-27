@@ -6,6 +6,7 @@ import {
   composePlan,
   emptyPlan,
   gapRemains,
+  isAutoReadiness,
   GAP_CELLS,
   isGapCheck,
   parsePlanContent,
@@ -200,6 +201,21 @@ describe('readiness', () => {
       ['gapsRaised', 'missing', 'issues_open', 2],
     ]);
     expect(items.every((i) => i.auto)).toBe(true);
+  });
+
+  it('leaves the contract to the project manager’s word while its facts were added by hand, and to the reading once there is one', () => {
+    const marks = (['contractUnderstood', 'gapsRaised'] as const).map((key) => ({ key, status: 'ready' as const, note: 'I read it through with the client' }));
+    const said = (e: Parameters<typeof evidence>[0], marked: typeof marks = []) =>
+      assessReadiness('initiating', evidence(e), marked).filter((i) => i.key === 'contractUnderstood' || i.key === 'gapsRaised').map((i) => [i.status, i.reason, i.count, i.auto]);
+    const nothing = { finished: false, proposed: 0, confirmed: 0 };
+    // Nothing there: there is nothing to vouch for, and a mark says nothing.
+    expect(said({ reading: nothing }, marks)).toEqual([['missing', 'reading_not_done', null, true], ['missing', 'reading_not_done', null, true]]);
+    const byHand = { ...nothing, confirmed: 4 };
+    expect(said({ reading: byHand })).toEqual([['missing', 'facts_by_hand', 4, false], ['missing', 'needs_your_mark', null, false]]);
+    expect(said({ reading: byHand }, marks)).toEqual([['ready', 'marked_ready', null, false], ['ready', 'marked_ready', null, false]]);
+    const read = { reading: { finished: true, proposed: 3, confirmed: 4 }, findings: { open: 2, total: 2 } };
+    expect(said(read, marks)).toEqual([['missing', 'facts_waiting', 3, true], ['missing', 'issues_open', 2, true]]);
+    expect([isAutoReadiness('gapsRaised'), isAutoReadiness('gapsRaised', { reading: byHand }), isAutoReadiness('sponsorNamed', { reading: byHand })]).toEqual([true, false, true]);
   });
 
   it('counts an approved plan, and only what it actually says', () => {

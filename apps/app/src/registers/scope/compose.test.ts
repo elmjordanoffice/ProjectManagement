@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeEdge, composeScope, requestStones, standingRequest } from './compose';
-import { check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, item, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
+import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, item, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
 
 const one = (seen: ReturnType<typeof composeScope>, id: string) => seen.deliverables.find((x) => x.id === id)!;
 
@@ -79,6 +79,15 @@ describe('composeScope', () => {
     const unconfirmed = composeScope(reads({ dates: dates(false) })).way;
     expect(unconfirmed).toMatchObject({ within: { n: 10, unit: 'working_days' }, at: { clause: '7.1' }, silence: null });
     expect(unconfirmed.every.map(({ at }) => at?.clause)).toEqual(['7.3']);
+  });
+
+  it('takes one that somebody added by hand like any other, with the day that it gives and no clause', () => {
+    const typed = ITEMS.map((fact) => (fact.id === 'training' ? byHand(fact, { fields: { title: 'Training materials', dueDate: '2027-07-01', dueRule: null, description: null } }) : fact));
+    const seen = composeScope(reads({ items: typed }));
+    expect([one(seen, 'training').at, one(seen, 'training').due, one(seen, 'training').fact?.added]).toEqual([null, '2027-07-01', { by: 'Layla Haddad', on: '2027-03-04' }]);
+    expect(seen.deliverables.map(({ id }) => id)).toEqual(start.deliverables.map(({ id }) => id));
+    expect(seen.lacking).toBe(start.lacking);
+    expect([one(seen, 'uat').at?.clause, one(seen, 'uat').due, one(seen, 'uat').fact?.added]).toEqual(['4.3', null, null]);
   });
 
   it('leaves out what nobody confirmed, and says how many were found', () => {

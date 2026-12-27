@@ -2,16 +2,19 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { REVIEW_REJECTION_REASONS, type AnyItem, type ReviewRejectionReason } from '@almodeer/domain';
-import { contractPaperWords } from '@almodeer/i18n';
+import { byHandWords, contractPaperWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
-import { Acts, Answers, Choices, DayField, Field, Go, NotSaved, Panel, PickField, Quote, useLook, Words } from '../../kit';
-import { parseDay } from '../../lib/dates';
-import { enumLabel, fieldLabel, fieldSpecs, formatField, fromDraft, toDraft, type Draft, type DraftErrors, type FieldSpec } from '../../screens/reading/fields';
+import { Acts, Choices, Field, Go, NotSaved, Panel, Quote, useLook, Words } from '../../kit';
+import { whyNot } from '../../money/why';
+import { fieldLabel, fieldSpecs, formatField, toDraft, type Draft, type DraftErrors } from '../../screens/reading/fields';
 import { useWrittenOver } from '../../registers/Stands';
 import { useTold } from '../../registers/useCorrection';
+import { ClauseField, useClause, type FindClause } from '../byHand/useClause';
 import { clauseSource, citedAt } from '../clauses';
 import { quotedIn } from '../quoted';
+import { OneField } from './OneField';
+import { askedOf, typedFields } from './typed';
 import type { Fact, Facts } from './useFacts';
 
 export const asItem = (fact: Pick<Fact, 'kind' | 'fields'>): AnyItem => ({ kind: fact.kind, fields: fact.fields }) as AnyItem;
@@ -27,10 +30,14 @@ function From({ fact }: { fact: Fact }) {
 /** What it is changed for, beside its own fields: no field of a fact has this name. */
 const WHY = '(why)';
 
-export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Facts; onClose: () => void; onDone: () => void }) {
+/** `title` names it where the page calls it something else than a fact. `find` finds another clause for one that was added by hand. */
+export function ChangeFact({ fact, of, title, find = null, onClose, onDone }: { fact: Fact; of: Facts; title?: string; find?: FindClause; onClose: () => void; onDone: () => void }) {
   const { locale, m } = useLook();
   const w = contractPaperWords(locale).change;
-  const specs = fieldSpecs(fact.kind);
+  const byHand = fact.origin === 'manual';
+  const specs = byHand ? askedOf(fact.kind) : fieldSpecs(fact.kind);
+  const called = title ?? w.title;
+  const clause = useClause(find, called, byHand ? fact.citations : []);
   const form = useWrittenOver<Draft>(
     'factChange',
     fact.id,
@@ -43,13 +50,11 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
   const told = useTold(fact);
   const [errors, setErrors] = useState<DraftErrors>({});
   const save = async () => {
-    // A day is typed as people write it, and kept as the calendar has it.
-    const typed = Object.fromEntries(specs.map((f) => [f.key, f.type === 'date' ? (parseDay(String(draft[f.key] ?? '')) ?? draft[f.key]!) : draft[f.key]!]));
-    const read = fromDraft(m, fact.kind, typed);
+    const read = typedFields(m, fact.kind, draft);
     if ('errors' in read) return setErrors(read.errors);
     // Somebody may have said that it is so, or left it out, and changed nothing of what it says.
     const version = told.of.reviewStatus === fact.reviewStatus ? form.version : told.of.version;
-    if (await of.say([{ id: fact.id, version }], { action: 'correct', fields: read.fields, ...(why.trim() ? { note: why.trim() } : {}) } as Parameters<Facts['say']>[1])) {
+    if (await of.say([{ id: fact.id, version }], { action: 'correct', fields: read.fields, ...(clause.changed ? { clauses: clause.kept } : {}), ...(why.trim() ? { note: why.trim() } : {}) })) {
       form.done();
       return onDone();
     }
@@ -61,76 +66,49 @@ export function ChangeFact({ fact, of, onClose, onDone }: { fact: Fact; of: Fact
       open
       fills
       onClose={onClose}
-      title={w.title}
-      foot={
-        <>
-          {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? (form.why ?? contractPaperWords(locale).elsewhere) : undefined} /> : null}
-          <Acts>
-            <Go waiting={of.busy.includes(fact.id)} onPress={() => void save()}>
-              {w.save}
-            </Go>
-          </Acts>
-        </>
-      }
-    >
-      <View style={{ gap: 20 }}>
-        <View style={{ gap: 8 }}>
-          <From fact={fact} />
-          <Words as="note" tone="mute">
-            {w.keeps}
-          </Words>
-        </View>
-        <Brought of={form} changed={form.clashes.length > 0} />
-        {specs.map((spec) => (
-          <View key={spec.key}>
-            <OneField
-              spec={spec}
-              fact={fact}
-              value={draft[spec.key] ?? ''}
-              error={errors[spec.key] ?? null}
-              onChange={(value) => {
-                form.set({ [spec.key]: value });
-                setErrors(({ [spec.key]: _fixed, ...rest }) => rest);
-              }}
-            />
-            {form.under(spec.key)}
+      {...(clause.step ?? {
+        title: called,
+        foot: (
+          <>
+            {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? (form.why ?? contractPaperWords(locale).elsewhere) : whyNot(m, of.failed.error)} /> : null}
+            <Acts>
+              <Go waiting={of.busy.includes(fact.id)} onPress={() => void save()}>
+                {w.save}
+              </Go>
+            </Acts>
+          </>
+        ),
+        children: (
+          <View style={{ gap: 20 }}>
+            <View style={{ gap: 8 }}>
+              {byHand ? null : <From fact={fact} />}
+              <Words as="note" tone="mute">
+                {byHand ? byHandWords(locale).keeps : w.keeps}
+              </Words>
+            </View>
+            <Brought of={form} changed={form.clashes.length > 0} />
+            {specs.map((spec) => (
+              <View key={spec.key}>
+                <OneField
+                  kind={fact.kind}
+                  spec={spec}
+                  value={draft[spec.key] ?? ''}
+                  error={errors[spec.key] ?? null}
+                  onChange={(value) => {
+                    form.set({ [spec.key]: value });
+                    setErrors(({ [spec.key]: _fixed, ...rest }) => rest);
+                  }}
+                />
+                {form.under(spec.key)}
+              </View>
+            ))}
+            {byHand && find ? <ClauseField of={clause} /> : null}
+            <Field label={w.why} help={w.whyHelp} kind="lines" value={why} onChange={(next) => form.set({ [WHY]: next })} />
           </View>
-        ))}
-        <Field label={w.why} help={w.whyHelp} kind="lines" value={why} onChange={(next) => form.set({ [WHY]: next })} />
-      </View>
-    </Panel>
+        ),
+      })}
+    />
   );
-}
-
-function OneField({ spec, fact, value, error, onChange }: { spec: FieldSpec; fact: Fact; value: string | boolean; error: string | null; onChange: (value: string | boolean) => void }) {
-  const { m } = useLook();
-  const label = fieldLabel(m, fact.kind, spec.key);
-  const said = String(value);
-  if (spec.type === 'boolean') {
-    return (
-      <View style={{ gap: 6 }}>
-        <Words as="note" weight="600">
-          {label}
-        </Words>
-        <Answers
-          label={label}
-          answers={[
-            { id: 'yes', words: m.review.yes },
-            { id: 'no', words: m.review.no },
-          ]}
-          chosen={value ? 'yes' : 'no'}
-          onAnswer={(id) => onChange(id === 'yes')}
-        />
-      </View>
-    );
-  }
-  if (spec.type === 'enum') {
-    const none = spec.optional ? [{ id: '', words: m.review.notStated }] : [];
-    return <PickField label={label} groups={[none, spec.options!.map((id) => ({ id, words: enumLabel(m, fact.kind, spec.key, id) }))]} chosen={said} none={m.review.notStated} onChoose={onChange} error={error} />;
-  }
-  if (spec.type === 'date') return <DayField label={label} value={said} onChange={onChange} error={error} />;
-  const kind = spec.type === 'longText' ? 'lines' : spec.type === 'number' || spec.type === 'percent' ? 'number' : 'text';
-  return <Field label={label} kind={kind} value={said} onChange={onChange} error={error} {...(spec.type === 'currency' ? { help: m.review.currencyHelp } : {})} />;
 }
 
 const NO_REASON: { reason: ReviewRejectionReason | null; note: string } = { reason: null, note: '' };

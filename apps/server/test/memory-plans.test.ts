@@ -8,6 +8,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { factHash, itemKey } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
+import { parseDocument } from '@almodeer/documents';
 import type { AnyItem } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
@@ -148,17 +149,44 @@ describe('the four plans drawn from the registers', () => {
     expect(rows.find((r) => r.cells.name === 'Omar Saleh')!.cells.influence).toBe('');
     expect(rows.find((r) => r.cells.name === 'Salma Rahman')!.cells).toMatchObject({ influence: 'high', needs: '', engagement: '' });
     expect(JSON.stringify(s.version!.content)).not.toContain('A short call before each review.');
-    // The second opinion's engagement check reads the assessments: only the rows assessed with a way to engage pass.
+    // The second opinion's engagement check reads the assessments: only the rows assessed with a way to engage pass, and it says nothing of the co-manager, who would read there whether something was written of her.
     await api('layla').plans.challenge.mutate({ versionId: s.version!.id });
     const points = (await plan('layla', 'stakeholders')).points.filter((p) => p.code === 'stakeholder_without_engagement');
     expect(points.some((p) => p.entryId === FIXTURE.stakeholder('salma'))).toBe(false);
-    expect(points.length).toBe(rows.length - 1);
+    expect(rows.map((r) => r.id).filter((id) => !points.some((p) => p.entryId === id)).sort()).toEqual([FIXTURE.stakeholder('hana'), FIXTURE.stakeholder('salma')].sort());
     await api('layla').plans.respondAll.mutate({ challengeIds: points.map((p) => p.id), response: 'dismissed', reason: 'Assessed with the managers before approval.' });
     const v = (await plan('layla', 'stakeholders')).version!;
     await api('layla').plans.approve.mutate({ versionId: v.id, rowVersion: v.rowVersion });
     const forOmar = await plan('omar', 'stakeholders');
     expect(forOmar.version).toMatchObject({ status: 'approved', composed: true });
     expect(JSON.stringify(forOmar.version!.content)).not.toContain('A short call before each review.');
+  });
+
+  it('a version approved before the registers, which says what each needs and how to engage them, leaves that out for the co-manager on her own line', async () => {
+    const line = (id: string, name: string) => ({ id, cells: { name, organisation: 'Sarab Systems', role: 'On the project', needs: `What ${name} needs.`, influence: 'high', engagement: `How to win ${name} over.` }, origin: 'deputy', refs: [], why: `${name} decides.`, check: null });
+    const doc = (await owner.query("select id from plan_document where project_id = $1 and kind = 'stakeholders'", [P])).rows[0].id;
+    const content = {
+      ...(await plan('layla', 'stakeholders')).version!.content,
+      sections: { register: { block: 'table', rows: [line(DEMO.people.hana, 'Hana Aziz'), line('01a2309f-0000-7000-8000-000000200011', 'Hana Aziz'), line(DEMO.people.salma, 'Salma Rahman')] } },
+    };
+    const old = '01a2309f-0000-7000-8000-000000200010';
+    await owner.query(
+      `insert into plan_version (id, org_id, project_id, document_id, number, content, summary, status, composed, created_by, approved_by, approved_at, approved_on)
+       select $1, org_id, project_id, document_id, 99, $2, summary, 'superseded', false, created_by, approved_by, approved_at, approved_on from plan_version where document_id = $3 and status = 'approved' limit 1`,
+      [old, content, doc],
+    );
+    const read = async (who: Who) => {
+      const { register } = (await plan(who, 'stakeholders', old)).version!.content.sections;
+      return register!.block === 'table' ? register!.rows.map((r) => [r.cells.name, r.cells.needs, r.cells.influence, r.cells.engagement, r.why]) : [];
+    };
+    const all = (name: string) => [name, `What ${name} needs.`, 'high', `How to win ${name} over.`, `${name} decides.`];
+    expect(await read('layla')).toEqual([all('Hana Aziz'), all('Hana Aziz'), all('Salma Rahman')]);
+    expect(await read('hana')).toEqual([['Hana Aziz', '', '', '', null], ['Hana Aziz', '', '', '', null], all('Salma Rahman')]);
+    const { url } = await api('hana').plans.export.mutate({ versionId: old, format: 'docx', language: 'en' });
+    const file = await parseDocument(new Uint8Array(await (await built.app.fetch(new Request(`http://localhost:8787${url}`))).arrayBuffer()));
+    if (!file.ok) throw new Error(file.refused);
+    expect(file.text).toContain('How to win Salma Rahman over.');
+    expect(file.text).not.toContain('How to win Hana Aziz over.');
   });
 
   it('Yousef reads every approved version of the matrix and no version of the risk register', async () => {

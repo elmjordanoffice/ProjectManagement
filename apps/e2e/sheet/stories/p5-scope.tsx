@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { FindClause } from '@/contract/byHand/useClause';
+import { PassageList } from '@/contract/FromClause';
 import { ClauseSources } from '@/registers/clauses';
 import { NotLoaded, Loading } from '@/kit';
 import { ChangesTable } from '@/registers/scope/ChangesTable';
@@ -9,7 +11,7 @@ import { ReaderChecks } from '@/registers/scope/ReaderChecks';
 import { ScopeFrame, type ScopeViews } from '@/registers/scope/ScopeFrame';
 import { ScopeTable } from '@/registers/scope/ScopeTable';
 import { ScopeView, type ScopeViewProps } from '@/registers/scope/ScopeView';
-import { check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
+import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -20,6 +22,10 @@ const none = async () => {};
 const back = async () => none;
 export const ACTS: ScopeActs = {
   did: (_words, back) => () => void back(),
+  add: back,
+  change: back,
+  takeOff: back,
+  makeMilestone: back,
   useTest: back,
   linkSuggested: back,
   link: back,
@@ -90,6 +96,19 @@ const LOG = [
 ];
 
 const NOTHING: Partial<ScopeReads> = { deliverables: { ...deliverables(), deliverables: [] }, items: [] };
+/** Every clause of the contract, to find one in. */
+const clauses = contract.passages.map(({ id, clauseRef, text }) => ({ id, clauseRef, heading: null, text, language: contract.language, documentTitle: TITLE }));
+const Find: FindClause = ({ onPick }) => <PassageList all={clauses} onPick={onPick} />;
+const handbook = ITEMS.find(({ id }) => id === 'handbook')!;
+/** One that somebody wrote down, before anything else of the project is here. */
+const written = byHand(handbook, { fields: { title: 'Operations handbook', description: 'What to do in each kind of incident, and who to call', dueDate: '2027-04-20', dueRule: null } as never });
+const ALONE: Partial<ScopeReads> = {
+  deliverables: { ...deliverables(), deliverables: deliverables({ handbook: { suggested: null, hasCriteria: true } }).deliverables.filter(({ factId }) => factId === 'handbook') },
+  checks: { canManage: true, checks: [check('c-1', 'handbook', 'The operations team can follow it without us')], drafts: [] },
+  items: [written],
+  tasks: [],
+  dates: dates(false),
+};
 
 const stories: Stories = {
   scope: scope(),
@@ -104,6 +123,13 @@ const stories: Stories = {
   'none-reading': scope(NOTHING, { contract: 'reading' }),
   'none-failed': scope(NOTHING, { contract: 'failed' }),
   'none-read': scope(NOTHING, { contract: 'read' }),
+  /** There is no Deputy to read a contract with: what we deliver is written down here. */
+  'none-alone': scope(NOTHING, { contract: 'none', alone: true }),
+  add: scope(NOTHING, { contract: 'none', alone: true, find: Find, opens: { is: 'new' } }),
+  'by-hand': scope(ALONE, { alone: true }),
+  'one-by-hand': scope(ALONE, { opens: { is: 'one', id: 'handbook' } }),
+  'change-by-hand': scope(ALONE, { find: Find, opens: { is: 'change', id: 'handbook' } }),
+  'link-none': scope(ALONE, { opens: { is: 'link', id: 'handbook' } }),
   'none-archived': scope({ ...NOTHING, readOnly: true }, { contract: 'none' }),
   archived: scope({ ...underway, readOnly: true }),
   loading: page(<ScopeFrame views={views('deliverables')} top={<Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />),

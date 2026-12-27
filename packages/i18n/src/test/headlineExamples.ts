@@ -37,7 +37,7 @@ export const headlineExamples: Examples = {
     giveOver: [{ n: 3 }],
     many: [{ n: 5 }],
   },
-  contract: { facts: [{ n: 33 }], ask: [{ n: 3 }], settle: [{ n: 4 }], names: [{ n: 10 }], partly: [{ n: 33 }], byHand: [{ n: 4 }] },
+  contract: { facts: [{ n: 33 }], ask: [{ n: 3 }], settle: [{ n: 4 }], names: [{ n: 10 }], partly: [{ n: 33 }], kept: [{ n: 4 }] },
   scope: { lack: [{ n: 5 }], accepted: [{ n: 2 }], found: [{ n: 5 }], checks: [{ n: 0, passed: 0 }, { n: 1, passed: 1 }, { n: 5, passed: 2 }, { n: 5, passed: 1 }, { n: 12, passed: 0 }, { n: 2, passed: 0 }, { n: 2, passed: 2 }, { n: 4, passed: 4 }, { n: 30, passed: 12 }] },
   changes: { answer: [{ n: 1 }] },
   change: { yours: [{ by: '2027-03-24' }], past: [{ n: 3 }], signed: [{ on: '2027-03-09' }], declined: [{ on: '2027-03-09' }], withdrawn: [{ on: '2027-03-09' }] },

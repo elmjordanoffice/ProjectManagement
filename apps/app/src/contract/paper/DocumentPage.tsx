@@ -23,6 +23,7 @@ import { useShut, useTurn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { MagnifyingGlassIcon } from '../../ui/icons';
 import { isWeb } from '../../ui/web';
+import { useFindClause } from '../byHand/useFindClause';
 import { ChangeFact, LeaveOut } from '../facts/FactPanels';
 import { useFacts } from '../facts/useFacts';
 import { ClauseSources } from '../clauses';
@@ -193,6 +194,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
   const { manages, data, beside, counts, ready } = read;
   const answered = useAnswering(read.asked);
   const facts = useFacts();
+  const find = useFindClause();
   const original = useOriginal(document);
   const finding = useFinding(document, goTo);
   const talk = useSaidPanel({ type: 'source_document', id: document.id });
@@ -444,7 +446,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
           );
         })}
       </Paper>
-      {sheet?.is === 'change' ? <ChangeFact key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={shutSheet} onDone={() => done(w.told.changed)} /> : null}
+      {sheet?.is === 'change' ? <ChangeFact key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} find={find} onClose={shutSheet} onDone={() => done(w.told.changed)} /> : null}
       {sheet?.is === 'leave' ? <LeaveOut key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={shutSheet} onDone={() => done(w.told.leftOut)} /> : null}
       {talk.panel}
     </ClauseSources>

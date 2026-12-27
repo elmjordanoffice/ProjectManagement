@@ -172,14 +172,23 @@ function Standing({ one, today }: { one: ScopeDeliverable; today: string }) {
   );
 }
 
-function Work({ one: { name, steps, work }, by, mixed, label, today, readOnly, onWork, onLink }: { one: ScopeDeliverable; by: string; mixed: boolean; label: boolean; today: string; readOnly: boolean; onWork: (id: string) => void; onLink: () => void }) {
+function Work({ one: { name, due, steps, work }, by, mixed, label, today, readOnly, onWork, onLink }: { one: ScopeDeliverable; by: string; mixed: boolean; label: boolean; today: string; readOnly: boolean; onWork: (id: string) => void; onLink: () => void }) {
   const { locale } = useLook();
-  const { board: w, state } = scopePageWords(locale);
+  const { board: w, one: said, state } = scopePageWords(locale);
   if (!work)
-    return readOnly ? null : (
-      <Act small onPress={onLink} said={interpolate(w.linkSaid, { name: isolateName(locale, name) })}>
-        {w.link}
-      </Act>
+    return (
+      <>
+        {due ? (
+          <Words as="note" tone="mute">
+            {interpolate(said.due, { day: slipDay({ locale, today }, due, true) })}
+          </Words>
+        ) : null}
+        {readOnly ? null : (
+          <Act small onPress={onLink} said={interpolate(w.linkSaid, { name: isolateName(locale, name) })}>
+            {w.link}
+          </Act>
+        )}
+      </>
     );
   const says = work.linked ? w.either : w.suggested;
   // Linked, how it will be accepted says already that it was delivered, and by when its answer is due.

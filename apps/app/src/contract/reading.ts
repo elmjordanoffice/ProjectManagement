@@ -11,9 +11,10 @@ export type ContractStage = 'none' | 'unread' | 'reading' | 'failed' | 'partly' 
 export const isReading = ({ run, documents }: ReadingState): boolean => run?.status === 'queued' || run?.status === 'running' || documents.pending > 0;
 
 export function stageOf(state: ReadingState, hasContract: boolean): ContractStage {
-  if (!hasContract) return 'none';
   const { counts } = state;
   const checked = (counts?.confirmed ?? 0) + (counts?.corrected ?? 0);
+  // What somebody wrote down themselves stands without the contract's own file.
+  if (!hasContract) return checked ? 'read' : 'none';
   // A second reading takes nothing away: what the first one found stands until it is done.
   if (isReading(state) && !state.stands) return 'reading';
   if ((counts?.proposed ?? 0) > 0) return state.stopped && !isReading(state) ? 'partly' : 'facts';

@@ -1159,6 +1159,7 @@ export const en = {
     vatBasis: { excluded: 'Excluding VAT', included: 'Including VAT', not_stated: 'The contract doesn’t say whether VAT is included' },
     noPayment: 'No confirmed payment term gives days to pay.',
     paymentNone: 'None of these',
+    typedTerm: 'Paid after the client receives the invoice',
   },
   /** Delivery and acceptance (docs/living-plans.md 6.1): the task sheet's block and the client's card. */
   acceptance: {
@@ -1834,6 +1835,8 @@ export const en = {
     invalid: 'This can’t be saved as it is. Check each field and try again.',
     duplicate: 'This already exists.',
     instalmentClaimed: 'This instalment is already claimed, by another delivery or by a payment request. Each instalment is requested once.',
+    factThere: 'It is there already. Change that one instead.',
+    factTooLong: 'It is too long to keep. Use fewer words.',
   },
   /** Taking the plan, briefs and commitments out of Almodeer, and bringing a schedule in (UX-41). */
   transfer: {

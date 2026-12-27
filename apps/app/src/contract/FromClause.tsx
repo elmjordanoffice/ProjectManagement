@@ -16,7 +16,8 @@ import { useSession } from '../state/session';
 import { quotedIn } from './quoted';
 import { ClauseRuleEditor, useRefusal } from './RulePanel';
 
-interface Picked {
+/** A clause that was chosen, with its whole text. */
+export interface Picked {
   id: string;
   clauseRef: string | null;
   heading: string | null;
@@ -109,7 +110,7 @@ export function FromClausePanel({ onClose }: { onClose: () => void }) {
           <Choices label={c.chooseSentence} choices={sentencesOf(passage.text).map((s) => ({ id: s, words: s }))} chosen={sentence} onChoose={setSentence} />
         </View>
       ) : (
-        <Passages onPick={setPassage} />
+        <Passages note={c.body} onPick={setPassage} />
       )}
     </Panel>
   );
@@ -122,30 +123,44 @@ function opening({ heading, text }: Picked): string {
   return words.length <= OPENING ? words : `${words.slice(0, OPENING).replace(/\s+\S*$/, '')}…`;
 }
 
-/** The clauses of every document the manager can read, by number and opening words, with a field to find one. */
-function Passages({ onPick }: { onPick: (p: Picked) => void }) {
-  const { m, locale } = useLook();
-  const c = m.dates.clause;
+interface PassagesProps {
+  /** What one is chosen for. */
+  note?: string;
+  onPick: (p: Picked) => void;
+}
+
+/** The clauses of every document the manager can read. */
+export function Passages(props: PassagesProps) {
+  const { m } = useLook();
   const trpc = useTRPC();
   const documents = useDocuments();
-  const [filter, setFilter] = useState('');
   const readable = (documents.data ?? []).filter((d) => d.access === 'content' && d.status === 'parsed');
   const docs = useQueries({ queries: readable.map((d) => trpc.projects.document.queryOptions({ documentId: d.id })) });
   const all = useMemo(
     () => docs.flatMap((q) => (q.data ? q.data.passages.map((p): Picked => ({ id: p.id, clauseRef: p.clauseRef, heading: p.heading, text: p.text, language: q.data!.language, documentTitle: q.data!.title })) : [])),
     [docs],
   );
-  const { shown, matched } = passagesFor(all, filter);
-  useFound(filter.trim(), matched);
   if (documents.isPending || docs.some((q) => q.isPending)) return <Loading blocks={[{ kind: 'rows', count: 6 }]} />;
   const failed = documents.error ?? docs.find((q) => q.error)?.error;
   if (failed) return <NotLoaded error={failed} onRetry={() => retryFailed([documents, ...docs])} />;
-  if (all.length === 0) return <Words tone="mute">{c.noPassages}</Words>;
+  if (all.length === 0) return <Words tone="mute">{m.dates.clause.noPassages}</Words>;
+  return <PassageList all={all} {...props} />;
+}
+
+/** Clauses by number and opening words, with a field to find one. */
+export function PassageList({ all, note, onPick }: PassagesProps & { all: readonly Picked[] }) {
+  const { m, locale } = useLook();
+  const c = m.dates.clause;
+  const [filter, setFilter] = useState('');
+  const { shown, matched } = passagesFor(all, filter);
+  useFound(filter.trim(), matched);
   return (
     <View style={{ gap: 12 }}>
-      <Words as="note" tone="mute">
-        {c.body}
-      </Words>
+      {note ? (
+        <Words as="note" tone="mute">
+          {note}
+        </Words>
+      ) : null}
       <Field label={c.filter} kind="search" value={filter} onChange={setFilter} focused />
       {shown.length === 0 ? <Words tone="mute">{c.noMatch}</Words> : null}
       <Rows label={c.chooseClause}>

@@ -141,9 +141,9 @@ export const readingEn = {
   },
   itemFields: {
     scope: { statement: 'What it covers', boundary: 'Included or excluded' },
-    deliverable: { title: 'Deliverable', description: 'What it must contain', dueDate: 'Due date', dueRule: 'When it’s due' },
+    deliverable: { title: 'Deliverable', description: 'What it must contain', dueDate: 'Due date', dueRule: 'When it’s due, in words' },
     acceptance_criterion: { deliverable: 'Applies to', criterion: 'What must be true', measurable: 'Can be checked without judgement' },
-    milestone: { title: 'Milestone', date: 'Date', dateRule: 'When' },
+    milestone: { title: 'Milestone', date: 'Date', dateRule: 'When, in words' },
     payment_term: { trigger: 'Due when', amount: 'Amount', currency: 'Currency', percentage: 'Share of the fee (%)', daysToPay: 'Days to pay' },
     penalty: {
       kind: 'Kind',
