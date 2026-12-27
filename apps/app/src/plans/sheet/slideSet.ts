@@ -12,6 +12,8 @@ const LEAST = { title: 17, line: 13 } as const;
 /** Arabic's letters are lower than their size, and stand further apart. */
 const TALL = { en: { title: 1.08, line: 1.34 }, ar: { title: 1.36, line: 1.62 } } as const;
 const LARGER = { en: 1, ar: 1.08 } as const;
+/** English's letters stand closer the larger they are: in a title by this much of their size. */
+export const CLOSER = -0.036;
 
 export type Step = 0 | 1;
 
@@ -36,21 +38,24 @@ export interface SlideSet {
   own: number;
 }
 
-export function slideSet(width: number, scale: number, step: Step, language: Locale): SlideSet {
+/** `word` is how wide the longest word of the title is, in sizes of its letters, and `beside` what stands beside the title: it is set smaller sooner than a word of it is broken. */
+export function slideSet(width: number, scale: number, step: Step, language: Locale, { word, beside }: { word: number; beside: number } = { word: 0, beside: 0 }): SlideSet {
   const share = width / PARTS.line[step];
   const line = Math.max(share, LEAST.line * scale);
-  const title = Math.max(width / PARTS.title[step], LEAST.title * scale);
+  const side = width / 15;
+  const holds = (width - side * 2 - beside - 1) / (word * LARGER[language]);
+  const title = Math.min(Math.max(width / PARTS.title[step], LEAST.title * scale), Math.max(holds, LEAST.title));
   const foot = Math.max(width / 66, 13 * scale);
   const tall = TALL[language];
   const height = (width * 9) / 16;
-  const margin = { side: width / 15, top: width / 15.5, bottom: width / 24 };
+  const margin = { side, top: width / 15.5, bottom: width / 24 };
   const set = (size: number, by: number, tracking: number) => ({ fontSize: size * LARGER[language], lineHeight: Math.round(size * LARGER[language] * by), letterSpacing: language === 'ar' ? 0 : size * tracking });
   const over = width / 20;
   const footLine = Math.round(foot * (language === 'ar' ? 1.6 : 1.4));
   // A phone's letters are at most a little larger than its slide's own, and a slide still holds what it holds elsewhere.
   const loose = line > share * 1.08;
   return {
-    title: set(title, tall.title, -0.036),
+    title: set(title, tall.title, CLOSER),
     line: set(line, tall.line, -0.012),
     foot: { fontSize: foot, lineHeight: footLine },
     margin,
