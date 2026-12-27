@@ -120,7 +120,7 @@ export function layWait(room: WorkRoom, data: WaitData): WaitLaid {
   const today = todayMark(room, now, drop > 0 && !beside ? head : n + 4, base - 4, { a: 'start', wordY: 0 });
   // One post through every row. Where the first row's own words reach it, it waits until they are past.
   const clear = answered + size(`head:${data.rows[0]?.id}`).width < dueX - 6;
-  const posts: Shape[] = lands.map((l, i) => ({ d: down(dueX, i === 0 && clear ? head + 6 : l.bar - 13, l.bar + 9), ...post }));
-  if (!clear) posts.push({ d: down(dueX, head + 6, top - 3), ...post });
-  return { phone, height: base + s, under: [...months.shapes, today.shape], over: [...posts, ...diamond('promised', dueX, head, { r: 5.5 }), ...over], places: [...months.places, today.place, ...places] };
+  const posts: Shape[] = lands.map((l, i) => ({ d: down(dueX, i === 0 && clear ? head - 5 : l.bar - 13, l.bar + 9), ...post }));
+  if (!clear) posts.push({ d: down(dueX, head - 5, top - 3), ...post });
+  return { phone, height: base + s, under: [...months.shapes, today.shape], over: [...posts, ...over], places: [...months.places, today.place, ...places] };
 }

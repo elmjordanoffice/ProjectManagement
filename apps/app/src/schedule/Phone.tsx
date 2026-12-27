@@ -3,6 +3,7 @@ import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Act, Unfolds } from '../kit/parts';
@@ -21,7 +22,7 @@ import type { Lane } from './SprintLane';
 import { heightIn, linesIn, nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
 import { useWashes } from './wash';
-import { askedOf, byDate, daysOf, endedOn, endsLate, heardRow, lateParts, owes, type DateSection, type ScheduleRow } from './work';
+import { askedOf, byDate, daysOf, endedOn, endsLate, heardRow, keyOf, lateParts, owes, type DateSection, type ScheduleRow } from './work';
 
 interface PhoneProps {
   rows: readonly ScheduleRow[];
@@ -388,6 +389,9 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   }
   return (
     <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+      <View style={{ paddingTop: 4, paddingBottom: 6 }}>
+        <MarksKey of={keyOf(rows, reading, false)} />
+      </View>
       {head}
       {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
       {wide

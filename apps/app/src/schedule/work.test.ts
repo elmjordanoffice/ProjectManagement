@@ -3,7 +3,7 @@ import { scheduleWords } from '@almodeer/i18n';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { washOf, washOver } from '../plan/todayState';
-import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, onlyToStart, owes, pastDates, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
+import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, keyOf, onlyToStart, owes, pastDates, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
 
 const today = '2027-03-10';
 const task = (more: Partial<PlanTask>): PlanTask =>
@@ -71,6 +71,27 @@ describe('from today', () => {
     const { phase, work } = rows.get('top')!;
     expect(phase).toEqual({ done: 1, all: 2 });
     expect(work.now).toEqual([rows.get('x')!.work.began, rows.get('y')!.work.now![1]]);
+  });
+});
+
+describe('what the key explains', () => {
+  const work = (more: Partial<ScheduleRow['work']>): Pick<ScheduleRow, 'work'> => ({ work: { kind: 'task', from: 0, to: 4, began: null, ended: null, done: false, share: 0, now: null, dues: [], own: null, late: false, critical: false, baseline: null, ...more } });
+
+  it('has only the marks that the rows have, in either reading', () => {
+    expect(keyOf([], 'plan', true)).toEqual([]);
+    expect(keyOf([work({})], 'plan', false)).toEqual(['planned']);
+    expect(keyOf([work({ kind: 'phase', share: 50, dues: [3] })], 'plan', false)).toEqual([]);
+    const rows = [work({ done: true, share: 100 }), work({ kind: 'milestone', dues: [6], now: [9, 9], baseline: [1, 1] })];
+    expect(keyOf(rows, 'plan', false)).toEqual(['contract', 'planned', 'done']);
+    expect(keyOf(rows, 'today', false)).toEqual(['contract', 'left', 'lands']);
+    // One that was delivered goes nowhere any more.
+    expect(keyOf([work({ kind: 'milestone', dues: [6], now: [9, 9], delivered: 8 })], 'today', false)).toEqual(['contract']);
+  });
+
+  it('never has more than four', () => {
+    const rows = [work({ done: true, share: 100, baseline: [0, 2] }), work({ kind: 'milestone', dues: [6], now: [9, 9] })];
+    for (const reading of ['plan', 'today'] as const) expect(keyOf(rows, reading, true).length).toBeLessThanOrEqual(4);
+    expect(keyOf(rows, 'plan', true)).toEqual(['contract', 'planned', 'done', 'baseline']);
   });
 });
 

@@ -1,6 +1,6 @@
 import { isoOfDay, monthStarts } from '../../time';
-import { diamond, spanBar } from '../marks';
-import { across, box, down, type DayScale, type Shape } from '../shapes';
+import { contractDay, diamond, spanBar } from '../marks';
+import { across, box, type DayScale, type Shape } from '../shapes';
 
 /**
  * The Schedule's drawing: every piece of work on its days, in one row, on one scale that runs from the reading side.
@@ -94,7 +94,8 @@ function pastDays(from: number, to: number, y: number): Shape[] {
 /** The dots from a place that has been left. */
 const trace = (from: number, to: number, y: number): Shape[] => (to - from > 3 ? [{ d: across(from, to, y), line: 'planned', width: OUTLINE, dash: '1.5 3' }] : []);
 
-const upright = (x: number, y: number, reach: number): Shape => ({ d: down(x, y - reach, y + reach), line: 'ink', width: 1.75, round: true });
+/** A date that only the plan gives it: lower than the contract's, and grey. */
+const ownDay = (x: number, y: number, reach: number): Shape => ({ ...contractDay(x, y, reach - 3), line: 'control' });
 
 /** Room between a milestone's middle and what stands next to it, so that each can be read. */
 const BESIDE = 9;
@@ -150,11 +151,11 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
       reached.push(now);
     }
     for (const day of work.dues) {
-      over.push(upright(middle(day), y, reach));
+      over.push(contractDay(middle(day), y, reach));
       reached.push(middle(day) - 1, middle(day) + 1);
     }
     if (work.own !== null && !work.done) {
-      over.push(upright(middle(work.own), y, reach - 3));
+      over.push(ownDay(middle(work.own), y, reach));
       reached.push(middle(work.own) - 1, middle(work.own) + 1);
     }
     const owed = work.dues[0] ?? work.own;
@@ -203,11 +204,11 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
   }
   // The contract's date stands taller than one the row owes only to its plan.
   for (const day of work.dues) {
-    over.push(upright(middle(day), y, reach));
+    over.push(contractDay(middle(day), y, reach));
     reached.push(middle(day) - 1, middle(day) + 1);
   }
   if (work.own !== null) {
-    over.push(upright(middle(work.own), y, reach - 3));
+    over.push(ownDay(middle(work.own), y, reach));
     reached.push(middle(work.own) - 1, middle(work.own) + 1);
   }
   return give({ from: next ? from : planned[0], to, stone: false }, next ? [work.share > 0 ? Math.max(now, from) : from, to] : planned);

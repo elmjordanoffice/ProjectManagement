@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
-import { crossed, outside, overlapping, setWords, settle, type Said } from '../test/laws';
+import { crossed, isContractDay, outside, overlapping, settle, setWords, type Said } from '../test/laws';
 import { layFinishes, type FinishesRow } from './finishes';
 
 const d = dayNumber;
@@ -57,7 +57,8 @@ describe('several projects on one calendar', () => {
   it('stops at the day the last milestone was delivered while that waits, and is neither red nor solid there', () => {
     const { over } = lay(1064, 1, [row('waits', '2026-03-01', '2026-09-30', { lands: '2027-05-01', delivered: '2026-10-28' })]).laid;
     expect(over.filter((s) => s.line === 'late' || s.fill === 'late')).toEqual([]);
-    expect(over.filter((s) => s.fill === 'ground')).toHaveLength(2);
+    expect(over.filter((s) => s.fill === 'ground')).toHaveLength(1);
+    expect(over.filter(isContractDay)).toHaveLength(1);
   });
 
   it('names the quarters evenly, with the year where one begins', () => {

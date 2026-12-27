@@ -3,7 +3,7 @@
  * and what a row says of itself. Apart from React, so that it can be tested. How a row stands is `rowState`'s to say.
  */
 import { calendarDaysBetween } from '@almodeer/domain';
-import type { GanttReading, GanttWork } from '@almodeer/charts';
+import type { GanttReading, GanttWork, KeyMark } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
@@ -198,6 +198,20 @@ const join = (...groups: (SayPart[] | null)[]): SayPart[] =>
   groups
     .filter((g): g is SayPart[] => !!g?.length)
     .flatMap((g, i) => (i ? [DOT, ...g] : g));
+
+/** What the drawing's marks are explained by: only those the rows have, and four at most. */
+export function keyOf(rows: readonly Pick<ScheduleRow, 'work'>[], reading: GanttReading, baseline: boolean): KeyMark[] {
+  const works = rows.map(({ work }) => work).filter(({ kind }) => kind !== 'phase');
+  const moved = works.filter((work) => work.now && !work.done && !work.delivered);
+  const marks: [KeyMark, boolean][] = [
+    ['contract', works.some((work) => work.dues.length > 0)],
+    ...(reading === 'today'
+      ? ([['left', moved.length > 0], ['lands', moved.some((work) => work.kind === 'milestone')]] as [KeyMark, boolean][])
+      : ([['planned', works.length > 0], ['done', works.some((work) => work.done || work.share > 0)]] as [KeyMark, boolean][])),
+    ['baseline', baseline && works.some((work) => work.baseline !== null)],
+  ];
+  return marks.filter(([, has]) => has).map(([mark]) => mark);
+}
 
 /** How a day stands to the date something is owed on, or to both the contract holds. Null where it isn't past it, and where nothing is owed. */
 export function pastDates(on: string, [first, second]: readonly string[], w: Pick<ScheduleWords, 'past'>, milestone: boolean): string | null {
