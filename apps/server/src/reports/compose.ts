@@ -39,7 +39,7 @@ import {
   type StatusReason,
 } from '@almodeer/domain';
 import { isListBlock, keyPart, type ListBlock, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReleasesBlock, type SprintsBlock, type StoredReasonWords, type VelocityBlock } from './content';
-import type { ReportSources } from './sources';
+import type { CalendarDate, ReportSources } from './sources';
 import { burndownOf, releaseCharts, velocityOf } from '../sprintRecords/charts';
 import { burndownInput, burnupInput, velocityInput } from '../sprintRecords/chartInputs';
 

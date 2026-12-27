@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReportFormat, ReportLanguage } from '@almodeer/domain';
-import { changedByHand, formatDate, interpolate, isolate, personName, reportPaperWords } from '@almodeer/i18n';
+import { changedByHand, formatDate, interpolate, isolate, isolateName, personName, reportPaperWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Answers, Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
