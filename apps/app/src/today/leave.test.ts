@@ -11,7 +11,7 @@ describe('leaving a matter for now', () => {
   async function left(of: Matter) {
     const put: unknown[] = [];
     const leave = leaving(of, { acts: { putOff: async (...by: unknown[]) => (put.push(...by), async () => ({})) } as never, say });
-    return leave && { words: leave.words, stands: (await leave.does()).words, put };
+    return leave && { words: leave.words, stands: (await leave.does())?.words, put };
   }
 
   it('is for the week, and for today alone where tomorrow asks for it again', async () => {
