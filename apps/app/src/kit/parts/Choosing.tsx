@@ -201,7 +201,7 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
         );
       })}
       {others.map(({ id, words: name, note, action }, i) => (
-        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: action ? 2 : 12, paddingStart: choiceRing(scale) + RING_GAP }]}>
+        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: action ? 2 : 12, paddingStart: tries.length ? choiceRing(scale) + RING_GAP : 0 }]}>
           {words(name, note)}
           {action ? <Acts>{action}</Acts> : null}
         </View>

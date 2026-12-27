@@ -9,7 +9,7 @@
  * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
  * comments and documents sent, each a group of its own.
  */
-import { decisionQuestion, doneText, dueDayText, frameWords, interpolate, termName, textDirection, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, decisionQuestion, doneText, dueDayText, frameWords, interpolate, termName, textDirection, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { Found } from '../kit';
 import type { IconComponent } from '../ui';
@@ -262,13 +262,14 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     // A report opens in Report → Reports, its home; a closure pack under Closing, its own.
     target: { kind: 'href', href: h.report ? `/report/reports/${h.id}` : h.pack ? `/report/stages/closure/${h.id}` : `/plan/documents/outgoing/${h.id}` },
   }),
-  passage: (h) => ({
+  passage: (h, { locale }) => ({
     id: `passage-${h.id}`,
     group: 'passages',
     // As one run of words: a page's empty line would break a row in two.
     label: h.text.replace(/\s*\n\s*/g, ' '),
     lang: textDirection(h.text, 'ltr') === 'rtl' ? 'ar' : 'en',
-    detail: h.clauseRef ? `${h.documentTitle} · ${h.clauseRef}` : h.documentTitle,
+    // As the sources of an answer say it: "Clause 9.2 · Services agreement".
+    detail: join(h.clauseRef && clauseLabel(locale, h.clauseRef), isolate(locale, h.documentTitle)),
     mark: { icon: FileTextIcon },
     target: { kind: 'href', href: `/plan/documents/${h.documentId}?passage=${h.id}` },
   }),

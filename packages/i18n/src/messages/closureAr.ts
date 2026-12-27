@@ -36,7 +36,7 @@ export const closureAr: typeof closureEn = {
     draft: '{items} و{milestones} إلى {party}؛ ويلزم البتّ في {flags} قبل الاعتماد.',
     draftReady: '{items} و{milestones} إلى {party}، وهي جاهزة للاعتماد.',
     approved: 'اعتُمدت في {date}؛ تُصدَّر أو يُنشأ لها رابط، ثم تُسلَّم وتُسجَّل مسلَّمةً.',
-    sent: 'سُلِّمت إلى {party} في {date}، والرد مطلوب بحلول {due}.',
+    sent: 'سُلِّمت في {date}، والرد مطلوب بحلول {due}.',
     accepted: 'قُبلت في التطبيق في {date} · {name}.',
     signed: 'وُقِّعت في {date}، والنسخة الموقَّعة في الأرشيف.',
     signedNoCopy: 'وُقِّعت في {date}، ويلزم إرفاق النسخة الموقَّعة.',
@@ -165,7 +165,7 @@ export const closureAr: typeof closureEn = {
     archived: 'هذا المشروع مؤرشف. ويمكن تسجيل الرد بعد استعادته.',
   },
   errors: {
-    itemChanged: 'تغيّر عنصر منذ اعتماد الحزمة: {item}. يلزم إعدادها مجددًا.',
+    itemChanged: 'تغيّر عنصر منذ اعتماد الحزمة: {item}. يلزم إعادة فتح الحزمة ومراجعتها.',
     packLive: 'ما زالت حزمة إغلاق إلى {party} مفتوحة. تُستكمل قبل إعداد حزمة أخرى.',
     notOwed: 'لا مَعلَم مستحق لـ{party}، فلا شيء يُسلَّم إليه.',
     reasonNeeded: 'يلزم ذكر ما يجب تغييره.',

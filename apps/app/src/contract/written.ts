@@ -37,8 +37,22 @@ const BETWEEN = [
   /(?<![\p{L}\p{M}])(?:is|are|due|on|by|no|not|later|than|before|until|at|in|the|shall|will|must|take|takes|place|be|as|of|dated)$/iu,
   /(?<![\p{L}\p{M}])(?:في|بحلول|قبل|حتى|بتاريخ|يوم|موعد|موعده|موعدها|أقصاه|أقصاها|هو|هي|من|إلى)$/u,
 ];
+/** Who has to do it, before what they have to do: "The Supplier shall deliver the app", «يلتزم المورّد بتسليم التطبيق». */
+const DUTY = /^[^.;:]{1,80}?\s(?:shall|must|will|undertakes? to|agrees? to|is to|are to|has to|have to)\s+(?!not\b)/iu;
+const DUTY_AR = /^(?:(?:يلتزم|تلتزم|يتعهد|تتعهد|يقوم|تقوم)\s+(?:الطرف\s+)?ال\S+\s+ب|(?:يجب\s+)?على\s+(?:الطرف\s+)?ال\S+\s+)(?!أن\s)(?=\p{L}{3})/u;
+/** Where a sentence goes on to how, and has said what. */
+const HOW = /\s*(?:[,،;(]|\s(?:in accordance with|as set out in|as described in|as defined in|pursuant to|including|وفق|وفقًا|وفقا|بما في ذلك|حسب)\s).*$/iu;
 /** Longer than this, a sentence is no name. */
-const LONGEST = 120;
+const LONGEST = 80;
+
+/** What is to be done, or what it is done to: "Deliver the app", and "The app" of "The app shall be delivered". */
+function dutyIn(name: string): string {
+  const said = DUTY.exec(name)?.[0];
+  if (!said) return name.replace(DUTY_AR, '');
+  const what = name.slice(said.length);
+  if (/^(?:be|have been)\b/iu.test(what)) return said.replace(/\s\S+(?:\s+to)?\s+$/u, '');
+  return what.charAt(0).toUpperCase() + what.slice(1);
+}
 
 /** What a sentence says is due on its date, where that is short enough to be a name. Empty where it isn't, and a person writes one. */
 export function nameIn({ sentence, day }: Pick<WrittenPlace, 'sentence' | 'day'>): string {
@@ -47,6 +61,11 @@ export function nameIn({ sentence, day }: Pick<WrittenPlace, 'sentence' | 'day'>
   for (let was = ''; was !== name; ) {
     was = name;
     for (const words of BETWEEN) name = name.replace(words, '').trimEnd();
+  }
+  // Each only where two words are left at least: "This Agreement will start" isn't "Start".
+  for (const shorter of [dutyIn, (whole: string) => whole.replace(HOW, '')]) {
+    const said = shorter(name);
+    if (/\S\s+\S/u.test(said)) name = said;
   }
   return name.length > LONGEST ? '' : name;
 }

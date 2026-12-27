@@ -171,7 +171,7 @@ The four spaces stay the same for every role (E10). What each role is offered:
 
 ### 3.4 By device
 
-- **Phone.** Documents is a row of Plan's home, two taps from the tab bar. Files is a grid of two columns of thumbnails; a file opens full screen, pages swiped, pinch to zoom, with Download, Details and, for the managers, the "⋯" menu (Set the lifecycle, Tags, Sharing, Add a version) in a bar at the foot, within thumb reach on both sides for right to left. Knowledge is reached from the project switcher sheet; its two views are a segmented control; the Library's five tiles sit two to a row. The search sheet opens at full height; "Ask" sits at its foot, and the answer appears at its top, each quote folded under its sentence and opened with one tap.
+- **Phone.** Documents is a row of Plan's home, two taps from the tab bar. Files is a grid of two columns of thumbnails; a file opens full screen, pages swiped, pinch to zoom, with Download, Details and, for the managers, the "⋯" menu (Set the lifecycle, Tags, Sharing, Add a version) in a bar at the foot, within thumb reach on both sides for right to left. Knowledge is reached from the project switcher sheet, whether or not the person has a project, and is found in search; its two views are a segmented control; the Library's five tiles sit two to a row. The search sheet opens at full height; "Ask" sits at its foot, and the answer appears at its top, each quote folded under its sentence and opened with one tap.
 - **Tablet.** Files shows four columns. A file opens as a page with its details in a side panel. Knowledge shows its tiles in one row.
 - **Desktop.** Files shows six columns. A file opens with its pages on the left of its details (on the right in Arabic). The sidebar gains "Knowledge" below the spaces, separated by a rule, with Phosphor's `BookOpenText` icon. The search sheet is the command palette, with the answer above the results.
 
@@ -556,7 +556,7 @@ A sentence that fails is dropped, and the sheet says how many ("Kept 1, dropped 
 Worded by code, by kind:
 - **`person`:** "Almodeer does not compare or rate people." «لا يقارن تطبيق «المدير» بين الأشخاص ولا يقيّمهم.»
 - **`not_a_question`:** "Deputy drafts mail on the page it is sent from" «يُعدّ النائب الرسائل في الصفحة التي تُرسل منها», with the way to Not heard yet for those who have that page.
-- **`outside_records`:** "Ask answers from the records only. {Where}" «الإجابة من السجلات فقط. {where}», where code names the page that holds such an answer when there is one, such as "The likely finish is on Report → Health." for a forecast. About a project that is finished it says so, with the day and how far that was from its contract date.
+- **`outside_records`:** "Deputy answers from the records only. {Where}" «الإجابة من السجلات فقط. {where}», where code names the page that holds such an answer when there is one, such as "The likely finish is on Report → Health." for a forecast. About a project that is finished it says so, with the day and how far that was from its contract date.
 
 ### 18.6 What is kept
 

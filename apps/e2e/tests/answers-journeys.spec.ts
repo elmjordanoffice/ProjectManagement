@@ -185,7 +185,7 @@ test('the Schedule says in words how work stands today: what waits is never told
   );
   try {
     await page.reload();
-    await expect(line(page, 'Build secure messaging')).toHaveAccessibleName(/\. Behind plan\. Sami Odeh$/);
+    await expect(line(page, 'Build secure messaging')).toHaveAccessibleName(/\. Behind plan\. Under way today\. Sami Odeh$/);
     // It waits on unfinished work before it, but it has started, so nothing of the row speaks of waiting.
     await expect(line(page, 'Build secure messaging')).not.toHaveAccessibleName(/[Ww]ait/);
     // On a phone the two stand under the word for each, the started one with how much of it is done.

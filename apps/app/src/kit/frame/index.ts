@@ -14,4 +14,3 @@ export { ProjectMenu } from './ProjectMenu';
 export { AnswerActs, SearchAnswer } from './SearchAnswer';
 export { SearchPanel } from './SearchPanel';
 export { useClearOfHead, useKeptClear, useTabBarTop, useUnderBar, useWholeBars } from './room';
-export { Stuck } from './Stuck';

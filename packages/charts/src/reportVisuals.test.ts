@@ -4,12 +4,42 @@
  * (docs/reports-and-sponsor.md sections 6.4, 7.5 and 11.1).
  */
 import { describe, expect, it } from 'vitest';
+import { light } from '@almodeer/tokens';
 import { layoutBudgetChart } from './budget';
 import { layoutFinishForecast } from './forecast';
+import { estimateTextWidth } from './geometry';
 import { drawingFor, type Dir } from './sizes';
 import { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
 
 const month = (day: number) => new Date(day * 86_400_000).toISOString().slice(5, 7);
+
+/** The words that a line drawn before them, a gridline, the budget's or a date's, still runs through with nothing of the card's colour between. */
+function runThrough(svg: string): string[] {
+  const num = (tag: string, key: string) => Number(new RegExp(` ${key}="([^"]+)"`).exec(tag)?.[1]);
+  const lines: { x: number; y1: number; y2: number }[] = [];
+  const out: string[] = [];
+  for (const [tag, words] of [...svg.matchAll(/<(?:line|rect)[^>]*>|<text[^>]*>([^<]*)/g)].map((m) => [m[0], m[1]] as const)) {
+    const x = num(tag, 'x');
+    if (tag.startsWith('<line')) {
+      if (num(tag, 'x1') === num(tag, 'x2')) lines.push({ x: num(tag, 'x1'), y1: num(tag, 'y1'), y2: num(tag, 'y2') });
+    } else if (tag.startsWith('<rect') && x >= 0 && tag.includes(`fill="${light.card}"`)) {
+      // What the line shows above and below a card's own rectangle is left out here: no words stand on its edge.
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const l = lines[i]!;
+        if (l.x < x || l.x > x + num(tag, 'width')) continue;
+        const [top, bottom] = [num(tag, 'y'), num(tag, 'y') + num(tag, 'height')];
+        lines.splice(i, 1, ...[{ ...l, y2: Math.min(l.y2, top) }, { ...l, y1: Math.max(l.y1, bottom) }].filter((part) => part.y2 > part.y1));
+      }
+    } else if (words) {
+      const size = num(tag, 'font-size');
+      const width = estimateTextWidth(words, size);
+      const from = tag.includes('text-anchor="end"') ? x - width : tag.includes('text-anchor="middle"') ? x - width / 2 : x;
+      const base = num(tag, 'y');
+      if (lines.some((l) => l.x > from + 1 && l.x < from + width - 1 && l.y1 < base - 2 && l.y2 > base - size + 2)) out.push(words);
+    }
+  }
+  return out;
+}
 
 describe('the finish forecast', () => {
   const demo = { today: '2027-03-10', earliest: '2027-09-26', likely: '2027-12-08', contract: '2027-08-31' };
@@ -77,6 +107,11 @@ describe('the finish forecast', () => {
     expect(a.svg).toContain('>31 August 2027, Clause 4.4<');
     expect(a.height).toBeGreaterThanOrEqual(120);
   });
+
+  it('lets no gridline run through the words under the axis', () => {
+    const words = { today: 'اليوم', contract: '31 أغسطس 2027، البند 4.4', likely: 'المتوقَّع 8 ديسمبر 2027', earliest: '26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة', miss: 'يُرجَّح أن يفوت موعد العقد' };
+    for (const width of [470, 640, 1184]) for (const dir of ['ltr', 'rtl'] as const) expect(runThrough(finishForecastSvg({ ...demo, width, dir, month, title: 'The forecast', words }).svg)).toEqual([]);
+  });
 });
 
 describe('budget against work done with the forecast to completion', () => {
@@ -118,6 +153,9 @@ describe('budget against work done with the forecast to completion', () => {
     expect(tablet.svg).toContain('stroke-dasharray="4 3"');
     expect(tablet.svg).toContain('>Likely to go over by SAR 308,653.85 at the pace so far<');
     expect(budgetForecastSvg({ ...input, width: 640 })).toEqual(tablet);
+    // The budget's own line passes behind the words over the bars.
+    const arabic = { spent: 'أُنفق 406,500.00 ريال', earned: 'عمل قيمته 374,400.00 ريال', budget: 'الميزانية 3,600,000.00 ريال', forecast: 'إذا استمرت التكاليف هكذا: 3,908,653.85 ريال', over: 'يُرجَّح تجاوز الميزانية بمبلغ 308,653.85 ريال بالوتيرة الحالية' };
+    for (const width of [470, 640, 1184]) for (const [dir, said] of [['ltr', words], ['rtl', arabic]] as const) expect(runThrough(budgetForecastSvg({ ...input, width, dir, words: said }).svg)).toEqual([]);
   });
 });
 
@@ -131,6 +169,7 @@ describe('the milestone track', () => {
 
   it('draws across from the tablet width, one diamond per milestone with none outlined, a red one for the late milestone, and every name', () => {
     const v = milestoneTrackSvg({ ...input, width: 640, dir: 'ltr' });
+    for (const width of [640, 1184]) for (const dir of ['ltr', 'rtl'] as const) expect(runThrough(milestoneTrackSvg({ ...input, width, dir }).svg)).toEqual([]);
     // The link's outline marks a selected mark, and a file selects none, so the milestone now is a plain diamond.
     expect(v.svg.match(/<polygon /g)!.length).toBe(milestones.length);
     expect(v.svg).not.toContain('stroke-width="2"');

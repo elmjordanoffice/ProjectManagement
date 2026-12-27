@@ -19,6 +19,9 @@ export function OtherLanguage() {
   );
 }
 
+/** The words, and the way to them in the other language over their end. */
+const COLUMN = 560;
+
 /** A link that opens nothing any more says whom to ask, and nothing of what it was for. One that didn't load can be asked again. */
 export function Gone({ organisation, failed, onAgain }: { organisation: string | null; failed: boolean; onAgain: () => void }) {
   const { layout, locale, dir } = useLook();
@@ -26,10 +29,12 @@ export function Gone({ organisation, failed, onAgain }: { organisation: string |
   const phone = layout === 'phone';
   return (
     <Ground of={phone ? 'raised' : 'quiet'} role="main" style={{ flex: 1, direction: dir }}>
-      <Ground of="quiet" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minHeight: phone ? 56 : 76, paddingHorizontal: phone ? 20 : 48 }}>
-        <OtherLanguage />
+      <Ground of="quiet" style={{ alignItems: 'center', justifyContent: 'center', minHeight: phone ? 56 : 76, paddingHorizontal: phone ? 20 : 0 }}>
+        <View style={{ width: '100%', maxWidth: phone ? undefined : COLUMN, flexDirection: 'row', justifyContent: 'flex-end' }}>
+          <OtherLanguage />
+        </View>
       </Ground>
-      <View style={{ width: '100%', maxWidth: 560, alignSelf: phone ? 'stretch' : 'center', paddingHorizontal: phone ? 20 : 0, paddingTop: phone ? 28 : 96 }}>
+      <View style={{ width: '100%', maxWidth: COLUMN, alignSelf: phone ? 'stretch' : 'center', paddingHorizontal: phone ? 20 : 0, paddingTop: phone ? 28 : 96 }}>
         <Words as="title" heading={1} landing>
           {failed ? w.failed : w.gone}
         </Words>

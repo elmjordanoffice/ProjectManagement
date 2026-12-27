@@ -258,7 +258,6 @@ export const plansEn = {
     arabic: 'Arabic',
     exportGo: 'Download',
     exportPreparing: 'Preparing the file',
-    exportFailed: 'The file couldn’t be prepared. Try again.',
     kickoff: 'Kickoff drafts',
     labels: {
       clause: 'Clause {ref}',
@@ -364,6 +363,7 @@ export const plansEn = {
     handover_met: 'Closure pack {how} on {date} · {party}',
     handover_waiting: plural({ one: 'Waiting for 1 party to accept a closure pack.', other: 'Waiting for {count} parties to accept a closure pack.' }),
     reading_not_done: 'The documents haven’t been read yet.',
+    contract_by_hand: 'Deputy isn’t set up here to read the contract. Add what it says by hand, and this is yours to confirm.',
     facts_by_hand: plural({ one: '1 fact added by hand. The project manager confirms it once everything the contract says is here.', other: '{count} facts added by hand. The project manager confirms it once everything the contract says is here.' }),
     facts_waiting: plural({ one: '1 fact is waiting for your review.', other: '{count} facts are waiting for your review.' }),
     facts_reviewed: plural({ one: '1 fact reviewed.', other: '{count} facts reviewed.' }),

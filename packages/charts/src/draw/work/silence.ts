@@ -24,6 +24,8 @@ export interface SilenceLaid {
 /** A day's own width at most, and what the picture's end keeps for today's line. */
 const DAY = 16;
 const EDGE = 6;
+/** Where the date needed stands when no day is drawn before it, and the first day after it: as far from it as any day is. */
+const FIRST = 7;
 /** From the date needed, over the days or beside them, to the ground they stand on. */
 const OVER = 36;
 
@@ -41,8 +43,10 @@ export function laySilence(room: WorkRoom, { since, needed, today, off, level }:
   const ahead = needed > today;
   const all = Math.max(1, Math.max(today, needed) - from);
   const beside = ahead && said.width + 44 + all * 3 + 8 <= w;
-  const per = Math.min(DAY, (w - (beside ? said.width + 44 : ahead ? 30 : EDGE) - 4) / all);
-  const at = (day: number) => 2 + (day - from) * per;
+  const heads = !ahead && needed === from;
+  const inset = heads ? FIRST + DAY / 2 : 2;
+  const per = Math.min(DAY, (w - (beside ? said.width + 44 : ahead ? 30 : EDGE) - inset - 2) / all);
+  const at = (day: number) => inset + (day - from) * per;
   const y = beside && !level ? small + 31 : small + note + OVER;
   const now = at(today);
   const over: Shape[] = daysOf(today - start, at(start), y, { per });
@@ -58,7 +62,7 @@ export function laySilence(room: WorkRoom, { since, needed, today, off, level }:
     if (beside) places.push({ key: 'needed', s: x + 16, y: y - 9, w, mid: true });
     else hang(x);
   } else {
-    const x = Math.max(7, at(needed) - per / 2);
+    const x = heads ? FIRST : Math.max(FIRST, at(needed) - per / 2);
     over.push({ d: down(x, small + note + 12, y + 3), line: 'ink', width: 1.25 }, ...diamond('promised', x, small + note + 8, { r: 6 }));
     hang(x);
   }

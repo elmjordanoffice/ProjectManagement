@@ -271,7 +271,8 @@ export async function keepFor(userId: string): Promise<{ after: boolean }> {
   }
   // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
   forgetOthers(userId);
-  tab.forget((key) => isKeptFor(userId, key));
+  // What they chose at sign-in, before they were known, is on its way to their account.
+  tab.forget((key) => key === 'chosen' || isKeptFor(userId, key));
   holder = userId;
   setCacheOwner(userId);
   setSessionEnded(false);

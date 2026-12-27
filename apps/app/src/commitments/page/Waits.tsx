@@ -67,7 +67,7 @@ export function Cause({ w, pieces, who, asks, sayFor, onSay, onOpen }: Pick<Wait
   if (!piece) return null;
   const said = w.heldUpBy.split('{what}');
   const words = cause.own ? null : (
-    <Words as="note" align={phone ? 'start' : 'end'} style={phone ? { marginBottom: 6 } : { maxWidth: 248 }}>
+    <Words as="note" balance align={phone ? 'start' : 'end'} style={phone ? { marginBottom: 6 } : { maxWidth: 340 }}>
       <Words tone="mute">{said[0]}</Words>
       <Words weight="500">{w.name(piece.name)}</Words>
       {said[1] ? <Words tone="mute">{said[1]}</Words> : null}

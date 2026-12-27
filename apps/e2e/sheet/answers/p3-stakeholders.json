@@ -625,42 +625,50 @@
     {
      "factId": "01a2a6be-f39b-76ee-805c-30409fd54b3e",
      "label": "Name a project sponsor and a single point of contact",
-     "clause": "5.1"
+     "clause": "5.1",
+     "file": "Services agreement: Qamar patient portal"
     },
     {
      "factId": "01a2a6be-f39f-798f-8df3-521be05ca34d",
      "label": "Give access to test environments of the hospital information system",
-     "clause": "5.2"
+     "clause": "5.2",
+     "file": "Services agreement: Qamar patient portal"
     },
     {
      "factId": "01a2a6be-f3a8-7dfa-a1e6-0eb5d2d08a58",
      "label": "Provide anonymised test data for user acceptance testing",
-     "clause": "5.3"
+     "clause": "5.3",
+     "file": "Services agreement: Qamar patient portal"
     },
     {
      "factId": "01a2a6be-f3ab-7d2f-a02e-540778bde67e",
      "label": "Review each deliverable and accept it or list its defects in writing",
-     "clause": "7.1"
+     "clause": "7.1",
+     "file": "Services agreement: Qamar patient portal"
     },
     {
      "factId": "01a2a6be-f3ad-71c3-b392-6e2c6b49d3d7",
      "label": "Send the Client a written progress report",
-     "clause": "6.2"
+     "clause": "6.2",
+     "file": "Services agreement: Qamar patient portal"
     },
     {
      "factId": "01a2a6be-f3af-78de-a194-14e2134db714",
      "label": "Report progress to the steering committee",
-     "clause": "B.3"
+     "clause": "B.3",
+     "file": "Annex B: delivery schedule"
     },
     {
      "factId": "01a2a6be-f3b2-7f5a-af2f-207116e8e641",
      "label": "Notify the Client of any personal data breach",
-     "clause": "11.3"
+     "clause": "11.3",
+     "file": "Services agreement: Qamar patient portal"
     },
     {
      "factId": "01a2a6be-f3b4-7186-83de-57bc997a5e13",
      "label": "Keep the other party's confidential information secret",
-     "clause": "13.1"
+     "clause": "13.1",
+     "file": "Services agreement: Qamar patient portal"
     }
    ]
   },
