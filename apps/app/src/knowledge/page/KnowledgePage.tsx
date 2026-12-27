@@ -120,29 +120,29 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
                 </Acts>
               </View>
             ) : null}
-            {rows.length ? (
-              <Band>
-                <View role="list" aria-label={says.lines.join(' ')}>
-                  {rows.map((offer, i) => (
-                    <OfferRow
-                      key={offer.lessonId}
-                      offer={offer}
-                      lesson={lessonOf.get(offer.lessonId) ?? null}
-                      all={rows.map(costOf)}
-                      today={today}
-                      first={!i}
-                      leads={offer === lead}
-                      onOwner={(of) => setOpen({ is: 'owner', of })}
-                      onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))}
-                    />
-                  ))}
-                </View>
-              </Band>
-            ) : null}
           </>
         )
       }
     >
+      {rows.length && !looking ? (
+        <Band>
+          <View role="list" aria-label={says.lines.join(' ')}>
+            {rows.map((offer, i) => (
+              <OfferRow
+                key={offer.lessonId}
+                offer={offer}
+                lesson={lessonOf.get(offer.lessonId) ?? null}
+                all={rows.map(costOf)}
+                today={today}
+                first={!i}
+                leads={offer === lead}
+                onOwner={(of) => setOpen({ is: 'owner', of })}
+                onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))}
+              />
+            ))}
+          </View>
+        </Band>
+      ) : null}
       <Band>
         <View ref={spot('library')}>
           <Library lessons={org.lessons} items={library.items} above={new Set(rows.map((o) => o.lessonId))} today={today} address={address} onOpen={show} onAdd={(kind) => setOpen({ is: 'add', kind })} />

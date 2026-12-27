@@ -62,6 +62,9 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
 /** In a window this narrow for its text, a title that grew as far as it may has no room for a word like "commitments". */
 const NARROW = 170;
 
+/** The widest a line of words is read with ease. */
+const LINE = 720;
+
 /** What a page leaves over its head, beside it, and between it and the first tile. */
 export function useHeadRoom(): { over: number; sides: number; under: number } {
   const { layout, window } = useLook();
@@ -99,7 +102,7 @@ export function HeadRow({ on, title, record = false, stands, line, back, onAsk, 
           {title}
         </Words>
         {stands || line ? (
-          <Words tone="mute" style={{ marginTop: 3 }}>
+          <Words tone="mute" balance style={{ marginTop: 3, maxWidth: LINE * scale }}>
             {stands ? (
               <Words tone="ink" weight="500">
                 {stands}
