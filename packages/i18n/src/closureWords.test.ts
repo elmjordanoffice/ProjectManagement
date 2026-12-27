@@ -36,7 +36,7 @@ describe('the closure pack’s words', () => {
   });
 
   it('answers each later state, naming a person after a dot or a colon', () => {
-    expect(packSentence('en', { state: 'sent', party: Q, sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Given to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
+    expect(packSentence('en', { state: 'sent', sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Given on 10 March 2027; an answer is asked by 24 March 2027.');
     expect(packSentence('en', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe('Accepted in Almodeer on 15 March 2027 · Salma Rahman.');
     expect(packSentence('ar', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe(`قُبلت في التطبيق في 15 مارس 2027 · ${setApart('Salma Rahman')}.`);
     // A long reason is set in «…», its own full stop kept with it.
@@ -69,7 +69,7 @@ describe('the closure pack’s words', () => {
 
   it('says the changed item, handover met and the pack’s title', () => {
     expect(itemChangedLine('en', 'The results screen at the first clinic on go-live day.')).toBe(
-      'An item changed since the pack was approved: The results screen at the first clinic on go-live day. Prepare it again.',
+      'An item changed since the pack was approved: The results screen at the first clinic on go-live day. Reopen the pack and read it again.',
     );
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'app' })).toBe('Closure pack accepted on 15 March 2027 · Qamar Health Cluster');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'paper' })).toBe('Closure pack signed on 15 March 2027 · Qamar Health Cluster');

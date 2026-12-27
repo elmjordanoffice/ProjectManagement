@@ -31,10 +31,11 @@ export function SentRow({ of, today, brief = false }: { of: ReportListRow; today
   const { sent: w } = reportsPageWords(locale);
   const at = { locale, today };
   const { name, typed } = reportNamed(locale, of);
-  const day = of.sentOn ? interpolate(w.on, { date: slipDay(at, of.sentOn) }) : null;
+  const date = of.sentOn ? slipDay(at, of.sentOn) : null;
+  const day = date ? interpolate(w.on, { date }) : null;
   const notes = brief ? [reportSpan(at, of.period), day].filter((line) => line !== null) : [
     [forWhom(locale, of), reportSpan(at, of.period)].filter(Boolean).join(locale === 'ar' ? '، ' : ', '),
-    day ? [day, of.recipients.length ? interpolate(w.to, { names: names(locale, of.recipients.map((r) => r.name)) }) : null].filter(Boolean).join('. ') : w.byLink,
+    date && of.recipients.length ? interpolate(w.onTo, { date, names: names(locale, of.recipients.map((r) => r.name)) }) : (day ?? w.byLink),
     of.sentBy ? interpolate(w.by, { name: personName(locale, of.sentBy) }) : null,
   ].filter((line) => line !== null);
   return <Row name={typed ? name : <>{name}</>} note={<Lines of={notes} />} open={{ href: reportPage(of.id) }} caret />;

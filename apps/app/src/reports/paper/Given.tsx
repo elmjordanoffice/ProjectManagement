@@ -110,7 +110,7 @@ function Take({ go, steps, made, isManager, readOnly, onLink, onDownload }: Give
       </Acts>
       {made ? <Note>{interpolate(w.works, { date: made.until })}</Note> : null}
       {made && shown ? <ShownLink url={made.url} words={w.copyFailed} /> : null}
-      {steps.link.error ? <NotSaved error={steps.link.error} why={refused(steps.link.error)} /> : null}
+      {steps.link.error ? <NotSaved asked="link" error={steps.link.error} why={refused(steps.link.error)} /> : null}
     </View>
   );
 }

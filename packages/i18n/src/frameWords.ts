@@ -95,8 +95,8 @@ const en = {
     /** Why a question gets no answer: about a person, asking for something to be made, or beyond the records. */
     refused: {
       person: { words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' },
-      not_a_question: { words: 'Ask answers questions about the records', why: 'Drafts are made where they are sent from.' },
-      outside_records: { words: 'Ask answers from the records only', why: null },
+      not_a_question: { words: 'Deputy answers questions about the records', why: 'A draft is made on the page it is sent from.' },
+      outside_records: { words: 'Deputy answers from the records only', why: null },
     },
   },
 };

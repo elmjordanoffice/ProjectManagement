@@ -1,8 +1,8 @@
 /** The files the page is about, each as its own first page on one foot, and beside them what was read from them or what closing still asks. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { clauseLabel, documentsPageWords, interpolate, pluralise, slipDay } from '@almodeer/i18n';
-import { CountRow, Heading, Rows, useLook, usePage, type Press } from '../kit';
+import { clauseLabel, documentsPageWords, formatNumber, interpolate, pluralise, slipDay } from '@almodeer/i18n';
+import { CountRow, Heading, Row, Rows, useLook, usePage, type Press } from '../kit';
 import { Cover, coverHeight, Filed, NoCover } from '../kit/sheet';
 import type { Held } from './held';
 import type { Shelved } from './useShelf';
@@ -71,14 +71,17 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
 
 /** Two or three counts, each the way to what it counts. */
 export function Readout({ title, rows, lost, width }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; /** That one of them didn't come. */ lost?: ReactNode; /** Beside the pages; without it, under them. */ width?: number }) {
+  const { locale } = useLook();
   return (
     <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560, marginTop: 28 }}>
       <Heading size="name">{title}</Heading>
       <View style={{ marginTop: 6 }}>
         <Rows label={title}>
-          {rows.map((r) => (
-            <CountRow key={r.words} {...r} />
-          ))}
+          {rows.length === 1 ? (
+            <Row name={<>{`${formatNumber(locale, rows[0]!.count)} ${rows[0]!.words}`}</>} open={rows[0]!.open} caret />
+          ) : (
+            rows.map((r) => <CountRow key={r.words} {...r} />)
+          )}
         </Rows>
         {lost}
       </View>

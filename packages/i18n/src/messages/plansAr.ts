@@ -287,7 +287,6 @@ export const plansAr: typeof plansEn = {
     arabic: 'العربية',
     exportGo: 'تنزيل',
     exportPreparing: 'جارٍ تجهيز الملف',
-    exportFailed: 'تعذّر تجهيز الملف. يمكن إعادة المحاولة.',
     kickoff: 'مسودات الانطلاق',
     labels: {
       clause: 'البند {ref}',

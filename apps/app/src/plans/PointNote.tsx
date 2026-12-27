@@ -130,8 +130,9 @@ function Asked({ ways, help, children }: { ways: ReactNode; help?: ReactNode; ch
   );
 }
 
-const Quiet = ({ children }: { children: ReactNode }) => (
-  <Words as="note" balance={false} style={{ marginTop: 4 }}>
+/** `ofPlan`: it is written in the plan's language, in its own letters and direction, and starts at the reading side as the point's name does. */
+const Quiet = ({ ofPlan, children }: { ofPlan?: boolean; children: ReactNode }) => (
+  <Words as="note" balance={false} record={ofPlan ? 'whole' : undefined} style={{ marginTop: 4 }}>
     {children}
   </Words>
 );
@@ -221,16 +222,10 @@ function Open(props: PointNoteProps) {
     <>
       <NoteName id={card.id}>{title}</NoteName>
       {card.asks === 'number' ? <NumberBody card={card} desk={desk} /> : null}
-      {card.asks === 'change' && fix ? (
-        <InPlan language={language}>
-          <Quiet>{fix}</Quiet>
-        </InPlan>
-      ) : null}
+      {card.asks === 'change' && fix ? <Quiet ofPlan>{fix}</Quiet> : null}
       <Unfolds open={reasons} id={`why-${card.id}`}>
-        <InPlan language={language}>
-          {reason ? <Quiet>{reason}</Quiet> : null}
-          {usually ? <Quiet>{interpolate(planPageWords(language).point.usually, { words: usually })}</Quiet> : null}
-        </InPlan>
+        {reason ? <Quiet ofPlan>{reason}</Quiet> : null}
+        {usually ? <Quiet ofPlan>{interpolate(planPageWords(language).point.usually, { words: usually })}</Quiet> : null}
       </Unfolds>
       {unverified.length ? <Quiet>{interpolate(unverified.length > 1 ? w.unverifiedMany : w.unverified, { values: joinList(locale, unverified) })}</Quiet> : null}
     </>
