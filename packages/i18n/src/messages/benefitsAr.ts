@@ -117,7 +117,7 @@ export const benefitsAr = {
     missed: 'لم تبلغ المستهدف في موعده {date}: {latest} مقابل {target}.',
     missedNoTarget: 'مضى موعدها المستهدف {date}: {latest} عن {period}.',
     awaited: 'آخر قيمة مسجَّلة {latest} عن {period}. وكان المستهدف {target} بحلول {date}، {rest}',
-    awaitedNoTarget: 'آخر قيمة مسجَّلة {latest} عن {period}. ومضى موعدها المستهدف، {date}، {rest}',
+    awaitedNoTarget: 'آخر قيمة مسجَّلة {latest} عن {period}. وحلّ موعد المنفعة المستهدف في {date}، {rest}',
     awaits: 'ولم تُسجَّل قيمة {period} بعد.',
     awaitsAny: 'ولم تُسجَّل قيمة منذ ذلك اليوم.',
     sinceGoLive: 'منذ التشغيل',
