@@ -1,6 +1,6 @@
 import FactsPage from '@/contract/facts/FactsPage';
 import { as, counts, noDeputy, noneRead, said, state, type Said } from '../answers/contract';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 
 type Facts = Said['reading.items'];
 const page = (over: { [K in keyof Said]?: Said[K] | Refused | undefined } & Answers = {}, params?: Record<string, string>) => served({ at: '/plan/documents/review', ...(params ? { params } : {}), answers: { ...said, ...over } }, FactsPage);
@@ -34,6 +34,12 @@ const keeps = (first: Facts) => {
   } as unknown as Parameters<typeof page>[0];
 };
 
+/** The answer to a fact that was changed waits to be let through: it is refused once, and then taken. */
+const refusedOnce = (): Answers => {
+  let asked = 0;
+  return { 'reading.review': onceAsked(() => ((asked += 1) === 1 ? new Refused('INTERNAL_SERVER_ERROR') : { version: 3 })) };
+};
+
 /** Two that the manager wrote down themselves, and a third that the contract was then found to say in its own words. */
 const byHand = facts.map((f, i): Facts[number] => {
   const mine = facts.filter((x) => x.kind === f.kind).indexOf(f);
@@ -51,6 +57,7 @@ export default {
   goesOn: page(keeps(some)),
   some: page(read(some)),
   checked: page(read(facts)),
+  checkedLate: page({ ...read(facts), ...refusedOnce() }),
   /** What was added by hand stands among what was read, with who and when. */
   byHand: page(read(byHand)),
   many: page(read(many)),

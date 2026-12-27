@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
+import { ends, failed as lose, kept, sentBy, unseen } from '../../lib/fromPanel';
 import { errorCode, useTRPC } from '../../lib/trpc';
 import { useRefreshContract } from '../useContract';
 
@@ -29,6 +30,7 @@ export function useSaying(keep: (fact: Pick<Fact, 'id' | 'version'>, verdict: Ve
     elsewhere: failed ? errorCode(failed.error) === 'changedElsewhere' : false,
     clear: () => setFailed(null),
     say: async (facts: readonly Pick<Fact, 'id' | 'version'>[], verdict: Verdict): Promise<boolean> => {
+      const press = sentBy();
       setFailed(null);
       setBusy(facts.map((f) => f.id));
       let all = true;
@@ -37,11 +39,15 @@ export function useSaying(keep: (fact: Pick<Fact, 'id' | 'version'>, verdict: Ve
         try {
           await keep(fact, verdict);
         } catch (error) {
-          setFailed({ id: fact.id, error });
+          // Whoever has closed the panel is told in a message, by its name, and not a second time where the fact stands.
+          if (!press || !unseen(press)) setFailed({ id: fact.id, error });
+          ends(press);
+          lose(press, error);
           all = false;
           break;
         }
       }
+      if (all) kept(press);
       await after?.();
       setBusy([]);
       return all;
