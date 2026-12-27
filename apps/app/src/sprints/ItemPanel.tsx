@@ -111,7 +111,7 @@ function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: B
           <>
             {why ? <NotSaved why={why} /> : null}
             {writing || changed ? (
-              <Go wide waiting={typing.busy} notYet={now.name.trim() ? null : w.item.name} onPress={changed ? saveTyped : () => setWriting(false)}>
+              <Go wide waiting={typing.busy} notYet={now.name.trim() ? null : w.add.nameIt} onPress={changed ? saveTyped : () => setWriting(false)}>
                 {w.item.save}
               </Go>
             ) : null}

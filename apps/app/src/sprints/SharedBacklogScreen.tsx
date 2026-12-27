@@ -247,7 +247,7 @@ function AskPanel({ w, onClose }: { w: SprintPageWords; onClose: () => void }) {
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={text.trim() ? null : b.what} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
+          <Go wide waiting={save.busy} notYet={text.trim() ? null : b.sayWhat} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
             {b.send}
           </Go>
         </>

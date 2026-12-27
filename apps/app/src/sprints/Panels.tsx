@@ -245,7 +245,7 @@ export function CancelPanel({ page, sprint }: { page: Work; sprint: NonNullable<
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.cancelling.why} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
+          <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.waiting.needsReason} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
             {title}
           </Go>
         </>
@@ -297,7 +297,7 @@ export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed =
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.name} onPress={add}>
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.nameIt} onPress={add}>
             {w.add.add}
           </Go>
         </>

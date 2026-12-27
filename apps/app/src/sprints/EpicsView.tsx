@@ -85,7 +85,7 @@ export function AddEpicPanel({ page, w, onClose }: { page: BacklogPage; w: Sprin
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={name.trim() ? null : epics.name} onPress={add}>
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.nameIt} onPress={add}>
             {w.add.add}
           </Go>
         </>

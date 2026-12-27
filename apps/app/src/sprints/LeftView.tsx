@@ -61,8 +61,8 @@ export function LeftView({ page, data }: { page: Work; data: SprintPage & { retr
   );
 }
 
-/** Items one under the other: points, the whole name, who has it, and where it stands. */
-export function ItemRows({ items, page, label, column = false }: { items: readonly Item[]; page: Pick<Work, 'w' | 'voices' | 'openItem' | 'columns'>; label: string; column?: boolean }) {
+/** Items one under the other: points, the whole name, who has it, and where it stands: its column, or on a past sprint's page where it went. */
+export function ItemRows({ items, page, label, column = false, went, on }: { items: readonly Item[]; page: Pick<Work, 'w' | 'voices' | 'openItem' | 'columns'>; label: string; column?: boolean; went?: (item: Item) => string; /** The past sprint whose page this is, by number. */ on?: number }) {
   const { c, layout, scale } = useLook();
   const { w, columns } = page;
   const wide = layout !== 'phone' && scale < 1.5;
@@ -70,29 +70,30 @@ export function ItemRows({ items, page, label, column = false }: { items: readon
     <View role="list" aria-label={label}>
       {items.map((item, i) => {
         const at = column ? columns.find((x) => x.id === item.columnId) : undefined;
-        const where = at ? (
+        const place = at ? w.column(at) : went?.(item);
+        const where = place ? (
           <Words as="note" tone="mute" align="end" piece>
-            {w.column(at)}
+            {place}
           </Words>
         ) : null;
         return (
           <View key={item.id} role="listitem" style={[{ borderTopWidth: i || column ? 1 : 0, borderColor: c.hair, paddingVertical: 10 }, wide ? { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 56 } : { gap: 6 }]}>
             <View style={wide ? { width: 172 } : null}>
-              <SizeRow item={item} w={w} kept={!wide} />
+              <SizeRow item={item} w={w} kept={!wide} on={on} />
             </View>
             <View style={[LEVEL, wide ? { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 } : null]}>
               <NameOf item={item} page={page} large />
-              {wide ? <Kept item={item} w={w} /> : null}
+              {wide ? <Kept item={item} w={w} on={on} /> : null}
             </View>
             <View style={wide ? { width: 190 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <OwnersOf names={item.owners} page={page} />
               {wide ? null : where}
             </View>
             {/* Where it stands, and under it what its owner last said, in the words and whose they are. */}
-            {wide && column ? (
+            {wide && (column || went) ? (
               <View style={{ width: 216, alignItems: 'flex-end' }}>
                 {where}
-                <SaidOf item={item} page={page} />
+                {column ? <SaidOf item={item} page={page} /> : null}
               </View>
             ) : null}
           </View>

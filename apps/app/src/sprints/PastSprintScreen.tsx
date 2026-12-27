@@ -82,7 +82,7 @@ function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof use
             <Words weight="600" heading={2} balance={false} style={{ marginBottom: 4 }}>
               {title}
             </Words>
-            <ItemRows items={items} page={page} label={title} />
+            <ItemRows items={items} page={page} label={title} on={sprint.number} went={key === 'moved' ? (item) => (item.sprint ? w.fill(w.ritual.movedTo, { sprint: w.sprint(item.sprint) }) : w.ritual.movedBack) : undefined} />
           </View>
         ))
       ) : yet ? null : (

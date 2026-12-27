@@ -21,7 +21,7 @@ import type { BoardItem, Item, Work } from './useWork';
 type Sized = Pick<Item, 'estimate' | 'status' | 'kind' | 'carriedFrom' | 'addedOn'>;
 
 /** Where it came from, in small words: another sprint, or a day after this one had started. */
-export function Kept({ item, w, flow = false }: { item: Pick<Sized, 'kind' | 'carriedFrom' | 'addedOn'>; w: Work['w']; /** Work in flow is made of tasks, so there a task isn't said to be one. */ flow?: boolean }) {
+export function Kept({ item, w, flow = false, on }: { item: Pick<Sized, 'kind' | 'carriedFrom' | 'addedOn'>; w: Work['w']; /** Work in flow is made of tasks, so there a task isn't said to be one. */ flow?: boolean; /** The past sprint whose page it stands on: what was moved out of that one, or of a later one, didn't come from there. */ on?: number }) {
   const { c } = useLook();
   const words = (text: string, icon?: ReactNode) => (
     <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -34,14 +34,14 @@ export function Kept({ item, w, flow = false }: { item: Pick<Sized, 'kind' | 'ca
   return (
     <>
       {item.kind === 'story' || (flow && item.kind === 'task') ? null : words(w.kinds[item.kind])}
-      {item.carriedFrom === null ? null : words(w.of(w.board.from, { number: item.carriedFrom, name: null }), <Icon icon={ArrowClockwiseIcon} weight="bold" directional size={12} color={c.mute} />)}
+      {item.carriedFrom === null || (on !== undefined && item.carriedFrom >= on) ? null : words(w.of(w.board.from, { number: item.carriedFrom, name: null }), <Icon icon={ArrowClockwiseIcon} weight="bold" directional size={12} color={c.mute} />)}
       {item.addedOn ? words(w.fill(w.board.added, { date: w.day(item.addedOn) }), <Icon icon={PlusIcon} weight="bold" size={11} color={c.mute} />) : null}
     </>
   );
 }
 
 /** Its points as bricks with their figure, and where it came from. In flow an item needs no estimate, so only one that has it says it. */
-export function SizeRow({ item, w, kept = true, flow = false }: { item: Sized; w: Work['w']; kept?: boolean; flow?: boolean }) {
+export function SizeRow({ item, w, kept = true, flow = false, on }: { item: Sized; w: Work['w']; kept?: boolean; flow?: boolean; on?: number }) {
   if (flow && item.estimate === null && item.kind !== 'bug') return null;
   return (
     <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, minHeight: 20 }}>
@@ -51,7 +51,7 @@ export function SizeRow({ item, w, kept = true, flow = false }: { item: Sized; w
           {item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}
         </Words>
       )}
-      {kept ? <Kept item={item} w={w} flow={flow} /> : null}
+      {kept ? <Kept item={item} w={w} flow={flow} on={on} /> : null}
     </View>
   );
 }

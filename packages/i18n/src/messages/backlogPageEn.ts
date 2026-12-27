@@ -139,6 +139,7 @@ export const backlogPageEn = {
     done: '{done} of {scope} done',
     ask: 'Ask for something new',
     what: 'What would you like?',
+    sayWhat: 'Say what you would like first',
     goes: 'It goes to the project manager and is checked against the contract before anything is added.',
     send: 'Send it',
     sent: 'Sent to the project manager',

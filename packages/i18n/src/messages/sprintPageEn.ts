@@ -185,6 +185,7 @@ export const sprintPageEn = {
     lastSaid: 'Said last: {level}',
     help: 'What would help?',
     sayWhy: 'Say what would help first',
+    nameIt: 'Give it a title first',
     /** Takes “Stuck” back before it is saved. */
     notStuck: 'It isn’t stuck',
     miss: 'It will miss its day',
@@ -338,6 +339,7 @@ export const sprintPageEn = {
     titleBug: 'Add a bug',
     kind: 'Kind',
     name: 'Name',
+    nameIt: 'Give it a name first',
     epic: 'Epic',
     add: 'Add it',
     added: 'Added to the backlog: {name}',

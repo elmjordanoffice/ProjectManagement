@@ -132,6 +132,7 @@ export const backlogPageAr: typeof backlogPageEn = {
     done: 'أُنجز {done} من {scope}',
     ask: 'طلب شيء جديد',
     what: 'ما الذي تودّه؟',
+    sayWhat: 'اكتب أولًا ما الذي تودّه',
     goes: 'يصل إلى إدارة المشروع، ويُقارَن بالعقد قبل أن يُضاف شيء.',
     send: 'إرسال',
     sent: 'أُرسل إلى إدارة المشروع',

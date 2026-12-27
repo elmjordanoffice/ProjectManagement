@@ -800,7 +800,7 @@ function IssuePanel({ page, at, onClose }: { page: Work; at: { answerId: string;
       foot={
         <>
           {make.error ? <NotSaved why={ritualsErrorText(m, make.error)} /> : null}
-          <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.issueTitle} onPress={() => make.mutate()}>
+          <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.nameIt} onPress={() => make.mutate()}>
             {w.standup.issue}
           </Go>
         </>
