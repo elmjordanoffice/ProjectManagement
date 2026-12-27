@@ -7,7 +7,7 @@ export const contractPageEn = {
   checked: plural({ one: '1 fact read and checked', other: '{count} facts read and checked' }),
   read: 'Read the contract',
   add: 'Add the contract',
-  check: 'Check the facts',
+  check: plural({ one: 'Check 1 fact', other: 'Check {count} facts' }),
   reading: 'Deputy is reading the contract. Its facts come here for you to check.',
   notRead: 'Deputy hasn’t read the contract yet. It lists what each side owes, with the words behind every fact.',
   readFailed: 'Reading stopped before it finished.',
@@ -15,6 +15,10 @@ export const contractPageEn = {
   startReading: 'Have Deputy read it',
   /** Under the large thing while facts wait. */
   waitFacts: 'Dates and money rest only on facts that you have checked.',
+  /** Beside the points, which lead the page: what waits to be checked before them. */
+  factsFirst: plural({ one: '1 fact waits to be checked first.', other: '{count} facts wait to be checked first.' }),
+  /** Over the points, where the headline counts them. */
+  leavesOpen: 'What the contract leaves open',
   /** The dates the contract writes, before anybody has read it. */
   written: {
     next: 'The next is {date}, {clause}.',

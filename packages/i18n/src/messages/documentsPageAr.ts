@@ -6,7 +6,8 @@ const plural = (p: Plural): Plural => p;
 /** The same words in Arabic. */
 export const documentsPageAr: typeof documentsPageEn = {
   line: {
-    missing: plural({ one: 'يذكر العقد {file}، ولم يُضَف إلى هنا بعد.', two: 'يذكر العقد ملفين لم يُضافا إلى هنا بعد: {files}.', few: 'يذكر العقد {count} ملفات لم تُضَف إلى هنا بعد: {files}.', many: 'يذكر العقد {count} ملفًا لم تُضَف إلى هنا بعد: {files}.', other: 'يذكر العقد {count} ملف لم تُضَف إلى هنا بعد: {files}.' }),
+    named: 'يذكره العقد.',
+    missing: plural({ one: 'هو {files}.', two: 'هما {files}.', few: 'هي {files}.', many: 'هي {files}.', other: 'هي {files}.' }),
     unsigned: 'بعد توقيع {name}، لا توجد هنا إلا النسخة غير الموقَّعة.',
     here: 'كل ملف يطلبه سجلٌّ موجود هنا.',
     arrived: 'يقرأ النائب {file} الآن، وما يجده فيه ينتظر مراجعتك.',
@@ -22,12 +23,12 @@ export const documentsPageAr: typeof documentsPageEn = {
   page: {
     pages: plural({ one: 'صفحة واحدة', two: 'صفحتان', few: '{count} صفحات', many: '{count} صفحة', other: '{count} صفحة' }),
     missing: 'لم يصل',
-    asked: 'يذكره العقد',
     signed: 'النسخة الموقَّعة',
     needed: 'مطلوبة قبل الأرشفة',
   },
   go: {
     add: 'إضافة {file}',
+    addIt: 'إضافته',
     signed: 'إضافة النسخة الموقَّعة',
     contract: 'إضافة العقد',
     read: 'تكليف النائب بقراءتها',

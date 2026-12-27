@@ -15,7 +15,7 @@ import { answering, NO_WORDS, type AskedQuestion } from '../matters/questions';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { Clause, type ClauseAt } from './clauses';
-import type { ContractShare, FactClauses } from './useContract';
+import type { ContractData, ContractShare, FactClauses } from './useContract';
 import { useRefreshContract } from './useContract';
 
 interface Settled {
@@ -210,11 +210,11 @@ export function AnswerWays({ point, of, readOnly, small = false, beside }: {
 }
 
 /** One point: its question, and beside it the ways to answer it. */
-export function Point({ point, of, shares, clauses, readOnly, last, level = 2 }: { point: Answered['points'][number]; of: Answered; shares: readonly ContractShare[]; clauses: FactClauses; readOnly: boolean; last: boolean; /** Its question's place among the page's headings. */ level?: 2 | 3 }) {
+export function Point({ point, of, data, clauses, readOnly, last, level = 2 }: { point: Answered['points'][number]; of: Answered; data: ContractData; clauses: FactClauses; readOnly: boolean; last: boolean; /** Its question's place among the page's headings. */ level?: 2 | 3 }) {
   const { c } = useLook();
   const { wide } = usePage();
   const { asked, settled } = point;
-  const share = asked.of.dated ? shares.find((s) => s.taskId === asked.of.dated!.taskId) : undefined;
+  const share = asked.of.dated ? data.view.shares.find((s) => s.taskId === asked.of.dated!.taskId) : undefined;
   return (
     <View
       role="group"
@@ -234,7 +234,8 @@ export function Point({ point, of, shares, clauses, readOnly, last, level = 2 }:
         {settled && !settled.open ? null : <Stands asked={asked} share={share} clauses={clauses} />}
       </View>
       <View style={wide ? { flex: 56, minWidth: 0 } : null}>
-        <AnswerWays point={point} of={of} readOnly={readOnly} />
+        {/* A file that isn't here is asked of the client as often as it is found. */}
+        <AnswerWays point={point} of={of} readOnly={readOnly} beside={asked.by === 'file' && !settled ? <AskOne asked={asked} data={data} /> : undefined} />
       </View>
     </View>
   );

@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { byHandWords, contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, usePage, useTell, Words, type TextNode } from '../../kit';
 import { usePlace } from '../../kit/parts/landing';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
@@ -116,6 +116,33 @@ function Unread({ name, back, data, adding }: { name: string; back: ReactNode; d
   );
 }
 
+/** What the page says, the way on, and the kinds: beside each other where there is room for both. A phone hasn't the height for every kind over the action. */
+function Top({ says, goOn, more, board }: { says: ReactNode; goOn: ReactNode; more: ReactNode; board: (within: number | null) => ReactNode }) {
+  const { layout, columns } = useLook();
+  const { wide, width } = usePage();
+  if (wide)
+    return (
+      <Cols>
+        <Col of={6}>
+          {says}
+          {goOn}
+          {more}
+        </Col>
+        <Col of={6}>{board((width - columns.gutter) / 2)}</Col>
+      </Cols>
+    );
+  const phone = layout === 'phone';
+  return (
+    <>
+      {says}
+      {phone ? goOn : null}
+      <View style={{ marginTop: phone ? 18 : 28 }}>{board(null)}</View>
+      {phone ? null : goOn}
+      {more}
+    </>
+  );
+}
+
 function Checking({ name, back, data, facts, adding }: { name: string; back: ReactNode; data: ContractData; facts: readonly Fact[]; adding: AddingByHand }) {
   const { locale, layout } = useLook();
   const w = factsPageWords(locale);
@@ -138,7 +165,6 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
   const [panel, setPanel] = useState<{ is: 'change' | 'leave'; id: string } | null>(null);
   const [shown, setShown] = useState<ReadonlySet<Kind>>(new Set());
   const busy = isReading(data.state);
-  const rests = contractPageWords(locale).waitFacts;
   const readOnly = !!project?.archivedOn;
 
   const find = useFindClause();
@@ -208,15 +234,33 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
       {next}
     </View>
   ) : null;
-  const board = (
-    <View key="kinds" style={{ marginTop: phone ? 18 : 28 }}>
-      <KindBoard
-        kinds={kinds}
-        onOpen={(kind) => {
-          setShown((was) => new Set([...was, kind]));
-          go(kind);
-        }}
-      />
+  const board = (within: number | null) => (
+    <KindBoard
+      kinds={kinds}
+      within={within}
+      onOpen={(kind) => {
+        setShown((was) => new Set([...was, kind]));
+        go(kind);
+      }}
+    />
+  );
+
+  const says = (
+    <>
+      <LargeThing says={waits ? headlines.contract.factsByKind(at, { n: waits }) : headlines.contract.checked(at)} />
+      <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
+        {busy ? (
+          <Words tone="mute">{`${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : contractPageWords(locale).waitFacts}`}</Words>
+        ) : !waits && (last || points) ? (
+          <Words tone="mute">{[last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ')}</Words>
+        ) : null}
+      </View>
+    </>
+  );
+  const more = busy || readOnly ? null : (
+    <View style={{ marginTop: phone ? 10 : 14, gap: 10 }}>
+      <Acts>{adding.way}</Acts>
+      {adding.said}
     </View>
   );
 
@@ -224,28 +268,7 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
     <Brief
       name={name}
       back={back}
-      top={
-        <>
-          <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} />
-          <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
-            {busy ? (
-              <Words tone="mute">{`${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : rests}`}</Words>
-            ) : waits ? (
-              <Words tone="mute">{rests}</Words>
-            ) : last || points ? (
-              <Words tone="mute">{[last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ')}</Words>
-            ) : null}
-          </View>
-          {/* A phone hasn't the height for every kind over the action. */}
-          {phone ? [goOn, board] : [board, goOn]}
-          {busy || readOnly ? null : (
-            <View style={{ marginTop: phone ? 10 : 14, gap: 10 }}>
-              <Acts>{adding.way}</Acts>
-              {adding.said}
-            </View>
-          )}
-        </>
-      }
+      top={<Top {...{ says, goOn, more, board }} />}
     >
       <Band ground="quiet">
         <View style={{ gap: phone ? 36 : 48 }}>

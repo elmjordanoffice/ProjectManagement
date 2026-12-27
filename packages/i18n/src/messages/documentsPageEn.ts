@@ -6,7 +6,9 @@ const plural = (p: Plural): Plural => p;
 export const documentsPageEn = {
   /** Under the large thing. */
   line: {
-    missing: plural({ one: 'The contract names {file}, and nobody has added it here.', other: 'The contract names {count} files that nobody has added here: {files}.' }),
+    /** Under the headline that names the only missing file. Where it doesn't, or there are more, `missing` names them. */
+    named: 'The contract names it.',
+    missing: plural({ one: 'It is {files}.', other: 'They are {files}.' }),
     unsigned: '{name} is signed, and only the unsigned copy is kept here.',
     here: 'Every file that a record asks for is here.',
     arrived: 'Deputy is reading {file}. What it finds waits for you to check it.',
@@ -25,12 +27,13 @@ export const documentsPageEn = {
   page: {
     pages: plural({ one: '1 page', other: '{count} pages' }),
     missing: 'Not received',
-    asked: 'Asked for by the contract',
     signed: 'Signed copy',
     needed: 'Needed before archiving',
   },
   go: {
     add: 'Add {file}',
+    /** The headline has just named it. */
+    addIt: 'Add it',
     signed: 'Add the signed copy',
     contract: 'Add the contract',
     read: 'Have Deputy read them',

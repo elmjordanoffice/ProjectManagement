@@ -185,7 +185,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     none: () => h.none(at),
     open: () => (asks.is === 'open' && asks.n ? h.open(at, { n: asks.n }) : h.closed(at)),
     contract: () => headlines.contract.contract(at),
-    missing: () => h.missing(at),
+    missing: () => h.missing(at, asks.is === 'missing' ? { n: asks.files.length, file: clauseLabel(locale, asks.files[0]!.name) } : { n: 1, file: null }),
     unread: () => h.read(at, { n: asks.is === 'unread' ? asks.files.length : 0 }),
     unsigned: () => h.unsigned(at),
     full: () => h.full(at, { n: asks.is === 'full' ? asks.n : 0 }),
@@ -211,7 +211,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     asks.is === 'missing' ? (
       <>
         <Go wide={phone} landing="add" onPress={() => onOpen({ is: 'add', adding: { is: 'named', file: asks.files[0]!.name } })}>
-          {interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
+          {one ? w.go.addIt : interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
         </Go>
         <AskForIt file={asks.files[0]!} data={data} />
       </>
