@@ -34,7 +34,7 @@ export interface Space {
  * open; or the organisation, in its own area and where there is no project yet.
  */
 export type Around =
-  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null }
+  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null; /** Its dates are on their way, and what stands under them keeps its place meanwhile. */ coming?: boolean }
   | { kind: 'projects'; count: number; open: string | null }
   | { kind: 'organisation'; name: string; count: number | null };
 

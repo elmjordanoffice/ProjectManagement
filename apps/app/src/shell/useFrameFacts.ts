@@ -88,15 +88,16 @@ function useNeeds(): number {
   return reads.some((read) => read.isPending) ? 0 : reads.reduce((n, read) => n + (read.data?.matters.length ?? 0), due);
 }
 
-/** Go-live's dates for the project open. Whoever reads no forecast asks whether it is live. */
-function useGoLive(): ReturnType<typeof goLiveOf> {
+/** Go-live's dates for the project open, and whether they are on their way. Whoever reads no forecast asks whether it is live. */
+function useGoLive(): { goLive: ReturnType<typeof goLiveOf>; coming: boolean } {
   const { project } = useSession();
-  const details = useProject().data;
+  const { data: details, isLoading: opening } = useProject();
   const { finish, loading } = useFinish(project?.id);
   const asks = !!project && !loading && !finish;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions(undefined, { enabled: asks }));
   const live: WentLive = data?.find((p) => p.projectId === project?.id)?.live ?? null;
-  return useMemo(() => (details && !loading && !(asks && isLoading) ? goLiveOf(finish, live, details) : null), [details, loading, asks, isLoading, finish, live]);
+  const coming = opening || loading || (asks && isLoading);
+  return useMemo(() => ({ goLive: details && !coming ? goLiveOf(finish, live, details) : null, coming }), [details, coming, finish, live]);
 }
 
 /**
@@ -127,7 +128,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const guest = useGuest();
   const invited = useInvited();
   const needs = useNeeds();
-  const goLive = useGoLive();
+  const { goLive, coming } = useGoLive();
   const running = projectsFailed ? null : projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
@@ -143,6 +144,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
         held: held.projects.length,
         project: project ? { name: project.name, initials: initialsOf(project.name) } : null,
         goLive,
+        coming,
         org: { name: orgName(m, org), projects: running },
       }),
       spaces: spaces.map((space) => ({ ...space, last: lastIn(space.id) ?? undefined })),
@@ -154,5 +156,5 @@ export function useFrameFacts(waiting: number): FrameFacts {
       me: { name: me.user.name, initials: initialsOf(me.user.name), side: 'you' },
       invited,
     };
-  }, [m, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, spaces, here, lastIn, waiting]);
+  }, [m, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, coming, spaces, here, lastIn, waiting]);
 }
