@@ -130,11 +130,13 @@ test('H11: Hana exports QLR’s archive in English and Arabic, each naming its 1
   await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Download every file' }).click();
   const all = page.getByRole('dialog', { name: 'Download every file' });
-  for (const language of ['English', 'Arabic'] as const) {
+  // The newest copy stands first with its download, and the one before it among the earlier ones.
+  for (const [language, prepare] of [['English', 'Prepare it'], ['Arabic', 'Prepare another']] as const) {
     await all.getByRole('radiogroup', { name: 'The list in' }).getByRole('radio', { name: language }).click();
-    await all.getByRole('button', { name: 'Prepare it' }).click();
-    await expect(all.getByRole('list', { name: 'Earlier copies' }).getByRole('listitem').filter({ hasText: language })).toContainText(/19 files, until/, { timeout: 60_000 });
+    await all.getByRole('button', { name: prepare }).click();
+    await expect(all.getByText(new RegExp(`^19 files, with their list in ${language}\\. Kept until `))).toBeVisible({ timeout: 60_000 });
   }
+  await expect(all.getByRole('list', { name: 'Earlier copies' }).getByRole('listitem').filter({ hasText: 'English' })).toContainText(/19 files, until/);
   await expectAccessible(page);
   // The package downloads through its signed link as a ZIP; apps/server/test/archiving.test.ts opens it and checks every item's SHA-256.
   const download = page.waitForEvent('download');

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { archivePageWords, documentsPageWords, filePageWords, frameWords, organisationPageWords, paperWords, portfolioPageWords } from '@almodeer/i18n';
+import { archivePageWords, documentsPageWords, filePageWords, frameWords, interpolate, organisationPageWords, paperWords, portfolioPageWords } from '@almodeer/i18n';
 import { DEMO, drawn, projectButton, tile, trpc, USERS, whole } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { show, shownBy } from './plan-pages';
@@ -447,7 +447,7 @@ export function archiveShots(): ArchiveShot[] {
       },
       ready: async (p, ar) => {
         await check(p, ar);
-        await expect(main(p).getByText(wordsOf(ar).m.archive.archiving.onlyPm)).toBeVisible();
+        await expect(main(p).getByRole('button', { name: interpolate(archivePageWords(localeOf(ar)).tell.go, { name: 'Hana' }) })).toBeVisible();
         await expect(main(p).getByRole('button', { name: archivePageWords(localeOf(ar)).archive, exact: true })).toHaveCount(0);
       },
     },
@@ -541,7 +541,7 @@ export function archiveShots(): ArchiveShot[] {
           await p.getByRole('menuitem', { name: w.go.export, exact: true }).click();
         }
         const panel = await opened(p, w.go.export);
-        await expect(panel.getByRole('list', { name: w.export.earlier }).getByText(forms(w.export.ready)).first()).toBeVisible();
+        await expect(panel.getByRole('heading', { name: w.export.newest })).toBeVisible();
       }),
     },
     { name: 'organisation-archived', signedIn: true, as: 'faris', path: '/organisation/projects?view=archived', project: archived, ready: kept },

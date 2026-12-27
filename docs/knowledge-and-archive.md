@@ -198,7 +198,8 @@ The archive is an index, never a store of copies. Each item is read from its own
 
 - **First** the items that wait for the person: for the managers, a draft or approved document not yet sent, a signed outcome without its signed copy, and a file added by someone else since they last looked; for others, files newly shared with them.
 - **Groups:** "By kind" «حسب النوع», "By stage" «حسب المرحلة» and "Newest first" «الأحدث أولًا», which has a heading for each month with how many files it holds. Each gives every item exactly once, and in each group what waits for the person comes first. A large kind or stage shows its first files and "All 13" «كلها، 13»; the newest come in about three lines, 12 files on a phone, then "Show the other 114" «عرض الملفات الباقية، 114». A project with few files has no such choice: they stand by whose they are.
-- **Filters:** a tag, a lifecycle, who added it, and words. Words search titles, descriptions, tags and file names, as the field's hint says. Searching inside the text of files that were read is still to be built here; until then the search sheet finds a file by the words in its text (section 11).
+- **Filters:** a tag, a lifecycle, who added it, and words. Words search titles, descriptions, tags and file names, as the field's hint says. Searching gives first the files that are called so, then those whose text or whose clauses say it, each with its sentence. What can't narrow anything (one person, no tag) isn't offered, and nothing is said about it.
+- **Before archiving.** While the project is closing, a manager has two ways under the headline: the archive check with how many of its checks are in place, and the closure pack with how many files it holds. They are links, not figures beside the headline.
 - **The full table** (`/plan/documents/all`): number, title, kind, stage, lifecycle, date, version, tags, added by, size; sorted by any column; exportable as the archive's index (section 12).
 
 ### 4.3 Who reads which item
@@ -249,7 +250,7 @@ Files on tasks appear in the index as they are, read under the task's rules. A m
 ## 6. Versions, lifecycle and signed copies (3h-a)
 
 - **Lifecycle words** (decision E65): Received «مستلَم», Draft «مسودة», Approved «معتمد», Sent «مرسَل», Signed «موقَّع», Replaced «مستبدَل». The owner's list named draft, approved, sent, signed and superseded; Received is added because a contract or a letter that came in is none of the five, and "superseded" is said as Replaced, as the plans already say it.
-- **Read, never stored twice.** Where a record has its own state, the chip reads it: a plan version's, an outgoing document's status and outcome. Only a file people add has its lifecycle stored, set by a manager with who and when, and kept in its history.
+- **Read, never stored twice.** Where a record has its own state, the chip reads it: a plan version's, an outgoing document's status and outcome. Only a file people add has its lifecycle stored, set by a manager with who and when, and kept in its history. Where a file is marked Signed and a manager chooses another state, the panel says before saving what follows: whoever can see the file reads the new state from then on, and the file itself stays as it is. It has its Undo; no reason is asked for.
 - **One file, one next version.** A file that has been replaced takes no second new version: when somebody added one meanwhile, the page says "Someone has added a newer version of this file meanwhile. Add yours to that one." «أُضيفت في الأثناء نسخة أحدث من هذا الملف. تمكن إضافة نسختك إليها.» and shows it (`docs/architecture.md` section 4.2).
 - **Signed copies.** A sent change request whose outcome is recorded as signed (step 3a's outcome), or any sent outgoing document, offers "Add the signed copy": the manager adds the file (usually a scan), which becomes an archive file of kind Signed copy, lifecycle Signed, linked to the document, and the document's page shows it beside its frozen copy. The fingerprint of the approved document does not change: the signed copy is evidence beside it, never part of it.
 - **Approvals and sign-off.** Approving a plan or an outgoing document already records who approved what, with its fingerprint (`outgoing_approval`, `plan_version`). The archive shows each approval on the item's history; this step adds the signed copy, which is the paper the other side signed.
@@ -289,6 +290,8 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 | `items_open` | Risks, issues, dependencies or commitments are still open | "{n} items are still open: hand them on before archiving." |
 
 - **A gap is closed or answered.** A manager closes it (attaches the copy, sends the report, confirms the lesson), or dismisses it with a reason, which is kept as a `gap_check_answer`, as step 3b's are, and returns if what the check saw changes.
+- **What is open stands first.** While something is open, the checks that are in place are one line, "9 in place" «9 مكتملة», which opens them.
+- **A co-manager** settles the checks and can't archive (section 10.1): where nothing is open, the page says who archives and offers the letter that tells them it is ready.
 - **Live links still open** are listed beneath the checks, with the day each expires and "Stop all links" «إيقاف الروابط كلها»; archiving does not stop them, because a client may be reading the closure report through one.
 - **The ring** counts the checks in place out of those with something to look at, each check counting once however many items it finds. One that was answered with a reason holds nothing back, and isn't in place either: it is counted out, its stone is dashed, as what is still to come is drawn, and it stands over what is in place under "Left open, with a reason" «بقي مفتوحًا لسبب», with who said why and the way to settle it once it comes. So the page never says "everything is kept" over something that isn't. A check that looks at every record of a kind says so while there is none ("No plan was drafted." «لم تُصَغ أي خطة.»), with no tick, and is left out of both numbers: it never says "every" over nothing.
 
@@ -361,6 +364,8 @@ The command palette's search gains a scope: the project open, named ("In Qamar p
 - **Registers:** every register as its Excel export on the export's date, the managers' version, labelled "Internal: managers only" (`docs/architecture.md` section 8.1).
 - **The index:** `Index.xlsx` and `Index.pdf`, listing every item: number, title, kind, stage, lifecycle, date, version, who added or approved it, its SHA-256, and its path in the package; headed with the organisation, the project, the export's date and "Internal".
 - **Language:** English, Arabic or both, for the index and the folder names; files keep their own language.
+
+**On screen** a copy that is ready stands first in its panel, with how many files it holds, the language of its list, the day it is kept until and its download; "Prepare another" comes after it, and copies made before that one are under "Earlier copies".
 
 What the package holds is what the person exporting reads, which for a manager is everything; it is therefore internal, and says so on its index.
 

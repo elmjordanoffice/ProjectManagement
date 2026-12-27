@@ -103,15 +103,9 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   const pages: readonly Held[] = asks.is === 'unsigned' ? [asks.file] : asks.is === 'unread' ? asks.files.slice(0, BESIDE) : small ? contracts : asks.is === 'missing' ? contracts.slice(0, 2) : [];
   const beside: readonly Gap[] = asks.is === 'unsigned' ? [{ key: 'signed', words: w.page.signed, note: w.page.needed, said: `${w.page.signed}: ${w.page.missing}. ${w.go.signed}`, onPress: manages ? () => setOpen({ is: 'signed' }) : null }] : gaps.slice(0, Math.max(1, BESIDE - pages.length));
   const facts = data.read;
-  const readout = data.before
-    ? {
-        title: data.archived ? w.before.done : w.before.title,
-        rows: [
-          { count: data.before.met, words: interpolate(w.before.checks, { total: formatNumber(locale, data.before.total) }), open: { href: '/report/stages/archive' } },
-          ...(data.before.pack ? [{ count: data.before.pack.files, words: pluralise(locale, w.before.pack, data.before.pack.files), open: { href: `/report/stages/closure/${data.before.pack.id}` } }] : []),
-        ],
-      }
-    : facts
+  // While a project closes, what the page asks for is a check of its archive, so the way there stands under the headline and what was read from the files steps back.
+  const readout =
+    facts && !data.before
       ? {
           title: w.read.title,
           rows: [
@@ -257,10 +251,32 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
           {!arrived && one ? <Clause at={{ documentId: one.documentId, passageId: one.passageId, documentTitle: contract?.file.name ?? '', clause: one.clause, quote: one.name }} /> : null}
         </Words>
       ) : null}
+      {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
       {/* On a phone the pages take what is left of the window, so what can be done stands before them. */}
       {phone ? [actions, shown] : [shown, actions]}
       {beside && !(shown && room) ? <Readout {...beside} /> : null}
     </>
+  );
+}
+
+/** The ways from the files of a project that is closing, or has closed: to the check of its archive, and to its closure pack. */
+function Before({ of: { met, total, pack }, asked }: { of: NonNullable<Shelved['before']>; /** The page asks for what one of the checks is waiting for. */ asked: boolean }) {
+  const { locale } = useLook();
+  const w = documentsPageWords(locale).before;
+  const at = { met: formatNumber(locale, met), total: formatNumber(locale, total) };
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Acts>
+        <Act small href="/report/stages/archive">
+          {interpolate(asked && total - met === 1 ? w.last : w.checks, at)}
+        </Act>
+        {pack ? (
+          <Act small href={`/report/stages/closure/${pack.id}`}>
+            {pluralise(locale, w.pack, pack.files)}
+          </Act>
+        ) : null}
+      </Acts>
+    </View>
   );
 }
 
@@ -305,6 +321,8 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   // How this person likes to see files is kept on this device. An address that asks for one way isn't.
   const [last, keep] = useKept('documents.as', ['pages', 'list'], 'pages');
   const [as, setAs] = useState(list ? 'list' : last);
+  // On a phone the address of the list opens it by date, and any order that is chosen is the shelves'.
+  const [flat, setFlat] = useState(list);
   const { at, sent, put } = useAddress();
   const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
@@ -333,11 +351,12 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
     const wait = setTimeout(() => goTo('files', true), 60);
     return () => clearTimeout(wait);
   }, [sent, goTo]);
-  const listed = only !== null || (as === 'list' && !phone) || (list && phone);
+  const listed = only !== null || (phone ? flat : as === 'list');
   const names: Record<string, string> = { ...w.kinds, ...w.stages };
   const isWhole = !isNarrowed(narrow);
-  const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: order };
+  const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: phone && flat ? 'new' : order } as const;
   const sort = (to: Order) => {
+    setFlat(false);
     put({ order: to, only: null });
     setWhole(false);
   };

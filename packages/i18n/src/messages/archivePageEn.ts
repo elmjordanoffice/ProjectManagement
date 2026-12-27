@@ -20,9 +20,18 @@ export const archivePageEn = {
   counted: '{met} of {total} checks are in place',
   onlyRead: 'Everything here can still be read, and nothing can be changed.',
   notYet: 'A project is archived from its last stage, Closing.',
+  /** For a manager who can't archive it, once nothing holds it back: who does, and a message to say that it is ready. */
+  tell: {
+    by: '{name} archives it.',
+    go: 'Tell {name} it’s ready',
+    subject: '{project} is ready to archive',
+    body: 'Hello {name},\n\nI have gone through what the archive will hold. {met} of {total} checks are in place and nothing is open, so you can archive {project} on the page “{page}”.\n\n{me}',
+  },
   stages: 'Open Stages',
   others: 'Also open',
   inPlace: 'In place',
+  /** The line they fold into while another check is still open. */
+  allInPlace: '{count} in place',
   /** Over the checks that had nothing of their kind to look at. */
   nothing: 'Nothing to check',
   left: 'Left open',
@@ -60,7 +69,7 @@ export const archivePageEn = {
   linksStay: 'Archiving doesn’t stop them: a client may be reading through one.',
   stop: plural({ one: 'Stop this link', other: 'Stop all of them' }),
   stopped: 'No link opens any more',
-  takeAll: 'Take it with you',
+  takeAll: 'A full copy',
   takeAllNote: 'Every file of the project in one, with a list of what is in it.',
   archive: 'Archive the project',
   archiveOpen: plural({ one: 'Archive with this one open', other: 'Archive with these open' }),
