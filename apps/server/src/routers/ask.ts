@@ -81,7 +81,7 @@ export const askRouter = router({
 
   /**
    * The search Ask ran for one of the asker's questions, its question's words and Deputy's terms, run
-   * again as the asker: what "Nothing in the records you can read supports an answer." shows beneath it
+   * again as the asker: what stands in the place of an answer that Deputy didn't give
    * (docs/knowledge-and-archive.md section 18.4; gate item 22). For "This project" the results carry no
    * project, as the project's own search shows them.
    */

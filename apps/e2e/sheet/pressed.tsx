@@ -71,7 +71,7 @@ export function usePresses(each: readonly Wanted[]): void {
     says('yes');
     const wait = setInterval(() => {
       const { name, is } = all[next]!;
-      const at = [...document.querySelectorAll<HTMLElement>('button, a, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"]')].find((el) => is(el) && !el.closest('[data-leaving], [inert]') && el.checkVisibility({ visibilityProperty: true }));
+      const at = [...document.querySelectorAll<HTMLElement>('button, a, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], [role="option"]')].find((el) => is(el) && !el.closest('[data-leaving], [inert]') && el.checkVisibility({ visibilityProperty: true }));
       if (at && at === seen && taken(at)) {
         [next, tries, seen] = [next + 1, 0, undefined];
         if (next < all.length) return;

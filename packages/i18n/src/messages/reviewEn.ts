@@ -23,14 +23,13 @@ export const reviewEn = {
   signs: {
     title: 'When the first sign came',
     what: 'A sign is an “At risk” or “Will miss” check-in, a new risk, a question to whoever does the work, or a decision to move its date.',
-    band: 'two weeks before the date',
-    one: 'No sign came.',
-    none: 'No sign came for any of them.',
-    rest: plural({ one: 'No sign came for the other one.', other: 'No sign came for the other {count}.' }),
+    /** What the marks are that no words stand beside: the band before a date, and the ticks after it. */
+    key: { band: 'Two weeks before the date', past: 'A day past it with no sign yet' },
     all: 'Show all {count}',
     row: '{name}, due {date}',
     rowCame: '{name}, {date}',
-    noSign: 'no sign',
+    /** A row without a sign: how late it was by then, and the day where that isn't today; and an issue nobody had raised a risk for. */
+    noSign: { said: 'No sign', by: ' by {date}', came: 'No risk raised before it' },
     kinds: { asked: 'Word asked for', risk: 'Risk raised', slip: 'Slip decided', first: 'First sign' },
     date: {
       after: plural({ one: '{count} day after its date', other: '{count} days after its date' }),
