@@ -2508,6 +2508,32 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'one panel in the place of another: what went with the first never leaves the keyboard on the page under the second, where Escape isn’t the panel’s',
+    story: 'p3-team/corrected',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح بيانات /) }).click();
+      await panel.getByRole('textbox').first().fill('Zain Haddad');
+      // As a quick press on Undo in the message over it does, which goes with that press: the keyboard is nowhere while the button that saved still looks for a place.
+      await page.evaluate(() => {
+        const step = () => {
+          const at = document.activeElement;
+          if (at?.closest('[role="dialog"]') && at.matches('h2')) (at as HTMLElement).blur();
+          else requestAnimationFrame(step);
+        };
+        step();
+      });
+      await panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true }).click();
+      await page.waitForFunction(() => document.activeElement !== document.body && !document.activeElement?.matches('button'), undefined, { timeout: 8000 });
+      const under = await page.evaluate(() => (document.activeElement?.closest('[role="dialog"]') ? null : document.activeElement?.textContent));
+      if (under !== null) return `the keyboard is on "${under}", under the panel`;
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined);
+      return (await panel.count()) ? 'Escape leaves the panel open' : null;
+    },
+  },
+  {
     name: 'an owner who wasn’t saved: from another page, the message names the entry, and Try again leads back to it',
     story: 'p3-risks/ownerAway',
     width: 1440,
