@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { scopePageWords } from '@almodeer/i18n';
+import { useByHand } from '../../contract/byHand/useByHand';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { unanswered, waiting } from '../../lib/waiting';
 import { useDatesView, useDeliveries } from '../../living/data';
@@ -55,6 +56,7 @@ export function useScopeActs(): ScopeActs {
   const tasks = useTaskSheet();
   const did = useDid();
   const gaps = useGaps();
+  const byHand = useByHand();
   const projectId = project?.id ?? '';
   const { quality, registers } = client;
   /** Read again after a refusal too: what was refused may have been changed by somebody else. */
@@ -73,6 +75,12 @@ export function useScopeActs(): ScopeActs {
     gaps.data?.[list].find(({ check, target }) => check === CHECK[kind] && target.kind === 'deliverable' && target.key === key);
   return {
     did,
+    ...byHand,
+    makeMilestone: async ({ id }) => {
+      const { task } = await registers.milestoneFor.mutate({ projectId, factId: id }).finally(refresh);
+      // Its link goes with it.
+      return () => after(client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: task.id, version: task.version }] }));
+    },
     useTest: async (test) => {
       const added = await Promise.all(test.for.map(({ id }) => add(id, test.words, test.id))).finally(refresh);
       return taking(added);

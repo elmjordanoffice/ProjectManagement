@@ -1,9 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { scopePageWords } from '@almodeer/i18n';
+import { byHandWords, interpolate, isolateName, scopePageWords } from '@almodeer/i18n';
+import { AddFact } from '../../contract/byHand/AddFact';
+import type { FindClause } from '../../contract/byHand/useClause';
 import { useLook } from '../../kit';
 import { useShut } from '../../state/goOn';
 import { ExportPanel } from '../ExportPanel';
 import { useSaid, type Back } from '../useSaid';
+import { ChangePanel } from './ChangePanel';
 import { CheckForm } from './CheckForm';
 import type { ScopeActs, ScopeSeen } from './contract';
 import { DeliverablePanel, RecordPanel } from './DeliverablePanel';
@@ -12,9 +15,10 @@ import { ExcusePanel } from './ExcusePanel';
 import { LinkPanel } from './LinkPanel';
 
 /** What opens beside the deliverables, one at a time. */
-export type ScopeOpen = { is: 'one' | 'link' | 'fine'; id: string } | { is: 'add'; id: string | null } | { is: 'check'; id: string; check: string } | { is: 'excuse' | 'drafts' | 'export' } | null;
+export type ScopeOpen = { is: 'one' | 'link' | 'fine' | 'change'; id: string } | { is: 'add'; id: string | null } | { is: 'check'; id: string; check: string } | { is: 'new' | 'excuse' | 'drafts' | 'export' } | null;
 
-export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = null): { open: (what: ScopeOpen) => void; said: ReactNode; tell: (words: string, back?: Back) => void; panels: ReactNode } {
+/** `find` finds a clause for what is added by hand. */
+export function usePanels(seen: ScopeSeen, acts: ScopeActs, find: FindClause, opens: ScopeOpen = null): { open: (what: ScopeOpen) => void; said: ReactNode; tell: (words: string, back?: Back) => void; panels: ReactNode } {
   const { locale } = useLook();
   const [now, open] = useState<ScopeOpen>(opens);
   const { tell, said } = useSaid('scope-said', acts.did);
@@ -34,6 +38,8 @@ export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = n
             onAdd={() => open({ is: 'add', id: one.id })}
             onCheck={(check) => open({ is: 'check', id: one.id, check: check.id })}
             onLink={() => open({ is: 'link', id: one.id })}
+            onChange={() => open({ is: 'change', id: one.id })}
+            onAway={async (fact) => done(interpolate(byHandWords(locale).awayDone, { name: isolateName(locale, one.name) }), await acts.takeOff(fact))}
             onWork={(id) => {
               close();
               acts.openWork(id);
@@ -45,6 +51,10 @@ export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = n
             }}
           />
         ) : null;
+      case 'new':
+        return <AddFact kind="deliverable" find={find} add={acts.add} onClose={close} onDone={done} />;
+      case 'change':
+        return one?.fact ? <ChangePanel key={one.id} name={one.name} fact={one.fact} find={find} acts={acts} onClose={close} onDone={done} /> : null;
       case 'check': {
         const check = one?.steps.checks.find(({ id }) => id === now.check);
         return check ? <RecordPanel key={check.id} check={check} today={seen.today} acts={acts} onClose={close} onDone={() => done(w.one.saved)} /> : null;

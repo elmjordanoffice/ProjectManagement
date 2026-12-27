@@ -5,8 +5,9 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { contractPageWords, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
+import { byHandWords, contractPageWords, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
 import { Act, Acts, Band, Done, Go, Menu, Second, useLanding, useLook, Words } from '../../kit';
+import type { FindClause } from '../../contract/byHand/useClause';
 import type { ContractStage } from '../../contract/reading';
 import { useSaving } from '../../lib/useSaving';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -28,13 +29,15 @@ export interface ScopeViewProps {
   contract?: ContractStage | null;
   /** This copy has no Deputy to read the contract with. */
   alone?: boolean;
+  /** Finds a clause for what is added by hand; null where no paper here has words to find it in. */
+  find?: FindClause;
   opens?: ScopeOpen;
 }
 
-export function ScopeView({ seen, acts, views, tableHref, contract = null, alone = false, opens }: ScopeViewProps) {
+export function ScopeView({ seen, acts, views, tableHref, contract = null, alone = false, find = null, opens }: ScopeViewProps) {
   const { locale, layout } = useLook();
   const { today, deliverables, lacking, excused, accepted, found, notBegun } = seen;
-  const { open, said, panels } = usePanels(seen, acts, opens);
+  const { open, said, panels } = usePanels(seen, acts, find, opens);
   const w = scopePageWords(locale);
   const phone = layout === 'phone';
   const [used, setUsed] = useState<readonly Used[]>([]);
@@ -42,6 +45,11 @@ export function ScopeView({ seen, acts, views, tableHref, contract = null, alone
   const drafts = seen.readOnly ? [] : seen.drafts;
   const asks = tests.length > 0 || drafts.length > 0;
   const offers = asks || used.length > 0;
+  const told = said ? (
+    <View key="said" style={{ marginTop: 14 }}>
+      {said}
+    </View>
+  ) : null;
   return (
     <>
       <ScopeFrame
@@ -64,10 +72,13 @@ export function ScopeView({ seen, acts, views, tableHref, contract = null, alone
                 <Board seen={seen} onOpen={({ id }) => open({ is: 'one', id })} onWrite={({ id }) => open({ is: 'add', id })} onLink={({ id }) => open({ is: 'link', id })} onWork={acts.openWork} />
               </View>
               <Under seen={seen} acts={acts} quiet={asks} tableHref={tableHref} open={open} />
-              {said ? <View style={{ marginTop: 14 }}>{said}</View> : null}
+              {told}
             </>
           ) : (
-            <Begin found={found} contract={contract} alone={alone} readOnly={seen.readOnly} />
+            <>
+              <Begin found={found} contract={contract} alone={alone} readOnly={seen.readOnly} onAdd={() => open({ is: 'new' })} />
+              {told}
+            </>
           )
         }
       >
@@ -122,9 +133,14 @@ function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: 
           </Link>
         ) : null}
         {seen.readOnly ? null : (
-          <Act small onPress={() => open({ is: 'add', id: null })}>
-            {w.add.check}
-          </Act>
+          <>
+            <Act small onPress={() => open({ is: 'new' })}>
+              {byHandWords(locale).titles.deliverable}
+            </Act>
+            <Act small onPress={() => open({ is: 'add', id: null })}>
+              {w.add.check}
+            </Act>
+          </>
         )}
         <Menu
           label={w.more}
@@ -144,8 +160,8 @@ function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: 
 /** Where what was read from the contract is confirmed. */
 const REVIEW = `${PAGE_HREF.documents}/review`;
 
-/** No deliverable yet: whether the contract isn't here, isn't read, can't be or gave none, and the way to what comes next. */
-function Begin({ found, contract, alone, readOnly }: { found: number; contract: ContractStage | null; alone: boolean; readOnly: boolean }) {
+/** No deliverable yet: whether the contract isn't here, isn't read or gave none, and the way to what comes next. One can always be written down, and with nobody to read the contract that is what comes next. */
+function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; contract: ContractStage | null; alone: boolean; readOnly: boolean; onAdd: () => void }) {
   const { locale, layout } = useLook();
   const { empty: w } = scopePageWords(locale);
   const missing = contract === 'none';
@@ -158,16 +174,26 @@ function Begin({ found, contract, alone, readOnly }: { found: number; contract: 
         : contract === 'none' || contract === 'unread' || contract === 'reading' || contract === 'failed'
           ? w[contract]
           : w.read;
-  const [words, href] = found ? [w.foundGo, REVIEW] : alone ? [w.aloneGo, PAGE_HREF.schedule] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
+  const add = byHandWords(locale).titles.deliverable;
+  const [words, href] = found ? [w.foundGo, REVIEW] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
   return (
     // The page ends under it, and what ends the page would lie over the light under its button.
     <View style={{ marginTop: 26, gap: 24, maxWidth: 620, paddingBottom: 32 }}>
       <Words tone="mute">{says}</Words>
       {found || !readOnly ? (
         <Acts>
-          <Go href={href} wide={layout === 'phone'}>
-            {words}
-          </Go>
+          {alone && !found ? (
+            <Go wide={layout === 'phone'} onPress={onAdd}>
+              {add}
+            </Go>
+          ) : (
+            <>
+              <Go href={href} wide={layout === 'phone'}>
+                {words}
+              </Go>
+              {readOnly ? null : <Act onPress={onAdd}>{add}</Act>}
+            </>
+          )}
         </Acts>
       ) : null}
     </View>

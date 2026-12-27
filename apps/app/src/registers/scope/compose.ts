@@ -47,6 +47,9 @@ export interface ScopeDeliverable {
   key: string;
   name: string;
   at: ClauseAt | null;
+  /** The fact itself, and the day that it gives. */
+  fact: ReadItem | null;
+  due: string | null;
   steps: DeliverableSteps;
   /** Those of the four steps that it goes through: one that needs no criteria is delivered and accepted. */
   needs: readonly StepKey[];
@@ -128,7 +131,7 @@ export interface ScopeReads {
 const settled = (item: ReadItem) => item.reviewStatus === 'confirmed' || item.reviewStatus === 'corrected';
 const of = <K extends keyof AllFields>(items: readonly ReadItem[], kind: K) => items.filter((item) => item.kind === kind && settled(item)) as unknown as Read<K>[];
 /** Where a fact stands: the first of the words that prove it. */
-const placeOf = (item: Pick<ReadItem, 'citations'> | undefined): ClauseAt | null => (item?.citations[0] ? citedAt(item.citations[0]) : null);
+const placeOf = (item: Pick<ReadItem, 'citations'> | null | undefined): ClauseAt | null => (item?.citations[0] ? citedAt(item.citations[0]) : null);
 /** A check names its criterion by the first 200 letters of it. */
 const carries = (check: { criterion: string | null }, words: string) => check.criterion !== null && check.criterion === words.trim().slice(0, 200);
 
@@ -173,11 +176,14 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
     const last = or && or > (on ?? '') ? or : on;
     const delivery = deliveries.find((one) => one.task.id === workId)?.status;
     const open = gaps.open.find((gap) => gap.check === 'accepted_with_open_checks' && gap.target.kind === 'deliverable' && gap.target.key === key);
+    const fact = byId.get(factId) ?? null;
     return {
       id: factId,
       key,
       name: label,
-      at: placeOf(byId.get(factId)),
+      at: placeOf(fact),
+      fact,
+      due: fact ? (fact.fields as ItemFields<'deliverable'>).dueDate : null,
       steps: step,
       test: step.checks.length ? null : (tests.find((test) => test.for.some(({ id }) => id === factId))?.at ?? null),
       needs: criterionless.get(key) ? ['delivered', 'accepted'] : STEPS,
