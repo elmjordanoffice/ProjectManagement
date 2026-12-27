@@ -275,6 +275,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     migrations_applied: one('select * from app.migrations_applied() as name'),
     my_org_ids: one('select * from app.my_org_ids()'),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
+    my_party_asked: one('select * from app.my_party_asked($1)', [project]),
     // The number a paper carries, worked out from what it is given: it reads no table (migration 0173).
     paper_number: one('select app.paper_number($1, $2, 1) as r', ['change_request', JSON.stringify({ request: { number: 3 } })]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
@@ -632,6 +633,28 @@ describe('the sponsor reads no one else’s confidence', () => {
       const text = JSON.stringify(await q('select * from app.changes_since($1, null)', [DEMO.project]));
       for (const id of forbidden.checkinIds) expect(text).not.toContain(id);
       expect(text).not.toMatch(/commitment|check_in/);
+    });
+  });
+
+  it('Omar approves without a reason, and nothing else is decided without one (migration 0203)', async () => {
+    const answer = (q: Query, id: string, option: string, reason: string | null) =>
+      q("select app.decide_decision($1, (select version from decision where id = $1), $2, $3, '{}', null, null, '{}', $4)", [id, option, reason, TODAY]);
+    await app.as(U.omar.id, DEMO.org, async (q) => {
+      const [escalated] = await q('select asks, options from decision where id = $1', [REPORTS.interfaceSpecification]);
+      expect(escalated!.asks).toBe('escalate');
+      for (const [id, option] of [[REPORTS.secondDeveloper, 'decline'], [REPORTS.interfaceSpecification, 'take_on'], [REPORTS.interfaceSpecification, 'back_to_project']] as const) {
+        await q('savepoint s');
+        await expect(answer(q, id, option, null), option).rejects.toThrow(/with its reason/);
+        await q('rollback to savepoint s');
+        await expect(answer(q, id, option, '  '), option).rejects.toThrow(/with its reason/);
+        await q('rollback to savepoint s');
+      }
+      await answer(q, REPORTS.secondDeveloper, 'approve', null);
+      expect(await q('select status, chosen_option, reason from decision where id = $1', [REPORTS.secondDeveloper])).toEqual([{ status: 'decided', chosen_option: 'approve', reason: null }]);
+    });
+    // The project manager records an approval for the sponsor with its reason, as ever.
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await expect(answer(q, REPORTS.secondDeveloper, 'approve', null)).rejects.toThrow(/with its reason/);
     });
   });
 

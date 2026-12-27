@@ -478,7 +478,7 @@ test('a client lands on what their side is waiting for, with what each side owes
   const said = tile(page, 'What you last said');
   await expect(said).toContainText(/24\sMarch, said on 10\sMarch|Sure, on 17\sFebruary/);
   await expect(said.getByRole('button', { name: /^Change your answer/ })).toBeVisible();
-  const sides = tile(page, 'You owe two, Sarab Systems owes you seven');
+  const sides = tile(page, 'Two from you, seven from Sarab Systems');
   await expect(sides.getByRole('img', { name: /^Between you and Sarab Systems\./ })).toBeVisible();
   const text = await main.innerText();
   for (const ours of [UX, SDD, 'Dana Yassin', 'late', 'risk', 'forecast', 'pace']) expect(text, ours).not.toContain(ours);
