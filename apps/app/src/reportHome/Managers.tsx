@@ -85,7 +85,7 @@ export function Managers({ stage }: { stage: Stage }) {
             {untilHere(health, 3)}
           </Tile>
         )}
-        <StagesTile stage={stage} size="beside" />
+        <StagesTile stage={stage} today={today} size="beside" />
         <FootLinks
           ways={[
             { words: w.foot.schedule, href: PAGE_HREF.schedule },

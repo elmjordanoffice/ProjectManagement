@@ -1,7 +1,7 @@
 /** What Stages shows, counted from what the server judged. */
 import { STAGES, stageState, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { marks } from '@almodeer/tokens';
-import type { Checks, Shown } from './contract';
+import type { Checks, Packs, Shown, StagesSeen } from './contract';
 
 export type Standing = 'open' | 'ready' | 'out';
 export const standingOf = ({ status }: Pick<ReadinessItem, 'status'>): Standing => (status === 'missing' ? 'open' : status === 'ready' ? 'ready' : 'out');
@@ -24,12 +24,14 @@ export interface PathStage {
   id: Shown;
   is: 'now' | 'passed' | 'ahead' | 'along';
   checks: Counted | null;
+  /** The day the project moved on from it, for one that is behind it. */
+  leftOn: string | null;
 }
 /** The path, stage by stage, and what is kept up alongside it last. */
 export function pathOf(now: Stage, checks: Checks | null): PathStage[] {
   const counted = (stage: Shown) => (checks ? countOf(itemsOf(checks, stage)) : null);
   const is = { current: 'now', done: 'passed', upcoming: 'ahead' } as const;
-  return [...STAGES.map((id): PathStage => ({ id, is: is[stageState(id, now)], checks: counted(id) })), { id: 'monitoring', is: 'along', checks: counted('monitoring') }];
+  return [...STAGES.map((id): PathStage => ({ id, is: is[stageState(id, now)], checks: counted(id), leftOn: checks?.left.find(({ stage }) => stage === id)?.on ?? null })), { id: 'monitoring', is: 'along', checks: counted('monitoring'), leftOn: null }];
 }
 
 /** A stone and the room after it, at their own size. */
@@ -74,4 +76,17 @@ export function moveFrom(now: Stage, shown: Shown): { to: Stage; is: 'next' | 'o
   if (shown !== now) return { to: shown, is: 'other' };
   const next = STAGES[STAGES.indexOf(now) + 1];
   return next ? { to: next, is: 'next' } : null;
+}
+
+/** A party's latest closure pack: the server gives the newest first. */
+export const latestOf = ({ packs }: Packs, party: { id: string }) => packs.find(({ partyId }) => partyId === party.id);
+
+/** Whether a party was given a pack before its latest one. */
+export const hasEarlier = (packs: Packs): boolean => packs.packs.some((pack) => packs.parties.some((party) => party.id === pack.partyId && latestOf(packs, party) !== pack));
+
+/** Whether the pack of the one party the project is handed to says all there is to say of the check: that it waits, or what they answered. */
+export function packSays(packs: StagesSeen['packs'], met: boolean): boolean {
+  if (!packs || packs === 'unread' || packs.parties.length !== 1) return false;
+  const state = latestOf(packs, packs.parties[0]!)?.state;
+  return !met || state === 'accepted' || state === 'signed';
 }

@@ -29,7 +29,7 @@ export function ToThem({ stage }: { stage: Stage }) {
           </Words>
         </Tile>
       )}
-      <StagesTile stage={stage} size="full" />
+      <StagesTile stage={stage} today={of.today} size="full" />
     </TilePage>
   );
 }

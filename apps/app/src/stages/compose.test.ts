@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadinessItem } from '@almodeer/domain';
-import { aheadOf, countOf, firstOpen, inOrder, moveFrom, pathOf, stonesIn } from './compose';
+import { aheadOf, countOf, firstOpen, hasEarlier, inOrder, moveFrom, packSays, pathOf, stonesIn } from './compose';
 import type { Checks } from './contract';
+import { pack, packsOf } from './test/portal';
 
 const item = (key: string, status: ReadinessItem['status']) => ({ key, status }) as ReadinessItem;
-const checks = (items: ReadinessItem[]): Checks => ({ canMark: true, canMove: true, begun: 0, marks: [], lists: [{ stage: 'initiating', items }] });
+const checks = (items: ReadinessItem[]): Checks => ({ canMark: true, canMove: true, begun: 0, marks: [], left: [{ stage: 'initiating', on: '2027-02-03' }], lists: [{ stage: 'initiating', items }] });
 
 describe('how much of a stage is ready', () => {
   it('counts what applies, and leaves out what this project does not need', () => {
@@ -26,6 +27,24 @@ describe('the path', () => {
   it('counts nothing for whoever is given the path alone', () => {
     expect(pathOf('planning', null).every(({ checks: counted }) => counted === null)).toBe(true);
     expect(pathOf('planning', checks([item('a', 'ready')]))[0]!.checks).toEqual({ open: 0, ready: 1, total: 1 });
+  });
+
+  it('has the day of a stage the project moved on from, and none for one that was skipped or for whoever is given the path alone', () => {
+    const days = (of: Checks | null) => pathOf('executing', of).map(({ leftOn }) => leftOn);
+    expect(days(checks([]))).toEqual(['2027-02-03', null, null, null, null]);
+    expect(days(null)).toEqual([null, null, null, null, null]);
+  });
+});
+
+describe('the handover', () => {
+  it('is told by the pack of the one party it goes to, unless what settled it was an earlier pack', () => {
+    const accepted = pack({ state: 'accepted' });
+    expect(packSays(packsOf(), false), 'no pack yet').toBe(true);
+    expect(packSays(packsOf([accepted]), true)).toBe(true);
+    expect(packSays(packsOf([pack({ id: 'p2', number: 2 }), accepted]), true), 'a draft after the accepted one').toBe(false);
+    expect([hasEarlier(packsOf([accepted])), hasEarlier(packsOf([pack({ id: 'p2', number: 2 }), accepted]))]).toEqual([false, true]);
+    const two = { parties: [{ id: 'qamar', name: 'Qamar Health Cluster' }, { id: 'noor', name: 'Noor' }] };
+    expect([packSays(packsOf([], two), false), packSays('unread', false), packSays(null, false)]).toEqual([false, false, false]);
   });
 });
 

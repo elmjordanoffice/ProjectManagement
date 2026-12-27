@@ -24,7 +24,7 @@ export const closureEn = {
     noParty: 'No party is owed a milestone on this project, so there is no one to hand over to.',
     prepare: 'Prepare the closure pack',
     open: 'Open the closure pack',
-    openAll: 'Open the closure packs',
+    earlier: 'Earlier closure packs',
     failed: 'The closure pack couldn’t load.',
     loading: 'Loading the closure pack',
   },

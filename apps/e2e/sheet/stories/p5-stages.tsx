@@ -25,7 +25,6 @@ const stories: Stories = {
   planning: show({}, { stage: 'planning' }),
   'delivering-ahead': show({ checks: checksOf(START, { marks: READY }) }, { stage: 'executing' }),
   along: show({}, { stage: 'monitoring' }),
-  mark: show({}, { stage: 'monitoring', check: { key: 'earlyWarning', as: 'ask' } }),
   why: show({}, { stage: 'monitoring', check: { key: 'earlyWarning', as: 'ready' } }),
   out: show({}, { check: { key: 'gapsRaised', as: 'not_applicable' } }),
   marked: show({ checks: checksOf(START, { marks: [markBy('gapsRaised', 'not_applicable', 'The client answered them all at the kickoff.')] }) }),
@@ -34,11 +33,12 @@ const stories: Stories = {
   one: show({ checks: checksOf({ ...DONE, sponsorNamed: false }) }),
   closing: show({ stage: 'closing', checks: checksOf(closed) }),
   'closing-ahead': show({ stage: 'executing', checks: checksOf(closed) }, { stage: 'closing' }),
+  passed: show({ stage: 'closing', checks: checksOf(closed, { left: [{ stage: 'initiating', on: '2027-01-12' }, { stage: 'planning', on: '2027-02-03' }] }) }),
   sent: show({ stage: 'closing', checks: checksOf({ ...closed, handover: { owed: 1, prepared: 1, answered: [] } }), packs: packsOf([pack({ state: 'sent', sentOn: '2027-03-10' })]) }),
   accepted: show({
     stage: 'closing',
     checks: checksOf({ ...closed, payments: { due: 5, sent: 5 }, handover: { owed: 1, prepared: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-08', via: 'app' }] } }, { marks: [markBy('lessons', 'ready', 'Written with the team on Sunday.', '2027-03-09', BY)] }),
-    packs: packsOf([pack({ state: 'accepted', sentOn: '2027-03-01', outcomeOn: '2027-03-08', outcomeBy: 'Salma Rahman' })]),
+    packs: packsOf([pack({ number: 2, state: 'accepted', sentOn: '2027-03-01', outcomeOn: '2027-03-08', outcomeBy: 'Salma Rahman' }), pack({ id: 'p0', state: 'returned', outcomeOn: '2027-02-24', reason: 'The user guide has no Arabic edition.' })]),
   }),
   parties: show({
     stage: 'closing',
