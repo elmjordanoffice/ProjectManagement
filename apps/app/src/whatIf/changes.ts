@@ -3,7 +3,7 @@
  * about, a new one filled in from the plan so it can be worked out at once, and what its sentence and its name say.
  */
 import type { WhatIfChange, WhatIfChangeKind, WhatIfNames, WhatIfPlan } from '@almodeer/domain';
-import { calendarDaysBetween, WHAT_IF_LIMITS } from '@almodeer/domain';
+import { calendarDaysBetween, changeFacts, WHAT_IF_LIMITS } from '@almodeer/domain';
 import { budgetAmount, changeShortName, type WhatIfPageWords } from '@almodeer/i18n';
 import type { Locale } from '@almodeer/i18n';
 import { createCalendar, type Calendar } from '@almodeer/schedule';
@@ -223,32 +223,17 @@ export function lineOf(locale: Locale, w: WhatIfPageWords, change: WhatIfChange,
 const MARKS = /[\u2060\u2066-\u2069\u200e\u200f]/g;
 
 /** What an option is called until a person names it: its first change in its own words, or in two or three where those are too many. */
-export function nameOf(locale: Locale, w: WhatIfPageWords, changes: readonly WhatIfChange[], plan: Named): string {
+export function nameOf(locale: Locale, w: WhatIfPageWords, changes: readonly WhatIfChange[], plan: WhatIfPlan): string {
   const [first] = changes;
   if (!first) return w.name;
   const whole = lineOf(locale, w, first, plan).replace(MARKS, '').replace(/\u00a0/g, ' ');
   if (whole.length <= WHAT_IF_LIMITS.nameLength) return whole;
-  const parts = partsOf(locale, w, first, plan);
-  const thing = parts?.task ?? parts?.entry ?? parts?.duty ?? parts?.line;
-  const kind = changeShortName(locale, briefly(first));
-  const short = thing ? `${kind}: ${thing.words}` : kind;
+  const facts = changeFacts(plan, first);
+  if (!facts) return w.name;
+  const kind = changeShortName(locale, facts);
+  const short = 'name' in facts ? `${kind}: ${facts.name}` : kind;
   return short.length <= WHAT_IF_LIMITS.nameLength ? short : `${short.slice(0, WHAT_IF_LIMITS.nameLength - 1).replace(/\s+\S*$/, '')}…`;
 }
-
-const briefly = (change: WhatIfChange): Parameters<typeof changeShortName>[1] => {
-  switch (change.kind) {
-    case 'duration':
-      return { kind: 'longer' };
-    case 'dependency':
-      return { kind: 'arrivesLate' };
-    case 'daysOff':
-      return { kind: 'daysOff', from: change.from };
-    case 'weekdays':
-      return { kind: 'weekdays', days: change.workingWeekdays.length };
-    default:
-      return { kind: change.kind };
-  }
-};
 
 /** A number as it was typed, in either script's digits. */
 export const western = (text: string): string => text.replace(/[٠-٩۰-۹]/g, (d) => String((d.charCodeAt(0) & 0xf) % 10));

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { deadlinesOf, type PenaltyReading, type WhatIfPenaltyResult, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
+import { deadlinesOf, type PenaltyReading, type WhatIfBase, type WhatIfPenaltyResult, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { clauseLabel, pluralise, slipDue } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { useLook } from '../kit/look';
@@ -8,9 +8,10 @@ import { Act, Choices, NotSaved, Panel, Rows, Second, useTell } from '../kit/par
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { More } from '../status/More';
 import { amountOf } from './changes';
 import { useRefreshWhatIf, whatIfErrorText } from './data';
-import { dateIn, nameIn, paymentsNote, say } from './words';
+import { nameIn, paymentsNote, say } from './words';
 import type { WhatIf } from './useWhatIf';
 
 type Penalty = WhatIfPenaltyResult;
@@ -27,7 +28,7 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
 
 /** The money a change moves: every payment with its two dates, the penalty at each date read both ways, and what is added. */
 export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => void }) {
-  const { w, result, plan, frozen, chosen } = page;
+  const { w, base, result, plan, frozen, chosen } = page;
   const { locale, m } = useLook();
   if (!result) return null;
   const { money } = result;
@@ -44,7 +45,7 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
           {money.payments.length ? (
             <Rows>
               {money.payments.map((p) => (
-                <Payment key={p.id} plan={of} p={p} />
+                <Payment key={p.id} plan={of} p={p} day={w.day} />
               ))}
             </Rows>
           ) : null}
@@ -73,9 +74,12 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
             <Part key={p.penaltyId} title={r.penalty}>
               {p.anchor ? (
                 <>
-                  <Words as="note">{penaltyTerms(locale, r, of, p, dayOf(p.anchor.taskId, p.anchor.deadline).words)}</Words>
-                  {dayOf(p.anchor.taskId, p.anchor.deadline).two ? <Words as="note">{r.penaltyEarlier}</Words> : null}
-                  <PenaltyTable plan={of} p={p} result={result} />
+                  <PenaltyLead plan={of} p={p} base={base} />
+                  <More words={r.penaltyHow}>
+                    <Words as="note">{penaltyTerms(locale, r, of, p, dayOf(p.anchor.taskId, p.anchor.deadline).words)}</Words>
+                    {dayOf(p.anchor.taskId, p.anchor.deadline).two ? <Words as="note">{r.penaltyEarlier}</Words> : null}
+                    <PenaltyTable plan={of} p={p} result={result} w={w} />
+                  </More>
                 </>
               ) : null}
               {readOnly ? null : <PenaltyQuestion plan={plan} p={p} page={page} />}
@@ -95,6 +99,38 @@ function dueIn(locale: ReturnType<typeof useLook>['locale'], today: string, { de
   return { words: slipDue({ locale, today }, { on: first!.date, or: second?.date }), two: second !== undefined };
 }
 
+/** What the change does to the penalty, and then what it comes to on each of the two forecasts, the one the page shows first. Full weeks are counted, as the terms say. */
+function PenaltyLead({ plan, p, base }: { plan: MoneyPlan; p: Penalty; base: WhatIfBase }) {
+  const { locale, m } = useLook();
+  const r = m.whatIf.results;
+  const sum = (minor: bigint) => amountOf(locale, plan, minor.toString());
+  const at = (of: WhatIfBase) => {
+    const key = of === 'pace' ? 'likely' : 'earliest';
+    return { of, now: BigInt(p.readings[key]?.fullMinor ?? 0), was: BigInt(p.asIs[key]?.fullMinor ?? 0) };
+  };
+  const [first, second] = base === 'pace' ? [at('pace'), at('plan')] : [at('plan'), at('pace')];
+  const adds = first.now - first.was;
+  const line = ({ of, now, was }: typeof first) => {
+    const comes = say(locale, r.penaltyNow[of], { now: now ? sum(now) : r.penaltyNone });
+    return now === was ? say(locale, r.penaltyAsBefore, { now: comes }) : say(locale, was ? r.penaltyWas : r.penaltyWasNone, { now: comes, was: sum(was) });
+  };
+  return (
+    <>
+      <Words weight="600">{adds === 0n ? r.penaltySame : say(locale, adds > 0n ? r.penaltyAdds : r.penaltyTakes, { amount: sum(adds > 0n ? adds : -adds) })}</Words>
+      {[first, ...(second.of === 'pace' && !p.readings.likely && !p.asIs.likely ? [] : [second])].map((one) => (
+        <Words key={one.of} as="note" tone="mute">
+          {line(one)}
+        </Words>
+      ))}
+      {first.now || first.was || second.now || second.was ? (
+        <Words as="note" tone="mute">
+          {r.penaltyWeeks}
+        </Words>
+      ) : null}
+    </>
+  );
+}
+
 /** What a week of delay costs, by which clauses, and the date it is counted from. */
 function penaltyTerms(locale: ReturnType<typeof useLook>['locale'], r: Results, plan: MoneyPlan, p: Penalty, deadline: string): string {
   const clause = (c: string | null) => (c ? clauseLabel(locale, c) : '');
@@ -106,7 +142,7 @@ function penaltyTerms(locale: ReturnType<typeof useLook>['locale'], r: Results, 
 const INNER = 380;
 
 /** The delay penalty at each date it is read at, counted in full weeks only and with part weeks, beside the plan as it is. */
-function PenaltyTable({ plan, p, result }: { plan: MoneyPlan; p: Penalty; result: WhatIfResult }) {
+function PenaltyTable({ plan, p, result, w }: { plan: MoneyPlan; p: Penalty; result: WhatIfResult; w: WhatIf['w'] }) {
   const { c, locale, m, layout, scale, window } = useLook();
   const r = m.whatIf.results;
   const deadline = p.anchor!.deadline;
@@ -117,8 +153,7 @@ function PenaltyTable({ plan, p, result }: { plan: MoneyPlan; p: Penalty; result
     { key: 'pace', label: r.penaltyPace, reading: p.readings.likely, at: p.readings.likely?.at ?? lands?.dates.likely ?? null, asIs: false },
     { key: 'paceAsIs', label: r.penaltyAsIs, reading: p.asIs.likely, at: p.asIs.likely?.at ?? lands?.asIs.likely ?? null, asIs: true },
   ];
-  const how = (reading: PenaltyReading | null) =>
-    reading ? say(locale, r.penaltyDays, { days: pluralise(locale, r.calendarDays, reading.daysLate), deadline: dateIn(locale, deadline) }) : say(locale, r.penaltyOnTime, { deadline: dateIn(locale, deadline) });
+  const how = (reading: PenaltyReading | null) => (reading ? w.stands(reading.daysLate) : say(locale, r.penaltyOnTime, { deadline: w.day(deadline) }));
   const sums = ([row, minor]: [(typeof rows)[number], 'fullMinor' | 'partMinor']) => (row.reading ? amountOf(locale, plan, row.reading[minor]) : row.at ? r.noDelay : '');
   // An amount stays on one line. Where two columns of them leave the dates no room, each date has its two under it.
   const longest = Math.max(...rows.flatMap((row) => [sums([row, 'fullMinor']).length, sums([row, 'partMinor']).length]));
@@ -141,10 +176,10 @@ function PenaltyTable({ plan, p, result }: { plan: MoneyPlan; p: Penalty; result
           <View key={row.key} role="row" style={{ flexDirection: stacked ? 'column' : 'row', gap: stacked ? 4 : 12, paddingVertical: 8, borderTopWidth: i === 0 || row.asIs ? 0 : 1, borderColor: c.hair }}>
             <View role="rowheader" style={stacked ? null : { flex: 1, minWidth: 0 }}>
               <Words as="small" weight={row.asIs ? '400' : '600'} tone={row.asIs ? 'mute' : 'ink'}>
-                {row.at ? say(locale, row.label, { date: dateIn(locale, row.at) }) : r.penaltyNoPace}
+                {row.at ? say(locale, row.label, { date: w.day(row.at) }) : r.penaltyNoPace}
               </Words>
               {row.at ? (
-                <Words as="small" tone={row.reading && !row.asIs ? 'lateInk' : 'mute'}>
+                <Words as="small" tone={row.reading ? 'lateInk' : 'mute'}>
                   {how(row.reading)}
                 </Words>
               ) : null}
@@ -235,10 +270,9 @@ function PenaltyQuestion({ plan, p, page: { w, result } }: { plan: WhatIfPlan; p
 }
 
 /** An instalment that moves: when it is invoiced and falls due, over the same in the plan as it is. */
-function Payment({ plan, p }: { plan: MoneyPlan; p: WhatIfResult['money']['payments'][number] }) {
+function Payment({ plan, p, day: d }: { plan: MoneyPlan; p: WhatIfResult['money']['payments'][number]; day: (iso: string) => string }) {
   const { locale, m } = useLook();
   const r = m.whatIf.results;
-  const d = (iso: string) => dateIn(locale, iso);
   const terms = plan.payPeriod;
   const days = terms ? pluralise(locale, r.calendarDays, terms.days) : '';
   const sum = amountOf(locale, plan, p.amountMinor);

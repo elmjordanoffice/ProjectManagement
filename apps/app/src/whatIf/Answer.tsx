@@ -78,7 +78,7 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
             {w.answer.noPace}
           </Words>
         ) : why ? (
-          <Words tone="mute">{why.why === 'still' ? w.answer.why.still : w.count(w.answer.why[why.why], why.tasks)}</Words>
+          <Words tone="mute">{why.why === 'still' ? w.answer.why[answer.deferred.length ? 'stillElse' : 'still'] : w.count(w.answer.why[why.why], why.tasks)}</Words>
         ) : null}
         {failed ? <Words as="note">{w.answer.failed}</Words> : null}
       </View>

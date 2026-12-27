@@ -89,6 +89,17 @@ export const whatIfEn = {
     costLine: '{line}: {amount} more',
     forecast: 'Forecast to completion: {before}; with these costs, {after}',
     penalty: 'Delay penalty',
+    /** What the change does to it first, and only then what it comes to on each forecast and how it is counted. */
+    penaltyAdds: 'If the delay is ours, this change adds {amount}.',
+    penaltyTakes: 'If the delay is ours, this change takes {amount} off.',
+    penaltySame: 'This change adds nothing to it.',
+    penaltyNow: { plan: '{now} if the rest goes to plan', pace: '{now} at the pace so far' },
+    penaltyWas: '{now}, instead of {was}.',
+    penaltyAsBefore: '{now}, as it is.',
+    penaltyNone: 'No penalty',
+    penaltyWasNone: '{now}, where there was none.',
+    penaltyWeeks: 'Full weeks only.',
+    penaltyHow: 'How it is counted',
     /** The terms once, then each date read both ways, with the plan as it is beside it (section 6.4). */
     penaltyTerms: 'If the delay is ours: {rate} for each full week ({clause}), at most {cap} ({capClause}), counted from {milestone}, due {deadline}. Whether a delay is ours is for the contract and the parties to settle.',
     penaltyTermsNoCap: 'If the delay is ours: {rate} for each full week ({clause}), counted from {milestone}, due {deadline}. Whether a delay is ours is for the contract and the parties to settle.',
@@ -100,7 +111,6 @@ export const whatIfEn = {
     penaltyPace: 'At the pace so far: {date}',
     penaltyAsIs: 'As it is: {date}',
     penaltyNoPace: 'At the pace so far: too early to say',
-    penaltyDays: '{days} after {deadline}',
     penaltyOnTime: 'By {deadline}',
     /** Under a date that the contract gives twice. */
     penaltyEarlier: 'It counts from the earlier date until one of the two is settled.',
@@ -167,6 +177,5 @@ export const whatIfEn = {
     weekdays: plural({ one: '1-day week', other: '{count}-day week' }),
     defer: 'After go-live',
     cost: 'Extra cost',
-    more: '{name} and more',
   },
 };

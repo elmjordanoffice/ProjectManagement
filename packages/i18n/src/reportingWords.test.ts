@@ -113,7 +113,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(method.paceBody).toBe(
       'The pace counts the work that was free to go ahead since the baseline was saved on 1 December 2026. Work that waits for something unfinished is left out, and work that no longer waits counts only from the day it could go ahead, because the date to plan already counts the delay before that.',
     );
-    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.paceBody)).toContain('أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد وفق الخطة يحتسب ما سبق ذلك من تأخّر.');
+    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.paceBody)).toContain('أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد إذا سار باقي العمل وفق الخطة يحتسب ما سبق ذلك من تأخّر.');
     expect(method.earliest).toBe('If the rest goes to plan: 26 September 2027.');
     // A sponsor reads it too, and has no such button: what the date assumes is said, not the command that would do it.
     expect(method.earliestBody).toBe('The unfinished work starts from today, and the rest of the plan stays as it is.');

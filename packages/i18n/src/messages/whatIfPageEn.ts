@@ -163,6 +163,8 @@ export const whatIfPageEn = {
       room: plural({ one: 'One task moves, within the room it has before that date.', other: '{count} tasks move, within the room they have before that date.' }),
       others: plural({ one: 'One task comes sooner, but other work still sets the date.', other: '{count} tasks come sooner, but other work still sets the date.' }),
       still: 'No task moves.',
+      /** The change takes a task out of the way to go-live itself, and that is all that moves. */
+      stillElse: 'Nothing else moves.',
     },
     basis: 'Dates shown',
     plan: 'If the rest goes to plan',
@@ -284,6 +286,8 @@ export const whatIfPageEn = {
     pick: 'The bar at the foot moves {name}',
     hidden: 'Kept but not shown',
     swap: 'Change what is shown',
+    /** Under a change that can't be shown beside three others. */
+    full: 'Three at a time. Take one out first.',
     table: 'Where the contract’s dates land',
     due: 'Due',
     same: 'The same with every change: {list}.',

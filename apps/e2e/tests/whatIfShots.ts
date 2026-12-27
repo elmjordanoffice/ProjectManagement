@@ -267,6 +267,7 @@ export function whatIfShots(): WhatIfShot[] {
       ready: async (p, ar) => {
         const { results } = wordsOf(ar).m.whatIf;
         const panel = await money(p, ar);
+        await panel.getByRole('button', { name: results.penaltyHow, exact: true }).click();
         await expect(panel.getByRole('table', { name: results.penaltyTable }).getByRole('row').nth(1)).toBeVisible();
         await toTop(panel.getByRole('heading', { name: results.penalty, exact: true }));
       },

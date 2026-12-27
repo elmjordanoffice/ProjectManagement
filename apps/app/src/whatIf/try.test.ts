@@ -87,6 +87,14 @@ describe('what a change says', () => {
         }
   });
 
+  it('is named by its kind and its record where its sentence is too long, and by the way it goes', () => {
+    const name = `Agree the ${'very '.repeat(8)}long list`;
+    const long = { ...plan, schedule: { ...plan.schedule, tasks: plan.schedule.tasks.map((t) => (t.id === taskOf('Build appointment booking').id ? { ...t, name } : t)) } };
+    const { id, duration } = taskOf('Build appointment booking');
+    const named = (days: number) => nameOf('en', w, [{ kind: 'duration', taskId: id, days }], long);
+    expect([named(duration + 5), named(duration - 5)]).toEqual([`Longer task: ${name}`, `Shorter task: ${name}`]);
+  });
+
   it('reads a number in either script', () => {
     expect(western('١٢٠ ۴۵ 6')).toBe('120 45 6');
   });
