@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heardWords, wordRequest, type Unheard } from './heardWords';
+import { heardWords, wordRequest, wordRequestText, type Unheard } from './heardWords';
 
 const today = '2027-03-10';
 const [en, ar] = [heardWords('en', today), heardWords('ar', today)];
@@ -59,13 +59,42 @@ describe('the message that asks another company for word', () => {
     { name: 'Anonymised test data', on: '2027-05-23', lastWordOn: null },
   ];
 
-  it('names the records with their days, in its own language', () => {
-    expect(bare(wordRequest('en', records)).split('\n')).toEqual([
+  const qpp = { project: 'Qamar patient portal', party: { name: 'Qamar Health Cluster' }, records };
+
+  it('says which project it is about, greets, asks for the records with their days, and is signed', () => {
+    const letter = wordRequest('en', qpp, 'Layla Haddad');
+    expect(letter.subject).toBe('Qamar patient portal: two things we need from you');
+    expect(wordRequestText(letter).split('\n')).toEqual([
+      'Hello,',
+      '',
+      'We are still waiting for the following from your side:',
+      '',
+      '• Client review of the design: needed by 28 February 2027. We last heard about it on 17 February 2027.',
+      '• Anonymised test data: needed by 23 May 2027',
+      '',
+      'Please tell us where each of them stands and when we can expect it.',
+      '',
+      'Thank you,',
+      'Layla Haddad',
+    ]);
+    expect(wordRequest('en', { ...qpp, records: records.slice(0, 1) }, null)).toMatchObject({ subject: 'Qamar patient portal: one thing we need from you', after: ['Please tell us where it stands and when we can expect it.'] });
+  });
+
+  it('is written in the language of the contract', () => {
+    const letter = wordRequest('ar', qpp, 'Layla Haddad');
+    expect(letter.subject).toBe('أمران نحتاجهما منكم لمشروع Qamar patient portal');
+    expect(bare(wordRequestText(letter))).toContain('«Client review of the design»: مطلوب بحلول 28 فبراير 2027، وآخر ما وصلنا عنه كان في 17 فبراير 2027.');
+  });
+
+  it('reads one that was kept before messages named their project as it went', () => {
+    const { project: _, ...before } = qpp;
+    const letter = wordRequest('en', before, 'Layla Haddad');
+    expect(letter.subject).toBe('Request for word: Qamar Health Cluster');
+    expect(wordRequestText(letter).split('\n')).toEqual([
       'We have not yet had word on the following, and would be grateful for an update:',
       '',
       '• Client review of the design: needed by 28 February 2027; the last we recorded was on 17 February 2027',
       '• Anonymised test data: needed by 23 May 2027',
     ]);
-    expect(bare(wordRequest('ar', records))).toContain('«Client review of the design»: مطلوب بحلول 28 فبراير 2027');
   });
 });

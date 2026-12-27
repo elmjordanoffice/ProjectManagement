@@ -6,10 +6,10 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent, type PackItem, type PlanKind } from '@almodeer/domain';
-import { formatDate, sumWords, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { formatDate, sumWords, formatNumber, interpolate, messages, wordRequest, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
-import { wordRequestLine, type WordRequestContent } from '../foresight/wordRequestExport';
+import type { WordRequestContent } from '../foresight/wordRequestExport';
 import type { LaidOutContent } from '../living/export';
 import { languagesOf, parseContent } from '../reports/content';
 import { titleIn } from '../reports/frozen';
@@ -191,14 +191,8 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
     ], head('closure_pack'));
   }
   if (o.kind === 'word_request') {
-    const { party, records } = o.content as WordRequestContent;
-    const w = m.notHeard;
-    return cover(language, [
-      { as: 'title', text: interpolate(w.messageTitle, { party: party.name }) },
-      on,
-      { as: 'text', text: w.messageIntro },
-      ...records.map((r): CoverLine => ({ as: 'text', text: wordRequestLine(r, language) })),
-    ], head('word_request'));
+    const said = wordRequest(language, o.content as WordRequestContent, null);
+    return cover(language, [{ as: 'title', text: said.subject }, on, ...[...said.before, ...said.lines].map((text): CoverLine => ({ as: 'text', text }))], head('word_request'));
   }
   const content = parseContent(o.content);
   const [locale] = languagesOf(content.language);

@@ -2,16 +2,17 @@
  * Not heard yet (docs/foresight.md section 8; decisions E100 to E103): for the project's manager and
  * co-manager only, the records we expected word on by now, and their answers. Every route runs as the
  * person asking; anyone else is refused. Lines name records, never people: no response carries a
- * person's id or name, or a count by person.
+ * person's id or name, or a count by person, but a message its sender's own name, which stands under it.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { messages, interpolate, type Locale } from '@almodeer/i18n';
+import { wordRequest, type Locale } from '@almodeer/i18n';
 import { canBeAsked, notHeardGroup, notHeardMessageRecords } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { requireManager, requireProjectManager } from '../access';
 import { loadNotHeard } from '../foresight/notHeard';
+import type { WordRequestContent } from '../foresight/wordRequestExport';
 import { myPerson } from '../commitments/load';
 import { askForDate, standingAsks } from '../foresight/askForDate';
 
@@ -98,8 +99,9 @@ export const notHeardRouter = router({
         sql`select language from source_document where project_id = ${input.projectId} and kind = 'contract' and language in ('en', 'ar') order by created_at, id limit 1`,
       )).rows[0]?.language ?? 'en') as Locale;
       const records = notHeardMessageRecords(data.result, input.key).map((l) => ({ kind: l.kind, id: l.recordId, name: l.name, on: l.neededOn, lastWordOn: l.lastWordOn, clause: l.clause }));
-      const title = interpolate(messages(language).notHeard.messageTitle, { party: party.name }).slice(0, 300);
-      const content = { party, records };
+      const project = (await tx.execute<{ name: string }>(sql`select name from project where id = ${input.projectId}`)).rows[0]!.name;
+      const content = { project, party, records };
+      const title = wordRequest(language, content, null).subject.slice(0, 300);
       const answer = (
         await tx.execute<{ id: string }>(
           sql`select app.ask_for_word(${input.projectId}, ${input.key}, null, ${party.id}, ${title}, ${language}::locale, ${JSON.stringify(content)}::jsonb) as id`,
@@ -145,12 +147,15 @@ export const notHeardRouter = router({
           title: string;
           language: Locale;
           status: 'draft' | 'approved' | 'sent' | 'cancelled';
-          content: { party: { id: string; name: string }; records: { kind: string; id: string; name: string; on: string; lastWordOn: string | null; clause: string | null }[] };
+          content: WordRequestContent;
           sent_on: string | null;
+          sender: string | null;
           version: number;
           matches: boolean;
         }>(
           sql`select o.id, o.project_id, o.title, o.language, o.status, o.content, o.sent_on::text, o.version,
+                     (select coalesce(pe.name, u.name) from project_member pm join app_user u on u.id = pm.user_id left join person pe on pe.id = pm.person_id
+                       where pm.project_id = o.project_id and case when o.approved_by is null then pm.role = 'manager' else pm.user_id = o.approved_by end order by pm.created_at limit 1) as sender,
                      coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches
               from outgoing o where o.id = ${input.id} and o.kind::text = 'word_request'`,
         )
@@ -164,8 +169,11 @@ export const notHeardRouter = router({
         title: row.title,
         language: row.language,
         status: row.status,
+        project: row.content.project,
         party: row.content.party,
         records: row.content.records,
+        /** The project manager, whose name stands under it. */
+        from: row.sender,
         sentOn: row.sent_on,
         version: row.version,
         canApprove: pm && row.status === 'draft',

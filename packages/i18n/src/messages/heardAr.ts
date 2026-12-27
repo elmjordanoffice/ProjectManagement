@@ -99,8 +99,8 @@ export const heardAr: typeof heardEn = {
     title: 'رسالة إلى {party}',
     other: 'تُعرض على مدير المشروع لقراءتها وإرسالها.',
     went: 'أُرسلت في {date}',
-    drop: 'العدول عن إرسالها',
-    dropped: 'سُحبت الرسالة',
+    drop: 'إلغاء المسودة',
+    dropped: 'أُلغيت المسودة',
   },
   next: {
     title: 'المتوقع بعد ذلك',

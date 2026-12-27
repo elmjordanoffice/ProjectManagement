@@ -2,6 +2,7 @@
  * What Not heard yet says (docs/ui/pages/roles.md section 8), filled by code from messages/heardEn.ts and heardAr.ts. It names
  * records and companies, never a person, and silence is said in ink: it isn't lateness.
  */
+import { secondCount } from './counts';
 import { dayWords } from './dayWords';
 import { interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
@@ -91,9 +92,36 @@ export function heardWords(locale: Locale, today: string) {
 
 export type HeardWords = ReturnType<typeof heardWords>;
 
-/** The message that asks another company for word, in its own language, from the records it was kept with. */
-export function wordRequest(language: Locale, records: readonly { name: string; on: string; lastWordOn: string | null }[]): string {
+/** A message to another company as it was kept when it was prepared. One kept before messages named their project says less. */
+export interface WordRequest {
+  project?: string;
+  party: { name: string };
+  records: readonly { name: string; on: string; lastWordOn: string | null }[];
+}
+
+/** A message in its parts: its subject, what stands over the things it asks about, those, and what stands under them. */
+export interface WordRequestSaid {
+  subject: string;
+  before: string[];
+  lines: string[];
+  after: string[];
+}
+
+/** The message that asks another company for word, in its own language, from the records it was kept with; `from` is the project manager, who sends it and whose name stands under it. */
+export function wordRequest(language: Locale, { project, party, records }: WordRequest, from: string | null): WordRequestSaid {
   const w = (language === 'ar' ? ar : en).notHeard;
   const day = (on: string) => dayWords(language, '').date(on);
-  return [w.messageIntro, '', ...records.map((r) => `• ${interpolate(r.lastWordOn ? w.messageLineSince : w.messageLine, { name: isolateName(language, r.name), date: day(r.on), last: r.lastWordOn ? day(r.lastWordOn) : '' })}`)].join('\n');
+  const lines = (since: string) =>
+    records.map((r) => interpolate(r.lastWordOn ? since : w.messageLine, { name: isolateName(language, r.name.replace(/[.。]\s*$/, '')), date: day(r.on), last: r.lastWordOn ? day(r.lastWordOn) : '' }));
+  if (!project) return { subject: interpolate(w.messageTitle, { party: party.name }), before: [w.messageIntro], lines: lines(w.messageLineSince), after: [] };
+  const n = records.length;
+  return {
+    subject: pluralise(language, w.letter.subject, n, { project, count: secondCount(language, n) }),
+    before: [w.letter.hello, w.letter.opens],
+    lines: lines(w.letter.since),
+    after: [pluralise(language, w.letter.closes, n), ...(from ? [`${w.letter.thanks}\n${from}`] : [])],
+  };
 }
+
+/** What is written in the message, under its subject. */
+export const wordRequestText = ({ before, lines, after }: WordRequestSaid): string => [...before, lines.map((line) => `• ${line}`).join('\n'), ...after].join('\n\n').replaceAll('\u00a0', ' ');

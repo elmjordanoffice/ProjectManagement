@@ -1,3 +1,7 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
 /**
  * Not heard yet and the private milestone review (docs/foresight.md sections 8, 9 and 16), in English.
  * `foresightBAr.ts` has exactly the same shape. Code fills every date, name and count. A line names a
@@ -7,11 +11,20 @@ export const notHeardEn = {
   title: 'Not heard yet',
   question: 'What should we have heard by now?',
   clause: 'clause {clause}',
-  /** The draft message to another party. */
+  /** The message to another party. Those kept before it named its project have only its title, its first words and their lines, and stay as they went. */
   messageTitle: 'Request for word: {party}',
   messageIntro: 'We have not yet had word on the following, and would be grateful for an update:',
   messageLine: '{name}: needed by {date}',
   messageLineSince: '{name}: needed by {date}; the last we recorded was on {last}',
+  letter: {
+    subject: plural({ one: '{project}: one thing we need from you', other: '{project}: {count} things we need from you' }),
+    hello: 'Hello,',
+    opens: 'We are still waiting for the following from your side:',
+    since: '{name}: needed by {date}. We last heard about it on {last}.',
+    closes: plural({ one: 'Please tell us where it stands and when we can expect it.', other: 'Please tell us where each of them stands and when we can expect it.' }),
+    thanks: 'Thank you,',
+  },
+}; the last we recorded was on {last}',
 };
 
 /** What a private review's records are called, in the words Deputy reads them in for "Suggest a habit". The page's own words are in `reviewEn`. */
@@ -52,11 +65,10 @@ export const privateReviewEn = {
     decide_slips_early: 'Decide a slip at least two weeks before its date.',
     record_outcomes: 'Record each decision’s outcome at its look-back date.',
   },
-  /** What is said where Deputy's suggestion isn't to be had, or was written by hand (section 9.3). */
+  /** What is said where Deputy's suggestion isn't to be had (section 9.3). */
   suggest: {
     failed: 'Deputy couldn’t suggest a habit this time. Try again in a moment.',
-    dropped: 'Deputy’s suggestion held a date, a figure or a name the review’s facts don’t, so it isn’t shown. Ask again, or choose or write a habit yourself.',
-    handWritten: 'A demo suggestion, written by hand until Deputy is connected.',
+    dropped: 'Deputy’s suggestion mentioned something that isn’t in this review, so it was left out. Ask again, or choose or write a habit yourself.',
     notAsked: 'Deputy couldn’t be asked just now. Try again in a moment.',
   },
 };

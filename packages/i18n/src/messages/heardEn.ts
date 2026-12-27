@@ -75,8 +75,8 @@ export const heardEn = {
     title: 'Message to {party}',
     other: 'The project manager reads it and sends it.',
     went: 'Sent {date}',
-    drop: 'Don’t send it',
-    dropped: 'The message is taken back',
+    drop: 'Drop the draft',
+    dropped: 'The draft is dropped',
   },
   next: {
     title: 'Expected next',
