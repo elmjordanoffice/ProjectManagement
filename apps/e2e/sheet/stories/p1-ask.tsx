@@ -11,7 +11,7 @@ type Beneath = AppRouterOutputs['ask']['results'];
 /** What was asked of all of a person's projects in the last days, as the demo's Deputy answers it by hand (apps/e2e/fixtures/demo-ask.ts). */
 const LAB = { id: 'qlr', name: 'Qamar lab results app', code: 'QLR', archived: false };
 const asked = (id: string, question: string, over: Partial<Asked> = {}): Asked => ({ id, projectId: null, scope: 'all', question, language: 'en', state: 'answered', answer: null, askedAt: '2027-03-10T08:00:00Z', handWritten: true, feedback: null, ...over });
-const outcome = (over: Partial<NonNullable<Asked['answer']>>): NonNullable<Asked['answer']> => ({ outcome: 'answer', refusal: null, place: null, kept: 0, dropped: 0, read: 6, sentences: [], ...over });
+const outcome = (over: Partial<NonNullable<Asked['answer']>>): NonNullable<Asked['answer']> => ({ outcome: 'answer', refusal: null, place: 'none', kept: 0, dropped: 0, read: 6, sentences: [], ...over });
 
 const clause: Quoted = {
   quote: 'approve the hosting environment within ten working days',
