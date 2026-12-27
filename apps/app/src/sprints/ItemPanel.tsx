@@ -4,9 +4,9 @@
  * Its name, kind, epic and conditions are written with one Save. Who sees it outside the team is the project manager's
  * alone to change. Each part is changed only by those the server lets change it.
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { jiraHistoryLines } from '@almodeer/i18n';
+import { jiraHistoryLines, sprintPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField } from '../kit/parts';
@@ -20,7 +20,7 @@ import { useSession } from '../state/session';
 import { useBacklog, useItem, type BacklogPage, type ItemPage } from './data';
 import { EstimatePick } from './EstimatePick';
 import { AnswerActs, homeOf, Lines } from './Panels';
-import { OwnersOf, SizeRow } from './pieces';
+import { OwnersOf, Section, SizeRow } from './pieces';
 import { useSave, useSprintWords, useVoices, type Work } from './useWork';
 import { answerText, criteriaLines, releaseLabel } from './words';
 
@@ -33,18 +33,17 @@ interface Typed {
   criteria: string;
 }
 
-export function ItemPanel({ itemId, onClose, onTask }: { itemId: string | null; onClose: () => void; /** Opens it as a task, where this stands in that one's place. */ onTask?: () => void }) {
+export function ItemPanel({ itemId, onClose, onTask }: { itemId: string; onClose: () => void; /** Opens it as a task, where this stands in that one's place. */ onTask?: () => void }) {
   const loaded = useItem(itemId);
   const backlog = useBacklog();
-  if (!itemId) return null;
   if (loaded.data && backlog.data) return <Opened key={loaded.data.item.id} data={loaded.data} backlog={backlog.data} onClose={onClose} onTask={onTask} />;
   return <Waiting failed={loaded.isError ? loaded : backlog.isError ? backlog : null} onClose={onClose} />;
 }
 
 function Waiting({ failed, onClose }: { failed: { error: unknown; refetch: () => unknown } | null; onClose: () => void }) {
-  const { m } = useLook();
+  const { locale } = useLook();
   return (
-    <Panel open onClose={onClose} title={failed ? m.sprints.item.name : m.common.loading}>
+    <Panel open onClose={onClose} title={sprintPageWords(locale, '').item[failed ? 'failed' : 'loading']}>
       {failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'rows', count: 4 }]} />}
     </Panel>
   );
@@ -253,19 +252,5 @@ function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: B
         ) : null}
       </View>
     </Panel>
-  );
-}
-
-export function Section({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
-  return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
-        <Words as="note" weight="600" heading={3}>
-          {title}
-        </Words>
-        {end}
-      </View>
-      {children}
-    </View>
   );
 }
