@@ -646,6 +646,8 @@ export interface PanelProps {
   title: string;
   /** The title is the name a person gave the thing: it keeps its own language, and is never cut. */
   named?: boolean;
+  /** The name of the record that is changed in it, where its title says something else, such as what is asked: what fails once it was closed is told by this name. */
+  about?: string | undefined;
   /** Pressing the title changes it. What a screen reader hears of the press, and the press. */
   onTitle?: { words: string; onPress: () => void };
   /** A line under the title: where it belongs, how it stands. */

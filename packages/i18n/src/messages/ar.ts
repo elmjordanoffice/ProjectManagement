@@ -787,6 +787,7 @@ export const ar: Messages = {
       size: { kb: '{size} كيلوبايت', mb: '{size} ميغابايت' },
       tooLarge: 'لا يزيد حجم الملف على 20 ميغابايت.',
       tooMany: 'يحمل التعليق الواحد {max} ملفات على الأكثر.',
+      notAttached: 'لم يُرفق بالتعليق. يمكن إرفاقه مرة أخرى.',
       fileGone: 'لم يعد هذا الملف موجودًا.',
       placeholder: 'اكتب تعليقًا. اكتب @ لتذكر أحدًا.',
       changeLine: '{name}: {changes}',

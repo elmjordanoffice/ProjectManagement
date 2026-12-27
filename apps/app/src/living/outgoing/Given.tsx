@@ -331,6 +331,7 @@ function Invoice({ page, steps: { invoice, why } }: Pick<GivenProps, 'page' | 's
       {open ? (
         <DayPanel
           title={w.invoice.ask}
+          about={page.title}
           within={{ today: page.today, from: null }}
           early=""
           saving={invoice.isPending}
@@ -367,6 +368,7 @@ function Paid({ page, steps: { paid, why }, as }: Pick<GivenProps, 'page' | 'ste
       {open ? (
         <DayPanel
           title={w.due.ask}
+          about={page.title}
           within={{ today: page.today, from: sentOn }}
           early={interpolate(w.due.early, { date: slipDay({ locale, today: page.today }, sentOn) })}
           saving={paid.isPending}
