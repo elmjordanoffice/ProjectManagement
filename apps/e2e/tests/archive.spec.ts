@@ -74,7 +74,7 @@ test('H1: Hana finds what waits for her first, then every file by kind, by stage
   await expect(files(page)).toHaveCount(17);
   // The newest month first, each with how many files it has: the 17 between them.
   const months = page.getByRole('main').getByRole('region').getByRole('heading', { name: /\s20\d\d\s+\d+$/ });
-  await expect(months).toHaveText([/^November 2026\s*7$/, /^October 2026\s*1$/, /^September 2026\s*2$/, /^June 2026\s*2$/, /^May 2026\s*1$/, /^March 2026\s*4$/]);
+  await expect(months).toHaveText([/^November\s2026\s*7$/, /^October\s2026\s*1$/, /^September\s2026\s*2$/, /^June\s2026\s*2$/, /^May\s2026\s*1$/, /^March\s2026\s*4$/]);
   await expect(page.getByRole('region', { name: 'June 2026' }).getByRole('listitem')).toHaveCount(2);
   // The three stages hold all 17 between them. A long one shows its first files, and all of them at a press.
   await order.getByRole('button', { name: 'By stage' }).click();
