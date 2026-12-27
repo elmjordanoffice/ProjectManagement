@@ -19,7 +19,8 @@ const ASIDE = { bucket: 'files', region: 'me-central-1' };
 
 let dir: string;
 let standIn: ObjectStandIn;
-let address: string;
+/** Nowhere until the stand-in has started: a client that is given no address asks Amazon itself. */
+let address = 'http://127.0.0.1:9';
 const s3 = (credentials: Credentials = KEYS, settings = {}) => new S3({ ...ASIDE, endpoint: address, pathStyle: true, ...settings }, async () => credentials, 1);
 
 beforeAll(async () => {

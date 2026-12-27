@@ -270,6 +270,8 @@ describe('the client’s product owner (journey F8)', () => {
 
   it('asks Deputy to read what Reem asks for, once the contract has been read, as the project manager and never as Reem', async () => {
     const ask = (text: string) => t.api('reem').backlog.ask.mutate({ projectId: t.wg.project, text, language: 'ar' });
+    // Layla has opened the app before, so her account has its language (0198).
+    await t.owner.query("update app_user set locale = 'en' where id = $1", [DEMO.users.layla.id]);
     const readings = async () => (await t.owner.query("select d.change_request_id, j.requested_by, j.payload from job j join decision d on d.id = j.subject_id where j.kind = 'check_request'")).rows;
     t.deputy({ available: true, provider: { name: 'none', model: 'none', complete: () => Promise.reject(new Error('nothing is asked here')) }, effort: 'high' });
     await ask('Show the price before I confirm');

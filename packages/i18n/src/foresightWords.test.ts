@@ -116,7 +116,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesMethod('en', chances(), 'Go-live', 'other')!.limits).toMatch(/^A stretch in which less than 5 days/);
     for (const locale of ['en', 'ar'] as const) {
       const theirs = Object.values(chancesMethod(locale, chances(), 'Go-live', 'other')!).join(' ');
-      expect(theirs).not.toMatch(/check-in|at risk|تقديرات المسؤولين|في خطر/);
+      expect(theirs).not.toMatch(/check-in|at risk|تقديرات المسؤولين|في خطر|للخطر/);
     }
   });
 });

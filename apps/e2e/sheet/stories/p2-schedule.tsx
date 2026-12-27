@@ -4,7 +4,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import captured from '../answers/schedule.json';
 import task from '../answers/task.json';
 import settings from '../answers/p5-settings.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { bare, form, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -28,16 +28,22 @@ const its = (of: (w: ScheduleWords) => string) => [bare(of(en)), bare(of(ar))] a
 const FROM_TODAY = its((w) => w.reading.today);
 /** On a phone the ways to look at it are in the sheet of its one control, which stays until it is closed. */
 const looked = (...each: (typeof FROM_TODAY)[]) =>
-  window.innerWidth < 744 ? [['What is shown: By date, All 28', 'ما يظهر: حسب التاريخ، الكل 28'] as const, ...each, ['Done', 'تم'] as const] : each;
-const TABLE = its((w) => w.table);
+  form === 'phone' ? [['What is shown: By date, All 28', 'ما يظهر: حسب التاريخ، الكل 28'] as const, ...each, ['Done', 'تم'] as const] : each;
+/** A phone has no table. */
+const TABLE = form === 'phone' ? [] : [its((w) => w.table)];
 const ADD = its((w) => w.add);
-const PHASE = its((w) => w.byPhase);
-const SHOW = its((w) => w.show);
+/** Only a phone asks whether to go by date or by phase: elsewhere the phases always stand over their tasks. */
+const PHASE = form === 'phone' ? [its((w) => w.byPhase)] : [];
 const MORE = its((w) => w.more);
-const choose = (row: number) => its((w) => w.fill(w.choose, { name: plan.tasks[row - 1]!.name }));
+/** What can be laid over the bars has a menu of its own on a computer, and is in the other menu on a tablet. On a phone there is nothing of it. */
+const laid = (layer: Name) => (form === 'phone' ? [] : [form === 'tablet' ? MORE : its((w) => w.show), layer]);
+const KEYS = form === 'phone' ? [] : [MORE, its((w) => w.shortcuts)];
+const ring = (row: number) => its((w) => w.fill(w.choose, { name: plan.tasks[row - 1]!.name }));
+/** On a phone the whole row is the ring, and says after its name what it shows. */
+const choose = (row: number): Name => (form === 'phone' ? new RegExp(`^(${ring(row).join('|')})`) : ring(row));
 
 /** Two rows chosen by their rings; on a touch screen the rings come once several are being chosen. */
-const CHOSEN = [...(window.innerWidth < 1100 ? [MORE, its((w) => w.chooseSeveral)] : []), choose(13), choose(14)];
+const CHOSEN = [...(form !== 'desktop' ? [MORE, its((w) => w.chooseSeveral)] : []), choose(13), choose(14)];
 
 const empty: Plan = { ...plan, tasks: [], links: [], criticalPath: [], keyDate: null, counts: { ...plan.counts, tasks: 0, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0, done: 0 }, baseline: null };
 
@@ -156,31 +162,31 @@ const stories: Stories = {
   adding: page({ over: adding(plan) }),
   addingFirst: page({ over: adding(empty) }),
   naming: page({ over: adding(plan), press: [ADD] }),
-  namingTable: page({ over: adding(plan), press: [TABLE, ADD] }),
+  namingTable: page({ over: adding(plan), press: [...TABLE, ADD] }),
   namingFirst: page({ over: adding(empty), press: [ADD] }),
   namingMilestone: page({ over: adding(plan), press: [MORE, its((w) => w.addMilestone)] }),
   kinds: page({ over: { 'plan.get': kinds } }),
   kindsToday: page({ over: { 'plan.get': kinds }, press: looked(FROM_TODAY) }),
-  kindsTable: page({ over: { 'plan.get': kinds }, press: [TABLE] }),
-  kindsPhase: page({ over: { 'plan.get': kinds }, press: looked(PHASE) }),
+  kindsTable: page({ over: { 'plan.get': kinds }, press: TABLE }),
+  kindsPhase: page({ over: { 'plan.get': kinds }, press: looked(...PHASE) }),
   kindsChosen: page({ over: { 'plan.get': kinds }, press: CHOSEN }),
   sprints: page({ over: { 'plan.get': inSprints } }),
-  sprintsTable: page({ over: { 'plan.get': inSprints }, press: [TABLE] }),
-  sprintsPhase: page({ over: { 'plan.get': inSprints }, press: looked(PHASE) }),
+  sprintsTable: page({ over: { 'plan.get': inSprints }, press: TABLE }),
+  sprintsPhase: page({ over: { 'plan.get': inSprints }, press: looked(...PHASE) }),
   plan: page(),
   delivered: page({ over: { 'plan.get': given } }),
   deliveredToday: page({ over: { 'plan.get': given }, press: looked(FROM_TODAY) }),
-  deliveredTable: page({ over: { 'plan.get': given }, press: [TABLE] }),
-  deliveredPhase: page({ over: { 'plan.get': given }, press: looked(PHASE) }),
+  deliveredTable: page({ over: { 'plan.get': given }, press: TABLE }),
+  deliveredPhase: page({ over: { 'plan.get': given }, press: looked(...PHASE) }),
   missedToo: page({ over: { 'plan.get': missedToo } }),
   inTime: page({ over: { 'plan.get': inTime } }),
   today: page({ press: looked(FROM_TODAY) }),
   moves: page({ press: [...looked(FROM_TODAY), its((w) => w.foot.see)] }),
-  table: page({ press: [TABLE] }),
-  tableToday: page({ press: [TABLE, FROM_TODAY] }),
-  phase: page({ press: looked(PHASE) }),
-  phaseToday: page({ press: looked(PHASE, FROM_TODAY) }),
-  path: page({ press: [SHOW, its((w) => w.layers.path)] }),
+  table: page({ press: TABLE }),
+  tableToday: page({ press: [...TABLE, ...(TABLE.length ? [FROM_TODAY] : [])] }),
+  phase: page({ press: looked(...PHASE) }),
+  phaseToday: page({ press: looked(...PHASE, FROM_TODAY) }),
+  path: page({ press: laid(its((w) => w.layers.path)) }),
   chosen: page({ press: CHOSEN }),
   late: page({ params: { filter: 'late' } }),
   empty: page({ over: { 'plan.get': empty } }),
@@ -188,14 +194,15 @@ const stories: Stories = {
   emptyOffered: page({ over: { 'plan.get': empty, 'newProject.contractMilestones': contracted }, press: [its((w) => w.count(w.offer.go, 5))] }),
   emptyReader: page({ over: { 'plan.get': { ...empty, canEdit: false, myRole: 'team' } } }),
   more: page({ press: [MORE] }),
-  weeks: page({ press: [its((w) => `${w.zoomSaid}: ${w.zoom.fit}`), its((w) => w.zoom.weeks)] }),
-  baseline: page({ press: [SHOW, its((w) => w.layers.baseline)] }),
-  links: page({ press: [SHOW, its((w) => w.layers.links)] }),
+  // A phone draws no weeks, and has no keys.
+  weeks: page({ press: form === 'phone' ? [] : [its((w) => `${w.zoomSaid}: ${w.zoom.fit}`), its((w) => w.zoom.weeks)] }),
+  baseline: page({ press: laid(its((w) => w.layers.baseline)) }),
+  links: page({ press: laid(its((w) => w.layers.links)) }),
   assign: page({ press: [...CHOSEN, its((w) => w.bulk.assign)] }),
   shift: page({ press: [...CHOSEN, its((w) => w.bulk.shift)] }),
   remove: page({ press: [...CHOSEN, its((w) => w.bulk.delete)] }),
-  keys: page({ press: [MORE, its((w) => w.shortcuts)] }),
-  keysQuiet: page({ over: { 'me.get': { ...me, user: { ...me.user, oneKeyShortcuts: false } } }, press: [MORE, its((w) => w.shortcuts)] }),
+  keys: page({ press: KEYS }),
+  keysQuiet: page({ over: { 'me.get': { ...me, user: { ...me.user, oneKeyShortcuts: false } } }, press: KEYS }),
   days: page({ press: [MORE, its((w) => w.workingDays)] }),
   // A working day fewer, with what it moves, before it is made.
   daysMoved: page({ over: { 'whatIf.get': settings.qamar['whatIf.get'] }, press: [MORE, its((w) => w.workingDays), /(Thursday|الخميس)$/] }),

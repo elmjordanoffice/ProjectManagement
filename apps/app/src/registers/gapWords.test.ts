@@ -25,7 +25,7 @@ describe('how a gap check reads', () => {
       'More than one person is accountable for Production release: Layla Haddad and Yousef Karim.',
     );
     expect(gapLine(en, 'en', f('line_over_budget', null, { name: 'Design', spentMinor: '48000001', plannedMinor: '48000000' }), money).replace(/\s/g, ' ')).toBe(
-      'The line “Design” is over its budget: SAR 480,000.01 spent of SAR 480,000.00.',
+      'The line “Design” is over its budget: SAR 480,000.01 spent of SAR 480,000.',
     );
     expect(gapLine(en, 'en', f('accepted_with_open_checks', null, { name: 'Training materials', count: 2 }), money)).toBe('“Training materials” was accepted while 2 of its checks have not passed.');
   });

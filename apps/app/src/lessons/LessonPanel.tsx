@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
-import { interpolate, type LessonPageWords } from '@almodeer/i18n';
+import { currencyName, interpolate, type LessonPageWords } from '@almodeer/i18n';
 import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, AwaitedPanel, Facts, Field, Go, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
@@ -428,7 +428,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
                       onChange={(amount) => set({ cost: { ...cost, amount } })}
                       end={
                         <Words tone="mute">
-                          {currency}
+                          {currencyName(locale, currency)}
                         </Words>
                       }
                       error={tried && sum === undefined ? c.invalid : null}

@@ -11,8 +11,10 @@ export interface SignsRow {
   due: number;
   /** The day of its first sign; null where none came. */
   sign: number | null;
+  /** The day up to which it is known to have gone on late without a sign; null for what had one, and for what came rather than was due. */
+  late: number | null;
   milestone: boolean;
-  /** It is still not done, so its days late go on to today. */
+  /** It is still not done. */
   open: boolean;
 }
 
@@ -51,8 +53,8 @@ function lostBetween(from: number, to: number, days: number, y: number): Shape[]
 /**
  * When the first sign of each thing came, against its own date (docs/ui/pages/sheets-states.md section 6): the two weeks
  * before a date as a band, the date as a tick or a diamond, and the sign as an amber stone where it came. Days past the
- * date are red ticks: up to the sign, or up to today for what is still not done. The keys of its words: `today`,
- * `month:<day>`, and for each row `name:<id>` and `sign:<id>`.
+ * date are red ticks: up to the sign, or, where none came, up to the last day it is known to have been late. The keys of
+ * its words: `today`, `month:<day>`, and for each row `name:<id>` and `sign:<id>`, which says so where there was no sign.
  */
 export function laySigns(room: WorkRoom, { rows, from, to, today, monthName }: SignsData): SignsLaid {
   const { width: w, scale: k, small } = room;
@@ -71,33 +73,33 @@ export function laySigns(room: WorkRoom, { rows, from, to, today, monthName }: S
   rows.forEach((row, i) => {
     if (i) under.push({ d: across(0, w, y), line: 'hair', width: marks.line.hair });
     const name = size(`name:${row.id}`);
-    const said = row.sign === null ? { width: 0, height: 0 } : size(`sign:${row.id}`);
+    const said = size(`sign:${row.id}`);
     const due = days.at(row.due);
     const sign = row.sign === null ? null : days.at(row.sign);
     // A stone on the date itself, or a day from it, stands just clear of the date's own mark.
     const clear = row.milestone ? 17 : 11;
     const at = sign === null ? null : Math.abs(sign - due) >= clear ? sign : row.sign! < row.due ? due - clear : Math.min(end - 2, due + clear);
+    // Its words end where its last mark does.
+    const last = at === null ? days.at(row.late ?? row.due) : at + 9;
     let middle: number;
     if (beside) {
-      // The words of a sign stand over its stone, inside the picture and clear of today's line.
+      // They stand over the marks, inside the picture and clear of today's line.
       const lines = said.height ? said.height + 6 : 0;
       middle = y + Math.max(16 + lines + HALF.date, 14 + name.height / 2, 30 * k);
       places.push({ key: `name:${row.id}`, s: 0, y: middle, w: nameW, mid: true });
-      if (at !== null) {
-        const edge = xt !== null && at + 9 > xt - 8 && at <= xt ? xt - 8 : Math.min(w, at + 9);
-        places.push({ key: `sign:${row.id}`, s: Math.max(start + said.width, edge), y: middle - HALF.date - 6 - said.height, w: w - start, a: 'end' });
-      }
+      const edge = xt !== null && last > xt - 8 && last <= xt + 9 ? xt - 8 : Math.min(w, last);
+      places.push({ key: `sign:${row.id}`, s: Math.max(start + said.width, edge), y: middle - HALF.date - 6 - said.height, w: w - start, a: 'end' });
       y = middle + Math.max(14 + name.height / 2, 14 + HALF.date, 30 * k);
     } else {
       places.push({ key: `name:${row.id}`, s: 0, y: y + 10, w });
       const head = y + 10 + name.height;
-      if (at !== null) places.push({ key: `sign:${row.id}`, s: 0, y: head + 2, w });
+      places.push({ key: `sign:${row.id}`, s: 0, y: head + 2, w });
       middle = head + (said.height ? said.height + 2 : 0) + 10 + HALF.date;
       y = middle + HALF.date + 12;
     }
     const band = Math.max(start, days.at(row.due - SIGN_BAND));
     if (due - band > 1) under.push({ d: box(band, middle - HALF.band, due - band, HALF.band * 2, 5), fill: 'fill' });
-    const lost = row.sign !== null && row.sign > row.due ? { to: at! - 9, days: row.sign - row.due } : row.sign === null && row.open && xt !== null && today! > row.due ? { to: xt, days: today! - row.due } : null;
+    const lost = row.sign !== null && row.sign > row.due ? { to: at! - 9, days: row.sign - row.due } : row.late !== null && row.late > row.due ? { to: last, days: row.late - row.due } : null;
     if (lost) over.push(...lostBetween(due, lost.to, lost.days, middle));
     if (row.milestone && !row.open) over.push(...diamond('met', due, middle, { r: 7 }));
     else over.push(contractDay(due, middle, HALF.date));

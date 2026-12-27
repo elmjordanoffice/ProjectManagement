@@ -4,7 +4,7 @@ import { becameOf, chosenOf, daysOff, firstRows, firstToOpen, signRows, spanOf }
 
 const fact = (id: string, eventOn: string, over: Partial<ReviewFact> = {}): ReviewFact => ({ id, kind: 'overdue_no_sign', record: { kind: 'task', id, name: id }, signOn: null, eventOn, ...over });
 const milestone = { taskId: 'm', name: 'Solution design accepted', occasion: 'passed' as const, on: '2027-03-07', due: '2027-03-07' };
-const review = (early: ReviewFact[], late: ReviewFact[], milestoneOpen = true) => ({ today: '2027-03-10', milestoneOpen, facts: { milestone, from: '2027-01-21', to: '2027-03-07', early, late, decisions: [], lastHabit: null } });
+const review = (early: ReviewFact[], late: ReviewFact[], milestoneOpen = true) => ({ today: '2027-03-10', preparedOn: '2027-03-10', milestoneOpen, facts: { milestone, from: '2027-01-21', to: '2027-03-07', early, late, decisions: [], lastHabit: null } });
 
 const ux = fact('ux', '2027-02-10', { kind: 'low_checkin', confidence: 'at_risk', signOn: '2027-03-04' });
 const risk = fact('r', '2027-02-20', { kind: 'risk_before', record: { kind: 'risk', id: 'r', name: 'r' }, signOn: '2027-01-25' });
@@ -12,12 +12,17 @@ const risk = fact('r', '2027-02-20', { kind: 'risk_before', record: { kind: 'ris
 describe('what the picture of first signs is drawn from', () => {
   it('holds what was caught early and late in the order of their dates, each with its sign and how far it stood from its date', () => {
     const rows = signRows(review([risk], [fact('m', '2027-03-07', { kind: 'contract_date_missed' }), ux]));
-    expect(rows.map((r) => [r.fact.id, r.came, r.sign, r.milestone, r.open])).toEqual([
-      ['ux', false, { on: '2027-03-04', kind: 'at_risk', days: 22 }, false, false],
-      ['r', true, { on: '2027-01-25', kind: 'risk', days: -26 }, false, false],
-      ['m', false, null, true, true],
+    expect(rows.map((r) => [r.fact.id, r.came, r.sign, r.late, r.milestone, r.open])).toEqual([
+      ['ux', false, { on: '2027-03-04', kind: 'at_risk', days: 22 }, null, false, false],
+      ['r', true, { on: '2027-01-25', kind: 'risk', days: -26 }, null, false, false],
+      ['m', false, null, { on: '2027-03-10', days: 3 }, true, true],
     ]);
     expect(signRows(review([], [fact('m', '2027-03-07')], false))[0]!.open).toBe(false);
+  });
+
+  it('counts how late a thing without a sign was up to the day the review was prepared, and never for an issue, which was not due', () => {
+    const issue = fact('i', '2027-02-24', { kind: 'issue_no_risk', record: { kind: 'issue', id: 'i', name: 'i' } });
+    expect(signRows({ ...review([], [fact('doc', '2027-02-14'), issue]), preparedOn: '2027-03-08' }).map((r) => r.late)).toEqual([{ on: '2027-03-08', days: 22 }, null]);
   });
 
   it('calls a sign the review kept without its kind no more than the first', () => {
@@ -35,10 +40,10 @@ describe('what the picture of first signs is drawn from', () => {
     expect(firstRows(rows.slice(0, 9))).toHaveLength(9);
   });
 
-  it('runs from the first date’s two weeks to today, and stops at the last thing once today is far away', () => {
+  it('runs from the first date’s two weeks to today, and stops at the last day it knows of once today is far away', () => {
     const rows = signRows(review([], [ux, fact('m', '2027-03-07')]));
     expect(spanOf(rows, '2027-03-10')).toEqual({ from: '2027-01-27', to: '2027-03-10', now: true });
-    expect(spanOf(rows, '2027-06-10')).toEqual({ from: '2027-01-27', to: '2027-03-07', now: false });
+    expect(spanOf(rows, '2027-06-10')).toEqual({ from: '2027-01-27', to: '2027-03-10', now: false });
   });
 });
 

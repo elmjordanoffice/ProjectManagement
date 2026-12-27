@@ -198,7 +198,7 @@ describe('the export (gate item 31)', () => {
       const qpp = Object.fromEntries(header.map((h, i) => [h, body[0]![i]]));
       const late = language === 'en' ? 'Late by their dates' : 'فات موعدها';
       expect(qpp[late]).toBe('5');
-      expect(qpp[language === 'en' ? 'At risk by their dates' : 'في خطر بحسب مواعيدها']).toBe('3');
+      expect(qpp[language === 'en' ? 'At risk by their dates' : 'معرّضة للخطر بحسب مواعيدها']).toBe('3');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
       const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs given', benefits: 'Benefits', realised: 'Met', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُسلَّمة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };

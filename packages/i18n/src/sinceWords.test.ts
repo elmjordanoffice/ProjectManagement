@@ -106,14 +106,14 @@ describe('each line of "Since you last looked", in both languages', () => {
   it('gives the budget as totals, with the count in the form Arabic needs', () => {
     const costs = (count: number) => sinceLineText('ar', { kind: 'budget', part: 'costs', count, amount: { minor: '40650000', ...SAR } });
     expect([1, 2, 3, 11, 100].map(costs)).toEqual([
-      'تغيّرت التكاليف المسجّلة مرة واحدة، ومجموعها الآن 406,500.00 ريال.',
-      'تغيّرت التكاليف المسجّلة مرتين، ومجموعها الآن 406,500.00 ريال.',
-      'تغيّرت التكاليف المسجّلة 3 مرات، ومجموعها الآن 406,500.00 ريال.',
-      'تغيّرت التكاليف المسجّلة 11 مرة، ومجموعها الآن 406,500.00 ريال.',
-      'تغيّرت التكاليف المسجّلة 100 مرة، ومجموعها الآن 406,500.00 ريال.',
+      'تغيّرت التكاليف المسجّلة مرة واحدة، ومجموعها الآن 406,500\u00a0ريال.',
+      'تغيّرت التكاليف المسجّلة مرتين، ومجموعها الآن 406,500\u00a0ريال.',
+      'تغيّرت التكاليف المسجّلة 3 مرات، ومجموعها الآن 406,500\u00a0ريال.',
+      'تغيّرت التكاليف المسجّلة 11 مرة، ومجموعها الآن 406,500\u00a0ريال.',
+      'تغيّرت التكاليف المسجّلة 100 مرة، ومجموعها الآن 406,500\u00a0ريال.',
     ]);
-    expect(sinceLineText('en', LINES[17]!)).toBe('Costs entered changed 3 times. They now total SAR 406,500.00.');
-    expect(sinceLineText('en', { kind: 'budget', part: 'lines', count: 1, amount: { minor: '360000000', ...SAR } })).toBe('The budget lines changed once. The budget is now SAR 3,600,000.00.');
+    expect(sinceLineText('en', LINES[17]!)).toBe('Costs entered changed 3 times. They now total SAR\u00a0406,500.');
+    expect(sinceLineText('en', { kind: 'budget', part: 'lines', count: 1, amount: { minor: '360000000', ...SAR } })).toBe('The budget lines changed once. The budget is now SAR\u00a03,600,000.');
   });
 
   it('keeps an English title its own direction inside an Arabic line', () => {

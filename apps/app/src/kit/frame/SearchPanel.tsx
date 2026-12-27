@@ -62,7 +62,7 @@ export function SearchPanel(props: SearchPanelProps) {
   );
 }
 
-function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer, foot }: SearchPanelProps) {
+function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer, under, foot }: SearchPanelProps) {
   const { c, layout, locale, m, touch } = useLook();
   const follow = useFollow();
   const base = useId();
@@ -156,6 +156,7 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
           </View>
         ) : null}
         {groups.length ? null : ways}
+        {under ? <View style={{ paddingHorizontal: 12 }}>{under}</View> : null}
       </ScrollView>
       <Foot words={foot} rows={rows.length > 0} />
     </>

@@ -259,7 +259,8 @@ describe('exporting the registers', () => {
       const files = unzipSync(bytes);
       const xml = strFromU8(files['word/document.xml']!);
       expect(xml).toContain('<w:drawing>');
-      expect(Object.keys(files).some((f) => f.startsWith('word/media/') && f.endsWith('.svg'))).toBe(true);
+      // A drawing with Arabic in it goes in as a picture alone, since some programs set its letters apart.
+      expect(Object.keys(files).some((f) => f.startsWith('word/media/') && f.endsWith('.svg'))).toBe(language === 'en');
       expect(Object.keys(files).some((f) => f.startsWith('word/media/') && f.endsWith('.png'))).toBe(true);
       const parsedDocx = await parseDocument(bytes);
       if (!parsedDocx.ok) throw new Error(parsedDocx.refused);
