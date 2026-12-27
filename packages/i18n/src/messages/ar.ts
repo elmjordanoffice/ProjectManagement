@@ -334,7 +334,7 @@ export const ar: Messages = {
     whatHelpsForManager: 'سيظهر لدى إدارة المشروع بجانب تقديرك.',
     yourNote: 'ملاحظتك: «{note}»',
   },
-  confidence: { sure: 'مؤكد', likely: 'مرجّح', at_risk: 'في خطر', will_miss: 'سيتأخر' },
+  confidence: { sure: 'مؤكد', likely: 'مرجّح', at_risk: 'معرّض للخطر', will_miss: 'سيتأخر' },
   /** Why a commitment is late or at risk, worded with the rest of these rules (troubleWords.ts). */
   riskReasons: troubleAr.reasons,
   now: {
@@ -742,7 +742,7 @@ export const ar: Messages = {
       ownerExpects: 'ويتوقع المسؤول إنجازها في {date}',
       noCheckin: 'ولا تقدير من المسؤول بعد',
       noAccount: 'ولا تقدير يُنتظر لعدم وجود حساب',
-      levels: { sure: 'ستُنجز في موعدها', likely: 'ستُنجز في موعدها على الأرجح', at_risk: 'في خطر', will_miss: 'ستتأخر' },
+      levels: { sure: 'ستُنجز في موعدها', likely: 'ستُنجز في موعدها على الأرجح', at_risk: 'معرّضة للخطر', will_miss: 'ستتأخر' },
     },
     name: 'الاسم',
     status: 'الحالة',
@@ -846,7 +846,7 @@ export const ar: Messages = {
     markDone: 'إنجاز «{name}»',
     reopen: 'إعادة فتح «{name}»',
     seeAll: 'عرض كل المهام',
-    filters: { all: 'الكل', mine: 'المسندة إليّ', late: 'فات موعدها', risk: 'فات موعدها أو في خطر', critical: 'الحرجة', unassigned: 'بلا مسؤول', waiting: 'تنتظر', done: 'المنجزة' },
+    filters: { all: 'الكل', mine: 'المسندة إليّ', late: 'فات موعدها', risk: 'فات موعدها أو معرّضة للخطر', critical: 'الحرجة', unassigned: 'بلا مسؤول', waiting: 'تنتظر', done: 'المنجزة' },
     listIntro: 'كل المهام حسب المرحلة: من يتولاها، وهل يمكن البدء بها.',
     noMatchTitle: 'لا مهام مطابقة',
     noMatchBody: 'جرّب تصفية أخرى.',
@@ -2367,7 +2367,7 @@ export const ar: Messages = {
       onTheirPage: 'في صفحة الالتزامات لديكم',
       partyDetail: 'ما عليهم، وما هو مستحق لهم، وأفرادهم',
       today: 'الانتقال إلى اليوم في الخطة',
-      atRisk: 'التزامات فات موعدها أو في خطر',
+      atRisk: 'التزامات فات موعدها أو معرّضة للخطر',
     },
     shortcuts: {
       title: 'اختصارات لوحة المفاتيح',
@@ -2416,7 +2416,7 @@ export const ar: Messages = {
       views: 'العروض المحفوظة',
       removeView: 'إزالة العرض المحفوظ {name}',
       workPart: 'شريط العمل: {parts}',
-      parts: { done: 'منجز', onTrack: 'في موعده', late: 'فات موعده', atRisk: 'في خطر' },
+      parts: { done: 'منجز', onTrack: 'في موعده', late: 'فات موعده', atRisk: 'معرّض للخطر' },
     },
     byParty: {
       tab: 'حسب الطرف',

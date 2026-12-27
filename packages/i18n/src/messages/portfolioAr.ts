@@ -26,7 +26,7 @@ export const portfolioAr: typeof portfolioEn = {
   workedOut: 'حُسبت في {date}، الساعة {time}.',
   project: {
     commitments: {
-      summary: 'منجز {done}، وفي موعده {onTime}، وفي خطر {atRisk}، وفات موعده {late}، بحسب المواعيد وحدها.',
+      summary: 'منجز {done}، وفي موعده {onTime}، ومعرّض للخطر {atRisk}، وفات موعده {late}، بحسب المواعيد وحدها.',
     },
     registers: {
       none: 'لم يُؤكَّد أي قيد بعد.',
@@ -96,7 +96,7 @@ export const portfolioAr: typeof portfolioEn = {
       open: 'التزامات مفتوحة',
       late: 'فات موعدها',
       lateWaiting: 'فات موعدها وتنتظر عملًا قبلها',
-      atRisk: 'في خطر بحسب مواعيدها',
+      atRisk: 'معرّضة للخطر بحسب مواعيدها',
       commitmentsDone: 'التزامات منجزة',
       risksOpen: 'مخاطر مفتوحة',
       risksAttention: 'مخاطر تحتاج إلى انتباه',

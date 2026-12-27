@@ -106,12 +106,12 @@ export const customReportsAr: typeof customReportsEn = {
       other: '{count} التزام فات موعده',
     }),
     commitments_at_risk: plural({
-      zero: 'لا التزامات في خطر',
-      one: 'التزام واحد في خطر',
-      two: 'التزامان في خطر',
-      few: '{count} التزامات في خطر',
-      many: '{count} التزامًا في خطر',
-      other: '{count} التزام في خطر',
+      zero: 'لا التزامات معرّضة للخطر',
+      one: 'التزام واحد معرّض للخطر',
+      two: 'التزامان معرّضان للخطر',
+      few: '{count} التزامات معرّضة للخطر',
+      many: '{count} التزامًا معرّضًا للخطر',
+      other: '{count} التزام معرّض للخطر',
     }),
     risks_open: plural({ zero: 'لا مخاطر مفتوحة', one: 'خطر واحد مفتوح', two: 'خطران مفتوحان', few: '{count} مخاطر مفتوحة', many: '{count} خطرًا مفتوحًا', other: '{count} خطر مفتوح' }),
     risks_attention: plural({

@@ -55,7 +55,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
         none: plural({ one: 'لا ينتظر عملًا سابقًا', two: 'لا ينتظر أيٌّ منهما عملًا سابقًا', other: 'لا ينتظر أيٌّ منها عملًا سابقًا' }),
       },
       key: {
-        risk: plural({ one: '1 في خطر', two: '2 في خطر', few: '{count} في خطر', many: '{count} في خطر', other: '{count} في خطر' }),
+        risk: plural({ one: '1 معرّض للخطر', two: '2 معرّضان للخطر', other: '{count} معرّضة للخطر' }),
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
       },
     },

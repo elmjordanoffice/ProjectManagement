@@ -73,10 +73,10 @@ function jabalSahr(): StatusEvidence {
 }
 
 describe('the status words', () => {
-  it('name the three statuses apart from a check-in’s confidence levels', () => {
+  it('name the three statuses, with one word for at risk whether a project or a commitment is', () => {
     expect([projectStatusWord('en', 'on_track'), projectStatusWord('en', 'at_risk'), projectStatusWord('en', 'off_track')]).toEqual(['On track', 'At risk', 'Off track']);
     expect([projectStatusWord('ar', 'on_track'), projectStatusWord('ar', 'at_risk'), projectStatusWord('ar', 'off_track')]).toEqual(['في المسار الصحيح', 'معرّض للخطر', 'خارج المسار']);
-    expect(Object.values(ar.reporting.status.words)).not.toContain(ar.confidence.at_risk);
+    expect(ar.confidence.at_risk).toBe(ar.reporting.status.words.at_risk);
   });
 
   it('say since when, and when it was updated, in the project’s time zone', () => {
@@ -279,7 +279,7 @@ describe('the other readers’ words (section 9.2)', () => {
       '2 commitments owed to another party or carrying a contract date have their owner’s latest answer at risk or will miss: Production environment ready (Rami Aoun); Go-live (Layla Haddad and Yousef Karim).',
     ]);
     expect(reasonLines('ar', { ...reason, count: 3 }, 'sponsor', { money: SAR })).toEqual([
-      'في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: 3 التزامات من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها.',
+      'معرّضة للخطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: 3 التزامات من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها.',
     ]);
   });
 

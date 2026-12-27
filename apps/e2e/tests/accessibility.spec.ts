@@ -750,7 +750,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.getByRole('button', { name: commitmentPageWords(locale, '2027-03-10').party.how }).first().click();
         const how = page.getByRole('dialog');
         await settled(how);
-        await how.getByRole('button', { name: locale === 'en' ? 'At risk' : 'في خطر', exact: true }).click();
+        await how.getByRole('button', { name: locale === 'en' ? 'At risk' : 'معرّض للخطر', exact: true }).click();
         await expect(page.getByRole('textbox', { name: locale === 'en' ? 'What would help? (optional)' : 'ما الذي قد يساعد؟ (اختياري)' })).toBeVisible();
         await check(page);
       });

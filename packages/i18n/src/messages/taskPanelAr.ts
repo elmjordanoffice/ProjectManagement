@@ -101,7 +101,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     levels: {
       sure: { words: 'ستُنجز في موعدها', does: 'إجابة مؤكدة' },
       likely: { words: 'ستُنجز في موعدها على\u00A0الأرجح', does: 'إن لم يتغيّر شيء' },
-      at_risk: { words: 'في خطر', does: 'قد تتأخر' },
+      at_risk: { words: 'معرّضة للخطر', does: 'قد تتأخر' },
       will_miss: { words: 'ستتأخر', does: 'تحتاج إلى موعد جديد' },
     },
     saved: 'حُفظت اليوم',

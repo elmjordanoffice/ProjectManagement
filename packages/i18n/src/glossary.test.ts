@@ -30,9 +30,6 @@ interface Rule {
   allowed?: (key: string, value: string) => boolean;
 }
 
-/** Facts Deputy reads in the recorded habit set, in the words they were recorded with. */
-const RECORDED_AT_RISK = new Set(['privateReview.facts.at_risk', 'privateReview.facts.at_risk_late', 'privateReview.facts.overdue_no_sign']);
-
 const RULES: Rule[] = [
   // The forecast's chances are counted from the project's own stretches; «احتمالية» reads as a stated probability (docs/foresight.md section 16.2).
   { idea: 'chances', use: 'الفرص', rejects: /احتمالي/ },
@@ -105,14 +102,6 @@ const RULES: Rule[] = [
   { idea: 'due date', use: 'موعد الاستحقاق', rejects: /تاريخ (?:ال)?استحقاق/ },
   { idea: 'due line', use: 'الاستحقاق {date}', rejects: /موعد استحقاق «\{name\}» \{/ },
   { idea: 'needed by', use: 'مطلوب بحلول', rejects: /الموعد المطلوب/ },
-  // A project's status is «معرّض للخطر»; a commitment is «في خطر». The three facts of the private review are read by
-  // Deputy in the recorded habit set, so they stay as recorded until a live run records them again.
-  {
-    idea: 'commitment at risk',
-    use: 'في خطر',
-    rejects: /معرّ?ض/,
-    allowed: (key) => key === 'reporting.status.words.at_risk' || key.startsWith('portfolio.sentence.') || RECORDED_AT_RISK.has(key),
-  },
   // «وفق الخطة» alone is the plan's own date; a forecast from it is said in full, or its reader takes it for the plan's.
   {
     idea: 'a date if the rest goes to plan',
@@ -250,7 +239,6 @@ describe('the Arabic glossary', () => {
       ['handheld.quickAdd.due', 'تاريخ الاستحقاق'],
       ['overview.guestDue', 'موعد استحقاق «{name}» {date}.'],
       ['notHeard.messageLine', '«{name}»: الموعد المطلوب {date}'],
-      ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
       ['visuals.workBar.trouble', 'متعثّر {late}'],
       ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
       // What the conversation's words turn down (docs/conversation.md section 16.2).
@@ -285,6 +273,8 @@ const EVERYWHERE: Pick<Rule, 'idea' | 'use' | 'rejects'>[] = [
   { idea: 'clause', use: 'البند', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?مادة(?![\u0621-\u064A])/ },
   { idea: 'Documents', use: 'المستندات', rejects: /وثائق|وثيقة/ },
   { idea: 'dependency', use: 'اعتمادية', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?تبعي(?:ة|ات)/ },
+  // One word for at risk, of a project, a commitment or a task (decision of 27 December 2026): «معرّض», «معرّضة», «معرّضان للخطر».
+  { idea: 'at risk', use: 'معرّض للخطر', rejects: /(?<![\u0621-\u064A])[وف]?في خطر(?![\u0621-\u064A]| ?[«{])/ },
   { idea: 'go-live', use: 'التشغيل', rejects: /(?<![\u0621-\u064A])[وفبكل]?(?:ال)?إطلاق|بدء (?:ال)?تشغيل/ },
 ];
 
@@ -298,8 +288,8 @@ describe('one word for each idea, in every string of the app, the server and the
   });
 
   it('and the other word for each is found', () => {
-    expect(['المادة 6.2', 'فتح الوثائق', 'كما تذكره التبعية «أ»', 'موعد بدء التشغيل'].map((said) => EVERYWHERE.find(({ rejects }) => rejects.test(said))?.idea)).toEqual(['clause', 'Documents', 'dependency', 'go-live']);
-    expect(['صاغ مواد الانطلاق', 'المستندات', 'الاعتماديات', 'بعد التشغيل', 'لا مستند بعد'].filter((said) => EVERYWHERE.some(({ rejects }) => rejects.test(said)))).toEqual([]);
+    expect(['المادة 6.2', 'فتح الوثائق', 'كما تذكره التبعية «أ»', '{count} في خطر', 'موعد بدء التشغيل'].map((said) => EVERYWHERE.find(({ rejects }) => rejects.test(said))?.idea)).toEqual(['clause', 'Documents', 'dependency', 'at risk', 'go-live']);
+    expect(['صاغ مواد الانطلاق', 'المستندات', 'الاعتماديات', 'بعد التشغيل', 'لا مستند بعد', 'معرّض للخطر', 'خطر جديد', 'في المخاطر', 'ذُكر في خطر «{title}»'].filter((said) => EVERYWHERE.some(({ rejects }) => rejects.test(said)))).toEqual([]);
   });
 });
 
