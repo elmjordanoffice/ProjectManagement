@@ -71,14 +71,14 @@ describe('a payment request whose passages have no clause number', () => {
         'Counted as accepted on 8 March 2027 under the contract',
         `The contract: “${isolate('the words of 3')}”`,
         `The contract: “${isolate('the words of 4')}”`,
-        'VAT: Excluding VAT, as the contract states',
+        'VAT: Added on the invoice, as the contract states',
       ]),
     );
     expect(en.join('\n')).not.toContain('Clause');
-    expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'en'))).toContain('VAT: Including VAT, as the contract states');
+    expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'en'))).toContain('VAT: Included in the amount, as the contract states');
     const ar = texts(layoutOutgoing(source(unnumbered), 'ar'));
-    expect(ar).toEqual(expect.arrayContaining([`العقد: «${isolate('the words of 4')}»`, 'ضريبة القيمة المضافة: غير شامل ضريبة القيمة المضافة، كما ينص العقد']));
-    expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'ar'))).toContain('ضريبة القيمة المضافة: شامل ضريبة القيمة المضافة، كما ينص العقد');
+    expect(ar).toEqual(expect.arrayContaining([`العقد: «${isolate('the words of 4')}»`, 'ضريبة القيمة المضافة: تُضاف في الفاتورة، كما ينص العقد']));
+    expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'ar'))).toContain('ضريبة القيمة المضافة: مشمولة في المبلغ، كما ينص العقد');
   });
 
   it('shows a reader who may not read the quotes where each comes from, and whose copy has the full text', () => {

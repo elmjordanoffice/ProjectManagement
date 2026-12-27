@@ -368,7 +368,7 @@ An acceptance is frozen once its payment request is approved.
 | Heading | "Payment request 1", the project, from our organisation to the client party |
 | Milestone | Its name, with "Accepted on 10 March 2027 in Almodeer by Salma Rahman", or the evidence, or "Counted as accepted on {date} under clause 7.3" with the quote |
 | Basis | The instalment's quote (8.2: "20% on acceptance of the solution design document") and the fee's quote (8.1) |
-| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "Excluding VAT (clause 8.1)" |
+| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "VAT: Added on the invoice (clause 8.1)" |
 | When it is due | The quote from 8.3. Before the invoice is received: "Due 45 days after Qamar receives the valid invoice". After: "Due by Saturday 24 April 2027 (not a working day)" |
 | Signature | One block, for our organisation |
 

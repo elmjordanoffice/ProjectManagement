@@ -24,7 +24,7 @@ const holding = (on: boolean) => {
 };
 const TRIES = 40;
 
-/** Presses what a person would press, one after the other, so that the picture shows what comes of it. */
+/** Presses what a person would press, one after the other, so that the picture shows what comes of it: in an open panel first, since that is in front. */
 export function Pressed({ each, children }: { each: readonly Name[]; children: ReactNode }) {
   useEffect(() => {
     let left = [...each];
@@ -33,7 +33,7 @@ export function Pressed({ each, children }: { each: readonly Name[]; children: R
     const wait = setInterval(() => {
       const next = left[0];
       const at =
-        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => named(el, next));
+        next && [...document.querySelectorAll('[role="dialog"]'), document].flatMap((el) => [...el.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')]).find((el) => named(el, next));
       if (at) {
         at.click();
         left = left.slice(1);

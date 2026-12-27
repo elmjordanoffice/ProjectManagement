@@ -97,7 +97,7 @@ export const closureAr: typeof closureEn = {
     agreement: 'بموجب {agreement}',
     /** يقرؤه النائب في السطر H1 كما سُجِّل في تقييمه، فلا يُغيَّر حتى تسجيل تشغيل حيّ (docs/closure-and-portfolio.md القسم 11.2)؛ ويُعرض `packNumbered`. */
     numbered: 'الملف {k} · {date}',
-    packNumbered: 'الحزمة {k} · {date}',
+    packNumbered: 'حزمة الإغلاق {k} · {date}',
     preparedBy: 'الإعداد: {name}',
     sections: {
       summary: 'الموجز',
@@ -154,12 +154,6 @@ export const closureAr: typeof closureEn = {
   link: {
     history: 'أُنشئ الرابط في {date} · {name}، وتنتهي صلاحيته في {expires}؛ {opens}، آخرها في {last}.',
     historyUnopened: 'أُنشئ الرابط في {date} · {name}، وتنتهي صلاحيته في {expires}؛ ولم يُفتح بعد.',
-  },
-  send: {
-    unread: {
-      team: 'تتضمن {items}، ولا يقرؤها الفريق خارج هذه الحزمة.',
-      observer: 'تتضمن {items}، ولا يقرؤها المراقبون خارج هذه الحزمة.',
-    },
   },
   answer: {
     archived: 'هذا المشروع مؤرشف. ويمكن تسجيل الرد بعد استعادته.',

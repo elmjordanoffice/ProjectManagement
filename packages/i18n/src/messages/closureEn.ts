@@ -81,7 +81,7 @@ export const closureEn = {
     agreement: 'Under {agreement}',
     /** H1 as Deputy reads it in its recorded evaluation; the document shows `packNumbered`. */
     numbered: 'Pack {k} · {date}',
-    packNumbered: 'Pack {k} · {date}',
+    packNumbered: 'Closure pack {k} · {date}',
     preparedBy: 'Prepared by {name}',
     sections: {
       summary: 'Summary',
@@ -140,12 +140,6 @@ export const closureEn = {
   link: {
     history: 'Link made by {name} on {date}, expires {expires}; {opens}, last on {last}.',
     historyUnopened: 'Link made by {name} on {date}, expires {expires}; not opened yet.',
-  },
-  send: {
-    unread: {
-      team: 'Holds {items}, which the team does not read on its own.',
-      observer: 'Holds {items}, which observers do not read on their own.',
-    },
   },
   answer: {
     archived: 'This project is archived. An answer can be recorded once it is restored.',

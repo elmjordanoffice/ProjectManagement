@@ -131,7 +131,7 @@ export function NoConnection() {
 }
 
 /** Beside the button that was pressed. What was typed or chosen stays. Where it says why, that says what to do as well. */
-export function NotSaved({ error, why }: NotSavedProps) {
+export function NotSaved({ error, why, what }: NotSavedProps) {
   const { locale, m } = useLook();
   const { notSaved, tryAgain } = partsWords(locale);
   const known = !error || ['ours', 'unknown'].includes(faultOf(error));
@@ -139,7 +139,7 @@ export function NotSaved({ error, why }: NotSavedProps) {
     <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>
       <Warning beside="note" size={18} />
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
-        {!known ? saveErrorText({ m }, error) : why ? notSaved : `${notSaved} ${tryAgain}`}
+        {!known && !what ? saveErrorText({ m }, error) : why ? (what ?? notSaved) : `${what ?? notSaved} ${tryAgain}`}
         {why ? ' ' : null}
         {why ? (
           <Words weight="400" tone="mute">
@@ -166,14 +166,14 @@ export function Nothing({ words, start }: NothingProps) {
 }
 
 /** What this person can't open. The same words whether it doesn't exist or isn't theirs, so nothing leaks. */
-export function NotShared({ back }: NotSharedProps) {
+export function NotShared({ back, words }: NotSharedProps) {
   const { c, locale, scale } = useLook();
   return (
     <View style={{ alignSelf: 'stretch', paddingVertical: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon icon={LockSimpleIcon} size={20 * Math.min(scale, 1.6)} color={c.ink} />
         <Words weight="600" heading={1} landing balance={false} style={{ flexShrink: 1 }}>
-          {partsWords(locale).notShared}
+          {words ?? partsWords(locale).notShared}
         </Words>
       </View>
       <Acts>

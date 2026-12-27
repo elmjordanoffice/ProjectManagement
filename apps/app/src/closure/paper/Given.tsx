@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { PACK_LINK_DAYS } from '@almodeer/domain';
+import { PACK_LINK_DAYS, shareChoices } from '@almodeer/domain';
 import { closurePaperWords, inMarks, interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
 import { Block, Note, opened, People, ShownLink } from '../../links/giving';
@@ -13,12 +13,13 @@ import { HowPanel, type HowSent } from '../../links/HowPanel';
 import { Links } from '../../links/LinksPanel';
 import type { Made } from '../../links/made';
 import { useTRPC } from '../../lib/trpc';
-import { allowedShare, shareTicks } from '../../reports/delivery/words';
+import { allowedShare } from '../../reports/delivery/words';
 import { usePeople } from '../../screens/hooks';
 import { lostOf, untilHere } from '../../ui/untilHere';
 import { useClosureList, usePackLinks, type ManagerPack } from '../data';
 import { usePackRefusal } from '../refusals';
 import { packName } from './facts';
+import { holdsFor } from './beside';
 import type { PackSteps } from './usePackSteps';
 
 export const STAGES = '/report/stages';
@@ -150,12 +151,7 @@ function ToGive(props: GivenProps) {
   const how = kept ?? { on: today, share: [], to: first };
   const to = sending?.people.filter((p) => how.to.includes(p.id)) ?? [];
   const day = slipDay({ locale, today }, how.on);
-  // A role is refused for what the pack holds, and for each file that it doesn't read on its own, by name.
-  const roles = shareTicks(locale, sending?.refusals ?? []).map(({ role, reasons }) => {
-    const items = sending?.unread.find((u) => u.role === role)?.items.map((i) => isolateName(locale, i.replace(/[.\s]+$/, ''))).join(locale === 'ar' ? '؛ ' : '; ');
-    const unread = items && role !== 'sponsor' ? interpolate(m.closure.send.unread[role], { items }) : null;
-    return { id: role, words: m.outgoing.shareRoles[role], why: [...reasons, unread].filter(Boolean).join(' ') || null };
-  });
+  const roles = shareChoices(sending?.refusals ?? []).map(({ role, refused: held }) => ({ id: role, words: m.outgoing.shareRoles[role], why: role === 'sponsor' ? null : holdsFor(locale, role, held, sending?.unread.find((u) => u.role === role)?.items.length ?? 0) }));
   const Mark = taken ? Go : Second;
   const mark = () => {
     if (!sending) return;

@@ -9,7 +9,7 @@ export const closurePaperEn = {
   states: { draft: 'Draft', approved: 'Approved', sent: 'Waiting for the answer', accepted: 'Accepted', signed: 'Signed', returned: 'Returned', cancelled: 'Cancelled' },
   /** On the sheet, in the pack's own language. */
   sheet: {
-    numbered: 'Pack {k}, {date}',
+    numbered: 'Closure pack {k}, {date}',
     for: 'For {party}',
     late: plural({ one: '1 day late', other: '{count} days late' }),
     early: plural({ one: '1 day early', other: '{count} days early' }),
@@ -94,15 +94,22 @@ export const closurePaperEn = {
   /** Beside a draft. */
   note: {
     yours: 'What stands beside the sheet is for you. {party} never gets it.',
-    from: { title: 'What pack {k} was returned for', body: '“{what}”', plain: 'It was made from pack {k}.' },
+    from: {
+      title: 'What pack {k} was returned for',
+      body: '“{what}”',
+      plain: 'It was made from pack {k}.',
+      /** Where no file of this pack is other than pack {k}'s was. */
+      same: 'Its files are still those of pack {k}.',
+      since: 'New since pack {k}: {what}',
+    },
     deputy: 'Deputy wrote this from the records.',
     deputyPart: 'Deputy wrote this, and {name} changed it.',
     own: '{name} wrote this.',
     code: 'Almodeer’s own words.',
     byHand: 'A hand-written test answer, not from Deputy.',
     changedBy: '{name} changed it.',
-    dropped: plural({ one: 'One line that no record bears out was left out.', other: '{count} lines that no record bears out were left out.' }),
-    writing: 'Deputy is writing the opening words.',
+    dropped: 'What no record bears out was left out of it.',
+    writing: 'Deputy is writing new opening words. Approving now keeps these.',
     failed: 'Deputy couldn’t write them. The words it had stay.',
     off: 'Deputy isn’t set up here.',
     change: 'Change it',
@@ -125,11 +132,11 @@ export const closurePaperEn = {
     date: 'Change the date',
   },
   /** A pack with nothing in it yet. */
-  empty: { title: 'Nothing to hand over yet', body: 'Files can go with the pack once they are in Documents.', documents: 'Open Documents' },
+  empty: { title: 'No file to hand over yet', body: 'Add one to Documents, and it can go with the pack. To hand over the certificate alone, approve the pack from the menu.', documents: 'Open Documents' },
   files: {
     title: 'Not in the pack',
-    body: '{party} can’t see these yet. Adding one shares it with them.',
-    new: '{party} hasn’t had these',
+    body: 'Adding one shares it with them.',
+    new: 'Not shared here with {party} yet',
     had: '{party} has had these already',
     kept: 'Kept on tasks',
     keptNote: 'A file on a task goes with a pack once it is in Documents.',
@@ -152,7 +159,7 @@ export const closurePaperEn = {
     opensNone: 'It opens the pack, without an account, until {date}.',
     copyFailed: 'The link couldn’t be copied. Here it is, to copy yourself.',
     download: 'Download',
-    other: 'Another day, or other people',
+    other: 'Give it on another day, or to other people',
     whom: 'Say who it goes to',
     nobody: 'Say who it goes to first.',
     today: 'Mark as given today',
@@ -191,17 +198,21 @@ export const closurePaperEn = {
   },
   cancelled: { title: 'This pack was cancelled', body: 'It stays in the project’s history. Nothing in it reached {party}.' },
   how: {
-    title: 'How it was given',
-    on: 'Given on',
+    title: 'Who gets it, and when',
+    on: 'The day they get it',
     today: 'Today, {date}',
     approvedToday: 'It was approved today, so it can’t have gone earlier.',
     first: 'the day it was approved',
     early: 'It was approved on {date}, so it can’t have gone earlier.',
-    to: 'Who it went to',
+    to: 'Who gets it',
     toNote: 'The people of {party} that you know of.',
     readers: 'Who else reads it here',
     readersNote: 'The managers always can, and {party} once it is given to them.',
     keep: 'Keep these',
+    /** Why a role can't read it here, in one line: what the pack holds that the role doesn't see. */
+    holds: { team: 'Holds {what} the team doesn’t see', observer: 'Holds {what} observers don’t see' },
+    kinds: { budget: 'budget figures', internal_entries: 'internal entries', decisions: 'decisions', payments: 'payments', changes: 'change requests', pm_needs: 'requests to the sponsor' },
+    files: plural({ one: '1 file', other: '{count} files' }),
   },
   links: {
     title: 'Links to this pack',
@@ -221,6 +232,9 @@ export const closurePaperEn = {
     ready: 'Ready until {date}',
     old: { stale: 'The pack changed since it was made.', itemChanged: 'A file changed since the pack was approved.', itemUnprintable: 'The copy of one file couldn’t be printed.', tooLarge: 'The files come to more than 1 GB.', failed: 'It couldn’t be put together.', approvalStale: 'The pack changed since it was made.' },
     made: 'Put together before',
+    didnt: 'It didn’t download.',
+    changed: '{name} changed since the pack was approved.',
+    reopen: 'Reopen the pack',
     failed: 'The file couldn’t be made. Try again.',
   },
   record: {
@@ -239,6 +253,8 @@ export const closurePaperEn = {
   /** For whoever answers it. */
   answer: {
     ask: 'Do you accept the handover?',
+    /** Beside the question, where some of what is handed over can't be read. */
+    lacks: plural({ one: '1 file can’t be opened. Ask {organisation} for it before you answer.', other: '{count} files can’t be opened. Ask {organisation} for them before you answer.' }),
     by: 'Please answer by {date}.',
     was: 'The answer was due by {date}.',
     label: 'Your answer',
@@ -300,7 +316,7 @@ export const closurePaperEn = {
     prepare: 'Prepare a pack',
     prepareSaid: 'Prepare a pack for {party}',
   },
-  notHere: 'It may not be shared with you, or its project may be archived. A link to the pack still opens it for as long as the link lasts.',
+  notHere: 'This pack isn’t shared with you, or its project is archived. A link to it still opens for as long as it lasts.',
   language: 'The language of the pack',
   languages: { en: 'English', ar: 'العربية' },
 };

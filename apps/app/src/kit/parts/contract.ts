@@ -729,6 +729,8 @@ export interface NotSavedProps {
   error?: unknown;
   /** When the server says why in words a person can use. */
   why?: string;
+  /** What didn't happen, where that isn't keeping something: "It didn't download." */
+  what?: string;
 }
 /** `Nothing`: one line on what belongs here, and the one way to start. */
 export interface NothingProps {
@@ -738,6 +740,8 @@ export interface NothingProps {
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {
   back: Way;
+  /** Where the usual words say too little of why. They still don't say which of the reasons it is. */
+  words?: string;
 }
 /** `ChangedMeanwhile`: someone else changed what was being edited: both values, as two choices. */
 export interface ChangedMeanwhileProps {

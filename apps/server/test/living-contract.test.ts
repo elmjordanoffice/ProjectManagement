@@ -409,7 +409,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
         'Total fee: SAR 4,800,000.00',
         'Instalment: 20%',
         'Amount requested: SAR 960,000.00',
-        'VAT: Excluding VAT (clause 8.1)',
+        'VAT: Added on the invoice (clause 8.1)',
         'Due 45 days after Qamar Health Cluster receives the valid invoice',
         'This is a payment request, not a tax invoice. Issue the invoice from your finance system.',
       ]),

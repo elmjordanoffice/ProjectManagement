@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { closurePaperWords, deputyDoneWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { useForm } from '../../drafts/useDraft';
 import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
@@ -23,14 +23,15 @@ import { InLanguage } from '../../links/InLanguage';
 import { stillOpens, type Made } from '../../links/made';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { REPORTS_PAGE } from '../../reports/page/hrefs';
+import { useNav } from '../../shell/nav';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { lostOf } from '../../ui/untilHere';
-import { useClosureList, usePack, usePackLinks, usePackOffers, type ManagerPack, type SharedPack } from '../data';
+import { usePack, usePackLinks, usePackOffers, type ManagerPack, type SharedPack } from '../data';
 import { ItemChanged, usePackRefusal } from '../refusals';
 import { Answering, type Typed } from './Answering';
-import { lineName, spotOf, useDraftNotes, useInOrOut, useToSettle, type ToSettle } from './DraftNotes';
+import { lineName, MadeFrom, spotOf, useDraftNotes, useInOrOut, useReturned, useToSettle, type ToSettle } from './DraftNotes';
 import { packName, partOf, shortName, type SheetItem } from './facts';
 import { Given, LinksPanel, packHref, STAGES } from './Given';
 import { downloadProblem } from './fileProblem';
@@ -40,12 +41,14 @@ import { usePackSteps, type PackSteps } from './usePackSteps';
 
 export function PackPage({ id }: { id: string }) {
   const { locale, m } = useLook();
-  const { projectRole } = useSession();
+  const { projectRole, todayHref } = useSession();
   const read = usePack(id);
   const pack = read.data;
   // Whoever leads the project finds its packs with its stages; anyone else found this one among the reports they were sent.
   const leads = pack ? pack.view === 'manager' : projectRole === 'manager' || projectRole === 'co_manager';
-  const back = leads ? { words: m.nav.stages, href: STAGES } : { words: m.reports.page.title, href: REPORTS_PAGE };
+  // A reader without reports of their own has no such page.
+  const reports = useNav().pages.some((p) => p.key === 'reports');
+  const back = leads ? { words: m.nav.stages, href: STAGES } : reports ? { words: m.reports.page.title, href: REPORTS_PAGE } : { words: m.nav.overview, href: todayHref };
   const name = packName(locale, pack?.number ?? 1);
   useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: !read.error });
   const [chosen, setChosen] = useState<Locale | null>(null);
@@ -56,24 +59,12 @@ export function PackPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} words={closurePaperWords(locale).notHere} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const languages = pack.documents.map((d) => d.language as Locale);
   const language = languages.find((l) => l === (chosen ?? locale)) ?? languages[0]!;
   const shown = { name, back, language, languages, onLanguage: setChosen };
   return pack.view === 'manager' ? <Managed key={pack.id} pack={pack} {...shown} /> : <ToRead key={pack.id} pack={pack} {...shown} />;
-}
-
-/** A pack that this person can't open, and where they may still find it. */
-function NotHere({ back }: { back: Shown['back'] }) {
-  return (
-    <View style={{ rowGap: 12 }}>
-      <NotShared back={back} />
-      <Words as="note" tone="mute">
-        {closurePaperWords(useLook().locale).notHere}
-      </Words>
-    </View>
-  );
 }
 
 interface Shown {
@@ -106,8 +97,12 @@ function ToRead({ pack, name, back, language, languages, onLanguage }: { pack: S
   });
   const organisation = isolateName(locale, pack.organisation);
   const asks = pack.canAnswer;
+  // On a phone the question is over the sheet. Its button is there once the question has gone out of sight, so it is never asked twice at once.
+  const [tall, setTall] = useState(Infinity);
+  const [past, setPast] = useState(false);
   return (
     <Paper
+      onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > tall)}
       name={name}
       state={asks ? m.closure.awaitingYou : words.states[pack.state]}
       back={back}
@@ -116,12 +111,12 @@ function ToRead({ pack, name, back, language, languages, onLanguage }: { pack: S
       end={<InLanguage label={words.language} language={language} languages={languages} onLanguage={onLanguage} />}
       follows
       aside={
-        <View ref={spots.spot('question')}>
+        <View ref={spots.spot('question')} onLayout={(e) => setTall(e.nativeEvent.layout.height)}>
           <Answering pack={pack} language={language} form={form} />
         </View>
       }
       foot={
-        asks && !choice && layout === 'phone' ? (
+        asks && !choice && past && layout === 'phone' ? (
           <Go
             wide
             onPress={() => {
@@ -210,12 +205,14 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   if (made && (draft || !stillOpens(made, links))) setMade(null);
   const offers = usePackOffers(pack.id, edits);
   const settling = useToSettle(pack, language);
+  const returned = useReturned(pack);
   const shut = useShut(open, setOpen);
   const notes = useDraftNotes({
     pack,
     language,
     steps,
     settling,
+    returned,
     offers: offers.data?.offers ?? null,
     offersLost: lostOf(offers),
     onWords: () => setOpen({ is: 'words' }),
@@ -309,7 +306,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
         follows={!draft}
         aside={
           draft ? (
-            <Beside pack={pack} failed={failed} />
+            <Beside pack={pack} returned={returned} bare={empty && !some} failed={failed} />
           ) : (
             <Given
               pack={pack}
@@ -352,7 +349,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       {open?.is === 'add' ? <AddPanel pack={pack} steps={steps} offers={offers} onAdded={(id) => settling.settle(id)} onClose={shut} /> : null}
       {open?.is === 'entries' ? <EntriesPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'by' ? <ByPanel pack={pack} steps={steps} onClose={shut} /> : null}
-      {open?.is === 'download' ? <DownloadPanel pack={pack} language={language} onClose={shut} onTaken={() => setTaken(pack.version)} /> : null}
+      {open?.is === 'download' ? <DownloadPanel pack={pack} steps={steps} language={language} onClose={shut} onTaken={() => setTaken(pack.version)} /> : null}
       {open?.is === 'links' ? <LinksPanel pack={pack} steps={steps} made={made} onLink={link} onStopped={(id) => setMade((was) => (was?.id === id ? null : was))} onClose={shut} /> : null}
       {open?.is === 'record' ? <RecordPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'cancel' ? <CancelPanel pack={pack} steps={steps} onClose={shut} /> : null}
@@ -363,39 +360,28 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   );
 }
 
-/** A pack that was made from a returned one says what that was returned for, so that it is there while this one is put right. */
-function ReturnedFor({ number }: { number: number }) {
-  const { locale } = useLook();
-  const w = closurePaperWords(locale).note.from;
-  const k = formatNumber(locale, number);
-  const what = useClosureList().data?.packs.find((p) => p.number === number)?.reason?.trim();
-  return what ? (
-    <View style={{ marginTop: 14, rowGap: 2 }}>
-      <Words as="note" weight="600">
-        {interpolate(w.title, { k })}
-      </Words>
-      <Words as="note" record="whole">
-        {interpolate(w.body, { what: isolateName(locale, what) })}
-      </Words>
-    </View>
-  ) : (
-    <Words as="note" tone="mute" style={{ marginTop: 14 }}>
-      {interpolate(w.plain, { k })}
-    </Words>
-  );
-}
-
 /** At the head of a draft's column: what approving does, and whose the notes are. */
-function Beside({ pack, failed }: { pack: ManagerPack; failed: unknown }) {
+function Beside({ pack, returned, bare, failed }: { pack: ManagerPack; returned: ReturnType<typeof useReturned>; /** No file is in it, and none is there to add. */ bare: boolean; failed: unknown }) {
   const { locale } = useLook();
+  const words = closurePaperWords(locale);
   const refused = usePackRefusal(pack.party);
   return (
     <View style={{ gap: 8 }}>
-      {pack.actions.approve ? <SendsNothing writing={pack.letter.drafting ? deputyDoneWords(locale).pack.approve : null} /> : null}
+      {bare ? (
+        <View>
+          <Words as="note" weight="600">
+            {words.empty.title}
+          </Words>
+          <Words as="note" tone="mute">
+            {words.empty.body}
+          </Words>
+        </View>
+      ) : null}
+      {pack.actions.approve ? <SendsNothing /> : null}
       <Words as="note" tone="mute">
-        {interpolate(closurePaperWords(locale).note.yours, { party: isolateName(locale, pack.party) })}
+        {interpolate(words.note.yours, { party: isolateName(locale, pack.party) })}
       </Words>
-      {pack.preparedFrom ? <ReturnedFor number={pack.preparedFrom} /> : null}
+      {returned ? <MadeFrom returned={returned} /> : null}
       {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
     </View>
   );
@@ -410,7 +396,10 @@ function Approve({ pack, steps: { approve }, settling, manager, first, onSettle,
   if (pack.archived) return null;
   const { waits, onlyFiles } = settling;
   // Before it is approved, what changed is brought in by putting the pack together again.
-  const why = (error: unknown) => (error instanceof ItemChanged && error.item ? `${interpolate(words.note.changed.title, { name: isolateName(locale, error.item) })}. ${words.note.changed.body}` : refused(error));
+  const why = (error: unknown) => {
+    const item = error instanceof ItemChanged ? error.called(locale) : null;
+    return item ? `${interpolate(words.note.changed.title, { name: item })}. ${words.note.changed.body}` : refused(error);
+  };
   return (
     <ApproveGo
       waits={pack.actions.approve ? null : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}

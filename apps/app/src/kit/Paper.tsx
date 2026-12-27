@@ -1,5 +1,5 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, ScrollView, View, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
 import { interpolate, type Locale } from '@almodeer/i18n';
 import { BAR_GROWS, corners, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
@@ -73,7 +73,7 @@ export interface PaperProps {
   /** For whoever has only this: no name over the sheet but its own title, and no notes. `end` stands over it, and goes with the page. What it has to say to them is its `aside`. */
   alone?: boolean;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
-  onScroll?: () => void;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** The parts of the sheet (`Part`), or its clauses. */
   children: ReactNode;
 }

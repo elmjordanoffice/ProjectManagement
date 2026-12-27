@@ -17,9 +17,9 @@ export type Sentences = Parameters<Client['closurePack']['editLetter']['mutate']
 export const together = (items: readonly { id: string }[]): string => items.map(({ id }) => id).sort().join(' ');
 
 /** A step that a file stops which changed since the pack was approved. */
-const held = <T extends { ok: boolean }>(said: T): Extract<T, { ok: true }> => {
+const held = <T extends { ok: boolean }>(pack: ManagerPack, said: T): Extract<T, { ok: true }> => {
   if (said.ok) return said as Extract<T, { ok: true }>;
-  throw new ItemChanged('item' in said && typeof said.item === 'string' ? said.item : '');
+  throw new ItemChanged('item' in said && typeof said.item === 'string' ? said.item : '', pack.sheet.items);
 };
 
 export function usePackSteps(pack: ManagerPack) {
@@ -56,7 +56,7 @@ export function usePackSteps(pack: ManagerPack) {
   const said = { onSuccess: refresh, onError: () => void refresh(), meta: { saysWhy: true } } as const;
   return {
     refresh,
-    approve: useMutation({ mutationFn: async (includeOnPurpose: boolean) => held(await client.approve.mutate({ ...at, includeOnPurpose })), ...said }),
+    approve: useMutation({ mutationFn: async (includeOnPurpose: boolean) => held(pack, await client.approve.mutate({ ...at, includeOnPurpose })), ...said }),
     reopen: useMutation({ mutationFn: () => client.reopen.mutate(at), ...said }),
     cancel: useMutation({ mutationFn: () => client.cancel.mutate(at), ...said }),
     fresh: useMutation({ mutationFn: () => onNow((on) => client.composeAgain.mutate(on)), ...said }),
@@ -81,9 +81,9 @@ export function usePackSteps(pack: ManagerPack) {
     newer: useChangeOf({ mutationFn: (of: { itemId: string; newerId: string }) => onNow((on) => client.useNewerVersion.mutate({ ...on, ...of })), ...said }, ({ itemId }) => itemId),
     line: useMutation({ mutationFn: ({ id, back }: { id: string; back: boolean }) => onNow(line(id, back)), ...said }),
     entry: useMutation({ mutationFn: (entryId: string) => onNow((on) => client.includeEntry.mutate({ ...on, entryId })), ...said }),
-    link: useMutation({ mutationFn: async (days: number) => held(await client.makeLink.mutate({ id: pack.id, days })), ...said }),
+    link: useMutation({ mutationFn: async (days: number) => held(pack, await client.makeLink.mutate({ id: pack.id, days })), ...said }),
     stop: useMutation({ mutationFn: (linkId: string) => client.revokeLink.mutate({ linkId }), ...said }),
-    markSent: useMutation({ mutationFn: async (how: Sent) => held(await client.markSent.mutate({ ...at, ...how })), ...said }),
+    markSent: useMutation({ mutationFn: async (how: Sent) => held(pack, await client.markSent.mutate({ ...at, ...how })), ...said }),
     record: useMutation({ mutationFn: (answer: Answer) => client.recordAnswer.mutate({ ...at, ...answer }), ...said }),
     again: useMutation({ mutationFn: () => client.prepareFrom.mutate({ id: pack.id }), ...said }),
     /** The same, made again later from the words that say what was done, on the pack as it is then. */

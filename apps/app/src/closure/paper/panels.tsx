@@ -1,8 +1,8 @@
 /** What opens over a closure pack: its opening words, files and entries to add, its day, its files to take along, an answer that came on paper, and asking before it is cancelled. */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { closurePaperWords, formatDate, interpolate, isolate, isolateName, itemChangedLine, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, formatDate, formatNumber, interpolate, isolate, isolateName, slipDay, type Locale } from '@almodeer/i18n';
 import { fileUrl, useArchiveItems, useThumbnails } from '../../archive/data';
 import { heldOf, plainCover } from '../../documents/held';
 import { KeepTaskFile } from '../../documents/KeepTaskFile';
@@ -19,6 +19,7 @@ import { useWrittenOver } from '../../registers/Stands';
 import { Asked, SurePanel } from '../../reports/paper/panels';
 import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
+import { domProps } from '../../ui/web';
 import { useClosureRefresh, usePackPackages, type ManagerPack, type PackOffer, type PackOffers } from '../data';
 import { ItemChanged, usePackRefusal } from '../refusals';
 import { useInOrOut } from './DraftNotes';
@@ -133,7 +134,9 @@ export function AddPanel({ pack, steps, offers, onAdded, onClose }: PanelOf & { 
   const states = { ...m.archive.lifecycle, ...words.sheet.lifecycle } as Record<string, string>;
   const dated = (o: PackOffer) => interpolate(words.sheet.day, { state: o.subKind === 'signed_copy' ? words.sheet.lifecycle.signedCopy : (states[o.lifecycle] ?? ''), date: formatDate(locale, o.datedOn, 'long') });
   // A picture's name says little of what is on it, so it is told apart by what its words say.
-  const note = (o: PackOffer) => (o.description && o.contentType?.startsWith('image/') ? `${o.description} ${dated(o)}` : dated(o));
+  const pictured = (o: PackOffer) => (o.description && o.contentType?.startsWith('image/') ? `${o.description} ${dated(o)}` : dated(o));
+  // Two versions of one plan have one name.
+  const note = (o: PackOffer) => (o.version && (o.versions ?? 1) > 1 ? `${interpolate(m.closure.items.version, { k: formatNumber(locale, o.version), n: formatNumber(locale, o.versions!) })}${locale === 'ar' ? '، ' : ', '}${pictured(o)}` : pictured(o));
   const add = (o: PackOffer) => inOrOut.files([{ type: o.packType, id: o.id }], name(o), true, () => onAdded(o.id));
   const list = (title: string, of: readonly PackOffer[], end: string, press: (o: PackOffer) => void, said: (o: PackOffer) => string, under?: string) =>
     of.length ? (
@@ -274,9 +277,10 @@ type What = 'pdf' | 'docx' | 'all';
 type PackLanguage = ManagerPack['language'];
 
 /** The pack as a file, or the pack and all it hands over in one. Putting that one together takes a moment, and it starts by itself once it is ready. */
-export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pack: ManagerPack; language: Locale; onClose: () => void; onTaken: () => void }) {
+export function DownloadPanel({ pack, steps: { reopen }, language: first, onClose, onTaken }: PanelOf & { language: Locale; onTaken: () => void }) {
   const { locale } = useLook();
-  const w = closurePaperWords(locale).download;
+  const { download: w, told } = closurePaperWords(locale);
+  const tell = useTell();
   const client = useTRPCClient();
   const refresh = useClosureRefresh();
   const refused = usePackRefusal(pack.party);
@@ -297,13 +301,13 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
         const ready = packages.find((x) => x.language === language && x.download);
         if (ready) return take.mutateAsync(ready.download!);
         const r = await client.closurePack.requestPackage.mutate({ id: pack.id, language });
-        if (!r.ok) throw new ItemChanged(r.item);
+        if (!r.ok) throw new ItemChanged(r.item, pack.sheet.items);
         setWaits(r.id);
         await refresh();
         return;
       }
       const r = await client.closurePack.exportLink.mutate({ id: pack.id, format: what, language });
-      if (!r.ok) throw new ItemChanged(r.item ?? '');
+      if (!r.ok) throw new ItemChanged(r.item ?? '', pack.sheet.items);
       await openFileLink(r.url);
       onTaken();
       onClose();
@@ -332,7 +336,15 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
               {building ? w.building : go.isPending ? w.preparing : w.go}
             </Go>
           </Acts>
-          {error ? <NotSaved error={error} why={error instanceof ItemChanged ? itemChangedLine(locale, error.item) : errorCode(error) ? refused(error) : w.failed} /> : null}
+          {error ? <NotSaved error={error} what={w.didnt} why={error instanceof ItemChanged || errorCode(error) ? refused(error) : undefined} /> : null}
+          {error instanceof ItemChanged && pack.actions.reopen ? (
+            <Acts>
+              <Act waiting={reopen.isPending} onPress={() => reopen.mutate(undefined, { onSuccess: ({ composed }) => { tell(composed ? told.reopened : told.reopenedAsItWas); onClose(); } })}>
+                {w.reopen}
+              </Act>
+            </Acts>
+          ) : null}
+          {reopen.error ? <NotSaved error={reopen.error} why={refused(reopen.error)} /> : null}
         </>
       }
     >
@@ -341,7 +353,7 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
           <Choices label={w.what} choices={(['pdf', 'docx', 'all'] as const).map((id) => ({ id, words: w.kinds[id], ...(id === 'all' ? { note: interpolate(w.allNote, { party: isolateName(locale, pack.party) }) } : {}) }))} chosen={what} onChoose={setWhat} />
         </Asked>
         <Asked title={w.language}>
-          {languages.length > 1 ? <Answers label={w.language} answers={languages.map((l) => ({ id: l, words: w.languages[l] }))} chosen={language} onAnswer={setLanguage} /> : <Words>{w.languages[language]}</Words>}
+          {languages.length > 1 ? <Choices label={w.language} choices={languages.map((l) => ({ id: l, words: w.languages[l] }))} chosen={language} onChoose={setLanguage} /> : <Words>{w.languages[language]}</Words>}
         </Asked>
         {what === 'all' && packages.length ? (
           <Asked title={w.made}>
@@ -382,6 +394,8 @@ export function RecordPanel({ pack, steps, onClose }: PanelOf) {
   const [how, setHow] = useState<'signed' | 'returned' | null>(null);
   const [said, setSaid] = useState('');
   const { record } = steps;
+  // What it lacks first is the panel's own question, so that isn't asked again beside the button.
+  const choice = useId();
   const lacks = !how ? w.title : how === 'returned' && !said.trim() ? w.reasonFirst : day ? null : w.on;
   return (
     <Panel
@@ -392,7 +406,7 @@ export function RecordPanel({ pack, steps, onClose }: PanelOf) {
       foot={
         <>
           <Acts>
-            <Go waiting={record.isPending} notYet={lacks} onPress={() => day && how && record.mutate({ signed: how === 'signed', on: day, reason: said.trim() || null }, { onSuccess: () => { tell(all.told.recorded); onClose(); } })}>
+            <Go waiting={record.isPending} notYet={lacks} whyAt={how ? undefined : choice} onPress={() => day && how && record.mutate({ signed: how === 'signed', on: day, reason: said.trim() || null }, { onSuccess: () => { tell(all.told.recorded); onClose(); } })}>
               {w.save}
             </Go>
           </Acts>
@@ -401,7 +415,9 @@ export function RecordPanel({ pack, steps, onClose }: PanelOf) {
       }
     >
       <View style={{ gap: 26 }}>
-        <Answers label={w.title} answers={[{ id: 'signed', words: w.signed }, { id: 'returned', words: w.returned }]} chosen={how} onAnswer={setHow} />
+        <View {...domProps({ id: choice })}>
+          <Answers label={w.title} answers={[{ id: 'signed', words: w.signed }, { id: 'returned', words: w.returned }]} chosen={how} onAnswer={setHow} />
+        </View>
         {how ? (
           <>
             <Field kind="lines" label={how === 'signed' ? w.exceptions : w.reason} {...(how === 'signed' ? { help: w.exceptionsHelp } : {})} value={said} onChange={(x) => setSaid(x.slice(0, 1000))} />

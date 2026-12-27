@@ -5,13 +5,14 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
-import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, interpolate, isolateName, joinList, personName, pluralise, type Locale } from '@almodeer/i18n';
 import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
-import type { ManagerPack, PackOffer } from '../data';
+import { useClosureList, usePack, type ManagerPack, type PackOffer } from '../data';
 import { usePackRefusal } from '../refusals';
+import { sinceReturned } from './beside';
 import { itemName, lateBy, partOf, shortName, type OpenLine, type SheetItem } from './facts';
 import type { PartKey } from './PackSheet';
 import { together, type PackSteps } from './usePackSteps';
@@ -30,7 +31,8 @@ export function useToSettle(pack: ManagerPack, language: Locale) {
   const draft = pack.state === 'draft' && pack.actions.edit;
   const flagged = new Set(pack.flagged.map((f) => f.id));
   const letter = pack.documents.find((d) => d.language === language)?.letter;
-  const stale = draft && pack.letter.deputy && !!letter?.stale && !settled.includes(OPENING);
+  // While Deputy writes new words, that and what approving keeps are said, and there is nothing to settle.
+  const stale = draft && pack.letter.deputy && !pack.letter.drafting && !!letter?.stale && !settled.includes(OPENING);
   const news = draft ? pack.sheet.items.filter((i) => flagged.has(i.id) && !settled.includes(i.id)) : [];
   const copies = draft ? pack.sheet.items.filter((i) => i.copyHeld === false && !settled.includes(`copy:${i.id}`)) : [];
   const lines = draft ? partOf(pack.sheet.open).shown.filter((l) => flagged.has(l.id) && !settled.includes(l.id)) : [];
@@ -45,11 +47,55 @@ export type ToSettle = ReturnType<typeof useToSettle>;
 /** Where the way through what must be settled leads for each: the part or the line it stands at. */
 export const spotOf = (settling: ToSettle, key: string): string => (key === NEW ? `file:${settling.news[0]?.id}` : key.startsWith('copy:') ? `file:${key.slice(5)}` : key);
 
+/** What the pack was returned for that this one was made from, the file those words speak of while it is still the same one, and what is new since. */
+export function useReturned(pack: ManagerPack) {
+  const { locale } = useLook();
+  const number = pack.preparedFrom;
+  const was = useClosureList().data?.packs.find((p) => p.number === number);
+  const before = usePack(number ? (was?.id ?? '') : '').data;
+  if (!number) return null;
+  const reason = was?.reason?.trim() || null;
+  const since = before ? sinceReturned(locale, reason ?? '', pack.sheet.items, before.sheet.items, pack.covers) : null;
+  return { number, reason, about: since?.about ?? null, fresh: since?.fresh ?? null };
+}
+type Returned = ReturnType<typeof useReturned>;
+
+/** What the earlier pack was returned for, in the words of whoever returned it. */
+function For({ returned: { number, reason } }: { returned: NonNullable<Returned> }) {
+  const { locale } = useLook();
+  const w = closurePaperWords(locale).note.from;
+  return reason ? (
+    <View style={{ rowGap: 2 }}>
+      <Words as="note" weight="600">
+        {interpolate(w.title, { k: formatNumber(locale, number) })}
+      </Words>
+      <Words as="note" record="whole">
+        {interpolate(w.body, { what: isolateName(locale, reason) })}
+      </Words>
+    </View>
+  ) : null;
+}
+
+/** At the head of a pack that was made from a returned one: what that was returned for, unless it stands beside the file it speaks of, and whether any file is another one since. */
+export function MadeFrom({ returned }: { returned: NonNullable<Returned> }) {
+  const { locale } = useLook();
+  const w = closurePaperWords(locale).note.from;
+  const { number, reason, about, fresh } = returned;
+  const k = formatNumber(locale, number);
+  return (
+    <View style={{ marginTop: 14, rowGap: 2 }}>
+      {reason && !about ? <For returned={returned} /> : <Quiet>{interpolate(w.plain, { k })}</Quiet>}
+      {fresh ? <Quiet>{fresh.length ? interpolate(w.since, { k, what: joinList(locale, fresh.map((name) => isolateName(locale, name))) }) : interpolate(w.same, { k })}</Quiet> : null}
+    </View>
+  );
+}
+
 export interface DraftNotesProps {
   pack: ManagerPack;
   language: Locale;
   steps: PackSteps;
   settling: ToSettle;
+  returned: Returned;
   offers: readonly PackOffer[] | null;
   /** They didn't come. */
   offersLost: ReactNode;
@@ -84,7 +130,7 @@ function Plain({ title, body, go, to }: { title: string; body?: string; go?: str
 }
 
 export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<PartKey | typeof OPENING, PartNote>>; file: (item: SheetItem) => LineNote | null; line: (line: OpenLine) => LineNote | null; gone: (part: 'payments' | 'open') => LineNote | null } {
-  const { pack, language, settling, offers, offersLost, steps, onAdd, onBy } = props;
+  const { pack, language, settling, returned, offers, offersLost, steps, onAdd, onBy } = props;
   const { layout, locale, scale } = useLook();
   const words = closurePaperWords(locale);
   const w = words.note;
@@ -108,21 +154,15 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const parts: Partial<Record<PartKey | typeof OPENING, PartNote>> = {
     [OPENING]: { asks: settling.stale, words: <Opening {...props} /> },
     ...(late && rest ? { delivered: { words: <Plain title={w.late.title} body={w.late.body} go={w.late.go} to={{ onPress: onAdd }} /> } } : {}),
-    ...(offers
+    ...(offers && (sheet.items.length || rest)
       ? {
           handed: {
             words: (
-              <View>
-                {sheet.items.length || rest ? (
-                  <Plain
-                    title={sheet.items.length ? interpolate(w.files.some, { n: formatNumber(locale, sheet.items.length), all: formatNumber(locale, sheet.items.length + rest) }) : w.files.none}
-                    {...(sheet.items.length ? { body: layout === 'phone' || scale >= 1.5 ? w.files.tick : w.files.press } : {})}
-                    {...(rest ? { go: words.menu.add, to: { onPress: onAdd } } : {})}
-                  />
-                ) : (
-                  <Plain title={words.empty.title} body={words.empty.body} />
-                )}
-              </View>
+              <Plain
+                title={sheet.items.length ? interpolate(w.files.some, { n: formatNumber(locale, sheet.items.length), all: formatNumber(locale, sheet.items.length + rest) }) : w.files.none}
+                {...(sheet.items.length ? { body: layout === 'phone' || scale >= 1.5 ? w.files.tick : w.files.press } : {})}
+                {...(rest ? { go: words.menu.add, to: { onPress: onAdd } } : {})}
+              />
             ),
           },
         }
@@ -161,12 +201,14 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
     const newest = offers?.find((o) => o.picked && o.id === item.id)?.newestId ?? null;
     // Said beside the file it is of, until the next press there.
     const failed = steps.files.of(item.id).error ?? steps.newer.of(item.id).error;
-    if (!asks && !newest && !failed) return null;
+    const said = returned?.about?.id === item.id;
+    if (!asks && !newest && !failed && !said) return null;
     return {
       key: item.id,
       asks,
       words: (
         <View style={{ rowGap: 16 }}>
+          {said ? <For returned={returned!} /> : null}
           {settling.news[0]?.id === item.id ? <News {...props} /> : null}
           {settling.copies.some((x) => x.id === item.id) ? <Copy item={item} {...props} /> : null}
           {newest ? <Newer item={item} newest={newest} {...props} /> : null}
@@ -346,7 +388,7 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const { letter } = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
   // While Deputy is at work a manager can still write them: what a person writes stays, and Deputy's come too late for it.
-  const writing = pack.letter.drafting || write.isPending ? <Quiet>{`${w.writing} ${deputyDoneWords(locale).pack.own}`}</Quiet> : null;
+  const writing = pack.letter.drafting || write.isPending ? <Quiet>{w.writing}</Quiet> : null;
   const unwritten = pack.letter.ended[language] === 'failed' ? <Quiet>{w.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
@@ -388,7 +430,7 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   return (
     <View>
       <Quiet>{wrote}</Quiet>
-      {letter.dropped > 0 ? <Quiet>{pluralise(locale, w.dropped, letter.dropped)}</Quiet> : null}
+      {letter.dropped > 0 ? <Quiet>{w.dropped}</Quiet> : null}
       {unwritten}
       <Acts>
         <Act small onPress={onWords} landing="words">

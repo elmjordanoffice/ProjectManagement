@@ -72,11 +72,11 @@ test.beforeAll(async ({ browser }) => {
 
 test('C4: Hana marks Pack 1 given with the team refused and the sponsor ticked; Salma reads it and downloads the photo through it; Yousef sees nothing', async ({ browser }) => {
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
-  await page.getByRole('button', { name: 'Another day, or other people' }).click();
-  const how = page.getByRole('dialog', { name: 'How it was given' });
+  await page.getByRole('button', { name: 'Give it on another day, or to other people' }).click();
+  const how = page.getByRole('dialog', { name: 'Who gets it, and when' });
   const readers = how.getByRole('group', { name: 'Who else reads it here' });
   await expect(readers.getByRole('checkbox', { name: /^The team/ })).toBeDisabled();
-  await expect(readers.getByText(/Holds payments, which the team does not see\./)).toBeVisible();
+  await expect(readers.getByText(/^Holds .*payments.* the team doesn’t see$/)).toBeVisible();
   await expect(how.getByRole('checkbox', { name: /^Salma Rahman/ })).toBeChecked();
   await readers.getByRole('checkbox', { name: /^The sponsor/ }).click();
   await expectAccessible(page);
@@ -145,7 +145,7 @@ test('C5: Salma returns Pack 1 with comments, Hana prepares Pack 2 from it, and 
   await expect(hana.getByRole('heading', { name: 'Returned, with what should change' })).toBeVisible();
   await expect(hana.getByText('The user guide has no Arabic edition.')).toBeVisible();
   await hana.getByRole('button', { name: 'Prepare pack 2' }).click();
-  await expect(hana.getByRole('article').getByText('Pack 2, 15 March 2027')).toBeVisible();
+  await expect(hana.getByRole('article').getByText('Closure pack 2, 15 March 2027')).toBeVisible();
   const pack2 = hana.url().split('/closure/')[1]!.split('?')[0]!;
   const photo = (await trpc<{ items: { id: string; title: string }[] }>(hana.request, 'archive.items', { projectId: QLR }, 'query')).items.find((i) => i.title === 'Go-live day')!.id;
   await approvedPack(hana, pack2, photo);

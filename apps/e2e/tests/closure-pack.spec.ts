@@ -85,7 +85,7 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   await expect(sheet.getByText('Please answer by 24 March 2027.')).toBeVisible();
   await expect(page.getByText('8 of the project’s 17 files')).toBeVisible();
   // Deputy's words are there before a file is added to what they were written about.
-  await expect(page.getByText('2 lines that no record bears out were left out.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('What no record bears out was left out of it.')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Add more files' }).click();
   const panel = page.getByRole('dialog', { name: 'Not in the pack' });
   await expect(panel.getByRole('button', { name: /^Put it in Documents/ })).toHaveCount(2);
@@ -150,7 +150,7 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await expect(page.getByRole('button', { name: 'Settle 3 things' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'The pack changed after this was written' })).toBeVisible();
   await page.getByRole('button', { name: 'Write it again' }).click();
-  await expect(page.getByText('2 lines that no record bears out were left out.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('What no record bears out was left out of it.')).toBeVisible({ timeout: 60_000 });
   await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026.'))).toBeVisible();
   await expect(page.getByText(drawn('A hand-written test answer, not from Deputy.'))).toBeVisible();
   // The heading licenses no state since the review of Phase 5 (finding 3): neither "hands over" nor the figure is kept.
