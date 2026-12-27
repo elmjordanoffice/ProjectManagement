@@ -14,6 +14,7 @@ import {
   EntryInputSchema,
   EntryNoteSchema,
   isIsoDate,
+  itemTitle,
   LESSON_SCOPES,
   LINK_RELATIONS,
   REGISTER_KINDS,
@@ -22,6 +23,7 @@ import {
   ReasonSchema,
   TagsSchema,
   type EntryView,
+  type FactLink,
   type ProposalView,
   type RegisterKind,
   type RegisterRef,
@@ -33,7 +35,8 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
-import { currentFacts, factById, todayOf } from '../living/load';
+import { clauseOf, currentFacts, factById, todayOf } from '../living/load';
+import { addTask } from '../plan/addTask';
 import { addEntry, checkedFields } from '../registers/addEntry';
 import { entryView, mustReadEntry, myPerson, peopleOf, readEntries, registerRole } from '../registers/load';
 
@@ -47,6 +50,26 @@ async function projectOfRow(tx: Tx, table: RegisterTable, id: string): Promise<s
   const row = (await tx.execute<{ project_id: string }>(sql`select project_id from ${sql.identifier(table)} where id = ${id}`)).rows[0];
   if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
   return row.project_id;
+}
+
+/** One end of a link: a record by its id, or a deliverable by its fact. */
+interface LinkEnd {
+  type: string;
+  id: string | null;
+  fact: FactLink | null;
+}
+
+async function insertLink(tx: Tx, orgId: string, projectId: string, from: LinkEnd, to: LinkEnd, relation: (typeof LINK_RELATIONS)[number]): Promise<string> {
+  return (
+    await tx.execute<{ id: string }>(
+      sql`insert into record_link (id, org_id, project_id, from_type, from_id, from_fact_id, from_fact_key, from_fact_hash, from_fact_label,
+            to_type, to_id, to_fact_id, to_fact_key, to_fact_hash, to_fact_label, relation, created_by)
+          values (app.uuidv7(), ${orgId}, ${projectId}, ${from.type}, ${from.id}, ${from.fact?.id ?? null}, ${from.fact?.key ?? null},
+            ${from.fact?.hash ?? null}, ${from.fact?.label ?? null}, ${to.type}, ${to.id}, ${to.fact?.id ?? null}, ${to.fact?.key ?? null},
+            ${to.fact?.hash ?? null}, ${to.fact?.label ?? null}, ${relation}, app.user_id())
+          returning id`,
+    )
+  ).rows[0]!.id;
 }
 
 type EntryRow = Awaited<ReturnType<typeof mustReadEntry>>;
@@ -494,21 +517,31 @@ export const registersRouter = router({
           if (e.type !== 'deliverable') return { type: e.type, id: e.id, fact: null };
           return { type: e.type, id: null, fact: factById(facts, e.factId, ['deliverable']).link };
         };
-        const from = end(input.from);
-        const to = end(input.to);
-        const row = (
-          await tx.execute<{ id: string }>(
-            sql`insert into record_link (id, org_id, project_id, from_type, from_id, from_fact_id, from_fact_key, from_fact_hash, from_fact_label,
-                  to_type, to_id, to_fact_id, to_fact_key, to_fact_hash, to_fact_label, relation, created_by)
-                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${from.type}, ${from.id}, ${from.fact?.id ?? null}, ${from.fact?.key ?? null},
-                  ${from.fact?.hash ?? null}, ${from.fact?.label ?? null}, ${to.type}, ${to.id}, ${to.fact?.id ?? null}, ${to.fact?.key ?? null},
-                  ${to.fact?.hash ?? null}, ${to.fact?.label ?? null}, ${input.relation}, app.user_id())
-                returning id`,
-          )
-        ).rows[0]!;
-        return row;
+        return { id: await insertLink(tx, ctx.orgId, input.projectId, end(input.from), end(input.to), input.relation) };
       }),
     ),
+
+  /**
+   * Makes the milestone that a deliverable is handed over with, for one that has none, and ties the two together in one step: named
+   * after it, on its own day, owed to the client. Its delivery and its acceptance are then recorded there. Deleting it undoes both.
+   */
+  milestoneFor: orgProcedure.input(projectInput.extend({ factId: z.uuid() })).mutation(({ ctx, input: { projectId, factId } }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, projectId);
+      const fact = factById(await currentFacts(tx, projectId), factId, ['deliverable']);
+      // Two presses at once take turns, and the second finds the first one's.
+      await tx.execute(sql`select 1 from project where id = ${projectId} for no key update`);
+      const has = await tx.execute(sql`select 1 from record_link where project_id = ${projectId} and ((from_type = 'deliverable' and from_fact_key = ${fact.key} and to_type = 'plan_task')
+                                                                                                   or (to_type = 'deliverable' and to_fact_key = ${fact.key} and from_type = 'plan_task')) limit 1`);
+      if (has.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      const client = (await tx.execute<{ id: string }>(sql`select id from party where project_id = ${projectId} and kind = 'client' order by created_at limit 1`)).rows[0];
+      const clause = fact.date ? clauseOf(fact) : null;
+      const { id, version } = await addTask(tx, ctx, {
+        projectId, name: itemTitle(fact.item).trim().slice(0, 300), milestone: true, deadline: fact.date ?? undefined, deadlineSource: clause ? `Clause ${clause}`.slice(0, 80) : undefined, owedToPartyId: client?.id,
+      });
+      return { task: { id, version }, linkId: await insertLink(tx, ctx.orgId, projectId, { type: 'deliverable', id: null, fact: fact.link }, { type: 'plan_task', id, fact: null }, 'related') };
+    }),
+  ),
 
   /** Removes a link, a manager's act. */
   unlink: orgProcedure.input(z.object({ linkId: z.uuid() })).mutation(({ ctx, input }) =>

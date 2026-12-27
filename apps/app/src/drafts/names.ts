@@ -83,6 +83,8 @@ export const DRAFTS = {
   clientAnswer: inProject,
   /** The client's answer to a delivery, on their Today: accepted or not, and the words that go with it. */
   deliveryAnswer: inProject,
+  /** A fact that is being added by hand, by its kind. */
+  newFact: inProject,
   factChange: inProject,
   factAside: inProject,
   contractTerms: inProject,

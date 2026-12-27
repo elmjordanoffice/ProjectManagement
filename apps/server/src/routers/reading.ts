@@ -28,6 +28,7 @@ import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
+import { addFact, changeClauses, giveBack, LONGEST_FIELD, takeBack, takeIn, typedItem, type Stood } from '../reading/byHand';
 import { citationsFor, latestRun, queueReading, shownRun } from '../reading/shared';
 import { keepDate, KEEP_AS, writtenIn } from '../reading/written';
 
@@ -36,9 +37,13 @@ const projectInput = z.object({ projectId: z.uuid() });
 export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 export type RunStep = 'extract' | 'issues' | 'questions' | 'done';
 
+const clauseInput = z.object({ passageId: z.uuid(), quote: z.string().min(1).max(2000) });
+const versionOf = z.object({ id: z.uuid(), version: z.number().int() });
+
 const reviewInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm'), itemId: z.uuid(), version: z.number().int(), note: z.string().trim().max(2000).optional() }),
-  z.object({ action: z.literal('correct'), itemId: z.uuid(), version: z.number().int(), fields: z.unknown(), note: z.string().trim().max(2000).optional() }),
+  // `clauses` is for a fact added by hand: the ones it names from now on. What was read keeps the words it was read from.
+  z.object({ action: z.literal('correct'), itemId: z.uuid(), version: z.number().int(), fields: z.unknown(), clauses: z.array(clauseInput).max(20).optional(), note: z.string().trim().max(2000).optional() }),
   z.object({ action: z.literal('reject'), itemId: z.uuid(), version: z.number().int(), reason: z.enum(REVIEW_REJECTION_REASONS), note: z.string().trim().max(2000).optional() }),
   z.object({ action: z.literal('reopen'), itemId: z.uuid(), version: z.number().int() }),
 ]);
@@ -132,7 +137,38 @@ export const readingRouter = router({
     }),
   ),
 
-  /** The facts of the reading that stands (shownRun), and those someone kept from the contract themselves, each with the passages it cites. */
+  /**
+   * Adds a fact by hand, of any kind, checked by whoever adds it: a deliverable with how it is accepted, if they know it, and the clause
+   * it stands in, if they name one.
+   */
+  add: orgProcedure
+    .input(
+      projectInput.extend({
+        kind: z.enum(CONTRACT_ITEM_KINDS),
+        fields: z.unknown(),
+        clause: clauseInput.nullable().default(null),
+        acceptedWhen: z.string().trim().min(1).max(LONGEST_FIELD).nullable().default(null),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        return addFact(tx, ctx.orgId, input);
+      }),
+    ),
+
+  /** Undoes one addition, with the test and the check that came with it. */
+  takeBack: orgProcedure
+    .input(projectInput.extend({ facts: z.array(versionOf).min(1).max(4), check: versionOf.nullable(), reason: z.string().trim().min(1).max(500) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        await takeBack(tx, input);
+        return { ok: true };
+      }),
+    ),
+
+  /** The facts of the reading that stands (shownRun), and those someone added by hand, each with the passages it cites. */
   items: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
@@ -141,10 +177,13 @@ export const readingRouter = router({
         await tx.execute<{
           id: string; kind: ContractItemKind; fields: AnyItem['fields']; extracted_fields: AnyItem['fields'] | null; origin: ItemOrigin;
           review_status: ReviewStatus; needs_confirmation: ConfirmationReason | null; rejection_reason: string | null; review_note: string | null;
-          reviewed_at: Date | null; version: number;
-        }>(sql`select id, kind, fields, extracted_fields, origin, review_status, needs_confirmation, rejection_reason, review_note, reviewed_at, version
-               from contract_item where run_id = ${run} or (project_id = ${input.projectId} and origin = 'manual')
-               order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), origin = 'manual', ordinal`)
+          reviewed_at: Date | null; created_at: Date; adder: string | null; same_as: string | null; version: number;
+        }>(sql`select i.id, i.kind, i.fields, i.extracted_fields, i.origin, i.review_status, i.needs_confirmation, i.rejection_reason, i.review_note, i.reviewed_at, i.created_at, i.version,
+                      u.name as adder, t.id as same_as
+               from contract_item i left join app_user u on u.id = i.added_by
+                 left join contract_item t on t.id = i.same_as and t.review_status in ('confirmed', 'corrected')
+               where i.run_id = ${run} or (i.project_id = ${input.projectId} and i.origin = 'manual')
+               order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], i.kind::text), i.origin = 'manual', i.ordinal`)
       ).rows;
       const citations = await citationsFor(tx, 'contract_item', rows.map((r) => r.id));
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
@@ -152,43 +191,68 @@ export const readingRouter = router({
         id: r.id, kind: r.kind, fields: r.fields, extractedFields: r.extracted_fields, origin: r.origin, reviewStatus: r.review_status,
         needsConfirmation: r.needs_confirmation, rejectionReason: r.rejection_reason, note: r.review_note,
         reviewedOn: dayOrNone(clock, r.reviewed_at), version: r.version, citations: citations.get(r.id) ?? [],
+        /** Who added it by hand, and the day; null for what was read. The name is null where the reader may not know it. */
+        added: r.origin === 'manual' ? { by: r.adder, on: projectDayOf(clock, r.created_at) } : null,
+        /** The fact added by hand that it says again: confirmed, its words take that one's place. */
+        sameAs: r.same_as,
       }));
     }),
   ),
 
-  /** Confirms, corrects, rejects or reopens one fact. A correction keeps what was read beside it. */
+  /**
+   * Confirms, corrects, rejects or reopens one fact. A correction keeps what was read beside it, or what was first typed. A fact that
+   * was typed is never waiting: opened again, it is what it was before it was taken back.
+   */
   review: orgProcedure.input(reviewInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       // Locked first, so a reading finishing now waits for this decision and carries it into the new
       // reading; once that reading has replaced this one, the check below refuses the decision.
       const item = (
-        await tx.execute<{ project_id: string; run_id: string | null; kind: ContractItemKind; fields: unknown; extracted_fields: unknown }>(
-          sql`select project_id, run_id, kind, fields, extracted_fields from contract_item where id = ${input.itemId} for update`,
+        await tx.execute<{ project_id: string; run_id: string | null; kind: ContractItemKind; fields: unknown; extracted_fields: unknown; origin: ItemOrigin; review_status: ReviewStatus; same_as: string | null; stood: Stood | null }>(
+          sql`select project_id, run_id, kind, fields, extracted_fields, origin, review_status, same_as, stood from contract_item where id = ${input.itemId} for update`,
         )
       ).rows[0];
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireLatestReading(tx, item.project_id, item.run_id);
-      const read = JSON.stringify(item.extracted_fields ?? item.fields);
+      const typed = item.origin === 'manual';
+      const first = item.extracted_fields ?? item.fields;
+      const read = JSON.stringify(first);
       const base = sql`version = version + 1, updated_at = now()`;
-      let change;
+      const mine = sql`reviewed_by = app.user_id(), reviewed_at = now()`;
+      const say = async (change: ReturnType<typeof sql>) => {
+        const rows = (await tx.execute<{ version: number }>(sql`update contract_item set ${change}, ${base} where id = ${input.itemId} and version = ${input.version} returning version`)).rows;
+        return { version: await expectUpdated(tx, rows, 'contract_item', input.itemId) };
+      };
       if (input.action === 'reopen') {
-        change = sql`review_status = 'proposed', fields = ${read}::jsonb, extracted_fields = null, rejection_reason = null, review_note = null, reviewed_by = null, reviewed_at = null`;
-      } else if (input.action === 'reject') {
-        change = sql`review_status = 'rejected', fields = ${read}::jsonb, extracted_fields = null, rejection_reason = ${input.reason}, review_note = ${input.note ?? null}, reviewed_by = app.user_id(), reviewed_at = now()`;
-      } else {
-        let corrected: unknown = null;
-        if (input.action === 'correct') {
-          const parsed = ITEM_FIELDS[item.kind].safeParse(input.fields);
-          if (!parsed.success || !fieldsAreValid({ kind: item.kind, fields: parsed.data } as AnyItem)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalidFields' });
-          // Saving what was read, unchanged, is a confirmation.
-          if (canonicalJson(parsed.data) !== canonicalJson(item.extracted_fields ?? item.fields)) corrected = parsed.data;
-        }
-        change = corrected
-          ? sql`review_status = 'corrected', fields = ${JSON.stringify(corrected)}::jsonb, extracted_fields = ${read}::jsonb, rejection_reason = null, review_note = ${input.note ?? null}, reviewed_by = app.user_id(), reviewed_at = now()`
-          : sql`review_status = 'confirmed', fields = ${read}::jsonb, extracted_fields = null, rejection_reason = null, review_note = ${input.note ?? null}, reviewed_by = app.user_id(), reviewed_at = now()`;
+        if (typed) return say(sql`review_status = ${item.extracted_fields ? 'corrected' : 'confirmed'}, rejection_reason = null, review_note = null, ${mine}`);
+        const opened = await say(sql`review_status = 'proposed', fields = ${read}::jsonb, extracted_fields = null, rejection_reason = null, review_note = null, reviewed_by = null, reviewed_at = null, stood = null`);
+        if (item.same_as && item.stood) await giveBack(tx, item.same_as, item.stood);
+        return opened;
       }
-      const rows = (await tx.execute<{ version: number }>(sql`update contract_item set ${change}, ${base} where id = ${input.itemId} and version = ${input.version} returning version`)).rows;
-      return { version: await expectUpdated(tx, rows, 'contract_item', input.itemId) };
+      const note = input.note ?? null;
+      if (input.action === 'reject') {
+        // What was typed keeps its changes while it is away, so that putting it back finds the same fact.
+        const fields = typed ? sql`` : sql`fields = ${read}::jsonb, extracted_fields = null, `;
+        return say(sql`${fields}review_status = 'rejected', rejection_reason = ${input.reason}, review_note = ${note}, ${mine}`);
+      }
+      let corrected: unknown = null;
+      if (input.action === 'correct') {
+        const parsed = ITEM_FIELDS[item.kind].safeParse(input.fields);
+        if (!parsed.success || !fieldsAreValid({ kind: item.kind, fields: parsed.data } as AnyItem)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalidFields' });
+        const fields = typed ? typedItem(item.kind, parsed.data).fields : parsed.data;
+        // Saving what was read, unchanged, is a confirmation.
+        if (canonicalJson(fields) !== canonicalJson(first)) corrected = fields;
+      }
+      // It says again what somebody added by hand: once it is confirmed, that one says it, and this one is put away.
+      const stood = item.same_as && item.review_status === 'proposed' ? await takeIn(tx, { id: input.itemId, fields: corrected ?? first }, item.same_as) : null;
+      if (stood) return say(sql`review_status = 'rejected', rejection_reason = 'duplicate', review_note = ${note}, stood = ${JSON.stringify(stood)}::jsonb, ${mine}`);
+      const said = await say(
+        corrected
+          ? sql`review_status = 'corrected', fields = ${JSON.stringify(corrected)}::jsonb, extracted_fields = ${read}::jsonb, rejection_reason = null, review_note = ${note}, ${mine}`
+          : sql`review_status = 'confirmed', fields = ${read}::jsonb, extracted_fields = null, rejection_reason = null, review_note = ${note}, ${mine}`,
+      );
+      if (typed && input.action === 'correct' && input.clauses) await changeClauses(tx, ctx.orgId, item.project_id, input.itemId, input.clauses);
+      return said;
     }),
   ),
 

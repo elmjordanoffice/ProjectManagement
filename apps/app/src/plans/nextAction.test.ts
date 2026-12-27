@@ -86,7 +86,7 @@ describe('what comes before the first plan', () => {
     expect(firstFact({ ...from, deputy: false })).toBe('dates');
     expect(firstFact({ ...from, deputy: false, dates: 4, toCheck: 2 })).toBe('check');
   });
-  it('is nothing the app can offer where the contract has no date left either', () => {
-    expect(firstFact({ ...from, deputy: false, dates: 0 })).toBe('nothing');
+  it('is a fact written down by hand where the contract has no date left either', () => {
+    expect(firstFact({ ...from, deputy: false, dates: 0 })).toBe('byHand');
   });
 });
