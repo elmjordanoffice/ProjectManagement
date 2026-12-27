@@ -11,13 +11,13 @@ import { failAnswer } from './shot-states';
 /**
  * The screenshot matrix's shots of What if (docs/foresight.md section 6), on the Qamar patient
  * portal on Wednesday 10 March 2027, with the contract and the dependency log confirmed as journey F4
- * has them: the page with nothing kept and the questions it offers, what can be tried, the loading
- * state, the page when it can't be read and a change whose figures the server can't check, "Hosting
- * approved seven weeks late" worked out, a phone's handle held mid-drag, the penalty's question, the
- * penalty read both ways, moving work after go-live with its change request, the four that are kept,
- * three of them side by side with the fourth named under them, one that was moved with its Undo, and the
- * move refused once Hana Aziz changed a task it touches. Each shot leaves what the next ones expect, in
- * this order.
+ * has them: the page with nothing kept and the questions it offers, what can be tried, each kind of
+ * change that no other shot has, as it is first tried, the loading state, the page when it can't be
+ * read and a change whose figures the server can't check, "Hosting approved seven weeks late" worked
+ * out, a phone's handle held mid-drag, the penalty's question, the penalty read both ways, moving work
+ * after go-live with its change request, the four that are kept, three of them side by side with the
+ * fourth named under them, one that was moved with its Undo, and the move refused once Hana Aziz
+ * changed a task it touches. Each shot leaves what the next ones expect, in this order.
  */
 export interface WhatIfShot {
   name: string;
@@ -175,6 +175,28 @@ async function holdSlider(p: Page): Promise<void> {
   await expect(answer(p)).not.toHaveText(before);
 }
 
+/** One kind of change tried from the list of them, worked out with what it starts from. */
+const tried = (kind: 'duration' | 'start' | 'weekdays' | 'duty' | 'assumption' | 'cost'): WhatIfShot => ({
+  name: `what-if-${kind}`,
+  signedIn: true,
+  path: '/plan/what-if',
+  prepare: async (r) => {
+    await setUp(r);
+    // What it rests on is confirmed first: the assumption log is Deputy's draft until then.
+    if (kind === 'assumption') await confirmRegisters(r, ['assumptions']);
+  },
+  ready: async (p, ar) => {
+    const { name, try: tries, trying } = words(ar);
+    await whole(p, name);
+    await main(p).getByRole('button', { name: tries, exact: true }).click();
+    await p
+      .getByRole('dialog', { name: trying.title })
+      .getByRole('button', { name: new RegExp(exactly(wordsOf(ar).m.whatIf.kinds[kind])) })
+      .click();
+    await answered(p, ar);
+  },
+});
+
 export function whatIfShots(): WhatIfShot[] {
   return [
     {
@@ -205,6 +227,7 @@ export function whatIfShots(): WhatIfShot[] {
         await expect(panel.getByText(trying.waits, { exact: true })).toBeVisible();
       },
     },
+    ...(['duration', 'start', 'weekdays', 'duty', 'assumption', 'cost'] as const).map(tried),
     {
       name: 'what-if-loading',
       signedIn: true,
