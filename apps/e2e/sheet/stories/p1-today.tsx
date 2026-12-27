@@ -3,6 +3,8 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
+import { sprintDays, sprintsNear } from '../answers/sprintDays';
+import { toCheck } from '../answers/toCheck';
 import { afterAsking } from './p1Asks';
 
 type Matters = AppRouterOutputs['matters']['list'];
@@ -170,6 +172,12 @@ export default {
   facts: page({ ...living({ ...matters, matters: [...matters.matters.filter((m) => m.kind !== 'questions'), ...(fresh['matters.list'] as Matters).matters] }), 'reading.items': fresh['reading.items'] }),
   /** What was said in the conversation and isn't recorded is among what can wait. */
   said: page({ ...living(matters), 'conversation.marks': { channelId: 'c', mentions: { count: 1, first: 'm' }, announcements: [], fresh: true, waiting: 2 } }),
+  /** So is what a colleague asked them to check in Knowledge. */
+  check: page({ ...living(matters), ...toCheck(1) }),
+  sprints: page(living({ ...matters, comingUp: [...matters.comingUp.slice(0, 1), ...sprintDays] })),
+  /** What is still to do before a sprint begins and ends stands beside its card, whether it leads the page or not. */
+  sprintsNear: page(living({ ...matters, matters: [...only('chain'), ...sprintsNear], comingUp: sprintDays.slice(2) })),
+  sprintsLead: page(living({ ...matters, matters: sprintsNear, comingUp: sprintDays.slice(2) })),
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   /** An answer that the server refuses. */
   refused: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),

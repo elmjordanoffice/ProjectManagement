@@ -139,12 +139,12 @@ function beyond(r: Reading, rows: readonly { total: number }[]): void {
   r.unreturned += Math.max(0, (rows[0]?.total ?? 0) - rows.length);
 }
 
-/** The tasks a team member owns and those they wait on: what their lines about tasks are about. */
+/** The tasks a team member owns and those they wait on with work of their own: what their lines about tasks are about. */
 function teamTasks(r: Reading): { own: Set<string>; waitedOn: Set<string> } {
   const commitments = r.plan?.commitments ?? [];
   return {
     own: new Set(commitments.filter((c) => c.owners.some((o) => o.personId === r.me)).map((c) => c.taskId)),
-    waitedOn: new Set(commitments.filter((c) => r.me !== null && c.waiting.includes(r.me)).map((c) => c.taskId)),
+    waitedOn: new Set(commitments.filter((c) => c.waitingSource === 'linked' && r.me !== null && c.waiting.includes(r.me)).map((c) => c.taskId)),
   };
 }
 

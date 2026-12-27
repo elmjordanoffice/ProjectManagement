@@ -84,6 +84,10 @@ const words = {
     whoChecks: 'Who can check it?',
     ownerGiven: '{name} watches it now',
     checkerGiven: '{name} checks it now',
+    /** Said over the page, before why it failed, once the panel it was pressed in is gone. */
+    ownerFailed: '“{entry}”: {name} was to watch it.',
+    checkerFailed: '“{entry}”: {name} was to check it.',
+    changedFirst: 'Someone else changed it first, so this wasn’t saved.',
     stands: 'Where it stands today',
     said: {
       still: 'Still likely, said today',
@@ -290,6 +294,9 @@ const words = {
     whoChecks: 'من يتحقق منه؟',
     ownerGiven: 'المتابعة الآن لدى {name}',
     checkerGiven: 'التحقق الآن لدى {name}',
+    ownerFailed: '«{entry}»: كان المطلوب إسناد متابعته إلى {name}.',
+    checkerFailed: '«{entry}»: كان المطلوب إسناد التحقق منه إلى {name}.',
+    changedFirst: 'غيّر شخص آخر هذا البند قبل ذلك، فلم يُحفظ هذا.',
     stands: 'وضعه اليوم',
     said: {
       still: 'ما زال مرجّحًا، سُجّل اليوم',

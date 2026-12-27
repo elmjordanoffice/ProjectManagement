@@ -110,6 +110,26 @@ describe('commitments from the plan', () => {
     expect(own[0]!.waiting).toEqual([]);
   });
 
+  it('has whoever accepts an item wait on it while nothing after it does, then the project manager', () => {
+    const items = [
+      task('p', { assignees: ['sami'], acceptedBy: 'reem' }),
+      task('q', { assignees: ['reem'], acceptedBy: 'reem' }),
+      task('r', { assignees: ['sami'], acceptedBy: 'reem', owedToPartyId: CLIENT }),
+      task('s', { assignees: ['sami'], acceptedBy: 'reem' }),
+      task('t', { assignees: ['lina'] }),
+    ];
+    const list = built({ today: TODAY, tasks: items, links: [{ predecessorId: 's', successorId: 't', type: 'FS' }], checkins: [], managerPersonId: 'layla' });
+    expect(list.map((c) => [c.taskId, c.waiting, c.waitingSource])).toEqual([
+      ['p', ['reem'], 'product_owner'],
+      ['q', ['layla'], 'manager'],
+      ['r', [], 'none'],
+      ['s', ['lina'], 'linked'],
+      ['t', ['layla'], 'manager'],
+    ]);
+    // Said on the item, and no line of the map of who waits on whom.
+    expect(peopleLinks(list).map((p) => [p.personId, p.waitsOn])).toEqual([['sami', []], ['reem', []], ['lina', ['sami']]]);
+  });
+
   it('is due on the contract deadline, else the baseline, else the plan', () => {
     expect([of('c').due, of('c').dueSource, of('c').otherDue]).toEqual(['2027-03-12', 'deadline', null]);
     expect([of('a').due, of('a').dueSource]).toEqual(['2027-03-05', 'baseline']);
@@ -137,6 +157,16 @@ describe('commitments from the plan', () => {
     expect([x.waiting, x.waitingSource, x.waitedOnBy]).toEqual([['layla'], 'manager', []]);
     expect(whatMattersNow(list, 'yousef')).toMatchObject({ focus: [], waitingOnMe: [] });
     expect(peopleLinks(list).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
+  });
+
+  it('is at risk while its owner is stuck, as of today’s stand-up, and not once it is done', () => {
+    const items = [task('p', { assignees: ['sami'] }), task('q', { assignees: ['sami'] }), task('r', { assignees: ['sami'], status: 'done', percentComplete: 100, progress: 'done' })];
+    const of = (over: { stuckToday?: ReadonlySet<string>; checkins?: CheckinInput[] }) =>
+      built({ today: TODAY, tasks: items, links: [], checkins: [], managerPersonId: 'layla', ...over }).map((c) => [c.taskId, c.reasons, isAtRisk(c)]);
+    expect(of({ stuckToday: new Set(['p', 'r']) })).toEqual([['p', ['stuck_today'], true], ['q', [], false], ['r', [], false]]);
+    expect(of({})).toEqual([['p', [], false], ['q', [], false], ['r', [], false]]);
+    // Beside what its owner said of its date, which says more.
+    expect(of({ stuckToday: new Set(['p']), checkins: [checkin('p', 'sami', 'at_risk', TODAY)] })[0]).toEqual(['p', ['at_risk', 'stuck_today'], true]);
   });
 
   it('says why each is at risk, the most serious first', () => {

@@ -16,7 +16,7 @@ import { useCorrection } from '../registers/useCorrection';
 import { placeDraftOf, ratingsFrom, type PlaceDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
 import { partOf, personOf } from './People';
-import type { StakeActs, StakesRead } from './useStakes';
+import { placeOf, type StakeActs, type StakesRead } from './useStakes';
 import { lessEngaged, reaching } from './view';
 import { nameOf, oftenOf } from './words';
 
@@ -144,13 +144,14 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
   });
   const [tried, setTried] = useState(false);
   const { place } = acts;
+  const { isPending, error } = place.of(placeOf(of));
   const listed = new Set([...read.people, ...read.drafts.people].map((r) => r.person?.id));
   const people = toChoose(peopleOf(read.parties)).filter((p) => !listed.has(p.id));
   const who = grouped ? (partyId && group.trim() ? { kind: 'group' as const, partyId, name: group.trim() } : null) : personId && people.some((p) => p.id === personId) ? { kind: 'person' as const, personId } : null;
   const missing = tried && !of && !who ? f.missing : null;
   const press = () => {
     setTried(true);
-    if ((!of && !who) || place.isPending) return;
+    if ((!of && !who) || isPending) return;
     void place
       .mutateAsync({ of: of && { id: of.id, version: correction.version }, who, ratings: ratingsFrom(draft) }, { onSuccess: onDone, onError: (why) => void (of && httpStatus(why) === 409 && correction.refused()) })
       .then(correction.done, () => undefined);
@@ -166,8 +167,8 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
       sub={of ? <Words record>{of.partyName}</Words> : undefined}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={place.error} w={w} changed={stands.why} />
-          <Go wide onPress={press} waiting={place.isPending}>
+          <Refused error={error} w={w} changed={stands.why} />
+          <Go wide onPress={press} waiting={isPending}>
             {of ? w.message.save : f.add_}
           </Go>
         </View>
@@ -222,8 +223,9 @@ export function StandForm({ of, w, acts, onClose, onDone }: Omit<Base, 'read'> &
   const [needs, setNeeds] = useState(was?.needs ?? '');
   const [approach, setApproach] = useState(was?.approach ?? '');
   const { assess } = acts;
+  const { isPending, error } = assess.of(of.id);
   const press = () => {
-    if (assess.isPending) return;
+    if (isPending) return;
     assess.mutate({ of, attitude, engagementNow: now, engagementWanted: wanted, needs: needs.trim() || null, approach: approach.trim() || null }, { onSuccess: onDone });
   };
   return (
@@ -235,8 +237,8 @@ export function StandForm({ of, w, acts, onClose, onDone }: Omit<Base, 'read'> &
       sub={<Words record>{nameOf(of)}</Words>}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={assess.error} w={w} />
-          <Go wide onPress={press} waiting={assess.isPending}>
+          <Refused error={error} w={w} />
+          <Go wide onPress={press} waiting={isPending}>
             {w.message.save}
           </Go>
         </View>

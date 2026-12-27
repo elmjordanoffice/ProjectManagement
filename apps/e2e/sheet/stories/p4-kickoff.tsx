@@ -96,6 +96,8 @@ export default {
   longEmail: page(kept(long), true),
   /** The charter is approved and neither is written. */
   none: page(kept(ahead(kickoff['5']))),
+  /** Neither can be asked for. */
+  lost: page({ ...got(ahead(kickoff['5'])), 'kickoff.draft': new Refused('INTERNAL_SERVER_ERROR') }),
   onlySlides: page(kept(without(both, 'client_email')), true),
   drafting: page(got(running(ahead(kickoff['5'])))),
   again: page(got(running(both)), true),
