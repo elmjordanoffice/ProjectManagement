@@ -28,6 +28,7 @@ export const benefitPageAr: typeof benefitPageEn = {
       other: 'من المبكر الحكم، {count} قيمة من {of}',
     }),
     unset: 'لم تُحدَّد طريقة قياسها بعد',
+    awaited: 'بانتظار قيمة {period}',
     noTarget: 'بلا مستهدف تبلغه',
   },
   nothing: {
@@ -145,6 +146,7 @@ export const benefitPageAr: typeof benefitPageEn = {
     }),
     waits: 'بدأ القياس في {date}، وأول قيمة عن {period}.',
     waitsAny: 'بدأ القياس في {date}.',
+    awaited: 'حلّ موعد المستهدف في {date}. وآخر قيمة عن {last}.',
     noBefore: 'لم تُسجَّل القيمة السابقة، فلا يظهر مقدار ما تغيّر.',
   },
   drawing: {

@@ -122,6 +122,7 @@ export const portfolioEn = {
       met: 'Reached their target',
       short: 'Short of their target',
       missed: 'Missed their target date',
+      awaited: 'Waiting for their value',
       too_early: 'Too early to say',
       no_value: 'No value yet',
       not_realised: 'Not met',

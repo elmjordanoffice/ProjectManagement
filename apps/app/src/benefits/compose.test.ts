@@ -3,6 +3,7 @@ import { benefitPageWords } from '@almodeer/i18n';
 import { describe, expect, it } from 'vitest';
 import { composeImport, composeNext, composeStory, leadOf, settingsOf, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
 import type { BenefitHistory, ImportRow } from './data';
+import { goalOf, standsOf, valuesOf } from './say';
 import { freePeriods, heldFor, kindsOffered, nextUp, periodFirst, periodInFile, periodsFor, periodsOffered, typedNumber } from './recording';
 import { benefit, CALLS, historyOf, PRINTS, SOONER, THREE, TODAY } from './test/qamar';
 
@@ -27,6 +28,26 @@ describe('how a benefit stands', () => {
   it('missed its day with a figure or without one', () => {
     expect(standingOf(calls_({ targetDate: '2027-02-28' }))).toEqual({ is: 'missed', still: 850, by: '2027-02-28' });
     expect(standingOf(calls_({ targetDate: '2027-02-28', measure: { every: 'month' } }))).toEqual({ is: 'missed', still: null, by: '2027-02-28' });
+  });
+
+  it('says no more than its last value once its date has passed, while that date’s own month isn’t recorded', () => {
+    const may = benefit(CALLS, '2027-05-03');
+    expect([may.state, may.due]).toEqual(['awaited', ['2027-03-31', '2027-04-30']]);
+    expect(standingOf(may)).toEqual({ is: 'awaited', still: 850, for: '2027-02-28' });
+    expect(stoneOf(may)).toBe('risk');
+    const at = { locale: 'en', today: '2027-05-03' } as const;
+    expect(standsOf(at, may)).toBe('Waiting for April’s value');
+    expect(goalOf(at, may)).toEqual({ figure: '1,500', when: 'was due 30\u00a0April', late: false });
+    // Whoever records it is still asked for the oldest first.
+    expect(leadOf({ benefits: [may], drafts: 0, gaps: [], changes: true, today: '2027-05-03' })).toMatchObject({ is: 'due', next: { for: '2027-03-31', count: 2 } });
+    // Its own month recorded short of the target is a date missed.
+    expect(goalOf(at, benefit({ ...CALLS, values: [...CALLS.values!, ['2027-04-30', '1700.00']] }, '2027-05-03'))?.late).toBe(true);
+  });
+
+  it('marks the day it went live, not the day that was accepted', () => {
+    expect(valuesOf({ locale: 'en', today: TODAY }, calls)?.event).toEqual({ after: 2, words: 'Live 28\u00a0October\u00a02026' });
+    // Not known, the drawing says what it does know: the day measuring started.
+    expect(valuesOf({ locale: 'en', today: TODAY }, calls_({ start: { kind: 'go_live' } }))?.event?.words).toBe('Measured from 3\u00a0November\u00a02026');
   });
 
   it('waits for go-live, for another milestone, for a day, or for somebody to set it', () => {

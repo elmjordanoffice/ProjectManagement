@@ -929,6 +929,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'benefit missed', 'benefits missed'), n === 1 ? 'its target date' : 'their target dates'],
       ({ n }) => [counted(n, BENEFIT), 'دون المستهدف في موعده'],
     ),
+    /** A benefit's target date came, and the value that says whether it was reached isn't recorded. */
+    awaited: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit waits', 'benefits wait'), n === 1 ? 'for its value' : 'for their values'],
+      ({ n }) => [counted(n, BENEFIT), n === 1 ? 'بانتظار قيمتها' : n === 2 ? 'بانتظار قيمتيهما' : 'بانتظار قيمها'],
+    ),
     /** The only ones with an answer were marked as not met. */
     notRealised: form<{ n: number }>(
       ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not met'],
@@ -975,6 +980,11 @@ export const headlines = {
     missed: form<{ left: string; by: string }>(
       ({ left, by }, on) => [`${left} short`, `on ${on(by)}`],
       ({ left, by }, on) => [`ينقصها ${left}`, `في موعدها ${on(by)}`],
+    ),
+    /** Its target date came, and the last value is from before it: `when` is that value's own month or day, "in February". */
+    awaited: form<{ left: string; when: string }>(
+      ({ left, when }) => [`${left} short`, when],
+      ({ left, when }) => [`ينقصها ${left}`, when],
     ),
     /** The same where its target has no figure to be short of. */
     passed: fixed(['Its target date', 'has passed'], ['مضى الموعد', 'المحدد للمستهدف']),

@@ -261,6 +261,7 @@ function underOf(at: SlipReader, benefit: BenefitSeen['benefit']): string | null
   if (state === 'too_early' && startedOn) return pluralise(locale, w.early, reading.key === 'too_early' ? reading.count : 0, { date: slipDay(at, startedOn) });
   if (state === 'not_started' && measureReady && start && (start.kind === 'milestone' || ('undated' in start && start.undated))) return notStartedLine(locale, start);
   if (state === 'no_value') return nothingOf(at, benefit);
+  if (reading.key === 'awaited' && state === 'awaited') return interpolate(w.awaited, { date: slipDay(at, reading.targetDate), last: benefitWhen(at, benefit.measure.every, reading.latest.for) });
   return baseline === null && benefit.latest && !closed(benefit) ? w.noBefore : null;
 }
 

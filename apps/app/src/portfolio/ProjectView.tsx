@@ -199,7 +199,7 @@ function Registers({ counts }: { counts: Counts }) {
   );
 }
 
-const STATES: Record<BenefitStateForWords, PartState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', not_realised: 'late', too_early: 'due', no_value: 'due', not_started: 'due', stopped: 'due' };
+const STATES: Record<BenefitStateForWords, PartState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', awaited: 'risk', not_realised: 'late', too_early: 'due', no_value: 'due', not_started: 'due', stopped: 'due' };
 
 /** Its benefits by how they came out. Which they are is for the project to say. */
 function Benefits({ of }: { of: Row['benefits'] }) {

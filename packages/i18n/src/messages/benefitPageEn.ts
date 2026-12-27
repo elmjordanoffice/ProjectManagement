@@ -27,6 +27,7 @@ export const benefitPageEn = {
   stands: {
     early: plural({ one: 'Too early to say, 1 value of {of}', other: 'Too early to say, {count} values of {of}' }),
     unset: 'How it is measured isn’t set yet',
+    awaited: 'Waiting for {period}’s value',
     noTarget: 'It has no target to reach',
   },
   /** Beside a bar that can't be drawn. */
@@ -120,6 +121,7 @@ export const benefitPageEn = {
     early: plural({ one: '1 value since measuring started on {date}. 3 are needed.', other: '{count} values since measuring started on {date}. 3 are needed.' }),
     waits: 'Measuring started on {date}. The first value is for {period}.',
     waitsAny: 'Measuring started on {date}.',
+    awaited: 'The target fell due on {date}. The last value is for {last}.',
     noBefore: 'The value from before isn’t recorded, so nothing shows how much has changed.',
   },
   drawing: {
