@@ -3,7 +3,8 @@
  * stake in the project, their influence and interest, the quarter those put them in, who on our side
  * owns the relationship, and, for the managers alone, their assessments. The managers read every row;
  * the sponsor reads the confirmed rows through app.shared_stakeholders, with the ratings of our
- * side's people left empty and no assessment; nobody else reads any (decision E37).
+ * side's people left empty and no assessment; nobody else reads any (decision E37). Nobody reads or
+ * writes where they themself are placed, or how they stand, a manager neither (migration 0200).
  */
 import { ATTITUDES, LEVELS, projectDayOf, stakeholderQuarter, type Attitude, type Level, type RegisterOrigin, type RegisterState, type StakeholderView } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
@@ -12,7 +13,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { projectClock } from '../plan/clock';
-import { peopleOf, personRef, registerRole } from '../registers/load';
+import { peopleOf, personRef, readersThemself, registerRole } from '../registers/load';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const words = (max: number) => z.string().trim().min(1).max(max).nullable();
@@ -26,15 +27,22 @@ type Row = {
   assessed_by: string | null; assessed_at: Date | null; earlier: boolean;
 };
 
-/** Every row as the managers read it, with its newest assessment. */
+/** Whose place a manager gives: anybody's but their own. */
+function requireNotOwnPlace(own: boolean, { influence, interest }: z.infer<typeof ratings>) {
+  if (own && (influence || interest)) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+}
+
+/** Every row as the managers read it, with its newest assessment. Of their own row they read neither the place they were given, nor why, nor an assessment. */
 async function managersRows(tx: Tx, projectId: string): Promise<Row[]> {
   return (
     await tx.execute<Row>(
-      sql`select s.id, s.person_id, s.group_name, s.party_id, pa.name as party_name, pa.kind in ('internal', 'sponsor') as our_side, s.role, s.influence, s.interest,
-                 s.relationship_owner_id, s.state, s.origin, s.why, s.version,
+      sql`select s.id, s.person_id, s.group_name, s.party_id, pa.name as party_name, pa.kind in ('internal', 'sponsor') as our_side, s.role,
+                 case when not me.own then s.influence end as influence, case when not me.own then s.interest end as interest, case when not me.own then s.why end as why,
+                 s.relationship_owner_id, s.state, s.origin, s.version,
                  a.id as a_id, a.attitude, a.engagement_now, a.engagement_wanted, a.needs, a.approach, u.name as assessed_by, a.assessed_at,
                  exists (select 1 from stakeholder_assessment e where e.stakeholder_id = s.id and e.id <> a.id) as earlier
           from stakeholder s
+          cross join lateral (select app.is_me(s.person_id) as own) me
           join party pa on pa.id = s.party_id
           left join lateral (select * from stakeholder_assessment x where x.stakeholder_id = s.id order by x.assessed_at desc, x.id desc limit 1) a on true
           left join app_user u on u.id = a.assessed_by
@@ -48,11 +56,13 @@ export const stakeholdersRouter = router({
   /**
    * The register: for the managers every live row with its assessment, and the drafts waiting for
    * them; for the sponsor the confirmed rows through app.shared_stakeholders; for anyone else nothing.
+   * `me` is who of the people they are themself, whose place and standing they aren't told.
    */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const role = await registerRole(tx, input.projectId);
-      if (role !== 'manager' && role !== 'sponsor') return { canManage: false, rows: [] as StakeholderView[], drafts: [] as StakeholderView[] };
+      if (role !== 'manager' && role !== 'sponsor') return { canManage: false, me: [] as string[], rows: [] as StakeholderView[], drafts: [] as StakeholderView[] };
+      const me = await readersThemself(tx, input.projectId);
       const people = await peopleOf(tx, input.projectId);
       if (role === 'sponsor') {
         const shared = (
@@ -82,7 +92,7 @@ export const stakeholdersRouter = router({
           version: s.version,
           assessment: null,
         }));
-        return { canManage: false, rows, drafts: [] as StakeholderView[] };
+        return { canManage: false, me, rows, drafts: [] as StakeholderView[] };
       }
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const view = (s: Row): StakeholderView => ({
@@ -117,7 +127,7 @@ export const stakeholdersRouter = router({
             : null,
       });
       const all = await managersRows(tx, input.projectId);
-      return { canManage: true, rows: all.filter((s) => s.state === 'confirmed').map(view), drafts: all.filter((s) => s.state === 'draft').map(view) };
+      return { canManage: true, me, rows: all.filter((s) => s.state === 'confirmed').map(view), drafts: all.filter((s) => s.state === 'draft').map(view) };
     }),
   ),
 
@@ -141,6 +151,7 @@ export const stakeholdersRouter = router({
             : input.who.partyId;
         if (!party) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
         const r = input.ratings;
+        requireNotOwnPlace(input.who.kind === 'person' && (await readersThemself(tx, input.projectId)).includes(input.who.personId), r);
         return (
           await tx.execute<{ id: string; version: number }>(
             sql`insert into stakeholder (id, org_id, project_id, person_id, party_id, group_name, role, influence, interest, relationship_owner_id, state, origin, created_by)
@@ -152,16 +163,18 @@ export const stakeholdersRouter = router({
       }),
     ),
 
-  /** A manager changes a row's role, ratings or relationship owner. A row Deputy rated becomes the manager's. */
+  /** A manager changes a row's role, ratings or relationship owner. A row Deputy rated becomes the manager's. On their own row the ratings stay as they are, unread. */
   update: orgProcedure.input(z.object({ id: z.uuid(), version: z.number().int(), ratings })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const project = (await tx.execute<{ project_id: string }>(sql`select project_id from stakeholder where id = ${input.id}`)).rows[0]?.project_id;
-      if (!project) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      await requireManager(tx, project);
+      const row = (await tx.execute<{ project_id: string; own: boolean }>(sql`select project_id, app.is_me(person_id) as own from stakeholder where id = ${input.id}`)).rows[0];
+      if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, row.project_id);
       const r = input.ratings;
+      requireNotOwnPlace(row.own, r);
+      const placed = row.own ? sql`` : sql`influence = ${r.influence}, interest = ${r.interest},`;
       const rows = (
         await tx.execute<{ version: number }>(
-          sql`update stakeholder set role = ${r.role}, influence = ${r.influence}, interest = ${r.interest}, relationship_owner_id = ${r.relationshipOwnerId},
+          sql`update stakeholder set role = ${r.role}, ${placed} relationship_owner_id = ${r.relationshipOwnerId},
                 origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
               where id = ${input.id} and version = ${input.version} returning version`,
         )
@@ -170,7 +183,7 @@ export const stakeholdersRouter = router({
     }),
   ),
 
-  /** A manager's assessment of a confirmed row: a new row each time, the earlier ones kept. Never drafted. */
+  /** A manager's assessment of a confirmed row: a new row each time, the earlier ones kept. Never drafted, and never of themself. */
   assess: orgProcedure
     .input(
       z.object({
@@ -198,7 +211,7 @@ export const stakeholdersRouter = router({
       }),
     ),
 
-  /** Every assessment of a row, newest first: the managers' working notes. */
+  /** Every assessment of a row, newest first: the managers' working notes, and none to whoever they are about. */
   assessments: orgProcedure.input(z.object({ stakeholderId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const project = (await tx.execute<{ project_id: string }>(sql`select project_id from stakeholder where id = ${input.stakeholderId}`)).rows[0]?.project_id;

@@ -24,6 +24,8 @@ export interface StakesRead {
   /** A manager, in a project that isn't in the archive. */
   edits: boolean;
   people: readonly StakeholderRow[];
+  /** Who of the project's people the reader is. Nobody is told where they themself are placed, or how they stand. */
+  me: readonly string[];
   messages: readonly Item[];
   drafts: { people: readonly StakeholderRow[]; messages: readonly Item[] };
   audiences: readonly Audience[];
@@ -82,6 +84,7 @@ export function useStakes(): { read: StakesRead | null; error: unknown; retry: (
       manages,
       edits: manages && !project?.archivedOn,
       people: rows.data.rows,
+      me: rows.data.me,
       messages: items.data.items,
       drafts: { people: rows.data.drafts, messages: items.data.drafts },
       // Whom the plan leaves out is for whoever keeps it.

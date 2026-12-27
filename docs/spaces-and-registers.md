@@ -577,7 +577,7 @@ Plan → Stakeholders → Register.
 - **Nobody else reads it.** Team members read no stakeholder row and no version of the stakeholder plan, because the register holds attitudes and engagement notes about named people (decision E37), so they are not offered Stakeholders → Register (section 3.6). What they must do for a stakeholder reaches them through the communication items they own or are named in, which name who hears from the project and what to tell them (section 6.8). Observers, client and vendor representatives and the organisation's leaders without a project role read none either (section 16).
 - **Kept current from:** people joining the project (a new row as a draft); decisions and signed change requests that name a person or a group (a proposed change to their row, section 8).
 - **Confirmed by** the project manager or co-manager. A new assessment is a new row; earlier ones are kept, and stand behind a press under the one that counts, the newest first, each with who wrote it and when.
-- **Privacy.** Assessments, and the ratings of people on our side, are read by the project manager and co-manager only, never by the person assessed (`docs/prd.md` section 3.2). A stakeholder row is never safe to share outside.
+- **Privacy.** Assessments, and the ratings of people on our side, are read by the project manager and co-manager only, never by the person assessed (`docs/prd.md` section 3.2). A manager's own row therefore stands last for them, without a place on the map or a word that it has none, and says that how they stand is for the other managers to write and isn't shown to them. A stakeholder row is never safe to share outside.
 - **As built,** the register and the communication plan are one page. It opens on whether every party has a planned message; under that stands each party with what it is told, the days since its last word (the last inbound message or document from it, `notHeard.lastWords`, for the managers only) and its next message. People are listed by how to deal with each: manage closely, keep satisfied, keep informed, watch, with the list as a map in one press. For the managers, people with no place yet stand beside them, one press from being given it. Every column of the full table stands on `/plan/stakeholders/table`, People and Messages. Someone who isn't a manager and may read the register is shown who has a stake in the project and what is sent to whom.
 - **Visual.** The stakeholder map, influence by interest (`docs/design-system.md` section 14.4). Tapping a person opens their row; tapping a quarter lists its people.
 
@@ -996,7 +996,7 @@ This follows `docs/prd.md` section 3.2 and the rules of `docs/architecture.md` s
 | Confirmed risks, assumptions, issues, dependencies, lessons, benefits | All | All | Those they own or are named in; they set the status of those they own | All, read-only | Never in the app | Never | Never; the portfolio's counts and health come in Phase 5 |
 | Responsibility matrix | All; edits | All; edits | All, read-only | All, read-only | Never | Never | Never |
 | Stakeholder rows | All | All | Never (decision E37) | All, read-only, through `app.shared_stakeholders` | Never | Never | Never |
-| Stakeholder assessments | All | All | Never | Never | Never | Never | Never |
+| Stakeholder assessments, but for one's own | All | All | Never | Never | Never | Never | Never |
 | Influence and interest of people on our side | All; sets them | All; sets them | Never | Never | Never | Never | Never |
 | Communication items | All; edits | All; edits | Those they own or are named in | All, read-only | Never | Never | Never |
 | Quality checks | All; records | All; records | Those of the deliverables where they hold R or A | All, read-only | Never | Never | Never |
@@ -1127,7 +1127,7 @@ The first three fold to high and high or medium and high, so the risk register r
 | Khalid Mansour | Qamar Health Cluster | medium | low | Watch |
 | Rami Aoun | Bayan Hosting | medium | high | Keep informed |
 
-The map reads "1 person to manage closely: Salma Rahman." The seven people on our side (Hana Aziz, Yousef Karim, Omar Saleh, Dana Yassin, Tariq Habib, Sami Odeh and Lina Farouk) are listed under the map as "Not on the map" for Layla and Hana, until a manager rates them. No assessment is drafted.
+The map reads "1 person to manage closely: Salma Rahman." The seven people on our side (Hana Aziz, Yousef Karim, Omar Saleh, Dana Yassin, Tariq Habib, Sami Odeh and Lina Farouk) are listed under the map as "Not on the map" for Layla and, but for Hana herself (section 6.3), for Hana, until a manager rates them. No assessment is drafted.
 
 *Responsibility matrix:* code composes the five deliverable rows; Deputy fills the letters from the 1b fixture and adds its activity row.
 

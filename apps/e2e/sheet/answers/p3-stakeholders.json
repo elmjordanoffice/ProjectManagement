@@ -126,6 +126,9 @@
  "demo": {
   "stakeholders.list": {
    "canManage": true,
+   "me": [
+    "01a2309e-5ab0-7a99-8926-695991c7e895"
+   ],
    "rows": [],
    "drafts": []
   },
@@ -204,6 +207,9 @@
  "started": {
   "stakeholders.list": {
    "canManage": true,
+   "me": [
+    "01a2309e-5ab0-7a99-8926-695991c7e895"
+   ],
    "rows": [
     {
      "id": "01a2309f-bac7-7049-94f5-a34608bca814",
@@ -703,6 +709,7 @@
  "yousef": {
   "stakeholders.list": {
    "canManage": false,
+   "me": [],
    "rows": [],
    "drafts": []
   },
@@ -788,6 +795,9 @@
  "omar": {
   "stakeholders.list": {
    "canManage": false,
+   "me": [
+    "01a2309e-6668-7215-9cdb-07ca3604286e"
+   ],
    "rows": [
     {
      "id": "01a2309f-bac7-7049-94f5-a34608bca814",

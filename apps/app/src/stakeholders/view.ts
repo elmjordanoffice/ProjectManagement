@@ -5,6 +5,7 @@
 import { calendarDaysBetween, LEVELS, messageRhythm, type StakeholderQuarter } from '@almodeer/domain';
 import { headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import type { DismissedGap, Item, OpenGap, StakeholderRow } from '../registers/data';
+import type { StakesRead } from './useStakes';
 
 export interface Party {
   id: string;
@@ -80,7 +81,9 @@ export function aheadOf(items: readonly Item[], nextOf: NextOf, today: string): 
 /** In the order of what each asks of us: the people to manage closely first, those to watch last. */
 const WAYS = ['manage_closely', 'keep_satisfied', 'keep_informed', 'watch'] as const satisfies readonly StakeholderQuarter[];
 export const placedOf = (rows: readonly StakeholderRow[]): StakeholderRow[] => rows.filter((r) => r.quarter !== null).sort((a, b) => WAYS.indexOf(a.quarter!) - WAYS.indexOf(b.quarter!));
-export const unplacedOf = (rows: readonly StakeholderRow[]): StakeholderRow[] => rows.filter((r) => r.quarter === null);
+/** Whether a line of the register is about the reader. Their place isn't told to them, so it is never said to be missing either. */
+export const isReader = ({ me }: Pick<StakesRead, 'me'>, { person }: Pick<StakeholderRow, 'person'>): boolean => !!person && me.includes(person.id);
+export const unplacedOf = (rows: readonly StakeholderRow[], of: Pick<StakesRead, 'me'>): StakeholderRow[] => rows.filter((r) => r.quarter === null && !isReader(of, r));
 
 /** Less involved than the project needs them, by what a manager wrote down. Whoever isn't a manager is sent no assessment. */
 export const lessEngaged = ({ assessment: a }: Pick<StakeholderRow, 'assessment'>): boolean => !!a?.engagementNow && !!a.engagementWanted && LEVELS.indexOf(a.engagementNow) > LEVELS.indexOf(a.engagementWanted);

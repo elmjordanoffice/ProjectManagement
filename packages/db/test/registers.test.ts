@@ -510,6 +510,37 @@ describe('who writes', () => {
     });
   });
 
+  it('nobody reads or writes an assessment of themself, whoever manages the project, and by whichever of their names they stand there', async () => {
+    const assess = 'insert into stakeholder_assessment (id, org_id, project_id, stakeholder_id, attitude, assessed_by) values (app.uuidv7(), $1, $2, $3, $4, $5)';
+    const [again, line] = ['01a2309f-0000-7000-8000-000000200001', '01a2309f-0000-7000-8000-000000200002'];
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    try {
+      // One account may stand twice among the project's people.
+      await owner.query("insert into person (id, org_id, project_id, party_id, name, user_id) values ($1, $2, $3, $4, 'H. Aziz', $5)", [again, DEMO.org, DEMO.project, DEMO.partyUs, U.hana.id]);
+      await owner.query("insert into stakeholder (id, org_id, project_id, person_id, party_id, state, origin, confirmed_by, created_by) values ($1, $2, $3, $4, $5, 'confirmed', 'team', $6, $6)", [line, DEMO.org, DEMO.project, again, DEMO.partyUs, U.layla.id]);
+      await app.as(U.layla.id, DEMO.org, async (raw) => {
+        const q = guarded(raw);
+        const of = async (id: string) => (await q('select attitude from stakeholder_assessment where stakeholder_id = $1 order by attitude', [id])).map((r) => r.attitude);
+        await q(assess, [DEMO.org, DEMO.project, FIXTURE.stakeholder('hana'), 'supportive', U.layla.id]);
+        await q(assess, [DEMO.org, DEMO.project, line, 'neutral', U.layla.id]);
+        expect([await of(FIXTURE.stakeholder('hana')), await of(line), await rows(q, 'stakeholder_assessment')]).toEqual([['supportive'], ['neutral'], 3]);
+        // The co-manager still reads her lines, and every assessment but her own.
+        await actAs(q, U.hana.id);
+        expect(await rows(q, 'stakeholder')).toBe(12);
+        expect([await of(FIXTURE.stakeholder('hana')), await of(line), await of(FIXTURE.stakeholder('salma'))]).toEqual([[], [], ['supportive']]);
+        for (const id of [FIXTURE.stakeholder('hana'), line]) await expect(q(assess, [DEMO.org, DEMO.project, id, 'supportive', U.hana.id])).rejects.toThrow(/row-level security/);
+        await q(assess, [DEMO.org, DEMO.project, FIXTURE.stakeholder('khalid'), 'neutral', U.hana.id]);
+        await actAs(q, U.layla.id);
+        expect(await rows(q, 'stakeholder_assessment')).toBe(4);
+      });
+    } finally {
+      await owner.query('delete from stakeholder where id = $1', [line]);
+      await owner.query('delete from person where id = $1', [again]);
+      await owner.end();
+    }
+  });
+
   it('proposals are the managers’ to read, write, apply and set aside', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

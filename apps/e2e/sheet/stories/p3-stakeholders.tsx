@@ -41,6 +41,11 @@ const twice: Answers = {
   } satisfies AppRouterOutputs['stakeholders']['assessments'],
 };
 
+/** Hana, the co-manager, reads everybody's place and standing but her own, which nothing on the page says anything of. */
+const hana = rows.rows.find((r) => r.person?.name === 'Hana Aziz')!;
+const toHana: Answers = { 'stakeholders.list': { ...rows, me: [hana.person!.id] } };
+const others: Answers = { 'stakeholders.list': { ...rows, me: [hana.person!.id], rows: rows.rows.filter((r) => r.id !== hana.id) } };
+
 /** Bayan is told nothing, and somebody has said that nothing is needed. */
 const gap = gaps.open.find((g) => g.target.kind === 'party' && g.target.id === BAYAN)!;
 const dismissed: Answers = { 'gaps.list': { ...gaps, open: [], dismissed: [{ ...gap, reason: 'None needed', dismissedBy: 'Layla Haddad', dismissedOn: '2027-03-10' }] } };
@@ -90,6 +95,7 @@ export default {
   map: page({ over: reached, press: [/^Show on the map$|^عرضها على الخريطة$/] }),
   empty: page({ state: 'demo', over: { 'projects.people': { parties: [] }, 'gaps.list': { ...gaps, open: [] } } }),
   finished: page({ over: finished }),
+  coManager: page({ who: 'hana', over: toHana }),
   sponsor: page({ who: 'omar', state: 'omar' }),
   member: page({ who: 'yousef', state: 'yousef' }),
   loading: page({ over: { 'stakeholders.list': undefined } }),
@@ -103,10 +109,13 @@ export default {
   person: page({ params: { entry: salma.id } }),
   personBefore: page({ params: { entry: salma.id }, over: twice, press: [/^What was written before$|^ما كُتب سابقًا$/] }),
   personUnplaced: page({ params: { entry: yousef.id } }),
+  personMe: page({ who: 'hana', over: toHana, params: { entry: hana.id } }),
   personSponsor: page({ who: 'omar', state: 'omar', params: { entry: salma.id } }),
   personDraft: page({ params: { entry: rows.drafts[0]!.id } }),
   placing: page({ press: [/^Yousef\sKarim, give them a place$|^\u2068?Yousef\sKarim\u2069?، تحديد الموقع$/] }),
   placingBoth: page({ params: { entry: yousef.id }, over: meanwhile() }),
+  placingMe: page({ who: 'hana', over: toHana, params: { entry: hana.id }, press: [/^Correct it$|^تصحيح$/] }),
+  addingMe: page({ who: 'hana', over: others, press: [/^Add a person or group$|^إضافة شخص أو جهة$/, /^Hana$|^Hana Aziz$/] }),
   adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
   assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
   aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),
