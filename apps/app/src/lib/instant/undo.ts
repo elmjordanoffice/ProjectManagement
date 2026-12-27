@@ -43,6 +43,8 @@ export interface UndoStep {
    * null. Throws when the server refuses. A change that cannot be made again has none.
    */
   reapply?: (before: Ref | null) => Promise<Ref | null>;
+  /** It was reverted, and the pages have been read again since: what a page still said of the change can go. */
+  shown?: () => void;
   /** The change, and putting it back, are on screen in the press itself: neither waits for the ones before it. */
   drawn?: true;
   /** The page it was made on. */

@@ -32,11 +32,8 @@ export function useKeeping<Id extends string>(refusals: Readonly<Record<string, 
         setKept(null);
         try {
           await make();
-          const undone = async () => {
-            await back();
-            setKept(null);
-          };
-          setKept({ id, undo: did(words, undone, make) });
+          const undo = did(words, back, make, () => setKept((now) => (now && 'undo' in now && now.undo === undo ? null : now)));
+          setKept({ id, undo });
         } catch (error) {
           setKept({ id, error });
         }

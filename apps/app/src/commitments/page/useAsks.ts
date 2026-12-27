@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CommitmentPageWords } from '@almodeer/i18n';
 import { useLook, useTell } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
@@ -15,6 +15,7 @@ const together = (ids: readonly string[]) => [...ids].sort().join(' ');
 export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const trpc = useTRPC();
   const client = useTRPCClient();
+  const qc = useQueryClient();
   const tell = useTell();
   const did = useDid();
   const { m } = useLook();
@@ -25,7 +26,7 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const projectId = project?.id ?? '';
   const askedFor = useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId }, { enabled: manages && !!project }));
   // What it failed with is said beside the button that was pressed, and what was asked is read again before the press ends.
-  const kept = { meta: { saysWhy: true }, onSuccess: () => askedFor.refetch() };
+  const kept = { meta: { saysWhy: true }, onSuccess: () => qc.invalidateQueries(trpc.notHeard.askedForDate.pathFilter()) };
   const ask = useMutation(trpc.notHeard.askForDate.mutationOptions(kept));
   const takeBack = useMutation({
     ...kept,
