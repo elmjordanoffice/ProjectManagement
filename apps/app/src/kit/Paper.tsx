@@ -1,14 +1,14 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, ScrollView, View, type ViewStyle } from 'react-native';
 import { interpolate, type Locale } from '@almodeer/i18n';
-import { corners, type StyleName } from '@almodeer/tokens';
+import { BAR_GROWS, corners, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
 import { slides } from './frame/useAside';
 import { useScroller } from './frame/FrameTop';
-import { PIECE, TOP_BAR, TopBar } from './frame/TopBar';
+import { PIECE, TOP_BAR, TopBar, useHeadGrowth } from './frame/TopBar';
 import { PageInFrameContext, useKeptClear } from './frame/room';
 import { Fade } from './Fade';
 import { Ground } from './Ground';
@@ -267,13 +267,16 @@ function PhoneBack({ words, ...to }: Way) {
 
 /** A paper on a phone is a page of its own, so its name and its state stand where the project's do on another. */
 function PaperHead({ name, state }: Pick<PaperProps, 'name' | 'state'>) {
+  const { scale } = useLook();
+  const air = scale > BAR_GROWS ? 12 : 18;
+  const grows = useHeadGrowth([{ words: name, as: 'body', weight: '600' }, ...(state ? [{ words: state, as: 'small' as const }] : [])], air * 2);
   return (
-    <View style={{ minHeight: PIECE, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 18 }}>
-      <Words tight weight="600" heading={1} landing balance={false} record>
+    <View style={{ minHeight: PIECE, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: air }}>
+      <Words tight weight="600" heading={1} landing balance={false} record grows={grows}>
         {name}
       </Words>
       {state ? (
-        <Words as="small" tone="mute">
+        <Words as="small" tone="mute" balance grows={grows}>
           {state}
         </Words>
       ) : null}

@@ -3,6 +3,7 @@ import { Image, View } from 'react-native';
 import { brand, corners } from '@almodeer/tokens';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
+import { useGrowth } from '../useGrowth';
 import { Words, type WordsProps } from '../Words';
 
 /** A part of a document as the server lays it out: the same words that its Word and PDF files hold (`ExportDoc`). */
@@ -73,11 +74,12 @@ export function SheetFoot({ children, by }: { children: string; by: string }) {
 
 /** A named part: its heading, and what stands under it. */
 export function LaidPart({ heading, blocks }: { heading: string; blocks: readonly LaidBlock[] }) {
-  const { title } = useSheet();
+  const { title, words } = useSheet();
+  const grows = useGrowth(words, [{ words: heading, as: 'name' }]);
   return (
     <View style={{ rowGap: 10 }}>
       {heading ? (
-        <Words as="name" heading={title === 1 ? 2 : 3} landing>
+        <Words as="name" heading={title === 1 ? 2 : 3} landing grows={grows}>
           {heading}
         </Words>
       ) : null}
