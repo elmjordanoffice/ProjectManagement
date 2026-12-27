@@ -376,7 +376,7 @@ export function whatIfChancesShot(): WhatIfShot {
       await answered(p, ar);
       // They stand under the contract's dates once those are shown at the pace so far.
       await p.getByRole('button', { name: words(ar).answer.pace, exact: true }).click();
-      const [each] = wordsOf(ar).m.foresight.chances.some.split('{');
+      const [each] = wordsOf(ar).m.foresight.chances.each.split('{');
       const chances = main(p).getByText(within(each!)).first();
       await expect(chances).toBeVisible();
       await chances.evaluate((el) => el.scrollIntoView({ block: 'center' }));

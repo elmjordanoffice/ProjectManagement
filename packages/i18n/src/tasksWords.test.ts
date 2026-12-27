@@ -26,11 +26,11 @@ describe('one’s own work beside the page’s name', () => {
 describe('what can’t give in a week', () => {
   it('is one task, both of them, or all', () => {
     const decide = (...names: string[]) => ({ canWait: null, decide: names });
-    expect(en.gives(decide('A')).words).toBe('A holds go-live');
-    expect(en.gives(decide('A', 'B')).words).toBe('A and B both hold go-live');
-    expect(en.gives(decide('A', 'B', 'C')).words).toBe('A, B and C all hold go-live');
+    expect(en.gives(decide('A'))).toEqual({ names: ['A'], words: 'Holds go-live' });
+    expect(en.gives(decide('A', 'B'))).toEqual({ names: ['A', 'B'], words: 'Both hold go-live' });
+    expect(en.gives(decide('A', 'B', 'C'))).toEqual({ names: ['A', 'B', 'C'], words: 'All hold go-live' });
     expect(ar.gives(decide('A', 'B'))).toEqual({ names: ['A', 'B'], words: 'كلتاهما تحدد موعد التشغيل' });
-    expect(en.gives({ canWait: { name: 'A', until: '2027-03-29' }, decide: [] })).toEqual({ names: [], words: 'A can start as late as 29 March' });
+    expect(en.gives({ canWait: { name: 'A', until: '2027-03-29' }, decide: [] })).toEqual({ names: ['A'], words: 'Can start as late as 29 March' });
   });
 
   it('is said against the days the weeks really have', () => {

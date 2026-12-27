@@ -60,9 +60,9 @@ export const whatIfEn = {
 
   results: {
     /** The plan as it is beside a scenario's chances (docs/foresight.md section 6.3). */
-    chancesAsIs: 'As it is: {m} of {k} by the contract date',
-    chancesAsIsNone: 'As it is: none of {k} by the contract date',
-    chancesAsIsAll: 'As it is: all {k} by the contract date',
+    chancesAsIs: plural({ one: 'As it is, 1 of {k} makes it.', other: 'As it is, {count} of {k} make it.' }),
+    chancesAsIsNone: 'As it is, none of {k} makes it.',
+    chancesAsIsAll: 'As it is, all {k} make it.',
     chancesAsIsLine: 'As it is: {line}',
     payments: 'Payments that move',
     noPayment: 'No payment moves.',

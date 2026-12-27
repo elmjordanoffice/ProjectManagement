@@ -67,9 +67,9 @@ export const whatIfAr: typeof whatIfEn = {
   },
 
   results: {
-    chancesAsIs: 'كما هي: {m} من أصل {k} بحلول موعد العقد',
-    chancesAsIsNone: 'كما هي: ولا واحدة من {k} بحلول موعد العقد',
-    chancesAsIsAll: 'كما هي: جميع الفترات ({k}) بحلول موعد العقد',
+    chancesAsIs: plural({ one: 'والخطة كما هي: واحدة من {k}.', two: 'والخطة كما هي: اثنتان من {k}.', few: 'والخطة كما هي: {count} من {k}.', many: 'والخطة كما هي: {count} من {k}.', other: 'والخطة كما هي: {count} من {k}.' }),
+    chancesAsIsNone: 'والخطة كما هي: ولا واحدة من {k}.',
+    chancesAsIsAll: 'والخطة كما هي: كلها، وعددها {k}.',
     chancesAsIsLine: 'كما هي: {line}',
     payments: 'دفعات تتحرك',
     noPayment: 'لا دفعة تتحرك.',

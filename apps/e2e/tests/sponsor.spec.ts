@@ -428,7 +428,7 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(finish).toContainText(/to\s+8\s+December,\s+99\s+days\s+late/);
   await expect(finish).toContainText(/26\s+September,\s+26\s+days\s+late/);
   await schedule.getByRole('button', { name: 'What both dates rest on' }).click();
-  await expect(layla.getByTestId('forecast-method')).toContainText('a pace of 0.73');
+  await expect(layla.getByTestId('forecast-method')).toContainText('Of the 50 days of work planned by today, 36.5 got done. At that pace, the 142 working days left take 195 working days.');
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
 
   // Each of the others opens on what is wrong in it, or on what is missing.

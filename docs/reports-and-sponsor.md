@@ -306,14 +306,16 @@ When a case of section 6.3 applies, that case's line stands as the card's title.
 **The method text**, under "How this forecast is worked out" «كيف يُحسب هذا التوقّع»:
 
 English:
-> **If the rest goes to plan: {earliest}.** This is the Schedule with the unfinished work moved to start from today, as "Move unfinished work to after today" would show it.
-> **At the pace so far: {likely}.** Since the baseline was saved on {baseline date}, the work free to go ahead got {done} days of work done, of the {planned} the baseline planned by today: a pace of {pace}. At that pace, the {remaining} working days left take {needed}.
-> The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, and work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.
+> **At the pace so far: {likely}.** Of the {planned} days of work planned by today, {done} got done. At that pace, the {remaining} working days left take {needed}. (Where as much got done as was planned: "By today {planned} days of work were planned and {done} got done, so the rest is counted as planned.")
+> **If the rest goes to plan: {earliest}.** The unfinished work starts from today, and the rest of the plan stays as it is.
+> **How the pace is counted** (folded). The pace counts the work that was free to go ahead since the baseline was saved on {baseline date}. Work that waits for something unfinished is left out, and work that no longer waits counts only from the day it could go ahead, because the date to plan already counts the delay before that. The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is.
 
 Arabic:
-> **إذا سار باقي العمل وفق الخطة: {earliest}.** وهو الجدول الزمني بعد نقل العمل غير المنجز ليبدأ من اليوم، كما يعرضه أمر «انقل العمل غير المنجز إلى ما بعد اليوم».
-> **بالوتيرة الحالية: {likely}.** منذ حفظ خط الأساس في {baseline date}، أُنجز من العمل المتاح للتنفيذ ما يعادل {done يوم عمل}، وكان خط الأساس يخطط لإنجاز ما يعادل {planned يوم عمل} حتى اليوم، أي بوتيرة {pace}. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها {remaining}، إلى {needed يوم عمل}.
-> موعد الانتهاء المتوقَّع هو الموعد المحسوب بالوتيرة الحالية، إذ لا شيء حتى الآن يدل على أن الوتيرة ستتغير. ولا يبيّن أيٌّ من الموعدين مدى احتماله. ويُستثنى من الوتيرة العمل الذي ينتظر عملًا لم يُنجَز، أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد الأول يحتسب ما سبق ذلك من تأخّر.
+> **بالوتيرة الحالية: {likely}.** أُنجز {done} من أصل {planned يوم عمل} كانت مخططة حتى اليوم. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها {remaining}، إلى {needed يوم عمل}. (وحيث أُنجز ما كان مخططًا: «كان المخطط حتى اليوم {planned يوم عمل}، وأُنجز {done}، فيُحسب الباقي كما خُطِّط له.»)
+> **إذا سار باقي العمل وفق الخطة: {earliest}.** يبدأ العمل غير المنجز من اليوم، ويبقى باقي الخطة كما هو.
+> **كيف تُحسب الوتيرة** (مطوية). تُحسب الوتيرة من العمل الذي كان متاحًا للتنفيذ منذ حفظ خط الأساس في {baseline date}. ويُستثنى منها العمل الذي ينتظر عملًا لم يُنجَز، أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد وفق الخطة يحتسب ما سبق ذلك من تأخّر. وموعد الانتهاء المتوقَّع هو الموعد المحسوب بالوتيرة الحالية، إذ لا شيء حتى الآن يدل على أن الوتيرة ستتغير. ولا يبيّن أيٌّ من الموعدين مدى احتماله.
+
+No command is named: a sponsor reads this too, and has none.
 
 ### 6.3 Too little data
 

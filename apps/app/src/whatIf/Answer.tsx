@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { calendarDaysBetween, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone } from '@almodeer/domain';
 import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
-import { chancesLine, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
+import { chancesSaid, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf } from '../drawings/chain/shared';
@@ -12,6 +12,7 @@ import { useLook } from '../kit/look';
 import { Either } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { Chances as ChancesOf } from '../status/Chances';
 import { useFaces } from '../schedule/type';
 import { Target } from '../kit/Target';
 import { Measured } from '../ui/Measured';
@@ -263,20 +264,19 @@ function Chances({ page: { result, w } }: { page: WhatIf }) {
   const { locale, m } = useLook();
   const r = m.whatIf.results;
   const chances = result!.chances!;
-  const line = chancesLine(locale, chances.now, { dates: 'short' });
-  if (!line) return null;
+  if (chances.now.case === 'none') return null;
   const was = chances.asIs;
   const asIs =
     chances.now.case !== 'chances'
       ? null
       : was.m !== null && was.contract !== null
-        ? w.fill(was.m === 0 ? r.chancesAsIsNone : was.m === was.k ? r.chancesAsIsAll : r.chancesAsIs, { m: formatNumber(locale, was.m), k: formatNumber(locale, was.k) })
-        : w.fill(r.chancesAsIsLine, { line: chancesLine(locale, was, { dates: 'short' }) ?? '' });
+        ? was.m === 0 || was.m === was.k
+          ? w.fill(was.m === 0 ? r.chancesAsIsNone : r.chancesAsIsAll, { k: formatNumber(locale, was.k) })
+          : w.count(r.chancesAsIs, was.m, { k: formatNumber(locale, was.k) })
+        : w.fill(r.chancesAsIsLine, { line: chancesSaid(locale, was, { dates: 'short' })?.said ?? '' });
   return (
-    <View style={{ marginTop: 12, gap: 2 }}>
-      <Words as="note" tone="mute">
-        {line}
-      </Words>
+    <View style={{ marginTop: 14, gap: 8 }}>
+      <ChancesOf of={chances.now} dates="short" small />
       {asIs ? (
         <Words as="note" tone="mute">
           {asIs}
