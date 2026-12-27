@@ -34,6 +34,15 @@ const keeps = (first: Facts) => {
   } as unknown as Parameters<typeof page>[0];
 };
 
+/** Two that the manager wrote down themselves, and a third that the contract was then found to say in its own words. */
+const byHand = facts.map((f, i): Facts[number] => {
+  const mine = facts.filter((x) => x.kind === f.kind).indexOf(f);
+  if (f.kind === 'deliverable' && mine === 0) return { ...f, origin: 'manual', citations: [], added: { by: 'Layla Haddad', on: '2027-03-04' } } as Facts[number];
+  if (f.kind === 'deliverable' && mine === 1) return { ...f, origin: 'manual', added: { by: 'Omar Saleh', on: '2027-03-05' } } as Facts[number];
+  if (f.kind === 'deliverable' && mine === 2) return { ...waiting(f), sameAs: facts[i - 2]!.id } as Facts[number];
+  return f;
+});
+
 export default {
   toCheck: page(read(all)),
   /** What is pressed is kept. */
@@ -42,6 +51,8 @@ export default {
   goesOn: page(keeps(some)),
   some: page(read(some)),
   checked: page(read(facts)),
+  /** What was added by hand stands among what was read, with who and when. */
+  byHand: page(read(byHand)),
   many: page(read(many)),
   /** Answers were given, and Deputy reads the files once more. */
   again: page({ ...read(some), ...read(some, { run: { ...state.run!, status: 'running', step: 'extract' } }) }),

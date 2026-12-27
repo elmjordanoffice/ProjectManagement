@@ -14,6 +14,11 @@ export function useFacts() {
   const trpc = useTRPC();
   const refresh = useRefreshContract();
   const review = useMutation(trpc.reading.review.mutationOptions());
+  return useSaying((fact, verdict) => review.mutateAsync({ ...verdict, itemId: fact.id, version: fact.version } as Reviewing), refresh);
+}
+
+/** The same, kept by `keep` for each fact, and by `after` once for all of them. */
+export function useSaying(keep: (fact: Pick<Fact, 'id' | 'version'>, verdict: Verdict) => Promise<unknown>, after?: () => Promise<unknown>) {
   const [busy, setBusy] = useState<readonly string[]>([]);
   const [failed, setFailed] = useState<{ id: string; error: unknown } | null>(null);
   return {
@@ -30,14 +35,14 @@ export function useFacts() {
       // One after another, so that what was kept before one fails is known.
       for (const fact of facts) {
         try {
-          await review.mutateAsync({ ...verdict, itemId: fact.id, version: fact.version } as Reviewing);
+          await keep(fact, verdict);
         } catch (error) {
           setFailed({ id: fact.id, error });
           all = false;
           break;
         }
       }
-      await refresh();
+      await after?.();
       setBusy([]);
       return all;
     },
