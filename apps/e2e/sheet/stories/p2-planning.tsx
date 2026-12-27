@@ -28,9 +28,9 @@ const opened = (id: string): Out['backlog']['item'] => {
   const item = planning.backlog.find((i) => i.id === id);
   return kept[id] ?? { ...Object.values(kept)[0]!, item: item!, column: null, parentId: item!.epic?.id ?? null };
 };
-/** Those on the plan's list of people, for giving an item to one of them. */
+/** The plan: its people, for giving an item to one of them, and no row of what is in no sprint yet. */
 const people = ['Sami Oweis', 'Tariq Haddad', 'Reem Al Khateeb'].map((name, i) => ({ id: `person-${i}`, name, roleTitle: ['Developer', 'Tester', 'Product owner'][i]!, partyName: i === 2 ? 'Wadi Ghaim Pharmacies' : 'Bayan Digital' }));
-const manager: Answers = { ...base, 'plan.get': { people } as unknown as Out['plan']['get'], 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => opened(taskId) };
+const manager: Answers = { ...base, 'plan.get': { people, tasks: [] as unknown } as Out['plan']['get'], 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => opened(taskId) };
 
 const five = planning.sprint!;
 const itemOf = (name: string) => planning.backlog.find((i) => i.name === name)!;

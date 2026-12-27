@@ -176,6 +176,14 @@ export function entryView(row: EntryRow, people: Map<string, PersonRef>, role: R
   };
 }
 
+/**
+ * Everyone among the project's people who is the reader: one account may stand there twice. What a manager writes about how
+ * somebody stands is never told to them, whatever they are on the project (docs/prd.md section 3.2; migration 0200).
+ */
+export async function readersThemself(tx: Tx, projectId: string): Promise<string[]> {
+  return (await tx.execute<{ id: string }>(sql`select pe.id from person pe where pe.project_id = ${projectId} and app.is_me(pe.id) order by pe.id`)).rows.map((r) => r.id);
+}
+
 /** The reader's own person on the project, if any. */
 export async function myPerson(tx: Tx, projectId: string): Promise<string | null> {
   return (

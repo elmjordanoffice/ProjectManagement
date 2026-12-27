@@ -1,13 +1,12 @@
 /** Items nobody has yet, given to someone: which of them, and who does them. Each is given only while still nobody has it. */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Choices, Go, Loading, NotLoaded, NotSaved, Panel } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { toChoose } from '../lib/toChoose';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { useTRPCClient } from '../lib/trpc';
 import { usePlan } from '../plan/data';
 import { useSaid } from '../plan/said';
 import { sprintsErrorText, useRefreshSprints, type BacklogItem } from './data';
@@ -17,8 +16,6 @@ import { useSave } from './useWork';
 export function GivePanel({ items, projectId, w, onClose }: { items: readonly Pick<BacklogItem, 'id' | 'name' | 'estimate'>[]; projectId: string; w: SprintPageWords; onClose: () => void }) {
   const { m } = useLook();
   const client = useTRPCClient();
-  const trpc = useTRPC();
-  const queries = useQueryClient();
   const refresh = useRefreshSprints();
   const plan = usePlan();
   const say = useSaid();
@@ -31,7 +28,6 @@ export function GivePanel({ items, projectId, w, onClose }: { items: readonly Pi
   const set = async (to: 'them' | 'nobody', personId: string) => {
     const them = [{ personId, allocation: 100 }];
     await client.plan.assignMany.mutate({ projectId, tasks: given.map((i) => ({ taskId: i.id, assignees: to === 'them' ? them : [], expected: to === 'them' ? [] : them })) });
-    await queries.invalidateQueries(trpc.commitments.pathFilter());
   };
   const give = () => {
     if (!person) return;

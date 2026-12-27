@@ -25,11 +25,13 @@ import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
 import { ConversationFold } from './Conversation';
 import { DatesFold } from './Dates';
+import { GonePanel } from './Deleted';
 import { DonePart } from './DonePart';
 import { Fills, Follows } from './Fills';
 import { useGiveDate } from './GiveDate';
 import { useInBacklog } from './inBacklog';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
+import { Invited, NewPerson } from './NewPerson';
 import { NotesFold } from './Notes';
 import { AddLink, OrderFold, useLinkForm } from './Order';
 import { Block, Said } from './parts';
@@ -51,9 +53,11 @@ const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked: inPlan } = useTask(taskId, { see: onSee, close: onClose });
+  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose });
   const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
   if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
+  // In neither of the two: it may have been deleted.
+  if (!page && looked === 'gone' && plan.data) return <GonePanel taskId={taskId} snapshot={plan.data} w={w} said={said} change={change} onClose={onClose} />;
   if (!page)
     return (
       <AwaitedPanel
@@ -110,6 +114,9 @@ function Opened({ page }: { page: TaskPage }) {
         <Who />
       </Panel>
     );
+  const toWho = { words: w.who.title, onPress: () => go({ at: 'who' }) };
+  if (step.at === 'newPerson') return <NewPerson named={step.named} within={{ back: toWho, sub: inside.sub }} />;
+  if (step.at === 'invited') return <Invited id={step.id} back={toWho} />;
   if (step.at === 'list')
     return (
       <Panel {...inside} title={w.waits.fold}>

@@ -3,13 +3,13 @@ import { canInviteToProject, emailInput, ROLES_FROM, type PartyKind, type Projec
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Answers, Choices, Field, Go, NotSaved, Panel, useLook, Words } from '../kit';
+import { Answers, Choices, Field, Go, NotSaved, Panel, useLook, Words, type PanelProps } from '../kit';
 import { errorCode } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Asks } from '../stakeholders/panelParts';
 import { useSpots } from '../task/spots';
-import { useAdding, type Adding } from './useAdding';
+import { useAdding, type Added, type Adding } from './useAdding';
 import { sideWords } from './useTeam';
 import type { Party } from './view';
 
@@ -36,11 +36,22 @@ const ABOUT: Record<string, 'company' | 'email'> = { companyHere: 'company', dup
  * Puts somebody on the project: their name and the side they come from, which may be a company that comes onto it with them.
  * Whoever will sign in is invited here as well, and is on the project before they accept, so they can be given work at once.
  */
-export function AddPanel({ parties, from = null, w, onClose, onInvited }: { parties: readonly Party[]; /** The side they come from, where the page is that side's own. */ from?: Party | null; w: TeamPageWords; onClose: () => void; onInvited: (id: string) => void }) {
+export function AddPanel({ parties, from = null, named = '', within, w, onClose, onAdded }: {
+  parties: readonly Party[];
+  /** The side they come from, where the page is that side's own. */
+  from?: Party | null;
+  /** The name they were looked for by. */
+  named?: string;
+  /** What it stands in, where it is one part of another panel. */
+  within?: Pick<PanelProps, 'back' | 'sub'>;
+  w: TeamPageWords;
+  onClose: () => void;
+  onAdded: (made: Added) => void;
+}) {
   const { m } = useLook();
   const { orgRole, projectRole, project } = useSession();
   const a = w.adding;
-  const form = useForm<Written>('newPerson', from?.id ?? null, NONE);
+  const form = useForm<Written>('newPerson', from?.id ?? null, { ...NONE, name: named });
   const { written: now } = form;
   const { spot, goTo } = useSpots();
   const { adding, save } = useAdding(project!.id, w);
@@ -78,9 +89,9 @@ export function AddPanel({ parties, from = null, w, onClose, onInvited }: { part
       invited: now.signs && role && email.success ? { email: email.data, role } : null,
     };
     void save(of).then(
-      ({ invitationId }) => {
+      (made) => {
         form.letGo();
-        goOn(() => (invitationId ? onInvited(invitationId) : onClose()));
+        goOn(() => onAdded(made));
       },
       () => undefined,
     );
@@ -93,6 +104,7 @@ export function AddPanel({ parties, from = null, w, onClose, onInvited }: { part
       onClose={onClose}
       title={a.title}
       sub={from ? <Words record>{from.name}</Words> : undefined}
+      {...within}
       foot={
         <View style={{ gap: 10 }}>
           {adding.error && !refused ? <NotSaved error={adding.error} /> : null}

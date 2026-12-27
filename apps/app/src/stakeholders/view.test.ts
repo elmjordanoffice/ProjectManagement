@@ -69,7 +69,12 @@ describe('the people', () => {
   it('stand in the order of what each asks of us, and whoever has no place stands apart', () => {
     const rows = [person('khalid', { quarter: 'watch' }), person('yousef', {}), person('rami', { quarter: 'keep_informed' }), person('salma', { quarter: 'manage_closely' })];
     expect(placedOf(rows).map((r) => r.id)).toEqual(['salma', 'rami', 'khalid']);
-    expect(unplacedOf(rows).map((r) => r.id)).toEqual(['yousef']);
+    expect(unplacedOf(rows, { me: [] }).map((r) => r.id)).toEqual(['yousef']);
+  });
+
+  it('don’t say of the reader that they have no place: whether they have one isn’t told to them', () => {
+    const rows = [person('hana', {}), person('hana again', {}), person('yousef', {}), person('clinics', { person: null })];
+    expect(unplacedOf(rows, { me: ['hana', 'hana again'] }).map((r) => r.id)).toEqual(['yousef', 'clinics']);
   });
 
   it('are reached by what goes to their party and by what names them', () => {

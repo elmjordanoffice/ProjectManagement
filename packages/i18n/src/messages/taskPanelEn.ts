@@ -42,6 +42,7 @@ export const taskPanelEn = {
     noAccount: 'Has no account here',
     add: 'Someone else',
     adding: 'Add someone',
+    fresh: 'Someone who isn’t on the project yet',
     find: 'Find a name',
     none: 'Nobody is on the project yet. People are added on Team and roles.',
     on: 'Does it now',
@@ -357,6 +358,21 @@ export const taskPanelEn = {
   clause: { place: '{title}, page {page}', open: 'Read it in the document' },
   review: { title: 'Your private review', note: 'Private to you' },
   gone: 'This task isn’t in the plan any more.',
+  /** A link to a task that was deleted within a day: it comes back with its links, its comments, and the tasks that were deleted with it. */
+  deleted: {
+    asking: 'Looking for the task',
+    title: 'This task was deleted',
+    mine: {
+      today: 'You deleted it today at {time}. It can be brought back until the same time tomorrow, with its links and comments.',
+      yesterday: 'You deleted it yesterday at {time}. It can be brought back until the same time today, with its links and comments.',
+    },
+    by: {
+      today: '{name} deleted it today at {time}, and can bring it back until the same time tomorrow.',
+      yesterday: '{name} deleted it yesterday at {time}, and can bring it back until the same time today.',
+    },
+    nobody: { today: 'It was deleted today at {time}.', yesterday: 'It was deleted yesterday at {time}.' },
+    back: 'Bring it back',
+  },
   loading: 'Opening the task',
   failed: 'The task didn’t load',
   /** Beside a part’s name, where that part alone didn’t load. */

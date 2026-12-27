@@ -26,6 +26,7 @@ import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, Revie
 import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
 import { recordAction, supersedeEarlier } from './living/actions';
+import { sayOnce } from './reading/byHand';
 import { carrying, queueReading } from './reading/shared';
 
 export type ClaimedJob = {
@@ -282,26 +283,14 @@ async function stepNow(db: Db, job: ClaimedJob): Promise<Step> {
 }
 
 async function storeItems(tx: Tx, job: ClaimedJob, run: RunRow, items: VerifiedItem[], answerDocs: Set<string>) {
-  // A date that someone kept from the contract themselves (reading.keepDate) isn't asked of them a second time.
-  const kept = new Map(
-    (
-      await tx.execute<{ kind: string; day: string; passage_id: string; reviewed_by: string | null; reviewed_at: Date | null }>(
-        sql`select ci.kind, coalesce(ci.fields->>'date', ci.fields->>'dueDate') as day, c.passage_id, ci.reviewed_by, ci.reviewed_at
-            from contract_item ci join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id
-            where ci.project_id = ${run.project_id} and ci.origin = 'manual' and ci.review_status in ('confirmed', 'corrected') and ci.kind in ('milestone', 'deliverable')`,
-      )
-    ).rows.map((k) => [`${k.kind} ${k.day} ${k.passage_id}`, k]),
-  );
   for (const [i, item] of items.entries()) {
-    const day = item.kind === 'milestone' ? item.fields.date : item.kind === 'deliverable' ? item.fields.dueDate : null;
-    const twice = day ? item.citations.map((c) => kept.get(`${item.kind} ${day} ${c.passageId}`)).find(Boolean) : undefined;
     const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
     const origin = item.citations.some((c) => answerDocs.has(c.documentId)) ? 'answered' : 'extracted';
-    await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation, review_status, rejection_reason, reviewed_by, reviewed_at)
-                         values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i}, ${JSON.stringify(item.fields)}::jsonb, ${origin}, ${item.needsConfirmation},
-                                 ${twice ? 'rejected' : 'proposed'}, ${twice ? 'duplicate' : null}, ${twice?.reviewed_by ?? null}, ${twice?.reviewed_at ?? null})`);
+    await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation)
+                         values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i}, ${JSON.stringify(item.fields)}::jsonb, ${origin}, ${item.needsConfirmation})`);
     await insertCitations(tx, job, run.project_id, 'contract_item', id, item.citations);
   }
+  await sayOnce(tx, run.project_id, job.subject_id);
 }
 
 /**

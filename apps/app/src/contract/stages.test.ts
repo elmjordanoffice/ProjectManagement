@@ -42,6 +42,14 @@ describe('where a contract stands', () => {
   });
 });
 
+describe('where a project without the contract’s file stands', () => {
+  it('has nothing until a fact is written down by hand, and then stands on that', () => {
+    expect(stageOf({ ...none, counts: counts({ rejected: 1 }) }, false)).toBe('none');
+    expect(stageOf({ ...none, counts: counts({ confirmed: 1 }) }, false)).toBe('read');
+    expect(stageOf({ ...none, counts: counts({ corrected: 2 }) }, false)).toBe('read');
+  });
+});
+
 describe('what the reading is doing', () => {
   it('says each step that is under way, with what it has found', () => {
     const say = (over: Partial<ReadingState>) => stepWords('en', { ...none, ...over });

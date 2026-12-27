@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { colors, type Appearance } from './color';
 import { contrastRatio, over } from './contrast';
+import { rolesFor } from './roles';
 
 const AA = 4.5;
 const appearances: Appearance[] = ['light', 'dark'];
@@ -42,13 +43,25 @@ describe.each(appearances)('%s appearance', (a) => {
     expect(contrastRatio(c.redInk, c.card)).toBeGreaterThanOrEqual(3);
   });
 
-  it('text on the Schedule’s rows for today passes on both washes, and the washes stay lighter than a selected row', () => {
+  it('text on the Schedule’s rows for today passes on both washes, and the washes stay lighter than a chosen row', () => {
+    const page = rolesFor(a);
     for (const wash of [c.todayWash, c.notStartedWash]) {
-      const ground = over(wash, c.card);
-      // The task's name, its dates and the words beside its bar, the today line's blue, and a missed deadline's red.
-      for (const text of [c.ink, c.inkMuted, c.link, c.redInk]) expect(contrastRatio(text, ground)).toBeGreaterThanOrEqual(AA);
-      // A wash is lighter than a chosen row's fill: it sits closer to the card than the fill does.
-      expect(contrastRatio(ground, c.card)).toBeLessThan(contrastRatio(c.fill, c.card));
+      // The page, and what is quieter: the days past the contract, and a row that has just changed.
+      for (const paper of [page.paper, page.quiet]) {
+        const ground = over(wash, paper);
+        // The task's name, its dates and the words beside its bar, a missed date's red, and the words under a pointer.
+        for (const text of [page.ink, page.mute, page.lateInk]) expect(contrastRatio(text, ground)).toBeGreaterThanOrEqual(AA);
+        for (const text of [page.ink, page.mute]) expect(contrastRatio(text, over(page.hover, ground))).toBeGreaterThanOrEqual(AA);
+        // The bar's outline, what is done of it, and the today line.
+        for (const mark of [page.ink, page.mute, page.today]) expect(contrastRatio(mark, ground)).toBeGreaterThanOrEqual(3);
+      }
+      const ground = over(wash, page.paper);
+      // The today line's blue would be read as words too.
+      expect(contrastRatio(page.today, ground)).toBeGreaterThanOrEqual(AA);
+      // A wash is lighter than a chosen row's fill: it sits closer to the page than the fill does.
+      expect(contrastRatio(ground, page.paper)).toBeLessThan(contrastRatio(page.fill, page.paper));
+      // It is seen all the same.
+      expect(contrastRatio(ground, page.paper)).toBeGreaterThan(1.08);
     }
   });
 

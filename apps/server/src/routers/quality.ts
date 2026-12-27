@@ -11,6 +11,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { addCheck } from '../living/checks';
 import { currentFacts, factById, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
 
@@ -71,18 +72,13 @@ export const qualityRouter = router({
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
         const facts = input.subject.kind === 'deliverable' || input.criterionFactId ? await currentFacts(tx, input.projectId) : [];
-        const d = input.subject.kind === 'deliverable' ? factById(facts, input.subject.factId, ['deliverable']).link : null;
-        const c = input.criterionFactId ? factById(facts, input.criterionFactId, ['acceptance_criterion']).link : null;
-        return (
-          await tx.execute<{ id: string; version: number }>(
-            sql`insert into quality_check (id, org_id, project_id, subject_kind, deliverable_fact_id, deliverable_fact_key, deliverable_fact_hash, deliverable_fact_label, task_id,
-                  check_text, criterion_fact_id, criterion_fact_key, criterion_fact_hash, criterion_fact_label, state, origin, created_by)
-                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.subject.kind}, ${d?.id ?? null}, ${d?.key ?? null}, ${d?.hash ?? null}, ${d?.label ?? null},
-                  ${input.subject.kind === 'task' ? input.subject.taskId : null}, ${input.check}, ${c?.id ?? null}, ${c?.key ?? null}, ${c?.hash ?? null}, ${c?.label ?? null},
-                  'confirmed', 'manager', app.user_id())
-                returning id, version`,
-          )
-        ).rows[0]!;
+        const { subject } = input;
+        return addCheck(tx, ctx.orgId, {
+          projectId: input.projectId,
+          subject: subject.kind === 'deliverable' ? { kind: 'deliverable', fact: factById(facts, subject.factId, ['deliverable']).link } : subject,
+          check: input.check,
+          criterion: input.criterionFactId ? factById(facts, input.criterionFactId, ['acceptance_criterion']).link : null,
+        });
       }),
     ),
 

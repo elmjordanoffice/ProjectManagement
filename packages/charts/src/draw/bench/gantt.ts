@@ -351,3 +351,28 @@ export function ganttRange(days: readonly number[], today: number): readonly [fr
   const span = to - from;
   return [from - 7, to + Math.max(14, Math.round(span * 0.12))];
 }
+
+/** The days a row's marks take, the last not included, and how wide what it must say is at the least. */
+export interface GanttTold {
+  from: number;
+  to: number;
+  width: number;
+}
+
+/** Half a milestone. */
+const STONE = 7;
+
+/**
+ * The day the drawing ends, later than `to` where a row needs it. One whose marks begin at the drawing's start has no room
+ * for its words before them, so it has it after them, and its words never lie over its own marks. `per` is the least a day is
+ * wide; nothing where all of the days are drawn in `room`.
+ */
+export function ganttUntil([from, to]: readonly [from: number, to: number], told: readonly GanttTold[], room: number, per = 0): number {
+  return told.reduce((until, { from: a, to: b, width }) => {
+    const need = Math.min(width + AIR + STONE, room / 3);
+    const day = Math.max(room / (until - from), per);
+    if ((a - from) * day >= need || (until - b) * day >= need) return until;
+    const drawn = from + ((b - from) * room) / (room - need);
+    return Math.max(until, Math.ceil(per ? Math.min(drawn, b + need / per) : drawn));
+  }, to);
+}

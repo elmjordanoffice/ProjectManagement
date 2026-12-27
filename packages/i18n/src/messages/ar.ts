@@ -536,8 +536,6 @@ export const ar: Messages = {
     updated: 'حُدِّثت الخطة.',
     addTask: 'إضافة مهمة',
     addMilestone: 'إضافة مَعلَم',
-    newTask: 'مهمة جديدة',
-    newMilestone: 'مَعلَم جديد',
     indent: 'إزاحة للداخل',
     outdent: 'إزاحة للخارج',
     moveUp: 'نقل لأعلى',
@@ -666,6 +664,8 @@ export const ar: Messages = {
       other: 'تُحذف معها المهام الـ{count} التي تحتها، بكل روابطها وإسناداتها وتعليقاتها.',
     },
     deleted: 'حُذفت «{name}».',
+    broughtBack: 'عادت «{name}» إلى الخطة.',
+    broughtBackMany: { zero: 'لم تعد أي مهمة إلى الخطة.', one: 'عادت مهمة واحدة إلى الخطة.', two: 'عادت مهمتان إلى الخطة.', few: 'عادت {count} مهام إلى الخطة.', many: 'عادت {count} مهمة إلى الخطة.', other: 'عادت {count} مهمة إلى الخطة.' },
     deletedMany: { zero: 'لم تُحذف أي مهمة.', one: 'حُذفت مهمة واحدة.', two: 'حُذفت مهمتان.', few: 'حُذفت {count} مهام.', many: 'حُذفت {count} مهمة.', other: 'حُذفت {count} مهمة.' },
     bulk: {
       chosen: { zero: 'لا مهام مختارة', one: 'مهمة واحدة مختارة', two: 'مهمتان مختارتان', few: '{count} مهام مختارة', many: '{count} مهمة مختارة', other: '{count} مهمة مختارة' },
@@ -1321,6 +1321,7 @@ export const ar: Messages = {
     vatBasis: { excluded: 'غير شامل ضريبة القيمة المضافة', included: 'شامل ضريبة القيمة المضافة', not_stated: 'لا يذكر العقد إن كان المبلغ شاملًا ضريبة القيمة المضافة' },
     noPayment: 'لا شرط دفع مؤكَّد يحدد أيام السداد.',
     paymentNone: 'لا شيء من هذه',
+    typedTerm: 'السداد بعد استلام العميل للفاتورة',
   },
   acceptance: {
     title: 'التسليم والقبول',
@@ -2156,6 +2157,8 @@ export const ar: Messages = {
     invalid: 'لا يمكن حفظ هذا كما هو. راجع كل حقل وحاول مرة أخرى.',
     duplicate: 'هذا موجود مسبقًا.',
     instalmentClaimed: 'طُلبت هذه الدفعة من قبل، بتسليم آخر أو بطلب دفعة. تُطلب كل دفعة مرة واحدة.',
+    factThere: 'هذا موجود من قبل، ويمكن تعديله حيث هو.',
+    factTooLong: 'النص أطول مما يُحفظ. يلزم اختصاره.',
   },
   transfer: {
     export: 'تصدير',
@@ -2451,6 +2454,15 @@ export const ar: Messages = {
       dueHelp: 'التاريخ المتفق عليه. اتركه فارغًا إن لم يوجد.',
       add: 'إضافة المهمة',
       added: 'أُضيفت «{name}»',
+      milestone: {
+        title: 'إضافة مَعلَم',
+        planned: 'مخطط له في {date}، ويمكن ربطه بأعمال أخرى بعد فتحه.',
+        name: 'اسم المَعلَم',
+        namePlaceholder: 'ما الذي يتحقق',
+        nameNeeded: 'المَعلَم يحتاج إلى اسم.',
+        add: 'إضافة المَعلَم',
+        added: 'أُضيف «{name}»',
+      },
     },
     effect: {
       moves: { zero: 'لا تتحرك أي مهمة لاحقة', one: 'تتحرك مهمة لاحقة واحدة', two: 'تتحرك مهمتان لاحقتان', few: 'تتحرك {count} مهام لاحقة', many: 'تتحرك {count} مهمة لاحقة', other: 'تتحرك {count} مهمة لاحقة' },

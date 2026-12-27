@@ -5,6 +5,7 @@ import { BenefitsWaiting } from '../../benefits/BenefitsWaiting';
 import { useBenefits } from '../../benefits/data';
 import { benefitHref, BENEFITS_HREF } from '../../benefits/say';
 import { useBenefitsActs, useBenefitsSeen } from '../../benefits/usePages';
+import { useFindClause } from '../../contract/byHand/useFindClause';
 import { stageOf } from '../../contract/reading';
 import { AwaitedPanel, Loading, NotLoaded, useLook } from '../../kit';
 import { together, useLooked } from '../../lib/looked';
@@ -15,7 +16,6 @@ import { managesRegisters, viewFrom, viewHref, viewsOffered } from '../views';
 import { ChangesTable } from './ChangesTable';
 import { ChangesView } from './ChangesView';
 import { ReaderChecks } from './ReaderChecks';
-import type { ScopeActs, ScopeSeen } from './contract';
 import { ScopeFrame, type ScopeViews } from './ScopeFrame';
 import { ScopeTable } from './ScopeTable';
 import { ScopeView } from './ScopeView';
@@ -49,18 +49,16 @@ interface GivenProps {
 function Deliverables({ views, table }: GivenProps) {
   const { seen, failed, retry } = useScopeSeen(true);
   const acts = useScopeActs();
+  const find = useFindClause();
+  const [documents, state] = [useDocuments(), useReadingState()];
   if (!seen) return <Waiting views={views} failed={failed} onRetry={retry} />;
-  if (!seen.deliverables.length) return <Unlisted seen={seen} acts={acts} views={views} />;
-  return table ? <ScopeTable seen={seen} acts={acts} back={HOME} /> : <ScopeView seen={seen} acts={acts} views={views} tableHref={`${HOME}?table=1`} />;
-}
-
-/** No deliverable is listed yet, which has to do with how far the contract is. */
-function Unlisted({ seen, acts, views }: { seen: ScopeSeen; acts: ScopeActs; views: ScopeViews }) {
-  const documents = useDocuments();
-  const state = useReadingState();
-  if (!documents.data || !state.data) return <Waiting views={views} failed={documents.error ?? state.error} onRetry={() => void Promise.all([documents.refetch(), state.refetch()])} />;
-  const contract = stageOf(state.data, documents.data.some(({ kind }) => kind === 'contract'));
-  return <ScopeView seen={seen} acts={acts} views={views} contract={contract} alone={!state.data.ai.available} tableHref={HOME} />;
+  // That no deliverable is listed has to do with how far the contract is.
+  const none = !seen.deliverables.length;
+  if (none && !(documents.data && state.data)) return <Waiting views={views} failed={documents.error ?? state.error} onRetry={() => void Promise.all([documents.refetch(), state.refetch()])} />;
+  if (table && !none) return <ScopeTable seen={seen} acts={acts} find={find} back={HOME} />;
+  const contract = !none ? null : documents.data!.some(({ kind }) => kind === 'contract') ? stageOf(state.data!, true) : 'none';
+  // The list and the page before it are one, so what was just added or taken off stays said, with its Undo.
+  return <ScopeView seen={seen} acts={acts} views={views} contract={contract} alone={none && !state.data!.ai.available} find={find} tableHref={`${HOME}?table=1`} />;
 }
 
 function Changes({ views, table }: GivenProps) {

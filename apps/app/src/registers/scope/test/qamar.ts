@@ -68,8 +68,13 @@ export function item<K extends ContractItemKind>(kind: K, id: string, clause: st
         passageText: text,
       },
     ],
+    added: null,
+    sameAs: null,
   } as unknown as ReadItem;
 }
+
+/** The same fact as somebody wrote it down themselves, with its clause or without one. */
+export const byHand = (fact: ReadItem, more: Partial<ReadItem> = {}): ReadItem => ({ ...fact, origin: 'manual', citations: [], added: { by: 'Layla Haddad', on: '2027-03-04' }, ...more });
 
 const deliverable = (id: string, clause: string, quote: string, title: string) => item('deliverable', id, clause, quote, { title, dueDate: null, dueRule: null, description: null });
 const pays = (id: string, percentage: number, trigger: string) => item('payment_term', id, '8.2', `${percentage}% on`, { trigger, percentage, amount: null, currency: null, daysToPay: null });

@@ -5,6 +5,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { rereadCommitments } from '../commitments/reread';
 import { useDrawn } from '../lib/instant/Provider';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
@@ -107,32 +108,32 @@ export function useRelease(number: number) {
 }
 
 /**
- * Fetches every page of work in sprints again after a change, with the plan, the commitments and the change log that the
- * same rows show, and the ceremonies' records, the charts and Today's sprint cards drawn from them.
+ * Fetches every page of work in sprints again after a change, with the plan, the commitments and the change log that the same
+ * rows show, and the ceremonies' records and the charts. Whoever pressed waits for those, so that the page shows the change by
+ * the time it is said to be done. What no page of this work draws, Today and Status, is fetched beside, and nobody waits for it.
  */
 export function useRefreshSprints() {
   const trpc = useTRPC();
   const client = useQueryClient();
-  return () =>
-    Promise.all(
-      [
+  return () => {
+    for (const f of [trpc.sprintMoments, trpc.since, trpc.status]) void client.invalidateQueries(f.pathFilter());
+    return Promise.all([
+      rereadCommitments(client, trpc),
+      ...[
         trpc.backlog.pathFilter(),
         trpc.sprints.pathFilter(),
         trpc.flow.pathFilter(),
         trpc.releases.pathFilter(),
         trpc.plan.pathFilter(),
-        trpc.commitments.pathFilter(),
         trpc.changes.pathFilter(),
         trpc.acceptance.pathFilter(),
         trpc.standup.pathFilter(),
         trpc.sprintReview.pathFilter(),
         trpc.retrospective.pathFilter(),
         trpc.agileCharts.pathFilter(),
-        trpc.sprintMoments.pathFilter(),
-        trpc.since.pathFilter(),
-        trpc.status.pathFilter(),
       ].map((f) => client.invalidateQueries(f)),
-    );
+    ]);
+  };
 }
 
 /** Why the server refused a step here, in the person's words. */

@@ -28,6 +28,10 @@ export type Step =
   | { at: 'task' }
   | { at: 'name' }
   | { at: 'who' }
+  /** Somebody who isn't on the project yet, by the name they were looked for. */
+  | { at: 'newPerson'; named: string }
+  /** The invitation of whoever was added so. */
+  | { at: 'invited'; id: string }
   /** Everything that waits on it. */
   | { at: 'list' }
   /** The day it lands, for one of its owners. */
@@ -164,13 +168,6 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
 
   const looked = useLooked(taskId, rows && rows.has(taskId), plan);
 
-  const row = rows?.get(taskId);
-  if (!snapshot || !rows || !calendar || !task || !row) return { plan, w, page: null, looked } as const;
-  const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
-  const owners = ownersOf(task, snapshot, c);
-  const mine = owners.find((o) => o.me) ?? null;
-  const canEdit = snapshot.canEdit && !readOnly;
-  const refresh = () => refreshFromPlan(qc, trpc);
   const change: TaskPage['change'] = (at, run) => {
     setOwn(QUIET);
     letGo();
@@ -178,6 +175,14 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     changed.current = { at, when: performance.now() };
     return run();
   };
+
+  const row = rows?.get(taskId);
+  if (!snapshot || !rows || !calendar || !task || !row) return { plan, w, page: null, looked, said: heard, change } as const;
+  const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
+  const owners = ownersOf(task, snapshot, c);
+  const mine = owners.find((o) => o.me) ?? null;
+  const canEdit = snapshot.canEdit && !readOnly;
+  const refresh = () => refreshFromPlan(qc, trpc);
   const saids = own.length ? own : heard ? [heard] : QUIET;
   const page: TaskPage = {
     w,
@@ -245,7 +250,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
       letGo();
     },
   };
-  return { plan, w, page, looked } as const;
+  return { plan, w, page, looked, said: page.said, change } as const;
 }
 
 export type { Commitment };

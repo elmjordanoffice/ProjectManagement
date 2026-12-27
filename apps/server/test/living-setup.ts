@@ -307,3 +307,19 @@ export async function holdPaymentLock(projectId: string) {
     },
   };
 }
+
+/** Intl puts a no-break space between the currency code and the figure. */
+export const plain = (s: string) => s.replace(/ /g, ' ');
+
+/** The paragraphs, notes and label-value pairs of a laid-out document, as plain text. */
+export function docText(doc: { title: string; meta: string[]; sections: { heading: string; blocks: { type: string }[] }[] }): string[] {
+  const out = [doc.title, ...doc.meta];
+  for (const s of doc.sections) {
+    out.push(s.heading);
+    for (const b of s.blocks as ({ type: 'paragraph' | 'note'; text: string } | { type: 'fields'; rows: { label: string; value: string }[] } | { type: string })[]) {
+      if ('text' in b) out.push(b.text);
+      if ('rows' in b) for (const r of b.rows) out.push(`${r.label}: ${r.value}`);
+    }
+  }
+  return out.map(plain);
+}

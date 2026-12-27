@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, Acts, AwaitedPanel, Go, NotSaved, Panel, Second, useCopy, useLook, useTell, Words } from '../kit';
+import { Act, Acts, AwaitedPanel, Go, NotSaved, Panel, Second, useCopy, useLook, useTell, Words, type PanelProps } from '../kit';
 import { edge } from '../kit/edge';
 import { useLooked } from '../lib/looked';
 import { useSession } from '../state/session';
@@ -24,7 +24,7 @@ export function whoseIs(of: Invitation, parties: readonly Party[]): { person: Me
  * An invitation that waits: its link, to hand on by oneself, and the way to withdraw it. Until the link was copied or put in
  * an email it says that nobody has been told.
  */
-export function InvitationPanel({ id, read, w, onClose }: { id: string; read: Pick<TeamRead, 'parties' | 'me'>; w: TeamPageWords; onClose: () => void }) {
+export function InvitationPanel({ id, read, back, w, onClose }: { id: string; read: Pick<TeamRead, 'parties' | 'me'>; /** The way back, where it is one part of another panel. */ back?: PanelProps['back']; w: TeamPageWords; onClose: () => void }) {
   const { c, m } = useLook();
   const tell = useTell();
   const { me, project } = useSession();
@@ -52,7 +52,7 @@ export function InvitationPanel({ id, read, w, onClose }: { id: string; read: Pi
     void Linking.openURL(mailTo(of.email, w.mailOf({ from: me.user.name, project: project?.name ?? '', link: of.link, until })));
     hand();
   };
-  const gone = () => void withdraw.mutateAsync(of.id).then(() => (onClose(), tell(l.withdrawn)), () => undefined);
+  const gone = () => void withdraw.mutateAsync(of.id).then(() => ((back?.onPress ?? onClose)(), tell(l.withdrawn)), () => undefined);
   const told = of.handedOn ? w.invitedOf(dayOf(of.handedOn), dayOf(new Date())) : null;
   const part = m.projectRoles[of.projectRole];
   const foot = sure ? (
@@ -87,7 +87,7 @@ export function InvitationPanel({ id, read, w, onClose }: { id: string; read: Pi
     </View>
   );
   return (
-    <Panel open onClose={onClose} title={whose?.person.name ?? of.email} named sub={part} foot={foot}>
+    <Panel open onClose={onClose} {...(back && { back })} title={whose?.person.name ?? of.email} named sub={part} foot={foot}>
       <View style={{ gap: 22, paddingBottom: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           {whose ? <Face {...faceOf(whose.person, whose.party.kind, read.me)} size="large" /> : null}

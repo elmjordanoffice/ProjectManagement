@@ -78,7 +78,6 @@ export const contractPaperEn = {
     changed: 'Changed and confirmed on {date}',
     was: 'Deputy read: {values}',
     answer: 'It comes from an answer.',
-    added: 'A person added it.',
     owes: { client: 'They owe it', supplier: 'We owe it', both: 'Both owe it', other: 'Another party owes it' },
     look: { date_not_in_quote: 'Its date isn’t in these words. Look at both before you confirm it.', number_not_in_quote: 'Its number isn’t in these words. Look at both before you confirm it.' },
     confirm: 'Confirm',

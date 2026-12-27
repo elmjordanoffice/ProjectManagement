@@ -80,6 +80,11 @@ export const scopePageEn = {
     byContract: 'The contract’s own date rule holds the two together.',
     take: 'Take the link off',
     taken: 'The link is off',
+    /** For a deliverable with no milestone: one is made in the Schedule. */
+    make: 'Make a milestone for it',
+    makeOn: 'Named after it in the Schedule, due on {day}.',
+    makeBare: 'Named after it in the Schedule. Its day can be set there.',
+    made: 'Its milestone is made and linked',
   },
   add: {
     check: 'Add a check',
@@ -116,6 +121,8 @@ export const scopePageEn = {
   },
   one: {
     from: 'What the contract says',
+    /** The day that it was given, where no milestone says it. */
+    due: 'Due {day}',
     milestone: 'Delivered with {name}',
     suggested: 'It could be delivered with {name}',
     notLinked: 'It hangs on no milestone yet, so its delivery isn’t known here.',
@@ -172,9 +179,8 @@ export const scopePageEn = {
     reading: 'Deputy is reading the contract. Each deliverable comes here once you have checked what was found.',
     failed: 'Reading the contract stopped before it finished, so what we deliver isn’t known yet.',
     read: 'The contract was read, and it gave no deliverable to list here.',
-    /** Nobody to read it with, now or later. */
-    alone: 'Deputy lists what we deliver from the contract, and it isn’t set up here. Until it is, the work goes in the Schedule.',
-    aloneGo: 'Open the Schedule',
+    /** Nobody to read it with: a person writes them down. */
+    alone: 'Write down what we deliver, one at a time. Each is listed here with how it is accepted, its milestone and its share of the fee.',
     archived: 'This project was archived before its deliverables were listed.',
   },
   /** What someone who doesn't manage reads: the checks alone. */
