@@ -261,11 +261,11 @@ export const reportingAr: typeof reportingEn = {
     measures: {
       tasks: 'المهام',
       tasks_overdue: 'المهام التي فات موعدها',
-      tasks_late: 'المهام المنجزة بعد موعدها أو المتوقَّع إنجازها بعده',
+      tasks_late: 'المهام التي تنتهي بعد موعدها',
       working_days_late: 'أيام التأخّر عند الإنجاز',
       milestones_due: 'المعالم ذات الموعد التعاقدي',
       milestones_overdue: 'المعالم التي فات موعدها',
-      milestones_missed: 'المعالم المنجزة بعد موعدها أو المتوقَّع إنجازها بعده',
+      milestones_missed: 'المعالم التي تنتهي بعد موعدها',
       work_done_days: 'أيام العمل المنجزة',
       commitments: 'الالتزامات',
       commitments_overdue: 'الالتزامات التي فات موعدها',

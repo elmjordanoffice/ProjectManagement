@@ -34,8 +34,8 @@ const delays: RunResult = {
 
 describe('what a report counts, in words', () => {
   it('names the measures, the grouping, each filter and the period with its days', () => {
-    expect(describeQuery(EN, delays.query, names, year)).toBe('Tasks finished late or expected to and days late at the finish by party · Kind of party: Vendor · This year (1 January 2027 to 31 December 2027)');
-    expect(plain(describeQuery(AR, delays.query, names, year))).toBe('المهام المنجزة بعد موعدها أو المتوقَّع إنجازها بعده وأيام التأخّر عند الإنجاز حسب الطرف · نوع الطرف: المورّد · هذا العام (من 1 يناير 2027 إلى 31 ديسمبر 2027)');
+    expect(describeQuery(EN, delays.query, names, year)).toBe('Tasks that finish late and days late at the finish by party · Kind of party: Vendor · This year (1 January 2027 to 31 December 2027)');
+    expect(plain(describeQuery(AR, delays.query, names, year))).toBe('المهام التي تنتهي بعد موعدها وأيام التأخّر عند الإنجاز حسب الطرف · نوع الطرف: المورّد · هذا العام (من 1 يناير 2027 إلى 31 ديسمبر 2027)');
     const history = { measures: ['documents_sent'], dimensions: [], filters: [{ name: 'party', values: ['client-id'] }], period: { kind: 'month' as const, year: 2027, month: 3 }, sort: null };
     expect(describeQuery(EN, history, names, { from: '2027-03-01', to: '2027-03-31' })).toBe('Documents sent · Party: Qamar Health Cluster · March 2027');
     expect(plain(describeQuery(AR, history, names, null))).toBe('المستندات المُرسَلة · الطرف: Qamar Health Cluster · مارس 2027');
@@ -58,13 +58,13 @@ describe('what a report counts, in words', () => {
   it('says each value with its measure, with Arabic plural forms, and amounts as money', () => {
     expect(valueText(EN, 'tasks_overdue', 1, money)).toBe('1 late task');
     expect(valueText(EN, 'milestones_overdue', 2, money)).toBe('2 late milestones');
-    // What finished late or is expected to is wider than late, and says so.
-    expect(valueText(EN, 'tasks_late', 1, money)).toBe('1 task finished late or expected to');
-    expect(valueText(EN, 'milestones_missed', 5, money)).toBe('5 milestones finished late or expected to');
+    // What finished late or is expected to is wider than late, and is said to finish late.
+    expect(valueText(EN, 'tasks_late', 1, money)).toBe('1 task finishes late');
+    expect(valueText(EN, 'milestones_missed', 5, money)).toBe('5 milestones finish late');
     expect(valueText(EN, 'working_days_late', 17, money)).toBe('17 days late at the finish');
     expect([1, 2, 3, 11, 100].map((n) => valueText(AR, 'tasks_overdue', n, money))).toEqual(['مهمة واحدة فات موعدها', 'مهمتان فات موعدهما', '3 مهام فات موعدها', '11 مهمة فات موعدها', '100 مهمة فات موعدها']);
     expect([1, 2, 3, 25].map((n) => valueText(AR, 'working_days_late', n, money))).toEqual(['تأخّر بيوم واحد عند الإنجاز', 'تأخّر بيومين عند الإنجاز', 'تأخّر بـ3 أيام عند الإنجاز', 'تأخّر بـ25 يومًا عند الإنجاز']);
-    expect([1, 2, 3, 11].map((n) => valueText(AR, 'tasks_late', n, money))).toEqual(['مهمة واحدة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده', 'مهمتان أُنجزتا بعد موعدهما أو يُتوقَّع إنجازهما بعده', '3 مهام أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده', '11 مهمة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده']);
+    expect([1, 2, 3, 11].map((n) => valueText(AR, 'tasks_late', n, money))).toEqual(['مهمة واحدة تنتهي بعد موعدها', 'مهمتان تنتهيان بعد موعدهما', '3 مهام تنتهي بعد موعدها', '11 مهمة تنتهي بعد موعدها']);
     expect(valueText(AR, 'risks_open', 0, money)).toBe('لا مخاطر مفتوحة');
     expect(valueText(EN, 'amount_requested', 96000000, money)).toBe('SAR 960,000.00 requested');
     expect(cellText(EN, 'budget', 360000000, money)).toBe('SAR 3,600,000.00');
@@ -74,10 +74,16 @@ describe('what a report counts, in words', () => {
 });
 
 describe('the answer a result’s title states', () => {
-  it('Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish', () => {
+  it('Bayan Hosting: 1 task finishes late, by 17 days', () => {
     // Production environment ready is due on 13 May and expected on 30 May: nothing is late yet, so the answer never says it is.
-    expect(answerSentence(EN, delays)).toBe('Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish.');
-    expect(plain(answerSentence(AR, delays))).toBe('Bayan Hosting: مهمة واحدة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده، تأخّر بـ17 يومًا عند الإنجاز.');
+    expect(answerSentence(EN, delays)).toBe('Bayan Hosting: 1 task finishes late, by 17 days.');
+    expect(plain(answerSentence(AR, delays))).toBe('Bayan Hosting: مهمة واحدة تنتهي بعد موعدها بـ17 يومًا.');
+    // The days of several are said to be theirs together, and days with no tasks beside them stand by themselves.
+    const several: RunResult = { ...delays, result: { ...delays.result, rows: [{ ...delays.result.rows[0]!, values: [3, 25] }], totals: [3, 25] } };
+    expect(answerSentence(EN, several)).toBe('Bayan Hosting: 3 tasks finish late, by 25 days in all.');
+    expect(plain(answerSentence(AR, several))).toBe('Bayan Hosting: 3 مهام تنتهي بعد موعدها، ومجموع تأخّرها 25 يومًا.');
+    const daysAlone: RunResult = { ...delays, result: { ...delays.result, measures: [delays.result.measures[1]!], rows: [{ ...delays.result.rows[0]!, values: [17] }], totals: [17] } };
+    expect(answerSentence(EN, daysAlone)).toBe('Bayan Hosting: 17 days late at the finish.');
   });
 
   it('the most of several groups, the totals with none, and nothing to show for an empty period', () => {

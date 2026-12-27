@@ -9,7 +9,7 @@ const plural = (p: Plural): Plural => p;
  * الشيفرةُ كل رقم وتاريخ، وتأخذ صيغ الجمع من `packages/i18n` كما تقتضيها قواعد العربية.
  */
 export const customReportsAr: typeof customReportsEn = {
-  title: 'تقرير بطلب منك',
+  title: 'تقرير من اختيارك',
   intro: 'كل رقم محسوب من سجلات المشروع.',
   introReader: 'تقارير حفظتها إدارة المشروع، ويعرض كلٌّ منها ما يحقّ لك الاطلاع عليه.',
   notYours: 'يقرأ هذه التقارير مديرو المشروع وفريقه وراعيه وحدهم.',
@@ -18,7 +18,7 @@ export const customReportsAr: typeof customReportsEn = {
     label: 'طلب تقرير بالكلمات',
     placeholder: 'اعرض التأخير حسب المورّد هذا الربع',
     button: 'طلب التقرير',
-    needsWords: 'يلزم وصف المطلوب معرفته.',
+    needsWords: 'ما الذي تريد معرفته؟',
     handWritten: 'إجابة تجريبية كُتبت يدويًا إلى أن يُوصَل النائب.',
     hint: 'يحدّد النائب ما يُعدّ، وتُحسب الأرقام من دونه.',
     working: 'يقرأ النائب سؤالك…',
@@ -63,12 +63,12 @@ export const customReportsAr: typeof customReportsEn = {
     tasks: plural({ zero: 'لا مهام', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' }),
     tasks_overdue: plural({ zero: 'لا مهام فات موعدها', one: 'مهمة واحدة فات موعدها', two: 'مهمتان فات موعدهما', few: '{count} مهام فات موعدها', many: '{count} مهمة فات موعدها', other: '{count} مهمة فات موعدها' }),
     tasks_late: plural({
-      zero: 'لا مهام أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
-      one: 'مهمة واحدة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
-      two: 'مهمتان أُنجزتا بعد موعدهما أو يُتوقَّع إنجازهما بعده',
-      few: '{count} مهام أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
-      many: '{count} مهمة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
-      other: '{count} مهمة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      zero: 'لا مهام تنتهي بعد موعدها',
+      one: 'مهمة واحدة تنتهي بعد موعدها',
+      two: 'مهمتان تنتهيان بعد موعدهما',
+      few: '{count} مهام تنتهي بعد موعدها',
+      many: '{count} مهمة تنتهي بعد موعدها',
+      other: '{count} مهمة تنتهي بعد موعدها',
     }),
     working_days_late: plural({
       zero: 'دون تأخّر عند الإنجاز',
@@ -88,12 +88,12 @@ export const customReportsAr: typeof customReportsEn = {
     }),
     milestones_overdue: plural({ zero: 'لا معالم فات موعدها', one: 'مَعلَم واحد فات موعده', two: 'مَعلَمان فات موعدهما', few: '{count} معالم فات موعدها', many: '{count} مَعلَمًا فات موعده', other: '{count} مَعلَم فات موعده' }),
     milestones_missed: plural({
-      zero: 'لا معالم أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
-      one: 'مَعلَم واحد أُنجز بعد موعده أو يُتوقَّع إنجازه بعده',
-      two: 'مَعلَمان أُنجزا بعد موعدهما أو يُتوقَّع إنجازهما بعده',
-      few: '{count} معالم أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
-      many: '{count} مَعلَمًا أُنجز بعد موعده أو يُتوقَّع إنجازه بعده',
-      other: '{count} مَعلَم أُنجز بعد موعده أو يُتوقَّع إنجازه بعده',
+      zero: 'لا معالم تنتهي بعد موعدها',
+      one: 'مَعلَم واحد ينتهي بعد موعده',
+      two: 'مَعلَمان ينتهيان بعد موعدهما',
+      few: '{count} معالم تنتهي بعد موعدها',
+      many: '{count} مَعلَمًا ينتهي بعد موعده',
+      other: '{count} مَعلَم ينتهي بعد موعده',
     }),
     work_done_days: plural({ zero: 'لا أيام عمل منجزة', one: 'يوم عمل واحد منجز', two: 'يوما عمل منجزان', few: '{count} أيام عمل منجزة', many: '{count} يوم عمل منجزًا', other: '{count} يوم عمل منجز' }),
     commitments: plural({ zero: 'لا التزامات', one: 'التزام واحد', two: 'التزامان', few: '{count} التزامات', many: '{count} التزامًا', other: '{count} التزام' }),
@@ -152,6 +152,11 @@ export const customReportsAr: typeof customReportsEn = {
     work_done_value: plural({ other: 'قيمة العمل المنجز: {amount}' }),
     items_done: plural({ zero: 'لا بنود منجزة', one: 'بند واحد منجز', two: 'بندان منجزان', few: '{count} بنود منجزة', many: '{count} بندًا منجزًا', other: '{count} بند منجز' }),
     points_done: plural({ zero: 'لا نقاط منجزة', one: 'نقطة واحدة منجزة', two: 'نقطتان منجزتان', few: '{count} نقاط منجزة', many: '{count} نقطة منجزة', other: '{count} نقطة منجزة' }),
+  },
+  late: {
+    by: plural({ zero: '{late}', one: '{late} بيوم واحد', two: '{late} بيومين', few: '{late} بـ{count} أيام', many: '{late} بـ{count} يومًا', other: '{late} بـ{count} يوم' }),
+    byInAll: plural({ zero: '{late}', one: '{late}، ومجموع تأخّرها يوم واحد', two: '{late}، ومجموع تأخّرها يومان', few: '{late}، ومجموع تأخّرها {count} أيام', many: '{late}، ومجموع تأخّرها {count} يومًا', other: '{late}، ومجموع تأخّرها {count} يوم' }),
+    holds: 'ما ينتهي بعد موعده هو ما انتهى بعده فعلًا وما يُتوقَّع أن ينتهي بعده.',
   },
   states: {
     not_started: 'لم يبدأ',

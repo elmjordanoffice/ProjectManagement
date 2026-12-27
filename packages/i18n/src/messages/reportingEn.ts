@@ -259,12 +259,12 @@ export const reportingEn = {
       tasks: 'Tasks',
       /** Past the due date and not done, as every page counts late. */
       tasks_overdue: 'Late tasks',
-      /** Finished after the due date, or expected to: wider than late, so it never says late alone. */
-      tasks_late: 'Tasks finished late or expected to',
+      /** Finished after the due date, or expected to: wider than late, so it says that they finish late, and a report says what that holds. */
+      tasks_late: 'Tasks that finish late',
       working_days_late: 'Days late at the finish',
       milestones_due: 'Milestones with a contract deadline',
       milestones_overdue: 'Late milestones',
-      milestones_missed: 'Milestones finished late or expected to',
+      milestones_missed: 'Milestones that finish late',
       work_done_days: 'Days of work done',
       commitments: 'Commitments',
       commitments_overdue: 'Late commitments',
