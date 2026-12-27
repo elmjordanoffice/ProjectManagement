@@ -188,9 +188,11 @@ describe('the finish', () => {
     const seen = seenOf({}, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES });
     const [first] = releasesOf(at(seen), seen);
     expect(first).toMatchObject({ due: '2027-06-15', href: '/plan/backlog/releases/1' });
-    expect(said(first!.stands)).toBe('4 July, 19 days late');
+    expect(said(first!.stands)).toBe('Likely 4 July, 19 days late');
     expect(first!.soFar.map(plain)).toEqual(['40 of 124 points done']);
-    expect(first!.chances).toContain('2 of them');
+    expect(plain(first!.chances!.said)).toMatch(/^2 of 6 make 15 June\. Slowest: /);
+    expect(first!.chances!.stones).toEqual(['done', 'done', 'open', 'open', 'open', 'open']);
+    expect(first!.basis).toBe('Counted as if every sprint from now went like each of the last 6.');
   });
 });
 

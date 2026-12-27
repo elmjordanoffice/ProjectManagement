@@ -23,12 +23,13 @@ import {
   healthMeasured,
   outsideLine,
   outsideCard,
-  releaseChancesLine,
+  releaseChancesSaid,
   releaseNameOf,
   releaseSoFar,
   releaseStands,
   ringTitle,
   slipBasis,
+  slipDay,
   slipText,
   stretchRows,
   type HealthAt,
@@ -279,7 +280,10 @@ export interface ReleaseLine {
   due: string;
   /** How much of it is done, and the day it was planned for where that is another. */
   soFar: string[];
-  chances: string | null;
+  /** How many of the sprints or stretches so far make its date, with a stone for each, filled where it does. */
+  chances: { said: string; stones: readonly StoneState[] } | null;
+  /** What its chances assume, or why there are none yet. The same for every release, so it is said once. */
+  basis: string | null;
   /** Its likely day, or the day it was delivered, or why it has neither. */
   stands: SlipBit[];
 }
@@ -289,7 +293,8 @@ export function releasesOf(at: HealthAt, { releases, forecast }: Pick<HealthSeen
   return releases.flatMap((release) => {
     if (!release.milestone?.due) return [];
     const name = releaseNameOf(at.locale, release);
-    const chances = forecast.releaseChances?.find(({ releaseId }) => releaseId === release.id);
+    const c = forecast.releaseChances?.find(({ releaseId }) => releaseId === release.id);
+    const chances = c ? releaseChancesSaid(at.locale, c, (day) => slipDay(at, day)) : null;
     return [
       {
         id: release.id,
@@ -297,7 +302,8 @@ export function releasesOf(at: HealthAt, { releases, forecast }: Pick<HealthSeen
         href: `/plan/backlog/releases/${release.number}`,
         due: release.milestone.due,
         soFar: releaseSoFar(at, release.forecast, release.milestone.due),
-        chances: chances ? releaseChancesLine(at.locale, chances, name) : null,
+        chances: c && chances?.count ? { said: chances.count, stones: Array.from({ length: c.m === null ? 0 : c.k }, (_, i) => (i < c.m! ? 'done' : 'open')) } : null,
+        basis: chances?.basis ?? null,
         stands: releaseStands(at, release.forecast, release.milestone.due),
       },
     ];

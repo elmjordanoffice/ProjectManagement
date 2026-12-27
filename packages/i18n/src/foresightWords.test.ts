@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
+import { chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, releaseChancesSaid, stretchRows, type ChancesForWords } from './foresightWords';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -122,6 +122,17 @@ describe('a release\'s chances (section 5.5)', () => {
     expect(releaseChancesLine('en', { ...base, case: 'chances', k: 5, m: 2, slowest: '2027-08-12' }, 'Release 2')).toBe(
       'If every sprint from now went like each of the last 5, Release 2 would be done by its due date, 1 July 2027, in 2 of them, and at the slowest by 12 August 2027.',
     );
+  });
+
+  it('leads with the count where the page draws them, and says once what is assumed', () => {
+    const c = { case: 'chances' as const, cadence: 'sprints' as const, k: 5, m: 3, due: '2027-04-29', slowest: '2027-05-06', nothing: 0 };
+    const day = (date: string) => date.slice(5);
+    expect(releaseChancesSaid('en', c, day)).toEqual({ count: '3 of 5 make 04-29. Slowest: 05-06.', basis: 'Counted as if every sprint from now went like each of the last 5.' });
+    expect(releaseChancesSaid('en', { ...c, m: 0, slowestBeyond: true, nothing: 1 }, day)!.count).toBe('None of 5 makes 04-29. Slowest: more than five times as many sprints as their average. In 1 of them nothing was finished, so it would never be done.');
+    expect(releaseChancesSaid('en', { ...c, cadence: 'flow', k: 8, m: 1 }, day)).toEqual({ count: '1 of 8 makes 04-29. Slowest: 05-06.', basis: 'Counted as if every week from now went like each of the 8 four-week stretches so far.' });
+    expect(releaseChancesSaid('ar', c, day)!.count).toBe('3 من 5 بحلول 04-29. الأبطأ: 05-06.');
+    expect(releaseChancesSaid('en', { ...c, case: 'too_early', k: 3, m: null }, day)).toEqual({ count: null, basis: 'Too early for chances: they need five closed sprints, and 3 have closed.' });
+    expect(releaseChancesSaid('en', { ...c, case: 'delivered' }, day)).toBeNull();
   });
 
   it('says a nearly empty sprint takes more than five times their average, with no far-off date', () => {

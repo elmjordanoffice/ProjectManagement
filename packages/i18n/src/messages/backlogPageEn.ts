@@ -18,7 +18,16 @@ export const backlogPageEn = {
   empty: { title: 'The backlog is empty', words: 'What the team will do waits here, in the order it will be done.', add: 'Add the first item' },
   release: { early: 'too early to say when', due: 'due {date}', dueBy: 'due {date}, {clause}', after: 'Likely after its date' },
 
-  groups: { notInSprint: 'Not in a sprint', all: 'In order', done: 'Done', none: 'nothing in it yet' },
+  groups: {
+    notInSprint: 'Not in a sprint',
+    all: 'In order',
+    done: 'Done',
+    none: 'nothing in it yet',
+    /** What the running sprint still has to do: what is done in it stands under Done. */
+    left: plural({ one: '1 item left', other: '{count} items left' }),
+  },
+  /** What the number before each item is, said once over the list. */
+  sizes: 'The number on an item is its estimate in points.',
   /** Who else reads the list, said once over it. */
   seen: 'Seen by {party}',
   seenMostly: 'Seen by {party}, except where it says otherwise',
@@ -55,6 +64,7 @@ export const backlogPageEn = {
 
   epics: {
     most: 'Most of it in {release}',
+    all: 'All of it in {release}',
     none: { title: 'No epic yet', words: 'An epic is a large piece of work, split into items.' },
     empty: 'Nothing is in it yet.',
     name: 'Name of the epic',
@@ -75,12 +85,14 @@ export const backlogPageEn = {
     likelyOnly: 'likely {date}',
   },
 
-  jira: { jump: 'Go to', dates: { deadlines: 'As deadlines', left: 'Left out' } },
+  jira: { jump: 'Go to', dates: { deadlines: 'As deadlines', left: 'They stay in Jira' } },
 
   one: {
     back: 'Releases',
     change: 'Change the release',
     deliver: 'Mark {release} delivered',
+    /** Beside it while delivering would be early for all of it. */
+    nothingDone: 'Nothing in it is done yet',
     title: { points: 'Points done', items: 'Items done' },
     done: '{n} done',
     /** What is in it now, over the line that began lower or higher. */
@@ -92,6 +104,10 @@ export const backlogPageEn = {
     /** `delivered` stands over them all, before its day: "Delivered 9 March". */
     facts: { milestone: 'Milestone', due: 'Due', planned: 'Planned for', owed: 'Owed to', done: 'Done', left: 'Still open', delivered: 'Delivered' },
     noDay: 'No day yet',
+    /** The day it was planned for beside where it is likely now. */
+    plannedAfter: plural({ one: '{date}, and likely 1 day after it', other: '{date}, and likely {count} days after it' }),
+    plannedBefore: plural({ one: '{date}, and likely 1 day before it', other: '{date}, and likely {count} days before it' }),
+    amount: '{done} of {total}',
     epics: 'What is in it',
     noEpic: 'Not in an epic',
     none: 'Nothing is planned for it yet. An item’s release is chosen in the item.',
@@ -118,7 +134,7 @@ export const backlogPageEn = {
   shared: {
     line: 'What {party} sees',
     none: { title: 'Nothing is shared with {party} yet', words: 'Items appear here once the project manager shows them to you.' },
-    order: 'Your order moves these items among their own places.',
+    order: 'Put them in the order you want them built.',
     done: '{done} of {scope} done',
     ask: 'Ask for something new',
     what: 'What would you like?',

@@ -58,7 +58,7 @@ export const projectsAr: typeof projectsEn = {
     weeks: plural({ one: 'أسبوع واحد', two: 'أسبوعان', few: '{count} أسابيع', many: '{count} أسبوعًا', other: '{count} أسبوع' }),
     none: 'لم يُحدَّد بعد',
     clientRep: '{name}، من جهة العميل',
-    linesHelp: 'حتى 12 بندًا، كلٌّ منها شرط يستوفيه كل عمل ليُعدّ منجزًا.',
+    linesHelp: 'حتى 12 شرطًا، يستوفيها كل بند ليُعدّ منجزًا.',
     pmOnly: 'مدير المشروع وحده يغيّر طريقة العمل.',
     linesWho: 'يغيّر المديران وقائد الفريق تعريف الإنجاز.',
     changedElsewhere: 'غيّر أحدهم هذا في الأثناء، ويظهر الآن ما غيّره.',

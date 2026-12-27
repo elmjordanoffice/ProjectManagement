@@ -60,7 +60,9 @@ export const agileEn = {
     productOwnerLine: 'Orders the backlog and accepts finished work.',
     teamLead: 'Team lead',
     teamLeadLine: 'Keeps the sprints, the board and the team’s meetings going.',
-    client: 'The client in the sprints',
+    /** In continuous flow, which has no sprints. */
+    teamLeadLineFlow: 'Keeps the board and the team’s meetings going.',
+    client: 'The client’s part',
     clientTakesPart: 'The client takes part',
     ourSideOnly: 'Our side only',
     definitionOfDone: 'Definition of done',
@@ -84,7 +86,6 @@ export const agileEn = {
     /** "21 points chosen". */
     chosen: '{points} chosen',
     moreThanBest: 'More than any of the last three sprints finished.',
-    addSprintsUntil: 'Add sprints until {date}',
     runsInSprints: 'Runs in sprints',
     addPhaseInSprints: 'Add a phase that runs in sprints',
     plannedSprints: 'Planned sprints: {count}',

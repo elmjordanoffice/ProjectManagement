@@ -73,11 +73,23 @@ export const jiraRouter = router({
   latest: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = (
-        await tx.execute<{ id: string; imported: number }>(
-          sql`select id, issues_imported as imported from jira_import where project_id = ${input.projectId} and undone_at is null order by imported_at desc, id desc limit 1`,
+        await tx.execute<{ id: string; imported: number; epics: number; stories: number; bugs: number; tasks: number; subtasks: number; to_do: number }>(
+          sql`with last as (select id, issues_imported, tasks from jira_import where project_id = ${input.projectId} and undone_at is null order by imported_at desc, id desc limit 1)
+              select last.id, last.issues_imported as imported,
+                     count(*) filter (where t.kind = 'epic')::int as epics,
+                     count(*) filter (where t.kind = 'story')::int as stories,
+                     count(*) filter (where t.kind = 'bug')::int as bugs,
+                     count(*) filter (where t.kind = 'task' and t.backlog_rank is not null)::int as tasks,
+                     count(*) filter (where t.kind = 'task' and t.backlog_rank is null)::int as subtasks,
+                     count(*) filter (where t.backlog_rank is not null and t.status <> 'done')::int as to_do
+              from last left join plan_task t on t.project_id = ${input.projectId} and last.tasks ? t.id::text
+              group by last.id, last.issues_imported`,
         )
       ).rows[0];
-      return row ? { importId: row.id, imported: row.imported } : null;
+      if (!row) return null;
+      const { id, imported, to_do: toDo, ...kinds } = row;
+      // An issue of another type came in as a story or a task.
+      return { importId: id, imported, kinds: { ...kinds, others: 0 }, toDo };
     }),
   ),
 

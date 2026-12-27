@@ -208,7 +208,7 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
 
     const preview = await convert(J, 'step_by_step');
     expect(preview.groups.flatMap((g) => g.changes.map((c) => c.change))).toEqual(['phase', 'task']);
-    expect(preview.groups.flatMap((g) => g.changes).find((c) => c.change === 'task')).toEqual({ change: 'task', id: added.id, name: 'Book an evening slot', duration: 10, startsNoEarlier: '2027-03-14', unscheduled: false });
+    expect(preview.groups.flatMap((g) => g.changes).find((c) => c.change === 'task')).toEqual({ change: 'task', id: added.id, name: 'Book an evening slot', duration: 10, startsNoEarlier: '2027-03-14', unscheduled: false, done: true });
     const story = (await owner.query('select kind, parent_id, duration, constraint_type, constraint_date::text, backlog_rank from plan_task where id = $1', [added.id])).rows[0];
     expect(story).toEqual({ kind: 'task', parent_id: booking, duration: 10, constraint_type: 'SNET', constraint_date: '2027-03-14', backlog_rank: null });
 

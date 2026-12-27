@@ -179,6 +179,32 @@ export function releaseChancesLine(locale: Locale, c: ReleaseChancesForWords, re
   return c.nothing > 0 ? `${line} ${pluralise(locale, w.nothing, c.nothing)}` : line;
 }
 
+/** The same chances in short, for a page that draws them: the count and the slowest, and what is assumed, which is one for every release of a project. */
+export interface ReleaseChancesSaid {
+  /** "3 of 5 make 29 April. Slowest: 6 May." Null while it is too early, when `basis` says what is missing. */
+  count: string | null;
+  basis: string;
+}
+
+/** A release's chances in short. `day` writes a date as the page around it does. Null once delivered. */
+export function releaseChancesSaid(locale: Locale, c: ReleaseChancesForWords, day: (date: string) => string): ReleaseChancesSaid | null {
+  const w = words(locale).releases;
+  if (c.case === 'delivered') return null;
+  if (c.case === 'too_early') return { count: null, basis: releaseChancesLine(locale, c, '')! };
+  const k = formatNumber(locale, c.k);
+  const due = c.due ? day(c.due) : '';
+  return {
+    count: [
+      !c.due || c.m === null ? null : c.m === 0 ? interpolate(w.countNone, { k, due }) : pluralise(locale, w.count, c.m, { k, due }),
+      c.slowestBeyond ? w.slowestBeyond : c.slowest ? interpolate(w.slowest, { date: day(c.slowest) }) : null,
+      c.nothing > 0 ? pluralise(locale, w.nothing, c.nothing) : null,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+    basis: c.cadence === 'flow' ? interpolate(w.ifFlow, { k }) : interpolate(w.ifSprints, { last: pluralise(locale, words(locale).phrases.lastSprints, c.k) }),
+  };
+}
+
 /** The outside view as `app.outside_view` returns it: counts and a range, never a project. The project it is read on is not counted. */
 export interface OutsideView {
   approach: 'step_by_step' | 'sprints' | 'mixed' | 'flow';

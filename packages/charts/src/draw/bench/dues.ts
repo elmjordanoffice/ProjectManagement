@@ -89,7 +89,7 @@ export function layDues(room: WorkRoom, { today, rows, nameWidth }: DuesData): D
       over.push({ d: down(post, line - 13, line + 11), line: 'ink', width: 2 });
       put(`due:${row.id}`, post, line + CLEAR + 3, 140);
     }
-    if (row.delivered !== null) over.push(...diamond('promised', end!, line, { r: 7 }));
+    if (row.delivered !== null) over.push(...diamond('met', end!, line, { r: 7 }));
     else if (end !== null) {
       const late = row.due !== null && row.likely! > row.due;
       const stop = end - 10;

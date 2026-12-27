@@ -106,7 +106,7 @@ const stories: Stories = {
   give: page(chosen, { press: [its((w) => giveSaid(w, held))] }),
   item: page({}, { item: CARD.id }),
   empty: page({ 'sprints.planning': { ...planning, backlog: [], chosen: [] } }),
-  none: page({ 'sprints.planning': { ...planning, sprint: null, backlog: [], chosen: [], addSprints: { weeks: 2, lastEndsOn: '2027-03-11', weekStart: 0 } } }),
+  none: page({ 'sprints.planning': { ...planning, sprint: null, backlog: [], chosen: [], addSprints: { weeks: 2, next: { number: 5, startsOn: '2027-03-14' } } } }),
   loading: page({ 'sprints.planning': undefined }),
   failed: page({ 'sprints.planning': new Refused('INTERNAL_SERVER_ERROR') }),
 };

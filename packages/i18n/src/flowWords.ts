@@ -146,7 +146,7 @@ export type ChangeForWords =
   | { change: 'phase_in_sprints'; sprints: number }
   | { change: 'milestone_out' }
   | { change: 'milestone_back' }
-  | { change: 'task'; duration: number; startsNoEarlier: string | null; unscheduled: boolean }
+  | { change: 'task'; duration: number; startsNoEarlier: string | null }
   | { change: 'phase'; duration: number | null }
   | { change: 'leaves_sprint' }
   | { change: 'to_sprint'; sprint: number };
@@ -167,7 +167,6 @@ export function changeText(locale: Locale, c: ChangeForWords): string {
     case 'milestone_back':
       return w.milestoneBack;
     case 'task':
-      if (c.unscheduled) return interpolate(w.taskUnscheduled, { days: days(c.duration) });
       return c.startsNoEarlier ? interpolate(w.task, { days: days(c.duration), date: longDate(locale, c.startsNoEarlier) }) : interpolate(w.taskPlain, { days: days(c.duration) });
     case 'phase':
       return c.duration === null ? w.phase : interpolate(w.phaseDays, { days: days(c.duration) });
@@ -260,6 +259,14 @@ export function convertedLine(locale: Locale, c: { on: string; by: string }): st
 /** "Sprint 3 · 14–25 February 2027". */
 export function recordSprintLine(locale: Locale, s: { number: number; startsOn: string; endsOn: string }): string {
   return interpolate(words(locale).records.sprint, { number: number(locale, s.number), dates: formatDateSpan(locale, s.startsOn, s.endsOn) });
+}
+
+/** "Sprints 1 to 3 · 14 March – 22 April 2027": several that never started, one after the other; one alone is named as itself. */
+export function recordSprintsLine(locale: Locale, sprints: readonly [{ number: number; startsOn: string; endsOn: string }, ...{ number: number; startsOn: string; endsOn: string }[]]): string {
+  const [first] = sprints;
+  const last = sprints.at(-1)!;
+  if (sprints.length === 1) return recordSprintLine(locale, first);
+  return interpolate(words(locale).records.sprints, { from: number(locale, first.number), to: number(locale, last.number), dates: formatDateSpan(locale, first.startsOn, last.endsOn) });
 }
 
 /** What a kept sprint did: done of what it planned, how it ended, and the product owner's answers. */

@@ -44,6 +44,13 @@ export const foresightEn = {
     flow: 'If every week from now went like each of the {k} four-week stretches of finished items so far, {release} would be done by its due date, {due}, in {m} of them, and at the slowest by {slowest}.',
     flowNoDue: 'If every week from now went like each of the {k} four-week stretches of finished items so far, {release} would be done at the slowest by {slowest}.',
     nothing: plural({ one: 'In 1 of them nothing was finished, so it would never be done.', other: 'In {count} of them nothing was finished, so they would never be done.' }),
+    /** In short, over a drawing of them: how many of the sprints or stretches make the date, the slowest, and once what is assumed. */
+    count: plural({ one: '1 of {k} makes {due}.', other: '{count} of {k} make {due}.' }),
+    countNone: 'None of {k} makes {due}.',
+    slowest: 'Slowest: {date}.',
+    slowestBeyond: 'Slowest: more than five times as many sprints as their average.',
+    ifSprints: 'Counted as if every sprint from now went like each of {last}.',
+    ifFlow: 'Counted as if every week from now went like each of the {k} four-week stretches so far.',
     tooEarlySprints: 'Too early for chances: they need five closed sprints, and {closed}.',
     tooEarlySprintsNone: 'Too early for chances: they need five closed sprints, and none has closed.',
     tooEarlyFlow: 'Too early for chances: they need eight four-week stretches that each hold a finished item, and this project has {k}.',

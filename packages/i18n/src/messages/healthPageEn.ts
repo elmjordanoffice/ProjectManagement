@@ -390,7 +390,15 @@ export const healthPageEn = {
     title: 'Each release',
     open: 'Open the releases',
     done: '{done} of {scope} done',
+    empty: 'Nothing is in it yet',
+    /** The day before it is the day it is due. */
+    likely: 'Likely {date}',
+    before: plural({ one: '1 day before it is due', other: '{count} days before it is due' }),
+    onDue: 'the day it is due',
     planned: 'Planned for {date}',
+    /** The likely day against the day the plan gave it. */
+    plannedAfter: plural({ one: '1 day after the plan, {date}', other: '{count} days after the plan, {date}' }),
+    plannedBefore: plural({ one: '1 day before the plan, {date}', other: '{count} days before the plan, {date}' }),
     delivered: 'Delivered on {date}',
     early: 'Too early for a likely date',
     nothing: 'Nothing was finished lately, so it has no likely date',

@@ -170,7 +170,7 @@ const noted: Answers = {
     heldBack: [{ id: 'held', text: 'The branch list changed twice during the sprint.' }] as unknown as Out['sprints']['closeSheet']['heldBack'],
   },
 };
-const waiting = board.columns.flatMap((c) => (c.category === 'done' ? c.items : [])).slice(0, 4).map(({ id, name }) => ({ id, name }));
+const waiting = board.columns.flatMap((c) => (c.category === 'done' ? c.items : [])).slice(0, 4).map(({ id, name, criteria }) => ({ id, name, criteria }));
 const stuckToday: Mine = {
   ...mine,
   items: mine.items.map((i, at) => (at ? { ...i, confidence: null, name: LONG } : i)),

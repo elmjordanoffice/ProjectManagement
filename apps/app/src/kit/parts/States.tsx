@@ -7,6 +7,7 @@ import { faultOf, readErrorText, saveErrorText } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
 import { edge } from '../edge';
+import type { Way } from '../hand';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
 import { Target } from '../Target';

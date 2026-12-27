@@ -405,14 +405,23 @@ export function finishSteps(locale: Locale, { pace, agile }: { pace: { doneDays:
 export function releaseStands(at: SlipReader, release: Pick<ReleaseForWords, 'case' | 'likely' | 'deliveredOn'>, due: string): SlipBit[] {
   const w = healthPageWords(at.locale).releases;
   if (release.deliveredOn) return [{ words: interpolate(w.delivered, { date: slipDay(at, release.deliveredOn) }) }];
-  if (release.likely) return finishDay(at, release.likely, due);
+  if (release.likely) {
+    const late = daysLate(due, release.likely);
+    return [
+      { words: `${interpolate(w.likely, { date: slipDay(at, release.likely) })}${at.locale === 'ar' ? '، ' : ', '}` },
+      late > 0 ? { words: landedLateness(at.locale, release.likely, { on: due }), strong: true, late: true } : { words: late ? pluralise(at.locale, w.before, -late) : w.onDue },
+    ];
+  }
   return [{ words: release.case === 'too_early' ? w.early : w.nothing }];
 }
 
-/** How much of a release is done, and the day it was planned for where that is not the day it is due. */
-export function releaseSoFar(at: SlipReader, { done, scope, unit, plannedOn }: Pick<ReleaseForWords, 'done' | 'scope' | 'unit' | 'plannedOn'>, due: string): string[] {
+/** How its likely day stands to the day it was planned for, where that is not the day it is due, and how much of it is done. */
+export function releaseSoFar(at: SlipReader, { done, scope, unit, plannedOn, likely }: Pick<ReleaseForWords, 'done' | 'scope' | 'unit' | 'plannedOn' | 'likely'>, due: string): string[] {
   const w = healthPageWords(at.locale).releases;
-  return [interpolate(w.done, { done: formatNumber(at.locale, done), scope: amountPhrase(at.locale, unit, scope, 'of') }), ...(plannedOn && plannedOn !== due ? [interpolate(w.planned, { date: slipDay(at, plannedOn) })] : [])];
+  const date = plannedOn && plannedOn !== due ? slipDay(at, plannedOn) : null;
+  const after = plannedOn && likely ? daysLate(plannedOn, likely) : 0;
+  const planned = !date ? null : after ? pluralise(at.locale, after > 0 ? w.plannedAfter : w.plannedBefore, Math.abs(after), { date }) : interpolate(w.planned, { date });
+  return [...(planned ? [planned] : []), scope ? interpolate(w.done, { done: formatNumber(at.locale, done), scope: amountPhrase(at.locale, unit, scope, 'of') }) : w.empty];
 }
 
 /** What a view still needs before it says anything: "Needs 8 stretches of four weeks; five have passed". */

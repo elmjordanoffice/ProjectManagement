@@ -9,9 +9,8 @@ import { moveDay } from './wadi-ghaim';
 /**
  * The screenshot matrix's shots of step 3f-b's continuous flow and converting (docs/delivery-and-agile.md
  * sections 14 and 15), on Jabal Sahr clinics booking as the journeys leave it on Wednesday 17 March
- * 2027: Run → Flow's board, what each column held and what has been in progress longest; the project's
- * way of working and what changing it would move; and, on Run → Tasks, the sprints kept read-only "From when the project worked in sprints",
- * one of them opened. The project is made the first time a shot needs it. The views' states before
+ * 2027: Run → Flow's board, what each column held and what has been in progress longest; and the project's
+ * way of working and what changing it would move. The project is made the first time a shot needs it. The views' states before
  * enough has moved are on two projects of their own, in continuous flow from the start.
  */
 export interface FlowShot {
@@ -53,15 +52,6 @@ async function changeOpened(page: Page, ar: boolean): Promise<Locator> {
   const panel = page.getByRole('dialog', { name: settingsPageWords(localeOf(ar)).way.title });
   await expect(panel.getByRole('radio').first()).toBeVisible();
   return panel;
-}
-
-/** What a sprint kept from before looks like in the list of tasks, at the middle of the picture. */
-async function keptSprints(page: Page, ar: boolean): Promise<Locator> {
-  await whole(page, wordsOf(ar).m.nav.tasks);
-  const kept = page.getByTestId('kept-sprints');
-  await expect(kept.getByRole('listitem').first()).toBeVisible();
-  await toCentre(kept);
-  return kept;
 }
 
 const project = (request: APIRequestContext) => ensureJabalFlow(request);
@@ -236,19 +226,6 @@ export function flowShots(): FlowShot[] {
         const panel = await changeOpened(p, ar);
         await panel.getByRole('radio', { name: new RegExp(`^${approachName(localeOf(ar), 'step_by_step')}`) }).check();
         await expect(panel.getByTestId('convert-preview')).toBeVisible();
-      },
-    },
-    { name: 'kept-sprints', signedIn: true, as: 'layla', path: '/run/tasks?view=list', project, ready: async (p, ar) => void (await keptSprints(p, ar)) },
-    {
-      // One of the sprints kept, opened: what it planned and did, its review and its retrospective, read-only.
-      name: 'kept-sprint-record',
-      signedIn: true,
-      as: 'layla',
-      path: '/run/tasks?view=list',
-      project,
-      ready: async (p, ar) => {
-        await (await keptSprints(p, ar)).getByText(ar ? /^الدورة 1/ : /^Sprint 1/).first().click();
-        await expect(p.getByRole('dialog').getByTestId('kept-sprint-record')).toBeVisible();
       },
     },
     // The three views before anything has moved, on a project made in continuous flow: nothing on the board yet.

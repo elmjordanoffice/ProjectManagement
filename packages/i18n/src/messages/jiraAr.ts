@@ -79,7 +79,7 @@ export const jiraAr: typeof jiraEn = {
 
   peopleTitle: 'الأشخاص',
   inTeam: 'في الفريق: {names}',
-  notInTeam: 'ليسوا في الفريق: {names}. تأتي بنودهم دون مكلَّف.',
+  notInTeam: 'خارج الفريق: {names}. تأتي البنود المسندة إلى هذه الأسماء دون مكلَّف.',
   noPeople: 'لا يكلّف الملف أحدًا.',
 
   itemsTitle: 'أول البنود',
@@ -170,6 +170,7 @@ export const jiraAr: typeof jiraEn = {
 
   import: plural({ one: 'استيراد بند واحد', two: 'استيراد بندين', few: 'استيراد {count} بنود', many: 'استيراد {count} بندًا', other: 'استيراد {count} بند' }),
   chooseFirst: 'قبل الاستيراد يلزم اختيار عمود لكل حالة، وإصدار لكل إصدار من Jira، و«قصة» أو «مهمة» لكل نوع آخر.',
+  choicesWait: 'تلزم أولًا الاختيارات التي أعلاه',
   choicesLeft: plural({ one: 'بقي اختيار واحد:', two: 'بقي اختياران:', few: 'بقيت {count} اختيارات:', many: 'بقي {count} اختيارًا:', other: 'بقي {count} اختيار:' }),
   left: {
     statuses: plural({ one: 'حالة واحدة', two: 'حالتان', few: '{count} حالات', many: '{count} حالة', other: '{count} حالة' }),
@@ -183,6 +184,15 @@ export const jiraAr: typeof jiraEn = {
     few: 'تم استيراد {count} بنود من Jira.',
     many: 'تم استيراد {count} بندًا من Jira.',
     other: 'تم استيراد {count} بند من Jira.',
+  }),
+  importedKinds: '{kinds}.',
+  importedToDo: plural({
+    zero: 'لم يزد ما بقي للإنجاز في قائمة العمل.',
+    one: 'زاد ما بقي للإنجاز في قائمة العمل بندًا واحدًا.',
+    two: 'زاد ما بقي للإنجاز في قائمة العمل بندين.',
+    few: 'زاد ما بقي للإنجاز في قائمة العمل {count} بنود.',
+    many: 'زاد ما بقي للإنجاز في قائمة العمل {count} بندًا.',
+    other: 'زاد ما بقي للإنجاز في قائمة العمل {count} بند.',
   }),
   undone: 'تم التراجع عن الاستيراد.',
   cannotUndo: 'لم يعد التراجع عن هذا الاستيراد ممكنًا: عُمل على ما جاء به منذ ذلك الحين.',

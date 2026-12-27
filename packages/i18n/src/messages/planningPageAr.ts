@@ -4,7 +4,7 @@ import type { planningPageEn } from './planningPageEn';
 export const planningPageAr: typeof planningPageEn = {
   title: 'تخطيط الدورة القادمة',
   back: 'الدورة',
-  starts: 'تبدأ بعد إغلاق {sprint}، اعتبارًا من {date}',
+  starts: 'يمكن أن تبدأ مبكرًا، من {date}، بعد إغلاق {sprint}',
   startsOnce: 'تبدأ بعد إغلاق {sprint}',
   start: 'بدء {sprint}',
   started: 'بدأت {sprint}',
@@ -35,6 +35,6 @@ export const planningPageAr: typeof planningPageEn = {
   who: 'من يعمل على ماذا',
   empty: { title: 'قائمة العمل فارغة', words: 'ينتظر فيها ما سيعمل عليه الفريق، بالترتيب الذي سيُنجز به.', add: 'إضافة أول بند' },
   allIn: 'كل ما في قائمة العمل مُدرج في دورة.',
-  none: { title: 'لا دورة مخطَّطة بعد هذه', first: 'لا دورة مخطَّطة بعد', add: 'إضافة دورات' },
+  none: { title: 'لا دورة مخطَّطة بعد هذه', first: 'لا دورة مخطَّطة بعد', words: 'يرتّبها مدير المشروع أو قائد الفريق.', add: 'إضافة دورات' },
   list: 'قائمة العمل',
 };

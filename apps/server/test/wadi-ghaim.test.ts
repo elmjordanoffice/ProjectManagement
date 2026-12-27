@@ -125,11 +125,11 @@ describe('the fixture as played to 10 March 2027', () => {
     const pipeline = page.groups.notInSprint.find((i) => i.name === 'Set up the build pipeline')!;
     expect(pipeline).toMatchObject({ kind: 'task', release: null, sharedWith: [] });
     expect(page.groups.notInSprint.find((i) => i.name === 'Pay with a saved card')!.sharedWith).toEqual(['Wadi Ghaim Pharmacies']);
-    expect(page.epics.map((e) => [e.name, e.done, e.scope, e.release?.number])).toEqual([
-      ['Refill ordering', 30, 41, 1],
-      ['Pharmacist review', 20, 30, 1],
-      ['Pick-up and payment', 10, 25, 1],
-      ['Branch tools', 0, 60, 2],
+    expect(page.epics.map((e) => [e.name, e.done, e.scope, e.release?.number, e.wholeInRelease])).toEqual([
+      ['Refill ordering', 30, 41, 1, true],
+      ['Pharmacist review', 20, 30, 1, true],
+      ['Pick-up and payment', 10, 25, 1, true],
+      ['Branch tools', 0, 60, 2, true],
     ]);
     expect(page.releases.map((r) => r.forecast.likely)).toEqual(['2027-04-22', '2027-06-03']);
   });

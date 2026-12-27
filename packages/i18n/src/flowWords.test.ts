@@ -26,6 +26,7 @@ import {
   milestonesStayText,
   recordSprintFacts,
   recordSprintLine,
+  recordSprintsLine,
   sprintEndedText,
   sprintsAddedText,
   type FlowReleaseForWords,
@@ -154,13 +155,13 @@ describe('converting (section 15)', () => {
   it('says what happens to each row as a noun phrase, agreeing with no one', () => {
     expect(both((l) => changeText(l, { change: 'item', sprint: 2 }))).toEqual(['To the backlog, in Sprint 2', 'إلى قائمة العمل، في الدورة 2']);
     expect(both((l) => changeText(l, { change: 'phase_in_sprints', sprints: 3 }))).toEqual(['In sprints: 3 sprints', 'بالدورات: 3 دورات']);
-    expect(both((l) => changeText(l, { change: 'task', duration: 2, startsNoEarlier: '2027-03-14', unscheduled: false }))).toEqual([
+    expect(both((l) => changeText(l, { change: 'task', duration: 2, startsNoEarlier: '2027-03-14' }))).toEqual([
       'A task of 2 working days, starting no earlier than 14 March 2027',
       'مهمة مدتها يوما عمل، لا تبدأ قبل 14 مارس 2027',
     ]);
-    expect(both((l) => changeText(l, { change: 'task', duration: 1, startsNoEarlier: null, unscheduled: true }))).toEqual([
-      'A task of 1 working day, under “Not yet scheduled”',
-      'مهمة مدتها يوم عمل واحد، تحت «لم تُجدوَل بعد»',
+    expect(both((l) => changeText(l, { change: 'task', duration: 1, startsNoEarlier: null }))).toEqual([
+      'A task of 1 working day',
+      'مهمة مدتها يوم عمل واحد',
     ]);
     expect(both((l) => changeText(l, { change: 'epic' }))).toEqual(['An epic, holding what is under it', 'محور يضم ما تحته']);
     expect(both((l) => changeText(l, { change: 'milestone_out' }))).toEqual(['Out of its phase, right after it', 'خارج مرحلته، بعدها مباشرة']);
@@ -209,6 +210,9 @@ describe('converting (section 15)', () => {
   it('keeps the sprint records read-only under their own heading', () => {
     expect([en.flow.records.heading, ar.flow.records.heading]).toEqual(['From when the project worked in sprints', 'من فترة العمل في دورات']);
     expect([en.flow.convert.unscheduledName, ar.flow.convert.unscheduledName]).toEqual(['Not yet scheduled', 'لم تُجدوَل بعد']);
+    const [first, second] = [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }, { number: 2, startsOn: '2027-03-28', endsOn: '2027-04-08' }];
+    expect(both((l) => recordSprintsLine(l, [first, second]))).toEqual(['Sprints 1 to 2 · 14 March – 8 April 2027', 'الدورات من 1 إلى 2 · 14 مارس – 8 أبريل 2027']);
+    expect(both((l) => recordSprintsLine(l, [first]))).toEqual(both((l) => recordSprintLine(l, first)));
     expect(both((l) => recordSprintLine(l, { number: 3, startsOn: '2027-02-14', endsOn: '2027-02-25' }))).toEqual([
       'Sprint 3 · 14–25 February 2027',
       'الدورة 3 · 14–25 فبراير 2027',

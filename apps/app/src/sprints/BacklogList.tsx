@@ -39,9 +39,9 @@ interface Group {
   sprint: string | null;
 }
 
-/** "3 items, 11 points": the points only where each has some. */
-export function amountOf(w: SprintPageWords, items: readonly BacklogItem[]): string {
-  const count = w.size('items', items.length);
+/** "3 items, 11 points", or "3 items left, 11 points" of a sprint that runs: the points only where each has some. */
+export function amountOf(w: SprintPageWords, items: readonly BacklogItem[], left = false): string {
+  const count = left ? w.count(w.backlog.groups.left, items.length) : w.size('items', items.length);
   return items.length && items.every((i) => i.estimate !== null) ? `${count}${w.comma}${w.size('points', items.reduce((sum, i) => sum + i.estimate!, 0))}` : count;
 }
 
@@ -110,6 +110,11 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
     return <Empty title={b.empty.title} words={b.empty.words} start={adds ? { words: bug ? b.addBug : b.empty.add, onPress: () => onTyping(true) } : undefined} />;
 
   const open = releases.filter((r) => r.forecast.case !== 'delivered');
+  // What holds for the whole list is said once over it: what the numbers are, and who else reads it.
+  const over = [
+    everything.some((i) => i.estimate !== null) ? b.sizes : null,
+    seen.parties.length ? `${w.fill(seen.all ? b.seen : b.seenMostly, { party: w.names(seen.parties) })}.` : null,
+  ].filter((words) => words !== null);
 
   const row = (group: Group) => (item: BacklogItem, index: number) => {
     const sprints = can.plan && item.status !== 'done' ? page.sprints : [];
@@ -186,9 +191,9 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
             w={w}
             of={open.map((r) => ({ ...r, ...r.forecast, items: everything.filter((i) => i.release?.id === r.id), href: `/plan/backlog/releases/${r.number}`, under: <UnderBar release={r} points={page.estimates === 'points'} w={w} /> }))}
           />
-          {seen.parties.length ? (
+          {over.length ? (
             <Words as="note" tone="mute">
-              {w.fill(seen.all ? b.seen : b.seenMostly, { party: w.names(seen.parties) })}
+              {over.join(' ')}
             </Words>
           ) : null}
         </View>
@@ -203,7 +208,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
               <GroupHead
                 id={group.id}
                 name={group.name}
-                note={group.items.length ? amountOf(w, group.items) : b.groups.none}
+                note={group.items.length ? amountOf(w, group.items, group.id === 'current') : b.groups.none}
                 folded={folded}
                 onFold={group.items.length ? () => setTurned({ ...turned, [group.id]: !folded }) : undefined}
                 end={

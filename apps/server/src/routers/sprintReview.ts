@@ -102,6 +102,14 @@ export const sprintReviewRouter = router({
             answer: answer ? { outcome: answer.outcome, reason: answer.reason, evidence: answer.evidence, recordedBy: answer.recordedBy, at: answer.at } : null,
           };
         }),
+        // What else was in it, and where it is now: the figures over the page count it.
+        left: held
+          .filter((x) => !doneIds.includes(x.itemId))
+          .map((x) => {
+            const to = itemOf.get(x.itemId)?.sprintId ?? null;
+            const into = to === null || to === sprint.id ? null : records.sprints.find((s) => s.id === to);
+            return { id: x.itemId, name: itemOf.get(x.itemId)?.name ?? '', estimateTenths: x.estimateTenths, here: to === sprint.id, to: into ? { number: into.number, name: into.name } : null };
+          }),
         feedback: feedback.map((f) => ({ id: f.id, line: f.line, from: f.from_person_id, became: f.became, taskId: f.became_task_id, changeId: f.became_change_id })),
         people: people.map((p) => ({ id: p.id, name: p.name, party: p.party, ourSide: p.kind === 'internal' || p.kind === 'sponsor' })),
         /** Whose request a line of feedback may become. */
@@ -217,7 +225,8 @@ export const sprintReviewRouter = router({
   /**
    * The done items waiting for the caller's answer, as the product owner: done, and not accepted since.
    * A client's product owner reads them through `app.shared_backlog`, only those shared with their
-   * party; ours from the plan. Empty for anyone who answers for no item.
+   * party; ours from the plan. Each with what it had to do, which is what the answer is about. Empty
+   * for anyone who answers for no item.
    */
   waiting: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -227,13 +236,18 @@ export const sprintReviewRouter = router({
       const setup = (await tx.execute<{ po: string | null }>(sql`select product_owner_id as po from agile_setup where project_id = ${input.projectId}`)).rows[0];
       if (!me.productOwner && !(me.projectManager && setup && setup.po === null)) return [];
       if (!me.seesPlan) {
-        return (await tx.execute<{ id: string; name: string; category: string; answer: string | null }>(sql`select id, name, category::text, answer from app.shared_backlog(${input.projectId})`)).rows
+        return (await tx.execute<{ id: string; name: string; criteria: string[]; category: string; answer: string | null }>(sql`select id, name, criteria, category::text, answer from app.shared_backlog(${input.projectId})`)).rows
           .filter((i) => i.category === 'done' && i.answer !== 'accepted')
-          .map((i) => ({ id: i.id, name: i.name }));
+          .map((i) => ({ id: i.id, name: i.name, criteria: i.criteria }));
       }
       const records = (await readAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY))!;
       const latest = latestAnswers(records.acceptances);
-      return records.items.filter((i) => i.category === 'done' && latest.get(i.id)?.outcome !== 'accepted').map((i) => ({ id: i.id, name: i.name }));
+      const waits = records.items.filter((i) => i.category === 'done' && latest.get(i.id)?.outcome !== 'accepted');
+      // The records count the conditions; here they are read, so they come with their words.
+      const lines = new Map(
+        (await tx.execute<{ id: string; criteria: string[] }>(sql`select id, criteria from plan_task where project_id = ${input.projectId} and id = any(${sql.param(waits.map((i) => i.id))}::uuid[])`)).rows.map((r) => [r.id, r.criteria]),
+      );
+      return waits.map((i) => ({ id: i.id, name: i.name, criteria: lines.get(i.id) ?? [] }));
     }),
   ),
 

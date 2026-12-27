@@ -51,6 +51,9 @@ export const sprintPageEn = {
     told: 'As recorded by {name}',
     returned: 'Returned: {reason}',
     waiting: 'Waiting for {name}',
+    /** What the sprint left, and where it is now. */
+    movedTo: 'Moved to {sprint}',
+    movedBack: 'Back in the backlog',
     record: plural({ one: 'Record {name}’s answer', other: 'Record {name}’s answers' }),
     which: 'Which items',
     whichNeeded: 'Choose an item',
@@ -133,6 +136,7 @@ export const sprintPageEn = {
     accept: 'Accept',
     return: 'Return',
     why: 'Why is it returned?',
+    needsReason: 'It needs a reason',
     returnIt: 'Return it',
     accepted: 'Accepted: {name}',
     returned: 'Returned: {name}',
@@ -305,6 +309,8 @@ export const sprintPageEn = {
     criteria: 'What it has to do',
     criteriaNote: 'One condition on each line, 12 at most.',
     noCriteria: 'No conditions written yet.',
+    /** After the first of them, where a line has room for one: what opens the rest. */
+    moreCriteria: plural({ one: '1 more', other: '{count} more' }),
     means: 'What done means',
     kind: 'Kind',
     epic: 'Epic',
