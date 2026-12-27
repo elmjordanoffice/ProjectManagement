@@ -24,7 +24,6 @@ export const notHeardEn = {
     closes: plural({ one: 'Please tell us where it stands and when we can expect it.', other: 'Please tell us where each of them stands and when we can expect it.' }),
     thanks: 'Thank you,',
   },
-}; the last we recorded was on {last}',
 };
 
 /** What a private review's records are called, in the words Deputy reads them in for "Suggest a habit". The page's own words are in `reviewEn`. */

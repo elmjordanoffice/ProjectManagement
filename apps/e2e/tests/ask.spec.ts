@@ -122,7 +122,7 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   await page.context().close();
 });
 
-test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef finds nothing on scope disputes, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {
+test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef’s question on scope disputes gets no answer, and only the lines Yousef can read, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {
   const layla = await open(browser, 'layla', DEMO.project);
   const q2 = await ask(layla, Q1, 'All my projects');
   await expect(q2.getByText('The approval came seven weeks after the request.')).toBeVisible();
@@ -137,7 +137,7 @@ test('H20: never more than the asker: Layla’s answer cites the organisation’
 
   const yousef = await open(browser, 'yousef', DEMO.project);
   const q8 = await ask(yousef, Q8, 'This project', 'outcome');
-  await expect(q8.getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
+  await expect(q8.getByText('Deputy didn’t answer, but these lines match', { exact: true })).toBeVisible();
   await yousef.context().close();
 
   const salma = await open(browser, 'salma', DEMO.project);
