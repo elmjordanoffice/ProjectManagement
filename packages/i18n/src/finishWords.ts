@@ -58,7 +58,10 @@ export interface UnlinkedForWords {
 }
 
 /** "No work leads to go-live yet", and the way on: "Choose what comes before it", or "Add a task" where there is nothing to choose from. */
-export const unlinkedWords = (locale: Locale): { title: string; act: string; add: string } => words(locale).unlinked;
+export const unlinkedWords = (locale: Locale): { title: string; act: string; add: string; until: string } => words(locale).unlinked;
+
+/** "Make go-live wait for: Train the staff", the last of the open work linked to it in one press. */
+export const waitForText = (locale: Locale, name: string): string => interpolate(words(locale).unlinked.wait, { name: isolateName(locale, name) });
 
 /** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan." */
 export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, length: DateLength = 'long'): string {

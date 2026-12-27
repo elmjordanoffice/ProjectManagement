@@ -53,6 +53,8 @@ export interface PlanViewProps {
   owed: string | null;
   /** `onPress`: it opens over the page. The others are pages. */
   act: { is: FirstAct; onPress?: () => void } | null;
+  /** The last of the open work, to be linked in one press to go-live, which no work leads to. */
+  wait: { words: string; onPress: () => void; waiting: boolean } | null;
   /** A phase is linked to go-live, which no work leads to: such a link is ignored. */
   phaseBefore: boolean;
   /** The managers' alone, and nothing while there is no plan to change. */
@@ -127,7 +129,7 @@ const Waits = ({ ways }: { ways: readonly Way[] }) => (
 );
 
 /** When go-live lands against the contract, the page's one action, and the line the contract draws. */
-function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, phaseBefore, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
+function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, wait, phaseBefore, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
   const { locale, layout } = useLook();
   const manages = useManages();
   const [listed, setListed] = useState(false);
@@ -152,6 +154,11 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
       {w.act[act.is]}
     </Go>
   ) : null;
+  const press = wait ? (
+    <Second onPress={wait.onPress} waiting={wait.waiting}>
+      {wait.words}
+    </Second>
+  ) : null;
   const ways =
     list || onMethod ? (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 6 }}>
@@ -165,6 +172,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
         <View style={{ alignItems: 'flex-start', gap: 12 }}>
           {says ? <LeadLine {...says} /> : null}
           {go}
+          {press}
           {ways}
         </View>
       ) : (
@@ -176,6 +184,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
           ) : null}
           <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 10 }}>
             {ways}
+            {press}
             {go}
           </View>
         </View>

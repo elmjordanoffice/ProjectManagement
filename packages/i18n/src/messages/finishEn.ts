@@ -62,6 +62,9 @@ export const finishEn = {
     act: 'Choose what comes before it',
     /** The same while the plan holds no work at all. */
     add: 'Add a task',
+    /** The last of the open work, linked to go-live in one press. */
+    wait: 'Make go-live wait for: {name}',
+    until: 'Until some of the work comes before it, the plan can’t say when go-live will be.',
   },
   due: 'due {date}',
   dueTwo: 'due {first} or {second}; the contract gives two dates',

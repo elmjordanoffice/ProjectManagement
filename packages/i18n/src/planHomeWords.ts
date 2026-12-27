@@ -45,7 +45,7 @@ const words = {
       firstFacts: 'The dates become a plan once you confirm them. The pace is measured after four weeks of work.',
       firstTasks: 'The dates of the contract are here. The work that reaches them is not on the Schedule yet.',
       /** No work leads to go-live, though there is some. */
-      unlinked: 'Until some of the work comes before it, the plan can’t say when go-live will be.',
+      unlinked: finishEn.unlinked.until,
       /** The same, where a phase was linked to it. */
       phase: 'A phase is linked to it, and a link on a phase is ignored. Link a task in the phase instead.',
       firstNone: 'The plan starts from the contract. Add it, and its dates stand here.',
@@ -161,7 +161,7 @@ const words = {
       met: 'في موعده المحدد في العقد',
       firstFacts: 'تصبح هذه المواعيد خطة بعد تأكيدها. ولا تُقاس الوتيرة قبل مضيّ أربعة أسابيع عمل.',
       firstTasks: 'هذه مواعيد العقد، أما العمل الذي يوصل إليها فليس في الجدول الزمني بعد.',
-      unlinked: 'ما لم يسبقه شيء من العمل، لا يمكن للخطة أن تحدد متى يبدأ التشغيل.',
+      unlinked: finishAr.unlinked.until,
       phase: 'رُبطت به مرحلة، والربط بالمراحل لا يُحتسب. اربط به مهمة من المرحلة بدلًا منها.',
       firstNone: 'تبدأ الخطة من العقد. أضفه فتظهر مواعيده هنا.',
     },
