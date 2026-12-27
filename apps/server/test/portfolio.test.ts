@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioStatus, stateCounts } from '@almodeer/domain';
+import { datedCommitments, portfolioStatus, SHOWN_STATUSES, stateCounts } from '@almodeer/domain';
 import { closureLines, portfolioBenefitsLine } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
@@ -247,5 +247,24 @@ describe('benefits across the organisation, in the Archived view (gate item 30)'
     } finally {
       p.day('2027-03-10');
     }
+  });
+});
+
+describe('a project with no plan', () => {
+  it('has no status yet, in the portfolio and in the project menu, however long ago its contract date passed', async () => {
+    const { projectId } = await p.api('layla').newProject.create.mutate({ name: 'Clinic signs', code: 'CLS', client: null, ourParty: null, startsOn: '2026-10-01', finishesOn: '2026-12-16', template: 'blank', approach: 'step_by_step', managerId: null, clientPart: 'our_side', people: [], language: 'en' });
+    const { row } = await p.api('noura').portfolio.project.query({ projectId });
+    expect(row).toMatchObject({ status: null, since: null, planned: false, contract: '2026-12-16', likely: null, doneOn: null, needsManager: false, figuresFailed: false });
+    expect(row.counts).toMatchObject({ commitmentsOpen: 0, commitmentsDone: 0 });
+    const { rows, options } = await p.api('noura').portfolio.list.query({ status: 'none' });
+    // The filter offers the words that the projects have, and after them that there is none yet.
+    const words = (await p.api('noura').portfolio.list.query()).rows.map((r) => r.status && portfolioStatus(r));
+    expect([rows.map((r) => r.code), options.statuses]).toEqual([['CLS'], [...SHOWN_STATUSES.filter((s) => words.includes(s)), 'none']]);
+    expect((await p.api('noura').portfolio.list.query({ status: 'on_track' })).rows.map((r) => [r.code, r.planned])).toEqual([['WGR', true]]);
+    // Nothing is recorded, so no area of its health is in order: each says that too little is known.
+    const { rings } = await p.api('layla').status.health.query({ projectId });
+    expect(rings.map((r) => [r.domain, r.tooLittleData])).toEqual(['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk'].map((d) => [d, true]));
+    // The manager's own menu and the leaders' say the same of it.
+    for (const who of ['layla', 'noura'] as const) expect([who, (await p.api(who).status.finishes.query()).find((f) => f.projectId === projectId)]).toMatchObject([who, { contract: '2026-12-16', status: null, since: null }]);
   });
 });

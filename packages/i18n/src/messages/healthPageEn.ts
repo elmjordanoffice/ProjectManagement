@@ -236,7 +236,7 @@ export const healthPageEn = {
       whySince: 'No word from {name} since {date}',
       whyNever: 'No word from {name}{yet}',
       fine: 'No party that owes work has gone quiet',
-      none: 'No other party is on the project{yet}',
+      none: 'No other party has been given work{yet}',
       ask: 'Open Not heard yet',
     },
     engagement_gaps: {
