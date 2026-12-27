@@ -1787,6 +1787,28 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'before the first project, on a phone: the page leads to the company’s name, and Knowledge is in the menu and in search',
+    story: 'first-days/projects',
+    width: 390,
+    run: async (page, lang) => {
+      const name = page.getByRole('link', { name: pick(lang, 'Name the company', 'تسمية الشركة') });
+      const to = await name.getAttribute('href');
+      if (to !== '/organisation/settings') return `the company is named at ${to}`;
+      const knowledge = pick(lang, 'Knowledge', 'المعرفة');
+      await page.locator('[aria-haspopup=menu]').first().focus();
+      await page.keyboard.press('Enter');
+      await menuOnScreen(page);
+      if (!(await page.getByRole('menuitem', { name: knowledge, exact: true }).count())) return 'the menu doesn’t have Knowledge';
+      await page.keyboard.press('Escape');
+      await page.locator('[role=menu]').waitFor({ state: 'hidden' });
+      await page.locator('[aria-haspopup=dialog]').first().click();
+      await page.getByRole('combobox').fill(knowledge);
+      const found = page.getByRole('option', { name: knowledge }).first();
+      await found.waitFor();
+      return (await found.getAttribute('id'))?.endsWith('knowledge') ? null : `search finds “${await found.innerText()}” first`;
+    },
+  },
+  {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
     width: 1440,

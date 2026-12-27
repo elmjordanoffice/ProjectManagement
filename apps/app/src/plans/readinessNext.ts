@@ -16,6 +16,7 @@ const PLAN: ReadonlySet<ReadinessReason> = new Set<ReadinessReason>(['plan_not_a
 /** The reasons that a page of the project settles, under its own name. */
 const PAGES: Partial<Record<ReadinessReason, (m: Messages) => [href: string, name: string]>> = {
   reading_not_done: (m) => ['/plan/documents', m.nav.documents],
+  contract_by_hand: (m) => ['/plan/contract', m.nav.contract],
   deliverables_without_acceptance: (m) => ['/plan/scope', m.registerPages.pages.scope],
   acceptance_waiting: (m) => ['/plan/scope', m.registerPages.pages.scope],
   no_acceptance_yet: (m) => ['/plan/scope', m.registerPages.pages.scope],

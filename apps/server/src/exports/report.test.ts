@@ -3,7 +3,7 @@
  * sample report as PDF, Word and PowerPoint, each in English, Arabic and both side by side, nine
  * files, each read back with the readers of packages/documents. Every block's text is found in its
  * language and direction, no field is left in braces, and each chart in a file is the SVG that
- * packages/charts draws from the same data.
+ * packages/charts draws from the same data, or in an Office file with Arabic in it the picture of that SVG.
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ describe('the nine files of one report', { timeout: 180_000 }, () => {
         const report = sampleReport(languages);
         const file = await renderReport(report, format, pdf);
         expect(file.bytes.length).toBeGreaterThan(1000);
-        expect(await readBackReport({ format, ...file }, report)).toEqual([]);
+        expect(await readBackReport({ format, ...file }, report, pdf)).toEqual([]);
       });
     }
   }
@@ -52,18 +52,47 @@ function chartsByHand(language: 'en' | 'ar', width: number): string[] {
 
 describe('one chart set', { timeout: 120_000 }, () => {
   it('puts in Word the very SVG packages/charts draws from the same data, with its PNG fallback', async () => {
-    const file = await renderReport(sampleReport('ar'), 'docx', pdf);
+    const file = await renderReport(sampleReport('en'), 'docx', pdf);
     const pictures = readDocxLayout(file.bytes).pictures;
-    expect(pictures.map((p) => p.svg)).toEqual(chartsByHand('ar', CHART_WIDTH.page));
+    expect(pictures.map((p) => p.svg)).toEqual(chartsByHand('en', CHART_WIDTH.page));
     expect(pictures.every((p) => p.png && p.png.length > 1000)).toBe(true);
+  });
+
+  it('puts a drawing with Arabic in it into Word and PowerPoint as its picture alone, three points for each it is placed at, for no program that opens the file may set its letters', async () => {
+    const of = (language: 'en' | 'ar', width: number) => chartsByHand(language, width).map((svg) => ({ svg, width, height: Number(/height="([\d.]+)"/.exec(svg)![1]) }));
+    const word = readDocxLayout((await renderReport(sampleReport('ar'), 'docx', pdf)).bytes).pictures;
+    const deck = readPptx((await renderReport(sampleReport('ar'), 'pptx', pdf)).bytes).flatMap((s) => s.pictures);
+    for (const [pictures, drawings] of [[word, of('ar', CHART_WIDTH.page)], [deck, of('ar', CHART_WIDTH.slide)]] as const) {
+      expect(pictures).toHaveLength(drawings.length);
+      for (const [i, { svg, width, height }] of drawings.entries()) {
+        expect(pictures[i]!.svg).toBeNull();
+        const png = Buffer.from(pictures[i]!.png!);
+        expect(png.readUInt32BE(16)).toBe(width * 3);
+        expect(png.equals(await pdf.png(svg, width, height))).toBe(true);
+      }
+    }
+    // Side by side, each keeps to its own: the English ones as they were, the Arabic ones as pictures.
+    const both = readDocxLayout((await renderReport(sampleReport('both'), 'docx', pdf)).bytes).pictures;
+    expect(both.flatMap((p) => p.svg ?? [])).toEqual(chartsByHand('en', CHART_WIDTH.pageColumn));
+    expect(both.filter((p) => p.svg === null)).toHaveLength(chartsByHand('ar', CHART_WIDTH.pageColumn).length);
+  });
+
+  it('finds an Arabic picture that shows something else', async () => {
+    const report = sampleReport('ar');
+    const file = await renderReport(report, 'docx', pdf);
+    const other = sampleReport('ar');
+    const forecast = other.versions[0].blocks.find((b) => b.type === 'chart' && b.chart.kind === 'forecast')!;
+    if (forecast.type === 'chart' && forecast.chart.kind === 'forecast') forecast.chart.likely = '2027-12-09';
+    const problems = readBackDocx(file.bytes, [], await expectedCharts(other, 'docx', pdf));
+    expect(problems).toEqual([{ kind: 'chart', language: 'ar', text: forecast.type === 'chart' ? forecast.chart.alt : '' }]);
   });
 
   it('puts in PowerPoint the same drawings at the slide’s width, and in each column at the column’s width', async () => {
     const one = readPptx((await renderReport(sampleReport('en'), 'pptx', pdf)).bytes);
     expect(one.flatMap((s) => s.pictures.map((p) => p.svg))).toEqual(chartsByHand('en', CHART_WIDTH.slide));
     const both = readPptx((await renderReport(sampleReport('both'), 'pptx', pdf)).bytes);
-    const svgs = both.flatMap((s) => s.pictures.map((p) => p.svg));
-    for (const svg of [...chartsByHand('en', CHART_WIDTH.slideColumn), ...chartsByHand('ar', CHART_WIDTH.slideColumn)]) expect(svgs).toContain(svg);
+    expect(both.flatMap((s) => s.pictures.flatMap((p) => p.svg ?? []))).toEqual(chartsByHand('en', CHART_WIDTH.slideColumn));
+    expect(both.flatMap((s) => s.pictures.filter((p) => p.svg === null))).toHaveLength(chartsByHand('ar', CHART_WIDTH.slideColumn).length);
   });
 
   it('prints in the PDF the same SVG, in the page Chromium prints', async () => {
@@ -94,7 +123,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const other: ReportDocument = sampleReport('en');
     const forecast = other.versions[0].blocks.find((b) => b.type === 'chart' && b.chart.kind === 'forecast')!;
     if (forecast.type === 'chart' && forecast.chart.kind === 'forecast') forecast.chart.likely = '2027-12-09';
-    const problems = readBackDocx(changed, expectedTexts(report), expectedCharts(other, 'docx'));
+    const problems = readBackDocx(changed, expectedTexts(report), await expectedCharts(other, 'docx', pdf));
     expect(problems).toContainEqual({ kind: 'braces', language: null, text: expect.stringContaining('{{summary}}') });
     expect(problems).toContainEqual({ kind: 'missing', language: 'en', text: 'Scope disputes because Annex A is missing.' });
     expect(problems).toContainEqual({ kind: 'chart', language: 'en', text: forecast.type === 'chart' ? forecast.chart.alt : '' });
@@ -105,7 +134,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     report.versions[0].blocks.push({ type: 'list', items: ['Solution design accepted: due 7 March 2027 (Annex B, M2). Late.'], field: 'milestones.next' });
     report.versions[1]!.blocks.push({ type: 'list', items: ['\u2068Solution design accepted\u2069: الاستحقاق 7 مارس 2027 (\u2068Annex B, M2\u2069). متأخر.'], field: 'milestones.next' });
     const file = await renderReport(report, 'pdf', pdf);
-    expect(await readBackReport({ format: 'pdf', ...file }, report)).toEqual([]);
+    expect(await readBackReport({ format: 'pdf', ...file }, report, pdf)).toEqual([]);
   });
 
   it('finds an Arabic paragraph printed left to right', async () => {
@@ -168,7 +197,7 @@ describe('branding on the PDF', { timeout: 120_000 }, () => {
     expect(new Set(headers).size).toBe(read.pageCount);
     expect(read.paragraphs.filter((p) => p.text.includes('Fictional template made by hand')).length).toBe(read.pageCount);
     expect(await countPdfImages(file.bytes)).toBeGreaterThanOrEqual(1);
-    expect(await readBackReport({ format: 'pdf', ...file }, report)).toEqual([]);
+    expect(await readBackReport({ format: 'pdf', ...file }, report, pdf)).toEqual([]);
   });
 
   it('keeps a light accent off the headings, on the rules only', async () => {

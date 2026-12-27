@@ -157,12 +157,14 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
       : releaseForecasts({ today, releases: list, items: forecastItems, sprints: agile.sprints, estimates: agile.estimates, sprintWeeks: agile.sprintWeeks, calendar });
   const releases = forecast(agile.releases);
   // Delivering a release does none of the work left open in it, or in those before it: that work is done on the day it would be
-  // done had the release not been delivered, and holds its phase until then. The milestone is delivered, so nothing holds it.
+  // done had the release not been delivered, and holds its phase until then. The milestone is delivered, so nothing holds it past
+  // today, its own deadline neither.
   const delivered = new Set(releases.filter((r) => r.case === 'delivered').map((r) => r.releaseId));
   const working = forecast(agile.releases.map((r) => ({ ...r, deliveredOn: null }))).filter((r) => !delivered.has(r.releaseId) || r.leftWithBefore > 0);
   const releasesMeasured = working.some((r) => r.case === 'forecast' || r.case === 'nothing_done');
+  const handedOver = releases.flatMap((r) => (r.milestoneId && delivered.has(r.releaseId) && evidence.tasks.some((t) => t.id === r.milestoneId && t.status !== 'done') ? [[r.milestoneId, today] as const] : []));
   const datedBy = (pick: (r: ReleaseForecast) => string | null) => {
-    const milestoneHolds = new Map<string, string>();
+    const milestoneHolds = new Map<string, string>(handedOver);
     const phaseUntil = new Map<string, string>();
     for (const r of working) {
       const date = pick(r);
