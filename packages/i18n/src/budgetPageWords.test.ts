@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetAmounts, budgetHeadline, budgetIn, budgetSums, budgetCostsTo, budgetEnds, budgetExtra, budgetExtraTitle, budgetLinesTitle, budgetMonth, budgetSaid, budgetSpentLeft, budgetUnit } from './budgetPageWords';
+import { budgetAmounts, budgetHeadline, budgetIn, budgetSums, budgetCostsTo, budgetEnds, budgetExtra, budgetExtraFrom, budgetExtraTitle, budgetLinesTitle, budgetMonth, budgetSaid, budgetSpentLeft, budgetUnit } from './budgetPageWords';
 
 const TODAY = '2027-03-10';
 const MONEY = { currency: 'SAR', digits: 2 };
@@ -64,6 +64,17 @@ describe('the Budget page’s sentences', () => {
     expect(budgetExtraTitle('en', ['a', 'b'])).toBe('The extra so far is in two lines');
     expect(['ab', 'abc'].map((names) => budgetExtraTitle('ar', [...names]))).toEqual(['الزيادة حتى الآن في بندين', 'الزيادة حتى الآن في ثلاثة بنود']);
     expect(budgetExtraTitle('en', [])).toBe('No line has cost more than its work is worth');
+  });
+
+  it('say what the others saved beside the one line that has cost more, since the page’s sums count both', () => {
+    const under = (name: string) => ({ ...START, name });
+    const from = (locale: 'en' | 'ar', ...lines: (typeof DESIGN)[]) => plain(budgetExtraFrom(locale, lines, MONEY));
+    expect(from('en', START, DESIGN)).toBe('Design has cost SAR 33,600 more than its work is worth, and Start-up SAR 1,500 less.');
+    expect(from('ar', START, DESIGN)).toBe('تكلفة Design أعلى من قيمة عمله بمبلغ 33,600 ريال، وتكلفة Start-up أدنى من قيمة عمله بمبلغ 1,500 ريال.');
+    expect(from('en', START, DESIGN, under('Testing'))).toBe('Design has cost SAR 33,600 more than its work is worth, and the other lines SAR 3,000 less.');
+    expect(from('ar', START, DESIGN, under('Testing'))).toContain('وتكلفة البنود الأخرى أدنى من قيمة عملها بمبلغ 3,000 ريال');
+    expect(from('en', DESIGN)).toBe('Design has cost SAR 33,600 more than its work is worth.');
+    expect(from('en', DESIGN, { ...DESIGN, name: 'Testing' })).toBe('The extra so far is in two lines');
   });
 
   it('put a line’s cost beside what its work is worth', () => {

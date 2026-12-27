@@ -34,7 +34,7 @@ const FINANCE = path.resolve(here, '../fixtures/finance-costs.xlsx');
  * 312,000.00, and Start-up's SAR 120,000.00. On the seed as it stands, with the document at 60%, the work
  * is worth SAR 374,400.00 (docs/spaces-and-registers.md section 18.1).
  */
-const BUDGET = { final: 'SAR 3,574,500', stands: '25,500 inside the budget', cost: 'SAR 3.57 million', against: 'If costs carry on as they have so far. SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
+const BUDGET = { final: 'SAR 3,574,500', stands: '25,500 inside the budget', cost: 'SAR 3.57 million', against: 'If the rest is on budget. SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
 /** With SAR 64,000 of tools on Build and integrate, whose work hasn't started, each riyal of work has cost more than it is worth. */
 const IMPORTED = { final: 'SAR 3,920,833', stands: '320,833 over the budget', cost: 'SAR 3.92 million', against: 'If costs carry on as they have so far. SAR 320,833 over the budget', extra: 'The extra so far is all in Build and integrate', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 if costs carry on as they have so far.' };
 /** The demo's three client requests, as the Deputy fixtures read them (fixtures/demo-decisions.ts). */
@@ -110,6 +110,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await expect(page.getByText(/3,193,500 is left in all\./)).toBeVisible();
   await page.getByRole('link', { name: 'Full table', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Seven lines' }).getByRole('row', { name: /^Design/ })).toHaveText(/480,000.*288,000.*192,000/);
+  await expect(page.getByRole('table', { name: 'Seven lines' }).getByRole('row', { name: /^Total/ })).toHaveText(/3,600,000.*406,500.*3,193,500/);
 
   await switchTo(page, 'hana', '/today');
   await openFromSidebar(page, 'Plan', 'Budget');

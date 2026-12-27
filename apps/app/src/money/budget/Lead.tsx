@@ -1,8 +1,7 @@
-import { budgetAmounts, budgetDay, budgetExtraTitle, budgetPageWords, headlines, interpolate, isolate, moneyUnit } from '@almodeer/i18n';
+import { budgetAmounts, budgetDay, budgetExtraFrom, budgetPageWords, headlines, interpolate, isolate, moneyUnit } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, Second, Tile, useLook } from '../../kit';
 import type { BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
 import type { LeadIs } from './leads';
-import { useSums } from './sums';
 import { budgetWaits } from './waits';
 
 /** A name that still reads as one word on a button. */
@@ -64,13 +63,12 @@ const beyond = (line: BudgetLine) => BigInt(line.spentMinor) > BigInt(line.earne
 function Over({ seen: { page, forecast }, pages, open }: Pick<LeadProps, 'seen' | 'pages' | 'open'>) {
   const { locale } = useLook();
   const { tiles: w } = budgetPageWords(locale);
-  const { exact } = useSums(page);
   const from = page.lines.filter(beyond);
   const one = from.length === 1 ? from[0]! : null;
   return (
     <Tile tone="lead" size="lead">
       <LeadLine figure={budgetAmounts(locale, page.digits, [forecast.plannedMinor])(forecast.overMinor!)} unit={moneyUnit(locale, page.currency)} words={w.over} />
-      <LeadFoot behind={{ words: one ? interpolate(w.extraIn, { line: isolate(one.name), more: exact(BigInt(one.spentMinor) - BigInt(one.earnedMinor)) }) : budgetExtraTitle(locale, from.map(({ name }) => name)) }}>
+      <LeadFoot behind={{ words: budgetExtraFrom(locale, page.lines, page) }}>
         {one ? (
           <Go arrow onPress={() => open({ is: 'line', id: one.id })}>
             {one.name.length <= SHORT ? interpolate(w.open, { line: isolate(one.name) }) : w.openLine}

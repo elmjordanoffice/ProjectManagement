@@ -113,11 +113,16 @@ function PartsOf({ parts, height, radius, gap }: { parts: readonly { id: string;
   );
 }
 
+const SUM_GAP = 3;
+
 /** One sum in its parts, wide enough to be read at a glance: what is spent, what is left, hatched, and what goes over. */
 export function SumBar({ parts, said, start, end }: SumBarProps) {
   const states = useStates();
   const { fade, track } = useTiled();
+  const { width, ...measured } = useRealWidth(useTileRoom().width);
   const some = parts.some(({ share }) => share > 0);
+  // The words at the end say where the sum was to end, so they stand before what goes over it, as long as they have half the bar.
+  const over = parts.at(-1)?.is === 'late' ? partWidths(parts.map(({ share }) => share), width, SUM_GAP).at(-1)! : 0;
   return (
     <AtFoot>
       <View role="img" aria-label={said} accessible>
@@ -125,11 +130,11 @@ export function SumBar({ parts, said, start, end }: SumBarProps) {
           parts={some ? parts.map(({ id, share, is }) => ({ id, share, colour: is === 'unused' ? fade : states[is].colour, hatched: is === 'unused' })) : [{ id: 'none', share: 1, colour: track }]}
           height={44}
           radius={12}
-          gap={3}
+          gap={SUM_GAP}
         />
       </View>
       {start || end ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 14, rowGap: 2, marginTop: 9 }}>
+        <View {...measured} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 14, rowGap: 2, marginTop: 9, paddingEnd: over && over < width / 2 ? over + SUM_GAP : 0 }}>
           {start ? <BarEnd>{start}</BarEnd> : null}
           {end ? <BarEnd>{end}</BarEnd> : null}
         </View>

@@ -45,8 +45,15 @@ export function FullTable<R>(props: FullTableProps<R>) {
 
 /** Each row as a phone shows it: its name, with what the page says of it there. */
 function AsList<R>(props: FullTableProps<R>) {
-  const { groups, foot } = props;
-  if (!groups) return <ListRows {...props} />;
+  const { groups, foot, total } = props;
+  const all = total ? <Total {...total} /> : null;
+  if (!groups)
+    return (
+      <>
+        <ListRows {...props} />
+        {all}
+      </>
+    );
   return (
     <>
       {groups.map((group) => (
@@ -60,8 +67,21 @@ function AsList<R>(props: FullTableProps<R>) {
           )}
         </View>
       ))}
+      {all}
       {foot}
     </>
+  );
+}
+
+/** What all the rows of a phone's list come to, under a line of ink. */
+function Total({ name, note, end }: NonNullable<FullTableProps<unknown>['total']>) {
+  const { c } = useLook();
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: c.planned }}>
+      <Rows label={name}>
+        <Row name={name} note={note} end={end} />
+      </Rows>
+    </View>
   );
 }
 
@@ -111,7 +131,7 @@ function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: Ta
 /** What rolls, as the browser has it. */
 const nodeOf = (roller: ComponentRef<typeof ScrollView> | null) => (isWeb && roller ? (roller.getScrollableNode() as unknown as HTMLElement) : null);
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
+function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, total, foot: under, hold }: FullTableProps<R>) {
   const { c, dir, layout, locale, rtl, scale } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
@@ -279,6 +299,21 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       <Line start={MARK} colour={c.hair} />
     </View>
   );
+  const sums = total ? (
+    <View role="row" style={{ flexDirection: 'row', minHeight: touch ? 52 : 44 }}>
+      {columns.map((column, i) => (
+        <Cell key={column.id} first={i === 0} role={i ? 'cell' : 'rowheader'} slide={slide} lit={false} line="transparent" style={cells[i]!}>
+          {i ? (
+            total.sums[column.id]
+          ) : (
+            <Words as="note" weight="600">
+              {total.name}
+            </Words>
+          )}
+        </Cell>
+      ))}
+    </View>
+  ) : null;
   // What stands under the rows is a row too, of one cell as wide as the window: a table holds nothing else.
   const last = under ? (
     <View role="row">
@@ -287,7 +322,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       </View>
     </View>
   ) : null;
-  const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (under ? 1 : 0);
+  const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (total ? 1 : 0) + (under ? 1 : 0);
   const worked = !!onOpen;
   const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1, 'aria-describedby': worked ? about : undefined }) };
   return (
@@ -328,11 +363,12 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
                 </View>
               ))
             : shown.map(drawn)}
+          {sums}
           {last}
         </ScrollView>
       ) : (
         <Animated.ScrollView horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
-          <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={last ?? undefined} stickyHeaderIndices={[0]} />
+          <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={sums || last ? <>{sums}{last}</> : undefined} stickyHeaderIndices={[0]} />
         </Animated.ScrollView>
       )}
       {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}

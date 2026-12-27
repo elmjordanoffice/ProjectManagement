@@ -586,6 +586,8 @@ export interface FullTableProps<R> {
   ticks?: { chosen: ReadonlySet<string>; onChoose: (chosen: ReadonlySet<string>) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
   /** One thing across every column but the first: what to do with a record that isn't one yet. */
   span?: (row: R) => ReactNode;
+  /** What all the rows come to, under the last of them: its name, and each column's sum by the column's id. On a phone it is the list's last line, with the note and the end that a row of it has. */
+  total?: { name: string; sums: Readonly<Record<string, ReactNode>> } & Pick<RowProps, 'note' | 'end'>;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
   /** For what stands outside it and took the keyboard: gives it back. */
