@@ -29,7 +29,7 @@ import { TypedItems, useAddItem } from './TypedItems';
 import { useLineKeys } from './useLineKeys';
 import { useTypedLines } from './useTypedLines';
 import { useVoices } from './useWork';
-import { answerText, movesAt, releaseLabel } from './words';
+import { answerText, movesAt, releaseLabel, seenBy } from './words';
 
 interface Group {
   id: 'current' | 'next' | 'none' | 'done';
@@ -43,14 +43,6 @@ interface Group {
 export function amountOf(w: SprintPageWords, items: readonly BacklogItem[]): string {
   const count = w.size('items', items.length);
   return items.length && items.every((i) => i.estimate !== null) ? `${count}${w.comma}${w.size('points', items.reduce((sum, i) => sum + i.estimate!, 0))}` : count;
-}
-
-/** The party most of the list is shown to, and whether it is all of it. It is said once over the list, and a row says only where it isn't so. */
-function seenBy(items: readonly BacklogItem[]): { party: string; all: boolean } | null {
-  const counts = new Map<string, number>();
-  for (const party of items.flatMap((i) => i.sharedWith)) counts.set(party, (counts.get(party) ?? 0) + 1);
-  const [most] = [...counts].sort((a, b) => b[1] - a[1]);
-  return most && most[1] * 2 > items.length ? { party: most[0], all: most[1] === items.length } : null;
 }
 
 export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole }: { page: BacklogPage; w: SprintPageWords; onOpen: (id: string) => void; /** Whoever may, gives what nobody has yet to someone. */ onGive?: ((item: BacklogItem) => void) | undefined; typing: boolean; onTyping: (open: boolean) => void; /** To write one with its conditions, from what was typed so far. */ onWhole: (name: string) => void }) {
@@ -144,12 +136,12 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
     const release = item.release ? releaseLabel(locale, item.release) : null;
     // One that is in a later sprint says which: its own group is not there.
     const later = group.id === 'none' && item.sprint ? w.sprint(item.sprint) : null;
+    const unseen = seen.parties.filter((party) => !item.sharedWith.includes(party));
     const small = [
       ...(later ? [later] : []),
       ...(item.stuck && item.status !== 'done' ? [w.board.stuck] : []),
       ...(item.answer && !(item.answer.outcome === 'returned' && item.status === 'done') ? [item.answer.outcome === 'accepted' ? b.row.accepted : answerText(locale, m, item.answer)] : []),
-      ...item.sharedWith.filter((party) => party !== seen?.party).map((party) => w.fill(b.row.seen, { party: w.own(party) })),
-      ...(seen && !item.sharedWith.includes(seen.party) ? [w.fill(b.row.unseen, { party: w.own(seen.party) })] : []),
+      ...(unseen.length ? [w.fill(b.row.unseen, { party: w.names(unseen) })] : []),
       ...(item.jiraKey ? [w.fill(b.row.jira, { key: w.own(item.jiraKey) })] : []),
     ];
     return (
@@ -208,9 +200,9 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
             w={w}
             of={open.map((r) => ({ ...r, ...r.forecast, items: everything.filter((i) => i.release?.id === r.id), href: `/plan/backlog/releases/${r.number}`, under: <UnderBar release={r} points={page.estimates === 'points'} w={w} /> }))}
           />
-          {seen ? (
+          {seen.parties.length ? (
             <Words as="note" tone="mute">
-              {w.fill(seen.all ? b.seen : b.seenMostly, { party: w.own(seen.party) })}
+              {w.fill(seen.all ? b.seen : b.seenMostly, { party: w.names(seen.parties) })}
             </Words>
           ) : null}
         </View>

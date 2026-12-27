@@ -48,7 +48,6 @@ export const backlogPageAr: typeof backlogPageEn = {
     moved: 'نُقل: {name}',
     put: 'في {sprint}: {name}',
     taken: 'أصبح خارج الدورات: {name}',
-    seen: 'يراه {party}',
     unseen: 'لا يراه {party}',
     jira: 'من Jira، {key}',
     accepted: 'مقبول',

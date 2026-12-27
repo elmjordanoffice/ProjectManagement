@@ -48,7 +48,6 @@ export const backlogPageEn = {
     moved: 'Moved: {name}',
     put: 'In {sprint}: {name}',
     taken: 'Not in a sprint any more: {name}',
-    seen: 'Seen by {party}',
     unseen: 'Not seen by {party}',
     jira: 'From Jira, {key}',
     accepted: 'Accepted',

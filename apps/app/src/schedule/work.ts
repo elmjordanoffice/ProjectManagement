@@ -49,7 +49,7 @@ export interface ScheduleRow {
   work: GanttWork;
   /** Its days if everything unfinished starts today, where they differ. */
   now: readonly [string, string] | null;
-  /** A phase's pieces and how many are done; null on a piece of work. */
+  /** A phase's or an epic's pieces and how many are done, those without a row of their own among them; null on a piece of work. */
   phase: PhaseCount | null;
   /** It holds rows that can be folded away. */
   holds: boolean;
@@ -131,7 +131,7 @@ export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'partie
           task,
           now,
           work: workOf(task, snapshot.today, now, under),
-          phase: task.summary ? { done: under.filter((x) => x.status === 'done').length, all: under.length } : null,
+          phase: task.summary ? { done: under.filter((x) => x.status === 'done').length + (task.holds?.out.done ?? 0), all: under.length + (task.holds?.out.all ?? 0) } : null,
           holds: task.summary && under.length > 0,
           // Once it has started it no longer waits, whatever before it is unfinished.
           waits: task.waiting ? task.waitingOn.map((id) => byId.get(id)?.name).filter((name): name is string => !!name) : [],

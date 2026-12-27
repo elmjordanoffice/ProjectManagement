@@ -151,8 +151,13 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
     const first = name.split(' ')[0]!;
     await main.getByRole('button', { name: `Record ${first}’s answer`, exact: true }).click();
     const form = yousef.getByRole('dialog', { name: `Record ${first}’s answer` });
-    if (stuck) await form.getByRole('textbox', { name: stuck.item }).fill(stuck.why);
-    if (line) await form.getByRole('textbox', { name: 'What will you work on today?' }).fill(line);
+    if (stuck) {
+      // Neither has an account, so whoever is told says of each item how sure they are, or that it is stuck and on what.
+      const item = form.getByRole('listitem').filter({ hasText: drawn(stuck.item) });
+      await item.getByRole('radio', { name: 'Stuck' }).or(item.getByRole('button', { name: 'Stuck' })).first().click();
+      await item.getByRole('textbox', { name: 'What would help?' }).fill(stuck.why);
+    }
+    if (line) await form.getByRole('textbox', { name: `What ${first} works on today` }).fill(line);
     await form.getByRole('button', { name: `Save ${first}’s answer`, exact: true }).click();
     await expect(form).toHaveCount(0);
   };
@@ -174,11 +179,21 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await heard('All 4 answers are in');
   await expect(main.getByText(spaced('1 item is stuck'))).toBeVisible();
   // For somebody who has no account, how sure they are is pressed for them, saved at once, and taken back.
-  const branch = listed(yousef, 'For someone who told you').filter({ hasText: drawn('Choose a branch for pick-up') });
+  const told = listed(yousef, 'Record what someone told you');
+  await main.getByRole('button', { name: 'Record Tariq’s answer', exact: true }).click();
+  const tariqs = yousef.getByRole('dialog', { name: 'Record Tariq’s answer' });
+  const branch = tariqs.getByRole('listitem').filter({ hasText: drawn('Choose a branch for pick-up') });
   await branch.getByRole('radio', { name: 'At risk' }).or(branch.getByRole('button', { name: 'At risk' })).first().click();
   await expect(branch.getByText('As Tariq told you, today')).toBeVisible();
+  // The page under the panel says the same of the item, and no longer once it is taken back.
+  await expect(told.filter({ hasText: drawn('Choose a branch for pick-up') }).getByText('At risk')).toHaveCount(1);
   await branch.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(branch.getByText('As Tariq told you, today')).toHaveCount(0);
+  await expect(told.filter({ hasText: drawn('Choose a branch for pick-up') }).getByText('At risk')).toHaveCount(0);
+  await tariqs.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(tariqs).toHaveCount(0);
+  // What is stuck reads as stuck in the row as well as in the count over the page.
+  await expect(told.filter({ hasText: 'Sami Odeh' }).getByText('Stuck', { exact: true })).toBeVisible();
   // A stuck item becomes an issue: a draft, since the team lead makes it.
   await yousef.getByRole('button', { name: 'Make it an issue' }).click();
   const issue = yousef.getByRole('dialog', { name: 'Make it an issue' });

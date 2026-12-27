@@ -48,12 +48,14 @@ export function LeftView({ page, data }: { page: Work; data: SprintPage & { retr
         </View>
       </View>
       <Records data={data} w={w} />
-      <View>
-        <Words weight="600" heading={2} balance={false} style={{ marginBottom: 6 }}>
-          {w.left.open}
-        </Words>
-        {open.length ? <ItemRows items={open} page={page} label={w.left.open} column /> : <Words tone="mute">{w.left.allDone}</Words>}
-      </View>
+      {items.length ? (
+        <View>
+          <Words weight="600" heading={2} balance={false} style={{ marginBottom: 6 }}>
+            {w.left.open}
+          </Words>
+          {open.length ? <ItemRows items={open} page={page} label={w.left.open} column /> : <Words tone="mute">{w.left.allDone}</Words>}
+        </View>
+      ) : null}
       <AcceptBox page={page} />
     </View>
   );

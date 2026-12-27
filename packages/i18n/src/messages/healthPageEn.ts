@@ -172,7 +172,7 @@ export const healthPageEn = {
     releases_after_due: {
       bad: plural({ one: 'One release is likely after its milestone’s date', other: '{word} releases are likely after their milestones’ dates' }),
       why: plural({ one: '1 release likely after its date', other: '{count} releases likely after their dates' }),
-      fine: 'No release is likely after its milestone’s date',
+      fine: 'Every release is likely by its milestone’s date',
       none: 'No release can be forecast{yet}',
       ask: plural({ one: 'Open the releases', other: 'Open the releases' }),
     },

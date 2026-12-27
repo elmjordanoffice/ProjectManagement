@@ -144,6 +144,21 @@ describe('the fixture as played to 10 March 2027', () => {
       ['Pick-up and payment', 'in_progress', Math.round((100 * 10) / 25), 3],
     ]);
     const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    // Its count has the items in no sprint among them, which have no row: with those left out, Refill ordering read as done at 73%.
+    const counted = (id: string) => {
+      const { holds } = plan.tasks.find((x) => x.id === id)!;
+      const rows = plan.tasks.filter((x) => x.parentId === id);
+      return [rows.filter((x) => x.status === 'done').length + holds!.out.done, rows.length + holds!.out.all, holds!.by];
+    };
+    const ofEpics = page.epics.filter((e) => e.done > 0);
+    expect(ofEpics.map((e) => counted(e.id))).toEqual(ofEpics.map((e) => [e.items.filter((i) => i.status === 'done').length, e.items.length, e.unit]));
+    expect(counted(plan.tasks.find((x) => x.name === 'Refill ordering')!.id)).toEqual([8, 10, 'points']);
+    // And the phase counts everything in the backlog, as its percent does.
+    const build = plan.tasks.find((x) => x.inSprints)!;
+    const work = [page.groups.current, page.groups.next].flatMap((g) => g?.items ?? []).concat(page.groups.notInSprint, page.groups.done);
+    const shown = plan.tasks.filter((x) => !x.summary && (x.parentId === build.id || plan.tasks.find((p) => p.id === x.parentId)?.parentId === build.id));
+    expect(shown.length + build.holds!.out.all).toBe(work.length);
+    expect(shown.filter((x) => x.status === 'done').length + build.holds!.out.done).toBe(page.groups.done.length);
     expect(epics.map(([name, , percent]) => [name, percent])).toEqual(page.epics.filter((e) => e.done > 0).map((e) => [e.name, Math.round((100 * e.done) / e.scope)]));
   });
 
