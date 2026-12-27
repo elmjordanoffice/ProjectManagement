@@ -763,7 +763,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     'SAR 4,800,000.00',
     'Amount requested',
     'SAR 960,000.00',
-    'Excluding VAT (clause 8.1)',
+    'Not included; the invoice adds it (clause 8.1)',
     `Clause 8.2: “${isolate(SHARE_QUOTE)}”`,
     `Clause 8.1: “${isolate(FEE_QUOTE)}”`,
     'This is a payment request, not a tax invoice. Issue the invoice from your finance system.',
@@ -841,7 +841,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(arrived).toBeHidden();
   // The page and the document both flag the day; neither moves it.
   await expect(page.getByRole('heading', { name: 'Payment is due 24 April' })).toBeVisible();
-  await expect(page.getByText('24 April isn’t a working day.')).toBeVisible();
+  await expect(page.getByText('24 April isn’t a working day. It still counts: the payment is late from 25 April.')).toBeVisible();
   await expect(page.getByRole('img', { name: 'The invoice arrived 10 March. Payment is due 24 April.' })).toBeVisible();
   await expect(page.getByText('Please pay SAR 960,000, excluding VAT, by 24 April 2027.')).toBeVisible();
   const due = page.getByRole('heading', { level: 3, name: 'When it is due' }).locator('..');

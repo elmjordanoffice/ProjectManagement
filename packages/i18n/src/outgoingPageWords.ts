@@ -37,10 +37,8 @@ export function paperState(at: SlipReader, of: PaperGone): string {
   return state[of.status];
 }
 
-/** "The sponsor and the team": who else reads it, after the client and the managers. */
-export function alsoReads(locale: Locale, roles: readonly (keyof typeof outgoingPageEn.give.readsToo)[]): string {
+/** Everyone who reads it here, in one sentence: "Everyone at the client, the managers and the sponsor read it here.", or once it is marked as sent. */
+export function whoReads(locale: Locale, roles: readonly (keyof typeof outgoingPageEn.give.readsToo)[], sent: boolean): string {
   const w = outgoingPageWords(locale).give;
-  const who = joinList(locale, roles.map((r) => w.readsToo[r]));
-  const said = interpolate(roles.length === 1 && roles[0] !== 'observer' ? w.alsoOne : w.also, { who });
-  return said.charAt(0).toUpperCase() + said.slice(1);
+  return interpolate(sent ? w.readNow : w.reads, { who: joinList(locale, [...w.readsAlways, ...roles.map((r) => w.readsToo[r])]) });
 }

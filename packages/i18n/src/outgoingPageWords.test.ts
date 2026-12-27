@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alsoReads, paperNamed, paperState } from './outgoingPageWords';
+import { paperNamed, paperState, whoReads } from './outgoingPageWords';
 
 const plain = (s: string) => s.replaceAll('\u00a0', ' ');
 const en = { locale: 'en', today: '2027-03-10' } as const;
@@ -25,9 +25,10 @@ describe('how far a paper that goes out has come', () => {
 
 describe('who else reads it', () => {
   it('counts one and more', () => {
-    expect(alsoReads('en', ['sponsor'])).toBe('The sponsor reads it here too.');
-    expect(alsoReads('en', ['sponsor', 'team', 'observer'])).toBe('The sponsor, the team and the observers read it here too.');
-    expect(alsoReads('ar', ['sponsor', 'team'])).toBe('ويقرؤه هنا أيضًا: الراعي والفريق.');
+    expect(whoReads('en', [], true)).toBe('Everyone at the client and the managers read it here.');
+    expect(whoReads('en', ['sponsor'], false)).toBe('Everyone at the client, the managers and the sponsor read it here once it is marked as sent.');
+    expect(whoReads('en', ['sponsor', 'team', 'observer'], true)).toBe('Everyone at the client, the managers, the sponsor, the team and the observers read it here.');
+    expect(whoReads('ar', ['sponsor', 'team'], true)).toBe('يقرؤه هنا كل من لدى العميل، مديرو المشروع، الراعي والفريق.');
   });
 });
 

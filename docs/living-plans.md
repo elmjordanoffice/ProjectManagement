@@ -240,7 +240,7 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
 - **Working days:** counted on the project's working calendar, the one the schedule uses. The anchor day is not counted. "Within five working days of 10 January 2027" is Sunday 17 January.
 - **Months:** the same day number in the target month, clamped to its last day. A repeating rule always counts from its first date, so clamping never drifts.
 - **Hours:** shown as a duration, never as a date.
-- **A non-working day:** the contract does not say whether such a date moves, so code does not move it. Where the work is ours, the date is said with the last working day before it, which is the day it has to be ready by: "15 May 2027 (a Saturday, so by 13 May)". What the client or another party owes, and a payment, says only "(a Saturday, not a working day)": whether theirs is due earlier the contract would have to say. The reminder counts back from the working day before.
+- **A non-working day:** the contract does not say whether such a date moves, so code does not move it. Where the work is ours, the date is said with the last working day before it, which is the day it has to be ready by: "15 May 2027 (a Saturday, so by 13 May)". What the client or another party owes, and a payment, says only "(a Saturday, not a working day)": whether theirs is due earlier the contract would have to say. On the payment request's page that has its consequence with it: "24 April isn't a working day. It still counts: the payment is late from 25 April." The reminder counts back from the working day before.
 - **A day off behind a due date of the Schedule:** a clause that says "ready by 15 May", a Saturday, is kept in the Schedule as Thursday 13 May, and lateness is counted from there. Code reads the clause that the due date names (`living/daysOff.ts`); where it writes a day off whose last working day before is the due date, the contract page and the reports say both days. It is never guessed: a clause that writes the due date itself, or no such day, changes nothing.
 - **A disputed date.**
   - A date is disputed when its fact, or its anchor's fact, cites a passage that an open contradiction or ambiguity issue also cites.
@@ -369,7 +369,7 @@ An acceptance is frozen once its payment request is approved.
 | Heading | "Payment request 1", the project, from our organisation to the client party |
 | Milestone | Its name, with "Accepted on 10 March 2027 in Almodeer by Salma Rahman", or the evidence, or "Counted as accepted on {date} under clause 7.3" with the quote |
 | Basis | The instalment's quote (8.2: "20% on acceptance of the solution design document") and the fee's quote (8.1) |
-| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "Excluding VAT (clause 8.1)" |
+| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "Not included; the invoice adds it (clause 8.1)" |
 | When it is due | The quote from 8.3. Before the invoice is received: "Due 45 days after Qamar receives the valid invoice". After: "Due by Saturday 24 April 2027 (not a working day)" |
 | Signature | One block, for our organisation |
 

@@ -138,6 +138,10 @@ export async function markSentOnPage(page: Page, recipients: { name: string; par
   await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
   const panel = page.getByRole('dialog', { name: 'How it was given' });
   const people = panel.getByRole('group', { name: 'Who it went to' });
+  await expect(people).toBeVisible();
+  // Whoever it is written for stands first, and the others wait behind a press.
+  const others = panel.getByRole('button', { name: /^Show \d+ more$/ });
+  if (await others.isVisible()) await others.click();
   for (const r of recipients) {
     const tick = people.getByRole('checkbox', { name: new RegExp(`^${r.name}`) }).filter({ hasText: r.party });
     if ((await tick.getAttribute('aria-checked')) !== 'true') await tick.click();
