@@ -12,7 +12,7 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type Burndown, type CountUnit, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Burndown, type CountUnit, type DayOff, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
 import type { AgileForWords } from '@almodeer/i18n';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
@@ -121,6 +121,8 @@ export interface ContentRow {
   source?: string | null;
   /** Where the contract gives the second date of a milestone it dates twice (`figures.other`), while the two are not settled. */
   otherSource?: string | null;
+  /** The contract's own day, where that is a day off and the due date is the working day before it. */
+  off?: DayOff;
   /** What a lesson says to do next time. */
   nextTime?: string | null;
   /** Work of the report's party that waits for earlier work: the earlier pieces that are also theirs, by name. */

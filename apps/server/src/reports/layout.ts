@@ -10,12 +10,13 @@
  */
 import { benefitLine } from '../benefits/report';
 import { createHash } from 'node:crypto';
-import { calendarDaysBetween, deliveredOf, MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type Dimension, type Measure, type ProjectStatus, type ReportAudience } from '@almodeer/domain';
+import { calendarDaysBetween, deliveredOf, MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type DayOff, type Dimension, type Measure, type ProjectStatus, type ReportAudience } from '@almodeer/domain';
 import {
   audienceName,
   budgetWords,
   contractDateText,
   contractSource,
+  dayOffText,
   expectedText,
   deliveredDayText,
   deliveredText,
@@ -281,8 +282,15 @@ function dueText(locale: Locale, r: ContentRow, shown: Shown, options: { role?: 
   const due = shown.date(key);
   if (!due) return null;
   const other = shown.date(r.figures.other);
-  return contractDateText(locale, { due, source: shown.clause(key, r.source), other: other ? { date: other, source: shown.clause(r.figures.other, r.otherSource) } : null }, { sources: options.sources ?? true, length: options.length });
+  return contractDateText(locale, { due, source: shown.clause(key, r.source), other: other ? { date: other, source: shown.clause(r.figures.other, r.otherSource) } : null, off: r.off }, { sources: options.sources ?? true, length: options.length });
 }
+
+/** "15 May 2027 (a Saturday, so by 13 May)", with its clause where the line has no other place for it. */
+const offDay = (locale: Locale, off: DayOff, source: string | null = null): string =>
+  dayOffText(locale, off, { day: (on) => day(locale, on), near: (on) => formatDate(locale, on, 'dayMonth'), source: source && contractSource(locale, source) });
+
+/** Its due date alone, in a line with words of its own. */
+const dueDay = (locale: Locale, r: ContentRow, shown: Shown): string => (r.off ? offDay(locale, r.off) : shown.text(r.figures.due));
 
 /** When a row's work is expected, each date with what it rests on; null when the report gives none, as a client's does not. */
 const expectedOf = (locale: Locale, r: ContentRow, shown: Shown): string | null => expectedText(locale, { restToPlan: shown.date(r.figures.expected), atPace: shown.date(r.figures.atPace) });
@@ -331,7 +339,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
     case 'milestone':
       return block.rows.map((r) => {
         const expected = expectedOf(locale, r, shown);
-        const contract = shown.date(r.figures.other) ? dueText(locale, r, shown, { role: 'contract' }) : null;
+        const contract = shown.date(r.figures.other) || r.off ? dueText(locale, r, shown, { role: 'contract' }) : null;
         return line(
           r,
           sentences(
@@ -381,7 +389,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
     case 'you_owe':
       return block.rows.map((r) => {
         // Nothing is needed from them until ours has come, whatever the day first agreed was.
-        if (r.tags.includes('after_ours')) return line(r, interpolate(r.tags.includes('agreed') ? l.afterOursAgreed : l.afterOurs, { name: name(r), date: shown.text(r.figures.due) }), null);
+        if (r.tags.includes('after_ours')) return line(r, interpolate(r.tags.includes('agreed') ? l.afterOursAgreed : l.afterOurs, { name: name(r), date: dueDay(locale, r, shown) }), null);
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
         const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
@@ -413,7 +421,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       );
     case 'coming_up':
       return block.rows.map((r) => {
-        const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? withSource(locale, shown.text(r.figures.on), shown.clause(r.figures.on, r.source));
+        const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? (r.off ? offDay(locale, r.off, r.source) : withSource(locale, shown.text(r.figures.on), shown.clause(r.figures.on, r.source)));
         return line(r, interpolate(l.comingUp, { name: r.tags.includes('next_report') ? l.nextReport : name(r), on }), null);
       });
     case 'needs_from_sponsor':
@@ -722,7 +730,7 @@ function milestoneChart(locale: Locale, block: ListBlock, shown: Shown, content:
     const date = done ? shown.date(r.figures.done) : (delivered ?? due ?? expected);
     if (!date) return [];
     const late = r.tags.includes('late');
-    const dated = done ? short(date) : delivered ? deliveredDayText(locale, delivered, 'medium') : !due ? expectedOf(locale, r, shown)! : dueDayText(locale, date, other, 'medium');
+    const dated = done ? short(date) : delivered ? deliveredDayText(locale, delivered, 'medium') : !due ? expectedOf(locale, r, shown)! : dueDayText(locale, r.off?.on ?? date, other, 'medium');
     return [{ id: r.id, name: r.name, date, done, late, dateText: late ? `${dated} · ${messages(locale).visuals.late}` : r.tags.includes('passed') ? `${dated} · ${l.markNotDone}` : dated }];
   });
   if (marks.length === 0) return null;
@@ -804,7 +812,7 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
           ...block.next.map((r) => {
             const expected = expectedOf(locale, r, shown);
             return {
-              text: sentences(interpolate(l.workNext, { name: own(locale, r.name), due: shown.text(r.figures.due ?? r.figures.finish) }), expected && interpolate(l.expectedOn, { expected })),
+              text: sentences(interpolate(l.workNext, { name: own(locale, r.name), due: r.figures.due ? dueDay(locale, r, shown) : shown.text(r.figures.finish) }), expected && interpolate(l.expectedOn, { expected })),
               recordId: r.id,
               source: { measure: 'task', taskId: r.id } as FigureSource,
               flagged: false,

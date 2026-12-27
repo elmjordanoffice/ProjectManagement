@@ -18,6 +18,7 @@ export * from './notHeard';
 export * from './privateReview';
 export * from './closurePack';
 export * from './workCalendar';
+export * from './dayOff';
 export * from './factLink';
 export * from './timing';
 export * from './dueDates';

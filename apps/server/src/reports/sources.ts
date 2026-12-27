@@ -22,6 +22,7 @@ import {
   resolveFactLink,
   type BudgetForecast,
   type ContractDate,
+  type DayOff,
   type FinishForecast,
   type ProjectStatus,
   type RiskRating,
@@ -127,6 +128,8 @@ export interface CalendarDate {
   /** Where its clause stands, in the contract's own language, as the contract's page names it: "Clause 6.2", "Annex B, B.3". */
   clause: string | null;
   state: string;
+  /** The working day our work is due by, where the date is a day off. */
+  off?: DayOff | null;
   /** A report that the contract has us give the client regularly, and not one to a committee. */
   progressReport: boolean;
 }
@@ -156,6 +159,8 @@ export interface ReportSources {
   acceptances: AcceptanceSource[];
   payments: PaymentSource[];
   calendar: CalendarDate[];
+  /** The contract's own day behind a task's due date, where that day is off. */
+  off: DueData['off'];
   /** Each task's owners' parties, for what a party owes. */
   ownerParties: Map<string, string[]>;
   handover: { done: boolean; note: string | null };
@@ -436,7 +441,7 @@ export async function loadSources(
     .flatMap((rule) =>
       occurrences(rule, due.ctx, ALL_DATES)
         .filter((o) => o.on !== null && o.state !== 'earlier')
-        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state, progressReport: forTheClient(rule) })),
+        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state, off: o.off, progressReport: forTheClient(rule) })),
     );
 
   const ownerParties = new Map<string, string[]>();
@@ -478,6 +483,7 @@ export async function loadSources(
     acceptances,
     payments,
     calendar,
+    off: due.off,
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
     custom,

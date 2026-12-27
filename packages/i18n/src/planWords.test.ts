@@ -31,7 +31,7 @@ describe('the note beside an approved version', () => {
   it('names the row and says what the records say today', () => {
     expect(planMarkNote('en', 'Solution design accepted', late)).toBe('Solution design accepted: due 7 March 2027, 3 days late');
     expect(plain(planMarkNote('en', 'Release for user acceptance testing', two))).toBe('The contract gives two dates for Release for user acceptance testing: 15 June and 22 June 2027');
-    expect(plain(planMarkNote('ar', 'Release for user acceptance testing', two))).toBe('يعطي العقد موعدين لـRelease for user acceptance testing: 15 يونيو و22 يونيو 2027');
+    expect(plain(planMarkNote('ar', 'Release for user acceptance testing', two))).toBe('Release for user acceptance testing: في العقد موعدان، 15 يونيو و22 يونيو 2027');
     expect(plain(planMarkNote('ar', 'Solution design accepted', late))).toMatch(/^Solution design accepted: الاستحقاق 7 مارس 2027، فات موعده/);
   });
 });

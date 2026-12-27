@@ -244,7 +244,7 @@ export const plansAr: typeof plansEn = {
       rhythmNoSource: '«{rhythm}»',
       openRhythm: 'لم يُحسم بعد: يذكر العقد {rhythms}',
       note: '{name}: {says}',
-      twoDates: 'يعطي العقد موعدين لـ{name}: {first} و{second}',
+      twoDates: '{name}: في العقد موعدان، {first} و{second}',
       /** Above the notes beside an approved version, which keeps the words it was approved with. */
       beside: 'هذا ما تقوله سجلات المشروع اليوم. أما النسخة المعتمدة نفسها فلم تتغير.',
     },

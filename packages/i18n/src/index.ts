@@ -48,6 +48,7 @@ export * from './keptWords';
 export * from './names';
 export * from './troubleWords';
 export * from './bothDays';
+export * from './dayOff';
 export * from './finishWords';
 export * from './deliveryWords';
 export * from './slipWords';

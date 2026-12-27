@@ -965,6 +965,18 @@ function velocityBlock(s: ReportSources, req: ComposeRequest, f: Figures): Veloc
   return { key: 'velocity', unit: v.unit, closed: v.closed, sprints: v.sprints.map(({ number, startsOn, endsOn, planned, done }) => ({ number, startsOn, endsOn, planned, done })), average: v.average, chart: velocityInput(v), figures };
 }
 
+/** A contract date on a day off is given with the day its clause gives and the working day the work is due by. */
+function withDaysOff(blocks: readonly ContentBlock[], s: ReportSources, figures: readonly FigureSpec[]): ContentBlock[] {
+  const given = (r: ContentRow): ContentRow => {
+    const f = figures.find((x) => x.key === (r.figures.due ?? r.figures.contract ?? r.figures.on));
+    if (!f || r.figures.other) return r;
+    const at = f.source;
+    const off = at.measure === 'task' ? s.off.get(at.taskId) : at.measure === 'contract_date' ? s.calendar.find((d) => d.ruleId === at.ruleId && d.on === at.on)?.off : null;
+    return off && (f.computed === off.by || f.computed === off.on) ? { ...r, off } : r;
+  };
+  return blocks.map((b): ContentBlock => (b.key === 'work' ? { ...b, next: b.next.map(given) } : isListBlock(b) ? { ...b, rows: b.rows.map(given) } : b));
+}
+
 /**
  * A report gives each date of an open milestone once: when it is due, with where that is written, under Milestones, and when
  * it is expected under the heading of its own, where the report has one. The status then names it without its date.
@@ -1103,5 +1115,5 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
   const entries = [...new Set(blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues' || b.key === 'lessons' || b.key === 'benefits') ? b.rows.map((r) => r.id) : [])))];
   const items = [...new Set(blocks.flatMap((b) => (b.key === 'sprints' ? b.rows.map((r) => r.id) : [])))];
   const releases = [...new Set(blocks.flatMap((b) => (b.key === 'releases' ? b.rows.map((r) => r.id) : [])))];
-  return { blocks: eachDateOnce(blocks), figures: f.specs, entries, items, releases };
+  return { blocks: withDaysOff(eachDateOnce(blocks), s, f.specs), figures: f.specs, entries, items, releases };
 }

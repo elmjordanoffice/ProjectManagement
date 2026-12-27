@@ -57,7 +57,7 @@ export const planPageAr: typeof planPageEn = {
     took: 'حُذف السطر {number} من «{section}»',
     add: 'إضافة سطر',
     done: 'تم',
-    twoDays: 'يعطي العقد {first} و{second}. يبقى الموعدان هنا إلى أن يُحسم أحدهما.',
+    twoDays: 'في العقد موعدان، {first} و{second}، ويبقيان هنا إلى أن يُحسم أحدهما.',
     meanwhile: 'غيّر شخص آخر «{section}» أثناء كتابتك فيه.',
   },
   point: {

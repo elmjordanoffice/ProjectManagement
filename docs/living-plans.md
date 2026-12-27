@@ -240,7 +240,8 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
 - **Working days:** counted on the project's working calendar, the one the schedule uses. The anchor day is not counted. "Within five working days of 10 January 2027" is Sunday 17 January.
 - **Months:** the same day number in the target month, clamped to its last day. A repeating rule always counts from its first date, so clamping never drifts.
 - **Hours:** shown as a duration, never as a date.
-- **A non-working day:** the date is shown as computed, with "(a Saturday, not a working day)". The contract does not say whether such a date moves, so code does not move it. The reminder counts back from the working day before.
+- **A non-working day:** the contract does not say whether such a date moves, so code does not move it. Where the work is ours, the date is said with the last working day before it, which is the day it has to be ready by: "15 May 2027 (a Saturday, so by 13 May)". What the client or another party owes, and a payment, says only "(a Saturday, not a working day)": whether theirs is due earlier the contract would have to say. The reminder counts back from the working day before.
+- **A day off behind a due date of the Schedule:** a clause that says "ready by 15 May", a Saturday, is kept in the Schedule as Thursday 13 May, and lateness is counted from there. Code reads the clause that the due date names (`living/daysOff.ts`); where it writes a day off whose last working day before is the due date, the contract page and the reports say both days. It is never guessed: a clause that writes the due date itself, or no such day, changes nothing.
 - **A disputed date.**
   - A date is disputed when its fact, or its anchor's fact, cites a passage that an open contradiction or ambiguity issue also cites.
   - The candidates are the dates code finds in that issue's quotes.
@@ -293,7 +294,7 @@ All dates use the project calendar: Sunday to Thursday, no holidays entered. The
 | 13.1 | Confidentiality (both) | During the agreement and for five years after | | Always applies |
 | 8.3 | Pay Payment request 1 (client) | 45 calendar days after the client receives the invoice (10 March 2027) | Saturday 24 April 2027, not a working day | Later; reminder from 15 April 2027 |
 
-The production release, the training materials and the operations handbook follow the Project plan. Clause B.5's 15 May 2027 (hosting ready, a Saturday) is not an obligation in the reading, so it is not on the calendar. The plan's hosting task carries it.
+The production release, the training materials and the operations handbook follow the Project plan. Clause B.5's 15 May 2027 (hosting ready, a Saturday) is not an obligation in the reading, so it is not on the calendar. The plan's hosting task carries it, on 13 May, the last working day before, and its row says both days.
 
 **The two rhythms.** Clauses 6.2 and B.3 are both cited by the open issue "Two reporting rhythms". Rows that rely on them say so and link to it: "The contract gives two reporting rhythms (clauses 6.2 and B.3). This issue is still open." Nothing is chosen for the manager. Section 10.4 shows how it is decided.
 

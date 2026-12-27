@@ -18,11 +18,11 @@ export function byDay(days: readonly WrittenDay[], today: string): { coming: Wri
 /** The words a date stands in, as a clause that opens its card. */
 export const wordsOf = (p: WrittenPlace): ClauseAt => ({ documentId: p.documentId, passageId: p.passageId, documentTitle: p.documentTitle, clause: p.clauseRef, quote: p.sentence });
 
-/** The contract's own words for a date of the plan: one place for each day it gives. None where the contract never writes that day. */
+/** The contract's own words for a date of the plan: one place for each day it gives, a day off among them that the plan has as the working day before. None where the contract never writes that day. */
 export function provenBy(days: readonly WrittenDay[], { occurrence: o, sourceLabel }: Pick<CalendarRowView, 'occurrence' | 'sourceLabel'>): { on: string; at: ClauseAt }[] {
   if (!o?.on) return [];
   const named = sourceLabel.kind === 'written' ? sourceLabel.source : null;
-  const asked = o.candidates && o.candidates.length > 1 ? o.candidates.map((c) => ({ on: c.date, named: c.clause })) : [{ on: o.on, named }];
+  const asked = o.candidates && o.candidates.length > 1 ? o.candidates.map((c) => ({ on: c.date, named: c.clause })) : [{ on: o.off?.on ?? o.on, named }];
   return asked.flatMap(({ on, named: from }) => {
     const places = days.find((d) => d.on === on)?.places ?? [];
     const words = from?.split(/[^\p{L}\d.]+/u) ?? [];

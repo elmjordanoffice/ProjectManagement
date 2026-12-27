@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { contractPageWords, formatDate, interpolate, ofHundred, slipDue, slipLateness, slipWords, type Locale } from '@almodeer/i18n';
+import { contractPageWords, formatDate, interpolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
@@ -190,8 +190,13 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   return (
     <Words as="note" weight="500" piece>
       <Words weight="600" style={date.proven ? line : null}>
-        {slipDue({ locale, today: of.today }, date.due, true)}
+        {date.due.off ? slipDay({ locale, today: of.today }, date.due.off.on, true) : slipDue({ locale, today: of.today }, date.due, true)}
       </Words>
+      {date.due.off ? (
+        <Words weight="400" tone="mute">
+          {` (${slipSoBy({ locale, today: of.today }, date.due.off, true)})`}
+        </Words>
+      ) : null}
       {` ${onFlag(date.name)}`}
       {late > 0 ? (
         <>
@@ -229,9 +234,10 @@ function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: 
       <View role="list" style={{ rowGap: 12 }}>
         {of.dates.map((date) => {
           const late = lateOf(date, of.today);
-          const stands = late > 0 ? lateness(late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : null;
+          const { off } = date.due;
+          const stands = late > 0 ? lateness(late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : off ? slipSoBy({ locale, today: of.today }, off, true) : null;
           return (
-            <OneRow key={date.id} first={dayOf(date)} over={onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })} words={date.name}>
+            <OneRow key={date.id} first={off && !date.met && !date.delivered && !late ? <Words style={date.proven ? line : null}>{slipDay({ locale, today: of.today }, off.on, true)}</Words> : dayOf(date)} over={onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })} words={date.name}>
               {stands ? (
                 <Words as="note" tone="mute">
                   {stands}
