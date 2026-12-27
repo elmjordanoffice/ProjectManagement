@@ -317,7 +317,7 @@ test('M6: the pages pass axe in Arabic and dark, on a phone and a desktop; the i
     await expect(page.getByRole('dialog', { name: 'تصحيح قيمة' })).toBeVisible();
     await expectAccessible(page);
     await page.goto('/plan/scope/benefits/import');
-    await expect(page.getByRole('heading', { level: 1, name: 'استيراد القيم من ملف' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'إضافة القيم من ملف' })).toBeVisible();
     await expectAccessible(page);
     // The month a row can be for, among Arabic words, is drawn as it is typed: 2027 to the left of 02, as in "2027-02".
     const example = await page.getByText(/للشهر/).first().evaluate((el, month) => {

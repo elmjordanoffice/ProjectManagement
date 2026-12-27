@@ -952,7 +952,7 @@ export const headlines = {
     /** No benefit recorded. */
     none: fixed(['No benefits yet'], ['لا منافع بعد']),
     /** Importing their values: before a file is chosen, and what the chosen one adds. */
-    bring: fixed(['Bring in values', 'from a file'], ['استيراد القيم', 'من ملف']),
+    bring: fixed(['Bring in values', 'from a file'], ['إضافة القيم', 'من ملف']),
     adds: form<{ n: number }>(
       ({ n }) => [atStart(n, 'value', 'values'), 'will be added'],
       ({ n }) => [`تُضاف ${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])}`, 'من هذا الملف'],
