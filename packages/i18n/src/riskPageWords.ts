@@ -20,6 +20,8 @@ const words = {
     title: 'Risks and issues',
     entries: plural({ one: '1 entry', other: '{count} entries' }),
     attention: plural({ zero: 'none needs attention', one: '{count} needs attention', other: '{count} need attention' }),
+    /** One entry alone, where the language says of it what it says of several. Null: the two parts above. */
+    alone: null as { needs: string; not: string } | null,
     toConfirm: '{count} to confirm',
     show: { label: 'What to show', all: 'All', risks: 'Risks', issues: 'Issues', relied: 'Relied on' },
     groups: { confirm: 'To confirm', past: 'Past their date', month: 'In the next month', later: 'Later', none: 'No date', closed: 'Closed' },
@@ -57,6 +59,7 @@ const words = {
       rests: 'This work rests on it:',
       waits: 'This work waits for it:',
       held: 'The work that rests on it is done.',
+      heldIn: 'The work that rests on it is done:',
     },
     wait: { onTime: 'If it comes by {date}', again: 'If it takes {long} again', starts: 'starts on {date}', long: '{Long}' },
     needed: 'needed',
@@ -75,7 +78,6 @@ const words = {
     noResponse: 'No response yet',
     noAction: 'Nothing decided yet',
     owner: '{name}, owner',
-    checker: '{name} can check it',
     sign: 'Early sign',
     waiting: { we_wait: 'We wait on {name}', they_wait: '{name} waits on us', we_wait_none: 'We wait on someone who isn’t named yet', they_wait_none: 'Someone who isn’t named yet waits on us' },
     giveOwner: 'Give it an owner',
@@ -230,6 +232,7 @@ const words = {
     title: 'المخاطر والمشكلات',
     entries: plural({ one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' }),
     attention: plural({ zero: 'لا شيء منها بحاجة إلى انتباه', one: 'واحد منها بحاجة إلى انتباه', two: 'اثنان منها بحاجة إلى انتباه', other: 'منها {count} بحاجة إلى انتباه' }),
+    alone: { needs: 'بند واحد، وهو بحاجة إلى انتباه', not: 'بند واحد، وليس بحاجة إلى انتباه' },
     toConfirm: '{count} للتأكيد',
     show: { label: 'ما يُعرض', all: 'الكل', risks: 'المخاطر', issues: 'المشكلات', relied: 'ما نعتمد عليه' },
     groups: { confirm: 'بانتظار التأكيد', past: 'تجاوزت مواعيدها', month: 'خلال شهر', later: 'لاحقًا', none: 'بلا موعد', closed: 'مغلقة' },
@@ -267,6 +270,7 @@ const words = {
       rests: 'العمل المبني عليه:',
       waits: 'العمل الذي ينتظرها:',
       held: 'أُنجز العمل المبني عليه.',
+      heldIn: 'أُنجز العمل المبني عليه:',
     },
     wait: { onTime: 'إذا وصلت بحلول {date}', again: 'إذا استغرقت {long} مجددًا', starts: 'يبدأ في {date}', long: '{Long}' },
     needed: 'الموعد المطلوب',
@@ -285,7 +289,6 @@ const words = {
     noResponse: 'بلا استجابة بعد',
     noAction: 'لم يتقرر شيء بعد',
     owner: '{name}، المسؤول',
-    checker: 'يتحقق منه {name}',
     sign: 'العلامة المبكرة',
     waiting: { we_wait: 'ننتظرها من {name}', they_wait: 'ينتظرها منا {name}', we_wait_none: 'لم يُسمَّ بعد من ننتظرها منه', they_wait_none: 'لم يُسمَّ بعد من ينتظرها منا' },
     giveOwner: 'تعيين مسؤول',
@@ -297,7 +300,7 @@ const words = {
     ownerFailed: '«{entry}»: كان المطلوب إسناد متابعته إلى {name}.',
     checkerFailed: '«{entry}»: كان المطلوب إسناد التحقق منه إلى {name}.',
     changedFirst: 'غيّر شخص آخر هذا البند قبل ذلك، فلم يُحفظ هذا.',
-    stands: 'وضعه اليوم',
+    stands: 'الوضع اليوم',
     said: {
       still: 'ما زال مرجّحًا، سُجّل اليوم',
       happened: 'وقع. ستُصاغ له مشكلة',
@@ -462,7 +465,7 @@ export function riskPageWords(locale: Locale, today: string) {
     shortDay,
     when,
     long,
-    inHand: (all: number, attention: number) => `${pluralise(locale, w.entries, all)}${locale === 'ar' ? '، ' : ', '}${attention === 0 ? w.attention.zero : pluralise(locale, w.attention, attention, { count: count(attention) })}`,
+    inHand: (all: number, attention: number) => all === 1 && w.alone ? (attention ? w.alone.needs : w.alone.not) : `${pluralise(locale, w.entries, all)}${locale === 'ar' ? '، ' : ', '}${attention === 0 ? w.attention.zero : pluralise(locale, w.attention, attention, { count: count(attention) })}`,
     /** What an entry lacks, and its date: "No owner", "to check by 10 January". */
     entryNote: (e: { lacks: 'owner' | 'verifier' | null; on: string | null; for: DateIsFor; asks: boolean }) => [
       ...(e.lacks ? [w.lacks[e.lacks]] : []),
@@ -473,7 +476,6 @@ export function riskPageWords(locale: Locale, today: string) {
     ],
     about: (kind: LogKind, label: string | null, raisedOn: string) => interpolate(label ? w.raisedOf[kind] : w.raised[kind], { label: label ?? '', when: when(raisedOn) }),
     ownerOf: (name: string) => interpolate(w.owner, { name: isolateName(locale, name) }),
-    checkerOf: (name: string) => interpolate(w.checker, { name: isolateName(locale, name) }),
     waitsOn: (direction: 'we_wait' | 'they_wait', name: string | null) => (name ? interpolate(w.waiting[direction], { name: isolateName(locale, name) }) : w.waiting[`${direction}_none`]),
     /** What waiting as long as last time does to the work, and to go-live. */
     again: (at: { days: number; task: string; now: string; then: string; goLive: { from: string; to: string } | null }) =>

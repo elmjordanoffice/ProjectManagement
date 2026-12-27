@@ -1468,7 +1468,7 @@ export const en = {
       stillLikely: 'Still likely',
       happened: 'Happened',
       closed: 'Closed',
-      resolved: 'Resolved',
+      resolved: 'It’s resolved',
       verified: 'Verified',
       provedWrong: 'Proved wrong',
       met: 'Met',
