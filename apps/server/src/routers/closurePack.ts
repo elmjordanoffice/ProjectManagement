@@ -158,6 +158,9 @@ async function rewrite(tx: Tx, pack: PackRow, ctx: { userId: string; config: { A
   return recompose(tx, pack, { userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, today });
 }
 
+/** A register's entry that somebody still has to do something about, as the archive check counts them too. */
+const STILL_OPEN = sql`kind::text in ('risk', 'issue', 'dependency') and status = 'open'`;
+
 export const closurePackRouter = router({
   /**
    * The closure card on Report → Stages → Closing (section 3.1): for the managers, the parties a pack can go
@@ -436,20 +439,22 @@ export const closurePackRouter = router({
   ),
 
   /**
-   * A confirmed register entry added to "Still open" by a manager; one not marked safe to share
-   * outside is flagged, and goes only when included on purpose (section 4.3).
+   * A risk, an issue or a dependency that is still open, added to "Still open" by a manager; one not marked safe to
+   * share outside is flagged, and goes only when included on purpose (section 4.3). A lesson, a decision or an
+   * assumption is nothing that the party takes on, so it is never added.
    */
   includeEntry: orgProcedure.input(rowInput.extend({ entryId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await draftOf(tx, input.id);
       const entry = (
-        await tx.execute<{ id: string; title: string; sharing: string; review_on: string | null }>(
-          sql`select id, title, sharing::text as sharing, review_on::text from register_entry where id = ${input.entryId} and project_id = ${pack.project_id} and state = 'confirmed'`,
+        await tx.execute<{ id: string; title: string; sharing: string; review_on: string | null; open: boolean }>(
+          sql`select id, title, sharing::text as sharing, review_on::text, ${STILL_OPEN} as open from register_entry
+              where id = ${input.entryId} and project_id = ${pack.project_id} and state = 'confirmed'`,
         )
       ).rows[0];
-      if (!entry) throw bad('unknownEntry');
       const c = pack.content;
-      const there = c.open.some((l) => l.id === entry.id);
+      const there = c.open.some((l) => l.id === input.entryId);
+      if (!entry || (!there && !entry.open)) throw bad('unknownEntry');
       // Added again after it was removed, it is put back.
       const removed = c.removed.filter((r) => r.id !== entry.id);
       if (there && removed.length === c.removed.length) return { version: pack.version };
@@ -459,7 +464,7 @@ export const closurePackRouter = router({
     }),
   ),
 
-  /** The confirmed register entries a manager may add to a pack, each with whether it would be flagged. */
+  /** The register entries that are still open, which a manager may add to a pack, each with whether it would be flagged. */
   entries: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await mustReadPack(tx, input.id);
@@ -467,8 +472,8 @@ export const closurePackRouter = router({
       const held = new Set(heldEntries(pack.content));
       return (
         await tx.execute<{ id: string; title: string; kind: string; sharing: string }>(
-          sql`select id, title, kind::text as kind, sharing::text as sharing from register_entry where project_id = ${pack.project_id} and state = 'confirmed'
-              order by kind, title`,
+          sql`select id, title, kind::text as kind, sharing::text as sharing from register_entry
+              where project_id = ${pack.project_id} and state = 'confirmed' and ${STILL_OPEN} order by kind, title`,
         )
       ).rows
         .filter((e) => !held.has(e.id))

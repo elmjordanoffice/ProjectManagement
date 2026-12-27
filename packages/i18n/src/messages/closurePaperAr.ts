@@ -141,7 +141,7 @@ export const closurePaperAr: typeof closurePaperEn = {
     addSaid: 'إضافة {name}',
     none: 'كل ما يمكن إرفاقه بالحزمة موجود فيها.',
   },
-  entries: { title: 'إضافة بند من السجلات', body: 'يرد تحت «{part}».', ours: 'لنا وحدنا حتى الآن', none: 'لم يبقَ بند مؤكَّد لإضافته.' },
+  entries: { title: 'إضافة بند من السجلات', body: 'يرد تحت «{part}».', ours: 'لنا وحدنا حتى الآن', none: 'لا خطر ولا مشكلة ولا اعتمادية ما زالت مفتوحة.' },
   words: { title: 'الكلمات الافتتاحية', body: 'أول ما يُقرأ لدى {party}.', line: 'الجملة {n}', add: 'إضافة جملة', out: 'حذف الجملة {n}', keep: 'حفظ الكلمات', language: 'بأي لغة' },
   by: { title: 'متى يُطلب الرد من {party}؟', field: 'اليوم', keep: 'حفظ اليوم', past: 'مضى هذا اليوم.' },
   give: {

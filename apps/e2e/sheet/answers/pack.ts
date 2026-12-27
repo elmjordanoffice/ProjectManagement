@@ -13,7 +13,6 @@ type Shelf = AppRouterOutputs['shelf']['covers']['covers'];
 const all = captured as unknown as {
   draft: Managed;
   offers: Out['offers'];
-  entries: Out['entries'];
   shelf: Shelf;
   approved: Managed;
   link: Out['openLink'];
@@ -30,7 +29,8 @@ export const pack = all;
 export const project: Answers = {
   ...around,
   'closurePack.offers': all.offers,
-  'closurePack.entries': all.entries,
+  /** What is still open of the registers: of a project that is closing, one risk. */
+  'closurePack.entries': [{ id: 'r1', title: 'The clinics’ tablets may not hold the next version of the browser', kind: 'risk', flagged: true }] satisfies Out['entries'],
   'closurePack.sendOptions': all.sending,
   'closurePack.links': { ...all.links, links: [] },
   'closurePack.list': all.list,

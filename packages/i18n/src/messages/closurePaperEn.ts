@@ -144,7 +144,7 @@ export const closurePaperEn = {
     addSaid: 'Add {name}',
     none: 'Everything that can go with the pack is in it.',
   },
-  entries: { title: 'Add an entry from the registers', body: 'It stands under “{part}”.', ours: 'Ours alone so far', none: 'No confirmed entry is left to add.' },
+  entries: { title: 'Add an entry from the registers', body: 'It stands under “{part}”.', ours: 'Ours alone so far', none: 'No risk, issue or dependency is still open.' },
   words: { title: 'The opening words', body: 'What {party} reads first.', line: 'Sentence {n}', add: 'Add a sentence', out: 'Take out sentence {n}', keep: 'Keep the words', language: 'In which language' },
   by: { title: 'When should {party} answer?', field: 'The day', keep: 'Keep the day', past: 'That day has passed.' },
   /** Once it is approved. */

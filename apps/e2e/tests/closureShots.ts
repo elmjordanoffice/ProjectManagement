@@ -396,7 +396,7 @@ export function closureShots(): ClosureShot[] {
         await expect(p.getByRole('button', { name: go.approve, exact: true })).toBeVisible();
       },
     },
-    // A register entry added to what is still open and handed on (the review of Phase 5, finding 8).
+    // What of the registers may be added to what is still open: here none is, and a lesson isn't offered.
     {
       name: 'pack-entries-sheet',
       signedIn: true,
@@ -406,7 +406,7 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const { entries, menu } = words(ar);
         const shown = await fromDots(p, ar, menu.entry, entries.title);
-        await expect(shown.getByRole('listitem').first()).toBeVisible();
+        await expect(shown.getByText(entries.none, { exact: true })).toBeVisible();
       },
     },
     {

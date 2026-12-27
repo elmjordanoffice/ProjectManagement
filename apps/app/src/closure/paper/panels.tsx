@@ -202,7 +202,7 @@ export function AddPanel({ pack, steps, offers, onAdded, onClose }: PanelOf & { 
   );
 }
 
-/** Risks, issues, decisions and lessons that may stand under "Still open". */
+/** The risks, issues and dependencies that are still open, and may stand under "Still open". */
 export function EntriesPanel({ pack, steps, onClose }: PanelOf) {
   const { locale, m } = useLook();
   const words = closurePaperWords(locale);

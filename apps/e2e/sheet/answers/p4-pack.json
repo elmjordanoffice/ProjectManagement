@@ -1327,32 +1327,6 @@
    }
   ]
  },
- "entries": [
-  {
-   "id": "01a2a6d1-e0f6-7f58-ac96-3dde61edb155",
-   "title": "Arabic test scripts came late.",
-   "kind": "lesson",
-   "flagged": true
-  },
-  {
-   "id": "01a2a6d1-e0ba-785d-a487-60a907d0bdcc",
-   "title": "Hosting approval took seven weeks, not ten working days.",
-   "kind": "lesson",
-   "flagged": true
-  },
-  {
-   "id": "01a2a6d1-e130-7355-815a-ad8098612685",
-   "title": "Training clinic staff in groups of eight worked.",
-   "kind": "lesson",
-   "flagged": true
-  },
-  {
-   "id": "01a2a6d1-e172-79ad-84e9-b9ccb6e070f9",
-   "title": "We priced the results screen too low.",
-   "kind": "lesson",
-   "flagged": true
-  }
- ],
  "shelf": {
   "01a2a6d1-b089-7c69-98be-da8c0e46b90c": {
    "language": "en",
