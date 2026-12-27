@@ -1631,6 +1631,21 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'an upload with no answer: a file for a comment isn’t with the comment, and the box says so by its name',
+    story: 'p2-task/commented',
+    width: 1440,
+    run: async (page, lang) => {
+      await uploadsBreak(page);
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: pick(lang, 'Attach a file or a photo', 'إرفاق ملف أو صورة'), exact: true }).click();
+      await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await answers(page);
+      await page.getByRole('alert').first().waitFor({ timeout: 4000 });
+      const said = asWritten(await page.getByRole('alert').first().innerText()).replace(/[\u2066-\u2069]/g, '');
+      return said.includes(`floor_2.docx: ${pick(lang, 'It isn’t attached to the comment.', 'لم يُرفق بالتعليق.')}`) ? null : `the box says "${said}"`;
+    },
+  },
+  {
     name: 'contract: what one promise failed with goes once another one’s date is taken back',
     story: 'p4-contract/undating',
     width: 1440,
