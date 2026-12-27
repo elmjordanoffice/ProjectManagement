@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApproachChoice } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { rereadCommitments } from '../commitments/reread';
 import { useDrawn } from '../lib/instant/Provider';
 import { useTRPC } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
@@ -71,13 +72,15 @@ export function useConversion(to: ApproachChoice | null, phases: string[], sprin
   );
 }
 
-/** Fetches every page continuous flow and converting touch again after a change. */
+/** Fetches every page continuous flow and converting touch again after a change. Status isn't one that anybody waits for. */
 export function useRefreshFlow() {
   const trpc = useTRPC();
   const qc = useQueryClient();
-  return () =>
-    Promise.all(
-      [
+  return () => {
+    void qc.invalidateQueries(trpc.status.pathFilter());
+    return Promise.all([
+      rereadCommitments(qc, trpc),
+      ...[
         trpc.flow.pathFilter(),
         trpc.sprints.pathFilter(),
         trpc.backlog.pathFilter(),
@@ -85,11 +88,10 @@ export function useRefreshFlow() {
         trpc.plan.pathFilter(),
         trpc.approach.pathFilter(),
         trpc.projects.pathFilter(),
-        trpc.status.pathFilter(),
         trpc.standup.pathFilter(),
         trpc.retrospective.pathFilter(),
-        trpc.commitments.pathFilter(),
         trpc.agileCharts.pathFilter(),
       ].map((f) => qc.invalidateQueries(f)),
-    );
+    ]);
+  };
 }

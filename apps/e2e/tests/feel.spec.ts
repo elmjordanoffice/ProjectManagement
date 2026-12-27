@@ -370,7 +370,7 @@ test.describe('a tick', () => {
       await expect(page.getByText(`${HANDBOOK} is done`, { exact: true })).toHaveCount(0);
       // What was refused is no step to undo.
       await page.keyboard.press('ControlOrMeta+z');
-      await expect(page.getByText('Nothing to undo.')).toBeVisible();
+      await expect(page.getByText('Nothing to undo.').first()).toBeVisible();
     });
   }
 });
@@ -401,7 +401,7 @@ test('Undo pressed twice takes both changes back while the pages are still being
   };
   const before = await givenTo();
   await page.getByRole('main').getByRole('button', { name: HANDBOOK, exact: true }).click();
-  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it$/ }).click();
+  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it/ }).click();
   const who = page.getByRole('dialog', { name: 'Who does it' });
   await who.getByRole('button', { name: /^Someone else/ }).click();
   const doIt = who.getByRole('list', { name: 'Does it now' });
@@ -435,7 +435,7 @@ test('Undo pressed twice takes both changes back while the pages are still being
   await expect.poll(givenTo).toBe(before);
   arrive();
   await page.getByRole('main').getByRole('button', { name: HANDBOOK, exact: true }).click();
-  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it$/ }).click();
+  await page.getByRole('dialog', { name: HANDBOOK }).getByRole('button', { name: /Press to change who does it/ }).click();
   await expect(doIt.getByRole('listitem')).toHaveCount(before);
   await page.waitForTimeout(1000);
   await expect(doIt.getByRole('listitem')).toHaveCount(before);
@@ -1863,8 +1863,8 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   });
 
   for (const [lang, w] of [
-    ['en', { task: 'Opening the task', person: 'Loading', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
-    ['ar', { task: 'فتح المهمة', person: 'جارٍ التحميل', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
+    ['en', { task: 'Opening the task', person: 'Team and roles', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
+    ['ar', { task: 'فتح المهمة', person: 'الفريق والأدوار', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
   ] as const)
     test(`because the line is slow: what opens over a page stands under its own name while it comes, ${lang}`, async ({ page }) => {
       const sheet = page.getByRole('dialog');
@@ -1977,7 +1977,9 @@ test.describe('what is filled in wrongly', () => {
       await sheet.getByRole('radio', { name: /^Qamar Health Cluster/ }).click();
       await sheet.getByRole('button', { name: w.yes, exact: true }).click();
       await sheet.getByRole('textbox').last().fill('layla at qamar');
-      await sheet.getByRole('button', { name: w.create }).click();
+      // Why it can't be made yet stands under the button, and a press on it goes to what is wrong.
       await expect(sheet.getByText(w.wrong)).toBeVisible();
+      await sheet.getByRole('button', { name: w.create }).click({ force: true });
+      await expect(sheet.getByRole('textbox').last()).toBeFocused();
     });
 });
