@@ -334,7 +334,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
     return () => clearTimeout(wait);
   }, [sent, goTo]);
   const listed = only !== null || (as === 'list' && !phone) || (list && phone);
-  const names: Record<string, string> = { ...w.kinds, ...w.stages };
+  const names: Record<string, string> = { ...w.kinds, ...(sees ? null : { outgoing: w.kinds.got }), ...w.stages };
   const isWhole = !isNarrowed(narrow);
   const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: order };
   const sort = (to: Order) => {

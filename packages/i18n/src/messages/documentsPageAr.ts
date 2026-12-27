@@ -76,7 +76,7 @@ export const documentsPageAr: typeof documentsPageEn = {
     waiting: 'ما لم يخرج بعد',
     other: 'خطابات وملفات أخرى',
   },
-  kinds: { agreed: 'العقد والتغييرات', paid: 'الدفعات', plans: 'الخطط', out: 'التسليم', other: 'ملفات أخرى', talk: 'في المحادثة', outgoing: 'ما يخرج من المشروع' },
+  kinds: { agreed: 'العقد والتغييرات', paid: 'الدفعات', plans: 'الخطط', out: 'التسليم', other: 'ملفات أخرى', talk: 'في المحادثة', outgoing: 'ما يخرج من المشروع', got: 'ما وصل إليك' },
   stages: { initiating: 'الانطلاق', planning: 'التخطيط', executing: 'التسليم', closing: 'الإغلاق' },
   nothing: 'لا شيء بعد',
   all: 'كلها، {count}',

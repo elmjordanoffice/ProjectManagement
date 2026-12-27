@@ -79,7 +79,7 @@ export const documentsPageEn = {
     waiting: 'Waiting to go out',
     other: 'Letters and other files',
   },
-  kinds: { agreed: 'Contract and changes', paid: 'Payments', plans: 'Plans', out: 'Delivery', other: 'Other files', talk: 'In the conversation', outgoing: 'What goes out' },
+  kinds: { agreed: 'Contract and changes', paid: 'Payments', plans: 'Plans', out: 'Delivery', other: 'Other files', talk: 'In the conversation', outgoing: 'What goes out', /** The same files, to whoever they were sent or given to. */ got: 'What came to you' },
   stages: { initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' },
   nothing: 'Nothing yet',
   all: 'All {count}',
