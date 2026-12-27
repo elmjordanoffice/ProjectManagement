@@ -55,6 +55,13 @@ export function projectHeadline(at: HeadlineAt, row: Row): HeadlineSaid {
   return row.status && row.since ? project.track(at, { on: row.since }) : project.none(at);
 }
 
+/** What the drawing of when the projects shown finish is called: of one that has finished, when it did. */
+export function endsTitle(locale: Locale, rows: readonly Row[]): string {
+  const { ends } = portfolioPageWords(locale);
+  if (rows.length !== 1) return ends.title;
+  return rows[0]!.doneOn ? ends.finished : ends.one;
+}
+
 export interface Late {
   late: number;
   /** Of them, those that only wait for earlier work; null where that wasn't counted. */

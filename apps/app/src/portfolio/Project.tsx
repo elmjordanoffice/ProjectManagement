@@ -26,7 +26,8 @@ function Read({ id }: { id: string }) {
   if (error?.data?.code === 'NOT_FOUND') return <NoPage name={title} back={back} />;
   const again = () => void refetch();
   if (data) return <ProjectView data={data} onOpen={projects.some((one) => one.id === id) ? () => setProject(id) : null} onAgain={again} />;
-  return <Waiting {...{ title, back, error, again }} />;
+  // Its name is known from the projects the reader is on, before the page has come and when it couldn't.
+  return <Waiting title={projects.find((one) => one.id === id)?.name ?? title} {...{ back, error, again }} />;
 }
 
 function Waiting({ title, back, error, again }: { title: string; back: { words: string; href: string }; error: unknown; again: () => void }) {
