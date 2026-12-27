@@ -533,6 +533,14 @@ describe('kickoff drafts', () => {
     expect(await api('yousef').kickoff.state.query({ projectId: P })).toEqual({ visible: false });
   });
 
+  it('writes one in the client’s language when that is asked for, in the place of the one that was there', async () => {
+    await api('layla').kickoff.draft.mutate({ projectId: P, kind: 'kickoff_outline', language: 'ar' });
+    await built.worker.drain();
+    const state = await api('layla').kickoff.state.query({ projectId: P });
+    if (!state.visible) throw new Error('hidden');
+    expect(state.drafts.map((d) => d.draft!.outline?.language ?? d.draft!.email!.language)).toEqual(['ar', 'en']);
+  });
+
   it('the manager edits a draft; the project manager marks the email sent, and then it no longer changes', async () => {
     let state = await api('layla').kickoff.state.query({ projectId: P });
     if (!state.visible) throw new Error('hidden');

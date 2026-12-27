@@ -238,8 +238,8 @@ async function kickoff(db: Db, ai: Extract<AiSetup, { available: true }>, job: C
   Object.assign(sent, { input: { kind, documents: rendered.text, charter: loaded.charter }, model: ai.provider.model, promptVersion });
   const result =
     kind === 'kickoff_outline'
-      ? await draftKickoffOutline(ai.provider, rendered, loaded.charter, settings, newEntryId)
-      : await draftClientEmail(ai.provider, rendered, loaded.charter, settings);
+      ? await draftKickoffOutline(ai.provider, rendered, loaded.charter, settings, newEntryId, run.language)
+      : await draftClientEmail(ai.provider, rendered, loaded.charter, settings, run.language);
   Object.assign(sent, { model: result.model, usage: result.usage });
   const saved = await withContext(db, asJob(job), async (tx) => {
     const existing = (
