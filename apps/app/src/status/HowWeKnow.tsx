@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import {
+  behindUpdatedLine,
   budgetWords,
   chancesLine,
   chancesMethod,
@@ -17,7 +18,6 @@ import {
   sponsorDayWords,
   sprintRuleParagraph,
   stretchRows,
-  updatedLine,
   type FlowReleaseForWords,
 } from '@almodeer/i18n';
 import { Act, Panel, Row, Rows, Unfolds, useLook, Words } from '../kit';
@@ -68,7 +68,7 @@ function Why({ view }: { view: StatusView }) {
       <Told title={say.why(projectStatusWord(locale, view.shown))}>
         {why.length ? why.map((line) => <Para key={line.key}>{line.text}</Para>) : <Para>{rule.onTrack}</Para>}
         <Words as="note" tone="mute">
-          {updatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
+          {behindUpdatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
         </Words>
       </Told>
       {building.length ? (

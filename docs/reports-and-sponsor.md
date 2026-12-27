@@ -574,8 +574,8 @@ As `docs/architecture.md` section 3.9 sets it:
 
 ### 9.6 How the rule is shown
 
-- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», "Last changed {date}, {time}" «آخر تغيير في {date}، {time}», and "Why" «لماذا».
-- **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with "Counts from {date} if it still holds." «يُحتسب من {date} إذا استمر.»
+- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», "Last changed {date}, {time}" «آخر تغيير في {date}، {time}», and "Why" «لماذا». Under the reasons themselves, where the status's own day is already said, the line is "The dates and reasons behind it last changed {date}, {time}" «آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}».
+- **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with the day it counts from and how far it is: "Counts from {date} if it still holds: 3 of 10 working days so far." «يُحتسب من {date} إذا استمر، ومضت منه 3 أيام عمل من أصل 10.»
 - **"How this status is set"** opens the wording of section 9.3, the same for every reader.
 - The organisation's leaders without a project role see the status only: its word and stone, "Since" and "Last changed" (`docs/prd.md` section 3.2).
 

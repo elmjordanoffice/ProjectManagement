@@ -89,7 +89,7 @@ export interface StatusView {
 
 /** A reason in the parts this reader may read. */
 export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'leader'>): ReasonView {
-  const base = { since: r.since, counting: r.counting, countsFrom: r.countsFrom, count: r.count };
+  const base = { since: r.since, counting: r.counting, countsFrom: r.countsFrom, held: r.held, count: r.count };
   const amounts = reader === 'manager' || reader === 'sponsor';
   switch (r.key) {
     case 'key_date_missed':

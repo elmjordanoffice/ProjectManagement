@@ -235,10 +235,10 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\s*March.*28\sdays late when it lands/);
   // No risk is confirmed yet, so nothing is said of any.
   await expect(tile(omar, 'What could make it worse')).toHaveCount(0);
-  // The same words of the rule as on Layla's screen, and when the status last changed.
+  // The same words of the rule as on Layla's screen, and when what it rests on last changed.
   expect(await ruleWords(omar)).toBe(laylaRule);
   let panel = await howWeKnow(omar);
-  await expect(panel).toContainText('Last changed 10 March 2027, 09:00');
+  await expect(panel).toContainText('The dates and reasons behind it last changed 10 March 2027, 09:00');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Omar approves the second developer, and takes the escalation on, each with a reason of one line, where the question stands.

@@ -13,9 +13,18 @@ export const reportingAr: typeof reportingEn = {
   status: {
     words: { on_track: 'في المسار الصحيح', at_risk: 'معرّض للخطر', off_track: 'خارج المسار', finished: 'انتهى' },
     updated: 'آخر تغيير في {date}، {time}',
+    behind: 'آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}',
     why: 'لماذا',
     notCountingYet: 'لم تُحتسب بعد',
     countsFrom: 'يُحتسب من {date} إذا استمر.',
+    countsAfter: plural({
+      zero: 'يُحتسب من {date} إذا استمر.',
+      one: 'يُحتسب من {date} إذا استمر، ومضى منه يوم عمل واحد من أصل {of}.',
+      two: 'يُحتسب من {date} إذا استمر، ومضى منه يوما عمل من أصل {of}.',
+      few: 'يُحتسب من {date} إذا استمر، ومضت منه {count} أيام عمل من أصل {of}.',
+      many: 'يُحتسب من {date} إذا استمر، ومضى منه {count} يوم عمل من أصل {of}.',
+      other: 'يُحتسب من {date} إذا استمر، ومضى منه {count} يوم عمل من أصل {of}.',
+    }),
     howSet: 'كيف تُحدَّد هذه الحالة',
     atAGlance: 'ما يراه الراعي: «{status}» منذ {date}.',
     atAGlanceFinished: 'ما يراه الراعي: {finished}',

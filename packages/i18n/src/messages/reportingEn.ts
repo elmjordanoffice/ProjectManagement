@@ -14,9 +14,11 @@ export const reportingEn = {
     /** `finished`: the key date's milestone is done and nothing counts against the project; never "On track". */
     words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
     updated: 'Last changed {date}, {time}',
+    behind: 'The dates and reasons behind it last changed {date}, {time}',
     why: 'Why',
     notCountingYet: 'Not counting yet',
     countsFrom: 'Counts from {date} if it still holds.',
+    countsAfter: plural({ one: 'Counts from {date} if it still holds: 1 of {of} working days so far.', other: 'Counts from {date} if it still holds: {count} of {of} working days so far.' }),
     howSet: 'How this status is set',
     /** The line in the project at a glance on the managers' Today (section 10). */
     atAGlance: 'What the sponsor sees: {status}, since {date}.',
