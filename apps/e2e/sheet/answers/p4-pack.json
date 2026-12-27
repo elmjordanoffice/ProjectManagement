@@ -626,7 +626,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -640,7 +640,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -866,7 +866,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": {
          "kind": "outgoing",
@@ -880,7 +880,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": {
          "kind": "outgoing",
@@ -1756,7 +1756,7 @@
     },
     {
      "as": "text",
-     "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded."
+     "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded."
     }
    ]
   },
@@ -2418,7 +2418,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -2432,7 +2432,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -2658,7 +2658,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": {
          "kind": "outgoing",
@@ -2672,7 +2672,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": {
          "kind": "outgoing",
@@ -3328,7 +3328,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": null,
         "removable": false,
@@ -3338,7 +3338,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": null,
         "removable": false,
@@ -3523,7 +3523,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": null,
         "removable": false,
@@ -3533,7 +3533,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": null,
         "removable": false,
@@ -4434,7 +4434,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -4448,7 +4448,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -4674,7 +4674,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": {
          "kind": "outgoing",
@@ -4688,7 +4688,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": {
          "kind": "outgoing",
@@ -5350,7 +5350,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": null,
         "removable": false,
@@ -5360,7 +5360,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": null,
         "removable": false,
@@ -5545,7 +5545,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": null,
         "removable": false,
@@ -5555,7 +5555,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": null,
         "removable": false,
@@ -6378,7 +6378,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -6392,7 +6392,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -6618,7 +6618,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": {
          "kind": "outgoing",
@@ -6632,7 +6632,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": {
          "kind": "outgoing",
@@ -7301,7 +7301,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
         "lead": "Payment request 1",
         "record": null,
         "removable": false,
@@ -7311,7 +7311,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
         "lead": "Payment request 2",
         "record": null,
         "removable": false,
@@ -7496,7 +7496,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000.00 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 1",
         "record": null,
         "removable": false,
@@ -7506,7 +7506,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000.00 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
+        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
         "lead": "طلب الدفعة 2",
         "record": null,
         "removable": false,

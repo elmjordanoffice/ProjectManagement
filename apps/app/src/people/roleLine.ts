@@ -1,6 +1,12 @@
 import { ar, en, type Messages } from '@almodeer/i18n';
 import type { ProjectRole } from '@almodeer/domain';
 
+/** How people type these roles as a job title in Arabic, where the app's own words name the role: «إدارة المشروع», «إدارة مشاركة». */
+const TYPED: Partial<Record<ProjectRole, readonly string[]>> = {
+  manager: ['مدير المشروع', 'مديرة المشروع', 'مدير مشروع', 'مديرة مشروع'],
+  co_manager: ['مدير مشارك', 'مديرة مشاركة'],
+};
+
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 /**
@@ -11,6 +17,6 @@ const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim()
 export function rolesOf(m: Messages, { roleTitle, projectRole }: { roleTitle: string | null; projectRole: ProjectRole | null }): string[] {
   const role = projectRole ? m.projectRoles[projectRole] : null;
   const plain = projectRole === 'team' || projectRole === 'client_rep' || projectRole === 'vendor_rep';
-  const repeats = !!roleTitle && !!projectRole && [en.projectRoles[projectRole], ar.projectRoles[projectRole]].some((word) => same(word, roleTitle));
+  const repeats = !!roleTitle && !!projectRole && [en.projectRoles[projectRole], ar.projectRoles[projectRole], ...(TYPED[projectRole] ?? [])].some((word) => same(word, roleTitle));
   return [roleTitle && (plain || repeats) ? null : role, roleTitle].filter((part): part is string => !!part);
 }

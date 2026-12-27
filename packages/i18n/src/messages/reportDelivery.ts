@@ -162,7 +162,7 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     revoke: 'إلغاء الرابط',
     revokeLabel: 'إلغاء الرابط المنشأ في {made}',
     revoked: 'أُلغي الرابط، ولم يعد يُفتح.',
-    pmOnly: 'مدير المشروع وحده يُنشئ الروابط الحية ويلغيها.',
+    pmOnly: 'إنشاء الروابط الحية وإلغاؤها لدور «إدارة المشروع» وحده.',
   },
   page: {
     approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة المعتمدة، ولا تتغير.',
@@ -175,15 +175,15 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     recipients: 'أُرسل إلى',
     recipientsHelp: 'كل من أُرسل إليه. تُحفظ أسماؤهم وجهاتهم مع التقرير كما هي الآن.',
     recipient: '{name}، {party}',
-    readers: 'من يقرؤه في التطبيق، إلى جانب المديرَين',
+    readers: 'من يقرؤه في التطبيق، إلى جانب إدارة المشروع',
     readersClient: 'يقرؤه ممثلو العميل بعد تسجيله مرسَلًا. ويمكن تحديد من يقرؤه غيرهم.',
     readersOurs: 'من يقرؤه في التطبيق.',
   },
   organisation: {
-    adminsOnly: 'لا يغيّر إعدادات المؤسسة إلا مالكوها ومشرفوها.',
+    adminsOnly: 'تغيير إعدادات المؤسسة للمالكين وإدارة النظام فقط.',
     templates: {
       // Each file extension and field name is set apart left to right, so ".docx" never reads "docx." in an Arabic line.
-      body: 'ملفات Word بامتداد \u2066.docx\u2069 و PowerPoint بامتداد \u2066.pptx\u2069 أو \u2066.potx\u2069، فيها حقول مسمّاة بين قوسين معقوفين مزدوجين، مثل \u2066{{project.name}}\u2069. ويختار مديرو المشاريع أحدها عند تصدير تقرير.',
+      body: 'ملفات Word بامتداد \u2066.docx\u2069 و PowerPoint بامتداد \u2066.pptx\u2069 أو \u2066.potx\u2069، فيها حقول مسمّاة بين قوسين معقوفين مزدوجين، مثل \u2066{{project.name}}\u2069. ويُختار أحدها عند تصدير تقرير.',
       none: 'لا قالب بعد. تُطبع التقارير بتنسيق التطبيق، مع شعار مؤسستك بعد رفعه.',
       language: 'لغة القالب',
       languageHelp: 'تُعتمد حين لا تحدّد حقوله اللغة التي تملؤها.',

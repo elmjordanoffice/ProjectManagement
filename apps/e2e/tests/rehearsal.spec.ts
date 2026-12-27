@@ -155,12 +155,12 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await expect(page.getByRole('button', { name: /^When it arrives: 3\sMay/ })).toBeVisible();
   // The server's figures have replaced the app's: the answer is no longer busy.
   await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Keep it', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Save it', exact: true })).toBeEnabled();
   await expect(page.getByRole('main').getByText('Not in the plan', { exact: true })).toBeVisible();
   expect((await trpc<{ kept: unknown[] }>(page.request, 'whatIf.dates', { projectId: DEMO.project }, 'query')).kept).toHaveLength(0);
   await expectAccessible(page);
   // Kept, it is the one the answer opened, under the way's own name.
-  await page.getByRole('button', { name: 'Keep it', exact: true }).click();
+  await page.getByRole('button', { name: 'Save it', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
   const scenario = page.url().split('/').at(-1)!;
   await expect(page.getByRole('link', { name: 'Hosting approval takes weeks, not days' })).toBeVisible();

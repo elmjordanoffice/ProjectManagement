@@ -48,9 +48,7 @@ export const moneyEn = {
   budget: {
     title: 'Budget',
     views: { lines: 'Lines', costs: 'Costs' },
-    sentence: '{currency} {spent} spent of {currency} {budget}, for work worth {currency} {earned} by the budget.',
-    currency: { SAR: 'SAR' },
-    figure: '{currency} {amount}',
+    sentence: '{spent} spent of {budget}, for work worth {earned} by the budget.',
     noLines: 'Add budget lines to track spending.',
     workDoneRule: 'Work done is worth what the budget set aside for it: a line half done is worth half its budget.',
     noPerson: 'Costs are by line, never by person.',

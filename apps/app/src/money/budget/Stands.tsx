@@ -1,4 +1,4 @@
-import { budgetAmounts, budgetPageWords, interpolate, moneyUnit, slipShare, slipSum } from '@almodeer/i18n';
+import { budgetAmounts, budgetPageWords, currencyName, interpolate, slipShare, slipSum } from '@almodeer/i18n';
 import { Figure, FigureLine, SumBar, Tile, TrackBars, useLook, Words } from '../../kit';
 import type { BudgetSeen } from './contract';
 import { budgetWaits } from './waits';
@@ -21,7 +21,7 @@ export function FinalCost({ seen: { page, forecast }, href }: { seen: BudgetSeen
   const past = over > 0n ? over : spent > planned ? spent - planned : 0n;
   return (
     <Tile tone={over > 0n ? 'risk' : 'plain'} name={ends === null ? t.budget.trim() : t.final} under={ends === null ? undefined : over > 0n ? t.atPace : t.ifSo} open={ends === null ? undefined : { href, words: t.openForecast }}>
-      <Figure size="sum" value={write(ends ?? planned)} unit={moneyUnit(locale, page.currency)} />
+      <Figure size="sum" value={write(ends ?? planned)} unit={currencyName(locale, page.currency, write(ends ?? planned))} />
       {over > 0n ? null : (
         <Words as="note" tone="mute" style={{ marginTop: 6 }}>
           {ends === null

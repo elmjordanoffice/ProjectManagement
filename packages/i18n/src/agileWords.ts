@@ -35,6 +35,14 @@ export function amountPhrase(locale: Locale, unit: CountUnitWord, n: number, for
   return countPhrase(locale, unit, n, form);
 }
 
+/**
+ * The same amount where a clause of the contract can stand on the page: a release, its forecast, project health and a report. An item
+ * has its full name there, «بند عمل», since «البند» is a clause; on the backlog, the board and in a sprint it is «بند».
+ */
+export function workPhrase(locale: Locale, unit: CountUnitWord, n: number, form: 'subject' | 'of' = 'subject'): string {
+  return unit === 'items' ? pluralise(locale, words(locale).phrases[form === 'of' ? 'workItemsOf' : 'workItems'], n) : countPhrase(locale, unit, n, form);
+}
+
 const number = (locale: Locale, n: number) => formatNumber(locale, n);
 
 // ---------------------------------------------------------------------------------------------
@@ -134,10 +142,10 @@ export interface BurndownForWords {
 }
 
 /** The burndown's title, which is Run → Sprint's sentence: "9 points left with 2 working days to go." `endsOn` is the sprint's last day. */
-export function burndownTitle(locale: Locale, b: BurndownForWords, endsOn: string): string {
+export function burndownTitle(locale: Locale, b: BurndownForWords, endsOn: string, phrase = amountPhrase): string {
   const w = words(locale).burndown;
   const t = w.title;
-  const left = (n: number) => amountPhrase(locale, b.unit, n);
+  const left = (n: number) => phrase(locale, b.unit, n);
   switch (b.case) {
     case 'not_started':
       return w.notStarted;
@@ -152,7 +160,7 @@ export function burndownTitle(locale: Locale, b: BurndownForWords, endsOn: strin
     case 'past_end':
       return interpolate(t.pastEnd, { number: number(locale, b.number), date: longDate(locale, endsOn), left: left(b.now ?? 0) });
     case 'closed':
-      return interpolate(t.closed, { number: number(locale, b.number), done: number(locale, b.done ?? 0), scope: amountPhrase(locale, b.unit, b.scope ?? 0, 'of') });
+      return interpolate(t.closed, { number: number(locale, b.number), done: number(locale, b.done ?? 0), scope: phrase(locale, b.unit, b.scope ?? 0, 'of') });
   }
 }
 
@@ -162,11 +170,11 @@ export function burndownAddedLabel(locale: Locale, amount: number, day: string):
 }
 
 /** The text equivalent: "Sprint 4: started with 19 points; 2 points added on 3 March 2027; 9 points left on 10 March 2027; 2 working days to go." */
-export function burndownTextEquivalent(locale: Locale, b: BurndownForWords, today: string): string {
+export function burndownTextEquivalent(locale: Locale, b: BurndownForWords, today: string, phrase = amountPhrase): string {
   const w = words(locale).burndown;
-  const parts = [interpolate(w.textStart, { number: number(locale, b.number), start: amountPhrase(locale, b.unit, b.start, 'of') })];
-  for (const a of b.added) parts.push(interpolate(w.textAdded, { added: amountPhrase(locale, b.unit, a.amount), date: longDate(locale, a.day) }));
-  if (b.now !== null) parts.push(interpolate(w.textLeft, { left: amountPhrase(locale, b.unit, b.now), today: longDate(locale, today) }));
+  const parts = [interpolate(w.textStart, { number: number(locale, b.number), start: phrase(locale, b.unit, b.start, 'of') })];
+  for (const a of b.added) parts.push(interpolate(w.textAdded, { added: phrase(locale, b.unit, a.amount), date: longDate(locale, a.day) }));
+  if (b.now !== null) parts.push(interpolate(w.textLeft, { left: phrase(locale, b.unit, b.now), today: longDate(locale, today) }));
   if (b.daysToGo !== null) parts.push(interpolate(w.textDays, { days: countPhrase(locale, 'workingDays', b.daysToGo) }));
   return `${parts.join(w.textJoin)}.`;
 }
@@ -185,12 +193,12 @@ export interface VelocityForWords {
 }
 
 /** "The last three sprints finished 13, 18 and 17 points: 16 on average." */
-export function velocityTitle(locale: Locale, v: VelocityForWords): string {
+export function velocityTitle(locale: Locale, v: VelocityForWords, phrase = amountPhrase): string {
   const w = words(locale).velocity;
   if (v.case === 'none') return w.none;
   if (v.case === 'too_few') return pluralise(locale, w.tooFew, v.closed);
   const [a, b, c] = v.lastThree;
-  return interpolate(w.title, { a: number(locale, a!), b: number(locale, b!), c: amountPhrase(locale, v.unit, c!, 'of'), average: number(locale, v.average!) });
+  return interpolate(w.title, { a: number(locale, a!), b: number(locale, b!), c: phrase(locale, v.unit, c!, 'of'), average: number(locale, v.average!) });
 }
 
 /** "Average of the last three: 16", beside the reference line. */
@@ -240,7 +248,7 @@ export function releaseTitle(locale: Locale, r: ReleaseForWords, due: string | n
 export function releaseUnderLine(locale: Locale, r: ReleaseForWords): string {
   return interpolate(words(locale).release.under, {
     done: number(locale, r.done),
-    scope: amountPhrase(locale, r.unit, r.scope, 'of'),
+    scope: workPhrase(locale, r.unit, r.scope, 'of'),
     planned: r.plannedOn ? longDate(locale, r.plannedOn) : '',
   });
 }
@@ -257,15 +265,15 @@ export function releaseMethod(locale: Locale, r: ReleaseForWords): { title: stri
   if (r.case !== 'forecast' || r.perSprint === null) return null;
   const m = words(locale).release.method;
   const u = m[r.unit];
-  const left = amountPhrase(locale, r.unit, r.leftWithBefore);
+  const left = workPhrase(locale, r.unit, r.leftWithBefore);
   return {
     title: m.title,
     lines: [
-      { lead: interpolate(u.perSprint, { average: amountPhrase(locale, r.unit, r.perSprint) }), body: interpolate(u.perSprintBody, { list: list(locale, r.lastThree.map((n) => number(locale, n))) }) },
+      { lead: interpolate(u.perSprint, { average: workPhrase(locale, r.unit, r.perSprint) }), body: interpolate(u.perSprintBody, { list: list(locale, r.lastThree.map((n) => number(locale, n))) }) },
       { lead: interpolate(u.left, { left }), body: interpolate(u.leftBody, { release: own(locale, releaseNameOf(locale, r)) }) },
       {
         lead: u.atPace,
-        body: interpolate(u.atPaceBody, { left, sprints: countPhrase(locale, 'sprints', r.sprintsNeeded ?? 0, 'of'), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }),
+        body: interpolate(u.atPaceBody, { left: countPhrase(locale, r.unit, r.leftWithBefore), sprints: countPhrase(locale, 'sprints', r.sprintsNeeded ?? 0, 'of'), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }),
       },
     ],
     closing: u.closing,
@@ -276,13 +284,13 @@ export function releaseMethod(locale: Locale, r: ReleaseForWords): { title: stri
 function flowMethod(locale: Locale, r: ReleaseForWords, f: NonNullable<ReleaseForWords['flow']>): { title: string; lines: { lead: string; body: string }[]; closing: string } | null {
   if (r.case !== 'forecast' || f.perWeek === null) return null;
   const m = all(locale).flow.forecast.method;
-  const left = amountPhrase(locale, 'items', r.leftWithBefore);
+  const left = workPhrase(locale, 'items', r.leftWithBefore);
   return {
     title: words(locale).release.method.title,
     lines: [
-      { lead: interpolate(m.perWeek, { average: amountPhrase(locale, 'items', f.perWeek) }), body: interpolate(m.perWeekBody, { list: list(locale, f.weeks.map((n) => number(locale, n))) }) },
+      { lead: interpolate(m.perWeek, { average: workPhrase(locale, 'items', f.perWeek) }), body: interpolate(m.perWeekBody, { list: list(locale, f.weeks.map((n) => number(locale, n))) }) },
       { lead: interpolate(m.left, { left }), body: interpolate(m.leftBody, { release: own(locale, releaseNameOf(locale, r)) }) },
-      { lead: m.atPace, body: interpolate(m.atPaceBody, { left, weeks: pluralise(locale, all(locale).flow.phrases.weeksOf, f.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
+      { lead: m.atPace, body: interpolate(m.atPaceBody, { left: countPhrase(locale, 'items', r.leftWithBefore), weeks: pluralise(locale, all(locale).flow.phrases.weeksOf, f.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
     ],
     closing: m.closing,
   };
@@ -354,12 +362,12 @@ export interface ReviewForWords {
 }
 
 /** "Sprint 4: 12 of 21 points done; 2 items accepted, 1 item returned." */
-export function reviewSentenceText(locale: Locale, r: ReviewForWords): string {
+export function reviewSentenceText(locale: Locale, r: ReviewForWords, phrase = amountPhrase): string {
   const w = words(locale).review;
-  const base = { number: number(locale, r.number), done: number(locale, r.done), scope: amountPhrase(locale, r.unit, r.scope, 'of') };
+  const base = { number: number(locale, r.number), done: number(locale, r.done), scope: phrase(locale, r.unit, r.scope, 'of') };
   if (r.case === 'none_answered') return interpolate(w.noneAnswered, base);
-  const accepted = countPhrase(locale, 'items', r.accepted);
-  return r.returned === 0 ? interpolate(w.noneReturned, { ...base, accepted }) : interpolate(w.answered, { ...base, accepted, returned: countPhrase(locale, 'items', r.returned) });
+  const accepted = phrase(locale, 'items', r.accepted);
+  return r.returned === 0 ? interpolate(w.noneReturned, { ...base, accepted }) : interpolate(w.answered, { ...base, accepted, returned: phrase(locale, 'items', r.returned) });
 }
 
 /** "4 items wait for your acceptance." */
@@ -434,7 +442,7 @@ export function sprintRuleParagraph(locale: Locale): { heading: string; body: st
 export function releaseForecastLines(locale: Locale, releases: readonly ReleaseForWords[]): string[] {
   return releases
     .filter((r) => r.case === 'forecast' && r.perSprint !== null)
-    .map((r) => interpolate(words(locale).status.releaseLine, { release: own(locale, releaseNameOf(locale, r)), likely: longDate(locale, r.likely!), average: amountPhrase(locale, r.unit, r.perSprint!, 'of') }));
+    .map((r) => interpolate(words(locale).status.releaseLine, { release: own(locale, releaseNameOf(locale, r)), likely: longDate(locale, r.likely!), average: workPhrase(locale, r.unit, r.perSprint!, 'of') }));
 }
 
 // ---------------------------------------------------------------------------------------------

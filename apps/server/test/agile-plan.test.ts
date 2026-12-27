@@ -111,7 +111,7 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     }
   });
 
-  it('moves a release’s milestone with the release’s planned date, and leaves it where its links put it once the release has none', async () => {
+  it('moves a release’s milestone with the release’s planned date, and leaves it where its links or its clause put it once the release has none', async () => {
     const r1 = (await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 })).release;
     const set = async (plannedOn: string | null, version: number) =>
       (await t.api('layla').releases.update.mutate({ projectId: t.wg.project, releaseId: r1.id, version, name: r1.name, milestoneId: t.wg.tasks.firstRelease, plannedOn })).version;
@@ -120,8 +120,8 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     try {
       expect(await finish()).toBe('2027-04-22');
       version = await set(null, version);
-      // With no planned date and no link, a milestone sits on the project's start, as any milestone does.
-      expect(await finish()).toBe('2027-01-03');
+      // With no planned date and no link, a milestone stands on the date its clause gives, as any milestone does.
+      expect(await finish()).toBe('2027-04-29');
     } finally {
       await set('2027-04-08', version);
     }

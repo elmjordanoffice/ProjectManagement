@@ -143,7 +143,7 @@ export const whatIfEn = {
 
   errors: {
     notAllowed: 'What if… is for the project manager and co-manager only.',
-    tooMany: 'Ten changes are kept, the most there can be. Delete one first.',
+    tooMany: 'Ten changes are saved, the most there can be. Delete one first.',
     compareThree: 'Compare up to three at a time.',
     changedElsewhere: 'Someone changed this since you opened it. It has been loaded again.',
     nothingToApply: 'Nothing here changes the Schedule.',

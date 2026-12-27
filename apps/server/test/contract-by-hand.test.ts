@@ -177,7 +177,7 @@ describe('a project with no file and no Deputy', () => {
     const doc = await api.outgoing.get.query({ projectId: empty, id: request!.id });
     if (doc.view !== 'manager') throw new Error('expected the manager’s view');
     const text = docText(doc.doc);
-    expect(text).toEqual(expect.arrayContaining(['Total fee: SAR 80,000.00', 'Instalment: 25%', 'Amount requested: SAR 20,000.00', 'Due 30 working days after Wadi Ghaim Pharmacies receives the valid invoice']));
+    expect(text).toEqual(expect.arrayContaining(['Total fee: SAR 80,000', 'Instalment: 25%', 'Amount requested: SAR 20,000', 'Due 30 working days after Wadi Ghaim Pharmacies receives the valid invoice']));
     // It quotes nothing, because nothing stands behind these but the project manager's word.
     expect(text.filter((line) => line.startsWith('Clause'))).toEqual([]);
     expect(doc.sources.map((s) => s.state)).toEqual(['current', 'current']);

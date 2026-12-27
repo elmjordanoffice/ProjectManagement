@@ -66,7 +66,7 @@ export const reviewEn = {
     own: 'One of your own',
     label: 'Your own habit',
     hint: 'What you will do next time',
-    keep: 'Keep this habit',
+    keep: 'Save this habit',
     chose: 'Habit kept',
     none: 'Choose none',
     noneChosen: 'No habit chosen',

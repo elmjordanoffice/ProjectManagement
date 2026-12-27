@@ -348,7 +348,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await edit.getByRole('textbox', { name: 'Effect on scope' }).fill('Twenty more Client staff trained as trainers, in a second round.');
   await edit.getByRole('textbox', { name: 'Effect on dates' }).fill('The second round ends before go-live. No contract date moves.');
   await edit.getByRole('textbox', { name: 'Effect on the fee' }).fill('SAR 96,000.00, excluding VAT.');
-  await edit.getByRole('button', { name: 'Keep it', exact: true }).click();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(edit).toBeHidden();
   await expect(stands(page, 'Its change request waits for approval')).toBeVisible();
   await expect(page.getByText('SAR 96,000.00, excluding VAT.')).toBeVisible();

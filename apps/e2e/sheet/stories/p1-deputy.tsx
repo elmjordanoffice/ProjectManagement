@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
 import type { RegisterKind } from '@almodeer/domain';
 import Today from '../../../app/app/(app)/today/index';
 import manager from '../answers/p1-today.json';
+import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 type Detail = AppRouterOutputs['registers']['entry'];
@@ -95,25 +95,17 @@ function living(details: Detail[], over: Answers = {}, more: Partial<typeof none
   };
 }
 
-/** Presses what a person would, one after the other, as soon as each is there. */
+/** Today, after a press or two on what it offers. */
 function Opening({ press }: { press: readonly RegExp[] }) {
-  useEffect(() => {
-    let next = 0;
-    const each = setInterval(() => {
-      const wanted = press[next];
-      if (!wanted) return clearInterval(each);
-      const found = [...document.querySelectorAll<HTMLElement>('button, [role="button"]')].find((b) => wanted.test(b.getAttribute('aria-label') ?? b.innerText));
-      if (!found) return;
-      next += 1;
-      found.click();
-    }, 60);
-    return () => clearInterval(each);
-  }, [press]);
+  usePressed(press);
   return <Today />;
 }
 
 const PANEL = /^(Deputy|النائب)/;
-const at = (answers: Answers, ...press: RegExp[]) => served({ at: '/today', answers }, () => <Opening press={[PANEL, ...press]} />);
+const at = (answers: Answers, ...then: RegExp[]) => {
+  const press = [PANEL, ...then];
+  return served({ at: '/today', answers }, () => <Opening press={press} />);
+};
 const four = [issue, need, risk, lesson];
 
 /** Deputy's panel as the manager opens it over Today: what waits in its own words, and one draft judged in the panel itself. */

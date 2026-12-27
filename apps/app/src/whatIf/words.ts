@@ -3,7 +3,7 @@
  * change does and its line in a change request, why one couldn't be moved into the plan, and the payments. What the page
  * itself says is packages/i18n's whatIfPageWords. Apart from React so they can be checked on their own.
  */
-import { budgetAmount, detachWaw, expectedText, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
+import { detachWaw, expectedText, formatMoneyMinor, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
 import { calendarDaysBetween, type WhatIfBase, type WhatIfChange, type WhatIfNames, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { day, personName, weekdayName } from '../plan/format';
 
@@ -26,12 +26,12 @@ export const dateIn = (locale: Locale, iso: string): string => noBreak(day(local
 export const nameIn = (text: string): string => isolate(wholeName(text));
 
 /**
- * An amount of the project's money as the budget writes it, the one form every phase uses: "SAR
- * 24,000.00", «24,000.00 ريال»; the bare figure when the project has no money confirmed.
+ * An amount of the project's money as every page writes it, "SAR 24,000", «24,000 ريال»; the bare figure when the project has no
+ * money confirmed.
  */
 export function amount(locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: string): string {
   const money = plan.money;
-  return money ? budgetAmount(locale, minor, money.digits, money.currency) : minor;
+  return money ? formatMoneyMinor(locale, minor, money.digits, money.currency) : minor;
 }
 
 /** A key date's day with what it rests on, as every page words it, held on one line: "26 Sep 2027 if the rest goes to plan". */
