@@ -13,6 +13,7 @@ import {
   parsePlanContent,
   type ItemFields,
   type PlanContent,
+  type PlanKind,
   type RaciLetter,
   type RegisterPlanData,
   type RegisterPlanKind,
@@ -149,7 +150,8 @@ async function isComposed(tx: Tx, versionId: string): Promise<boolean> {
 /**
  * The stakeholders of a composed register whose managers' assessment sets out no way to engage them.
  * A composed copy leaves the assessments out, so the second opinion's engagement check reads them
- * here instead, for the managers who run it (docs/architecture.md section 3.8.1).
+ * here instead, for the managers who run it (docs/architecture.md section 3.8.1). It says nothing of
+ * whoever runs the project: they read the second opinion, and nobody is told what is written of them.
  */
 export async function unengaged(tx: Tx, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
@@ -159,6 +161,30 @@ export async function unengaged(tx: Tx, ids: readonly string[]): Promise<Set<str
           where a.stakeholder_id = any(${sql.param([...ids])}::uuid[]) order by a.stakeholder_id, a.assessed_at desc`,
     )
   ).rows.filter((r) => (r as { approach?: string | null }).approach);
-  const has = new Set(engaged.map((r) => r.id));
+  const managers = (
+    await tx.execute<{ id: string }>(
+      sql`select s.id from stakeholder s join person pe on pe.id = s.person_id join project_member pm on pm.project_id = s.project_id and pm.user_id = pe.user_id
+          where s.id = any(${sql.param([...ids])}::uuid[]) and pm.role in ('manager', 'co_manager') and pm.access_ended_at is null`,
+    )
+  ).rows;
+  const has = new Set([...engaged, ...managers].map((r) => r.id));
   return new Set(ids.filter((id) => !has.has(id)));
+}
+
+/**
+ * A version of the stakeholder register as the reader may read it: without how much they themself can move the project, what
+ * they need, how to engage them and why, which stand in a version approved before the registers (docs/prd.md section 3.2). Such
+ * a version knows them by their person or, where somebody wrote the line, by their name alone.
+ */
+export async function withoutOwn(tx: Tx, projectId: string, kind: PlanKind, content: PlanContent): Promise<PlanContent> {
+  const { register } = content.sections;
+  if (kind !== 'stakeholders' || register?.block !== 'table') return content;
+  const me = (
+    await tx.execute<{ id: string; name: string; rows: string[] }>(
+      sql`select pe.id, pe.name, array(select s.id from stakeholder s where s.person_id = pe.id) as rows from person pe where pe.project_id = ${projectId} and app.is_me(pe.id)`,
+    )
+  ).rows;
+  const own = new Set(me.flatMap((p) => [p.id, p.name, ...p.rows]));
+  const rows = register.rows.map((r) => (own.has(r.id) || own.has(r.cells.name ?? '') ? { ...r, cells: { ...r.cells, needs: '', influence: '', engagement: '' }, why: null } : r));
+  return { ...content, sections: { ...content.sections, register: { ...register, rows } } };
 }

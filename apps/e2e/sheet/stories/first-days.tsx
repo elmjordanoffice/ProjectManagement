@@ -90,7 +90,7 @@ const stories: Stories = {
   /** Stages, Reports and the Rehearsal room on a copy that has no Deputy: each says what a person does there. */
   stages: whole({
     facts: manages(() => ({ here: { space: 'report', page: 'stages' } })),
-    behind: <StagesView seen={seenOf({ checks: checksOf({ ...START, deputy: false, reading: { finished: false, proposed: 0, confirmed: 3 }, findings: { open: 0, total: 0 }, questions: { open: 0, total: 0 } }), packs: null })} acts={STAGES} />,
+    behind: <StagesView seen={seenOf({ checks: checksOf({ ...START, deputy: false, reading: { finished: false, proposed: 0, confirmed: 0 }, findings: { open: 0, total: 0 }, questions: { open: 0, total: 0 } }), packs: null })} acts={STAGES} />,
   }),
   reports: served({ at: '/report/reports', answers: { ...reports, 'reports.rules': rulesNone, ...listed(lists.waiting, { waiting: [], sent: [] }), 'customReports.saved': { canManage: true, deputy: false, reports: [] } } }, () => <ReportsPage />),
   rehearsal: served({ at: '/plan/rehearsal', answers: { ...rehearsal, 'rehearsal.get': { ...room, deputyOn: false, rehearsal: null, earlier: [], reads: { contract: 'unread', schedule: true } }, ...nothing } }, () => <RehearsalPage rehearsalId={null} />),

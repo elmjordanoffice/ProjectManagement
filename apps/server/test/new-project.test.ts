@@ -194,23 +194,17 @@ describe('templates', () => {
   });
 });
 
-describe('a project whose contract a person reads', () => {
-  it('waits for the manager’s word on the contract where there is no Deputy, and for Deputy’s reading where there is one', async () => {
+describe('a project whose contract nobody has read', () => {
+  it('says so where Deputy will read it, and what to do instead where there is no Deputy', async () => {
     h.setAi(DEPUTY_OFF);
     const { projectId } = await h.api('layla').newProject.create.mutate(small('RBH'));
     const contract = async () => {
       const r = await h.api('layla').readiness.get.query({ projectId });
-      return r.visible ? r.lists[0]!.items.flatMap((i) => (['contractUnderstood', 'gapsRaised'].includes(i.key) ? [[i.status, i.reason, i.auto]] : [])) : null;
+      return r.visible ? r.lists[0]!.items.flatMap((i) => (['contractUnderstood', 'gapsRaised'].includes(i.key) ? [i.reason] : [])) : null;
     };
-    const say = (key: string) => h.api('layla').readiness.mark.mutate({ projectId, key, status: 'ready', note: 'Read with the lawyer.' });
-    expect(await contract()).toEqual([['missing', 'contract_by_hand', false], ['missing', 'gaps_by_hand', false]]);
-    await say('contractUnderstood');
-    expect(await contract()).toEqual([['ready', 'marked_ready', false], ['missing', 'gaps_by_hand', false]]);
-    // What Almodeer does see for itself is still never marked ready by hand.
-    expect(await refusal(say('sponsorNamed'))).toEqual({ code: 'BAD_REQUEST', message: 'checkedAutomatically' });
+    expect(await contract()).toEqual(['contract_by_hand', 'contract_by_hand']);
     h.setAi(deputyOn());
-    expect(await contract()).toEqual([['ready', 'marked_ready', false], ['missing', 'reading_not_done', true]]);
-    expect(await refusal(say('gapsRaised'))).toEqual({ code: 'BAD_REQUEST', message: 'checkedAutomatically' });
+    expect(await contract()).toEqual(['reading_not_done', 'reading_not_done']);
   });
 });
 

@@ -101,14 +101,14 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
 
   // "About the contract": the fee, its currency, and the payment period of the term it names.
   const setup = (
-    await tx.execute<{ fee_minor: string | null; currency: string | null; minor_digits: number | null; pay_fact_id: string | null; client_party_id: string }>(
-      sql`select fee_minor::text, currency, minor_digits, pay_fact_id, client_party_id from contract_setup where project_id = ${projectId}`,
+    await tx.execute<{ fee_minor: string | null; currency: string | null; minor_digits: number | null; pay_fact_id: string | null; pay_unit: 'calendar_days' | 'working_days' | null; client_party_id: string }>(
+      sql`select fee_minor::text, currency, minor_digits, pay_fact_id, pay_unit, client_party_id from contract_setup where project_id = ${projectId}`,
     )
   ).rows[0];
   const fee = setup?.fee_minor ? BigInt(setup.fee_minor) : null;
   const payFact = setup?.pay_fact_id ? facts.find((f) => f.id === setup.pay_fact_id) : undefined;
   const days = payFact ? num(payFact.fields.daysToPay) : null;
-  const unit = payFact && days !== null ? dueUnitFromQuote(payFact.quotes.join(' '), days) : null;
+  const unit = payFact && days !== null ? (dueUnitFromQuote(payFact.quotes.join(' '), days) ?? setup!.pay_unit) : null;
   const payPeriod = payFact && days !== null && unit ? { days, unit, clause: clauseOf(payFact.clauses, 'first') } : null;
 
   // Instalments: a share of the fee, paid on a milestone. The milestone is the one a delivery already

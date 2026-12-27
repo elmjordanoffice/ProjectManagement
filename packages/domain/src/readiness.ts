@@ -32,7 +32,7 @@ export function readyToMove(lists: readonly { stage: string; items: readonly { s
 /** Counts and approved plans only: never the contract's words, so anyone who sees the project may see it. */
 export interface ReadinessEvidence {
   reading: { finished: boolean; proposed: number; confirmed: number };
-  /** False where this copy has no Deputy to read the contract. Left out by whoever only counts what is ready. */
+  /** False where this copy has no Deputy to read the contract, which changes only what is said. Left out by whoever only counts what is ready. */
   deputy?: boolean;
   findings: { open: number; total: number };
   questions: { open: number; total: number };
@@ -122,11 +122,11 @@ export const NO_REGISTER_EVIDENCE: RegisterEvidence = {
 
 export type ReadinessReason =
   | 'reading_not_done'
+  | 'facts_by_hand'
   | 'facts_waiting'
   | 'facts_reviewed'
-  // No reading has finished and none will, as this copy has no Deputy: a person reads the contract, and says so.
+  // Nothing of the contract is here, and nothing will read it, as this copy has no Deputy.
   | 'contract_by_hand'
-  | 'gaps_by_hand'
   | 'plan_not_approved'
   | 'purpose_missing'
   | 'purpose_stated'
@@ -224,10 +224,17 @@ const missing = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outc
 /** Starting up's readiness item of the rehearsal room (docs/foresight.md section 7.5). */
 export const REHEARSAL_KEY = 'rehearsalHeld';
 
+/** The contract's facts were added by hand and Deputy has read nothing: whether they are all, only a person who read it can say. */
+const byHand = ({ reading }: Pick<ReadinessEvidence, 'reading'>): boolean => !reading.finished && reading.confirmed > 0;
+const THEIRS_BY_HAND = new Set(['contractUnderstood', 'gapsRaised']);
+/** Nobody has read it yet: Deputy hasn't, or isn't there to. */
+const unread = ({ deputy, reading }: ReadinessEvidence): Outcome => missing(deputy === false && !reading.finished ? 'contract_by_hand' : 'reading_not_done');
+
 /** Each item Almodeer can check, and how. */
 const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   contractUnderstood: (e) => {
-    if (!e.reading.finished || e.reading.confirmed + e.reading.proposed === 0) return missing('reading_not_done');
+    if (byHand(e)) return missing('facts_by_hand', e.reading.confirmed);
+    if (!e.reading.finished || e.reading.confirmed + e.reading.proposed === 0) return unread(e);
     if (e.reading.proposed > 0) return missing('facts_waiting', e.reading.proposed);
     return ready('facts_reviewed', e.reading.confirmed);
   },
@@ -244,7 +251,8 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     return without > 0 ? missing('parties_unknown', without, 'stakeholders') : ready('parties_known', undefined, 'stakeholders');
   },
   gapsRaised: (e) => {
-    if (!e.reading.finished) return missing('reading_not_done');
+    if (byHand(e)) return missing('needs_your_mark');
+    if (!e.reading.finished) return unread(e);
     const issues = Math.max(e.findings.open, e.dateConflicts ?? 0);
     if (issues + e.questions.open === 0) return ready('issues_settled');
     if (e.clientEmailSent) return ready('email_sent');
@@ -336,14 +344,11 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
 };
 
 /**
- * What is checked from Deputy's reading of the contract. Until one has finished there is nothing to check it from, so a person's
- * word stands for it. They are asked for it only where this copy has no Deputy, so that no reading is on its way.
+ * Whether Almodeer checks a key itself: step 3c's checked keys, and every key of work in sprints (agile/readiness.ts). What it reads
+ * from Deputy's reading of the contract is the manager's to say while the facts were added by hand.
  */
-const FROM_READING: Readonly<Record<string, ReadinessReason>> = { contractUnderstood: 'contract_by_hand', gapsRaised: 'gaps_by_hand' };
-export const restsOnReading = (key: string): boolean => key in FROM_READING;
-
-/** Whether Almodeer checks a key itself: step 3c's checked keys, and every key of work in sprints (agile/readiness.ts). */
-export function isAutoReadiness(key: string): boolean {
+export function isAutoReadiness(key: string, evidence?: Pick<ReadinessEvidence, 'reading'>): boolean {
+  if (evidence && THEIRS_BY_HAND.has(key) && byHand(evidence)) return false;
   return key in CHECKS || Object.values(READINESS_AGILE).some((keys) => keys?.includes(key));
 }
 
@@ -360,12 +365,8 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
   return stageKeys(stage, evidence).map((key): ReadinessItem => {
     const mark = byKey.get(key);
     const check = CHECKS[key];
-    const auto = Boolean(check);
+    const auto = isAutoReadiness(key, evidence);
     if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto, reason: 'marked_not_applicable', count: null, plan: null, note: mark.note };
-    if (restsOnReading(key) && !evidence.reading.finished) {
-      if (mark?.status === 'ready') return { key, status: 'ready', auto: false, reason: 'marked_ready', count: null, plan: null, note: mark.note };
-      if (evidence.deputy === false) return { key, status: 'missing', auto: false, reason: FROM_READING[key]!, count: null, plan: null, note: null };
-    }
     // Handover is met from evidence once every party owed a milestone accepted or signed a pack (E115);
     // on a project with no party owed a milestone it stays the project manager's mark, below. Their own
     // "ready" still counts for a party no pack was ever prepared for, as one handed over on paper before
@@ -381,10 +382,8 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
       if (!latest) return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark?.note ?? null };
       return { key, status: 'ready', auto, reason: 'handover_met', count: null, plan: null, note: auto ? null : (mark?.note ?? null), handover: { on: latest.on, party: latest.party, via: latest.via } };
     }
-    if (!check) {
-      if (mark?.status === 'ready') return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark.note };
-      return { key, status: 'missing', auto, reason: 'needs_your_mark', count: null, plan: null, note: null };
-    }
+    if (!auto && mark?.status === 'ready') return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark.note };
+    if (!check) return { key, status: 'missing', auto, reason: 'needs_your_mark', count: null, plan: null, note: null };
     const outcome = check(evidence);
     return { key, status: outcome.status, auto, reason: outcome.reason, count: outcome.count ?? null, ...(outcome.questions !== undefined ? { questions: outcome.questions } : {}), plan: outcome.plan ?? null, note: null };
   });

@@ -49,6 +49,8 @@ export const contractPageEn = {
   },
   /** Dates kept by a person, and nothing read by Deputy. */
   byHand: 'Nobody has looked for what the contract leaves out or contradicts.',
+  /** Its facts were written down by hand, and its file was never added. */
+  noFile: 'The contract itself isn’t here yet.',
   /** One date of the contract, and what it is. */
   keep: {
     title: 'What is due on {date}?',
@@ -121,6 +123,30 @@ export const contractPageEn = {
     confirm: 'Confirm these four',
     choose: 'Choose what isn’t clear',
     needsAll: 'Choose one of each.',
+    /** Where the project has no contract yet to look in. */
+    unknown: 'not known yet',
+    /** What a person writes themselves, where the contract doesn't give it. */
+    write: {
+      start: 'Write them down',
+      fee: 'Write the fee',
+      noFee: 'No fee is agreed yet',
+      sum: 'How much',
+      currency: 'Its currency',
+      currencyHelp: 'Three letters, such as SAR',
+      needsSum: 'Write the fee as a number first.',
+      needsCurrency: 'Write its currency in three letters first.',
+      days: 'Write the days',
+      noDays: 'No days are agreed yet',
+      many: 'How many days',
+      needsDays: 'Write the days as a number first.',
+      counted: 'Which days count',
+      count: { calendar_days: 'Every day', working_days: 'Working days' },
+      needsCounted: 'Choose which days count.',
+      vatNone: 'Not known yet',
+      /** Under the four, where one of them has no clause beside it. */
+      by: 'What has no clause beside it was written by hand: {name}, {date}',
+      byNobody: 'What has no clause beside it was written by hand on {date}',
+    },
     confirmed: 'Confirmed',
     changeOne: 'Change one',
     readOnly: 'The project manager confirms these.',

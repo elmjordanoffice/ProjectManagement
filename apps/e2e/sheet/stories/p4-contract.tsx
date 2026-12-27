@@ -42,6 +42,18 @@ const second = (): Answers => {
   return { 'dates.save': () => ((saves += 1) === 2 ? new Refused('INTERNAL_SERVER_ERROR') : { id: `rule${saves}`, version: 1 }), 'dates.stop': {} };
 };
 
+/** A project whose contract isn't here: what is agreed was written down by hand. */
+const kept = {
+  ...closed,
+  'projects.documents': [],
+  'reading.findings': [],
+  'reading.questions': [],
+  'reading.written': { days: [], hijri: [] },
+  'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 3, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
+  'contract.propose': { ...said['contract.propose'], fees: [], vat: [], paymentPeriods: [] },
+};
+const four = confirmed['contract.setup'].setup!;
+
 export default {
   /** Four points open, the facts checked, and nothing confirmed for a payment request. */
   points: page(),
@@ -79,6 +91,13 @@ export default {
     'matters.questions': closed['matters.questions'],
     'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 4, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
     'reading.written': { ...days, days: days.days.map((d, i) => (i < 4 ? { ...d, said: 'kept' as const } : d)) },
+  }),
+  /** The contract itself isn't here, and nothing is written down of what payment requests rest on. */
+  handKept: page(kept),
+  handConfirmed: page({
+    ...kept,
+    ...confirmed,
+    'contract.setup': { ...confirmed['contract.setup'], setup: { ...four, fee: { ...four.fee!, quote: null }, vat: { ...four.vat, quote: null }, payment: { ...four.payment!, clause: null, unit: 'working_days', quote: null }, confirmed: { by: 'Layla Haddad', on: '2027-03-04' } } } as Said['contract.setup'],
   }),
   /** The file has just come: its words are being taken out of it, then its dates stand while Deputy looks for the rest. */
   arriving: page({ 'reading.state': { ...noneRead, documents: { parsed: 0, pending: 1 } }, 'reading.written': { days: [], hijri: [] } }),

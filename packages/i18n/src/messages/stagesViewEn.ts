@@ -51,7 +51,7 @@ export const stagesViewEn = {
     sprintsReviewed: 'Review every closed sprint',
   },
   /** The first of them where no Deputy is there to read the contract. */
-  readByHand: 'Read the contract, and keep the dates that matter',
+  readByHand: 'Read the contract, and add what matters from it',
   /** Another stage's page, and the checks after the one that leads. */
   page: 'Stages, {stage}',
   rest: 'The rest of {stage}',

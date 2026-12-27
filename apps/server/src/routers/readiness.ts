@@ -13,7 +13,6 @@ import {
   projectDayOf,
   READINESS_KEYS,
   READINESS_MARKS,
-  restsOnReading,
   STAGES,
   type AgileReadinessEvidence,
   type PlanSummary,
@@ -111,16 +110,15 @@ export const readinessRouter = router({
     }),
   ),
 
-  /** Marks an item ready (when Almodeer cannot see it, or has no Deputy to read the contract it would see it in) or not applying here, with a note. */
+  /** Marks an item ready (when Almodeer cannot see it, or the contract's facts were added by hand) or not applying here, with a note. */
   mark: orgProcedure
     .input(projectInput.extend({ key: keyInput, status: z.enum(READINESS_MARKS), note: z.string().trim().min(1).max(600) }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
-        if (input.status === 'ready' && isAutoReadiness(input.key)) {
-          const byHand = restsOnReading(input.key) && !ctx.ai().available && !(await tx.execute<{ read: boolean }>(sql`select (app.readiness_evidence(${input.projectId}) -> 'reading' ->> 'finished')::boolean as read`)).rows[0]?.read;
-          if (!byHand) throw new TRPCError({ code: 'BAD_REQUEST', message: 'checkedAutomatically' });
-        }
+        // What a reading of the contract would say is theirs to say while its facts were added by hand.
+        const evidence = (await tx.execute<{ e: Pick<ReadinessEvidence, 'reading'> }>(sql`select app.readiness_evidence(${input.projectId}) as e`)).rows[0]!.e;
+        if (input.status === 'ready' && isAutoReadiness(input.key, evidence)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'checkedAutomatically' });
         await tx.execute(sql`insert into readiness_mark (id, org_id, project_id, key, status, note, marked_by)
                              values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.key}, ${input.status}, ${input.note}, app.user_id())
                              on conflict (project_id, key) do update set status = excluded.status, note = excluded.note, marked_by = excluded.marked_by,
