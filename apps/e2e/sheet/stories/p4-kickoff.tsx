@@ -36,10 +36,10 @@ const kept = (from: Kickoff): Answers => {
       at = put(at, kind, (d) => ({ ...d, draft: { ...d.draft!, rowVersion: rowVersion + 1, ...(kind === 'client_email' ? { email: content as ClientEmail } : { outline: content as KickoffOutline }) } }));
       return { rowVersion: rowVersion + 1 };
     },
-    'kickoff.draft': ({ kind }: AppRouterInputs['kickoff']['draft']) => {
+    'kickoff.draft': ({ kind, language }: AppRouterInputs['kickoff']['draft']) => {
       const run = (status: 'running' | 'succeeded') => put(at, kind, (d) => ({ ...d, run: { status, errorCode: null } }));
       at = run('running');
-      setTimeout(() => (at = put(run('succeeded'), kind, () => both.drafts.find((d) => d.kind === kind)!)), 2500);
+      setTimeout(() => (at = put(run('succeeded'), kind, () => (language === 'ar' ? arabic : both).drafts.find((d) => d.kind === kind)!)), 2500);
       return { runId: 'x' };
     },
     'kickoff.markSent': () => {

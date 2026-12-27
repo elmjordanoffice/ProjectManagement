@@ -17,7 +17,7 @@ import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { runErrorText, type KickoffDrafts } from './data';
 import { FirstFactGo, goesOn } from './FirstFact';
-import { nothingIn, waitsOnYou } from './nextAction';
+import { waitsOnYou } from './nextAction';
 import { usePlansPage, usePlanWork, type Plan, type Plans } from './usePlansPage';
 import { WritePlans } from './WritePlans';
 
@@ -53,15 +53,16 @@ function Shown({ name, data }: { name: string; data: Plans }) {
         <>
           <LargeThing says={headlineOf(data, at)} />
           <Line data={data} />
-          {rows || !data.plans.length ? null : <Papers data={data} />}
+          {rows || !written(data) ? null : <Papers data={data} />}
           {manages ? <Next data={data} onWrite={(plans, again) => setWriting({ plans, again })} /> : null}
+          {rows || !data.plans.length || written(data) ? null : <ToWrite data={data} />}
         </>
       }
     >
       {under ? (
         <Band ground="quiet">
           <View style={{ gap: layout === 'phone' ? 36 : 44 }}>
-            {rows && data.plans.length ? <PaperRows data={data} /> : null}
+            {rows && data.plans.length ? written(data) ? <PaperRows data={data} /> : <ToWrite data={data} /> : null}
             {kickoff ? <ForKickoff of={kickoff} today={data.today} rows={rows} /> : null}
             {registers ? <InRegisters /> : null}
           </View>
@@ -274,10 +275,34 @@ function Papers({ data }: { data: Plans }) {
   );
 }
 
+/** What there is to write, while none of it is written: each plan and what it is for. */
+function ToWrite({ data }: { data: Plans }) {
+  const { c, layout, locale, m, scale } = useLook();
+  const across = layout !== 'phone' && scale < 1.5;
+  return (
+    <View role="list" aria-label={plansPageWords(locale).shelf} style={across ? { marginTop: 32 } : null}>
+      {data.plans.map((p, i) => (
+        <View
+          key={p.of.kind}
+          role="listitem"
+          style={{ borderTopWidth: i || across ? 1 : 0, borderTopColor: c.hair, paddingVertical: 13, flexDirection: across ? 'row' : 'column', columnGap: 24, rowGap: 2 }}
+        >
+          <Words weight="600" style={across ? { width: 236 * scale } : null}>
+            {p.name}
+          </Words>
+          <Words tone="mute" style={across ? { flex: 1 } : null}>
+            {m.planKindSummaries[p.of.kind]}
+          </Words>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** A plan's first page as it reads now. One that isn't written is the shape of a page, and nothing on it. */
 function PlanCover({ plan, width, on }: { plan: Plan; width: number; on: boolean }) {
   const { locale } = useLook();
-  return plan.of.current && !nothingIn(plan.of) ? <Cover of={plan.cover ?? { language: locale, lines: [{ as: 'title', text: plan.name }] }} width={width} /> : <NoCover width={width} strong={on} />;
+  return plan.of.current ? <Cover of={plan.cover ?? { language: locale, lines: [{ as: 'title', text: plan.name }] }} width={width} /> : <NoCover width={width} strong={on} />;
 }
 
 /** The same as rows, on a phone and in large letters. */

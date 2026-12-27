@@ -84,6 +84,8 @@ export const planPageEn = {
     change: 'Change it',
     fill: plural({ one: 'Fill it in', other: 'Fill them in' }),
     register: 'Open the register',
+    /** One entry of it, which opens there. */
+    entry: 'Open it there',
     schedule: 'Open the Schedule',
     usually: 'What usually follows: {words}',
     unverified: '{values} isn’t in the plan or in what it rests on, so check it first.',

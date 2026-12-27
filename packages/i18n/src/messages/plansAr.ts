@@ -155,6 +155,13 @@ export const plansAr: typeof plansEn = {
     added: 'أُضيف: {label}',
     changed: 'تغيّر: {label}',
     removed: 'حُذف: {label}',
+    holds: {
+      stakeholders: { one: 'صاحب مصلحة واحد', two: 'صاحبا مصلحة', few: '{count} أصحاب مصلحة', many: '{count} صاحب مصلحة', other: '{count} صاحب مصلحة' },
+      responsibilities: { one: 'مُخرَج واحد', two: 'مُخرَجان', few: '{count} مُخرَجات', many: '{count} مُخرَجًا', other: '{count} مُخرَج' },
+      risks: { one: 'خطر واحد', two: 'خطران', few: '{count} مخاطر', many: '{count} خطرًا', other: '{count} خطر' },
+      communication: { one: 'رسالة واحدة', two: 'رسالتان', few: '{count} رسائل', many: '{count} رسالة', other: '{count} رسالة' },
+    },
+    holdsNone: 'لا شيء فيه بعد',
   },
   plans: {
     title: 'الميثاق والخطط',

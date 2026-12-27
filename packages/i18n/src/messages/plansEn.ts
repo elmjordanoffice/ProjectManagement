@@ -160,6 +160,14 @@ export const plansEn = {
     added: 'Added: {label}',
     changed: 'Changed: {label}',
     removed: 'Removed: {label}',
+    /** On its own first page: how much it holds. */
+    holds: {
+      stakeholders: plural({ one: '1 stakeholder', other: '{count} stakeholders' }),
+      responsibilities: plural({ one: '1 deliverable', other: '{count} deliverables' }),
+      risks: plural({ one: '1 risk', other: '{count} risks' }),
+      communication: plural({ one: '1 message', other: '{count} messages' }),
+    },
+    holdsNone: 'Nothing in it yet',
   },
   plans: {
     title: 'Charter and plans',
