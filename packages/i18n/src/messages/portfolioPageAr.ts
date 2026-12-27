@@ -38,12 +38,12 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     },
   },
   stands: 'حال المشاريع',
-  ends: { title: 'موعد انتهاء كل مشروع', one: 'موعد الانتهاء', drawn: 'على التقويم', said: 'ما أُنجز من كل مشروع حتى الآن وموعد عقده وإلى أين يتجه', oneSaid: 'ما أُنجز حتى الآن وموعد العقد وإلى أين يتجه المشروع', asList: 'العرض كقائمة' },
+  ends: { title: 'موعد انتهاء كل مشروع', one: 'موعد الانتهاء', finished: 'موعد الانتهاء', drawn: 'على التقويم', said: 'ما أُنجز من كل مشروع حتى الآن وموعد عقده وإلى أين يتجه', oneSaid: 'ما أُنجز حتى الآن وموعد العقد وإلى أين يتجه المشروع', asList: 'العرض كقائمة' },
   open: {
     title: 'ما زال مفتوحًا',
     see: 'التفصيل حسب المشروع',
     late: {
-      name: 'التزامات فات موعدها',
+      name: 'تأخر العمل',
       words: plural({ zero: 'التزام فات موعده', one: 'التزام فات موعده', two: 'التزامان فات موعدهما', few: 'التزامات فات موعدها', many: 'التزامًا فات موعدها', other: 'التزام فات موعدها' }),
       of: plural({ zero: 'التزام فات موعده، من أصل {open}', one: 'التزام فات موعده، من أصل {open}', two: 'التزامان فات موعدهما، من أصل {open}', few: 'التزامات فات موعدها، من أصل {open}', many: 'التزامًا فات موعدها، من أصل {open}', other: 'التزام فات موعدها، من أصل {open}' }),
       none: 'لا التزام فات موعده',
@@ -55,8 +55,10 @@ export const portfolioPageAr: typeof portfolioPageEn = {
         none: plural({ one: 'لا ينتظر عملًا سابقًا', two: 'لا ينتظر أيٌّ منهما عملًا سابقًا', other: 'لا ينتظر أيٌّ منها عملًا سابقًا' }),
       },
       key: {
+        late: plural({ one: '1 فات موعده', two: '2 فات موعدهما', other: '{count} فات موعدها' }),
         risk: plural({ one: '1 في خطر', two: '2 في خطر', few: '{count} في خطر', many: '{count} في خطر', other: '{count} في خطر' }),
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
+        due: plural({ one: '1 لم يحن موعده', two: '2 لم يحن موعدهما', other: '{count} لم يحن موعدها' }),
       },
     },
     decisions: {
@@ -74,7 +76,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       in: 'في {projects}',
     },
     columns: { project: 'المشروع', open: 'التزامات مفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', risks: 'مخاطر تحتاج إلى انتباه', decisions: 'قرارات مفتوحة', past: 'فات يومها', stage: 'مرحلة الإدارة' },
-    note: { late: 'فات موعد {late} من أصل {open}', open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }) },
+    note: { late: 'فات موعد {late} من أصل {open}', open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }), risks: plural({ one: 'خطر واحد يحتاج إلى انتباه', two: 'خطران يحتاجان إلى انتباه', few: '{count} مخاطر تحتاج إلى انتباه', many: '{count} خطرًا تحتاج إلى انتباه', other: '{count} خطر تحتاج إلى انتباه' }) },
     moves: 'تتغير المرحلة حين ينقل مدير المشروع المشروعَ إلى التالية، مهما بلغ العمل.',
   },
   archived: {
@@ -101,6 +103,6 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       none: 'لم تُدخل ميزانية بعد',
     },
     stage: { name: 'مرحلة الإدارة', ready: plural({ one: 'الجاهز {ready} من بند واحد', two: 'الجاهز {ready} من بندين', few: 'الجاهز {ready} من {count} بنود', many: 'الجاهز {ready} من {count} بندًا', other: 'الجاهز {ready} من {count} بند' }) },
-    failed: 'تعذّر حساب الأرقام. ويُعاد حسابها عند القراءة التالية.',
+    failed: 'تعذّر حساب الأرقام',
   },
 };

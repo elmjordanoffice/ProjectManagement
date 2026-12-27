@@ -367,7 +367,10 @@ describe('benefits across the organisation hold the domain’s rules (E130; U2)'
       expect(await record(q, B1, '2027-03-31', 50)).toBe('ok');
       expect(await record(q, B3, '2027-02-28', 210)).toBe('ok');
       await check('short');
-      // B1's target date passes with it short; B3's target date too, once it has three values and none met.
+      // B3's target date passes with nothing recorded for its month: it waits for that value.
+      await q("update register_entry set fields = fields || '{\"targetDate\": \"2027-04-01\"}' where id = $1", [B3]);
+      await check('awaited');
+      // B1's passes with the value of its own month short of the target.
       await q("update register_entry set fields = fields || '{\"targetDate\": \"2027-03-31\"}' where id = $1", [B1]);
       await check('missed');
       // B1 meets its target with a correction, and is realised; B3 is not realised; B2 stopped.

@@ -60,6 +60,9 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   for (const at of ['/today', '/plan/documents', '/run/tasks', '/report']) {
     await page.goto(at);
     await expect(page.getByText(banner)).toBeVisible();
+    // The line stands still: bringing the page's last thing into view scrolls the page under it, and nothing else.
+    await page.getByRole('main').evaluate((main) => [...main.querySelectorAll('a, button')].at(-1)?.scrollIntoView({ block: 'center' }));
+    await expect(page.getByText(banner)).toBeInViewport({ ratio: 1 });
   }
   await page.goto('/plan/documents');
   await expect(page.getByRole('button', { name: 'Add a file' })).toHaveCount(0);

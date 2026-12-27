@@ -254,14 +254,17 @@ export type ValuesReading =
   | { key: 'no_value'; startedOn: string; firstFor: string | null }
   | { key: 'met'; on: string; value: string; target: number }
   | { key: 'missed'; latest: BenefitValue; target: number | null; targetDate: string }
+  /** Its target date has passed with the latest value short of it, and `awaits`, the period or the day whose value tells, holds none. */
+  | { key: 'awaited'; latest: BenefitValue; target: number | null; targetDate: string; awaits: string }
   | { key: 'too_early'; count: number; startedOn: string }
   | { key: 'short'; baseline: BenefitValue | null; latest: BenefitValue; target: number | null; targetDate: string | null };
 
 /**
  * What the values show, by the rules of section 5.4: met when the latest value reaches the target,
- * dated by the first value of the run that reaches it; missed once the target date has passed with it
- * not met; too early with fewer than three values since measuring started; short of its target
- * otherwise. Nothing is forecast.
+ * dated by the first value of the run that reaches it; missed once the target date has passed and the
+ * value of its own period, or a later one, is short of it, and waiting for that value until it is recorded:
+ * an earlier month's value never says that a target was missed; too early with fewer than three values since
+ * measuring started; short of its target otherwise. Nothing is forecast.
  */
 export function readValues(facts: BenefitFacts, today: string): ValuesReading {
   if (facts.startedOn === null) return { key: 'not_started' };
@@ -276,13 +279,17 @@ export function readValues(facts: BenefitFacts, today: string): ValuesReading {
     while (first > 0 && meets(measured[first - 1]!)) first--;
     return { key: 'met', on: measured[first]!.for, value: measured[first]!.value, target: targetValue! };
   }
-  if (facts.targetDate !== null && facts.targetDate < today) return { key: 'missed', latest, target: targetValue ?? null, targetDate: facts.targetDate };
+  if (facts.targetDate !== null && facts.targetDate < today) {
+    const of = { latest, target: targetValue ?? null, targetDate: facts.targetDate };
+    const awaits = periodEnd(every ?? 'recorded', facts.targetDate);
+    return latest.for >= awaits ? { key: 'missed', ...of } : { key: 'awaited', ...of, awaits };
+  }
   if (measured.length < VALUES_NEEDED) return { key: 'too_early', count: measured.length, startedOn: facts.startedOn };
   return { key: 'short', baseline: startingValue(facts.values), latest, target: targetValue ?? null, targetDate: facts.targetDate };
 }
 
 /** A benefit's state, in the order the Benefits page counts them (section 5.6). */
-export const BENEFIT_STATES = ['realised', 'met', 'short', 'missed', 'too_early', 'no_value', 'not_realised', 'stopped', 'not_started'] as const;
+export const BENEFIT_STATES = ['realised', 'met', 'short', 'missed', 'awaited', 'too_early', 'no_value', 'not_realised', 'stopped', 'not_started'] as const;
 export type BenefitStateKey = (typeof BENEFIT_STATES)[number];
 
 /** A person's verdict wins; "Measure again" hands the state back to the values. */

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, joinList, scopePageWords, slipDay } from '@almodeer/i18n';
+import { interpolate, joinList, requestName, scopePageWords, slipDay } from '@almodeer/i18n';
 import { Brought } from '../../../drafts/Brought';
 import { Act, Acts, Answers, Field, Go, Heading, Menu, NotSaved, Panel, useCopy, useLook, Words } from '../../../kit';
 import { DayField } from '../../../kit/parts/DayField';
@@ -117,17 +117,18 @@ function Stands({ says, children }: { says: string; children: ReactNode }) {
 export function usePaperPanels({ seen, acts, open, onClose, onDone: done, attach }: { seen: ChangeSeen; acts: ChangeActs; open: PaperOpen; onClose: () => void; onDone: Tell; attach: Attach | undefined }): ReactNode {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
-  const { document, today } = seen.page;
+  const { document, today, request } = seen.page;
   if (!document || !open) return null;
+  const about = requestName(locale, request.label);
   switch (open) {
     case 'write':
-      return <WritePanel of={document} onSave={async (version, input) => (await acts.write(version, input), done(w.written))} onClose={onClose} />;
+      return <WritePanel of={document} about={about} onSave={async (version, input) => (await acts.write(version, input), done(w.written))} onClose={onClose} />;
     case 'sent':
-      return <SentPanel from={document.approvedOn} today={today} onSave={async (input) => (await acts.sent(input), done(m.outgoing.sentSaved))} onClose={onClose} />;
+      return <SentPanel about={about} from={document.approvedOn} today={today} onSave={async (input) => (await acts.sent(input), done(m.outgoing.sentSaved))} onClose={onClose} />;
     case 'ended':
-      return <EndedPanel from={document.sentOn} today={today} onSave={async (input) => (await acts.ended(input), done(w.saved))} onClose={onClose} />;
+      return <EndedPanel about={about} from={document.sentOn} today={today} onSave={async (input) => (await acts.ended(input), done(w.saved))} onClose={onClose} />;
     case 'cancel':
-      return <CancelPanel onCancel={async () => (await acts.cancel(), done(w.cancelled))} onClose={onClose} />;
+      return <CancelPanel about={about} onCancel={async () => (await acts.cancel(), done(w.cancelled))} onClose={onClose} />;
     case 'file':
       return <ExportPanel open onClose={onClose} title={w.file} formats={['docx', 'pdf']} link={acts.file} />;
     case 'signed':
@@ -146,7 +147,7 @@ interface Paper {
 }
 
 /** What a change request must say before it goes: the change, and what it does to the scope, the dates and the fee. */
-function WritePanel({ of, onSave, onClose }: { of: RequestDocument; onSave: ChangeActs['write']; onClose: () => void }) {
+function WritePanel({ of, about, onSave, onClose }: { of: RequestDocument; about: string; onSave: ChangeActs['write']; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
   const c = m.money.changes;
@@ -183,6 +184,7 @@ function WritePanel({ of, onSave, onClose }: { of: RequestDocument; onSave: Chan
       fills
       onClose={onClose}
       title={w.paper}
+      about={about}
       foot={
         <>
           {error ? <NotSaved error={error} why={form.why ?? whyNot(m, error)} /> : null}
@@ -210,7 +212,7 @@ const within = (typed: string, from: string | null, to: string) => {
 };
 
 /** The day somebody sent it from their own email, and who else may read it. Nothing is sent from here. */
-function SentPanel({ from, today, onSave, onClose }: { from: string | null; today: string; onSave: ChangeActs['sent']; onClose: () => void }) {
+function SentPanel({ about, from, today, onSave, onClose }: { about: string; from: string | null; today: string; onSave: ChangeActs['sent']; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
   const o = m.outgoing;
@@ -224,6 +226,7 @@ function SentPanel({ from, today, onSave, onClose }: { from: string | null; toda
       fills
       onClose={onClose}
       title={w.sentTitle}
+      about={about}
       foot={
         <>
           {error ? <Refused error={error} /> : null}
@@ -250,7 +253,7 @@ function SentPanel({ from, today, onSave, onClose }: { from: string | null; toda
 const ENDINGS: readonly Ending[] = ['signed', 'declined', 'withdrawn'];
 
 /** What the client answered, and its day. It is recorded once. */
-function EndedPanel({ from, today, onSave, onClose }: { from: string | null; today: string; onSave: ChangeActs['ended']; onClose: () => void }) {
+function EndedPanel({ about, from, today, onSave, onClose }: { about: string; from: string | null; today: string; onSave: ChangeActs['ended']; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
   const [outcome, setOutcome] = useState<Ending | null>(null);
@@ -263,6 +266,7 @@ function EndedPanel({ from, today, onSave, onClose }: { from: string | null; tod
       fills
       onClose={onClose}
       title={w.outcomeTitle}
+      about={about}
       foot={
         <>
           {error ? <Refused error={error} /> : null}
@@ -283,7 +287,7 @@ function EndedPanel({ from, today, onSave, onClose }: { from: string | null; tod
   );
 }
 
-function CancelPanel({ onCancel, onClose }: { onCancel: () => Promise<void>; onClose: () => void }) {
+function CancelPanel({ about, onCancel, onClose }: { about: string; onCancel: () => Promise<void>; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
   const { busy, error, save } = useSaving();
@@ -292,6 +296,7 @@ function CancelPanel({ onCancel, onClose }: { onCancel: () => Promise<void>; onC
       open
       onClose={onClose}
       title={w.cancelTitle}
+      about={about}
       foot={
         <>
           {error ? <Refused error={error} /> : null}

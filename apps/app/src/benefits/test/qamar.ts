@@ -6,7 +6,9 @@ import type { Answerer, BenefitRow } from '../contract';
 /** The lab results app's benefits after go-live, worked out as the server works them out: for the tests, and to look at their pages. */
 
 export const TODAY = '2027-03-10';
+/** Delivered on 28 October and accepted on 3 November, which is what measuring starts from. */
 const LIVE = '2026-11-03';
+const WENT_LIVE: BenefitItem['start'] = { kind: 'go_live', on: '2026-10-28' };
 const GO_LIVE = 'go-live';
 
 export const PEOPLE: Answerer[] = [
@@ -37,7 +39,7 @@ export interface BenefitGiven {
 }
 
 export function benefit(of: BenefitGiven, today = TODAY): BenefitRow {
-  const { measure = {}, targetDate = null, start = { kind: 'go_live' }, startedOn = LIVE, before = null, verdict = null, owner = 'omar' } = of;
+  const { measure = {}, targetDate = null, startedOn = LIVE, start = startedOn ? WENT_LIVE : { kind: 'go_live' }, before = null, verdict = null, owner = 'omar' } = of;
   const fact = (kind: BenefitValue['kind'], [on, value, over]: Value, i: number): BenefitValue => ({ id: `${of.id}-${kind}-${i}`, kind, for: on, value, source: 'typed', importId: null, replacesId: null, withdrawn: false, ...over });
   const values = [...(before ? [fact('starting', before, 0)] : []), ...(of.values ?? []).map((value, i) => fact('value', value, i))];
   const ready = measure.every !== undefined;

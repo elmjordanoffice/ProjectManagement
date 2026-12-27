@@ -50,6 +50,12 @@ export function benefitWhen({ locale, today }: SlipReader, every: Every, on: str
   return inThisYear(on, today) ? new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`)) : benefitPeriod(locale, every, on);
 }
 
+/** "in February", "on 12 November". */
+export function benefitIn(at: SlipReader, every: Every, on: string): string {
+  const w = benefitPageWords(at.locale).figure;
+  return interpolate(every === 'month' || every === 'quarter' ? w.in : w.on, { figure: '', period: benefitWhen(at, every, on) }).trim();
+}
+
 /** A figure and its period: "2,350 calls in February", "4.0 days on 12 November". The figure stands apart for a page that sets it larger. */
 export function benefitFigure(at: SlipReader, value: { for: string; value: string }, m: Measure): { figure: string; rest: string; said: string } {
   const { locale } = at;
@@ -72,15 +78,15 @@ export const benefitBefore = (locale: Locale, value: string, m: Measure, start: 
 };
 
 /** A target and when: "1,500", "by 30 April"; the day it was met, or the day that came without it. */
-export function benefitGoal(at: SlipReader, of: { target: number; targetDate: string | null; metOn: string | null; closed: boolean }, m: Measure): { figure: string; when: string | null; late: boolean } {
+export function benefitGoal(at: SlipReader, of: { target: number; targetDate: string | null; metOn: string | null; closed: boolean; /** Nothing says yet whether it was reached. */ awaited?: boolean }, m: Measure): { figure: string; when: string | null; late: boolean } {
   const { locale, today } = at;
   const w = benefitPageWords(locale).figure;
   const each = m.every === 'month' || m.every === 'quarter' ? w.each[m.every] : null;
   const figure = figureOf(locale, of.target, m);
   if (of.metOn) return { figure, when: interpolate(w.met, { date: slipDay(at, of.metOn) }), late: false };
   if (!of.targetDate) return { figure, when: unitAlone(m.unit, m.every) === (m.unit ?? '').trim() ? null : each, late: false };
-  const late = of.targetDate < today && !of.closed;
-  return { figure, when: interpolate(late ? w.was : w.by, { date: slipDay(at, of.targetDate) }), late };
+  const past = of.targetDate < today && !of.closed;
+  return { figure, when: interpolate(past ? w.was : w.by, { date: slipDay(at, of.targetDate) }), late: past && !of.awaited };
 }
 
 /** A benefit's name where a page says it. What a person typed as a sentence keeps its full stop on the record alone. */
@@ -99,10 +105,11 @@ export function benefitNothing(at: SlipReader, of: { state: BenefitStateForWords
 }
 
 /** How a benefit stands, in a few words beside its stone. */
-export function benefitStands(locale: Locale, of: { state: BenefitStateForWords; values: number; needed: number; ready: boolean; aimed: boolean }): string {
+export function benefitStands(locale: Locale, of: { state: BenefitStateForWords; values: number; needed: number; ready: boolean; aimed: boolean; /** The month or the quarter whose value is waited for. */ awaits?: string | null }): string {
   const w = benefitPageWords(locale).stands;
   if (of.state === 'not_started' && !of.ready) return w.unset;
   if (of.state === 'too_early') return pluralise(locale, w.early, of.values, { of: locale === 'ar' ? secondCount(locale, of.needed, 'feminine') : String(of.needed) });
+  if (of.state === 'awaited' && of.awaits) return interpolate(w.awaited, { period: of.awaits });
   if (of.state === 'short' && !of.aimed) return w.noTarget;
   return benefitStateWord(locale, of.state);
 }
@@ -114,6 +121,7 @@ export function benefitsHeadline(at: HeadlineAt, counts: Partial<Record<BenefitS
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   if (total === 0) return benefits.none(at);
   if (n('missed')) return benefits.missed(at, { n: n('missed') });
+  if (n('awaited')) return benefits.awaited(at, { n: n('awaited') });
   if (n('short') > untold.noTarget) return benefits.short(at, { n: n('short') - untold.noTarget });
   if (n('met') + n('realised')) return n('not_realised') ? benefits.notRealised(at, { n: n('not_realised') }) : benefits.met(at, { n: n('met') + n('realised') });
   if (n('not_realised')) return benefits.notRealised(at, { n: n('not_realised') });
@@ -128,6 +136,7 @@ export type BenefitStanding =
   | { is: 'realised' | 'stopped' | 'met' | 'starts'; on: string }
   | { is: 'notRealised'; still: number | null }
   | { is: 'missed'; still: number | null; by: string }
+  | { is: 'awaited'; still: number | null; for: string }
   | { is: 'short'; still: number; by: string | null }
   | { is: 'early'; more: 1 | 2 | 3 }
   | { is: 'noTarget' | 'empty' | 'live' | 'after' | 'undated' | 'unset' };
@@ -145,6 +154,8 @@ export function benefitHeadline(at: HeadlineAt, of: BenefitStanding, m: Measure)
       return of.still === null ? benefit.unrealised(at) : benefit.no(at, { left: left(of.still) });
     case 'missed':
       return of.still === null ? benefit.passed(at) : benefit.missed(at, { left: left(of.still), by: of.by });
+    case 'awaited':
+      return of.still === null ? benefit.passed(at) : benefit.awaited(at, { left: left(of.still), when: benefitIn(at, m.every, of.for) });
     case 'short':
       return of.by === null ? benefit.open(at, { left: left(of.still) }) : benefit.short(at, { left: left(of.still), by: of.by });
     case 'early':
@@ -205,8 +216,10 @@ export function benefitPlaceNote(at: SlipReader, place: BenefitPlace, every: Eve
 }
 
 /** What the drawing marks between two periods: "Live 3 November", or the day measuring started. */
-export const benefitStarted = (at: SlipReader, startedOn: string, start: StartForWords | null): string =>
-  interpolate(start?.kind === 'go_live' ? benefitPageWords(at.locale).drawing.live : benefitPageWords(at.locale).drawing.from, { date: slipDay(at, startedOn) });
+export const benefitStarted = (at: SlipReader, startedOn: string, start: StartForWords | null): string => {
+  const w = benefitPageWords(at.locale).drawing;
+  return start?.kind === 'go_live' && start.on ? interpolate(w.live, { date: slipDay(at, start.on) }) : interpolate(w.from, { date: slipDay(at, startedOn) });
+};
 
 /** A benefit's drawing in one sentence: each value with its period, then the target. */
 export function benefitValuesSaid(at: SlipReader, places: readonly (BenefitPlace & { value?: string })[], of: { target: number | null; targetDate: string | null }, m: Measure): string {
