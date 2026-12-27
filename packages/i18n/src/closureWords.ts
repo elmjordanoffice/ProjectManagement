@@ -5,10 +5,10 @@
  */
 import { detachWaw, setApart } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
-import { formatDate, formatMoneyMinor, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { moneyText } from './reportingWords';
+import { formatMoneyMinor } from './moneyFormat';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).closure;
 /** A name or a reason written in either language, kept in its own direction inside an Arabic line: as Deputy's lines read it. */
@@ -231,11 +231,17 @@ export function packItemLine(locale: Locale, i: PackItemWords, shown = false): s
   return `${line}${version}.`;
 }
 
+/** An amount as Deputy's recorded evaluation read it, "SAR 840,000.00" in both languages. Nothing that a person reads is written so (`formatMoneyMinor`). */
+function recordedAmount(locale: Locale, minor: string, digits: number, currency: string): string {
+  const plain = minor.padStart(digits + 1, '0');
+  const decimal = digits === 0 ? plain : `${plain.slice(0, -digits)}.${plain.slice(-digits)}`;
+  return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency, currencyDisplay: 'code', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(decimal as Intl.StringNumericLiteral);
+}
+
 /** A payment request's line: its number, instalment, amount, the day it was sent and whether it was paid. */
 export function packPaymentLine(locale: Locale, p: PackLinesInput['payments'][number], shown = false): string {
   const w = words(locale).document;
-  // Shown in Arabic, the amount reads as every page writes money, «360,000.00 ريال»; Deputy reads it as its recorded evaluation read it.
-  const money = shown && locale === 'ar' ? moneyText(locale, BigInt(p.amountMinor), { currency: p.currency, digits: p.digits }) : formatMoneyMinor(locale, p.amountMinor, p.digits, p.currency);
+  const money = (shown ? formatMoneyMinor : recordedAmount)(locale, p.amountMinor, p.digits, p.currency);
   const head = interpolate(w.payment, { instalment: `${interpolate(w.paymentNumber, { n: formatNumber(locale, p.number) })}${p.instalment ? ` (${own(locale, p.instalment)})` : ''}`, amount: money, date: longDate(locale, p.sentOn) });
   return `${head}${locale === 'ar' ? '؛ ' : '; '}${inLine(locale, p.paidOn ? `${interpolate(w.paid, { date: longDate(locale, p.paidOn) })}.` : w.notPaid)}`;
 }

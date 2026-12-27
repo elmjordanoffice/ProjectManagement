@@ -154,10 +154,10 @@ test('H3: Hana finds files by their words and descriptions, adds version 2 of th
   await add.getByRole('button', { name: 'Add it', exact: true }).click();
   await expect(add).toBeHidden();
   await file(layla, /^qpp-contract-scan/).first().click();
-  await layla.getByRole('button', { name: 'Keep it in the archive instead' }).click();
+  await layla.getByRole('button', { name: 'Save it in the archive instead' }).click();
   const keep = layla.getByRole('dialog');
   await keep.getByRole('textbox', { name: 'Description' }).fill('A scanned page of the patient portal agreement.');
-  await keep.getByRole('button', { name: 'Keep in the archive' }).click();
+  await keep.getByRole('button', { name: 'Save in the archive' }).click();
   await expect(layla.getByText('A scan, so its words can’t be searched.')).toBeVisible();
 });
 
@@ -275,15 +275,15 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await expect(files(page)).toHaveCount(19);
   // The task's file gets a name, a state and readers of its own, and stands here once.
   await files(page).getByRole('button', { name: /^Results screen\.png/ }).click();
-  const keep = page.getByRole('dialog', { name: 'Keep this file with the project' });
+  const keep = page.getByRole('dialog', { name: 'Save this file with the project' });
   await keep.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('The results screen as designed.');
   // Its date is written as people write one, and stays with the file; what is no day keeps the button waiting and says so.
   const dated = keep.getByRole('textbox', { name: 'Its date, if it carries one' });
   await dated.fill('last week');
-  await expect(keep.getByRole('button', { name: 'Keep it', exact: true })).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
+  await expect(keep.getByRole('button', { name: 'Save', exact: true })).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
   await dated.fill('14 January 2027');
   await expectAccessible(page);
-  await keep.getByRole('button', { name: 'Keep it', exact: true }).click();
+  await keep.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(keep).toBeHidden();
   await expect(files(page).filter({ hasText: 'Results screen' })).toHaveCount(1);
   await expect(files(page)).toHaveCount(19);

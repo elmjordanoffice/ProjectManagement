@@ -2,21 +2,16 @@
  * What the Contract page says of the contract's dates, its fee and its promises (docs/ui/pages/roles.md section 17).
  * The facts come from the server's own read (apps/server/src/routers/contractPage.ts); this only words them.
  */
-import { formatMoneyMinor, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { contractPageAr } from './messages/contractPageAr';
 import { contractPageEn } from './messages/contractPageEn';
+import { formatMoneyMinor } from './moneyFormat';
 import { slipDay } from './slipWords';
 
 export const contractPageWords = (locale: Locale): typeof contractPageEn => (locale === 'ar' ? contractPageAr : contractPageEn);
 
 /** A share or a rate, of a hundred, with as many places as the contract gives it: "0.5%". */
 export const ofHundred = (locale: Locale, percent: number): string => new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 4 }).format(percent / 100);
-
-/** A sum read in passing: its minor digits stand only where they say something, so "SAR 4,800,000" and "SAR 24,000.50". */
-export function sumWords(locale: Locale, minor: string, digits: number, currency: string): string {
-  const whole = digits > 0 && /^-?\d+$/.test(minor) && minor.endsWith('0'.repeat(digits)) && minor.length > digits;
-  return whole ? formatMoneyMinor(locale, minor.slice(0, -digits), 0, currency) : formatMoneyMinor(locale, minor, digits, currency);
-}
 
 export interface PromiseForWords {
   by: 'words' | 'waits' | 'bare' | 'always';
@@ -90,7 +85,7 @@ export function penaltyWords(locale: Locale, today: string, p: PenaltyForWords, 
     base: w.ofFee,
     date: on ? slipDay({ locale, today }, on) : '',
   });
-  const money = (minor: string) => sumWords(locale, minor, p.sums!.digits, p.sums!.currency);
+  const money = (minor: string) => formatMoneyMinor(locale, minor, p.sums!.digits, p.sums!.currency);
   const each = p.sums?.each ? interpolate(w.sums[p.ratePer], { each: money(p.sums.each) }) : null;
   return {
     rate,

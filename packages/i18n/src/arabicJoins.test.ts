@@ -3,15 +3,9 @@
  * its own comma and quotation marks. This reads every string of the app, the server and the words' own package, so that a
  * sentence kept beside its page is held to it as the messages are, and names each one that isn't by its file and line.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-
-const ROOT = path.resolve(__dirname, '../../..');
-const READ = ['packages/i18n/src', 'packages/charts/src', 'apps/app/src', 'apps/server/src'];
-
-const ARABIC = /[\u0621-\u064A]/;
+import { allFiles, ARABIC, strings } from './test/allStrings';
 
 /** «و» stands apart before a bare name in Latin letters, as joinList writes it: «Excel و PDF». */
 const ON_A_LATIN_NAME = /(^|[\s(«،])و(?=[A-Za-z])/;
@@ -36,32 +30,8 @@ const inside = (node: ts.Node, is: (at: ts.Node) => boolean): boolean => {
 };
 const named = (node: ts.Node, rule: RegExp) => (ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node) || ts.isJsxAttribute(node)) && rule.test(node.name.getText());
 
-/** Every string of a file with where it stands: what is written in it, or a comma between two things that come in. */
-function strings(file: string, text: string): { at: string; said: string; joins: boolean; node: ts.Node }[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const found: { at: string; said: string; joins: boolean; node: ts.Node }[] = [];
-  const add = (node: ts.Node, said: string, joins: boolean) => found.push({ at: `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`, said, joins, node });
-  const read = (node: ts.Node): void => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      const joins = /^[,;] $/.test(node.text) && ts.isCallExpression(node.parent) && ts.isPropertyAccessExpression(node.parent.expression) && node.parent.expression.name.text === 'join';
-      add(node, node.text, joins);
-    } else if (ts.isTemplateExpression(node)) {
-      add(node, node.head.text + node.templateSpans.map((span) => `{}${span.literal.text}`).join(''), node.templateSpans.some((span) => /^[,;] $/.test(span.literal.text)));
-    } else if (ts.isJsxText(node)) add(node, node.text, false);
-    ts.forEachChild(node, read);
-  };
-  read(source);
-  return found;
-}
-
-const files = READ.flatMap((dir) =>
-  readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' })
-    .filter((name) => /\.tsx?$/.test(name) && !/(^|\/)test\/|\.test\.|\.d\.ts$/.test(name))
-    .map((name) => path.join(dir, name)),
-);
-
 describe('how Arabic joins one thing to the next', () => {
-  const read = files.map((file) => ({ file, text: readFileSync(path.join(ROOT, file), 'utf8') }));
+  const read = allFiles();
 
   it('in every string of the app, the server and the messages', { timeout: 30_000 }, () => {
     const wrong = read

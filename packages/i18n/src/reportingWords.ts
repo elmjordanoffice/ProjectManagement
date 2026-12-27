@@ -6,9 +6,10 @@
  * result as it is (the types below are the parts the words read); nothing here computes a figure.
  * In an Arabic sentence, names, clauses and other words written in English keep their own direction.
  */
-import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { currencyName, formatMoneyMinor } from './moneyFormat';
 import { nameList } from './registerWords';
 import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, type DeliveredForWords } from './finishWords';
 
@@ -50,11 +51,8 @@ export function weekdayDate(locale: Locale, date: string): string {
   return `${weekday} ${longDate(locale, date)}`;
 }
 
-/** An amount in whole minor units with its currency, as the budget writes it: "SAR 406,500.00", «406,500.00 ريال». */
-export function moneyText(locale: Locale, minor: bigint, money: { currency: string; digits: number }): string {
-  const b = all(locale).money.budget;
-  return interpolate(b.figure, { amount: formatAmountMinor(locale, minor, money.digits), currency: (b.currency as Record<string, string>)[money.currency] ?? money.currency });
-}
+/** An amount in whole minor units of the project's money: "SAR 406,500", «406,500 ريال». */
+export const moneyText = (locale: Locale, minor: bigint, money: { currency: string; digits: number }): string => formatMoneyMinor(locale, minor, money.digits, money.currency);
 
 /** A date with where the contract sets it: "7 March 2027 (Annex B, M2)", or the date alone. */
 function dueText(locale: Locale, date: string, source: string | null, form: 'withSource' | 'comma' = 'withSource'): string {
@@ -486,9 +484,8 @@ export function budgetWords(
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
   const asBudgeted = interpolate(w.asBudgeted, { amount: amount(b.asBudgetedMinor) });
-  // "SAR 1.00 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال».
-  const currencyWord = (all(locale).money.budget.currency as Record<string, string>)[money.currency] ?? money.currency;
-  const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
+  // "SAR 1 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال».
+  const one = locale === 'ar' ? currencyName(locale, money.currency) : amount(10n ** BigInt(money.digits));
   const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
   if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy, asBudgeted, rate, costsTo };

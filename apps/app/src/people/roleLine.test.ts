@@ -7,6 +7,8 @@ describe('what is said of a person’s part under their name (UX-71)', () => {
     expect(rolesOf(en, { roleTitle: 'Project manager', projectRole: 'manager' })).toEqual(['Project manager']);
     expect(rolesOf(ar, { roleTitle: 'Project manager', projectRole: 'manager' })).toEqual(['Project manager']);
     expect(rolesOf(en, { roleTitle: 'مدير المشروع', projectRole: 'manager' })).toEqual(['مدير المشروع']);
+    expect(rolesOf(ar, { roleTitle: 'مديرة المشروع', projectRole: 'manager' })).toEqual(['مديرة المشروع']);
+    expect(rolesOf(ar, { roleTitle: null, projectRole: 'co_manager' })).toEqual(['إدارة مشاركة']);
   });
 
   it('names the part of whoever runs the project, pays for it or only reads it, before their title', () => {

@@ -131,7 +131,7 @@ describe('done per sprint and the releases', () => {
       'Left: 36 points. The points not done in Release 1 and in the releases before it.',
       'At that pace, the 36 points take 3 sprints after this one, so the release is likely done by 22 April 2027. It was planned for 8 April 2027.',
     ]);
-    expect(plain(releaseMethod('ar', RELEASE1)!.lines[2]!.body)).toBe('تحتاج النقاط المتبقية، 36 نقطة، إلى 3 دورات بعد الدورة الحالية، فيُتوقَّع إنجاز الإصدار بحلول 22 أبريل 2027. وكان موعده المخطَّط 8 أبريل 2027.');
+    expect(plain(releaseMethod('ar', RELEASE1)!.lines[2]!.body)).toBe('يحتاج ما بقي من النقاط، وهو 36 نقطة، إلى 3 دورات بعد الدورة الحالية، فيُتوقَّع إنجاز الإصدار بحلول 22 أبريل 2027. وكان موعده المخطَّط 8 أبريل 2027.');
     expect(releaseMethod('en', { ...RELEASE1, case: 'too_early' })).toBeNull();
   });
 
@@ -158,9 +158,22 @@ describe('what a release and the next sprint are still waiting for', () => {
     expect(releaseLeftText('en', { notDone: 2, waiting: 0 })).toBe('2 items are not finished.');
     expect(releaseLeftText('en', { notDone: 0, waiting: 1 })).toBe('1 item waits for the product owner.');
     expect(releaseLeftText('en', { notDone: 0, waiting: 0 })).toBeNull();
-    expect(releaseLeftText('ar', { notDone: 9, waiting: 4 })).toBe('9 بنود لم تكتمل، و4 بنود تنتظر مالك المنتج.');
-    expect(releaseLeftText('ar', { notDone: 2, waiting: 1 })).toBe('بندان لم يكتملا، وبند واحد ينتظر مالك المنتج.');
-    expect(releaseLeftText('ar', { notDone: 0, waiting: 2 })).toBe('بندان ينتظران مالك المنتج.');
+    expect(releaseLeftText('ar', { notDone: 9, waiting: 4 })).toBe('9 بنود عمل لم تكتمل، و4 بنود تنتظر مالك المنتج.');
+    // Each count agrees with its verb, and the full name, «بند عمل», is said once.
+    expect([1, 2, 5, 11, 100].map((n) => releaseLeftText('ar', { notDone: n, waiting: n }))).toEqual([
+      'بند عمل واحد لم يكتمل، وبند واحد ينتظر مالك المنتج.',
+      'بندا عمل لم يكتملا، وبندان ينتظران مالك المنتج.',
+      '5 بنود عمل لم تكتمل، و5 بنود تنتظر مالك المنتج.',
+      '11 بند عمل لم يكتمل، و11 بندًا ينتظر مالك المنتج.',
+      '100 بند عمل لم يكتمل، و100 بند ينتظر مالك المنتج.',
+    ]);
+    expect([1, 2, 5, 11, 100].map((n) => releaseLeftText('ar', { notDone: 0, waiting: n }))).toEqual([
+      'بند عمل واحد ينتظر مالك المنتج.',
+      'بندا عمل ينتظران مالك المنتج.',
+      '5 بنود عمل تنتظر مالك المنتج.',
+      '11 بند عمل ينتظر مالك المنتج.',
+      '100 بند عمل ينتظر مالك المنتج.',
+    ]);
   });
 });
 

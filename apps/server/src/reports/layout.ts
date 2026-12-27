@@ -470,7 +470,7 @@ export function customRecordName(locale: Locale, dimension: 'sprint' | 'release'
 /** A row of a saved custom report named by its groups, joined. */
 const groupOf = (locale: Locale, t: CustomTable, keys: readonly string[]) => keys.map((k, i) => groupName(locale, t.dimensions[i]!, k, t.names)).join(messages(locale).customReports.result.joiner);
 
-/** A saved custom report's value with its measure, as its answer says it: "1 late task", "SAR 960,000.00 requested". */
+/** A saved custom report's value with its measure, as its answer says it: "1 late task", "SAR 960,000 requested". */
 function valuePhrase(locale: Locale, t: CustomTable, measure: Measure, value: number): string {
   const phrase = messages(locale).customReports.values[measure];
   return MEASURE_INFO[measure].unit === 'amount' ? pluralise(locale, phrase, 0, { amount: moneyText(locale, BigInt(Math.round(value)), t.money) }) : pluralise(locale, phrase, value);

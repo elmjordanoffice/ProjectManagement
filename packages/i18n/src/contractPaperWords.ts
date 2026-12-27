@@ -3,7 +3,8 @@
  * what a fact is worth first and what it is after it. The fact is the person's own record; this only words it.
  */
 import { clauseLabel } from './clauseLabel';
-import { formatMoney, interpolate, isolate, pluralise, type Locale } from './format';
+import { interpolate, isolate, pluralise, type Locale } from './format';
+import { formatMoney } from './moneyFormat';
 import { ofHundred, promiseWaits, type PromiseForWords } from './contractPageWords';
 import { ar } from './messages/ar';
 import { contractPaperAr } from './messages/contractPaperAr';

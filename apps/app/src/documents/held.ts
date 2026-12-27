@@ -3,7 +3,7 @@
  * and its day are the server's (`archive.items`); this names it, says which shelf it stands on and orders the shelves.
  */
 import { FILE_LIFECYCLES, filesOrder, foldTag, foldText } from '@almodeer/domain';
-import { documentsPageWords, interpolate, isolate, paperNamed, sumWords, type FileState, type Locale, type Messages } from '@almodeer/i18n';
+import { documentsPageWords, formatMoneyMinor, interpolate, isolate, paperNamed, type FileState, type Locale, type Messages } from '@almodeer/i18n';
 import type { ArchiveItem } from '../archive/data';
 import type { CoverLine, CoverOf } from '../kit/sheet';
 
@@ -96,7 +96,7 @@ export function heldOf(locale: Locale, m: Messages, i: ArchiveItem, cover?: Firs
     shelf: i.type === 'source' ? 'agreed' : i.type === 'plan' ? 'plans' : i.type === 'conversation_file' ? 'talk' : i.type === 'task_file' ? 'other' : (SHELF_OF[i.subKind ?? ''] ?? 'other'),
     what: documentsPageWords(locale).what[what],
     ...nameOf(locale, m, i, cover),
-    about: i.type === 'outgoing' && i.subKind === 'payment_request' ? [cover?.sum && sumWords(locale, cover.sum.minor, cover.sum.digits, cover.sum.currency), isolate(bare(i.title))].filter(Boolean).join(' · ') : null,
+    about: i.type === 'outgoing' && i.subKind === 'payment_request' ? [cover?.sum && formatMoneyMinor(locale, cover.sum.minor, cover.sum.digits, cover.sum.currency), isolate(bare(i.title))].filter(Boolean).join(' · ') : null,
     state: given && i.lifecycle === 'sent' ? 'given' : i.lifecycle,
     toGo: i.type === 'outgoing' && i.lifecycle === 'approved' ? (given ? 'toGive' : 'toSend') : null,
     on: i.datedOn,

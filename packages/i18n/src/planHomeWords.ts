@@ -120,7 +120,7 @@ const words = {
       pastDay: plural({ one: '1 decision past its day', other: '{count} decisions past their day' }),
       due: { one: '1 decision due on {date}', two: '2 decisions due, {dates}', many: '{n} decisions due, the next on {date}' },
       lookBack: plural({ one: '1 decision to look back on', other: '{count} decisions to look back on' }),
-      kept: plural({ one: '1 change kept', other: '{count} changes kept' }),
+      kept: plural({ one: '1 change saved', other: '{count} changes saved' }),
       needsSchedule: 'Needs a Schedule',
     },
   },
