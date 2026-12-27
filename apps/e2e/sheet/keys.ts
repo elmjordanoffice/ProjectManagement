@@ -1247,6 +1247,7 @@ const checks: Check[] = [
         for (const name of [one, other]) {
           // By keyboard: the panel that is open lies over the ends of the rows, at every width, and a pointer doesn't reach them.
           await named(name).press('Enter');
+          await menuOnScreen(page);
           await page.getByRole('menuitem', { name: does === 'leave' ? pick(lang, 'It isn’t in the ', 'ليست في ') : pick(lang, 'Change it', 'تعديلها') }).press('Enter');
           await panel.waitFor();
           await page.waitForTimeout(400);
@@ -2755,6 +2756,7 @@ const checks: Check[] = [
         await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
         if (byMenu) {
           await panel.locator('[aria-haspopup=menu]').press('Enter');
+          await menuOnScreen(page);
           await page.getByRole('menuitem', { name: pick(lang, 'Take it out', 'إزالته'), exact: true }).press('Enter');
         } else await page.keyboard.press('Escape');
         await panel.waitFor({ state: 'detached' });
