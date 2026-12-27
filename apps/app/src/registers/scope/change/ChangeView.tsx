@@ -12,7 +12,7 @@ import { useSaving } from '../../../lib/useSaving';
 import { useShut } from '../../../state/goOn';
 import { Clause, ClauseSources } from '../../clauses';
 import { Refused } from '../../Refused';
-import { Subject } from '../../Subject';
+import { Subject, SubjectWhole } from '../../Subject';
 import { Two } from '../../Two';
 import { useSaid } from '../../useSaid';
 import { DayPanel } from '../DayPanel';
@@ -41,7 +41,7 @@ const CHANGES = '/plan/scope?view=changes';
 const NO_CLAUSES = { weighAt: null, signAt: null };
 
 export function ChangeView({ seen, acts, opens = null, attach, talk = null }: ChangeViewProps) {
-  const { locale, m, layout, scale } = useLook();
+  const { locale, m, layout } = useLook();
   const { page, readOnly, edge, language } = seen;
   const { today, request, document } = page;
   const w = scopePageWords(locale);
@@ -70,49 +70,49 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
       <Brief
         name={name}
         top={
-          <>
-            <Subject key={request.version} words={request.request} />
-            <View style={{ marginTop: phone ? 10 : 18, gap: phone ? 0 : 2 }}>
-              <Words as="name">
-                {/* The day and how it stands each keep their line, unless the letters are too large for it. */}
-                <Words tone={stands.late ? 'lateInk' : 'ink'} piece={scale < 1.6}>
+          <Subject
+            key={request.version}
+            words={request.request}
+            name={name}
+            line={
+              <>
+                <Words tone={stands.late ? 'lateInk' : 'ink'} weight="500">
                   {stands.words}
                 </Words>
                 {stands.more}
                 {assessing ? <Clause at={edge?.weighAt} /> : null}
-              </Words>
-              <Beside words={come.filter(Boolean).join(' · ')}>
-                {assessing && !readOnly ? (
-                  <Act small onPress={() => setOpen('words')}>
-                    {w.ask.words}
-                  </Act>
-                ) : null}
-              </Beside>
-              {undated ? (
-                <Beside words={edge && !edge.within ? w.weigh.noRule : w.weigh.noDay}>
-                  {readOnly ? null : (
-                    <Act small onPress={() => setOpen('day')}>
-                      {w.weigh.set}
-                    </Act>
-                  )}
-                </Beside>
-              ) : null}
-            </View>
-            <View style={{ marginTop: phone ? 16 : 36 }}>
-              <Two apart={44}>
-                <View style={{ gap: phone ? (assessing ? 14 : 28) : 36 }}>
-                  {said}
-                  {document || request.status === 'drafted' ? <PaperStands seen={seen} acts={acts} onOpen={setOpen} tell={tell} /> : null}
-                  {readFirst ? deputy : null}
-                  {assessing ? <AnswerIt key={page.currentDecisionId} page={page} readOnly={readOnly} onAnswer={async (option, reason) => (await acts.answer(option, reason), tell(w.change.saved))} /> : <Answered page={page} readOnly={readOnly} onAgain={acts.answerAgain} />}
-                  {seen.backlog ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
-                  {readFirst ? null : deputy}
-                  <Earlier page={page} />
-                  {talk}
-                </View>
-                <ContractSays page={page} missing={edge?.missing ?? null} asks={assessing && !readOnly} />
-              </Two>
-            </View>
+                {`. ${come.filter(Boolean).join(' · ')}`}
+              </>
+            }
+          />
+        }
+        first={
+          <>
+            <SubjectWhole key={request.version} words={request.request} />
+            {assessing && (undated || !readOnly) ? (
+              <View style={{ marginBottom: phone ? 14 : 20 }}>
+                {undated ? <Words tone="mute">{edge && !edge.within ? w.weigh.noRule : w.weigh.noDay}</Words> : null}
+                {readOnly ? null : (
+                  <Acts>
+                    {undated ? <Act onPress={() => setOpen('day')}>{w.weigh.set}</Act> : null}
+                    <Act onPress={() => setOpen('words')}>{w.ask.words}</Act>
+                  </Acts>
+                )}
+              </View>
+            ) : null}
+            <Two apart={44}>
+              <View style={{ gap: phone ? (assessing ? 14 : 28) : 36 }}>
+                {said}
+                {document || request.status === 'drafted' ? <PaperStands seen={seen} acts={acts} onOpen={setOpen} tell={tell} /> : null}
+                {readFirst ? deputy : null}
+                {assessing ? <AnswerIt key={page.currentDecisionId} page={page} readOnly={readOnly} onAnswer={async (option, reason) => (await acts.answer(option, reason), tell(w.change.saved))} /> : <Answered page={page} readOnly={readOnly} onAgain={acts.answerAgain} />}
+                {seen.backlog ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
+                {readFirst ? null : deputy}
+                <Earlier page={page} />
+                {talk}
+              </View>
+              <ContractSays page={page} missing={edge?.missing ?? null} asks={assessing && !readOnly} />
+            </Two>
           </>
         }
       >
@@ -156,16 +156,6 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
     </ClauseSources>
   );
 }
-
-/** Something said of it, and beside it the way to change that. */
-const Beside = ({ words, children }: { words: string; children: ReactNode }) => (
-  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18 }}>
-    <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
-      {words}
-    </Words>
-    {children}
-  </View>
-);
 
 /** Where the work runs in sprints, a request that is in the contract joins the backlog in one press, and then names what it became. */
 function Backlog({ of: { added }, readOnly, onAdd }: { of: NonNullable<ChangeSeen['backlog']>; readOnly: boolean; onAdd: () => Promise<void> }) {

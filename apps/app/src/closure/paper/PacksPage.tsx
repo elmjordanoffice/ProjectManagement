@@ -26,7 +26,7 @@ export function PacksPage() {
   const back = <BackTo {...way} />;
   useInFrame({ name: w.name, back: way });
   const list = useClosureList();
-  if (!list.data) return <Brief name={w.name} back={back} top={list.error ? <NotLoaded error={list.error} onRetry={() => void list.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />} />;
+  if (!list.data) return <Brief name={w.name} back={back} waiting top={list.error ? <NotLoaded error={list.error} onRetry={() => void list.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />} />;
   return <Listed of={list.data} back={back} />;
 }
 

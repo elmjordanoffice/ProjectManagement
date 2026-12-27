@@ -29,6 +29,8 @@ export interface LargeThingProps {
   level?: 1 | 2;
   /** At the head of a brief: one more thing said in the quiet line under it, after the page's name. */
   line?: ReactNode;
+  /** There as well: what it says follows work that is going on, and each change of it is told. */
+  live?: boolean;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
   /** The key `useLanding` finds it by, where a press leads to it. */

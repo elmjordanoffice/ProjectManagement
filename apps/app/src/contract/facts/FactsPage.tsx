@@ -53,7 +53,7 @@ function Facts() {
   const { manages } = contract;
   const items = useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
   const adding = useAddByHand(deliverableNames(items.data ?? []));
-  if (!manages) return <Brief name={name} back={back} top={<NotShared back={way} />} />;
+  if (!manages) return <Brief name={name} back={back} waiting top={<NotShared back={way} />} />;
   const unread = items.isError && !items.data ? items : null;
   const error = contract.failed?.error ?? unread?.error;
   // One press asks again for everything that didn't come.
@@ -61,8 +61,8 @@ function Facts() {
     contract.failed?.retry();
     void unread?.refetch();
   };
-  if (error) return <Brief name={name} back={back} top={<NotLoaded error={error} onRetry={retry} />} />;
-  if (!contract.data || !items.data) return <Brief name={name} back={back} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
+  if (error) return <Brief name={name} back={back} waiting top={<NotLoaded error={error} onRetry={retry} />} />;
+  if (!contract.data || !items.data) return <Brief name={name} back={back} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
   return (
     <ClauseSources>
       {items.data.length ? <Checking name={name} back={back} data={contract.data} facts={items.data} adding={adding} /> : <Unread name={name} back={back} data={contract.data} adding={adding} />}
@@ -88,16 +88,8 @@ function Unread({ name, back, data, adding }: { name: string; back: ReactNode; d
       name={name}
       back={back}
       top={
-        <View style={{ gap: 24 }}>
-          {none ? <LargeThing says={headlines.contract.contract({ locale, today: data.dates.today })} /> : null}
-          {said ? (
-            <View aria-live="polite" style={{ gap: 8 }}>
-              <Words as="title" heading={1}>
-                {said}
-              </Words>
-              {why ? <Words tone="mute">{why}</Words> : null}
-            </View>
-          ) : null}
+        <View style={{ gap: 18 }}>
+          <LargeThing says={said ? { lines: [said] } : headlines.contract.contract({ locale, today: data.dates.today })} line={why} live />
           {project?.archivedOn || now ? null : (
             <Acts>
               {none ? (
@@ -193,6 +185,11 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
   };
 
   const phone = layout === 'phone';
+  const line = busy
+    ? `${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : rests}`
+    : waits
+      ? rests
+      : [last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ');
   const next =
     first && !readOnly ? (
       <Go wide={phone} onPress={() => go(first.kind)}>
@@ -204,12 +201,12 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
       </Go>
     ) : null;
   const goOn = next ? (
-    <View key="next" style={{ marginTop: phone ? 18 : 24 }}>
+    <View key="next" style={{ marginTop: phone ? 0 : 24 }}>
       {next}
     </View>
   ) : null;
   const board = (
-    <View key="kinds" style={{ marginTop: phone ? 18 : 28 }}>
+    <View key="kinds" style={{ marginTop: phone && next ? 18 : 0 }}>
       <KindBoard
         kinds={kinds}
         onOpen={(kind) => {
@@ -226,16 +223,11 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
       back={back}
       top={
         <>
-          <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} />
-          <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
-            {busy ? (
-              <Words tone="mute">{`${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : rests}`}</Words>
-            ) : waits ? (
-              <Words tone="mute">{rests}</Words>
-            ) : last || points ? (
-              <Words tone="mute">{[last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ')}</Words>
-            ) : null}
-          </View>
+          <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} line={line} live />
+        </>
+      }
+      first={
+        <>
           {/* A phone hasn't the height for every kind over the action. */}
           {phone ? [goOn, board] : [board, goOn]}
           {busy || readOnly ? null : (

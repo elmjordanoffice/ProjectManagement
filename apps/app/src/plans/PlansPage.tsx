@@ -29,9 +29,9 @@ export default function PlansPage() {
   // Someone else writing or approving changes what stands here.
   usePlanLive();
   const { data, failed } = usePlansPage();
-  if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
-  if (!data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
-  if (data === 'closed') return <Brief name={name} top={<NotShared back={back} />} />;
+  if (failed) return <Brief name={name} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  if (!data) return <Brief name={name} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
+  if (data === 'closed') return <Brief name={name} waiting top={<NotShared back={back} />} />;
   return <Shown name={name} data={data} />;
 }
 
@@ -46,16 +46,24 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   const registers = projectRole === 'team';
   const { kickoff } = data;
   const under = !!kickoff || registers || (rows && data.plans.length > 0);
+  const papers = rows || !data.plans.length ? null : <Papers data={data} />;
+  const next = manages ? <Next data={data} onWrite={(plans, again) => setWriting({ plans, again })} /> : null;
   return (
     <Brief
       name={name}
       top={
         <>
-          <LargeThing says={headlineOf(data, at)} />
-          <Line data={data} />
-          {rows || !data.plans.length ? null : <Papers data={data} />}
-          {manages ? <Next data={data} onWrite={(plans, again) => setWriting({ plans, again })} /> : null}
+          <LargeThing says={headlineOf(data, at)} line={useLine(data)} />
+          {papers ? null : next}
         </>
+      }
+      first={
+        papers ? (
+          <>
+            {papers}
+            {next}
+          </>
+        ) : null
       }
     >
       {under ? (
@@ -120,16 +128,6 @@ function useLine(data: Plans): string | null {
   if (other) return by(w.approveOther, w.approveAnyone, { plan: other.named });
   if (data.approved < data.plans.length) return null;
   return data.newer ? w.newer : w.all;
-}
-
-function Line({ data }: { data: Plans }) {
-  const said = useLine(data);
-  const { layout } = useLook();
-  return said ? (
-    <Words tone="mute" balance style={{ marginTop: layout === 'phone' ? 10 : 12, maxWidth: 640 }}>
-      {said}
-    </Words>
-  ) : null;
 }
 
 /** What takes the next plan further, and having the rest written. */
@@ -201,7 +199,7 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
     </>
   );
   return (
-    <View style={{ marginTop: wide ? 20 : 28 }}>
+    <View style={{ marginTop: wide ? 18 : 28 }}>
       {wide ? <View style={{ gap: 8 }}>{both}</View> : <Acts>{both}</Acts>}
       {ask.error ? <NotSaved error={ask.error} why={why(ask.error)} /> : null}
     </View>
@@ -254,7 +252,7 @@ function Papers({ data }: { data: Plans }) {
   // On a tablet, or with a sidebar beside a narrow window, they stand four on a line.
   const wide = (i: number) => (one ? (i ? beside : first) : Math.floor((width - 3 * GAP) / 4));
   return (
-    <View role="list" aria-label={w.shelf} style={{ flexDirection: 'row', flexWrap: one ? 'nowrap' : 'wrap', columnGap: GAP, rowGap: 28, marginTop: 32 }}>
+    <View role="list" aria-label={w.shelf} style={{ flexDirection: 'row', flexWrap: one ? 'nowrap' : 'wrap', columnGap: GAP, rowGap: 28 }}>
       {data.plans.map((p, i) => {
         const at = wide(i);
         return (

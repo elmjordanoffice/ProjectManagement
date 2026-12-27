@@ -56,7 +56,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
     return pages ? [`${pluralise(locale, w.page.pages, pages)}${locale === 'ar' ? '، ' : ', '}${day}`] : [interpolate(w.on[f.state as keyof typeof w.on] ?? '{date}', { date: day })];
   };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap, flexWrap: large ? 'wrap' : 'nowrap', marginTop: phone ? 22 : 32 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap, flexWrap: large ? 'wrap' : 'nowrap' }}>
       {files.map((f, i) => (
         <Filed key={f.id} width={wide(i)} tall={tall} cover={() => <Cover {...of.cover(f)} width={wide(i)} />} name={f.name} record={f.record} notes={noteOf(f, wide(i))} to={f.href ? { href: f.href } : null} />
       ))}
@@ -73,7 +73,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
 export function Readout({ title, rows, lost, width }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; /** That one of them didn't come. */ lost?: ReactNode; /** Beside the pages; without it, under them. */ width?: number }) {
   const { locale } = useLook();
   return (
-    <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560, marginTop: 28 }}>
+    <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560 }}>
       <Heading size="name">{title}</Heading>
       <View style={{ marginTop: 6 }}>
         <Rows label={title}>

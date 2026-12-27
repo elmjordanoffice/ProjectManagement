@@ -70,7 +70,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
     if (!state.ai.available) return <NotHere words={w.off} known={open ? w.elsewhere.words : null} start={open ? { words: w.elsewhere.go, href: `${PAGE_HREF.documents}?add=1` } : undefined} />;
     return <NotHere words={w.needs.words} start={!open ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
   };
-  return <Brief name={w.name} back={<BackTo {...back} />} top={says()} />;
+  return <Brief name={w.name} back={<BackTo {...back} />} waiting={!state?.visible} top={says()} />;
 }
 
 interface PaperOf {

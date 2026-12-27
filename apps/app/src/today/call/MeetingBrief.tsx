@@ -70,13 +70,9 @@ function TheMeeting({ brief }: { brief: Meeting }) {
         )
       }
       top={
-        <>
-          <LargeThing says={{ lines: [says.one, says.two] }} />
-          <View style={{ marginTop: phone ? 20 : 28 }}>
-            <TopicBody brief={brief} size="title" />
-          </View>
-        </>
+        <LargeThing says={{ lines: [says.one, says.two] }} />
       }
+      first={topic === null || (topic.by === 'deputy' && topic.state === 'working') ? null : <TopicBody brief={brief} size="title" />}
     >
       <Band>
         <Sections brief={brief} />
