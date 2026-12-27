@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Fragment, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { corner, placeColours } from '@almodeer/tokens';
 import { frameWords, interpolate, pluralise, spokenCount } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
@@ -36,71 +36,96 @@ const SUB_ROW = 32;
 /** Less than at its start, so the longest of the pages' names, "What the sponsor sees", stands on one line. */
 const SUB_END = 6;
 
+/** From this text size on the word Search has the field to itself: beside its keys it would break. */
+const KEYS_GO = 1.15;
+
 /** A space with more pages than this has room between their groups. A shorter list needs none. */
 const MANY = 8;
 
-/** The pages fade out before the foot, so no row is cut through. */
+/** The rows fade out where there are more of them than can be seen, so none is cut through. */
 const FADE = 24;
-const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
+/** However low the window, the open space's pages keep room for this many of them, and the whole sidebar scrolls instead. */
+const FEWEST = 3;
 
 /**
  * The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge,
- * Deputy and the person. Deputy and the person stand at its foot in a window of any height; what is over them scrolls.
+ * Deputy and the person. All but the pages always stand: the pages scroll in the room that is left to them. Deputy and the person
+ * stay at the foot even in a window too low for the rest, which then scrolls as a whole.
  */
 export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
   const { c, m } = useLook();
   const { spaces, others, here } = facts;
   const bar = useSamePlace();
-  // The line over the foot says that there is more under it than can be seen.
-  const [more, setMore] = useState(false);
-  const reach = useRef({ room: 0, all: 0, at: 0 });
-  const measure = (part: Partial<typeof reach.current>) => {
-    const { room, all, at } = Object.assign(reach.current, part);
-    setMore(all - at - room > FADE);
-  };
-  // The page a person is on is never one of the rows that are scrolled away. The rows are scrolled by hand: in some browsers
-  // `scrollIntoView` also moves the place the keyboard starts from, and the first Tab would miss the way past the bars.
-  const rows = useRef<ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => {
-    if (!isWeb) return;
-    const room = rows.current as unknown as HTMLElement | null;
-    const row = room?.querySelector('[aria-current]')?.getBoundingClientRect();
-    if (!room || !row) return;
-    const { top, bottom } = room.getBoundingClientRect();
-    room.scrollTop += Math.min(row.top - top, Math.max(0, row.bottom - (bottom - FADE)));
-  }, [here.space, here.page]);
+  const { rows, under } = useRows(`${here.space} ${here.page}`);
   return (
     <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
       <ScrollView
-        ref={rows}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onLayout={(e) => measure({ room: e.nativeEvent.layout.height })}
-        onContentSizeChange={(_, all) => measure({ all })}
-        onScroll={(e) => measure({ at: e.nativeEvent.contentOffset.y })}
-        style={[{ flex: 1 }, web({ maskImage: FADED, WebkitMaskImage: FADED, scrollPaddingBottom: FADE })]}
-        contentContainerStyle={{ padding: 12, paddingTop: 10, paddingBottom: FADE }}
+        {...rows}
+        style={[{ flex: 1 }, faded(false, under)]}
+        // A native list measures itself by this, and there all of it scrolls together.
+        contentContainerStyle={[{ padding: 12, paddingTop: 10, paddingBottom: 0 }, web({ maxHeight: '100%' })]}
       >
         <Head facts={facts} opened={opened} onOpen={onOpen} />
         <Tools opened={opened} onOpen={onOpen} onFold={onFold} />
         {spaces.map((space, i) => (
-          <View key={space.id}>
+          <Fragment key={space.id}>
             {i === 1 && facts.around?.kind === 'projects' && facts.around.open ? <Whose name={facts.around.open} /> : null}
             <Pages space={space} facts={facts} />
-          </View>
+          </Fragment>
         ))}
         {others.map((place) => (
           <View key={place.id} style={{ marginTop: spaces.length ? 12 : 0 }}>
             <Row to={{ href: place.href }} words={place.words} icon={place.icon} open={here.space === place.id} on={here.space === place.id} inside={here.inside} />
           </View>
         ))}
+        <View style={{ height: FADE }} />
       </ScrollView>
-      <View style={{ marginHorizontal: 12, paddingTop: 7, paddingBottom: 12, gap: 6, borderTopWidth: 1, borderColor: more ? c.hair : 'transparent' }}>
+      <View style={{ marginHorizontal: 12, paddingTop: 7, paddingBottom: 12, gap: 6, borderTopWidth: 1, borderColor: under ? c.hair : 'transparent' }}>
         {facts.deputy ? <DeputyButton form="row" waiting={facts.deputy.waiting} opened={opened} onOpen={onOpen} /> : null}
         <Account facts={facts} opened={opened} onOpen={onOpen} />
       </View>
     </Glass>
   );
+}
+
+/** Rows that may be more than their room shows. The one a person is on, which `here` tells apart, is brought into sight. */
+function useRows(here: string) {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const reach = useRef({ room: 0, all: 0, at: 0 });
+  const [beyond, setBeyond] = useState({ over: false, under: false });
+  const measure = (part: Partial<typeof reach.current>) => {
+    const { room, all, at } = Object.assign(reach.current, part);
+    // In a browser the sidebar's own rows can reach past what holds them.
+    const under = Math.max(all, isWeb ? (ref.current as unknown as HTMLElement).scrollHeight : 0) - at - room > 1;
+    setBeyond((was) => (was.over === at > 1 && was.under === under ? was : { over: at > 1, under }));
+  };
+  // The rows are scrolled by hand: in some browsers `scrollIntoView` also moves the place the keyboard starts from, and the first
+  // Tab would miss the way past the bars.
+  useEffect(() => {
+    if (!isWeb) return;
+    const room = ref.current as unknown as HTMLElement;
+    const row = room.querySelector('[aria-current]')?.getBoundingClientRect();
+    if (!row) return;
+    const { top, bottom } = room.getBoundingClientRect();
+    room.scrollTop += Math.min(row.top - (top + FADE), Math.max(0, row.bottom - (bottom - FADE)));
+  }, [here]);
+  return {
+    ...beyond,
+    rows: {
+      ref,
+      showsVerticalScrollIndicator: false,
+      scrollEventThrottle: 32,
+      onLayout: (e: LayoutChangeEvent) => measure({ room: e.nativeEvent.layout.height }),
+      onContentSizeChange: (_: number, all: number) => measure({ all }),
+      onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => measure({ at: e.nativeEvent.contentOffset.y }),
+    },
+  };
+}
+
+/** Rows that fade out at an edge there are more behind. */
+function faded(over: boolean, under: boolean) {
+  const mask = `linear-gradient(${over ? 'transparent' : '#000'}, #000 ${FADE}px calc(100% - ${FADE}px), ${under ? 'transparent' : '#000'})`;
+  return web({ maskImage: mask, WebkitMaskImage: mask, scrollPaddingBlock: FADE });
 }
 
 function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' | 'opened' | 'onOpen'>) {
@@ -147,7 +172,7 @@ function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' 
 }
 
 function Tools({ opened, onOpen, onFold }: Pick<SidebarProps, 'opened' | 'onOpen' | 'onFold'>) {
-  const { c, m, touch } = useLook();
+  const { c, m, scale, touch } = useLook();
   const opener = useOpener('search');
   const height = touch ? 44 : 40;
   return (
@@ -165,7 +190,7 @@ function Tools({ opened, onOpen, onFold }: Pick<SidebarProps, 'opened' | 'onOpen
             {m.nav.search}
           </Words>
         </View>
-        <Keys of={SEARCH_KEYS} />
+        {scale < KEYS_GO ? <Keys of={SEARCH_KEYS} /> : null}
       </Target>
       <Target to={{ onPress: onFold }} aria-label={m.shell.collapseSidebar} aria-expanded {...domProps({ 'aria-keyshortcuts': FOLD_KEYS })} style={{ width: height, height, alignItems: 'center', justifyContent: 'center' }}>
         {({ hovered, named }) => (
@@ -200,10 +225,10 @@ function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFa
   const many = space.groups.flat().length > MANY;
   const under = pages.length > 0;
   return (
-    <View style={{ marginBottom: under ? 8 : 0 }}>
+    <>
       <Row to={{ href: space.href }} words={space.words} icon={space.icon} open={open} on={open && !here.page} inside={here.inside} count={space.id === 'today' ? needs : 0} />
       {under ? (
-        <View role="list" aria-label={interpolate(m.nav.pagesIn, { space: space.words })}>
+        <Room name={interpolate(m.nav.pagesIn, { space: space.words })} here={here.page} fewest={Math.min(pages.flat().length, FEWEST)}>
           {pages.map((group, i) => (
             <View key={group[0]?.id} style={{ marginTop: many && i > 0 ? 7 : 0 }}>
               {group.map((page) => (
@@ -213,8 +238,26 @@ function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFa
               ))}
             </View>
           ))}
-        </View>
+        </Room>
       ) : null}
+    </>
+  );
+}
+
+/** The open space's pages, in the room that is left between the places. A line stands at an edge there are more pages behind. */
+function Room({ name, here, fewest, children }: { name: string; here: string | undefined; fewest: number; children: ReactNode }) {
+  const { c } = useLook();
+  const { rows, over, under } = useRows(`${here}`);
+  const line = (more: boolean) => <View style={{ height: 1, marginStart: 46, marginEnd: SUB_END, backgroundColor: more ? c.hair : undefined }} />;
+  return (
+    <View style={{ flexShrink: 1, minHeight: fewest * SUB_ROW, marginBottom: 8 }}>
+      {line(over)}
+      <ScrollView {...rows} style={[{ flexGrow: 0 }, faded(over, under)]}>
+        <View role="list" aria-label={name}>
+          {children}
+        </View>
+      </ScrollView>
+      {line(under)}
     </View>
   );
 }

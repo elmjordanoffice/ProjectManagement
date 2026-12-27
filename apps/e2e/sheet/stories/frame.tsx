@@ -465,6 +465,8 @@ export default {
       }),
   }),
   long: whole({ facts: manager((say) => ({ around: { kind: 'project', name: say(LONG, LONG_AR), initials: 'NA', goLive: { ...QAMAR, due: { on: '2027-06-15', or: '2027-06-22' } } }, me: { ...LAYLA, name: say('Abdulrahman bin Abdulaziz Al-Mutairi', 'عبدالرحمن بن عبدالعزيز المطيري') }, needs: 12 })) }),
+  /** A name of two lines, and the last of Plan’s twelve pages: more than a laptop's sidebar has room for. */
+  'long-plan': whole({ facts: manager((say) => ({ around: { kind: 'project', name: say('Qamar patient portal, phase two of three', 'بوابة المرضى في مستشفى Qamar، المرحلة الثانية من ثلاث'), initials: 'QP', goLive: QAMAR }, here: { space: 'plan', page: 'whatIf' } })), is: { back: { words: 'Plan', href: '/plan' } } }),
   invited: whole({ facts: manager((say) => ({ invited: say('You have an invitation waiting', 'لديك دعوة بانتظارك') })), open: 'account', invited: true }),
 
   /** What each of the others sees. */
