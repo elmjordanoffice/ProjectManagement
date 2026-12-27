@@ -1,6 +1,5 @@
-import type { ContractItemKind } from '@almodeer/domain';
 import { describe, expect, it } from 'vitest';
-import { byHandWords, handAdded, handSaid } from './byHandWords';
+import { byHandWords, handAdded, handSaid, type AddedKind } from './byHandWords';
 import { ISOLATE_END, ISOLATE_START } from './format';
 
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '').replaceAll('\u00a0', ' ');
@@ -26,7 +25,7 @@ describe('a fact added by hand', () => {
   it('can be of every kind that the contract gives, each with its words in both languages', () => {
     for (const locale of ['en', 'ar'] as const) {
       const w = byHandWords(locale);
-      const kinds = Object.keys({ deliverable: 0, acceptance_criterion: 0, obligation: 0, milestone: 0, payment_term: 0, penalty: 0, scope: 0, party: 0, agreement: 0 } satisfies Record<ContractItemKind, 0>) as ContractItemKind[];
+      const kinds = Object.keys({ deliverable: 0, acceptance_criterion: 0, obligation: 0, milestone: 0, payment_term: 0, penalty: 0, scope: 0, party: 0, agreement: 0 } satisfies Record<AddedKind, 0>) as AddedKind[];
       for (const kind of kinds) for (const of of [w.kinds, w.titles, w.added]) expect(of[kind], `${locale} ${kind}`).toMatch(/\S/);
     }
   });
