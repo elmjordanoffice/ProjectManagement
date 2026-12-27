@@ -9,13 +9,19 @@ export const archivePageEn = {
   open: [plural({ one: '1 thing still open', other: '{count} things still open' }), 'before archiving'] as [Plural, string],
   kept: ['Everything is kept', 'and ready to archive'] as string[],
   soFar: ['Everything is kept', 'so far'] as string[],
+  /** Where a reason stands in the place of something that isn't kept. */
+  clear: ['Nothing still open', 'before archiving'] as string[],
+  clearSoFar: ['Nothing still open', 'so far'] as string[],
   archived: 'Archived on {date}',
   counted: '{met} of {total} checks are in place',
+  /** After the count: those that a reason settles. */
+  countedAnswered: plural({ one: '1 is answered with a reason', other: '{count} are answered with a reason' }),
   onlyRead: 'Everything here can still be read, and nothing can be changed.',
   notYet: 'A project is archived from its last stage, Closing.',
   stages: 'Open Stages',
   others: 'Also open',
   inPlace: 'In place',
+  withReason: 'Answered with a reason',
   /** Over the checks that had nothing of their kind to look at. */
   nothing: 'Nothing to check',
   left: 'Left open',

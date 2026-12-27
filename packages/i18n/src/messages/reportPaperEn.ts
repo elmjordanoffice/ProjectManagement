@@ -158,6 +158,7 @@ export const reportPaperEn = {
     by: 'Made on {date} by {name}',
     opened: plural({ one: 'Opened once, on {date}', other: 'Opened {count} times, the last on {date}' }),
     notOpened: 'Not opened yet',
+    neverOpened: 'Never opened',
     stop: 'Stop it',
     stopSaid: 'Stop the link made on {date}',
     managerOnly: 'Only the project manager makes a link or stops one.',

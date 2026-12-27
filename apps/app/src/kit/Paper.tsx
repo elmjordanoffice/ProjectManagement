@@ -411,7 +411,8 @@ export function Beside({ note, part, as }: { note: PartNote; part: number; /** W
   const under = !!covered && covered.key !== key && y + off + height > covered.y && y + off < covered.y + covered.height;
   // The line ends at a card's edge, or 10 before plain words.
   const clear = note.asks || open ? 0 : 10;
-  const bent = off > (note.line ? 3 : 0);
+  // A note a few points lower than its line is still beside it: a step so small in the line would only look like a slip.
+  const bent = off > 7;
   const joined = !note.line || note.line.lit || open;
   const line = { position: 'absolute', backgroundColor: c.control } as const;
   const from = -gap + (note.line ? 2 : 8);
@@ -421,7 +422,7 @@ export function Beside({ note, part, as }: { note: PartNote; part: number; /** W
       <View pointerEvents="box-none" role={as} {...domProps({ lang: reader, dir })} style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, direction: dir }}>
         <View role="note" style={[{ position: 'absolute', top: start + off, start: sheet.words + sheet.inside + gap, width: NOTES }, under ? { opacity: 0, pointerEvents: 'none' } : null, under ? web({ visibility: 'hidden' }) : null]}>
           {!joined ? null : !bent ? (
-            <View style={[line, { top: first - 0.75, start: from, width: -from - clear, height: 1.5 }]} />
+            <View style={[line, { top: first - 0.75 - off, start: from, width: -from - clear, height: 1.5 }]} />
           ) : (
             <>
               <View style={[line, { top: first - 0.75 - off, start: from, width: -from - 16, height: 1.5 }]} />

@@ -86,7 +86,7 @@ test('H17: Hana asks across all her projects and reads each sentence over the qu
 
   // In Arabic, the answer is in Arabic, citing the English clause.
   const again = await ask(page, Q3, 'All my projects');
-  await expect(again.getByText('تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.')).toBeVisible();
+  await expect(again.getByText('يمنح البند 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.')).toBeVisible();
   await expect(again.getByText('“return the signed acceptance certificate within ten working days of each delivery”', { exact: true })).toBeVisible();
   await page.context().close();
 });

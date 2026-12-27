@@ -154,7 +154,7 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await answerIn(p, ar);
-        await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من \u2068?المادة 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
+        await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من \u2068?البند 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
         await expect(p).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
         // The clause stands in the agreement with the words that were quoted marked.
         const clause = p.getByText(/^The Customer shall approve the hosting environment/);
