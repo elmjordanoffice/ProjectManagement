@@ -125,3 +125,8 @@ export function endOf(locale: Locale, today: string, row: Row, more: { open: Pre
     ...(row.figuresFailed ? { lost: { onAgain: more.onAgain } } : {}),
   };
 }
+
+/** How much of an archived project's keeping period has gone by, from the day it was archived; null where it is kept until someone deletes it. */
+export function keptShare({ archivedOn, keepUntil }: { archivedOn: string; keepUntil: string | null }, today: string): number | null {
+  return keepUntil ? Math.min(1, Math.max(0, calendarDaysBetween(archivedOn, today)) / Math.max(1, calendarDaysBetween(archivedOn, keepUntil))) : null;
+}
