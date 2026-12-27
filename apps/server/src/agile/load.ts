@@ -374,11 +374,7 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
     answers.set(a.task_id, { taskId: a.task_id, outcome: a.outcome, reason: a.reason, productOwner: a.po, recordedBy: a.recorder, evidence: a.evidence, onDay: a.on_day });
   }
 
-  const shares = (
-    await tx.execute<{ id: string; party_id: string; subject: ShareView['subject']; task_id: string | null; release_id: string | null }>(
-      sql`select id, party_id, subject, task_id, release_id from backlog_share where project_id = ${projectId} and stopped_at is null order by shared_at`,
-    )
-  ).rows.map((s): ShareView => ({ id: s.id, partyId: s.party_id, subject: s.subject, subjectId: (s.task_id ?? s.release_id)! }));
+  const shares = await readShares(tx, projectId);
 
   const parties = (
     await tx.execute<{ id: string; name: string; kind: 'client' | 'vendor' }>(
@@ -490,8 +486,16 @@ export function forecastsOf(data: AgileData): ReleaseForecast[] {
   return releaseForecasts({ today: data.today, releases: releaseRows(data), items, sprints: data.sprints, estimates: data.setup.estimates, sprintWeeks: data.setup.sprintWeeks, calendar: data.calendar });
 }
 
+/** What of the backlog is shared with a party now. */
+export async function readShares(tx: Tx, projectId: string): Promise<ShareView[]> {
+  const rows = await tx.execute<{ id: string; party_id: string; subject: ShareView['subject']; task_id: string | null; release_id: string | null }>(
+    sql`select id, party_id, subject, task_id, release_id from backlog_share where project_id = ${projectId} and stopped_at is null order by shared_at`,
+  );
+  return rows.rows.map((s) => ({ id: s.id, partyId: s.party_id, subject: s.subject, subjectId: (s.task_id ?? s.release_id)! }));
+}
+
 /** The ids shared with any party: by the item, its epic or its release. */
-export function sharedWith(data: AgileData, item: Pick<ItemView, 'id' | 'epicId' | 'releaseId'>): string[] {
+export function sharedWith(data: Pick<AgileData, 'shares'>, item: Pick<ItemView, 'id' | 'epicId' | 'releaseId'>): string[] {
   return [
     ...new Set(
       data.shares

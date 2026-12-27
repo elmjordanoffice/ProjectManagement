@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import type { Locale } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { useLook, Words } from '../kit';
 import { edge } from '../kit/edge';
@@ -8,11 +9,13 @@ import { moveTo } from '../kit/parts/keys';
 import { Target } from '../kit/Target';
 import { Icon } from '../ui/Icon';
 import { CheckIcon } from '../ui/icons';
-import { isWeb } from '../ui/web';
+import { domProps, isWeb } from '../ui/web';
 
 export interface PictureChoice<Id extends string> {
   id: Id;
   words: string;
+  /** The words are in this language, whatever the reader's. */
+  language?: Locale;
   picture: ReactNode;
 }
 
@@ -38,10 +41,10 @@ export function PictureChoices<Id extends string>({ label, choices, chosen, onCh
   const least = layout === 'phone' && scale < 1.3 ? 84 : NARROWEST * Math.max(1, scale / 1.3);
   return (
     <View role="radiogroup" aria-label={label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 18 }}>
-      {choices.map(({ id, words, picture }, i) => {
+      {choices.map(({ id, words, language, picture }, i) => {
         const on = id === chosen;
         return (
-          <Target key={id} to={{ onPress: () => onChoose(id) }} role="radio" aria-checked={on} aria-label={words} tabIndex={i === at ? 0 : -1} gives style={{ flexGrow: 1, flexShrink: 1, flexBasis: least, minWidth: 0, maxWidth: layout === 'phone' ? undefined : WIDEST * Math.max(1, scale), gap: 10, borderRadius: corners.choice }}>
+          <Target key={id} {...domProps({ lang: language })} to={{ onPress: () => onChoose(id) }} role="radio" aria-checked={on} aria-label={words} tabIndex={i === at ? 0 : -1} gives style={{ flexGrow: 1, flexShrink: 1, flexBasis: least, minWidth: 0, maxWidth: layout === 'phone' ? undefined : WIDEST * Math.max(1, scale), gap: 10, borderRadius: corners.choice }}>
             {({ hovered }) => (
               <>
                 <View aria-hidden style={{ paddingTop: TALL, borderRadius: corners.choice, overflow: 'hidden' }}>

@@ -38,6 +38,14 @@ test('an English page waits for Inter alone, and Arabic letters come for the wor
   await expect.poll(() => page.evaluate((weight) => [...document.fonts].find(({ family }) => family.replace(/["']/g, '') === weight)!.status, weight)).toBe('loaded');
   // The next visit has it from the start, and waits for no other.
   expect(await page.evaluate(() => localStorage.getItem('almodeer.letters')!.split(' ').sort())).toEqual([weight, ...INTER]);
+  // The rest of them come once somebody is about to change to Arabic, so that the page has its words as it turns.
+  await expect
+    .poll(async () => {
+      await page.mouse.move(0, 0);
+      await other.hover();
+      return asked();
+    })
+    .toEqual([...PLEX, ...INTER]);
 });
 
 test('an Arabic page is drawn once its own letters and its figures’ are here', async ({ page }) => {

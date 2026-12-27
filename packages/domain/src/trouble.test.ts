@@ -26,6 +26,16 @@ describe('due', () => {
     expect(dueOf({ ...all, deadline: null, baselineFinish: null })).toEqual({ due: '2027-04-25', dueSource: 'plan' });
   });
 
+  it('is the last day of its sprint for an item in one, whatever a baseline saved in an earlier sprint has', () => {
+    const carried = { deadline: null, baselineFinish: '2027-03-04', finish: '2027-03-25' };
+    expect(dueOf({ ...carried, inSprint: true })).toEqual({ due: '2027-03-25', dueSource: 'plan' });
+    expect(dueOf({ ...carried, inSprint: true, deadline: '2027-03-18' })).toEqual({ due: '2027-03-18', dueSource: 'deadline' });
+    // Not moved since, its date is still the one first agreed.
+    expect(dueOf({ ...carried, inSprint: true, baselineFinish: '2027-03-25' })).toEqual({ due: '2027-03-25', dueSource: 'baseline' });
+    // Work outside a sprint is held to its baseline.
+    expect([true, false].map((inSprint) => troubleOf([piece('x', { ...carried, inSprint, status: 'in_progress' })], TODAY).get('x')!.late)).toEqual([false, true]);
+  });
+
   it('is the earlier of two while the contract gives two, whichever was entered second', () => {
     const at = { deadline: '2027-04-30', baselineFinish: '2027-04-18', finish: '2027-04-25' };
     expect(dueOf({ ...at, altDeadline: '2027-03-05' })).toEqual({ due: '2027-03-05', dueSource: 'deadline' });

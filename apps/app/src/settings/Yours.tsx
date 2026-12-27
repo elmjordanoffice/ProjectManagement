@@ -100,6 +100,7 @@ function Language() {
         choices={LANGUAGES.map(({ id, words, letters }) => ({
           id,
           words,
+          language: id,
           picture: (
             <View style={{ alignSelf: 'stretch', flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.quiet }}>
               <Words as="title">{letters}</Words>
