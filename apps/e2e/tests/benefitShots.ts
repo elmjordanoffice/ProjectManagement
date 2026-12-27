@@ -6,7 +6,7 @@ import { ensureBenefits, restored, VALUES_FILE } from './benefits-fixture';
 import { ensureKnowledge } from './knowledge-fixture';
 import { like, loads, localeOf, notLoaded, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
-import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
+import { dayIs, ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5b, benefits after go-live (docs/closure-and-portfolio.md section
@@ -40,7 +40,7 @@ export interface BenefitShot {
 /** QLR with its benefits on a day, as Hana reads the project list. */
 const on = (day: string) => async (request: APIRequestContext) => {
   const played = await ensureBenefits(request);
-  await moveDay(request, day);
+  await dayIs(request, day);
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   return played.project;
 };
@@ -97,7 +97,7 @@ const REVISED = {
 const noBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   const project = await ensureWadiGhaim(request);
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   return project;
 };
 
@@ -382,7 +382,7 @@ const archivedDue = async (request: APIRequestContext) => {
 /** The archived QLR on 3 May 2027, the day after B1's target date of 30 April passed with 2,350 calls a month against 1,500. */
 const pastTarget = async (request: APIRequestContext) => {
   const project = await archivedDue(request);
-  await moveDay(request, '2027-05-03');
+  await dayIs(request, '2027-05-03');
   return project;
 };
 
@@ -409,7 +409,7 @@ const measuredAgain = async (request: APIRequestContext) => {
 /** The Qamar patient portal with its benefits confirmed as step 3b's drafts give them, before its go-live. */
 const qppBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   // The registers are drafted from the contract's reading, as journey R1 drafts them.
   await ensureReading(request);
   await confirmFacts(request);
