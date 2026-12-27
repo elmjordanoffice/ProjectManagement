@@ -321,20 +321,27 @@ describe('how late a thing is', () => {
 /**
  * «البند» is a clause of the contract. An item of the backlog is «بند عمل» wherever a clause can stand on the page: a release and
  * its forecast, project health, and the sprints and releases of a report. On the backlog, the board and in a sprint, where no
- * clause stands, it is «بند» (decision of 27 December 2026). It is never «عنصر».
+ * clause stands, it is «بند» (decision of 27 December 2026). A sentence that has said the full name may say «بند» after it. It is
+ * never «عنصر».
  */
 const BESIDE_A_CLAUSE: Record<string, unknown> = {
   'foresight.releases': ar.foresight.releases,
   'flow.forecast': ar.flow.forecast,
   'agile.phrases': [ar.agile.phrases.workItems, ar.agile.phrases.workItemsOf],
-  'agile.release.left': ar.agile.release.left,
+  'agile.release.left': [ar.agile.release.left.notDone, ar.agile.release.left.waiting],
   'agile.release.method': ar.agile.release.method,
   'rituals.reports': ar.rituals.reports,
   'backlogPage.one': backlogPageAr.one,
   'healthPage.checks': [healthPageAr.checks.items_unanswered, healthPageAr.checks.items_without_criteria],
 };
 const SHORT_ITEM = /(?<![\u0621-\u064A])[وفبكل]?(?:ال|لل)?(?:بند|بندان|بندين|بندا|بنود|بنودا|عنصر|عنصران|عنصرين|عنصرا|عناصر)(?![\u0621-\u064A])(?! (?:ال)?عمل(?![\u0621-\u064A]))/;
-const saysItemShort = (said: string) => SHORT_ITEM.test(said.replace(/[\u064B-\u0652]/g, ''));
+const FULL_ITEM = /(?<![\u0621-\u064A])[وفبكل]?(?:ال|لل)?(?:بند|بندا|بندي|بنود) (?:ال)?عمل(?![\u0621-\u064A])/;
+/** A sentence with a short name before any full one. */
+const saysItemShort = (said: string) =>
+  said
+    .replace(/[\u064B-\u0652]/g, '')
+    .split(/(?<=\.) /)
+    .some((sentence) => SHORT_ITEM.test(sentence.split(FULL_ITEM)[0]!));
 
 describe('an item of the backlog where a clause can stand', () => {
   it('has its full name, «بند عمل»', () => {
@@ -348,7 +355,7 @@ describe('an item of the backlog where a clause can stand', () => {
   });
 
   it('in the lines of a release', () => {
-    const release = { name: null, number: 1, case: 'forecast' as const, unit: 'items' as const, scope: 12, done: 3, leftWithBefore: 9, perSprint: 3, lastThree: [2, 3, 4], sprintsNeeded: 3, likely: '2027-04-22', plannedOn: '2027-04-08', deliveredOn: null };
+    const release = { name: '', number: 1, case: 'forecast' as const, unit: 'items' as const, scope: 12, done: 3, leftWithBefore: 9, perSprint: 3, lastThree: [2, 3, 4], sprintsNeeded: 3, likely: '2027-04-22', plannedOn: '2027-04-08', deliveredOn: null };
     const w = sprintPageWords('ar', '2027-03-10');
     const how = releaseMethod('ar', release)!;
     const said = [

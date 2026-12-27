@@ -544,7 +544,7 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | How the work runs | طريقة العمل | The project's delivery approach, one of Step by step «خطوة بخطوة», Sprints «دورات قصيرة», Mixed «مختلط» (D10) or Continuous flow «تدفّق مستمر» (E46). Replaces "Delivery approach" «نهج التنفيذ» |
 | Sprint | دورة (دورات) | A fixed time box of one to four weeks with a goal, in which the team builds items from the backlog. Not «سبرنت» |
 | Backlog | قائمة العمل | The ordered list of what is still to build. Its items «بنود» are stories «قصص», bugs «أعطال» and tasks; an epic «محور» groups stories |
-| Item, where a clause can stand | بند عمل (بنود عمل) | An item of the backlog by its full name, on every page where a clause of the contract, «البند», can stand beside it: a release and its forecast, Project health, and a report. On the backlog, the board and in a sprint it is «بند». Never «عنصر» |
+| Item, where a clause can stand | بند عمل (بنود عمل) | An item of the backlog by its full name, on every page where a clause of the contract, «البند», can stand beside it: a release and its forecast, Project health, and a report. A sentence that has said the full name may say «بند» after it. On the backlog, the board and in a sprint it is «بند». Never «عنصر» |
 | Release | إصدار | Items handed over together, usually for a contract milestone |
 | Points | نقاط | The team's estimate of an item's size. Used only for estimates; second-opinion points stay «ملاحظات» |
 | Product owner, Team lead, Team | مالك المنتج، قيادة الفريق، الفريق | The agile responsibilities (D10): who orders and accepts the work, who keeps the sprints and the board, and who builds |

@@ -314,7 +314,7 @@ export const healthPageAr: typeof healthPageEn = {
     lackJoin: '، ',
     lackLast: ' و',
     said: 'معرّض للخطر بحسب {name} في {date}',
-    willMiss: 'سيفوت موعده بحسب {name} في {date}',
+    willMiss: 'سيتأخر عن موعده بحسب {name} في {date}',
     decidesEnd: 'يحدد موعد الانتهاء',
     noMessage: 'بلا رسالة مخططة',
     lastWord: 'آخر خبر في {date}',

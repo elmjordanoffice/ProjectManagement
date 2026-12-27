@@ -273,7 +273,7 @@ export function releaseMethod(locale: Locale, r: ReleaseForWords): { title: stri
       { lead: interpolate(u.left, { left }), body: interpolate(u.leftBody, { release: own(locale, releaseNameOf(locale, r)) }) },
       {
         lead: u.atPace,
-        body: interpolate(u.atPaceBody, { left, sprints: countPhrase(locale, 'sprints', r.sprintsNeeded ?? 0, 'of'), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }),
+        body: interpolate(u.atPaceBody, { left: countPhrase(locale, r.unit, r.leftWithBefore), sprints: countPhrase(locale, 'sprints', r.sprintsNeeded ?? 0, 'of'), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }),
       },
     ],
     closing: u.closing,
@@ -290,7 +290,7 @@ function flowMethod(locale: Locale, r: ReleaseForWords, f: NonNullable<ReleaseFo
     lines: [
       { lead: interpolate(m.perWeek, { average: workPhrase(locale, 'items', f.perWeek) }), body: interpolate(m.perWeekBody, { list: list(locale, f.weeks.map((n) => number(locale, n))) }) },
       { lead: interpolate(m.left, { left }), body: interpolate(m.leftBody, { release: own(locale, releaseNameOf(locale, r)) }) },
-      { lead: m.atPace, body: interpolate(m.atPaceBody, { left, weeks: pluralise(locale, all(locale).flow.phrases.weeksOf, f.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
+      { lead: m.atPace, body: interpolate(m.atPaceBody, { left: countPhrase(locale, 'items', r.leftWithBefore), weeks: pluralise(locale, all(locale).flow.phrases.weeksOf, f.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
     ],
     closing: m.closing,
   };
