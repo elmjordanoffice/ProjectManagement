@@ -758,12 +758,16 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     const handover = { taskId: planId('handover'), deliveredOn: '2027-03-10', reviewRuleId: null, payFactId: warranty.id };
     await expect(l.api('hana').acceptance.deliver.mutate(handover)).rejects.toSatisfy(because('instalmentClaimed'));
     await l.api('layla').outgoing.cancel.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
+    // A new one starts from the day and the words that were given for it, until a delivery claims the instalment.
+    const { instead } = await managerDoc('layla', event.id);
+    expect(instead).toMatchObject({ request: null, delivery: null, event: { factId: warranty.id, trigger: warranty.fields.trigger, on: '2027-03-01' } });
     const delivered = await l.api('hana').acceptance.deliver.mutate(handover);
     expect((await l.api('layla').acceptance.forTask.query({ taskId: planId('handover') })).delivery).toMatchObject({ id: delivered.id, status: 'delivered' });
     // Claimed by the delivery now, the instalment is refused to a second request for an event.
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: warranty.id, on: '2027-03-01', note: 'The warranty period ended.' })).rejects.toSatisfy(
       because('instalmentClaimed'),
     );
+    expect((await managerDoc('layla', event.id)).instead).toEqual({ request: null, delivery: null, event: null });
   });
 
   it('lists the project’s deliveries for the Overview: those not answered in time, and accepted milestones still open in the plan', async () => {
@@ -792,9 +796,23 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect((await l.api('hana').dates.prepare.mutate({ projectId: P })).waiting).toEqual([{ acceptanceId: m6.id, problem: 'choose_method' }]);
     expect(await l.api('hana').payments.fromAcceptance.mutate({ acceptanceId: m6.id })).toEqual({ ok: false, problem: 'choose_method' });
     await expect(l.api('hana').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' })).rejects.toSatisfy((e) => message(e) === 'notAllowed');
+    // The milestone's own page and its share in the contract say what it waits for, with both sums; nothing asks for the day it happened.
+    const sums = { percent: 30, percentage: '144000000', amount: '100000000', currency: 'SAR', digits: 2 };
+    const unrequested = async (who: 'hana' | 'layla') => (await l.api(who).acceptance.forTask.query({ taskId: planId('m6') })).delivery!.unrequested;
+    const share = async (who: 'hana' | 'layla') => (await l.api(who).contractPage.view.query({ projectId: P })).shares.find((s) => s.trigger.includes('Go-live'))!;
+    expect(await unrequested('hana')).toEqual({ acceptanceId: m6.id, cancelled: null, problem: 'choose_method', choice: sums });
+    expect(await share('layla')).toMatchObject({ request: null, delivery: { unrequested: { acceptanceId: m6.id, problem: 'choose_method', choice: sums } } });
+    // Today names it for the project manager, and for nobody else.
+    const onToday = async (who: 'hana' | 'layla') => (await l.api(who).matters.list.query({ projectId: P })).later.filter((r) => r.milestone);
+    expect(await onToday('layla')).toEqual([{ key: `payment-${planId('m6')}`, kind: 'sum', count: 1, milestone: { taskId: planId('m6'), name: 'Go-live' } }]);
+    expect(await onToday('hana')).toEqual([]);
     const composed = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' });
     if (!composed.ok || !composed.id) throw new Error('expected a payment request');
+    expect(await unrequested('layla')).toBeNull();
+    expect(await onToday('layla')).toEqual([]);
+    expect((await share('layla')).delivery).toEqual({ unrequested: null });
     let doc = await managerDoc('layla', composed.id);
+    expect(doc.instead).toBeNull();
     expect(doc.method).toBe('amount');
     expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000.00');
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).waiting).toEqual([]);
@@ -810,10 +828,35 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await l.api('layla').outgoing.cancel.mutate({ id: composed.id, version: doc.version });
     expect(await l.api('hana').dates.prepare.mutate({ projectId: P })).toMatchObject({ composed: 0, waiting: [] });
     expect((await l.owner.query('select status from outgoing where acceptance_id = $1', [m6.id])).rows).toEqual([{ status: 'cancelled' }]);
+    // It isn't on Today either: that was their decision.
+    expect(await onToday('layla')).toEqual([]);
+    // Where they meet it: the milestone, its share in the contract, and the page of the request they cancelled.
+    const sequence = doc.sequence;
+    expect(await unrequested('layla')).toEqual({ acceptanceId: m6.id, cancelled: sequence, problem: 'choose_method', choice: sums });
+    expect((await share('layla')).delivery!.unrequested).toMatchObject({ cancelled: sequence });
+    expect((await managerDoc('layla', composed.id)).instead).toEqual({ request: null, delivery: await unrequested('layla'), event: null });
     const again = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' });
     if (!again.ok || !again.id) throw new Error('expected a payment request');
     expect(again.id).not.toBe(composed.id);
-    expect(docText((await managerDoc('layla', again.id)).doc)).toContain('Amount requested: SAR 1,000,000.00');
+    doc = await managerDoc('layla', again.id);
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000.00');
+    expect(await unrequested('layla')).toBeNull();
+    expect((await managerDoc('layla', composed.id)).instead).toEqual({ request: { id: again.id, sequence: doc.sequence }, delivery: null, event: null });
+
+    // It was cancelled because the term was read wrong. Once that is put right, what they ask for by hand follows it, and
+    // nobody else's does: to the co-manager the term has changed since the delivery.
+    await l.api('layla').outgoing.cancel.mutate({ id: again.id, version: doc.version });
+    const read = await instalment(l, 'Go-live');
+    await l.api('layla').reading.review.mutate({ action: 'correct', itemId: read.id, version: read.version, fields: { ...read.fields, amount: null, currency: null } });
+    expect(await unrequested('hana')).toMatchObject({ cancelled: doc.sequence, problem: 'instalment_changed' });
+    expect(await l.api('hana').payments.fromAcceptance.mutate({ acceptanceId: m6.id })).toEqual({ ok: false, problem: 'instalment_changed' });
+    expect(await unrequested('layla')).toEqual({ acceptanceId: m6.id, cancelled: doc.sequence, problem: null, choice: null });
+    const right = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id });
+    if (!right.ok || !right.id) throw new Error('expected a payment request');
+    doc = await managerDoc('layla', right.id);
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,440,000.00');
+    expect(doc.sources.map((s) => s.state)).not.toContain('changed');
+    expect(await l.api('layla').outgoing.approve.mutate({ id: right.id, version: doc.version })).toMatchObject({ version: expect.any(Number) });
   });
 });
 

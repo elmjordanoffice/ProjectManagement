@@ -9,6 +9,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { managesOrganisation } from '@almodeer/domain';
 import { commitmentPageWords, type CommitmentPageWords, type TeamPageWords } from '@almodeer/i18n';
 import { Say } from '../commitments/page/Say';
 import { piecesOf, standing, type Piece } from '../commitments/page/view';
@@ -21,7 +22,8 @@ import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { usePeople, useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
-import { stateOf } from '../team/Crew';
+import { CorrectPanel } from '../team/CorrectPanel';
+import { guestSays, invitable, Make, stateOf } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
@@ -66,15 +68,18 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
   const project = useProject();
   const invitations = useInvitations();
   const { copy, byHand } = useCopy();
-  const [beside, setBeside] = useState<{ what: 'invite' } | { what: 'invitation'; id: string } | null>(null);
+  const [beside, setBeside] = useState<{ what: 'invite' | 'correct' } | { what: 'invitation'; id: string } | null>(null);
   const invites = !!project.data?.can.invite && !here?.archivedOn;
+  const edits = !!project.data?.can.manage && !here?.archivedOn;
+  const owns = managesOrganisation(orgRole);
   // Whoever may invite reads who was invited already: until that is there, nobody is said to have no way in, or invited again.
   const asks = invites && !person.hasAccount && !invitations.data;
   const sent = asks ? undefined : invitationOf(person, invitations.data ?? []);
   const { email } = person;
   const p = w.person;
-  if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
-  if (beside) return <InvitationPanel id={beside.id} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
+  if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} adds={edits} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
+  if (beside?.what === 'correct') return <CorrectPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside(null)} onClose={onClose} />;
+  if (beside?.what === 'invitation') return <InvitationPanel id={beside.id} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
   // Whether our own people can sign in isn't a guest's to be told; that somebody is gone from the project is.
   const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
   const shut = person.hasAccount || asks || (orgRole === 'guest' && person.onProject) ? null : sent ? stateOf(sent, w) : none;
@@ -94,7 +99,7 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
               ) : (
                 p.noEmail
               ),
-              shut,
+              ...(sent ? [shut] : (guestSays(person, owns, w) ?? [shut])),
             ]}
           />
           {asks && invitations.error ? <InvitationGone error={invitations.error} onRetry={() => void invitations.refetch()} /> : null}
@@ -102,7 +107,7 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
             <Loading blocks={[{ kind: 'title' }, { kind: 'button' }]} />
           ) : (
             <Acts>
-              {shut && invites ? (
+              {shut && invites && (sent || invitable(person, owns)) ? (
                 <Act small said={sent ? w.openOfOf(person.name) : w.inviteOf(person.name)} onPress={() => setBeside(sent ? { what: 'invitation', id: sent.id } : { what: 'invite' })}>
                   {sent ? w.link.open : w.invite}
                 </Act>
@@ -120,6 +125,12 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
               {sees && party.kind !== 'internal' ? (
                 <Act small href={`/plan/team/${party.id}`} before={onClose} said={w.actOf(w.theirPage, party.name)}>
                   {w.theirPage}
+                </Act>
+              ) : null}
+              {owns && person.guestOnOurs && person.hasAccount ? <Make of={person} w={w} /> : null}
+              {edits && person.onProject ? (
+                <Act small said={w.correctOf(person.name)} onPress={() => setBeside({ what: 'correct' })}>
+                  {w.correcting.act}
                 </Act>
               ) : null}
             </Acts>

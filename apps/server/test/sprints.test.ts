@@ -24,6 +24,8 @@ afterAll(async () => {
 });
 
 const current = (who: Parameters<Played['api']>[0] = 'yousef') => t.api(who).sprints.current.query({ projectId: t.wg.project });
+/** A piece of work as the client's product owner, who holds it, reads it on their own page. */
+const theirs = async (taskId: string) => (await t.api('reem').commitments.party.query({ projectId: t.wg.project })).commitments.find((p) => p.taskId === taskId);
 /** The name of an item planned into Sprint 4 and taken out again before its close. */
 let passingThrough = '';
 
@@ -125,6 +127,17 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     passingThrough = extra.name;
   });
 
+  it('has the plan’s dates saved while Sprint 4 runs, for what moves to be measured against', async () => {
+    await t.api('hana').plan.saveBaseline.mutate({ projectId: t.wg.project });
+    const { tasks, people } = (await t.api('layla').plan.get.query({ projectId: t.wg.project }))!;
+    const item = tasks.find((x) => x.name === 'Choose a branch for pick-up')!;
+    expect(item).toMatchObject({ due: '2027-03-11', baseline: { finish: '2027-03-11' } });
+    // Reem Khatib of the client takes it on with its owner, and reads the day first agreed for it.
+    const reem = { personId: people.find((p) => p.name === 'Reem Khatib')!.id, allocation: 100 };
+    await t.api('layla').plan.assignMany.mutate({ projectId: t.wg.project, tasks: [{ taskId: item.id, assignees: [...item.assignees, reem], expected: item.assignees }] });
+    expect(await theirs(item.id)).toMatchObject({ due: '2027-03-11', agreed: true });
+  });
+
   it('prepares each unfinished item for Sprint 5, lists the done items waiting for an answer, and closes with one change on 11 March', async () => {
     t.day('2027-03-11');
     const sheet = await t.api('yousef').sprints.closeSheet.query({ projectId: t.wg.project });
@@ -189,6 +202,21 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     const s5 = await current('yousef');
     expect(s5.sprint).toMatchObject({ number: 5, startedOn: '2027-03-11' });
     expect(s5.burndown).toMatchObject({ case: 'running', start: 29 });
+  });
+
+  it('has an item carried over due on Sprint 5’s last day, so not late, while the plan still says how far it moved from its baseline (section 17.2)', async () => {
+    t.day('2027-03-14');
+    const lastDay = (await current('yousef')).sprint!.endsOn;
+    expect(lastDay).toBe('2027-03-25');
+    const plan = (await t.api('layla').plan.get.query({ projectId: t.wg.project }))!;
+    const carried = plan.tasks.find((x) => x.name === 'Choose a branch for pick-up')!;
+    expect(carried).toMatchObject({ due: lastDay, late: false, finish: lastDay, baseline: { finish: '2027-03-11' }, variance: { finishDays: 10 } });
+    const { commitments } = await t.api('layla').commitments.list.query({ projectId: t.wg.project });
+    expect(commitments.find((c) => c.taskId === carried.id)).toMatchObject({ due: lastDay, overdue: false, reasons: [] });
+    // The client's own page is given no date for it: the new day is our plan's until somebody writes it as a deadline.
+    expect(await theirs(carried.id)).toMatchObject({ due: null, agreed: false, overdue: false });
+    // Work outside the sprints is held to the baseline as before.
+    expect(plan.tasks.filter((x) => !x.summary && !x.sprintId && !x.deadline && x.baseline).every((x) => x.due === x.baseline!.finish)).toBe(true);
     t.day('2027-03-10');
   });
 });

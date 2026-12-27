@@ -44,3 +44,10 @@ export function lacksLine(locale: Locale, fields: readonly LibraryField[]): stri
 
 /** "All 96". */
 export const allOf = (locale: Locale, n: number): string => interpolate(knowledgePageWords(locale).library.all, { count: formatNumber(locale, n) });
+
+/** What colleagues asked the reader to check: after its own number, and as a line of its own. `item` is the one asked about longest. */
+export function toCheckWords(locale: Locale, n: number, item: string): { waits: string; foot: string } {
+  const { waits, foot } = knowledgePageWords(locale).onToday;
+  const said = (forms: typeof waits) => pluralise(locale, forms, n, { item: isolateName(locale, item) });
+  return { waits: said(waits), foot: said(foot) };
+}

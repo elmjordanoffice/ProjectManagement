@@ -18,11 +18,13 @@ import { useDay, type Day } from '../dayData';
 import { Ends } from '../Ends';
 import { firstGroup } from '../manager/layout';
 import { OthersTile } from '../manager/Others';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { spoken } from '../says';
 import { CostTile, GoLiveTile, Stands, Waits, type Standing } from '../Stands';
 import { costOf, goLiveOf } from '../standing';
+import { useToCheckWay } from '../toCheck';
 import { AnswerTile, AskFirst, DecideTile, useDecisions, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
 import { otherDates, valueDue, type DecideMatter, type ValueMatter } from './sponsor';
@@ -46,6 +48,7 @@ export function SponsorToday({ projectId }: { projectId: string }) {
   if (!day.list || (!waits && !home.data)) return <NoDay name={m.nav.spaces.today} read={!day.list && !archived ? day.read : home} />;
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <TheDay home={home} />
       <Panels />
     </DayProvider>
@@ -121,7 +124,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const news = useNews(read);
   const others = read ? [] : held.projects.filter((p) => p.id !== projectId);
   const since = useSinceWay();
-  const ways = [news.length ? null : since, useStandupWay(), ...useOutWays(false)];
+  const ways = [useToCheckWay(), news.length ? null : since, useStandupWay(), ...useOutWays(false)];
   const half: TileSize = risks.length && news.length ? 'half' : 'full';
   const date = words.day(today);
   const line = layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);

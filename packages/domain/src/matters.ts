@@ -12,7 +12,7 @@
 import { blockedChains, canBeAsked, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
-import type { SprintCard } from './sprintMoments';
+import type { SprintCard, SprintDay } from './sprintMoments';
 import {
   sprintMomentKey,
   waitingRows,
@@ -338,7 +338,7 @@ export function acrossMatters(projects: readonly { projectId: string; matters: r
 export type LaterRow = Omit<WaitingRow, 'kind'> & { kind: WaitingRowKind | 'gaps' | 'lessons' | 'rehearse' | 'approach' };
 
 /** The rows of "Waiting for your decision" with no day on them. The rest are matters. */
-const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'drafts'];
+const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'payment', 'sum', 'drafts'];
 
 /**
  * "When you have time", for the managers. While facts wait to be checked, the reading's issues and
@@ -376,7 +376,8 @@ export type ComingUp =
   | { kind: 'meeting'; on: string; briefId: string; with: MeetingWith; partyName: string | null; title: string | null }
   | { kind: 'look_back'; on: string; decisionId: string; question: string }
   /** The day the status rule foresees the status getting worse. */
-  | { kind: 'status'; on: string; status: 'on_track' | 'at_risk' | 'off_track' };
+  | { kind: 'status'; on: string; status: 'on_track' | 'at_risk' | 'off_track' }
+  | SprintDay;
 
 /** What a matter on the page already says with its day. */
 function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<string> } {
@@ -387,6 +388,8 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
     if (m.kind === 'questions') for (const q of m.questions) for (const e of q.entries) records.add(e.id);
     if (m.kind === 'decision' || m.kind === 'sponsor' || m.kind === 'look_back') records.add(m.decision.decisionId);
     if (m.kind === 'delivery') records.add(m.delivery.id);
+    if (m.kind === 'sprint' && m.card.kind === 'plan_sprint') records.add(`start:${m.card.number}`);
+    if (m.kind === 'sprint' && m.card.kind === 'review_and_retrospective') records.add(`review:${m.card.number}`);
   }
   return { tasks, records };
 }
@@ -394,13 +397,15 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
 /**
  * Coming up: every dated thing from today for two weeks, the soonest first, but what a matter on the page
  * already says with its day. With fewer than two in the two weeks, the next three dates, however far.
+ * A release planned for the day its milestone falls on is said once, as the milestone, unless something of it isn't done.
  */
 export function comingUpDays(rows: readonly ComingUp[], matters: readonly Matter[], today: string): ComingUp[] {
   const said = saidBy(matters);
   const until = addCalendarDays(today, COMING_UP_DAYS);
-  const recordOf = (r: ComingUp): string | null => ('entryId' in r ? r.entryId : 'decisionId' in r ? r.decisionId : 'deliveryId' in r ? r.deliveryId : null);
+  const recordOf = (r: ComingUp): string | null => ('entryId' in r ? r.entryId : 'decisionId' in r ? r.decisionId : 'deliveryId' in r ? r.deliveryId : r.kind === 'sprint' ? `${r.moment}:${r.number}` : null);
+  const milestones = new Set(rows.flatMap((r) => (r.kind === 'commitment' ? [`${r.taskId}:${r.on}`] : [])));
   const ahead = rows
-    .filter((r) => r.on >= today && !(r.kind === 'commitment' && said.tasks.has(r.taskId)) && !said.records.has(recordOf(r) ?? ''))
+    .filter((r) => r.on >= today && !(r.kind === 'commitment' && said.tasks.has(r.taskId)) && !said.records.has(recordOf(r) ?? '') && !(r.kind === 'release' && !r.undone && milestones.has(`${r.milestoneId}:${r.on}`)))
     .map((r, i) => ({ r, i }))
     .sort((a, b) => a.r.on.localeCompare(b.r.on) || a.i - b.i)
     .map(({ r }) => r);

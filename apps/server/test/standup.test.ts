@@ -66,6 +66,36 @@ describe('the stand-up of 10 March 2027', () => {
     expect(standupSummaryText('ar', (await api('yousef').standup.summary.query(P())).summary)).toBe('وصلت 3 من أصل 4 إجابات. لم تصل بعد: إجابة واحدة. متعثّر: بند واحد.');
   });
 
+  it('is why the commitment on the same work is at risk that day, for whoever reads the stand-up: never what was said, and nothing to the sponsor, the client or a vendor', async () => {
+    const hours = 'Show each branch’s opening hours';
+    const reasons = async (who: Who) => (await api(who).commitments.list.query(P())).commitments.filter((c) => c.reasons.some((r) => r === 'stuck_today')).map((c) => [c.name, c.reasons]);
+    for (const who of ['yousef', 'layla', 'hana', 'lina'] as const) expect([who, await reasons(who)]).toEqual([who, [[hours, ['at_risk', 'stuck_today']]]]);
+    expect(await reasons('omar')).toEqual([]);
+    for (const who of ['layla', 'omar'] as const) expect(JSON.stringify(await api(who).commitments.list.query(P()))).not.toContain('Waiting for the branch hours');
+    for (const who of ['reem', 'salma', 'observer'] as const) await expect(api(who).commitments.list.query(P()), who).rejects.toThrow();
+    expect(JSON.stringify(await api('reem').commitments.party.query(P()))).not.toMatch(/stuck/i);
+    // Somebody of the client's on the team reads the plan and how sure an owner is, and none of the stand-up.
+    const makeReem = async (role: 'team' | 'client_rep') => {
+      await t.owner.query('begin');
+      await t.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await t.owner.query('update project_member set role = $1 where project_id = $2 and user_id = $3', [role, wg.project, DEMO.users.reem.id]);
+      await t.owner.query('commit');
+    };
+    await makeReem('team');
+    try {
+      expect((await api('reem').commitments.list.query(P())).commitments.find((c) => c.name === hours)!.reasons).toEqual(['at_risk']);
+    } finally {
+      await makeReem('client_rep');
+    }
+    // It is today's: the next morning nobody has said so yet.
+    t.day('2027-03-11');
+    try {
+      expect(await reasons('layla')).toEqual([]);
+    } finally {
+      t.day('2027-03-10');
+    }
+  });
+
   it('counts only the people asked: once Lina’s item is Tariq’s, her answer no longer counts, and the summary and Today agree', async () => {
     const bug = (await t.owner.query('select id from plan_task where project_id = $1 and name = $2', [wg.project, 'The refill list shows expired prescriptions'])).rows[0].id as string;
     const reassign = async (from: string, to: string) => {
@@ -164,6 +194,24 @@ describe('the stand-up of 10 March 2027', () => {
     const yousef = await api('yousef').sprintMoments.today.query(P());
     expect(yousef.cards).toEqual(expect.arrayContaining([{ kind: 'standup_summary', asked: 4, answered: 4, stuck: 1 }]));
     expect((await api('lina').sprintMoments.today.query(P())).cards.map((c) => c.kind)).not.toContain('standup');
+  });
+
+  it('has the days of the sprints and the releases come up for the managers and the team, and not where one of their cards says it', async () => {
+    const read = async (who: Who) => (await api(who).matters.list.query(P()));
+    const days = async (who: Who) => (await read(who)).comingUp.flatMap((r) => (r.kind === 'sprint' ? [[r.moment, r.number, r.on]] : r.kind === 'release' ? [['release', r.number, r.on]] : []));
+    expect(await days('lina')).toEqual([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]);
+    // Yousef leads the team, so both are cards of his; with nothing else in two weeks, the releases stand.
+    expect(await days('yousef')).toEqual([['release', 1, '2027-04-08'], ['release', 2, '2027-06-03']]);
+    expect((await days('layla')).filter(([kind]) => kind !== 'release')).toEqual([]);
+    // The sponsor and the client's product owner are given none of them.
+    for (const who of ['omar', 'reem'] as const) expect((await read(who)).comingUp, who).toEqual([]);
+    // Their cards warn while there is time: what isn't estimated of what Sprint 5 may take, and what is left of Sprint 4.
+    const cards = (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' ? [m.card] : []));
+    expect(cards).toEqual(expect.arrayContaining([{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } }]));
+    // Before the reminder there is no card, and the managers have the day.
+    t.day('2027-03-09');
+    expect(await days('layla')).toEqual(expect.arrayContaining([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]));
+    t.day('2027-03-10');
   });
 
   it('makes the stuck item an issue: a draft when the team lead makes it, confirmed when a manager does', async () => {

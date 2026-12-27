@@ -6,13 +6,15 @@ import type { StoneState } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useTell } from '../kit/parts';
+import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useLanding, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type ForTask } from '../living/data';
+import { Unrequested } from '../living/outgoing/Unrequested';
 import { amountWords } from '../living/words';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { Clause } from './clause';
+import { Fills, reach } from './Fills';
 import { HeldBy } from './Lead';
 import { Block, Said } from './parts';
 import { useTaskPage } from './useTask';
@@ -42,15 +44,22 @@ const LINE = { top: 26, bottom: -1 };
 /** The steps one under the other, a stone each, joined by a line that is ink as far as it has come. */
 function Steps({ label, steps }: { label: string; steps: readonly Step[] }) {
   const { c, scale } = useLook();
+  const { reaching } = useTaskPage();
   const at = steps.findIndex((s) => s.state !== 'done');
+  // Where a line runs to, while its acceptance is seen (`reached.ts`), and the lines after it, which are ink once it is there.
+  const met = reaching === 'accepted' ? steps.findIndex((s) => s.id === 'accepted') : null;
   return (
     <View role="list" aria-label={label} style={{ marginTop: 14 }}>
       {steps.map((step, i) => (
         <View key={step.id} role="listitem" style={{ flexDirection: 'row', gap: 12, paddingBottom: i < steps.length - 1 ? 16 : 0 }}>
           <View style={{ width: COLUMN * scale, alignItems: 'center', paddingTop: 7 * scale }}>
-            <Stone state={step.state} />
+            {i === met ? <Fills /> : <Stone state={step.state} />}
           </View>
-          {i < steps.length - 1 ? <View aria-hidden style={{ position: 'absolute', start: (COLUMN * scale) / 2 - 1, top: LINE.top * scale, bottom: LINE.bottom, width: 2, backgroundColor: step.state === 'done' ? c.ink : c.planned }} /> : null}
+          {i < steps.length - 1 ? (
+            <View aria-hidden style={{ position: 'absolute', start: (COLUMN * scale) / 2 - 1, top: LINE.top * scale, bottom: LINE.bottom, width: 2, backgroundColor: c.planned }}>
+              {step.state === 'done' ? <View {...(met === null || i + 1 < met ? null : reach(i + 1 === met ? 'line' : 'mark'))} style={{ flex: 1, backgroundColor: c.ink, transformOrigin: 'top' }} /> : null}
+            </View>
+          ) : null}
           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Words weight={i === at ? '600' : '500'}>{step.name}</Words>
@@ -84,6 +93,7 @@ function Way({ data }: { data: ForTask }) {
   const why = useLivingWhy();
   const router = useRouter();
   const tell = useTell();
+  const land = useLanding();
   const p = w.path;
   const d = data.delivery;
   const party = data.task.partyName ?? '';
@@ -98,6 +108,15 @@ function Way({ data }: { data: ForTask }) {
     meta: { saysWhy: true },
     onSuccess: (_, { what }) => (hush(), tell(p.back[what].told), refresh()),
   });
+  // What the last press failed with is over once the other one is pressed.
+  const askThem = () => {
+    if (undo.isError) undo.reset();
+    share.mutate();
+  };
+  const takeBack = (of: { id: string; version: number }, what: 'remove' | 'delivery') => {
+    if (share.isError) share.reset();
+    undo.mutate({ id: of.id, version: of.version, what });
+  };
   const [justGiven] = useState(() => new Set<string>());
   const given = d ? `${d.id} ${d.round}` : '';
   if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(given);
@@ -183,13 +202,14 @@ function Way({ data }: { data: ForTask }) {
   const invoicedNote = () => {
     if (!d) return data.paymentTerms.length ? p.notYet : p.noPayment;
     if (!d.instalment) return p.noPayment;
+    const request = d.request ?? (typeof d.unrequested?.cancelled === 'number' ? { sequence: d.unrequested.cancelled, status: 'cancelled' } : null);
     return (
       <>
         {isolate(d.instalment.fact.label)} <Clause clause={term?.clause ?? null} quotes={term?.quotes} />
-        {d.request ? (
+        {request ? (
           <>
             {'\n'}
-            <Words tone="ink">{w.fill(p.request, { number: w.number(d.request.sequence), status: (m.outgoing.statuses[d.request.status as keyof typeof m.outgoing.statuses] ?? d.request.status).toLocaleLowerCase('en') })}</Words>
+            <Words tone="ink">{w.fill(p.request, { number: w.number(request.sequence), status: (m.outgoing.statuses[request.status as keyof typeof m.outgoing.statuses] ?? request.status).toLocaleLowerCase('en') })}</Words>
           </>
         ) : null}
       </>
@@ -205,7 +225,7 @@ function Way({ data }: { data: ForTask }) {
       note: deliveredNote(),
       end:
         (d?.actions.remove || d?.actions.takeBack === 'delivery') && justGiven.has(given) ? (
-          <Act small onPress={() => undo.mutate({ id: d.id, version: d.version, what: d.actions.remove ? 'remove' : 'delivery' })} waiting={undo.isPending}>
+          <Act small onPress={() => takeBack(d, d.actions.remove ? 'remove' : 'delivery')} waiting={undo.isPending}>
             {w.schedule.undo}
           </Act>
         ) : undefined,
@@ -243,7 +263,7 @@ function Way({ data }: { data: ForTask }) {
           ) : null}
         </View>
       ) : null}
-      {d?.instalment?.state === 'changed' ? (
+      {d?.instalment?.state === 'changed' && d.unrequested?.problem !== 'instalment_changed' ? (
         <Words as="note" weight="600" style={{ marginTop: 10 }}>
           {p.changed}
         </Words>
@@ -273,7 +293,7 @@ function Way({ data }: { data: ForTask }) {
             {d.actions.share ? (
               <View style={{ gap: 6 }}>
                 <Acts>
-                  <Act onPress={() => share.mutate()} waiting={share.isPending}>
+                  <Act onPress={askThem} waiting={share.isPending}>
                     {ask}
                   </Act>
                 </Acts>
@@ -284,7 +304,7 @@ function Way({ data }: { data: ForTask }) {
         ) : d.actions.share ? (
           <View style={{ gap: 6 }}>
             <Acts>
-              <Go onPress={() => share.mutate()} waiting={share.isPending}>
+              <Go onPress={askThem} waiting={share.isPending}>
                 {ask}
               </Go>
               {record}
@@ -303,6 +323,7 @@ function Way({ data }: { data: ForTask }) {
         ) : open ? (
           <Acts>
             <Act
+              landing="request"
               onPress={() => {
                 close();
                 router.push(`/plan/documents/outgoing/${open.id}` as Href);
@@ -317,6 +338,7 @@ function Way({ data }: { data: ForTask }) {
             {p.frozen}
           </Words>
         ) : null}
+        {d?.unrequested ? <Unrequested of={d.unrequested} isManager={data.isProjectManager} onDrafted={() => land('request')} /> : null}
       </Block>
     </View>
   );

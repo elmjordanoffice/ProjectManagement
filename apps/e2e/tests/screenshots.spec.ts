@@ -441,7 +441,7 @@ function registerShots(): Shot[] {
     page('budget-table', '/plan/budget?view=table', (m) => (m === wordsOf(true).m ? 'سبعة بنود' : 'Seven lines'), (p, ar) => tableOf(p, ar ? 'سبعة بنود' : 'Seven lines')),
     page('decision-log', '/plan/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
     page('lessons', '/plan/decisions?view=lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
-    page('run-decisions', '/run/decisions', (m) => m.money.decisions.runTitle, (p) => main(p).getByRole('listitem')),
+    page('run-decisions', '/run/decisions', (m) => m.money.nav.decisions, (p) => main(p).getByRole('listitem')),
     entry(
       'decision',
       inRegisters(async (r) => {
@@ -623,7 +623,7 @@ function statusShots(): Shot[] {
         await sponsorReady(p, ar, today);
         await p.getByRole('main').getByRole('button', { name: how, exact: true }).click();
         const panel = p.getByRole('dialog', { name: how });
-        const rule = panel.getByRole('button', { name: m.reporting.status.howSet });
+        const rule = panel.getByRole('button', { name: m.reporting.rule.title });
         await rule.click();
         await expect(rule).toHaveAttribute('aria-expanded', 'true');
         await expect(panel.getByRole('listitem').first()).toBeVisible();
@@ -1080,7 +1080,7 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       const { m } = wordsOf(ar);
       await whole(p, m.nav.team);
-      await expect(p.getByRole('dialog', { name: teamPageWords(localeOf(ar), DAY).asking.title }).getByRole('textbox').first()).toBeVisible();
+      await expect(p.getByRole('dialog', { name: teamPageWords(localeOf(ar), DAY).adding.title }).getByRole('textbox').first()).toBeVisible();
     },
   },
   {

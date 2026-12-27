@@ -527,7 +527,7 @@ test('what holds others up names each late piece once, how much waits behind it,
     await expect(card.getByRole('button', { name, exact: true })).toBeVisible();
     await expect(card).toContainText(/\d+\sdays\slate/);
     await expect(card).toContainText(/\d+%\sdone/);
-    await expect(card).toContainText(/\d+\swait\sbehind\sit/);
+    await expect(card).toContainText(/\d+\swait\son\sit/);
   }
   // The client's review, where the two paths meet, is drawn once, and opens its commitment.
   await expect(page.getByRole('button', { name: new RegExp(`^${REVIEW}`) })).toHaveCount(1);

@@ -889,8 +889,8 @@ describe('an archived project', () => {
 });
 
 it('nothing logged through all of this holds a message’s words, a file’s name or who wrote', () => {
-  const lines = c.logs.filter((l) => l.includes('"event":"conversation'));
-  expect(new Set(lines.map((l) => (JSON.parse(l) as { event: string }).event))).toEqual(new Set(['conversation.file', 'conversation.files_removed', 'conversation.thumbnail_failed']));
+  const lines = c.logs.filter((l) => /"event":"(conversation|files)/.test(l));
+  expect(new Set(lines.map((l) => (JSON.parse(l) as { event: string }).event))).toEqual(new Set(['conversation.file', 'files.removed', 'conversation.thumbnail_failed']));
   for (const l of lines) expect(Object.keys(JSON.parse(l) as object).filter((k) => !['at', 'level', 'event', 'kind', 'bytes', 'files', 'job', 'error'].includes(k))).toEqual([]);
   const all = c.logs.join('\n');
   for (const said of ['Zanzibarword', 'interface list', 'design review', 'whiteboard', 'العيادات', '.pdf', 'Heard at once']) expect(all).not.toContain(said);

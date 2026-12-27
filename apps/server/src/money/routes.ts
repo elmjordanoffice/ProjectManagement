@@ -12,7 +12,7 @@ import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { decisionsInOrder, suggestCostMapping } from '@almodeer/domain';
 import { writeXlsx } from '@almodeer/documents';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
+import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 import { renderDocx, renderHtml, withPngs, type PdfRenderer } from '../exports/render';
 import { loadBudget } from '../budget/load';
@@ -133,6 +133,8 @@ export function moneyRoutes({ env, db, pdf, files, session, orgHeader }: Deps) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const sheet = readFinanceSheet(bytes);
       if (!sheet.ok) return refuse(c, sheet.error === 'unreadable' ? 415 : 422, sheet.error);
+      // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).
+      await withContext(db, { userId: who.userId, orgId }, (tx) => tx.execute(sql`select app.expect_import(${projectId}, ${`${orgId}/${sha256(bytes)}`})`));
       const stored = await files.put(orgId, bytes);
       log('info', 'budget.import_read', { rows: sheet.rows.length });
       return c.json({

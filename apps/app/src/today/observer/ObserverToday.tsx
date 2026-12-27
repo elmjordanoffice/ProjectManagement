@@ -9,6 +9,7 @@ import { HowWeKnow } from '../../status/HowWeKnow';
 import type { StatusView } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
+import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay } from '../Parts';
 import { Around } from '../party/Around';
@@ -19,6 +20,7 @@ import { stoodOf } from '../sponsor/sponsor';
 import { StatusTile, useStanding } from '../sponsor/Standing';
 import { GoLiveTile, Waits } from '../Stands';
 import { goLiveOf } from '../standing';
+import { useToCheckWay } from '../toCheck';
 
 /** What someone who follows the project may read of it, each part waiting or failing by itself. */
 function useFollowed(projectId: string) {
@@ -52,6 +54,7 @@ export function ObserverToday({ projectId }: { projectId: string }) {
   const day: Day = { ...read, list: { project, role: 'observer', today, matters: [], later: [], comingUp: [], people: 0 } };
   return (
     <DayProvider key={projectId} day={day} asked={null}>
+      <Morning />
       <TheDay reads={reads} />
       <Panels />
     </DayProvider>
@@ -70,7 +73,7 @@ function TheDay({ reads }: { reads: Followed }) {
   const stands = goLive ? 'half' : 'full';
   const date = say.day(today);
   const head = { on: today, line: layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date), onAsk: useAsk() };
-  const foot = [useSinceWay(), { words: words.stageIs(m.stages[reads.project.data!.phase]), ...go({ href: '/report/stages' }) }, ...useOutWays()];
+  const foot = [useToCheckWay(), useSinceWay(), { words: words.stageIs(m.stages[reads.project.data!.phase]), ...go({ href: '/report/stages' }) }, ...useOutWays()];
   return (
     <>
       <TilePage head={status ? <StandsHead {...head} status={status} /> : <DateHead {...head} reads={reads} />}>

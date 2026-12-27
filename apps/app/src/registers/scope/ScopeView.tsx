@@ -26,10 +26,12 @@ export interface ScopeViewProps {
   tableHref: string;
   /** How far the contract is, asked only while no deliverable is listed. */
   contract?: ContractStage | null;
+  /** This copy has no Deputy to read the contract with. */
+  alone?: boolean;
   opens?: ScopeOpen;
 }
 
-export function ScopeView({ seen, acts, views, tableHref, contract = null, opens }: ScopeViewProps) {
+export function ScopeView({ seen, acts, views, tableHref, contract = null, alone = false, opens }: ScopeViewProps) {
   const { locale, layout } = useLook();
   const { today, deliverables, lacking, excused, accepted, found, notBegun } = seen;
   const { open, said, panels } = usePanels(seen, acts, opens);
@@ -65,7 +67,7 @@ export function ScopeView({ seen, acts, views, tableHref, contract = null, opens
               {said ? <View style={{ marginTop: 14 }}>{said}</View> : null}
             </>
           ) : (
-            <Begin found={found} contract={contract} readOnly={seen.readOnly} />
+            <Begin found={found} contract={contract} alone={alone} readOnly={seen.readOnly} />
           )
         }
       >
@@ -142,8 +144,8 @@ function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: 
 /** Where what was read from the contract is confirmed. */
 const REVIEW = `${PAGE_HREF.documents}/review`;
 
-/** No deliverable yet: whether the contract isn't here, isn't read or gave none, and the way to what comes next. */
-function Begin({ found, contract, readOnly }: { found: number; contract: ContractStage | null; readOnly: boolean }) {
+/** No deliverable yet: whether the contract isn't here, isn't read, can't be or gave none, and the way to what comes next. */
+function Begin({ found, contract, alone, readOnly }: { found: number; contract: ContractStage | null; alone: boolean; readOnly: boolean }) {
   const { locale, layout } = useLook();
   const { empty: w } = scopePageWords(locale);
   const missing = contract === 'none';
@@ -151,17 +153,20 @@ function Begin({ found, contract, readOnly }: { found: number; contract: Contrac
     ? w.found
     : readOnly
       ? w.archived
-      : contract === 'none' || contract === 'unread' || contract === 'reading' || contract === 'failed'
-        ? w[contract]
-        : w.read;
+      : alone
+        ? w.alone
+        : contract === 'none' || contract === 'unread' || contract === 'reading' || contract === 'failed'
+          ? w[contract]
+          : w.read;
+  const [words, href] = found ? [w.foundGo, REVIEW] : alone ? [w.aloneGo, PAGE_HREF.schedule] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
   return (
     // The page ends under it, and what ends the page would lie over the light under its button.
     <View style={{ marginTop: 26, gap: 24, maxWidth: 620, paddingBottom: 32 }}>
       <Words tone="mute">{says}</Words>
       {found || !readOnly ? (
         <Acts>
-          <Go href={found ? REVIEW : missing ? `${PAGE_HREF.documents}?add=contract` : PAGE_HREF.contract} wide={layout === 'phone'}>
-            {found ? w.foundGo : missing ? contractPageWords(locale).add : w.noneGo}
+          <Go href={href} wide={layout === 'phone'}>
+            {words}
           </Go>
         </Acts>
       ) : null}

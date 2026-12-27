@@ -85,4 +85,34 @@ describe('what was pressed', () => {
     pressed.hold();
     expect(pressed.lit('row')).toBe(false);
   });
+
+  it('shuts nothing that nobody has seen yet, however late the page was: neither while it is on its way, nor before it was drawn', () => {
+    vi.useFakeTimers();
+    const says = (open: boolean) => ({ 'aria-haspopup': 'menu', 'aria-expanded': open });
+    pressed.note('menu', null, null, says(false));
+    vi.advanceTimersByTime(400);
+    expect(pressed.twice('menu', performance.now(), says(true), 'alone')).toBe(true);
+    let drawn: number | null = null;
+    const close = pressed.hold(() => drawn);
+    vi.advanceTimersByTime(400);
+    const early = performance.now();
+    expect(pressed.twice('menu', early, says(true))).toBe(true);
+    drawn = early + 10;
+    vi.advanceTimersByTime(100);
+    expect(pressed.twice('menu', early, says(true), 'alone')).toBe(true);
+    // A finger could see it for 90 milliseconds, and a mouse's press that is counted by itself shuts it.
+    expect(pressed.twice('menu', performance.now(), says(true))).toBe(true);
+    expect(pressed.twice('menu', performance.now(), says(true), 'alone')).toBe(false);
+    vi.advanceTimersByTime(60);
+    expect(pressed.twice('menu', performance.now(), says(true))).toBe(false);
+    close();
+  });
+
+  it('is pressed as often as the browser counts a press of its own, once what it opened is there', () => {
+    vi.useFakeTimers();
+    pressed.note('row', null, null);
+    const close = pressed.hold(() => performance.now() - 1);
+    expect([pressed.twice('row', performance.now(), {}, 'alone'), pressed.twice('row', performance.now(), {}, 'half')]).toEqual([false, true]);
+    close();
+  });
 });

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { usePersonSheet } from '@/people/PersonSheet';
 import TablePage from '@/team/TablePage';
 import { TeamPage } from '@/team/TeamPage';
-import { deliverables, gaps, invitationFor, letters, nobodyYet, people, personOf, reads, type Reader } from '../answers/p3Team';
+import { administrator, deliverables, gaps, guestOnOurs, invitationFor, letters, nobodyYet, people, personOf, reads, type Reader } from '../answers/p3Team';
 import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
@@ -51,10 +51,32 @@ const unsettled: Answers = {
   },
   'gaps.list': { ...gaps, open: gaps.open.filter((g) => ['Training materials', 'Operations handbook'].includes(String(g.params['name']))) },
 };
+/** Somebody said that nobody has to answer for the training. Taking that back is refused once, and then the server goes by its own name for it. */
+const waived = (): Answers => {
+  const [one] = gaps.open.filter((g) => g.params['name'] === 'Training materials');
+  let [refused, stands] = [false, true];
+  const again = ({ key }: { key: string }) => {
+    if (!refused) return ((refused = true), new Refused('INTERNAL_SERVER_ERROR'));
+    const reopened = Number(key === one!.key && stands);
+    if (reopened) stands = false;
+    return { reopened };
+  };
+  return {
+    'matrix.letters': { ...letters.layla, letters: letters.layla.letters.filter((l) => !(l.subject === 'Training materials' && l.letter === 'A')) },
+    'gaps.list': () => ({ ...gaps, open: stands ? [] : [one!], dismissed: stands ? [{ ...one!, reason: 'No one needed', dismissedBy: 'Layla Haddad', dismissedOn: '2027-03-10' }] : [] }),
+    'gaps.reopen': again,
+  };
+};
 const drafts: Answers = { ...nobodyYet, 'matrix.letters': { ...letters.layla, letters: [], drafts: letters.layla.letters.slice(0, 6).map((l) => ({ ...l, state: 'draft' as const })) } };
 /** A letter on something that is no longer in the contract: it is read, and can't be opened. */
 const gone: Answers = { 'matrix.letters': { ...letters.layla, letters: letters.layla.letters.map((l) => (l.subject === 'Training materials' ? { ...l, subjectKey: 'deliverable:gone', subject: 'Printed user guides' } : l)) } };
 const training = /^Training materials/;
+/** Sami worked with us as a guest of the organisation until that ended, and Yousef still does. */
+const shutOut = guestOnOurs('Sami Odeh', { projectRole: null });
+const stands = guestOnOurs('Yousef Karim', {});
+const ANOTHER = /^Another company|^شركة أخرى/;
+const SIGNS = /^Yes$|^نعم$/;
+const correct = (name: string) => new RegExp(`^(Correct|تصحيح بيانات) \\u2068?${name.replace(' ', '\\s')}\\u2069?$`);
 
 export default {
   manager: page(),
@@ -78,8 +100,23 @@ export default {
   personWaits: page({ person: 'Dana Yassin', over: { 'invitations.list': undefined } }),
   personFailed: page({ person: 'Dana Yassin', over: partly }),
 
-  inviting: page({ params: { invite: '1' } }),
-  invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/] }),
+  personShutOut: page({ person: 'Sami Odeh', over: shutOut }),
+  personShutOutAdmin: page({ person: 'Sami Odeh', over: { ...administrator, ...shutOut } }),
+  personGuest: page({ person: 'Yousef Karim', over: stands }),
+  personGuestAdmin: page({ person: 'Yousef Karim', over: { ...administrator, ...stands } }),
+
+  adding: page({ params: { invite: '1' } }),
+  addingMissing: page({ params: { invite: '1' }, press: [/^Add them$|^إضافته$/] }),
+  addingCompany: page({ params: { invite: '1' }, press: [ANOTHER] }),
+  addingInvited: page({ params: { invite: '1' }, press: [/^Sarab Systems/, SIGNS] }),
+  addingCompanyInvited: page({ params: { invite: '1' }, press: [ANOTHER, SIGNS] }),
+  correcting: page({ person: 'Dana Yassin', press: [correct('Dana Yassin')], over: waiting }),
+  correctingOwn: page({ person: 'Yousef Karim', press: [correct('Yousef Karim')] }),
+  renaming: page({ press: [/^Change the name: |^تغيير الاسم: /] }),
+
+  administrator: page({ over: administrator }),
+  inviting: page({ params: { invite: '1' }, over: administrator }),
+  invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/], over: administrator }),
   invitingDana: page({ press: [/^Invite \u2068?Dana\sYassin\u2069?$|^دعوة \u2068?Dana\sYassin\u2069?$/] }),
   link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^رابط دعوة \u2068?Dana\sYassin\u2069?$/] }),
 
@@ -87,6 +124,7 @@ export default {
   dutiesOpen: duties({ press: [training] }),
   dutiesStart: duties({ over: nobodyYet }),
   dutiesUnsettled: duties({ over: unsettled }),
+  dutiesWaived: duties({ over: waived() }),
   dutiesDrafts: duties({ over: drafts }),
   dutiesChange: duties({ press: [training, /^Change who does what: |^تغيير توزيع العمل: /] }),
   dutiesNone: duties({ over: { ...nobodyYet, 'registerPages.deliverables': { ...deliverables!, deliverables: [] }, 'gaps.list': { ...gaps, open: [] } } }),

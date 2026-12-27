@@ -88,6 +88,9 @@ export async function whole(page: Page, name: string) {
 /** Words as a page draws them: a word with a hyphen in it stays on one line, by a mark that is read here as it is there. */
 export const drawn = holdHyphens;
 
+/** Whatever has just opened has been on the screen. Until then a press on it does nothing, since nobody can mean it. */
+export const onScreen = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))));
+
 /** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
 export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
 
@@ -640,7 +643,8 @@ const SIGNATURE = { label: 'Signature', on: '2027-01-10', note: 'The agreement w
 
 type Instalment = DatesState['instalments'][number];
 const instalment = async (request: APIRequestContext, label: string): Promise<Instalment> => (await datesState(request)).instalments.find((i) => i.fact.label === label)!;
-const liveRequest = (i: Instalment) => i.requests.find((r) => r.status !== 'cancelled');
+/** None before the contract is confirmed, which is where a run of one file starts. */
+const liveRequest = (i: Instalment | undefined) => i?.requests.find((r) => r.status !== 'cancelled');
 
 /**
  * The first half of journey J2 through the API: the solution design delivered on 10 March 2027 under

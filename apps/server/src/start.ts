@@ -6,18 +6,21 @@
  *   serve                   runs a server, and leaves the database as it is
  *   worker                  runs the background worker alone
  *   copy-files <from> <to>  copies the uploaded files between `disk` and `s3`, and ends (fileStore.ts)
+ *   unused-files [remove]   says how many stored files nothing in the database names, and removes them only with that word (unusedFiles.ts)
  *
  * The build puts this file next to the server bundle, with the migrations beside it. NODE_ENV is decided
  * first, as in index.ts.
  */
 import './node-env';
 import { chownSync, mkdirSync, readFileSync } from 'node:fs';
-import { migrationsFolder } from './database';
+import { createDb, createPool } from '@almodeer/db';
+import { connectionFor, migrationsFolder, missingMigrations, reach } from './database';
 import { COMMANDS, DeployError, prepareDatabase, startPlan, type Command } from './deploy';
 import { loadEnv, requireSignIn } from './env';
-import { copyFiles, diskStore, objectStore } from './fileStore';
+import { copyFiles, diskStore, fileStoreFrom, objectStore } from './fileStore';
 import { log } from './logger';
 import { orSayWhy } from './plain';
+import { unusedFiles } from './unusedFiles';
 
 /**
  * Started as root, the server runs as the image's service user (ALMODEER_SERVICE_USER) instead.
@@ -63,6 +66,21 @@ async function copy(from: string | undefined, to: string | undefined): Promise<v
   }
 }
 
+/** Says how many stored files nothing in this database names. It takes them out only when it is told to in so many words. */
+async function unused(order: string | undefined): Promise<void> {
+  if (order !== undefined && order !== 'remove') throw new DeployError('Say unused-files to be told of the stored files that nothing here names, or unused-files remove to take them out.');
+  const env = loadEnv();
+  const asked = await reach('DATABASE_URL', env.DATABASE_URL);
+  const behind = (await missingMigrations(asked).finally(() => asked.end())).length > 0;
+  if (behind) throw new DeployError('The database is not ready for this version of Almodeer. Run the prepare command first.');
+  const files = fileStoreFrom(env);
+  await files.check();
+  const pool = createPool(connectionFor('DATABASE_URL', env.DATABASE_URL), 1);
+  const { words, refused } = await unusedFiles(createDb(pool), files, order === 'remove').finally(() => pool.end());
+  if (refused) throw new DeployError(words);
+  say(words);
+}
+
 const [word = 'start', ...rest] = process.argv.slice(2);
 
 await orSayWhy(async () => {
@@ -75,7 +93,7 @@ await orSayWhy(async () => {
   // The server's own checks of its settings, such as its refusals in production, before the database is touched.
   if (command !== 'prepare') {
     const env = loadEnv({ ...process.env, ...plan.serverEnv });
-    if (command !== 'copy-files' && env.NODE_ENV === 'production') requireSignIn(env);
+    if (command !== 'copy-files' && command !== 'unused-files' && env.NODE_ENV === 'production') requireSignIn(env);
   }
   if (plan.ownerUrl) await prepareDatabase({ ...plan, ownerUrl: plan.ownerUrl }, migrationsFolder);
   if (command === 'prepare') {
@@ -89,6 +107,10 @@ await orSayWhy(async () => {
   becomeServiceUser(process.env.ALMODEER_SERVICE_USER, env.FILE_STORAGE === 'disk' || command === 'copy-files' ? env.FILE_STORAGE_DIR : undefined);
   if (command === 'copy-files') {
     await copy(rest[0], rest[1]);
+    process.exit(0);
+  }
+  if (command === 'unused-files') {
+    await unused(rest[0]);
     process.exit(0);
   }
 });

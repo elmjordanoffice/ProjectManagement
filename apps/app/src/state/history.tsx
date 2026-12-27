@@ -16,7 +16,7 @@ import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';
 import { UndoHistory, type KeptStep, type UndoStep } from '../lib/instant/undo';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
-import { refreshFromPlan } from '../plan/refresh';
+import { freshenFromPlan } from '../plan/refresh';
 import { useSaid } from '../plan/said';
 import { turnBack, typing } from '../schedule/keys';
 import { PAGES } from '../shell/nav';
@@ -28,7 +28,7 @@ import { useSession } from './session';
 /** An undo (or redo) the server refused, or that found the record no longer as the change left it. */
 const REFUSED = new Set(['changedElsewhere', 'notFound', 'duplicate', 'wouldLoop', 'summaryLink', 'summaryRollsUp', 'noLongerValid', 'invalid']);
 
-/** Thrown by a step that finds it can't be undone any more. */
+/** Thrown by a step that finds it can't be undone any more, with why in words where it knows. */
 export class UndoRefused extends Error {}
 
 interface Steps {
@@ -80,7 +80,11 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
 
   const steps = useMemo<Steps>(() => {
     const words = (step: KeptStep, named: string, plain: string) => (step.words ? interpolate(named, { words: step.words }) : plain);
-    const refused = (error: unknown) => error instanceof UndoRefused || REFUSED.has(errorCode(error) ?? '');
+    /** Why a step couldn't be taken back or made again: `gone` where the record isn't as it was left. */
+    const why = (error: unknown, gone: string) => (error instanceof UndoRefused ? error.message || gone : REFUSED.has(errorCode(error) ?? '') ? gone : saveErrorText({ m }, error));
+
+    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading. */
+    const reread = () => void freshenFromPlan(qc, trpc);
 
     const back = async (step: KeptStep) => {
       try {
@@ -96,9 +100,9 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
         say.success(words(step, m.feel.undone, m.plan.undone));
       } catch (error) {
         history.drop(step.id);
-        say.error(refused(error) ? m.plan.cannotUndo : saveErrorText({ m }, error));
+        say.error(why(error, m.plan.cannotUndo));
       }
-      await refreshFromPlan(qc, trpc);
+      reread();
     };
 
     const forth = async (step: KeptStep) => {
@@ -115,9 +119,9 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
         say.success(words(step, m.feel.redone, m.plan.redone));
       } catch (error) {
         history.drop(step.id);
-        say.error(refused(error) ? m.plan.cannotRedo : saveErrorText({ m }, error));
+        say.error(why(error, m.plan.cannotRedo));
       }
-      await refreshFromPlan(qc, trpc);
+      reread();
     };
 
     /** Runs at once when it is drawn and nothing before it has still to land; otherwise in its turn. */

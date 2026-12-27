@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 import { WADI_CONTRACT_PATH } from './new-projects';
-import { DEMO, USERS, expectPage, heading, leads, openFromSidebar, openPrivate, presetLook, projectButton, searchField, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectPage, heading, leads, onScreen, openFromSidebar, openPrivate, presetLook, projectButton, searchField, signInAs, trpc } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -215,6 +215,7 @@ test('on a phone, the project’s name in the bar switches organisation, by poin
   await projectButton(page, 'Personal').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Sarab Systems' })).toBeFocused();
+  await onScreen(page);
   await page.keyboard.press('Enter');
   await expectPage(page, 'Today');
   await expect(switcher).toBeVisible();

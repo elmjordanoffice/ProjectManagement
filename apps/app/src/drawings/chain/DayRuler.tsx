@@ -123,6 +123,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
         setTyping(false);
         land();
       }}
+      onLeft={(day) => give(dayNumber(day))}
     />
   );
 
@@ -245,18 +246,22 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
   );
 }
 
-/** The same date, typed. What was typed stays where it can't be read, with what would be. */
-function Typed({ label, today, first, last, onGive }: { label: string; today: string; first: string; last: string; onGive: (day: string) => void }) {
+/**
+ * The same date, typed. What was typed stays where it can't be read, with what would be. Whoever types it and goes straight to
+ * the form's own button has given it too: the field stays as it is then, so that nothing moves under the finger.
+ */
+function Typed({ label, today, first, last, onGive, onLeft }: { label: string; today: string; first: string; last: string; onGive: (day: string) => void; onLeft: (day: string) => void }) {
   const { scale } = useLook();
   const say = useChainWords(today);
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
-  const save = () => {
+  const read = (then: (day: string) => void) => () => {
     const day = typedDay(text, today);
     if (day === null) setWrong(say.ruler.unread(isoOfDay(dayNumber(today) + 35)));
     else if (day < first || day > last) setWrong(say.ruler.outside(first, last));
-    else onGive(day);
+    else then(day);
   };
+  const save = read(onGive);
   return (
     <View style={{ ...LINE, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 4 }}>
       <View style={{ flexGrow: 1, flexBasis: 180 * scale, maxWidth: 280 * scale }}>
@@ -271,6 +276,7 @@ function Typed({ label, today, first, last, onGive }: { label: string; today: st
             setWrong(null);
           }}
           onSubmit={save}
+          onLeave={text.trim() ? read(onLeft) : undefined}
         />
       </View>
       {/* Level with the field, whatever is said under it. */}

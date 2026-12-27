@@ -97,7 +97,7 @@ export class ObjectStandIn {
       const names = [...this.objects.keys()].filter((n) => n.startsWith(prefix) && `${n}&` > after).sort();
       const shown = names.slice(0, this.options.page ?? 1000);
       const more = shown.length < names.length;
-      const contents = shown.map((n) => `<Contents><Key>${n}</Key><LastModified>${new Date(Math.floor(this.objects.get(n)!.at / 1000) * 1000).toISOString()}</LastModified></Contents>`);
+      const contents = shown.map((n) => `<Contents><Key>${n}</Key><LastModified>${new Date(Math.floor(this.objects.get(n)!.at / 1000) * 1000).toISOString()}</LastModified><Size>${this.objects.get(n)!.body.length}</Size></Contents>`);
       // A token is opaque, and may hold what XML writes otherwise.
       const next = more ? `<NextContinuationToken>${shown.at(-1)}&amp;</NextContinuationToken>` : '';
       return { status: 200, body: `<?xml version="1.0"?><ListBucketResult><IsTruncated>${more}</IsTruncated>${contents.join('')}${next}</ListBucketResult>` };

@@ -107,7 +107,7 @@ export function useRelease(number: number) {
 }
 
 /**
- * Fetches every page of work in sprints again after a change, with the plan and the change log that the
+ * Fetches every page of work in sprints again after a change, with the plan, the commitments and the change log that the
  * same rows show, and the ceremonies' records, the charts and Today's sprint cards drawn from them.
  */
 export function useRefreshSprints() {
@@ -121,6 +121,7 @@ export function useRefreshSprints() {
         trpc.flow.pathFilter(),
         trpc.releases.pathFilter(),
         trpc.plan.pathFilter(),
+        trpc.commitments.pathFilter(),
         trpc.changes.pathFilter(),
         trpc.acceptance.pathFilter(),
         trpc.standup.pathFilter(),

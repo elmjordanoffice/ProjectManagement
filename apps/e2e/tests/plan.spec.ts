@@ -1008,8 +1008,8 @@ test('the sponsor sees the plan and the tasks, but not the team’s workload', a
   await expect(page.getByRole('region', { name: 'In progress' }).getByText(SDD)).toBeVisible();
 });
 
-test('a team member not yet on the team list is not offered a workload that would only be refused', async ({ page, browser }) => {
-  // Invited to an address that no person on the project has, so no person record is linked to them.
+test('whoever joins is one of the project’s people at once: every task’s card, a workload that opens, and nothing of their own yet', async ({ page, browser }) => {
+  // Invited to an address that no person on the project has: joining makes them one (migration 0192).
   const email = 'new.teammate@example.test';
   const pm = await browser.newContext();
   const pmPage = await pm.newPage();
@@ -1023,16 +1023,17 @@ test('a team member not yet on the team list is not offered a workload that woul
   await openSpace(page, 'Run');
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(heading(page, 'Tasks')).toBeVisible();
-  // Nothing can be assigned to them yet, so they start on every task's card, on the Board.
+  // Nothing is assigned to them yet, so they start on every task's card, on the Board.
   await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'List', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Workload', exact: true })).toHaveCount(0);
-  await page.goto('/run/tasks?view=workload');
-  await expect(page.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Workload', exact: true })).toHaveCount(0);
-  // Mine says why it is empty.
+  await page.getByRole('button', { name: 'Workload', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Workload', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // A team member sees the weeks of their own, and theirs are empty.
+  await expect(page.getByRole('heading', { name: 'No planned work in these weeks' })).toBeVisible();
+  // Mine has nothing of theirs, and doesn't say that they aren't on the team.
   await page.getByRole('button', { name: 'Mine', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'You aren’t on this project’s team' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mine', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'You aren’t on this project’s team' })).toHaveCount(0);
 });
 
 test('a client representative is not shown the plan, and is pointed to Today', async ({ page }) => {
