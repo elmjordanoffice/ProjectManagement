@@ -10,10 +10,21 @@ import type { PartState } from '../kit/tiles/contract';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
-export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'startsOn' | 'contract' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
+export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'planned' | 'startsOn' | 'contract' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
 
-/** Off track, at risk, or with nobody to manage it: what the page puts first. The rows come worst first already. */
-export const needsAttention = (row: Pick<Row, 'status' | 'needsManager'>): boolean => row.status === 'off_track' || row.status === 'at_risk' || row.needsManager;
+/**
+ * How many days ago its contract date passed, for a project with no plan: nothing says when it finishes, and no reason can
+ * count against it, so the date itself is what there is to say. Null for every other project.
+ */
+export function daysPast({ planned, contract, doneOn, deliveredOn }: Pick<Row, 'planned' | 'contract' | 'doneOn' | 'deliveredOn'>, today: string): number | null {
+  if (planned || !contract || doneOn || deliveredOn) return null;
+  const days = calendarDaysBetween(contract, today);
+  return days > 0 ? days : null;
+}
+
+/** Off track, at risk, past its date with no plan, or with nobody to manage it: what the page puts first. The rows come worst first already. */
+export const needsAttention = (row: Pick<Row, 'status' | 'needsManager' | 'planned' | 'contract' | 'doneOn' | 'deliveredOn'>, today: string): boolean =>
+  row.status === 'off_track' || row.status === 'at_risk' || row.needsManager || daysPast(row, today) !== null;
 
 /** How many days after its contract date a project is likely to finish; null once it is finished or delivered, and by its date. */
 export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): number | null {
@@ -24,7 +35,7 @@ export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'c
 
 /** The page's one line, of the projects that are shown. */
 export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[]): HeadlineSaid {
-  const n = rows.filter(needsAttention).length;
+  const n = rows.filter((row) => needsAttention(row, at.today)).length;
   if (n) return headlines.portfolio.risk(at, { n });
   const shown = rows.map(portfolioStatus);
   const all = (is: ShownStatus) => shown.every((status) => status === is);
@@ -83,8 +94,9 @@ export function openThings(rows: readonly Row[]): { decisions: { open: number; p
   };
 }
 
-/** A project on the calendar they share. Its finish stands with its days, and one nobody manages says that in place of a status. */
+/** A project on the calendar they share. Its finish stands with its days, and one nobody manages, or with no plan, says that in place of a status. */
 export function endOf(locale: Locale, today: string, row: Row, more: { open: Press; onAgain: () => void; note?: string | null }): ProjectEnd {
+  const { needs } = portfolioPageWords(locale);
   const shown = portfolioStatus(row);
   const met = row.doneOn !== null;
   const delivered = met || !row.deliveredOn ? null : deliveredOf({ status: 'not_started', deliveredOn: row.deliveredOn, deliveredTo: row.deliveredTo, dates: row.contract ? [row.contract] : [] });
@@ -92,11 +104,11 @@ export function endOf(locale: Locale, today: string, row: Row, more: { open: Pre
     id: row.id,
     name: row.name,
     status: shown && row.status ? { stone: stateStone(shown), words: shown === 'finished' ? landsWords(locale, today).wentLive : projectStatusWord(locale, shown) } : null,
-    note: row.needsManager ? portfolioPageWords(locale).needs.noManager : (more.note ?? null),
+    note: row.needsManager ? needs.noManager : row.planned || met ? (more.note ?? null) : needs.noPlan,
     start: row.startsOn,
     due: row.contract ? { on: row.contract } : null,
     delivered,
-    lands: met || delivered || row.needsManager ? null : { plan: null, pace: row.likely },
+    lands: met || delivered || row.needsManager || !row.planned ? null : { plan: null, pace: row.likely },
     met,
     metOn: row.doneOn,
     open: more.open,

@@ -60,6 +60,12 @@ export function shownStatus(status: ProjectStatus, finished: boolean): ShownStat
   return status === 'on_track' && finished ? 'finished' : status;
 }
 
+/**
+ * Whether a list of projects gives a status at all. The rule starts at "On track" and looks for what counts against
+ * it; a project with no plan has nothing to be on track by, so until something counts it has no status yet.
+ */
+export const hasStanding = (status: ProjectStatus, forecast: FinishForecast['case']): boolean => status !== 'on_track' || forecast !== 'no_schedule';
+
 /** The reasons, the most serious first, in the order of section 9.2. */
 export const STATUS_REASON_KEYS = [
   'key_date_missed',

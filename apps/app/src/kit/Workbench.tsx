@@ -7,6 +7,7 @@ import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
 import { Fade } from './Fade';
+import { slides } from './frame/useAside';
 import { FrameTop, useScroller } from './frame/FrameTop';
 import { OwnTop } from './frame/OwnTop';
 import { PageInFrameContext, TAB_BAR, useKeptClear } from './frame/room';
@@ -100,9 +101,11 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
   /** How much higher the bar is than one of one line: words of twice the size give it several. */
   const more = Math.max(0, act - TAB_BAR.height);
   const lowest = useSafeAreaInsets().bottom;
+  /** Where the page scrolls as a whole, its parts stand on it one by one. */
+  const each = flow ? slides : null;
   const kept = useKeptClear(alone ? STUCK : 0);
   const line = (
-    <View style={{ paddingEnd: phone ? 0 : EDGE }}>
+    <View {...each} style={{ paddingEnd: phone ? 0 : EDGE }}>
       <BenchLine
         name={name}
         back={back}
@@ -125,7 +128,7 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
   const under = (
     <>
       {views && phone && !alone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}
-      {row ? <View style={{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8, paddingEnd: phone ? 0 : EDGE }}>{row}</View> : null}
+      {row ? <View {...each} style={{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8, paddingEnd: phone ? 0 : EDGE }}>{row}</View> : null}
     </>
   );
   const bar = (
@@ -144,7 +147,7 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
           {dock}
         </View>
       ) : foot ? (
-        <Measured role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
+        <Measured {...slides} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
           {foot}
         </Measured>
       ) : null}
@@ -168,7 +171,7 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
             )}
             {alone ? <Stuck>{one}</Stuck> : null}
             {under}
-            <View onLayout={measure} style={phone ? null : { marginEnd: EDGE }}>
+            <View {...slides} onLayout={measure} style={phone ? null : { marginEnd: EDGE }}>
               {children}
             </View>
           </ScrollView>
@@ -181,7 +184,7 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
   return (
     <PageArea page={page}>
       <Ground of="paper" style={{ flex: 1, direction: dir }}>
-        <View style={{ flex: 1, minHeight: 0, paddingTop: 12, paddingStart: columns.start }}>
+        <View {...slides} style={{ flex: 1, minHeight: 0, paddingTop: 12, paddingStart: columns.start }}>
           {line}
           {under}
           <FootContext.Provider value={foot ? 128 + more : 0}>

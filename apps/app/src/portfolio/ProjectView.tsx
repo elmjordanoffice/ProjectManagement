@@ -46,7 +46,7 @@ export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
   const back = { words: w.title, href: PROJECTS };
   useTilesInFrame({ name: row.name, back });
   const { counts } = row;
-  const attention = needsAttention(row);
+  const attention = needsAttention(row, today);
   const closing = !!counts && (row.stage === 'closing' || counts.packsSent > 0);
   const late = counts ? <LateTile one of={lateWork([row])} size={attention ? 'beside' : 'half'} /> : null;
   const tiles: ReactNode[] = [

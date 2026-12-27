@@ -7,7 +7,7 @@ import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
 import { more } from './decision-pages';
 import { onProject } from './new-projects';
-import { DEMO, USERS, confirmDates, darkTile, drawn, expectAccessible, expectPage, heading, leads, presetLook, projectsTile, setUpContract, signInAs, tile, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, confirmDates, darkTile, drawn, expectAccessible, expectPage, heading, leads, onScreen, presetLook, projectsTile, setUpContract, signInAs, tile, trpc, trpcStatus } from './helpers';
 
 /**
  * Step 3c's journeys of the status and the sponsor (docs/reports-and-sponsor.md section 18.3):
@@ -36,7 +36,10 @@ async function tasksOf(page: Page): Promise<Map<string, { id: string; version: n
 /** The project's risk week by week, from the page's own menu, for the managers alone. */
 async function openTrend(page: Page, words: { more: string; trend: string } = commitmentPageWords('en', '2027-03-10').tools) {
   await page.getByRole('main').getByRole('button', { name: words.more, exact: true }).click();
-  await page.getByRole('menuitem', { name: words.trend }).click();
+  const trend = page.getByRole('menuitem', { name: words.trend });
+  await expect(trend).toBeVisible();
+  await onScreen(page);
+  await trend.click();
 }
 
 /** A change the sponsor tries is refused: forbidden, or not found where they may not even read the row. */

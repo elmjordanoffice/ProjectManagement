@@ -51,6 +51,8 @@ const words = {
     week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
     notSaved: 'It wasn’t saved.',
     tryAgain: 'Try again.',
+    /** Of a change that was sent from a panel, once that is closed. */
+    lost: { of: '{name}: {words}', changed: 'Someone changed this meanwhile, so your change wasn’t saved.', kept: 'It’s saved now.' },
     /** A table that is worked by keyboard: what a cell that can be changed is called, and the keys, said once. */
     table: {
       cell: '{column}: {words}',
@@ -113,6 +115,7 @@ const words = {
     },
     notSaved: 'لم يُحفظ.',
     tryAgain: 'يُرجى المحاولة مرة أخرى.',
+    lost: { of: '{name}: {words}', changed: 'غيّر شخص آخر هذا في الأثناء، فلم يُحفظ تغييرك.', kept: 'حُفظ الآن.' },
     table: {
       cell: '{column}: {words}',
       nothing: 'لا شيء بعد',

@@ -58,9 +58,9 @@ async function copy(from: string | undefined, to: string | undefined): Promise<v
   const [source, target] = [places[from as keyof typeof places](env), places[to as keyof typeof places](env)];
   await Promise.all([source.check(), target.check()]);
   const done = await copyFiles(source, target, ({ copied, already }) => {
-    if ((copied + already) % 500 === 0) say(`${copied} files copied so far, ${already} were there already.`);
+    if ((copied + already) % 500 === 0) say(`Files copied so far: ${copied}. There already: ${already}.`);
   });
-  say(`${done.copied} files copied, ${done.already} were there already. None was removed from where it was.`);
+  say(`Files copied: ${done.copied}. There already: ${done.already}. None was removed from where it was.`);
   if (done.unreadable.length > 0) {
     throw new DeployError(`${done.unreadable.length} files could not be read and were not copied. They are damaged, or were kept with another FILE_ENCRYPTION_KEY:\n${done.unreadable.join('\n')}`);
   }

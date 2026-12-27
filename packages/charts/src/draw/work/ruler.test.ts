@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
 import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
-import { dayOnRuler, layRating, layRuler, rulerCentre, rulerPitch, weekStart, withinRuler, type RatingPlace, type RulerData } from './index';
+import { dayOnRuler, layRating, layRuler, rulerCentre, rulerPitch, rulerWords, weekStart, withinRuler, type RatingPlace, type RulerData, type RulerWord } from './index';
 
 const d = dayNumber;
 const isOff = (day: number) => [5, 6].includes(new Date(day * 86_400_000).getUTCDay());
@@ -82,6 +82,49 @@ describe('the day ruler', () => {
 
   it('always names the month in view', () => {
     for (const value of [null, d('2027-04-13'), d('2027-05-28'), d('2027-12-31')]) expect(lay(350, { value }).laid.months.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the days on their way under the mark', () => {
+  /** The words of the ruler with this day in the middle, or a part of one, and as large as they came out. */
+  const moving = (width: number, scale: number, centre: number, more: number, of: Partial<RulerData> = {}): RulerWord[] => {
+    const { room } = lay(width, { value: Math.round(centre), ...of }, scale);
+    const sizeOf = (key: string) => room.sizeOf(key) ?? { width: (key.startsWith('note') ? 148 : key === 'today' ? 36 : key.startsWith('month') ? 26 : 14) * scale, height: 18 * scale };
+    return rulerWords({ ...room, sizeOf }, { ...data, ...of }, { centre, more });
+  };
+  const ways = [[660, 1], [350, 1], [320, 1.25], [350, 2]] as const;
+
+  it.each(ways)('have each of their words there or not whenever they stand still, at %i and text %i', (width, scale) => {
+    for (let day = d('2027-03-11'); day < d('2027-06-20'); day += 1) {
+      const all = moving(width, scale, day, 20);
+      expect(all.filter(({ seen }) => seen > 0 && seen < 1)).toEqual([]);
+      const places = (words: RulerWord[]) => words.filter(({ seen }) => seen === 1).map(({ key, s, y }) => [key, s.toFixed(2), y]);
+      expect(places(all)).toEqual(places(moving(width, scale, day, 0)));
+    }
+  });
+
+  it.each(ways)('take their words along and let none appear or jump, at %i and text %i', (width, scale) => {
+    const by = 0.1;
+    let last = new Map(moving(width, scale, d('2027-03-11'), 20).map((word) => [word.key, word]));
+    for (let centre = d('2027-03-11') + by; centre < d('2027-06-20'); centre += by) {
+      const now = new Map(moving(width, scale, centre, 20).map((word) => [word.key, word]));
+      for (const [key, word] of now) {
+        const was = last.get(key);
+        expect(Math.abs(word.seen - (was?.seen ?? 0)), `${key} at ${centre}`).toBeLessThan(0.15);
+        // The words of a date beside today's go to its own day as those go out.
+        if (was && was.seen > 0.2 && word.seen > 0.2) expect(Math.abs(word.s - was.s), `${key} at ${centre}`).toBeLessThan((key.startsWith('note') ? 8 : 1.5) * by * rulerPitch(scale));
+      }
+      last = now;
+    }
+  });
+
+  it('keep the name of the month in view at the start until the next one comes', () => {
+    const april = (centre: number) => moving(660, 1, centre, 20).find(({ key }) => key === 'month:2027-04-01')!;
+    const still = [d('2027-05-02'), d('2027-05-02') + 0.4, d('2027-05-20')].map(april);
+    expect(new Set(still.map(({ s }) => s)).size).toBe(1);
+    expect(still.map(({ seen }) => seen)).toEqual([1, 1, 1]);
+    expect(april(d('2027-05-28') + 0.5).seen).toBeLessThan(1);
+    expect(april(d('2027-06-01')).seen).toBe(0);
   });
 });
 

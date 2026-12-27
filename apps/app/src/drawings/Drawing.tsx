@@ -6,6 +6,7 @@ import { wordsAt } from '@almodeer/charts/draw/marks';
 import { useGround } from '../kit/Ground';
 import { useLook } from '../kit/look';
 import { Measured, type Size } from '../ui/Measured';
+import { isWeb } from '../ui/web';
 
 /** Words over a drawing. They are real text, so they shape as Arabic, grow with the reader's size and are read aloud. */
 export interface Label {
@@ -23,6 +24,8 @@ export interface Label {
   bare?: boolean;
   /** An axis's words, which the drawing's sentence already covers for a screen reader. */
   silent?: boolean;
+  /** Whoever moves the drawing finds them by their key, in a browser. */
+  found?: boolean;
   /** Words that give a landing. They go out while the marks travel, and come in again at their new places. */
   lands?: boolean;
   words: ReactNode;
@@ -127,7 +130,7 @@ interface PlacedProps {
 
 function Placed({ label, across, size, measure, clock }: PlacedProps) {
   const ground = useGround();
-  const { key, s, y, a = 'start', mid, bare, silent, words } = label;
+  const { key, s, y, a = 'start', mid, bare, silent, found, words } = label;
   const own = size?.width ?? 0;
   const start = a === 'mid' ? s - own / 2 : a === 'end' ? s - own : s;
   // The room the words are measured in never reaches past the drawing, or the page could be scrolled sideways. The words
@@ -145,7 +148,7 @@ function Placed({ label, across, size, measure, clock }: PlacedProps) {
   const place: ViewStyle = { position: 'absolute', start: room, top: y, width: w, alignItems: 'flex-start', ...(mid ? { height: 0, justifyContent: 'center' } : {}) };
   if (!clock) {
     return (
-      <View aria-hidden={silent || undefined} pointerEvents="box-none" style={place}>
+      <View aria-hidden={silent || undefined} pointerEvents="box-none" {...(found && isWeb ? ({ dataSet: { word: key } } as object) : null)} style={place}>
         {patch}
       </View>
     );

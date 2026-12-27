@@ -8,15 +8,17 @@ import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon, DotsThreeIcon, XIcon } from '../../ui/icons';
 import { Icon } from '../../ui/Icon';
 import { domProps, isWeb, web } from '../../ui/web';
+import { useAside } from '../frame/useAside';
 import { VERY_LARGE } from '../frame/fold';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
 import { MovedContext } from '../frame/openers';
 import { useKeysRoom } from '../frame/useKeysRoom';
+import { acted, stands, type PanelNow } from '../../lib/fromPanel';
+import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words, type TextNode } from '../Words';
-import { InPanel } from './Buttons';
 import { Round } from './Choosing';
 import type { ListPanelProps, PanelProps } from './contract';
 import { Field } from './Fields';
@@ -65,12 +67,19 @@ export function Panel({ open, ...rest }: PanelProps) {
  * The panel while it is open. `inFrame` is Deputy's, which may stand open from one page to the next: on a desktop it has
  * its own place in the frame beside the page, and one left open the last time takes the keyboard from nobody.
  */
-export function Opened({ onClose, title, named = false, onTitle, sub, mark, back, more: groups, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
+export function Opened({ onClose: leave, title, named = false, onTitle, sub, mark, back, more: groups, step, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
   inFrame?: boolean;
   /** What its close button says where "Close" isn't enough. */
   shut?: string;
 }) {
   const { c, dir, rtl, layout, locale, window, scale } = useLook();
+  // For what is pressed in it: a change that fails once somebody has closed it is told by its name.
+  const [own] = useState<PanelNow>(() => ({ about: title, gone: null }));
+  useLayoutEffect(() => stands(own, title), [own, title]);
+  const onClose = () => {
+    acted();
+    leave();
+  };
   const insets = useContext(SafeAreaInsetsContext);
   const heading = useRef<TextNode>(null);
   const body = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -137,6 +146,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
     </Words>
   );
   const wide = Math.min(WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5), window.width - IN * 2);
+  useAside(over ? null : wide + IN);
   const more = groups?.some((group) => group.length) ? groups : null;
   // What stands beside the title keeps a line of its own where a word of it would break otherwise, and very large letters more than one line.
   const room = (phone ? window.width : wide) - PAD * 2 - (back ? 36 : mark ? line + 10 : 0) - (more ? 86 : 42);
@@ -182,7 +192,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
               style={{ flex: 1 }}
               inner={{ gap: 14, paddingTop: phone ? PAD + 6 : PAD }}
             >
-              <InPanel.Provider value>
+              <InPanel.Provider value={own}>
                 {phone ? <Handle pull={pull} /> : null}
                 <View {...(phone ? pull.handlers : null)} style={[{ paddingHorizontal: PAD }, apart ? null : { flexDirection: 'row', alignItems: 'flex-start', gap: 10 }, phone ? PULLED : null, phone && onTitle ? OVER_HANDLE : null]}>
                   {apart ? (

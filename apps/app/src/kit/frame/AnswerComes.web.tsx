@@ -48,8 +48,8 @@ export class AnswerComes extends Component<AnswerComesProps> {
   }
 }
 
-/** The line under the words that answer, by which `answerComing.ts` finds them. */
+/** The line under the words that answer, by which `answerComing.ts` finds them. It stands below the box of their letters, clear of every tail, in the room between two lines. */
 export const underlined = (colour: string): object => ({
   dataSet: { answers: '' },
-  style: web({ backgroundImage: `linear-gradient(${colour}, ${colour})`, backgroundRepeat: 'no-repeat', backgroundPosition: '0 100%', backgroundSize: '100% 2.5px' }),
+  style: web({ backgroundImage: `linear-gradient(${colour}, ${colour})`, backgroundRepeat: 'no-repeat', backgroundPosition: '0 100%', backgroundSize: '100% 2.5px', paddingBottom: 3 }),
 });

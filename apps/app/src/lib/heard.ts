@@ -1,5 +1,6 @@
 /** What became of each change the app sends, whichever way its page sent it. */
 import { useSyncExternalStore } from 'react';
+import { onlineManager } from '@tanstack/react-query';
 import { loggerLink } from '@trpc/client';
 import type { AppRouter } from '@almodeer/server/router';
 
@@ -58,15 +59,35 @@ export async function changesAnswered(most: number): Promise<void> {
   }
 }
 
+/** How many changes the server has taken since the app was opened, files among them. */
+let taken = 0;
+export const changesKept = (): number => taken;
+export const wasKept = (): void => void (taken += 1);
+
+/** The changes that were made without a connection, which never left the device. */
+const stayed = new Set<number>();
+/** What was sent and brought this error, where it did leave the device. */
+const sent = new WeakMap<Error, { input: unknown }>();
+const sentFor = (error: unknown) => (error instanceof Error ? sent.get(error) : undefined);
+export const sentWith = (error: unknown): unknown => sentFor(error)?.input ?? null;
+/** Whether it was on its way when the line broke: without an answer nobody knows then whether it was saved. */
+export const hadLeft = (error: unknown): boolean => sentFor(error) !== undefined;
+
 /** Hears every answer to a change on its way back. One that goes once more by itself hasn't ended yet. */
 export const heard = () =>
   loggerLink<AppRouter>({
     logger: (op) => {
       if (op.type !== 'mutation') return;
-      if (op.direction === 'up') return count(1);
+      if (op.direction === 'up') {
+        if (!onlineManager.isOnline()) stayed.add(op.id);
+        return count(1);
+      }
       landed();
+      const left = !stayed.delete(op.id);
       const error = op.result instanceof Error ? op.result : null;
       if (error && op.context.goesAgain) return;
+      if (!error) wasKept();
+      else if (left) sent.set(error, { input: op.input });
       hearers.forEach((hears) => hears(op.path, error));
     },
   });

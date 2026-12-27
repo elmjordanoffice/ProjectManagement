@@ -221,7 +221,7 @@ export const healthPageAr: typeof healthPageEn = {
       whySince: 'لا خبر من {name} منذ {date}',
       whyNever: 'لا خبر من {name}{yet}',
       fine: 'لا طرف عليه عمل انقطعت أخباره',
-      none: 'لا طرف آخر في المشروع{yet}',
+      none: 'لم يُسند عمل إلى طرف آخر{yet}',
       ask: 'فتح «لم يصلنا بعد»',
     },
     engagement_gaps: {

@@ -588,6 +588,7 @@ function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Show
     oneDate: f.oneDate,
     done: f.done ?? null,
     ...(f.delivered ? { delivered: f.delivered } : {}),
+    agile: f.agile ?? null,
   };
 }
 
