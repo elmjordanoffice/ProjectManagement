@@ -447,6 +447,8 @@ export default {
   /** The brief for a call: read beside someone, so no forecast and no project’s name. */
   shared: whole({ facts: manager(), kept: 'open', is: { shared: true, back: { words: 'Today', href: '/' } } }),
   knowledge: whole({ facts: manager(() => ({ here: { space: 'knowledge' } })) }),
+  /** A page of no place. */
+  settings: whole({ facts: manager(() => ({ here: { space: null } })), is: { back: { words: 'Today', href: '/' } } }),
   reading: whole({ facts: manager(() => ({ around: null, needs: 0, spaces: [], others: [], deputy: null })) }),
 
   /** Every project of the person’s, with the one that Plan, Run and Report still open. */

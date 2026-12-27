@@ -621,6 +621,50 @@ const checks: Check[] = [
       });
     },
   },
+  ...(
+    [
+      ['plan', 'Plan', 'الخطة'],
+      ['knowledge', 'Knowledge', 'المعرفة'],
+      // It has no place of its own, and its way back leads to Today.
+      ['settings', 'Today', 'اليوم'],
+    ] as const
+  ).map(
+    ([story, en, ar]): Check => ({
+      name: `folded tab bar: on ${story} the round has a sign and a name, and a press on it opens the bar`,
+      story: `frame/${story}`,
+      width: 390,
+      height: 844,
+      run: async (page, lang) => {
+        const bar = page.getByRole('navigation');
+        const shows = () =>
+          bar.evaluate((el) => {
+            const { left, right, top, bottom, width } = el.getBoundingClientRect();
+            const seen = (node: Element) => {
+              let strength = 1;
+              for (let at: Element | null = node; at && at !== el; at = at.parentElement) strength *= Number(getComputedStyle(at).opacity);
+              const box = node.getBoundingClientRect();
+              return strength > 0.95 && box.width > 4 && box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom;
+            };
+            const names = [...el.querySelectorAll('*')].filter((node) => !node.childElementCount && node.textContent && !node.closest('[data-count]') && seen(node)).map((node) => node.textContent!);
+            return { width: Math.round(width), names, signs: [...el.querySelectorAll('svg')].filter(seen).length };
+          });
+        const open = await shows();
+        if (open.names.length !== 4) return `the open bar shows ${open.names.join(', ')}`;
+        await page.mouse.move(195, 400);
+        await page.mouse.wheel(0, 500);
+        await page.waitForTimeout(900);
+        const { width, names, signs } = await shows();
+        if (width > open.width / 2) return `it is still ${width} wide`;
+        const due = pick(lang, en, ar);
+        if (names.join() !== due || signs !== 1) return `the round holds ${signs} signs and "${names.join(', ')}", not the sign of ${due}`;
+        const { x, y, height } = (await bar.boundingBox())!;
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await page.waitForTimeout(900);
+        const again = await shows();
+        return again.names.join() === open.names.join() ? null : `opened again it shows ${again.names.join(', ')}`;
+      },
+    }),
+  ),
   ...['target', 'press'].map((which): Check => ({
     name: `at once: a press in the moment the ${which} changes does what it says now`,
     story: 'base/changes',
