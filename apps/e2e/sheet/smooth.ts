@@ -267,19 +267,29 @@ async function presses(page: Page, by: By) {
   };
 }
 
-/** The page is busy from the moment that a box is in it until this long after, as a slow phone is, and draws nothing meanwhile. Gives what waits for that moment. */
+/**
+ * The page is busy for this long, as a slow phone is, and draws nothing meanwhile: from the moment that a box is in it, or as
+ * soon as it has drawn the box once. Gives what waits for that moment.
+ */
 const BUSY = 400;
-async function busy(page: Page): Promise<() => Promise<unknown>> {
-  await page.evaluate((busy) => {
+async function busy(page: Page, from: 'there' | 'drawn' = 'there'): Promise<() => Promise<unknown>> {
+  await page.evaluate(([busy, from]) => {
+    const works = () => {
+      console.log('busy');
+      for (const start = performance.now(); performance.now() - start < busy; );
+    };
     const boxes = '[data-glass="panel"], [data-glass="plain"], [data-solid]';
     const before = new Set(document.querySelectorAll(boxes));
     new MutationObserver((_, watches) => {
       if ([...document.querySelectorAll(boxes)].every((one) => before.has(one))) return;
       watches.disconnect();
-      console.log('busy');
-      for (const start = performance.now(); performance.now() - start < busy; );
+      if (from === 'there') return works();
+      // What is sent while a frame is being made comes when it has been.
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = works;
+      requestAnimationFrame(() => port2.postMessage(null));
     }).observe(document.body, { childList: true, subtree: true });
-  }, BUSY);
+  }, [BUSY, from] as const);
   const now = page.waitForEvent('console', (said) => said.text() === 'busy');
   return () => now;
 }
@@ -405,6 +415,35 @@ const slowInside: Check[] = over.flatMap(([name, story, opener, inside, says]) =
       },
     })),
   ),
+);
+
+/** On a slow page the second frame is late. What the first one shows can be pressed all the same. */
+const slowAfter: Check[] = over.flatMap(([name, story, opener, inside, says]) =>
+  (['a finger', 'the mouse'] as const).map((by) => ({
+    name: `${name} takes a press by ${by} on what is in sight while a slow page is late to go on`,
+    ...story,
+    still: true,
+    touch: true,
+    run: async (page: Page, lang: Lang) => {
+      const button = page.getByRole('button', { name: opener(lang), exact: true }).first();
+      const control = inside(page, lang);
+      await button.click();
+      const from = middle((await button.boundingBox())!);
+      await control.waitFor();
+      await atRest(page);
+      const to = middle((await control.boundingBox())!);
+      await escape(page);
+      await nothingLeft(page);
+      const press = await presses(page, by);
+      const isBusy = await busy(page, 'drawn');
+      const first = press(from);
+      await isBusy();
+      await page.waitForTimeout(200);
+      await Promise.all([first, press(to)]);
+      await page.waitForTimeout(200);
+      return (await control.getAttribute(says)) === 'true' ? null : 'the press is lost';
+    },
+  })),
 );
 
 const another: Check = {
@@ -740,7 +779,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
 
 async function main() {
   const asked = process.argv.slice(2);
@@ -752,7 +791,12 @@ async function main() {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
         count += 1;
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: check.text ?? 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: check.text ?? 100, width: check.width, height: check.height ?? 900, still: check.still ?? false, touch: check.touch, sharp: false }).catch((error: Error) => error);
+        if (page instanceof Error) {
+          // What is wrong in one story is said, and the others are still asked.
+          faults.push(`${check.name} (${lang}): ${page.message.split('\n')[0]!}`);
+          continue;
+        }
         page.setDefaultTimeout(5000);
         // Whatever still passes over Today on a new day has checks of its own (`morning.ts`).
         await page.evaluate(() => window.dispatchEvent(new Event('wheel')));
