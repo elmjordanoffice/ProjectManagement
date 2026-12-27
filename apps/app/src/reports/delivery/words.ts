@@ -3,8 +3,7 @@
  * organisation's templates for the format and language chosen, and why a role can't read a report. Pure, so each is tested.
  */
 import { shareChoices, templateFits, type ReportFormat, type ReportLanguage, type RoleRefusal, type ShareRole, type TemplateType } from '@almodeer/domain';
-import { interpolate, shareRefusalLine, type Locale, type Messages } from '@almodeer/i18n';
-import { isolate } from '../../plan/format';
+import { shareRefusalLine, type Locale } from '@almodeer/i18n';
 
 export interface TemplateOption {
   id: string;
@@ -17,11 +16,6 @@ export interface TemplateOption {
 export function templatesFor(templates: readonly TemplateOption[], choice: { format: ReportFormat; language: ReportLanguage }, preparedWith: string | null): TemplateOption[] {
   const fit = templates.filter((t) => templateFits(t, choice));
   return [...fit.filter((t) => t.id === preparedWith), ...fit.filter((t) => t.id !== preparedWith)];
-}
-
-/** "sarab-report (Word)", the name in its own direction. */
-export function templateLabel(locale: Locale, m: Messages, template: Pick<TemplateOption, 'name' | 'type'>): string {
-  return interpolate(m.reportDelivery.export.templateOption, { name: isolate(locale, template.name), kind: m.reportDelivery.export.templateKind[template.type] });
 }
 
 /** Each role that may be ticked to read the report in the app, with the words of each reason it is refused for. */

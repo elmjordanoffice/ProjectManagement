@@ -14,7 +14,7 @@ import { useSaid } from '../../plan/said';
 import { useWrittenOver } from '../../registers/Stands';
 import { useGoOn } from '../../state/goOn';
 import { useDid } from '../../state/history';
-import { templateLabel, templatesFor } from '../delivery/words';
+import { templatesFor } from '../delivery/words';
 import type { LaidFigure, ManagedReport, ReportWords } from '../data';
 import { figureInputOf, readFigureInput, sourceTarget, type FigureUnit } from '../figures';
 import { useReportRefusal } from '../page/refusals';
@@ -300,7 +300,7 @@ const OWN = 'own';
 
 /** The report as a file: which kind, in which language, in whose layout. */
 export function DownloadPanel({ id, language: first, onClose, onTaken }: { id: string; language: 'en' | 'ar'; onClose: () => void; onTaken: () => void }) {
-  const { locale, m } = useLook();
+  const { locale } = useLook();
   const w = reportPaperWords(locale).download;
   const trpc = useTRPC();
   const client = useTRPCClient();
@@ -356,7 +356,7 @@ export function DownloadPanel({ id, language: first, onClose, onTaken }: { id: s
           {data.templates.length ? (
             <Asked title={w.layout}>
               {offered.length ? (
-                <Choices label={w.layout} choices={[{ id: OWN, words: w.own }, ...offered.map((o) => ({ id: o.id, words: templateLabel(locale, m, o) }))]} chosen={template ?? OWN} onChoose={setLayout} />
+                <Choices label={w.layout} choices={[{ id: OWN, words: w.own }, ...offered.map((o) => ({ id: o.id, words: isolateName(locale, o.name) }))]} chosen={template ?? OWN} onChoose={setLayout} />
               ) : (
                 <Quiet>{w.noLayout}</Quiet>
               )}

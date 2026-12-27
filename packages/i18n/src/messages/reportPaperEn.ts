@@ -208,8 +208,9 @@ export const reportPaperEn = {
     layout: 'Layout',
     own: 'Almodeer’s own',
     noLayout: 'None of your organisation’s layouts is for this kind of file in this language.',
-    pdf: 'The PDF is made from the Word layout.',
-    client: 'A client’s file holds no notes and no sources.',
+    /** A layout of the organisation's, chosen for a PDF. */
+    pdf: 'The PDF keeps Almodeer’s own layout, with your logo and this one’s colours, header and footer. The Word file uses all of it.',
+    client: 'A client’s file leaves out your notes and where each figure was read.',
     go: 'Download',
     preparing: 'Preparing the file',
   },
