@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksSomething, frameWords, spokenCount } from './frameWords';
+import { asksSomething, frameWords, projectCount, spokenCount } from './frameWords';
 
 describe('counts said aloud', () => {
   it('say Today’s number as a sentence', () => {
@@ -16,6 +16,11 @@ describe('counts said aloud', () => {
   it('say Deputy’s number, and only its name when nothing waits', () => {
     expect([0, 1, 4].map((n) => spokenCount('en', 'deputy', n))).toEqual(['Deputy', 'Deputy, 1 thing waiting for you', 'Deputy, 4 things waiting for you']);
     expect([0, 2, 4].map((n) => spokenCount('ar', 'deputy', n))).toEqual(['النائب', 'النائب، أمران ينتظرانك', 'النائب، 4 أمور تنتظرك']);
+  });
+
+  it('count the projects, and never none of them as a number', () => {
+    expect([0, 1, 2].map((n) => projectCount('en', n))).toEqual(['No projects', '1 project', '2 projects']);
+    expect([0, 1, 2, 3, 11, 100].map((n) => projectCount('ar', n))).toEqual(['لا مشاريع', 'مشروع واحد', 'مشروعان', '3 مشاريع', '11 مشروعًا', '100 مشروع']);
   });
 });
 

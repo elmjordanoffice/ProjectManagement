@@ -123,7 +123,6 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     retire: 'سحبه من المكتبة',
     retired: 'لم يعد في المكتبة.',
     notFound: 'لم يعد في المكتبة',
-    fileFailed: 'تعذّر تنزيل الملف.',
   },
   hand: { title: 'تسليمه إلى زميل', who: 'من يتولى تحديثه من الآن؟', go: 'تسليمه', needs: 'يلزم اختيار المسؤول أولًا', done: 'المسؤول عنه الآن: {name}' },
   leave: { title: 'سحبه من المكتبة', body: 'لن يظهر في المكتبة لأحد، ولا يمكن إرجاعه.', go: 'سحبه', keep: 'إبقاؤه', done: 'لم يعد {name} في المكتبة' },

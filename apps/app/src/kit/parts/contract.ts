@@ -673,7 +673,7 @@ export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 't
   groups: readonly {
     id: string;
     title?: string;
-    /** The title says its number in words, so no figure follows it. */
+    /** The title says its number in words, or ends in a figure of its own, so no figure follows it. */
     counted?: boolean;
     items: readonly { id: string; name: string; note?: ReactNode; end?: ReactNode; state?: StoneState; open?: Press }[];
   }[];
@@ -731,6 +731,8 @@ export interface NotSavedProps {
   error?: unknown;
   /** When the server says why in words a person can use. */
   why?: string;
+  /** A file or a link was asked for. Nothing was to be kept, so it says that this didn't come, and never that it wasn't saved. */
+  asked?: 'file' | 'link';
 }
 /** `Nothing`: one line on what belongs here, and the one way to start. */
 export interface NothingProps {

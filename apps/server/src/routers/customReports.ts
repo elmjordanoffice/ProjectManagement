@@ -114,7 +114,7 @@ export const customReportsRouter = router({
     }),
   ),
 
-  /** The saved reports of the project, for everyone on our side; the managers save, rename and remove them. */
+  /** The saved reports of the project, for everyone on our side; the managers save, rename and remove them, and ask for new ones in words where there is a Deputy. */
   saved: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const role = await readerOf(tx, input.projectId);
@@ -124,7 +124,7 @@ export const customReportsRouter = router({
               where s.project_id = ${input.projectId} order by lower(s.name), s.id`,
         )
       ).rows;
-      return { canManage: role === 'manager', reports: rows.map(savedView) };
+      return { canManage: role === 'manager', deputy: role === 'manager' && ctx.ai().available, reports: rows.map(savedView) };
     }),
   ),
 

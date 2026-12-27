@@ -82,7 +82,7 @@ export async function queueReading(tx: Tx, orgId: string, projectId: string): Pr
   const stopped = latest && latest.step !== 'done' && latest.same ? latest : null;
   const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
   await tx.execute(sql`insert into extraction_run (id, org_id, project_id, document_ids, language, prompt_versions, requested_by, step, continues)
-                       values (${id}, ${orgId}, ${projectId}, ${sql.param(docs)}::uuid[], (select locale from app_user where id = app.user_id()),
+                       values (${id}, ${orgId}, ${projectId}, ${sql.param(docs)}::uuid[], coalesce((select locale from app_user where id = app.user_id()), 'en'),
                                ${JSON.stringify(PROMPT_VERSIONS)}::jsonb, app.user_id(), ${stopped?.step ?? 'extract'}, ${stopped?.id ?? null})`);
   if (stopped) await copyFound(tx, stopped.id, id);
   await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'read_documents', ${id}, app.user_id())`);

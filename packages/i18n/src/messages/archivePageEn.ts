@@ -9,13 +9,19 @@ export const archivePageEn = {
   open: [plural({ one: '1 thing still open', other: '{count} things still open' }), 'before archiving'] as [Plural, string],
   kept: ['Everything is kept', 'and ready to archive'] as string[],
   soFar: ['Everything is kept', 'so far'] as string[],
+  /** Where a reason stands in the place of something that isn't kept. */
+  clear: ['Nothing still open', 'before archiving'] as string[],
+  clearSoFar: ['Nothing still open', 'so far'] as string[],
   archived: 'Archived on {date}',
   counted: '{met} of {total} checks are in place',
+  /** After the count: those that a reason settles. */
+  countedAnswered: plural({ one: '1 is answered with a reason', other: '{count} are answered with a reason' }),
   onlyRead: 'Everything here can still be read, and nothing can be changed.',
   notYet: 'A project is archived from its last stage, Closing.',
   stages: 'Open Stages',
   others: 'Also open',
   inPlace: 'In place',
+  withReason: 'Answered with a reason',
   /** Over the checks that had nothing of their kind to look at. */
   nothing: 'Nothing to check',
   left: 'Left open',
@@ -73,7 +79,7 @@ export const archivePageEn = {
     ours: 'People on our side keep reading what they read now.',
     /** Where the project has a conversation (docs/conversation.md section 7.4). */
     messagesStay: 'Nobody can remove a message from the conversation once the project is archived, unless it is restored first.',
-    lose: 'Lose access',
+    lose: 'Who loses access',
     loseNote: 'What was sent to them stays theirs.',
     none: 'Nobody outside our organisation has access to lose.',
     invitations: plural({ one: '1 open invitation is withdrawn, and doesn’t come back if the project is restored.', other: '{count} open invitations are withdrawn, and don’t come back if the project is restored.' }),

@@ -163,7 +163,7 @@ function Download({ pack, language, signed = false }: { pack: SharedPack; langua
           {take.isPending ? words.download.preparing : signed ? words.answer.downloadSigned : words.answer.download}
         </Act>
       </Acts>
-      {take.error ? <NotSaved error={take.error} why={words.download.failed} /> : null}
+      {take.error ? <NotSaved asked="file" error={take.error} /> : null}
     </View>
   );
 }

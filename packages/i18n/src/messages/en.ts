@@ -1786,7 +1786,6 @@ export const en = {
       externalHint: 'Leaves out every internal entry, and labels the file so.',
       download: 'Download',
       preparing: 'Preparing',
-      failed: 'The file couldn’t be prepared. Try again.',
       live: 'Live register on {date}',
       internal: 'Internal',
       managersOnly: 'Internal: managers only',

@@ -4,14 +4,15 @@
  * the files' own XML. Each block's text must be in the file, in its language's column when both
  * languages stand side by side, each paragraph and cell in the direction of its own text; no field
  * may be left in braces; and each chart must be the very SVG packages/charts draws from the same data
- * at the width its place gives. An empty list means the file passed.
+ * at the width its place gives, or, where an Office file carries the picture alone, the very picture our
+ * own browser draws of it. An empty list means the file passed.
  *
  * A PDF's direction is read from the page Chromium printed, since a PDF keeps glyphs, not
  * paragraphs; the PDF itself must hold every text, read back in logical order.
  */
 import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph } from '@almodeer/documents';
 import type { Locale } from '@almodeer/i18n';
-import { directionOf } from './render';
+import { directionOf, officeSvg, type PdfRenderer } from './render';
 import { editedNote, periodLine, type ReportDocument, type ReportFormat, type ReportVersion } from './report';
 import { CHART_WIDTH, drawReportChart } from './reportCharts';
 
@@ -28,11 +29,13 @@ export interface ExpectedText {
   rtl: boolean;
 }
 
-export interface ExpectedChart {
-  svg: string;
+/** A drawing by its SVG, or by its picture where that is all the file carries. */
+export type Drawing = { svg: string; png?: undefined } | { svg: null; png: Uint8Array };
+
+export type ExpectedChart = Drawing & {
   alt: string;
   language: Locale;
-}
+};
 
 /** Text as a reader compares it: compatibility forms folded, direction marks and isolates taken out, spaces collapsed. */
 export function comparable(text: string): string {
@@ -77,10 +80,19 @@ export function expectedTexts(report: ReportDocument): ExpectedText[] {
 }
 
 /** Every chart a file in Almodeer's own layout must carry, drawn afresh at the width the format gives it. */
-export function expectedCharts(report: ReportDocument, format: ReportFormat): ExpectedChart[] {
+export async function expectedCharts(report: ReportDocument, format: ReportFormat, pdf: PdfRenderer): Promise<ExpectedChart[]> {
   const pair = report.versions.length > 1;
   const width = format === 'pptx' ? (pair ? CHART_WIDTH.slideColumn : CHART_WIDTH.slide) : pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page;
-  return report.versions.flatMap((v) => v.blocks.flatMap((b) => (b.type === 'chart' ? [{ svg: drawReportChart(b.chart, width, v.language).svg, alt: b.chart.alt, language: v.language }] : [])));
+  const charts: ExpectedChart[] = [];
+  for (const v of report.versions) {
+    for (const b of v.blocks) {
+      if (b.type !== 'chart') continue;
+      const drawn = drawReportChart(b.chart, width, v.language);
+      const own: Drawing = format === 'pdf' || officeSvg(drawn.svg) !== null ? { svg: drawn.svg } : { svg: null, png: new Uint8Array(await pdf.png(drawn.svg, drawn.width, drawn.height)) };
+      charts.push({ ...own, alt: b.chart.alt, language: v.language });
+    }
+  }
+  return charts;
 }
 
 /** Finds each text among a file's paragraphs, and checks the paragraph, or the run holding it, runs in the text's direction. */
@@ -101,8 +113,12 @@ function checkParagraphs(paragraphs: readonly ReadParagraph[], texts: readonly E
   return problems;
 }
 
-function checkPictures(pictures: readonly { svg: string | null; alt: string }[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
-  return charts.filter((c) => !pictures.some((p) => p.svg === c.svg && p.alt === c.alt)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt }));
+/** Whether a picture in a file is this drawing, and nothing else beside it. */
+export const isDrawing = (p: { svg: string | null; png: Uint8Array | null }, of: Drawing): boolean =>
+  of.svg === null ? p.svg === null && p.png !== null && Buffer.compare(p.png, of.png) === 0 : p.svg === of.svg;
+
+function checkPictures(pictures: readonly { svg: string | null; png: Uint8Array | null; alt: string }[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
+  return charts.filter((c) => !pictures.some((p) => p.alt === c.alt && isDrawing(p, c))).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt }));
 }
 
 const braces = (texts: readonly string[]): ReadBackProblem[] => texts.filter((t) => BRACES.test(t)).map((text) => ({ kind: 'braces' as const, language: null, text }));
@@ -200,14 +216,14 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
     else if ((found[1] === 'rtl') !== e.rtl) problems.push({ kind: 'direction', language: e.language, text: e.text });
   }
   problems.push(...braces(read.paragraphs.map((p) => p.text)));
-  problems.push(...charts.filter((c) => !html.includes(c.svg)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt })));
+  problems.push(...charts.filter((c) => c.svg === null || !html.includes(c.svg)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt })));
   return problems;
 }
 
 /** Reads a report in Almodeer's own layout back, whatever its format. */
-export async function readBackReport(file: { format: ReportFormat; bytes: Uint8Array; html: string | null }, report: ReportDocument): Promise<ReadBackProblem[]> {
+export async function readBackReport(file: { format: ReportFormat; bytes: Uint8Array; html: string | null }, report: ReportDocument, pdf: PdfRenderer): Promise<ReadBackProblem[]> {
   const texts = expectedTexts(report);
-  const charts = expectedCharts(report, file.format);
+  const charts = await expectedCharts(report, file.format, pdf);
   if (file.format === 'docx') return readBackDocx(file.bytes, texts, charts);
   if (file.format === 'pptx') return readBackPptx(file.bytes, texts, charts);
   if (!file.html) throw new Error('A PDF is read back with the page it was printed from');
@@ -225,7 +241,7 @@ export function readBackTemplate(file: { format: 'docx' | 'pptx'; bytes: Uint8Ar
     if (v.kind === 'text') add(v);
     else if (v.kind === 'list') v.items.forEach(add);
     else if (v.kind === 'table') [...v.header, ...v.rows.flat()].forEach(add);
-    else if (v.kind === 'image' && v.svg !== null) charts.push({ svg: v.svg, alt: v.alt, language });
+    else if (v.kind === 'image') charts.push({ ...(v.svg === null ? { svg: null, png: v.png } : { svg: v.svg }), alt: v.alt, language });
   }
   return file.format === 'docx' ? readBackDocx(file.bytes, texts, charts) : readBackPptx(file.bytes, texts, charts);
 }

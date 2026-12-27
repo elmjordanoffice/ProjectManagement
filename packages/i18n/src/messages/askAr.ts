@@ -27,5 +27,5 @@ export const askAr: typeof askEn = {
   groups: { lessons: 'دروس المؤسسة', library: 'المكتبة', titles: 'عناوين المستندات' },
   libraryKinds: { guide: 'دليل', term: 'مصطلح', contact: 'جهة اتصال', client_question: 'سؤال عميل', template_file: 'نموذج' },
   fromProject: 'من {project}',
-  sourceKinds: { passage: 'المادة {ref}', passageNoRef: 'فقرة', org_lesson: 'درس', library: 'المكتبة', decision: 'قرار', change_request: 'طلب تغيير', outgoing: 'مستند مُرسل' },
+  sourceKinds: { passage: 'البند {ref}', passageNoRef: 'فقرة', org_lesson: 'درس', library: 'المكتبة', decision: 'قرار', change_request: 'طلب تغيير', outgoing: 'مستند مُرسل' },
 };

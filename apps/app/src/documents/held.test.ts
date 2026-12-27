@@ -21,6 +21,8 @@ describe('what a file is called', () => {
     expect(held({ type: 'outgoing', subKind: 'payment_request', label: '1', title: 'Go-live' }, { language: 'en', lines: [], sum: { minor: '84000000', digits: 2, currency: 'SAR' } })).toMatchObject({ name: 'Payment request 1', about: 'SAR\u00a0840,000 · \u2068Go-live\u2069' });
     // An old one, whose first words weren't asked for, still says what it is for.
     expect(held({ type: 'outgoing', subKind: 'payment_request', label: '1', title: 'Go-live' }).about).toBe('\u2068Go-live\u2069');
+    // What it is for may be a sentence, which ends nothing between two dots.
+    expect(held({ type: 'outgoing', subKind: 'payment_request', label: '1', title: 'The agreement was signed.' }, { language: 'en', lines: [], sum: { minor: '48000000', digits: 2, currency: 'SAR' } }).about).toBe('SAR\u00a0480,000 · \u2068The agreement was signed\u2069');
     expect(held({ type: 'outgoing', subKind: 'change_request', label: '2' }).about).toBeNull();
   });
   it('tells a plan’s versions apart only when there are two', () => {
