@@ -94,8 +94,8 @@ export async function queueReading(tx: Tx, orgId: string, projectId: string): Pr
  * looked for, each with its quotes. The decisions made on them come over when it finishes (pipeline.ts, carryReviews).
  */
 async function copyFound(tx: Tx, from: string, to: string): Promise<void> {
-  await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation)
-                       select app.uuidv7(), org_id, project_id, ${to}, kind, ordinal, coalesce(extracted_fields, fields), origin, needs_confirmation from contract_item where run_id = ${from}`);
+  await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation, same_as)
+                       select app.uuidv7(), org_id, project_id, ${to}, kind, ordinal, coalesce(extracted_fields, fields), origin, needs_confirmation, same_as from contract_item where run_id = ${from}`);
   await tx.execute(sql`insert into finding (id, org_id, project_id, run_id, ordinal, kind, severity, title, explanation)
                        select app.uuidv7(), org_id, project_id, ${to}, ordinal, kind, severity, title, explanation from finding where run_id = ${from}`);
   // Both number what they found in the order it was read, so a quote finds its new subject by its number.

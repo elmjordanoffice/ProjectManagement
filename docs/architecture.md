@@ -119,7 +119,7 @@ Every table carries `org_id`, `created_at` and, where it can change, `updated_at
 
 ### 3.4 What the contract says (Phase 1a)
 
-The first six rows below, with the scope (what is included and what is excluded), were built as one `contract_item` table with a `kind` and validated `fields` (section 14). Each fact has the common review fields: `review_status` (`proposed`, `confirmed`, `corrected`, `rejected`), `origin` (`extracted`, `answered`, `manual`), the extraction run, and citations.
+The first six rows below, with the scope (what is included and what is excluded), were built as one `contract_item` table with a `kind` and validated `fields` (section 14). Each fact has the common review fields: `review_status` (`proposed`, `confirmed`, `corrected`, `rejected`), `origin` (`extracted`, `answered`, `manual`), the extraction run, and citations. A manual fact also has who added it (`added_by`, set by the database), and a proposal of a reading that says what a manual fact says already points to it (`same_as`; `docs/living-plans.md` section 4.5).
 
 | Table | Key fields |
 |---|---|

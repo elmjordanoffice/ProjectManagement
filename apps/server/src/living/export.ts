@@ -82,8 +82,8 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
   const clauseOf = (id: string | null) => (id ? (src.quotes.get(id)?.clause ?? null) : null);
   // A passage without a clause number is named as the contract itself, in words written for that case.
   // The quote keeps its own direction: an English clause in an Arabic request reads in its own order.
-  const quoted = (ids: readonly string[]): ExportBlock[] =>
-    ids.map((id) => {
+  const quoted = (ids: readonly (string | null)[]): ExportBlock[] =>
+    ids.filter((id) => id !== null).map((id) => {
       const q = src.quotes.get(id);
       const clause = q?.clause ?? null;
       const text = q?.quote
@@ -130,14 +130,10 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
     });
   }
 
-  sections.push({
-    key: 'basis',
-    heading: m.basis,
-    blocks: [
-      ...quoted([...content.basis.instalmentCitationIds, content.basis.feeCitationId]),
-      ...(withheld && src.sentBy ? [{ type: 'note' as const, text: interpolate(m.fullTextWithSender, { name: src.sentBy }) }] : []),
-    ],
-  });
+  // A fee and an instalment that were typed quote nothing: the amount below says both.
+  const basis = quoted([...content.basis.instalmentCitationIds, content.basis.feeCitationId]);
+  const sender = withheld && src.sentBy ? [{ type: 'note' as const, text: interpolate(m.fullTextWithSender, { name: src.sentBy }) }] : [];
+  if (basis.length) sections.push({ key: 'basis', heading: m.basis, blocks: [...basis, ...sender] });
 
   const vatClause = clauseOf(content.vat.citationId);
   const vat =
@@ -179,7 +175,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
     const template = due.unit === 'working_days' ? m.dueAfterReceiptWorking : m.dueAfterReceipt;
     when.push({ type: 'paragraph', text: pluralise(language, template, due.days, { client: src.client }), sources: null });
   }
-  sections.push({ key: 'due', heading: m.due, blocks: [...when, ...quoted(due.citationIds)] });
+  sections.push({ key: 'due', heading: m.due, blocks: [...when, ...quoted(due.citationIds), ...(basis.length ? [] : sender)] });
 
   if (content.note.trim()) sections.push({ key: 'note', heading: m.note, blocks: [{ type: 'paragraph', text: content.note.trim(), sources: null }] });
   sections.push({

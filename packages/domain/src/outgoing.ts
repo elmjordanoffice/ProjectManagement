@@ -31,7 +31,8 @@ export const OUTCOMES_BY_KIND: Record<OutgoingKind, readonly OutgoingOutcome[]> 
 
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const minorDigits = z.string().regex(/^\d{1,18}$/);
-const citationIds = (min: number) => z.array(z.uuid()).min(min).max(4);
+/** The quotes a figure or a date rests on; none for what a manager typed without a clause (contract items added by hand). */
+const citationIds = z.array(z.uuid()).max(4);
 
 export const PaymentRequestContent = z
   .strictObject({
@@ -57,11 +58,11 @@ export const PaymentRequestContent = z
       method: z.enum(['percentage', 'amount']),
       percentage: z.number().min(0).max(100).nullable(),
       instalment: FactLinkSchema,
-      instalmentCitationIds: citationIds(1),
+      instalmentCitationIds: citationIds,
       feeMinor: minorDigits,
       currency: z.string().regex(/^[A-Z]{3}$/),
       digits: z.number().int().min(0).max(3),
-      feeCitationId: z.uuid(),
+      feeCitationId: z.uuid().nullable(),
     }),
     amountMinor: minorDigits,
     /** True when the amount was rounded to the smallest unit, which the document says. */
@@ -72,7 +73,7 @@ export const PaymentRequestContent = z
       term: FactLinkSchema,
       days: z.number().int().min(0).max(3650),
       unit: z.enum(['calendar_days', 'working_days']),
-      citationIds: citationIds(1),
+      citationIds,
     }),
     note: z.string().max(2000),
   })
@@ -89,8 +90,8 @@ export interface PaymentComposeInput {
   instalment: { link: FactLink; citationIds: readonly string[]; amount: number | null; currency: string | null; percentage: number | null };
   /** The project manager's choice when the term gives a percentage and an amount that disagree. */
   method?: 'percentage' | 'amount';
-  /** The fee confirmed in "About the contract", with its quote's citation; null until it is confirmed. */
-  fee: { minor: bigint; digits: number; currency: string; citationId: string } | null;
+  /** The fee confirmed in "About the contract", with its quote's citation where it was read from one; null until it is confirmed. */
+  fee: { minor: bigint; digits: number; currency: string; citationId: string | null } | null;
   vat: OutgoingContent['vat'];
   /** The payment period confirmed in "About the contract" (clause 8.3 in the demo), with the payment term it comes from; null until it is confirmed. */
   due: { term: FactLink; days: number; unit: 'calendar_days' | 'working_days'; citationIds: readonly string[] } | null;
