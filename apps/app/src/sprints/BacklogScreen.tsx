@@ -18,6 +18,7 @@ import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
+import { ItemPanel } from '../shell/parts';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, PlusIcon, UploadSimpleIcon } from '../ui/icons';
@@ -25,7 +26,6 @@ import { BacklogList } from './BacklogList';
 import { useBacklog, useReadsShared, type BacklogItem, type BacklogPage } from './data';
 import { AddEpicPanel, EpicsView } from './EpicsView';
 import { GivePanel } from './GivePanel';
-import { ItemPanel } from './ItemPanel';
 import { JiraBanner, JiraPanel } from './JiraImport';
 import { AddItemPanel } from './Panels';
 import { ReleasePanel } from './ReleasePanels';
@@ -145,7 +145,7 @@ function Desk({ page }: { page: BacklogPage }) {
         )}
       </View>
 
-      <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
+      {itemOpen ? <ItemPanel key={itemOpen} itemId={itemOpen} onClose={() => openItem(null)} /> : null}
       {open?.kind === 'item' && project ? <AddItemPanel key={open.name ?? 'new'} w={w} projectId={project.id} backlog={page} name={open.name} onClose={close} onAdded={() => open.name && dropDraft(line)} /> : null}
       {open?.kind === 'give' && project ? <GivePanel key={open.item.id} items={[open.item]} projectId={project.id} w={w} onClose={close} /> : null}
       {open?.kind === 'epic' ? <AddEpicPanel page={page} w={w} onClose={close} /> : null}

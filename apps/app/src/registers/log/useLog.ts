@@ -78,6 +78,7 @@ export function useLog(reads: boolean): { page: LogPage | null; failed: { error:
 
 type Set = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version'>;
 type Of = Pick<Entry, 'id' | 'version'>;
+const idOf = ({ of }: { of: Of }) => of.id;
 
 /** Every change a person makes to an entry from its own page. Each reads the registers again before it says that it is done. */
 export function useEntryChanges() {
@@ -87,12 +88,12 @@ export function useEntryChanges() {
   const versions = useRef(new Map<string, number>());
   const versionOf = (e: Of) => Math.max(e.version, versions.current.get(e.id) ?? 0);
   const kept = (id: string) => ({ version }: { version: number }) => void versions.current.set(id, version);
+  /** What a person changed of it, and that alone. */
+  const correct = change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id)));
   return {
-    /** What a person changed of it, and that alone. */
-    correct: useChangeOf(
-      change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id))),
-      ({ of }) => of.id,
-    ),
+    correct: useMutation(correct),
+    /** The same, for who watches it or checks it: its panel says what became of that, and of nothing else that was corrected. */
+    give: useChangeOf(correct, idOf),
     status: useMutation(
       change(({ of, status, reviewOn = null, note = null }: { of: Entry; status: string | null; reviewOn?: string | null; note?: string | null }) =>
         client.registers.setStatus.mutate({ entryId: of.id, version: versionOf(of), status, reviewed: status === null, reviewOn, note }).then(kept(of.id)),
@@ -100,7 +101,7 @@ export function useEntryChanges() {
     ),
     confirm: useMutation(change(({ of }: { of: Entry }) => client.registers.confirm.mutate({ table: 'register_entry', id: of.id, version: versionOf(of) }).then(kept(of.id)))),
     confirmAll: useMutation(change(({ of }: { of: readonly Entry[] }) => client.registers.confirmAll.mutate({ table: 'register_entry', rows: of.map((e) => ({ id: e.id, version: versionOf(e) })) }))),
-    aside: useMutation(change(({ of, reason }: { of: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: of.id, version: versionOf(of), reason }))),
+    aside: useChangeOf(change(({ of, reason }: { of: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: of.id, version: versionOf(of), reason })), idOf),
     apply: useMutation(change(({ id, reason }: { id: string; reason: string | null }) => client.registers.applyProposal.mutate({ proposalId: id, reason }))),
     leave: useMutation(change(({ id }: { id: string }) => client.registers.setAsideProposal.mutate({ proposalId: id }))),
   };

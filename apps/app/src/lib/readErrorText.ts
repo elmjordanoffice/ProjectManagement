@@ -6,6 +6,7 @@
  */
 import { onlineManager } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
+import { hadLeft } from './heard';
 import { PartLost } from './part';
 import { errorCode } from './trpc';
 
@@ -75,7 +76,7 @@ export function saveErrorText(t: Words, error: unknown): string {
     case 'notAllowed':
       return t.m.common.notAllowed;
     case 'unreachable':
-      return onlineManager.isOnline() ? t.m.common.saveUnanswered : t.m.common.saveOffline;
+      return hadLeft(error) || onlineManager.isOnline() ? t.m.common.saveUnanswered : t.m.common.saveOffline;
     default:
       return t.m.plan.errors.generic;
   }

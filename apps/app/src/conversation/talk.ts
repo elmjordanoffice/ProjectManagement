@@ -20,6 +20,7 @@ export type Opened =
   | { is: 'turn'; from: { messageId: string } | { proposalId: string } }
   | { is: 'said' | 'announce' | 'files' | 'find' }
   | { is: 'photo'; file: Said['files'][number] }
+  | { is: 'keep'; files: Said['files'] }
   | { is: 'remove'; said: Said };
 
 export type RecordDone = AppRouterOutputs['conversationRecords']['record'];
@@ -38,6 +39,8 @@ export interface Talk {
   beside: boolean;
   /** Runs the project, so a client's request has a page for them. */
   manages: boolean;
+  /** Puts what was sent here among the project's own files. */
+  keeps: boolean;
   acts: Acts;
   /** The message that was gone to, for a moment. */
   lit: string | null;

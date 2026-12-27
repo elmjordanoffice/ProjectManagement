@@ -282,6 +282,14 @@ describe('rehearsal before kickoff (gate item 19)', () => {
     expect((await layla().rehearsal.offer.query({ projectId: id })).offered).toBe(true);
     await layla().rehearsal.dismissOffer.mutate({ projectId: id });
     expect((await layla().rehearsal.offer.query({ projectId: id })).offered).toBe(false);
+    // Undo offers it again, once, and only what the person put away themselves.
+    await layla().rehearsal.offerAgain.mutate({ projectId: id });
+    expect((await layla().rehearsal.offer.query({ projectId: id })).offered).toBe(true);
+    const refused = () => layla().rehearsal.offerAgain.mutate({ projectId: id }).catch((e: unknown) => message(e));
+    expect(await refused()).toBe('notFound');
+    await s.owner.query("insert into rehearsal_dismissal (id, org_id, project_id, stage, dismissed_by) values (app.uuidv7(), $1, $2, 'initiating', $3)", [DEMO.org, id, DEMO.users.maha.id]);
+    expect(await refused()).toBe('notFound');
+    expect((await layla().rehearsal.offer.query({ projectId: id })).offered).toBe(false);
     const version = (await s.owner.query('select version from project where id = $1', [id])).rows[0]!.version as number;
     await layla().readiness.moveStage.mutate({ projectId: id, stage: 'planning', rowVersion: version });
     expect((await layla().rehearsal.offer.query({ projectId: id })).offered).toBe(true);

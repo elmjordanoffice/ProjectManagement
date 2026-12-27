@@ -14,6 +14,7 @@ import { justSignedIn } from '../lib/wayIn';
 import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
 import { useTheme } from '../theme/ThemeProvider';
+import { useLost } from './useLost';
 
 export type Me = NonNullable<Outputs['me']['get']>;
 export type ProjectSummary = Outputs['projects']['list'][number];
@@ -224,6 +225,7 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
     }),
     [me, org, setOrg, projects, projectsQuery.isPending, projectsFailed, project, setProject, held, todayScope, facts, chooseAllProjects],
   );
+  useLost(value);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

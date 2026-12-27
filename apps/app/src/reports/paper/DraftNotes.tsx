@@ -13,7 +13,7 @@ import type { LaidBlock, LaidReport, ManagedReport } from '../data';
 import { useReportRefusal } from '../page/refusals';
 import { arranged, type SheetOf } from './parts';
 import { OPENING } from './ReportSheet';
-import type { BlockKey, Change, ReportSteps } from './useReportSteps';
+import { putOf, type BlockKey, type Change, type ReportSteps } from './useReportSteps';
 
 /** What a part holds that its reader gets only when a manager says so: the whole of it, or some of its lines. */
 interface Aside {
@@ -55,7 +55,7 @@ export const partName = (m: Messages, key: string): string => {
 };
 
 /** Why it couldn't be taken out, if this is what was to go. The note of another part doesn't say it as well. */
-const stays = (set: ReportSteps['set'], ...changes: Change[]) => (set.error && !set.variables.adds && changes.some((c) => JSON.stringify(c) === JSON.stringify(set.variables.change)) ? set.error : null);
+const stays = (set: ReportSteps['set'], ...changes: Change[]) => changes.map((c) => set.of(putOf(c, false)).error).find(Boolean) ?? null;
 
 interface DraftNotesProps {
   page: ManagedReport;

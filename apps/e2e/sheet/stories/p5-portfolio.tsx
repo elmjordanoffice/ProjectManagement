@@ -28,7 +28,9 @@ const counts = (over: Partial<NonNullable<Row['counts']>>): Row['counts'] => ({ 
 const LONG = 'National appointments and referrals platform for the health clusters of the central and eastern regions';
 const off: Row = { ...WADI, id: 'off', name: 'Najd clinics rota', client: 'Najd Clinics', status: 'off_track', since: '2027-02-21', contract: '2027-06-30', likely: '2027-11-02', counts: counts({ commitmentsOpen: 41, commitmentsOverdue: 12, commitmentsOverdueWaiting: 4, decisionsOpen: 3, decisionsPastDecideBy: 2, risksOpen: 6, risksNeedAttention: 3 }) };
 const waits: Row = { ...WADI, id: 'waits', name: LONG, client: 'المجلس الصحي', status: null, since: null, contract: null, likely: null, needsManager: true, counts: null, workedOut: null };
-const early: Row = { ...WADI, id: 'early', name: 'بوابة المرضى في الرياض', client: 'تجمع الرياض الصحي', status: null, since: null, likely: null, startsOn: '2027-03-01', contract: '2028-01-31', counts: counts({ commitmentsOpen: 0, commitmentsDone: 0 }) };
+const early: Row = { ...WADI, id: 'early', name: 'بوابة المرضى في الرياض', client: 'تجمع الرياض الصحي', status: null, since: null, planned: false, likely: null, startsOn: '2027-03-01', contract: '2028-01-31', counts: counts({ commitmentsOpen: 0, commitmentsDone: 0 }) };
+/** Nothing is in its plan, and its contract date was 12 weeks ago. */
+const past: Row = { ...early, id: 'past', name: 'Clinic signs', client: 'Hail Cluster', startsOn: '2026-10-01', contract: '2026-12-16' };
 const failed: Row = { ...WADI, id: 'failed', name: 'Hail booking line', client: 'Hail Cluster', status: 'on_track', likely: null, counts: null, figuresFailed: true, workedOut: null };
 const sent: Row = { ...WADI, id: 'sent', name: 'Tabuk triage tablets', client: 'Tabuk Cluster', deliveredOn: '2027-03-02', deliveredTo: 'client', contract: '2027-02-26', likely: '2027-03-02' };
 const risky: Row = { ...QAMAR, id: 'risky', name: 'Jazan stock counts', client: 'Jazan Pharmacies', likely: '2027-08-20', counts: counts({ commitmentsOverdue: 2, commitmentsOverdueWaiting: 2, risksOpen: 2, risksNeedAttention: 1 }) };
@@ -54,6 +56,7 @@ const stories: Stories = {
   filtered: of(many, { status: 'at_risk' }),
   nomatch: of(many, { status: 'at_risk', client: 'Nobody' }),
   calm: of(list([WADI, early, LAB])),
+  unplanned: of(list([WADI, past])),
   track: of(list([WADI, { ...WADI, id: 'two', name: 'Jazan stock counts', client: 'Jazan Pharmacies' }])),
   done: of(list([LAB])),
   empty: of(list([])),

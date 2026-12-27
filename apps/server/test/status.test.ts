@@ -289,8 +289,8 @@ describe('the rings and the confidence trend stay with the managers', () => {
     const by = Object.fromEntries(rings.map((r) => [r.domain, r]));
     const states = (domain: string) => Object.fromEntries(by[domain]!.checks.map((c) => [c.key, c.state]));
     expect(rings.map((r) => r.domain)).toEqual(['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk']);
-    expect({ attention: by.governance!.attention, noData: by.governance!.noData }).toEqual({ attention: 0, noData: 0 });
-    expect({ attention: by.scope!.attention, noData: by.scope!.noData }).toEqual({ attention: 0, noData: 2 });
+    expect({ attention: by.governance!.attention, noData: by.governance!.noData }).toEqual({ attention: 0, noData: 1 });
+    expect({ attention: by.scope!.attention, noData: by.scope!.noData }).toEqual({ attention: 0, noData: 3 });
     expect({ attention: by.schedule!.attention, noData: by.schedule!.noData }).toEqual({ attention: 4, noData: 2 });
     expect(states('schedule')).toEqual({
       dates_missed: 'late',

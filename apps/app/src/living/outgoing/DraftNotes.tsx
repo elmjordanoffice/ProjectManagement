@@ -12,7 +12,7 @@ import { usePlace } from '../../kit/parts/landing';
 import { useWrittenOver } from '../../registers/Stands';
 import { PAGE_HREF } from '../../shell/nav';
 import type { ManagerPage } from '../data';
-import { SumAnswers } from './SumAnswers';
+import { SumAnswers, type Sum } from './SumAnswers';
 import type { Steps } from './useOutgoingPage';
 
 const MOST = 2000;
@@ -118,12 +118,18 @@ function Gone({ id }: { id: string }) {
 function TwoSums({ choice, steps: { edit, why }, isManager, manager }: { choice: NonNullable<ManagerPage['methodChoice']>; steps: Steps; isManager: boolean; manager: string | null }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale).note.two;
+  const [pressed, setPressed] = useState(choice.chosen);
+  const { isPending, error } = edit.of('method');
+  const answer = (method: Sum) => {
+    setPressed(method);
+    edit.mutate({ part: 'method', set: { method } });
+  };
   return (
     <Card id="amount" title={w.title} body={isManager ? w.body : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}>
       {isManager ? (
-        <SumAnswers choice={choice} chosen={edit.isPending ? (edit.variables?.method ?? choice.chosen) : choice.chosen} onAnswer={(method) => edit.mutate({ method })} />
+        <SumAnswers choice={choice} chosen={isPending ? pressed : choice.chosen} onAnswer={answer} />
       ) : null}
-      {edit.error && edit.variables.method ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
+      {error ? <NotSaved error={error} why={why(error)} /> : null}
     </Card>
   );
 }
@@ -135,6 +141,7 @@ function OwnNote({ page, steps: { edit, why }, writing, onWrite }: { page: Manag
   const land = useLanding();
   // An action is taller than a line of words, and its own words are what stands level with the part.
   const beside = useSheet().gap !== null;
+  const { error } = edit.of('noteOut');
   const write = () => {
     onWrite();
     land('note:write');
@@ -150,7 +157,7 @@ function OwnNote({ page, steps: { edit, why }, writing, onWrite }: { page: Manag
             small
             onPress={() => {
               land('note:own');
-              edit.mutate({ note: '' }, { onSuccess: () => tell(w.told.out) });
+              edit.mutate({ part: 'noteOut', set: { note: '' } }, { onSuccess: () => tell(w.told.out) });
             }}
           >
             {w.note.own.out}
@@ -158,7 +165,7 @@ function OwnNote({ page, steps: { edit, why }, writing, onWrite }: { page: Manag
         ) : null}
       </Acts>
       {/* While it is being written, the form says what became of it. */}
-      {edit.error && edit.variables.note === '' && !writing ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
+      {error && !writing ? <NotSaved error={error} why={why(error)} /> : null}
     </View>
   );
 }
@@ -170,13 +177,14 @@ function NoteForm({ page, steps: { edit, why }, onDone }: { page: ManagerPage; s
   const land = useLanding();
   const form = useWrittenOver('paper', `${page.id} note`, page.version, { note: page.note }, { note: { label: w.note.field, said: page.note || null } });
   const words = form.draft.note;
+  const { error } = edit.of('note');
   const done = () => {
     onDone();
     land('note:own');
   };
   const save = () =>
     edit.mutate(
-      { note: words.trim(), version: form.version },
+      { part: 'note', set: { note: words.trim() }, version: form.version },
       {
         onSuccess: () => {
           form.done();
@@ -201,7 +209,7 @@ function NoteForm({ page, steps: { edit, why }, onDone }: { page: ManagerPage; s
           {m.common.cancel}
         </Act>
       </Acts>
-      {edit.error ? <NotSaved error={edit.error} why={form.why ?? why(edit.error)} /> : null}
+      {error ? <NotSaved error={error} why={form.why ?? why(error)} /> : null}
     </View>
   );
 }

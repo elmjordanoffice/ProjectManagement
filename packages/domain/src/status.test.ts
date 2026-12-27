@@ -6,6 +6,7 @@ import {
   contractDatesOf,
   evidenceText,
   foreseeStatus,
+  hasStanding,
   projectStatus,
   shownStatus,
   snapshotChanged,
@@ -234,6 +235,15 @@ describe('reasons from a dated record count at once, from the day after the date
     // Done with no day recorded: finished, with no date given in place of the planned one.
     const unknown = projectStatus({ day: '2027-08-20', evidence: { ...evidence, schedule: { ...evidence.schedule, tasks: done.map((t) => ({ ...t, finishedOn: null })) } }, previous: null });
     expect(unknown.forecast).toMatchObject({ case: 'finished', likely: null, done: { on: null, days: null } });
+  });
+
+  it('a project with no plan has no status to give, until a reason counts: it is on no track', () => {
+    const none = (over: Partial<StatusEvidence> = {}) => projectStatus({ day: '2027-09-22', evidence: jabalSahr(over, []), previous: null });
+    const empty = none();
+    expect([empty.status, empty.forecast.case, hasStanding(empty.status, empty.forecast.case)]).toEqual(['on_track', 'no_schedule', false]);
+    const owed = none({ payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: '100', dueOn: '2027-08-10', paid: false }] });
+    expect([owed.status, hasStanding(owed.status, owed.forecast.case)]).toEqual(['at_risk', true]);
+    expect(hasStanding('on_track', projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).forecast.case)).toBe(true);
   });
 
   it('a duty of ours, until it is marked done', () => {

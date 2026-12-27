@@ -13,7 +13,7 @@ import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { GROUP, messageDraftOf, messageFrom, RHYTHMS, type MessageDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
-import type { StakeActs, StakesRead } from './useStakes';
+import { planOf, type StakeActs, type StakesRead } from './useStakes';
 import { outside } from './view';
 import { audienceName, oftenOf } from './words';
 
@@ -91,12 +91,13 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
   const [more, setMore] = useState(!!of || !!correction.back);
   const [tried, setTried] = useState(false);
   const { plan } = acts;
+  const { isPending, error } = plan.of(planOf(of, to));
   const press = () => {
     setTried(true);
-    if (!what.trim() || plan.isPending) return;
+    if (!what.trim() || isPending) return;
     void plan
       .mutateAsync(
-        { of: of && { id: of.id, version: correction.version }, item: messageFrom(draft, of, rhythm, f.every) },
+        { of: of && { id: of.id, version: correction.version }, to, item: messageFrom(draft, of, rhythm, f.every) },
         {
           onSuccess: onDone,
           onError: (why) => {
@@ -131,8 +132,8 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
       title={of ? f.correct : f.add}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={plan.error} w={w} changed={stands.why} />
-          <Go wide onPress={press} waiting={plan.isPending}>
+          <Refused error={error} w={w} changed={stands.why} />
+          <Go wide onPress={press} waiting={isPending}>
             {of ? f.save : f.add_}
           </Go>
         </View>

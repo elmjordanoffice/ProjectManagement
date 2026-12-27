@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLate, endOf, lateWork, needsAttention, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
+import { daysLate, daysPast, endOf, lateWork, needsAttention, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -32,6 +32,7 @@ const row = (over: Partial<Row> = {}): Row => ({
   stage: 'planning',
   status: 'at_risk',
   since: '2027-03-08',
+  planned: true,
   startsOn: '2027-01-10',
   contract: '2027-08-31',
   likely: '2027-12-08',
@@ -43,12 +44,24 @@ const row = (over: Partial<Row> = {}): Row => ({
   ...over,
 });
 const onTrack = row({ id: 'wadi', status: 'on_track', likely: '2027-07-15', contract: '2027-07-29', counts: counts({ commitmentsOverdue: 0, commitmentsOverdueWaiting: 0, commitmentsLandLate: 0, commitmentsBehind: 0, commitmentsOpen: 5, decisionsOpen: 0 }) });
+/** Nothing is in its Schedule, and its contract date was 12 weeks ago. */
+const unplanned = row({ id: 'empty', status: null, since: null, planned: false, contract: '2026-12-16', likely: null, counts: counts({ commitmentsOpen: 0, commitmentsDone: 0, commitmentsOverdue: 0, commitmentsOverdueWaiting: 0, commitmentsLandLate: 0, commitmentsBehind: 0, decisionsOpen: 0 }) });
 const live = row({ id: 'lab', status: 'on_track', since: '2026-11-04', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' });
 const ends = { open: { href: '/organisation/projects/qamar' }, onAgain: () => {} };
 
 describe('what needs attention', () => {
   it('is a project that is off track, at risk or managed by nobody', () => {
-    expect([row(), row({ status: 'off_track' }), row({ status: null, needsManager: true }), onTrack, live].map(needsAttention)).toEqual([true, true, true, false, false]);
+    expect([row(), row({ status: 'off_track' }), row({ status: null, needsManager: true }), onTrack, live].map((r) => needsAttention(r, TODAY))).toEqual([true, true, true, false, false]);
+  });
+
+  it('is also one past its contract date with no plan, which no reason counts against', () => {
+    expect([unplanned, { ...unplanned, contract: TODAY }, { ...unplanned, contract: null }, { ...unplanned, doneOn: '2026-12-20' }].map((r) => [daysPast(r, TODAY), needsAttention(r, TODAY)])).toEqual([
+      [84, true],
+      [null, false],
+      [null, false],
+      [null, false],
+    ]);
+    expect(daysPast({ ...unplanned, planned: true }, TODAY)).toBeNull();
   });
 
   it('is said over every project shown', () => {
@@ -57,6 +70,9 @@ describe('what needs attention', () => {
     expect(said([row(), row({ id: 'off', status: 'off_track' })])).toBe('2 projects need attention');
     expect(said([onTrack, live])).toBe('Every project is on track');
     expect(said([live])).toBe('Every project has finished');
+    // One has no plan, so nothing is on track there; past its contract date it needs somebody.
+    expect(said([onTrack, { ...unplanned, contract: '2027-06-30' }])).toBe('No project needs attention');
+    expect(said([onTrack, unplanned])).toBe('One project needs attention');
     // One has no status yet, so nothing is claimed of it.
     expect(said([onTrack, row({ status: null, since: null })])).toBe('No project needs attention');
   });
@@ -106,6 +122,8 @@ describe('one project', () => {
     expect(endOf('en', TODAY, row(), ends)).toMatchObject({ status: { stone: 'risk', words: 'At risk' }, due: { on: '2027-08-31' }, lands: { plan: null, pace: '2027-12-08' }, met: false });
     expect(endOf('en', TODAY, live, ends)).toMatchObject({ status: { stone: 'done' }, lands: null, met: true, metOn: '2026-10-28' });
     expect(endOf('en', TODAY, row({ status: null, needsManager: true, counts: null }), ends)).toMatchObject({ status: null, note: 'Waits for a project manager', lands: null });
+    // One with no plan says that, and never that it is too early to forecast, which an old contract date would make untrue.
+    expect(endOf('en', TODAY, unplanned, { ...ends, note: 'Hail Cluster' })).toMatchObject({ status: null, note: 'No plan yet', due: { on: '2026-12-16' }, lands: null });
   });
 
   it('draws one that was delivered on that day, waiting for whoever is to accept it', () => {

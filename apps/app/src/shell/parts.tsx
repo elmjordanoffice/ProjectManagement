@@ -1,12 +1,13 @@
 /** What opens over any page, each fetched by itself (`later.tsx`), and when it is fetched before it is asked for. */
 import { useMemo, type ReactNode } from 'react';
-import { decisionPageWords, riskPageWords, taskPanelWords, type Locale } from '@almodeer/i18n';
+import { decisionPageWords, riskPageWords, sprintPageWords, taskPanelWords, type Locale } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Panel } from '../kit/parts/Panel';
 import { useSeesPlan } from '../plan/data';
 import { managesRegisters } from '../registers/views';
 import { useSession } from '../state/session';
 import { later } from './later';
+import { useAgileNav } from './nav';
 
 interface Shape {
   onClose: () => void;
@@ -41,6 +42,8 @@ export const TaskPanel = later(
   ({ taskId }) => withTask(taskId),
 );
 
+/** Work as the backlog has it: from the pages of sprints and of flow, and wherever a task is named that is in no sprint yet (`task/inBacklog.ts`). */
+export const ItemPanel = later('item', () => import('../sprints/ItemPanel').then((it) => it.ItemPanel), panel((_, locale, failed) => sprintPageWords(locale, '').item[failed ? 'failed' : 'loading']));
 export const PersonPanel = later('person', () => import('../people/PersonPanel').then((it) => it.PersonPanel), panel((m) => m.team.title));
 export const AddRisk = later('risk', () => import('../registers/log/AddRisk').then((it) => it.AddRisk), panel((_, locale) => riskPageWords(locale, '').panel.title.risk));
 export const AddDecision = later('decision', () => import('../decisions/AddDecision').then((it) => it.AddDecision), panel((_, locale) => decisionPageWords(locale, '').panel.title));
@@ -51,6 +54,8 @@ export const ShortcutsPanel = later('shortcuts', () => import('./Shortcuts').the
 export function usePartsAhead(): { ahead: () => Promise<void> }[] {
   const { projectRole } = useSession();
   const sees = useSeesPlan();
+  const offers = useAgileNav();
+  const items = sees && !!offers && (offers.backlog || offers.sprint || offers.flow);
   const manages = managesRegisters(projectRole);
-  return useMemo(() => [...(sees ? [TaskPanel] : []), PersonPanel, ...(manages ? [AddRisk, AddDecision] : []), ShortcutsPanel, AboutPanel], [sees, manages]);
+  return useMemo(() => [...(sees ? [TaskPanel] : []), ...(items ? [ItemPanel] : []), PersonPanel, ...(manages ? [AddRisk, AddDecision] : []), ShortcutsPanel, AboutPanel], [sees, items, manages]);
 }
