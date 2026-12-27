@@ -228,6 +228,9 @@ export interface LeadingPlan {
   inSprints?: ReadonlySet<string>;
 }
 
+/** A row of a plan as the fact below reads it. */
+export type PlannedWork = Pick<ScheduleTaskEvidence, 'id' | 'parentId' | 'duration' | 'status' | 'percentComplete' | 'deliveredOn'>;
+
 /** Whether any work leads to a milestone, straight to it or through other milestones: a milestone is no work of its own, so a chain of them alone leads nowhere. */
 export function workLeadsTo(milestone: string, { tasks, links, inSprints }: LeadingPlan): boolean {
   const phases = new Set(tasks.map((t) => t.parentId));
@@ -240,7 +243,7 @@ export function workLeadsTo(milestone: string, { tasks, links, inSprints }: Lead
     const id = reach.pop()!;
     if (seen.has(id)) continue;
     seen.add(id);
-    if (inSprints?.has(id) || rows.get(id)!.duration > 0) return true;
+    if (inSprints?.has(id) || (rows.get(id)?.duration ?? 0) > 0) return true;
     reach.push(...(before.get(id) ?? []));
   }
   return false;
@@ -254,7 +257,7 @@ const isDone = (t: Pick<ScheduleTaskEvidence, 'status' | 'percentComplete'>) => 
  * alone, as one does before its work is planned, is the same. Not so once it is done or delivered, or once all the
  * work there was is done. Work that ends after it although some work does lead to it, as a warranty does, is another matter.
  */
-export function isUnlinked(key: string, evidence: Pick<ScheduleEvidence, 'tasks'>, plan: LeadingPlan): boolean {
+export function isUnlinked(key: string, evidence: { tasks: readonly PlannedWork[] }, plan: LeadingPlan): boolean {
   const own = evidence.tasks.find((t) => t.id === key);
   if (!own || isDone(own) || isDelivered(own)) return false;
   const work = workOf(evidence, plan.inSprints);
@@ -262,13 +265,13 @@ export function isUnlinked(key: string, evidence: Pick<ScheduleEvidence, 'tasks'
 }
 
 /** The work of a plan: its rows that are neither phases nor milestones, and those of a backlog, which has no length of its own. */
-const workOf = (evidence: Pick<ScheduleEvidence, 'tasks'>, inSprints?: ReadonlySet<string>) => {
+const workOf = (evidence: { tasks: readonly PlannedWork[] }, inSprints?: ReadonlySet<string>) => {
   const phases = new Set(evidence.tasks.map((t) => t.parentId));
   return evidence.tasks.filter((t) => (t.duration > 0 || inSprints?.has(t.id)) && !phases.has(t.id));
 };
 
 /** What stands in the place of a forecast while no work leads to go-live (case `unlinked`). */
-export function unlinkedOf(evidence: Pick<ScheduleEvidence, 'tasks'>, workEnds: string | null, inSprints?: ReadonlySet<string>): NonNullable<FinishForecast['unlinked']> {
+export function unlinkedOf(evidence: { tasks: readonly PlannedWork[] }, workEnds: string | null, inSprints?: ReadonlySet<string>): NonNullable<FinishForecast['unlinked']> {
   return { workEnds, work: workOf(evidence, inSprints).length > 0 };
 }
 

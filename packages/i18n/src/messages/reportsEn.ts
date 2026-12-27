@@ -28,6 +28,7 @@ export const reportsEn = {
       noSafeIssue: 'No issue is marked safe to share outside, so this section is not in the report.',
       noSafeBenefit: 'No benefit is marked safe to share outside, so this section is not in the report.',
       expectedLater: '{name} is due {due} and is now expected {expected}.',
+      unlinked: 'No work leads to {name} in the plan yet, so nothing says when to expect it. The report gives the contract’s date alone.',
       twoDates: 'The contract gives two dates for {name}, {first} and {second}, and the report gives both.',
       notInReport: 'This note is not in the report.',
     },

@@ -128,7 +128,7 @@ describe('the status while no work leads to go-live', () => {
 
   it('leaves the contract’s date without a day it is expected on', () => {
     const r = projectStatus({ day: TODAY, evidence: evidence(plan()), previous: null });
-    expect(contractDates(evidence(plan()), r.forecast, moveUnfinishedWork(moveInputOf(plan(), TODAY)))).toEqual([expect.objectContaining({ id: 'service', due: DUE, expected: null })]);
+    expect(contractDates(evidence(plan()), r.forecast, moveUnfinishedWork(moveInputOf(plan(), TODAY)))).toEqual([expect.objectContaining({ taskId: 'service', due: DUE, expected: null })]);
   });
 
   /** A snapshot stored before a go-live that no work leads to was told apart: on track, with the date the plan put it on. */
