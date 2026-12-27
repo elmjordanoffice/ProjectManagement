@@ -1,7 +1,7 @@
 /**
  * A project that has been asked for (docs/delivery-and-agile.md section 4.2). Its invitations and its files follow it one by one,
  * which can take a while, and it goes on when its page is left: it is kept here, so whoever comes back finds it as it stands, and
- * a page that is open shows what came of it. Kept while the app is open, as its draft is.
+ * a page that is open shows what came of it. Kept while the app is open, as the files of its draft are.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { holds } from '../lib/renew';

@@ -3,7 +3,7 @@
  * period with or without a value, the one that can be recorded next, and the one its target falls in. A period without a
  * value keeps its place, so nothing looks measured that wasn't; a long stretch of them is one place that says how many.
  */
-import { dueSince, firstPeriodEnd, nextPeriodEnd, periodEnd, type BenefitEvery } from './benefits';
+import { addDays, dueSince, firstPeriodEnd, nextPeriodEnd, periodEnd, periodStart, type BenefitEvery } from './benefits';
 
 export type TimelineKind =
   /** Before measuring started. */
@@ -34,7 +34,7 @@ export interface TimelinePlace {
 
 export interface BenefitTimeline {
   places: TimelinePlace[];
-  /** How many places stand before the day measuring started; null while it hasn't. */
+  /** How many places stand before the day it went live, or before the day measuring started; null while it hasn't. */
   startsAfter: number | null;
 }
 
@@ -44,6 +44,8 @@ export interface TimelineOf {
   /** Oldest first, one a period. */
   measured: readonly { for: string; value: string }[];
   startedOn: string | null;
+  /** The day it went live, where measuring starts with go-live: the mark is that day's, and it may be days before measuring starts. */
+  liveOn?: string | null;
   targetDate: string | null;
   /** A verdict has closed it: the drawing ends at its last value. */
   closed: boolean;
@@ -55,16 +57,25 @@ const EMPTY = 2;
 const MOST = 14;
 const KEPT = 9;
 
-export function benefitTimeline({ every, baseline, measured, startedOn, targetDate, closed }: TimelineOf, today: string): BenefitTimeline {
+export function benefitTimeline({ every, baseline, measured, startedOn, liveOn = null, targetDate, closed }: TimelineOf, today: string): BenefitTimeline {
   const before: TimelinePlace[] = baseline ? [{ kind: 'before', ...baseline }] : [];
   const values = measured.map(({ for: on, value }): TimelinePlace => ({ kind: 'value', for: on, value }));
   if (!before.length && !values.length) return { places: [], startsAfter: null };
   const target = closed || targetDate === null ? null : targetDate;
   const places = every === 'month' || every === 'quarter' ? periodic({ every, before: before[0], values, startedOn, target, closed }, today) : [...before, ...values, ...(target && target > (values.at(-1)?.for ?? '') ? [{ kind: 'target' as const, for: target }] : [])];
   const shown = shorten(places);
-  const start = startedOn === null ? -1 : shown.findIndex((place) => place.for >= startedOn);
-  return { places: shown, startsAfter: startedOn === null ? null : start < 0 ? shown.length : start };
+  if (startedOn === null) return { places: shown, startsAfter: null };
+  const starts = shown.filter((place) => place.for < startedOn).length;
+  if (liveOn === null) return { places: shown, startsAfter: starts };
+  // A day late in its month or quarter stands at that one's end, and never past the first that is measured.
+  const passed = (end: string) => (every === 'month' || every === 'quarter' ? middleOf(every, end) : end) < liveOn;
+  return { places: shown, startsAfter: Math.min(starts, shown.filter((place) => passed(place.for)).length) };
 }
+
+const middleOf = (every: BenefitEvery, end: string) => {
+  const start = periodStart(every, end);
+  return addDays(start, Math.floor((Date.parse(end) - Date.parse(start)) / 86_400_000 / 2));
+};
 
 function periodic(of: { every: 'month' | 'quarter'; before: TimelinePlace | undefined; values: TimelinePlace[]; startedOn: string | null; target: string | null; closed: boolean }, today: string): TimelinePlace[] {
   const { every, before, values, startedOn, closed } = of;

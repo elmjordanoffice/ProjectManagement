@@ -78,6 +78,8 @@ const stories: Stories = {
   refused: page({ form: contract, refused: { [CONTRACT.key]: 'scanned' } }),
   'not-read': page({ form: contract, reading: 'failed' }),
   off: page({ form: contract }, {}, layla, { setup: { deputy: false } }),
+  /** Its words are there again after the app was closed; its files are to be chosen again. */
+  away: page({ form: { ...details, files: [] }, ways: WAYS, away: [CONTRACT, file('Annex B delivery schedule.pdf', 'annex')] }),
   details: page({ form: details, step: 'details', reading: 'done', ways: WAYS }),
   'details-busy': page({ form: contract, step: 'details', reading: 'busy' }),
   'details-way': page({ form: { ...details, way: 'sprints' }, step: 'details', reading: 'done', ways: WAYS }),
