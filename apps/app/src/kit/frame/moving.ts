@@ -83,7 +83,7 @@ export class Moving {
   private stood: DOMRect | null = null;
   /** Another took its place. While nothing has been drawn since, what was in this one passes into what is in that one. */
   private after: { at: 'once' | 'later'; tall: number } | null = null;
-  /** When what is in it had first been on the screen. */
+  /** When what is in it was first on the screen. */
   private drawn: number | null = null;
   /** How often the keyboard was moved in it. It moves it once itself; after that somebody who knows it by heart is ahead of the page. */
   private moved = 0;
@@ -268,15 +268,18 @@ export class Moving {
     for (const [place, one] of places) if (one === this) places.delete(place);
   }
 
-  /** The first of these frames is about to be drawn, and by the second it has been on the screen. Its own movement tells its start only some frames later. */
+  /**
+   * It is on the screen with the first frame after this, and the browser says so as it draws that one. The next can be long in
+   * coming on a slow page, and whoever presses meanwhile sees what they press.
+   */
   private draws(): void {
     const { o } = this;
     [this.drawn, this.moved] = [null, 0];
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (this.o === o) this.drawn ??= performance.now();
-      }),
-    );
+    const sees = new ResizeObserver(() => {
+      sees.disconnect();
+      if (this.o === o) this.drawn ??= performance.now();
+    });
+    if (o) sees.observe(o.box);
   }
 
   private readonly comes = (): void => {
