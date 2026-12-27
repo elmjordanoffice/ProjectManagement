@@ -281,8 +281,9 @@ test('invites a client representative whose view is limited to what the client i
   await sheet.getByRole('radio', { name: /^Client representative/ }).click();
   await expect(sheet.getByRole('radio', { name: /^Client representative/ })).toHaveAccessibleName(/Sees only what is shared with Qamar Health Cluster/);
   await sheet.getByRole('button', { name: 'Add them and make the invitation' }).click();
-  // The link is theirs to send, and until they do, nobody has been told.
-  const made = page.getByRole('dialog', { name: guest });
+  // The link is theirs to send, and until they do, nobody has been told. The panel is named by whom it is for, with their address in it.
+  const made = page.getByRole('dialog', { name: 'Nadia Karam' });
+  await expect(made.getByText(guest, { exact: true })).toBeVisible();
   await expect(made.getByText('The invitation is ready to send')).toBeVisible();
   await expect(made.getByText('Nobody has been told yet.')).toBeVisible();
   const link = (await made.getByText(/\/invite\//).textContent())!.trim();

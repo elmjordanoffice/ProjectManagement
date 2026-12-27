@@ -69,7 +69,7 @@ describe('the path of late work', () => {
 const matter = (kind: Matter['kind'], over: Partial<Matter> = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], count: 5, ...over }) as Matter;
 
 describe('what Today leads with', () => {
-  const lead = (matters: Matter[], hasContract: boolean | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
+  const lead = (matters: Matter[], hasContract: boolean | 'unread' | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
   const met = { taskId: 'accepted', name: 'accepted', early: 7, late: [], then: [], waiting: 0 };
 
   it('takes the first that is true', () => {
@@ -87,11 +87,13 @@ describe('what Today leads with', () => {
 
   it('never takes a contract it has not read yet for none', () => {
     expect(lead([], null)).toBeNull();
+    expect(lead([], 'unread')).toBeNull();
     expect(lead([], false)).toEqual({ kind: 'contract' });
   });
 
-  it('leads to the Schedule while nothing is planned, once the contract is here', () => {
+  it('leads to the Schedule while nothing is planned, once the contract is here or can’t be read', () => {
     expect(lead([], true, false)).toEqual({ kind: 'plan' });
+    expect(lead([], 'unread', false)).toEqual({ kind: 'plan' });
     expect(lead([], true, null)).toBeNull();
     expect(lead([], null, false)).toBeNull();
     expect(lead([], false, false)).toEqual({ kind: 'contract' });
