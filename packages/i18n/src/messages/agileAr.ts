@@ -13,6 +13,8 @@ const plural = (p: Plural): Plural => p;
 export const agileAr: typeof agileEn = {
   phrases: {
     items: plural({ one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' }),
+    workItems: plural({ one: 'بند عمل واحد', two: 'بندا عمل', few: '{count} بنود عمل', many: '{count} بند عمل', other: '{count} بند عمل' }),
+    workItemsOf: plural({ one: 'بند عمل واحد', two: 'بندَي عمل', few: '{count} بنود عمل', many: '{count} بند عمل', other: '{count} بند عمل' }),
     points: plural({ one: 'نقطة واحدة', two: 'نقطتان', few: '{count} نقاط', many: '{count} نقطة', other: '{count} نقطة' }),
     sprints: plural({ one: 'دورة واحدة', two: 'دورتان', few: '{count} دورات', many: '{count} دورة', other: '{count} دورة' }),
     stories: plural({ one: 'قصة واحدة', two: 'قصتان', few: '{count} قصص', many: '{count} قصة', other: '{count} قصة' }),

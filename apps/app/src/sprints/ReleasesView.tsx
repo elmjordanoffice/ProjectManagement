@@ -63,7 +63,7 @@ function Dues({ releases, today, w }: { releases: readonly Release[]; today: str
   const { releases: b, release: r, one } = w.backlog;
   const byId = new Map(releases.map((release) => [release.id, release]));
   const month = monthOf(locale);
-  const tally = ({ forecast: { scope, unit, done } }: Release) => (scope ? w.doneOf(w.tally, unit, done, scope) : b.empty);
+  const tally = ({ forecast: { scope, unit, done } }: Release) => (scope ? w.workDone(unit, done, scope) : b.empty);
   /** The words at its marks, as they stand there and as a screen reader hears them. */
   const at = (release: Release) => {
     const { forecast, milestone, deliveredOn } = release;

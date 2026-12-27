@@ -7,7 +7,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipDone, type SprintPageWords } from '@almodeer/i18n';
+import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipDone, workPhrase, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
@@ -114,7 +114,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
     ...(milestone?.owedToParty ? [[one.facts.owed, w.own(milestone.owedToParty)] as [string, string]] : []),
     [one.facts.planned, plannedOn ? (off ? w.count(off > 0 ? one.plannedAfter : one.plannedBefore, Math.abs(off), { date: w.long(plannedOn) }) : w.long(plannedOn)) : one.noDay],
     // The fact's own name says that it is done.
-    [one.facts.done, forecast.scope ? w.doneOf({ points: one.amount, items: one.amount }, forecast.unit, forecast.done, forecast.scope) : w.backlog.releases.empty],
+    [one.facts.done, forecast.scope ? w.fill(one.amount, { done: w.n(forecast.done), total: workPhrase(locale, forecast.unit, forecast.scope, 'of') }) : w.backlog.releases.empty],
     // A sentence in the panel; here it stands in a list of facts, none of which ends in a full stop.
     ...(groups.length ? [[one.facts.left, releaseLeftText(locale, page.left)?.replace(/\.$/, '') ?? w.backlog.releases.allAccepted] as [string, string]] : []),
   ];
@@ -185,7 +185,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
               const shut = folded[id] ?? false;
               return (
                 <View key={id} role="group" aria-label={group.epic?.name ?? one.noEpic}>
-                  <GroupHead id={id} name={group.epic?.name ?? one.noEpic} record={!!group.epic} note={w.size('items', group.items.length)} folded={shut} onFold={() => setFolded({ ...folded, [id]: !shut })} />
+                  <GroupHead id={id} name={group.epic?.name ?? one.noEpic} record={!!group.epic} note={w.workSize('items', group.items.length)} folded={shut} onFold={() => setFolded({ ...folded, [id]: !shut })} />
                   <Unfolds open={!shut} style={{ paddingBottom: 14 }}>
                     <Some of={group.items} w={w}>
                       {(item) => <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null} onOpen={() => openItem(item.id)} />}

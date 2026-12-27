@@ -35,6 +35,14 @@ export function amountPhrase(locale: Locale, unit: CountUnitWord, n: number, for
   return countPhrase(locale, unit, n, form);
 }
 
+/**
+ * The same amount where a clause of the contract can stand on the page: a release, its forecast, project health and a report. An item
+ * has its full name there, «بند عمل», since «البند» is a clause; on the backlog, the board and in a sprint it is «بند».
+ */
+export function workPhrase(locale: Locale, unit: CountUnitWord, n: number, form: 'subject' | 'of' = 'subject'): string {
+  return unit === 'items' ? pluralise(locale, words(locale).phrases[form === 'of' ? 'workItemsOf' : 'workItems'], n) : countPhrase(locale, unit, n, form);
+}
+
 const number = (locale: Locale, n: number) => formatNumber(locale, n);
 
 // ---------------------------------------------------------------------------------------------

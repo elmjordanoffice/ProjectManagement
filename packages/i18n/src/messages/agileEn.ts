@@ -19,6 +19,9 @@ export const agileEn = {
     bugs: plural({ one: '1 bug', other: '{count} bugs' }),
     releases: plural({ one: '1 release', other: '{count} releases' }),
     answers: plural({ one: '1 answer', other: '{count} answers' }),
+    /** The same count where a clause of the contract can stand on the page: Arabic then gives an item its full name, «بند عمل», since «البند» is a clause. */
+    workItems: plural({ one: '1 item', other: '{count} items' }),
+    workItemsOf: plural({ one: '1 item', other: '{count} items' }),
     /** After a preposition or as an object, where Arabic takes another form for two: "of 4 items", «من أصل بندين». */
     itemsOf: plural({ one: '1 item', other: '{count} items' }),
     pointsOf: plural({ one: '1 point', other: '{count} points' }),
