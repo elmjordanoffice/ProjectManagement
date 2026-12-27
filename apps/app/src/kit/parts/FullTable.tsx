@@ -52,7 +52,7 @@ function AsList<R>(props: FullTableProps<R>) {
     <>
       {groups.map((group) => (
         <View key={group.id} style={{ marginTop: 26 }}>
-          <GroupHead group={group} level={2} folds={false} />
+          <GroupHead group={group} level={2} />
           {group.fold?.open === false ? null : (
             <>
               {group.end}
@@ -83,8 +83,8 @@ function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, opens, chosen 
   );
 }
 
-/** A group's name and how many it holds. One that folds is pressed anywhere on them. */
-function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: TableGroup<R>; level: 2 | 3; /** Others beside it fold, so its name stands where theirs do. */ folds: boolean }) {
+/** A group's name and how many it holds, on the same line down the page whether it folds or not. One that folds is pressed anywhere on them. */
+function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
   const { c, layout, locale, rtl } = useLook();
   const phone = layout === 'phone';
   const words = (
@@ -98,13 +98,13 @@ function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: Ta
     </>
   );
   const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: 1 } as const;
-  if (!fold) return <View style={[line, folds ? { paddingStart: 20 } : null]}>{words}</View>;
+  if (!fold) return <View style={line}>{words}</View>;
   return (
     <Target to={{ onPress: fold.onFold }} aria-expanded={fold.open} ring="inside" style={line}>
-      <View style={{ width: phone ? 14 : 12, marginEnd: phone ? 0 : -6, transform: rtl && !fold.open ? [{ scaleX: -1 }] : undefined }}>
+      {words}
+      <View style={rtl && !fold.open ? { transform: [{ scaleX: -1 }] } : undefined}>
         <Icon icon={fold.open ? CaretDownIcon : CaretRightIcon} weight="bold" size={phone ? 14 : 12} color={c.ink} />
       </View>
-      {words}
     </Target>
   );
 }
@@ -161,7 +161,6 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     },
     [own, place],
   );
-  const folds = !!groups?.some((group) => group.fold);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
@@ -292,7 +291,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const headOf = (group: TableGroup<R>) => (
     <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: touch ? 44 : 40, zIndex: 3 })]}>
       <View role="rowheader" style={[{ flexDirection: 'row', alignItems: 'center', gap: 16, width: wide, paddingEnd: slides ? EDGE : 0 }, web({ position: 'sticky', insetInlineStart: `${MARK}px` })]}>
-        <GroupHead group={group} level={3} folds={folds} />
+        <GroupHead group={group} level={3} />
         {group.end ? <View style={{ marginStart: 'auto', flexShrink: 1 }}>{group.end}</View> : null}
       </View>
       <Line start={MARK} colour={c.hair} />
@@ -601,14 +600,14 @@ function GonePast({ id, stop, children }: { id: string; stop: boolean; children:
   );
 }
 
-/** Whether a row is chosen. Its place is the cell's start, so the names stay under each other. */
+/** Whether a row is chosen. Square, since a round one marks a task done. Its place is the cell's start, so the names stay under each other. */
 function TickBox({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   const { c } = useLook();
   return (
     <View style={{ position: 'absolute', top: 0, bottom: 0, start: MARK - 8, width: TICK + 4, justifyContent: 'center' }}>
       <Target to={{ onPress }} role="checkbox" aria-checked={on} aria-label={label} ring="inside" style={{ flex: 1, maxHeight: 60, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
         {({ hovered }) => (
-          <View style={{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }}>
+          <View style={{ width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }}>
             {on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}
           </View>
         )}
