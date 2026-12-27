@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, type RaidKind } from '@almodeer/domain';
-import { deliveredText, formatDate, interpolate, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
+import { deliveredText, formatDate, headlines, interpolate, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
 import { DayRuler, Face, RatingPick, RatingSquare, type Grade, type RatingSoFar } from '../../drawings';
 import { Brought } from '../../drafts/Brought';
 import { useDraft } from '../../drafts/useDraft';
@@ -96,9 +96,9 @@ const WORD_OF: Record<AnswerSaid, 'stillLikely' | 'happened' | 'closed' | 'resol
 /** What was said of an entry on this visit; the answer stands in the question's place, with the way back where there is one. */
 export type SaidNow = AnswerSaid | 'open';
 
-/** Where it stands today, in one press by its owner or a manager. */
-export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said: SaidNow | null; onSaid: (said: SaidNow | null) => void }) {
-  const { m, locale } = useLook();
+/** Where it stands today, in one press by its owner or a manager. `asked` where the page's own headline asks it: the answers then stand under that and need no heading. */
+export function Stands({ page, e, w, changes, said, onSaid, asked = false }: Changing & { said: SaidNow | null; onSaid: (said: SaidNow | null) => void; asked?: boolean }) {
+  const { m, locale, layout } = useLook();
   const tell = useTell();
   const kind = e.kind as RaidKind;
   const [asking, setAsking] = useState(false);
@@ -165,7 +165,7 @@ export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said:
     body = (
       <>
         {answers.length > 1 ? (
-          <Answers label={w.stands} answers={answers} chosen={asking ? 'still' : null} onAnswer={answer} />
+          <Answers label={asked ? headlines.risks.held({ locale, today }).lines.join(' ') : w.stands} answers={answers} chosen={asking ? 'still' : null} onAnswer={answer} />
         ) : (
           <View style={{ alignItems: 'flex-start', gap: 12 }}>
             {/* One thing to press is no list of answers, so how it stands is said beside what changes it. */}
@@ -195,12 +195,13 @@ export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said:
         ) : null}
       </>
     );
-  return (
-    <Part title={w.stands}>
+  const all = (
+    <>
       {body}
       <Failed error={mine ? status.error : null} w={w} />
-    </Part>
+    </>
   );
+  return asked ? <View style={{ marginTop: layout === 'phone' ? 16 : 22 }}>{all}</View> : <Part title={w.stands}>{all}</Part>;
 }
 
 const REHEARSAL = '/plan/rehearsal';
@@ -254,14 +255,10 @@ export function Dated({ page, e, date, w, changes }: Changing & { date: EntryDat
     ) : null;
   return (
     <Part title={title}>
-      {past ? (
-        <Words tone="mute" style={{ marginBottom: 8 }}>
-          {kept.value === today ? w.day(today) : interpolate(w.date.passed, { date: w.day(kept.value!) })}
-        </Words>
-      ) : null}
       <DayRuler
         today={today}
         value={past ? null : kept.value}
+        {...(past ? { was: { on: kept.value!, words: kept.value === today ? w.when.today : w.date.passed } } : null)}
         onChange={kept.set}
         {...(kept.value ? { onClear: () => kept.set(null) } : null)}
         label={title}
