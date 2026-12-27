@@ -1433,6 +1433,7 @@ export const en = {
       applied: 'Applied.',
       stale: 'Out of date: the entry changed after this was proposed.',
       fromPlan: 'From an unapproved plan draft',
+      ofReader: 'If it also says how you stand, that part is for the other managers, and isn’t shown to you.',
       fromDeputy: 'Proposed by Deputy',
       fromCode: 'Worked out from the sources',
     },

@@ -99,7 +99,7 @@ async function rewritten(tx: Tx, row: EntryRow, { version, entry: e, fields, sta
   return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
 }
 
-type Subject = Pick<ProposalView, 'now'> & { label: string; version: number };
+type Subject = Pick<ProposalView, 'now'> & { label: string; version: number; of_reader?: boolean };
 
 /** How a proposal's row reads now, for the managers' list: its name and, but for an entry, the columns a change can be to (app.proposable_columns). Nobody is told where they themself are placed. */
 async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, Subject>> {
@@ -107,7 +107,7 @@ async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; sub
   const ids = (table: RegisterTable) => proposals.filter((p) => p.subject_table === table).map((p) => p.subject_id);
   const queries: Record<RegisterTable, ReturnType<typeof sql>> = {
     register_entry: sql`select id, title as label, version, null as now from register_entry where id = any(${sql.param(ids('register_entry'))}::uuid[])`,
-    stakeholder: sql`select s.id, coalesce(pe.name, s.group_name) as label, s.version,
+    stakeholder: sql`select s.id, coalesce(pe.name, s.group_name) as label, s.version, app.is_me(s.person_id) as of_reader,
                        jsonb_build_object('role', s.role, 'relationship_owner_id', s.relationship_owner_id)
                          || case when app.is_me(s.person_id) then '{}' else jsonb_build_object('influence', s.influence, 'interest', s.interest) end as now
                      from stakeholder s left join person pe on pe.id = s.person_id
@@ -454,12 +454,13 @@ export const registersRouter = router({
           subjectTable: r.subject_table,
           subjectId: r.subject_id,
           subject: subject?.label ?? '',
+          ofReader: subject?.of_reader === true,
           readVersion: r.read_version,
           outOfDate: subject?.version !== r.read_version,
           action: r.action,
           now: subject?.now ?? null,
           changes: told(r.changes, subject?.now),
-          reason: r.reason,
+          reason: subject?.of_reader ? null : r.reason,
           refs: r.refs,
           origin: r.origin,
           createdAt: new Date(r.created_at).toISOString(),
