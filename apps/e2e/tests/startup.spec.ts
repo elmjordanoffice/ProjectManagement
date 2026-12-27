@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile, expectDemo } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -125,7 +125,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const drafts = page.getByRole('dialog', { name: 'Drafts to confirm' });
   await expect(drafts.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
   await expect(drafts.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
-  await expect(drafts.getByTestId('kept-dropped-assumption')).toContainText(/Hand-\u2060?written test answer/);
+  await expectDemo(drafts);
   const waiting = drafts.getByRole('list', { name: /drafts to confirm$/ });
   /** The row of one kind of draft, with how many of it wait. */
   const kind = (name: string) => waiting.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
@@ -165,7 +165,8 @@ test('the project manager drafts the plan set, answers each second opinion and a
   // The charter: its lines show their clauses, and what Deputy would suggest is labelled as hand-written test text.
   await plans.getByRole('link', { name: /^Charter / }).click();
   await expect(heading(page, 'Charter')).toBeVisible();
-  await expect(page.getByText(/^Test text: what Deputy would suggest here was written by hand/)).toBeVisible();
+  await expect(page.getByText('With Deputy’s suggestions')).toBeVisible();
+  await expectDemo(page);
   const charter = page.getByRole('article', { name: 'Charter' });
   await expect(charter.getByRole('heading', { name: 'Purpose' })).toBeVisible();
   await expect(charter.getByRole('heading', { level: 3 })).toHaveCount(11);
@@ -210,13 +211,13 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   // Deputy's button counts what waits from Deputy, and its panel lists the same points with a way to them (UX-16).
   const toggle = page.getByRole('button', { name: /^Deputy/ });
-  await expect(toggle).toHaveAccessibleName(/^Deputy, \d+ things? waiting for you$/);
+  await expect(toggle).toHaveAccessibleName(/^Deputy’s work, \d+ things? waiting for you$/);
   await toggle.click();
   const panel = page.getByRole('complementary', { name: 'Deputy' });
   // What is on the open page comes first, and what waits elsewhere after it.
-  const item = panel.getByRole('list', { name: 'Drafted for you' }).getByRole('listitem').first();
-  await expect(item).toContainText('Second opinion on the charter');
-  await expect(item).toContainText('3 points in the second opinion are still open, and the charter can’t be approved until each has an answer.');
+  const item = panel.getByRole('list', { name: 'Waiting for you' }).getByRole('listitem').first();
+  await expect(item).toContainText('Charter');
+  await expect(item).toContainText('3 points to answer');
   await expect(panel.getByRole('button', { name: 'How Deputy works' })).toBeVisible();
   await page.getByRole('button', { name: 'Close Deputy' }).click();
 

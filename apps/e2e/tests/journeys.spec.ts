@@ -811,7 +811,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   // Today carries what needs the person, in its name as in its number.
   await expect(todayLink(bar)).toHaveAccessibleName(/^Today, \d+ things? needs? you$/);
   // Deputy is a round button of the bar's height beside the spaces, at their end.
-  const deputy = await box(page.getByRole('button', { name: /^Deputy(,|$)/ }));
+  const deputy = await box(page.getByRole('button', { name: /^Deputy’s work(,|$)/ }));
   const report = await box(bar.getByRole('link', { name: 'Report', exact: true }));
   expect(deputy.x).toBeGreaterThan(report.x + report.width);
   expect(deputy.height).toBeGreaterThanOrEqual(44);

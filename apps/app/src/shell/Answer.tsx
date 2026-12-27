@@ -5,11 +5,12 @@
  * answered are worded by code. An answer written by hand for the demo says so; one Deputy gave never does.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { askKeptDropped, frameWords, interpolate, isolate, pluralise, termName } from '@almodeer/i18n';
+import { askKeptDropped, askSource, finishedText, frameWords, interpolate, pluralise, termName } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { RegisterKind } from '@almodeer/domain';
 import { AnswerActs, SearchAnswer, useLook, type Press, type SearchAnswerProps } from '../kit';
 import { useTRPC } from '../lib/trpc';
+import { useFinish } from '../plan/finish';
 import { day } from '../plan/format';
 import { PAGE_HREF, useNav } from './nav';
 import { sourcesOf, type Source } from './answerSources';
@@ -28,11 +29,12 @@ export function useQuestion(id: string | undefined) {
 export type Lines = number | 'looking' | 'unread';
 
 /** Why a question has no answer, and where to look or what to do instead. Where lines were found all the same, it never says that there are none. */
-function useNone(again: () => void, lines: Lines): (q: Question) => SearchAnswerProps['none'] {
+function useNone(again: () => void, lines: Lines, projectId: string | null): (q: Question) => SearchAnswerProps['none'] {
   const { locale, m } = useLook();
   const { pages } = useNav();
   const w = frameWords(locale).search;
   const has = (key: string) => pages.some((p) => p.key === key);
+  const { finish } = useFinish(projectId ?? undefined);
   return ({ state, answer }) => {
     if (state === 'waiting') return null;
     if (state === 'failed') return { words: m.ask.failed, way: { onPress: again, words: m.common.retry } };
@@ -42,36 +44,38 @@ function useNone(again: () => void, lines: Lines): (q: Question) => SearchAnswer
     const { words, why } = w.refused[refusal];
     // What is late stands on Commitments, for everyone alike, and the likely finish on the project's health.
     if (refusal === 'person' && has('commitments')) return { words, why: why ?? undefined, way: { href: `${PAGE_HREF.commitments}?view=list&filter=risk`, words: m.find.palette.atRisk } };
+    if (refusal === 'not_a_question' && has('notHeard')) return { words, why: interpolate(m.ask.where.letter, { page: m.notHeard.title }), way: { href: PAGE_HREF.notHeard, words: m.notHeard.title } };
     if (answer.place !== 'forecast') return { words, why: why ?? undefined };
     const page = m.sponsor.report.pages.health;
+    // What is finished has no likely finish left to look for.
+    if (projectId && finish?.finished) return { words: finishedText(locale, finish.finished.on, finish.finished.days), way: has('health') ? { href: PAGE_HREF.health, words: page } : undefined };
     return { words, why: interpolate(m.ask.where.forecast, { page }), way: has('health') ? { href: PAGE_HREF.health, words: page } : undefined };
   };
 }
 
 /** What a source is, and of which project where the question was about them all. */
-function useWhere(everywhere: boolean): (source: Source) => string {
+function useWhere(everywhere: boolean): (source: Source) => { where: string; names: string[] } {
   const { locale, m } = useLook();
   const kinds = m.ask.sourceKinds;
-  return (source) => {
-    const what =
-      source.kind === 'passage'
-        ? source.label
-          ? interpolate(kinds.passage, { ref: source.label })
-          : kinds.passageNoRef
-        : source.kind === 'entry'
-          ? m.memory.entryKinds[(source.sub ?? 'lesson') as RegisterKind]
-          : kinds[source.kind];
-    const name = source.kind === 'library' ? termName(locale, { kind: source.sub ?? '', title: source.title, fields: { ...source.fields } }) : source.title;
-    return [what, name, source.kind !== 'passage' && source.date ? day(locale, source.date, 'short') : null, everywhere ? source.projectName : null, source.archived ? m.ask.archived : null]
-      .filter((part): part is string => !!part)
-      .map((part) => (locale === 'ar' ? isolate(part) : part))
-      .join(' · ');
-  };
+  return (source) =>
+    askSource(locale, {
+      kind:
+        source.kind === 'passage'
+          ? source.label
+            ? interpolate(kinds.passage, { ref: source.label })
+            : kinds.passageNoRef
+          : source.kind === 'entry'
+            ? m.memory.entryKinds[(source.sub ?? 'lesson') as RegisterKind]
+            : kinds[source.kind],
+      name: source.kind === 'library' ? termName(locale, { kind: source.sub ?? '', title: source.title, fields: { ...source.fields } }) : source.title,
+      day: source.kind !== 'passage' && source.date ? day(locale, source.date, 'short') : null,
+      project: everywhere ? source.projectName : null,
+      archived: source.archived ? m.ask.archived : null,
+    });
 }
 
 /** What can be done with a question that was answered or wasn't: saying whether it helped, and removing it. That either wasn't kept is said beside them. */
 function useActsOf(q: Question | undefined, onRemoved: () => void): Omit<SearchAnswerProps, 'sentences' | 'language' | 'sources'> {
-  const { m } = useLook();
   const trpc = useTRPC();
   const queries = useQueryClient();
   const judge = useMutation(trpc.ask.feedback.mutationOptions({ meta: { saysWhy: true }, onSuccess: () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id: q?.id ?? '' }) }) }));
@@ -90,7 +94,7 @@ function useActsOf(q: Question | undefined, onRemoved: () => void): Omit<SearchA
     onJudge: q.answer?.outcome === 'answer' ? (how) => judge.mutate({ id: q.id, event: how === 'helped' ? 'helpful' : 'wrong' }) : undefined,
     onRemove: () => remove.mutate({ id: q.id }),
     unsaved: [judge, remove].some((sent) => sent.isError && sent.variables.id === q.id),
-    notice: q.handWritten ? m.ask.handWritten : null,
+    demo: q.handWritten,
   };
 }
 
@@ -110,7 +114,7 @@ export function Answer({ id, lost, lines, everywhere, open, onAgain, onRemoved }
   const w = frameWords(locale).search;
   const { data: q, isError: unread, refetch } = useQuestion(id);
   const acts = useActsOf(q, onRemoved);
-  const none = useNone(onAgain, lines);
+  const none = useNone(onAgain, lines, q?.projectId ?? null);
   const where = useWhere(everywhere);
   const unanswered = { sentences: [], language: locale, sources: [], judged: null } as const;
   if (lost) return <SearchAnswer {...unanswered} none={{ words: w.unsent, way: { onPress: onAgain, words: m.common.retry } }} />;
@@ -124,7 +128,7 @@ export function Answer({ id, lost, lines, everywhere, open, onAgain, onRemoved }
       none={why}
       sentences={answered.sentences}
       language={q.language}
-      sources={answered.sources.map(({ source, quote, href }) => ({ quote, where: where(source), open: open(source.kind === 'org_lesson' || source.kind === 'library' ? null : source.projectId, href) }))}
+      sources={answered.sources.map(({ source, quote, href }) => ({ quote, ...where(source), open: open(source.kind === 'org_lesson' || source.kind === 'library' ? null : source.projectId, href) }))}
       {...acts}
     />
   );

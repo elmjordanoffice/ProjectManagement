@@ -10,8 +10,10 @@ const plural = (forms: Plural): Plural => forms;
 const en = {
   today: 'Today',
   deputyName: 'Deputy',
+  /** On its button in the sidebar: what opens there. Asking has its own field on Today, and finding is Search. */
+  deputyWork: 'Deputy’s work',
   needs: plural({ one: 'Today, {count} thing needs you', other: 'Today, {count} things need you' }),
-  waits: plural({ one: 'Deputy, {count} thing waiting for you', other: 'Deputy, {count} things waiting for you' }),
+  waits: plural({ one: 'Deputy’s work, {count} thing waiting for you', other: 'Deputy’s work, {count} things waiting for you' }),
   projects: plural({ one: '{count} project', other: '{count} projects' }),
   /** On a phone, whose Plan, Run and Report the tabs open while all of a person's projects are shown. */
   isOpen: '{name} is open',
@@ -28,7 +30,7 @@ const en = {
     organisations: 'Organisations',
   },
   deputy: {
-    drafted: 'Drafted for you',
+    forYou: 'Waiting for you',
     working: 'Working on it',
     clear: 'Nothing waits for you',
     more: plural({ one: '{count} more', other: '{count} more' }),
@@ -56,8 +58,13 @@ const en = {
     questions: 'Your last questions',
     do: 'Do',
     every: 'Every action',
+    everyPage: 'Every page',
+    /** After the first of what a row like those two stands for. */
+    others: { actions: plural({ one: '{count} other action', other: '{count} other actions' }), goTo: plural({ one: '{count} other page', other: '{count} other pages' }) },
     decide: 'Add a question to decide',
     documents: 'In the documents',
+    /** For a client or a vendor: what was sent to them, before all else that is found. */
+    sent: 'Sent to you',
     passages: plural({ one: '1 more passage', other: '{count} more passages' }),
     move: 'to move',
     open: 'to open',
@@ -68,7 +75,11 @@ const en = {
     /** Where it looks: the project that is open. Every project's name for all of them is "All my projects". */
     here: 'This project',
     nothing: 'Nothing here mentions “{words}”',
-    /** Under it, when every project was searched: what that search leaves out. */
+    /** The same when every project was searched, by what that search looks through; and the way to what it leaves out, where a project is open. */
+    nowhere: 'Nothing in the documents, the registers or the library mentions “{words}”',
+    tasksHere: 'Search this project’s tasks',
+    tasksOf: 'Search the tasks of {project}',
+    /** Under it where none is. */
     apart: 'Tasks and commitments are searched in one project at a time.',
     short: 'Write at least two letters to search the records',
     failed: 'Search didn’t work',
@@ -78,7 +89,10 @@ const en = {
     everywhere: 'Search all my projects',
     helped: 'It helped',
     wrong: 'Something is wrong',
-    remove: 'Remove the question',
+    /** Beside what was said of an answer, for saying otherwise. */
+    change: 'Change',
+    more: 'More for this question',
+    remove: 'Delete from my history',
     noted: 'Thank you, noted',
     unsaved: 'That wasn’t saved. Try again.',
     /** While a question is answered. How many records it reads isn't known until Deputy has searched with words of its own, so no number is given. */
@@ -94,7 +108,7 @@ const en = {
     /** Why a question gets no answer: about a person, asking for something to be made, or beyond the records. */
     refused: {
       person: { words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' },
-      not_a_question: { words: 'Ask answers questions about the records', why: 'Drafts are made where they are sent from.' },
+      not_a_question: { words: 'Deputy drafts mail on the page it is sent from', why: null },
       outside_records: { words: 'Ask answers from the records only', why: null },
     },
   },
@@ -105,6 +119,7 @@ export type FrameWords = typeof en;
 const ar: FrameWords = {
   today: 'اليوم',
   deputyName: 'النائب',
+  deputyWork: 'عمل النائب',
   needs: plural({
     one: 'اليوم، أمر واحد بحاجة إليك',
     two: 'اليوم، أمران بحاجة إليك',
@@ -113,11 +128,11 @@ const ar: FrameWords = {
     other: 'اليوم، {count} أمر بحاجة إليك',
   }),
   waits: plural({
-    one: 'النائب، أمر واحد ينتظرك',
-    two: 'النائب، أمران ينتظرانك',
-    few: 'النائب، {count} أمور تنتظرك',
-    many: 'النائب، {count} أمرًا ينتظرك',
-    other: 'النائب، {count} أمر ينتظرك',
+    one: 'عمل النائب، أمر واحد ينتظرك',
+    two: 'عمل النائب، أمران ينتظرانك',
+    few: 'عمل النائب، {count} أمور تنتظرك',
+    many: 'عمل النائب، {count} أمرًا ينتظرك',
+    other: 'عمل النائب، {count} أمر ينتظرك',
   }),
   projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
   isOpen: 'المفتوح {name}',
@@ -133,7 +148,7 @@ const ar: FrameWords = {
     organisations: 'المؤسسات',
   },
   deputy: {
-    drafted: 'ما أعدّه النائب لك',
+    forYou: 'بانتظارك',
     working: 'قيد الإعداد',
     clear: 'لا شيء ينتظرك',
     more: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
@@ -160,8 +175,14 @@ const ar: FrameWords = {
     questions: 'أسئلتك الأخيرة',
     do: 'إجراءات',
     every: 'كل الإجراءات',
+    everyPage: 'كل الصفحات',
+    others: {
+      actions: plural({ one: 'إجراء آخر', two: 'إجراءان آخران', few: '{count} إجراءات أخرى', many: '{count} إجراءً آخر', other: '{count} إجراء آخر' }),
+      goTo: plural({ one: 'صفحة أخرى', two: 'صفحتان أخريان', few: '{count} صفحات أخرى', many: '{count} صفحةً أخرى', other: '{count} صفحة أخرى' }),
+    },
     decide: 'إضافة سؤال للبتّ فيه',
     documents: 'في المستندات',
+    sent: 'ما أُرسل إليك',
     passages: plural({ one: 'مقطع آخر', two: 'مقطعان آخران', few: '{count} مقاطع أخرى', many: '{count} مقطعًا آخر', other: '{count} مقطع آخر' }),
     move: 'للتنقل',
     open: 'للفتح',
@@ -170,6 +191,9 @@ const ar: FrameWords = {
     clear: 'مسح',
     here: 'هذا المشروع',
     nothing: 'لا نتائج عن «{words}»',
+    nowhere: 'لا نتائج عن «{words}» في المستندات أو السجلات أو المكتبة',
+    tasksHere: 'البحث في مهام هذا المشروع',
+    tasksOf: 'البحث في مهام {project}',
     apart: 'يجري البحث عن المهام والالتزامات في مشروع واحد في كل مرة.',
     short: 'يلزم حرفان على الأقل للبحث في السجلات',
     failed: 'تعذّر البحث',
@@ -178,7 +202,9 @@ const ar: FrameWords = {
     everywhere: 'البحث في كل مشاريعي',
     helped: 'إجابة مفيدة',
     wrong: 'فيها خطأ',
-    remove: 'إزالة السؤال',
+    change: 'تغيير',
+    more: 'المزيد لهذا السؤال',
+    remove: 'الحذف من سجلّ أسئلتي',
     noted: 'سُجّل رأيك',
     unsaved: 'لم يُحفظ ذلك. يُرجى المحاولة مرة أخرى.',
     reading: 'جارٍ قراءة ما عُثر عليه…',
@@ -196,7 +222,7 @@ const ar: FrameWords = {
     only: { here: 'الإجابات من سجلات المشروع وحدها.', everywhere: 'الإجابات من سجلات مشاريعك وحدها.' },
     refused: {
       person: { words: 'لا يقارن التطبيق بين الأشخاص', why: 'يمكنه أن يقول ما المتأخر وما الذي ينتظره، للجميع على السواء.' },
-      not_a_question: { words: 'هنا تُطرح الأسئلة عن السجلات', why: 'تُعدّ المسودات في الصفحة التي تُرسل منها.' },
+      not_a_question: { words: 'يُعدّ النائب الرسائل في الصفحة التي تُرسل منها', why: null },
       outside_records: { words: 'الإجابة من السجلات وحدها', why: null },
     },
   },
@@ -209,7 +235,7 @@ export function frameWords(locale: Locale): FrameWords {
 /** What the eye reads as a name and a number, or a name and a dot, said as a sentence. */
 export function spokenCount(locale: Locale, of: 'today' | 'deputy', count: number): string {
   const w = frameWords(locale);
-  if (count === 0) return of === 'today' ? w.today : w.deputyName;
+  if (count === 0) return of === 'today' ? w.today : w.deputyWork;
   return pluralise(locale, of === 'today' ? w.needs : w.waits, count);
 }
 

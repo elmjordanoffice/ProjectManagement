@@ -90,7 +90,7 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
           {heard.words}
           <View aria-hidden={heard.hidden} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
             <Words tight weight="600" grows={SIDE_GROWS}>
-              {frameWords(locale).deputyName}
+              {frameWords(locale).deputyWork}
             </Words>
             {waiting ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ink }} /> : null}
           </View>

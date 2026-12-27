@@ -47,17 +47,17 @@ async function ask(who: Who, question: string, projectId: string | null = null) 
 const evidence = () => s.sent.filter((r) => r.task === 'ask_answer').map((r) => r.documents).join('\n');
 
 describe('Ask with its sources', () => {
-  it('answers Q1 for Hana from clause 4.1 and the lesson, each quote under its sentence with its source', async () => {
+  it('answers Q1 for Hana from the lesson and clause 4.1, each quote under its sentence with its source', async () => {
     const q = await ask('hana', Q1);
     expect(s.sent.map((r) => r.task)).toEqual(['ask_terms', 'ask_answer']);
     expect(q).toMatchObject({ state: 'answered', scope: 'all', projectId: null, language: 'en', handWritten: true });
     const a = q.answer!;
     expect([a.outcome, a.kept, a.dropped]).toEqual(['answer', 2, 0]);
     expect(a.sentences.map((x) => x.text)).toEqual([
-      'Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.',
-      'The lesson recorded on that project says the approval came seven weeks after the request.',
+      'The approval came seven weeks after the request.',
+      'Clause 4.1 of the agreement allows ten working days for it.',
     ]);
-    const [clause, lesson] = a.sentences.map((x) => x.quotes[0]!);
+    const [lesson, clause] = a.sentences.map((x) => x.quotes[0]!);
     expect(clause).toMatchObject({ quote: 'approve the hosting environment within ten working days', source: { kind: 'passage', label: '4.1', projectId: s.qlr.project, projectName: 'Qamar lab results app' } });
     expect(lesson).toMatchObject({ quote: 'approved the hosting environment seven weeks after our request', source: { kind: 'entry', id: s.qlr.lessons.L1, sub: 'lesson', projectId: s.qlr.project } });
     expect(a.read).toBeGreaterThanOrEqual(2);
@@ -68,7 +68,7 @@ describe('Ask with its sources', () => {
     expect(q).toMatchObject({ state: 'answered', language: 'ar' });
     expect(q.answer!.sentences).toEqual([
       {
-        text: 'تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
+        text: 'يمنح البند 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
         quotes: [{ quote: 'return the signed acceptance certificate within ten working days of each delivery', source: expect.objectContaining({ kind: 'passage', label: '6.2' }) }],
       },
     ]);
@@ -142,7 +142,7 @@ describe('Ask with its sources', () => {
 describe('never more than the asker', () => {
   it('gives Layla, who is not on Qamar lab results app, the organisation’s copy of the lesson alone', async () => {
     const q = await ask('layla', Q1);
-    expect(q.answer!.sentences.map((x) => x.text)).toEqual(['The lesson recorded on that project says the approval came seven weeks after the request.']);
+    expect(q.answer!.sentences.map((x) => x.text)).toEqual(['The approval came seven weeks after the request.']);
     expect(q.answer!.sentences[0]!.quotes[0]!.source).toMatchObject({ kind: 'org_lesson', id: s.qlr.lessons.L1, sub: 'lesson', projectName: 'Qamar lab results app' });
     const given = evidence();
     expect(given).toContain('Hosting approval took seven weeks');

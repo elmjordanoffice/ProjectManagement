@@ -31,8 +31,8 @@ const Q7 = 'Write the client an email about the delay.';
 const Q9 = 'كم استغرق اعتماد Qamar لبيئة الاستضافة؟';
 const Q10 = 'When will the app most likely finish?';
 const Q11 = 'Which clause covers the warranty?';
-const Q1_SAYS = 'The lesson recorded on that project says the approval came seven weeks after the request.';
-const Q9_SAYS = 'ويذكر الدرس المسجَّل في ذلك المشروع أن الاعتماد جاء بعد سبعة أسابيع من الطلب.';
+const Q1_SAYS = 'The approval came seven weeks after the request.';
+const Q9_SAYS = 'جاء الاعتماد بعد سبعة أسابيع من الطلب.';
 /** Hana's two-source answer, in English or in Arabic. */
 const answerIn = (p: Page, ar: boolean, all = true) => (ar ? ask(p, ar, Q9, all, Q9_SAYS) : ask(p, ar, Q1, all, Q1_SAYS));
 
@@ -102,7 +102,7 @@ export function askShots(): AskShot[] {
       ready: async (p, ar) => {
         await search(p, ar, 'zebra crossing', true);
         // A page keeps the words apart by an element of their own, without the marks.
-        await expect(p.getByText(interpolate(searching(ar).nothing, { words: 'zebra crossing' }).replace(/[\u2068\u2069]/g, ''))).toBeVisible();
+        await expect(p.getByText(interpolate(searching(ar).nowhere, { words: 'zebra crossing' }).replace(/[\u2068\u2069]/g, ''))).toBeVisible();
       },
     },
     { name: 'ask-answer', signedIn: true, as: 'hana', path: '/today', project, touch: true, ready: (p, ar) => answerIn(p, ar) },
@@ -141,7 +141,7 @@ export function askShots(): AskShot[] {
       ready: async (p, ar) => {
         await answerIn(p, ar);
         await region(p, ar).getByRole('button', { name: searching(ar).helped, exact: true }).click();
-        await expect(region(p, ar).getByText(searching(ar).noted, { exact: true })).toBeVisible();
+        await expect(region(p, ar).getByRole('button', { name: searching(ar).change, exact: true })).toBeVisible();
         await p.mouse.move(0, 0);
       },
     },
@@ -154,7 +154,7 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await answerIn(p, ar);
-        await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من \u2068?المادة 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
+        await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من \u2068?البند 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
         await expect(p).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
         // The clause stands in the agreement with the words that were quoted marked.
         const clause = p.getByText(/^The Customer shall approve the hosting environment/);

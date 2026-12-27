@@ -4,14 +4,14 @@ import type { Locale } from './format';
 const en = {
   today: 'Today',
   /** In the line at a page's head: it opens Deputy. */
-  ask: 'Ask Deputy anything',
+  ask: 'Ask Deputy about the project',
   /** A card behind the front one of a stack, as a screen reader hears it. */
   bringForward: 'Show it first: {words}',
 };
 
 const words: Record<Locale, typeof en> = {
   en,
-  ar: { today: 'اليوم', ask: 'سؤال النائب عن أي شيء', bringForward: 'عرضه أولًا: {words}' },
+  ar: { today: 'اليوم', ask: 'سؤال النائب عن المشروع', bringForward: 'عرضه أولًا: {words}' },
 };
 
 export const tileWords = (locale: Locale): typeof en => words[locale];

@@ -265,7 +265,8 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
   passage: (h) => ({
     id: `passage-${h.id}`,
     group: 'passages',
-    label: h.text,
+    // As one run of words: a page's empty line would break a row in two.
+    label: h.text.replace(/\s*\n\s*/g, ' '),
     lang: textDirection(h.text, 'ltr') === 'rtl' ? 'ar' : 'en',
     detail: h.clauseRef ? `${h.documentTitle} · ${h.clauseRef}` : h.documentTitle,
     mark: { icon: FileTextIcon },

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectDemo, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
 import { ensureAskProject } from './ask-project';
 import { onProject } from './new-projects';
 
@@ -69,13 +69,13 @@ test.beforeAll(async ({ browser }) => {
 test('H17: Hana asks across all her projects and reads each sentence over the quotes it rests on, each opening its source with the words marked; in Arabic, from clause 6.2’s English words', async ({ browser }) => {
   const page = await open(browser, 'hana', qlr);
   const answer = await ask(page, Q1, 'All my projects');
-  await expect(answer.getByText('Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.')).toBeVisible();
-  await expect(answer.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
+  // What was asked is answered first: how long it took, then what the contract allows.
+  await expect(answer).toContainText(/The approval came seven weeks after the request\..*Clause 4\.1 of the agreement allows ten working days for it\./s);
   await expect(answer.getByText('“approve the hosting environment within ten working days”', { exact: true })).toBeVisible();
   await expect(answer.getByText('“approved the hosting environment seven weeks after our request”', { exact: true })).toBeVisible();
   // The count is of the sources the quotes come from, not of all Deputy read.
   await expect(page.getByText('2 sources you can read. Deputy can be wrong.')).toBeVisible();
-  await expect(answer.getByText('Demo answer, written by hand until Deputy is connected.')).toBeVisible();
+  await expectDemo(answer);
   await expectAccessible(page);
   // The clause opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();
@@ -86,7 +86,7 @@ test('H17: Hana asks across all her projects and reads each sentence over the qu
 
   // In Arabic, the answer is in Arabic, citing the English clause.
   const again = await ask(page, Q3, 'All my projects');
-  await expect(again.getByText('تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.')).toBeVisible();
+  await expect(again.getByText('يمنح البند 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.')).toBeVisible();
   await expect(again.getByText('“return the signed acceptance certificate within ten working days of each delivery”', { exact: true })).toBeVisible();
   await page.context().close();
 });
@@ -116,16 +116,17 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   const draft = await ask(page, Q7, 'This project', 'outcome');
-  await expect(draft.getByText('Ask answers questions about the records')).toBeVisible();
-  await expect(draft.getByText('Drafts are made where they are sent from.')).toBeVisible();
+  await expect(draft.getByText('Deputy drafts mail on the page it is sent from')).toBeVisible();
+  await draft.getByRole('link', { name: 'Not heard yet' }).click();
+  await expectPage(page, 'Not heard yet');
   await page.context().close();
 });
 
 test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef finds nothing on scope disputes, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {
   const layla = await open(browser, 'layla', DEMO.project);
   const q2 = await ask(layla, Q1, 'All my projects');
-  await expect(q2.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
-  await expect(q2.getByText(/Clause 4\.1 of the Qamar lab results app agreement/)).toHaveCount(0);
+  await expect(q2.getByText('The approval came seven weeks after the request.')).toBeVisible();
+  await expect(q2.getByText(/Clause 4\.1/)).toHaveCount(0);
   await expect(q2.getByRole('link', { name: /^Quoted from Lesson · Hosting approval took seven weeks/ })).toBeVisible();
   await layla.keyboard.press('Escape');
   // Layla's recent questions hold her own, and none of Hana's.

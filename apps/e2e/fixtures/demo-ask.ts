@@ -34,18 +34,18 @@ interface AskFixture {
 
 /** Q1 to Q11, by the words asked. */
 export const ASK_FIXTURES: Record<string, AskFixture> = {
-  // Q1, Hana, All my projects: clause 4.1 and the lesson. Q2, Layla, the same words: she reads the organisation's copy of the lesson only.
+  // Q1, Hana, All my projects: how long it took, from the lesson, then what clause 4.1 allows. Q2, Layla, the same words: she reads the organisation's copy of the lesson only.
   'How long did Qamar take to approve hosting?': {
     terms: ['hosting approval', 'approve the hosting environment', 'working days', 'seven weeks', 'اعتماد الاستضافة', 'بيئة الاستضافة'],
     answer: {
       sentences: [
         {
-          text: 'Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.',
-          sources: [{ phrase: 'The Customer shall approve the hosting environment', quote: 'approve the hosting environment within ten working days' }],
+          text: 'The approval came seven weeks after the request.',
+          sources: [{ phrase: 'Hosting approval took seven weeks', quote: 'approved the hosting environment seven weeks after our request' }],
         },
         {
-          text: 'The lesson recorded on that project says the approval came seven weeks after the request.',
-          sources: [{ phrase: 'Hosting approval took seven weeks', quote: 'approved the hosting environment seven weeks after our request' }],
+          text: 'Clause 4.1 of the agreement allows ten working days for it.',
+          sources: [{ phrase: 'The Customer shall approve the hosting environment', quote: 'approve the hosting environment within ten working days' }],
         },
       ],
     },
@@ -56,25 +56,24 @@ export const ASK_FIXTURES: Record<string, AskFixture> = {
     answer: {
       sentences: [
         {
-          text: 'تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
+          text: 'يمنح البند 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
           sources: [{ phrase: 'return the signed acceptance certificate', quote: 'return the signed acceptance certificate within ten working days of each delivery' }],
         },
       ],
     },
   },
-  // Q9, Hana, in Arabic across all her projects: Q1's two sources, clause 4.1's English words and the lesson's, in an Arabic answer.
-  // The client keeps its own name, Qamar, as it does everywhere in the app.
+  // Q9, Hana, in Arabic across all her projects: Q1's two sources, the lesson's English words and clause 4.1's, in an Arabic answer.
   'كم استغرق اعتماد Qamar لبيئة الاستضافة؟': {
     terms: ['hosting approval', 'approve the hosting environment', 'working days', 'seven weeks', 'اعتماد الاستضافة', 'بيئة الاستضافة'],
     answer: {
       sentences: [
         {
-          text: 'تمنح المادة 4.1 من الاتفاقية Qamar عشرة أيام عمل لاعتماد بيئة الاستضافة.',
-          sources: [{ phrase: 'The Customer shall approve the hosting environment', quote: 'approve the hosting environment within ten working days' }],
+          text: 'جاء الاعتماد بعد سبعة أسابيع من الطلب.',
+          sources: [{ phrase: 'Hosting approval took seven weeks', quote: 'approved the hosting environment seven weeks after our request' }],
         },
         {
-          text: 'ويذكر الدرس المسجَّل في ذلك المشروع أن الاعتماد جاء بعد سبعة أسابيع من الطلب.',
-          sources: [{ phrase: 'Hosting approval took seven weeks', quote: 'approved the hosting environment seven weeks after our request' }],
+          text: 'ويمنح البند 4.1 من الاتفاقية عشرة أيام عمل لذلك.',
+          sources: [{ phrase: 'The Customer shall approve the hosting environment', quote: 'approve the hosting environment within ten working days' }],
         },
       ],
     },

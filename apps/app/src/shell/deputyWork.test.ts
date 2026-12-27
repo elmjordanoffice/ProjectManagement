@@ -25,7 +25,7 @@ describe('what the Deputy panel lists', () => {
       ['review-scope', 'ready'],
       ['review-risks', 'working'],
     ]);
-    expect(items[0]!.why).toBe('6 points in the second opinion are still open, and the scope statement can’t be approved until each has an answer.');
+    expect([items[0]!.title, items[0]!.why]).toEqual(['Scope statement', '6 points to answer']);
     expect(items[0]!.target).toEqual({ href: '/plan/plans/scope?focus=second-opinion' });
   });
 

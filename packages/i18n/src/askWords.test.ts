@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askKeptDropped } from './askWords';
+import { askKeptDropped, askSource } from './askWords';
 import { pluralise } from './format';
 import { frameWords } from './frameWords';
 import { ar } from './messages/ar';
@@ -38,8 +38,19 @@ describe('Ask’s words', () => {
     expect([1, 2, 3].map((n) => pluralise('ar', ar.ask.matching, n))).toEqual(['لم يُجب النائب، لكن هذا السطر يتصل بالسؤال', 'لم يُجب النائب، لكن هذين السطرين يتصلان بالسؤال', 'لم يُجب النائب، لكن هذه السطور تتصل بالسؤال']);
     const [arabic, english] = [frameWords('ar').search.refused, frameWords('en').search.refused];
     expect(english.person).toEqual({ words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' });
-    expect(english.not_a_question).toEqual({ words: 'Ask answers questions about the records', why: 'Drafts are made where they are sent from.' });
+    expect(english.not_a_question).toEqual({ words: 'Deputy drafts mail on the page it is sent from', why: null });
     expect(arabic.person.words).toBe('لا يقارن التطبيق بين الأشخاص');
     expect(ar.ask.archived).toBe('مؤرشف');
+  });
+
+  it('says where a quote is from in one line, and gives a name in the other script a line of its own', () => {
+    const lesson = { kind: 'Lesson', name: 'Hosting approval took seven weeks', day: '23 Nov', project: 'Qamar lab results app', archived: null };
+    expect(askSource('en', lesson)).toEqual({ where: 'Lesson · Hosting approval took seven weeks · 23 Nov · Qamar lab results app', names: [] });
+    const arabic = askSource('ar', { ...lesson, kind: 'درس', day: '23 نوفمبر', archived: 'مؤرشف' });
+    expect(arabic.where.replace(/[\u2066-\u2069]/g, '')).toBe('درس · 23 نوفمبر · مؤرشف');
+    expect(arabic.names).toEqual(['Hosting approval took seven weeks', 'Qamar lab results app']);
+    expect(askSource('en', { ...lesson, name: 'اعتماد الاستضافة' })).toEqual({ where: 'Lesson · 23 Nov · Qamar lab results app', names: ['اعتماد الاستضافة'] });
+    // A clause has no day, and a question about one project doesn't say which.
+    expect(askSource('en', { kind: 'Clause 4.1', name: 'Agreement', day: null, project: null, archived: null })).toEqual({ where: 'Clause 4.1 · Agreement', names: [] });
   });
 });
