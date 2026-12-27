@@ -139,7 +139,8 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
           place={own}
           ready={shown}
           corner={`${rtl ? '100%' : '0%'} ${over ? '100%' : '0%'}`}
-          style={{ position: 'absolute', start: place?.start ?? 0, top: place?.top ?? 0, opacity: shown ? 1 : 0 }}
+          // While it is only being measured it is nowhere yet: nobody sees it, and no press may land on it.
+          style={{ position: 'absolute', start: place?.start ?? 0, top: place?.top ?? 0, opacity: shown ? 1 : 0, ...(shown ? null : web({ visibility: 'hidden' })) }}
         >
           <Glass
             kind="panel"
