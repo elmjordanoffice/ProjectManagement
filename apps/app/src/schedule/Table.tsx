@@ -23,7 +23,7 @@ import { NEW_ROW } from './newRow';
 import { indentOf, Names, Ring } from './TimelineRow';
 import { Name, runs, useFaces, type Faces } from './type';
 import { useWashes } from './wash';
-import { daysOf, owes, pastFromToday, standingToday, type ScheduleRow } from './work';
+import { daysOf, endsLate, owes, standingToday, type ScheduleRow } from './work';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 
 type ColumnId = 'n' | 'name' | 'state' | Exclude<Cell, 'name'> | 'due' | 'who' | 'room' | 'sprint';
@@ -364,7 +364,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
   }
 
   const [start, finish] = daysOf(row, reading);
-  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  const past = endsLate(row, reading, w);
   const done = task.status === 'done';
   const inside = (column: Column): ReactNode => {
     switch (column.id) {

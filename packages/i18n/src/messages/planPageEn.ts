@@ -27,7 +27,7 @@ export const planPageEn = {
     /** The opinion had this one alone. */
     only: 'Settle the point',
     approve: 'Approve version {number}',
-    without: 'Approve without it',
+    without: 'Approve without a second opinion',
     waits: '{name} approves it',
     waitsAnyone: 'The project manager approves it',
   },

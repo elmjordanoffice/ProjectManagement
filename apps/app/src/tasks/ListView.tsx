@@ -24,7 +24,7 @@ import { domProps, web } from '../ui/web';
 import type { Row } from './board';
 import type { ListColumn, PhaseGroup } from './list';
 import { FacesOf, LEVEL, MilestoneOf, Tick } from './pieces';
-import { dueOf, lineOf } from './say';
+import { dueOf, lineOf, plannedLate } from './say';
 import { useListKeys } from './useListKeys';
 import type { TasksPage } from './useTasks';
 
@@ -336,6 +336,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
   const stands = standingOf(row, today, w.schedule);
   const due = dueOf(row, w);
   const own = ownDue(task);
+  const planned = plannedLate(row, w);
   const share = task.status === 'in_progress' && task.percentComplete > 0 ? w.schedule.share(task.percentComplete) : '';
   // What it waits for has a column of its own where there is room for one.
   const apart = !shape.mid && row.waits.length > 0 && task.status === 'not_started' && !task.delivered;
@@ -361,7 +362,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     due: (
       <View style={{ alignItems: 'flex-end' }}>
         {due ? <Parts of={[{ words: due, tone: 'ink' }]} faces={faces} /> : null}
-        {task.status !== 'done' && !task.delivered && (own || !due) ? quiet(w.fill(w.list.planned, { date: w.day(task.finish) })) : null}
+        {planned ? <Parts of={planned} faces={faces} as="small" /> : task.status !== 'done' && !task.delivered && (own || !due) ? quiet(w.fill(w.list.planned, { date: w.day(task.finish) })) : null}
       </View>
     ),
     person: (

@@ -151,6 +151,8 @@ export const whatIfPageEn = {
     stays: '{key} stays on {date}',
     staysEnd: 'The plan still ends on {date}',
     was: 'was {date}',
+    /** Under where the end date moves to, on a line of its own. */
+    instead: 'instead of {date}',
     asPlan: 'as in the plan',
     /** How the date stands to the contract's, after a comma. */
     onContract: 'its contract date',
@@ -196,8 +198,8 @@ export const whatIfPageEn = {
     else: 'What else moves',
     nothing: 'Nothing else moves.',
     neededBy: 'Needed by {date}, not {was}',
-    decides: plural({ one: 'Now decides the end date', other: 'Now decide the end date' }),
-    decidesNot: plural({ one: 'No longer decides the end date', other: 'No longer decide the end date' }),
+    decides: plural({ one: 'Now holds go-live', other: 'Now hold go-live' }),
+    decidesNot: plural({ one: 'No longer holds go-live', other: 'No longer hold go-live' }),
     tasks: plural({ one: '1 task gets new dates', other: '{count} tasks get new dates' }),
     tasksNote: plural({ one: '1 of them would miss its own date', other: '{count} of them would miss their own dates' }),
     tasksTitle: 'Tasks with new dates',

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { PenaltyReading, WhatIfPenaltyResult, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
-import { clauseLabel, pluralise } from '@almodeer/i18n';
+import { deadlinesOf, type PenaltyReading, type WhatIfPenaltyResult, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
+import { clauseLabel, pluralise, slipDue } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { useLook } from '../kit/look';
 import { Act, Choices, NotSaved, Panel, Rows, Second, useTell } from '../kit/parts';
@@ -35,6 +35,8 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
   const readOnly = chosen?.state === 'moved';
   const sum = (minor: string) => amountOf(locale, of, minor);
   const r = m.whatIf.results;
+  /** The day of a milestone that the penalty counts from, or both the contract holds for it. */
+  const dayOf = (taskId: string, deadline: string) => dueIn(locale, result.today, plan.schedule.tasks.find((t) => t.id === taskId) ?? { deadline });
   return (
     <Panel open onClose={onClose} title={w.money.title}>
       <View style={{ gap: 26 }}>
@@ -71,7 +73,8 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
             <Part key={p.penaltyId} title={r.penalty}>
               {p.anchor ? (
                 <>
-                  <Words as="note">{penaltyTerms(locale, r, of, p)}</Words>
+                  <Words as="note">{penaltyTerms(locale, r, of, p, dayOf(p.anchor.taskId, p.anchor.deadline).words)}</Words>
+                  {dayOf(p.anchor.taskId, p.anchor.deadline).two ? <Words as="note">{r.penaltyEarlier}</Words> : null}
                   <PenaltyTable plan={of} p={p} result={result} />
                 </>
               ) : null}
@@ -86,10 +89,16 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
 
 type Results = ReturnType<typeof useLook>['m']['whatIf']['results'];
 
+/** The day the contract sets, or both while it gives two and neither is settled. */
+function dueIn(locale: ReturnType<typeof useLook>['locale'], today: string, { deadline, altDeadline = null }: { deadline: string | null; altDeadline?: string | null }): { words: string; two: boolean } {
+  const [first, second] = deadlinesOf({ deadline, altDeadline: altDeadline ? { date: altDeadline, source: null } : null });
+  return { words: slipDue({ locale, today }, { on: first!.date, or: second?.date }), two: second !== undefined };
+}
+
 /** What a week of delay costs, by which clauses, and the date it is counted from. */
-function penaltyTerms(locale: ReturnType<typeof useLook>['locale'], r: Results, plan: MoneyPlan, p: Penalty): string {
+function penaltyTerms(locale: ReturnType<typeof useLook>['locale'], r: Results, plan: MoneyPlan, p: Penalty, deadline: string): string {
   const clause = (c: string | null) => (c ? clauseLabel(locale, c) : '');
-  const params = { rate: amountOf(locale, plan, p.rateMinor), clause: clause(p.rateClause), milestone: nameIn(p.anchor!.name), deadline: dateIn(locale, p.anchor!.deadline) };
+  const params = { rate: amountOf(locale, plan, p.rateMinor), clause: clause(p.rateClause), milestone: nameIn(p.anchor!.name), deadline };
   return p.capMinor ? say(locale, r.penaltyTerms, { ...params, cap: amountOf(locale, plan, p.capMinor), capClause: clause(p.capClause) }) : say(locale, r.penaltyTermsNoCap, params);
 }
 
@@ -160,9 +169,10 @@ function PenaltyTable({ plan, p, result }: { plan: MoneyPlan; p: Penalty; result
 }
 
 /** Which contract date the penalty counts from: asked once, with what each would mean, and open to change. */
-function PenaltyQuestion({ plan, p, page: { w } }: { plan: WhatIfPlan; p: Penalty; page: WhatIf }) {
+function PenaltyQuestion({ plan, p, page: { w, result } }: { plan: WhatIfPlan; p: Penalty; page: WhatIf }) {
   const { locale, m } = useLook();
   const q = m.whatIf.question;
+  const r = m.whatIf.results;
   const client = useTRPCClient();
   const refresh = useRefreshWhatIf();
   const tell = useTell();
@@ -171,6 +181,7 @@ function PenaltyQuestion({ plan, p, page: { w } }: { plan: WhatIfPlan; p: Penalt
   const [chosen, setChosen] = useState<string | null>(p.anchor?.taskId ?? null);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<string | null>(null);
+  const dayOf = (t: Parameters<typeof dueIn>[2]) => dueIn(locale, result!.today, t);
   const milestones = (plan.penalties.find((x) => x.id === p.penaltyId)?.milestoneIds ?? []).map((id) => plan.schedule.tasks.find((t) => t.id === id)).filter((t) => t !== undefined);
   if (!open)
     return (
@@ -188,7 +199,7 @@ function PenaltyQuestion({ plan, p, page: { w } }: { plan: WhatIfPlan; p: Penalt
     try {
       await client.whatIf.setPenaltyAnchor.mutate({ projectId: project!.id, penaltyId: p.penaltyId, taskId: milestone.id });
       await refresh();
-      tell(say(locale, q.kept, { milestone: nameIn(milestone.name), date: dateIn(locale, milestone.deadline!) }));
+      tell(say(locale, q.kept, { milestone: nameIn(milestone.name), date: dayOf(milestone).words }));
       setOpen(false);
     } catch (error) {
       setWrong(whatIfErrorText(m, w, error));
@@ -202,7 +213,17 @@ function PenaltyQuestion({ plan, p, page: { w } }: { plan: WhatIfPlan; p: Penalt
       <Words as="note" tone="mute">
         {say(locale, q.body, { clause: p.rateClause ? clauseLabel(locale, p.rateClause) : '', rate: amountOf(locale, plan, p.rateMinor) })}
       </Words>
-      <Choices label={q.title} chosen={chosen} onChoose={setChosen} choices={milestones.map((t) => ({ id: t.id, words: t.name, note: say(locale, q.countsFrom, { milestone: nameIn(t.name), date: dateIn(locale, t.deadline!) }) }))} />
+      <Choices
+        whole
+        label={q.title}
+        chosen={chosen}
+        onChoose={setChosen}
+        choices={milestones.map((t) => {
+          const { words, two } = dayOf(t);
+          const due = say(locale, q.due, { date: words });
+          return { id: t.id, words: t.name, note: two ? `${due}. ${r.penaltyEarlier}` : due };
+        })}
+      />
       {wrong ? <NotSaved why={wrong} /> : null}
       <View style={{ flexDirection: 'row' }}>
         <Second onPress={() => void save()} waiting={busy}>

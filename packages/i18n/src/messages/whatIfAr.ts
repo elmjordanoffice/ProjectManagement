@@ -111,6 +111,7 @@ export const whatIfAr: typeof whatIfEn = {
     penaltyNoPace: 'بالوتيرة الحالية: من السابق لأوانه القول',
     penaltyDays: 'بعد {deadline} بـ{days}',
     penaltyOnTime: 'بحلول {deadline}',
+    penaltyEarlier: 'تُحسب من الموعد الأسبق إلى أن يُحسم أحدهما.',
     noDelay: 'لا تأخير',
     calendarDays: plural({ zero: '0 يوم', one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
   },
@@ -121,7 +122,7 @@ export const whatIfAr: typeof whatIfEn = {
     choose: 'الاحتساب من هذا الموعد',
     change: 'تغيير الموعد الذي تُحسب منه',
     kept: 'حُفظ: تُحسب الغرامة من «{milestone}»، {date}.',
-    countsFrom: 'تُحسب من «{milestone}»، الاستحقاق {date}',
+    due: 'الاستحقاق {date}',
   },
 
   apply: {

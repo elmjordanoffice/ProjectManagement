@@ -188,7 +188,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await choose(page, 'Which task it starts beside', /UX design and clickable prototype/);
   await act(page, /^How much is done: /).click();
   await page.getByRole('menuitemradio', { name: /^50%/ }).click();
-  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date instead of 26 September'));
   await expect(main(page).getByText(/^21\sof\s24\scommitments\sland\safter\stheir\sdates.*was\sall\s24/)).toBeVisible();
   await act(page, 'See the money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
@@ -202,7 +202,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await tryOne(page, 'Days off');
   await giveDay(page, 'The first day off', '2027-05-16');
   await giveDay(page, 'The last day off', '2027-05-20');
-  expect(await rested(page)).toMatch(words('Go-live moves to 3 October, 33 days late was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 3 October, 33 days late instead of 26 September'));
   // Go-live moves, so the question is asked, once.
   await expect(main(page).getByText(/the penalty needs the date it counts from/)).toBeVisible();
   await act(page, 'See the money').click();
@@ -212,7 +212,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await money.getByRole('radio', { name: words('Go-live') }).click();
   await money.getByRole('button', { name: 'Count from this date' }).click();
   // The terms once, then each date read both ways.
-  await expect(money.getByText(/^If the delay is ours: SAR\s24,000\.00 for each full week \(Clause\s9\.1\), at most SAR\s480,000\.00 \(Clause\s9\.2\), counted from .*live.*, due 31\sAug\s2027\./)).toBeVisible();
+  await expect(money.getByText(/^If the delay is ours: SAR\s24,000\.00 for each full week \(Clause\s9\.1\), at most SAR\s480,000\.00 \(Clause\s9\.2\), counted from .*live.*, due 31\sAugust\./)).toBeVisible();
   await expect(money).toContainText('Whether a delay is ours is for the contract and the parties to settle.');
   // At the plan as it is, likely 8 December 2027: 14 weeks and 1 day after 31 August 2027; and 26 September 2027, 26 days after.
   const row = (text: RegExp) => money.getByRole('row').filter({ hasText: text });
@@ -279,7 +279,7 @@ test('F4e: moving it into the Schedule as one change, undo, and the move refused
   await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is \u2068?50%\u2069? done$/ })).toBeVisible();
   await expect(main(page).getByText('As worked out when it was moved, on the plan as it was then.')).toBeVisible();
   // Its result is the one worked out when it was moved, not against the plan it changed.
-  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date instead of 26 September'));
   await expectAccessible(page);
   const after = await planOf(page.request);
   const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;

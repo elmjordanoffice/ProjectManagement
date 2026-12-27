@@ -21,7 +21,7 @@ import type { Lane } from './SprintLane';
 import { heightIn, linesIn, nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
 import { useWashes } from './wash';
-import { askedOf, byDate, daysOf, endedOn, heardRow, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
+import { askedOf, byDate, daysOf, endedOn, endsLate, heardRow, lateParts, owes, type DateSection, type ScheduleRow } from './work';
 
 interface PhoneProps {
   rows: readonly ScheduleRow[];
@@ -64,15 +64,16 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
   const waits = row.waits.length > 0;
   if (section === 'done') return [[who]];
   if (task.delivered) return [[ink(w.delivered(task.delivered, row.party))]];
-  if (section === 'late') return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
+  const past = endsLate(row, reading, w);
+  if (task.late && !past) return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
+  const end = ink(w.fill(w.to, { date: w.day(daysOf(row, reading)[1]) }));
+  if (section === 'waiting' && past) return [[ink(w.because(row.waits, true))], [end, quiet(w.comma), bad(past)], [who]];
   if (section === 'waiting') return [[ink(w.because(row.waits, true)), ...(due ? [ink(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])], [who]];
-  if (section === 'progress') return [[...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
-  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  if (section === 'progress') return [[...(past ? [bad(past), DOT] : []), ...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
   if (task.milestone) {
     if (past) return [[bad(past), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];
     return [[reading === 'plan' && dueToday(task, today) ? ink(w.dueToday) : due ? quiet(w.fill(w.dueStart, { date: due })) : who]];
   }
-  const end = ink(w.fill(w.to, { date: w.day(daysOf(row, reading)[1]) }));
   if (past || due) return [[end, ink(w.comma), past ? bad(past) : ink(w.fill(w.due, { date: due! }))], [who]];
   return [[end, DOT, who]];
 }
@@ -219,7 +220,7 @@ export function ByDate(p: PhoneProps) {
                 )}
                 <Unfolds open={!past || doneOpen} role="list" id={past ? 'schedule-done' : undefined} style={{ marginTop: washOf(section.rows[0]!.row.task, today) ? 6 : 0 }}>
                   {section.rows.map(({ row, on, what }, n) => {
-                    const over = reading === 'today' && !!pastFromToday(row, w);
+                    const over = reading === 'today' && !!endsLate(row, reading, w);
                     return (
                       <DayRow
                         key={row.task.id}
@@ -275,13 +276,13 @@ const upright = (x: number, height: number, line: 'ink' | 'today', width: number
 function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'reading' | 'today' | 'w'>): { end: string | null; under: SayPart[] } {
   const { task } = row;
   const to = daysOf(row, reading)[1];
-  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  const past = endsLate(row, reading, w);
   const due = dueOf(row, w);
   if (endedOn(task)) return { end: w.day(to), under: [] };
   if (task.delivered) return { end: null, under: [ink(w.delivered(task.delivered, row.party))] };
-  if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past)] };
-  if (task.late && reading === 'plan') return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
   const asked = reading === 'plan' ? askedOf(task, today, w) : null;
+  if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past), ...(asked ? [DOT, ink(asked)] : [])] };
+  if (task.late) return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
   const by = due ? quiet(`${w.comma}${w.fill(w.due, { date: due })}`) : null;
   if (asked) return { end: w.day(to), under: [ink(asked), ...(by && !dueToday(task, today) ? [by] : [])] };
   if (by) return { end: null, under: [ink(w.day(to)), by] };

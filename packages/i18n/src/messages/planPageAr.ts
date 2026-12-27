@@ -22,7 +22,7 @@ export const planPageAr: typeof planPageEn = {
     settle: { zero: 'لا ملاحظات للحسم', one: 'حسم الملاحظة الأخيرة', two: 'حسم الملاحظتين', few: 'حسم {count} ملاحظات', many: 'حسم {count} ملاحظة', other: 'حسم {count} ملاحظة' },
     only: 'حسم الملاحظة',
     approve: 'اعتماد النسخة {number}',
-    without: 'اعتمادها من دونه',
+    without: 'اعتمادها من دون رأي ثانٍ',
     waits: 'يعتمدها {name}',
     waitsAnyone: 'يعتمدها مدير المشروع',
   },

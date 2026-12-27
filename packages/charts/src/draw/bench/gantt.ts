@@ -157,7 +157,8 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
       over.push(upright(middle(work.own), y, reach - 3));
       reached.push(middle(work.own) - 1, middle(work.own) + 1);
     }
-    const past = next !== null && work.dues.length > 0 && next[1] > work.dues[0]!;
+    const owed = work.dues[0] ?? work.own;
+    const past = next !== null && (work.late || (owed !== null && next[1] > owed));
     over.push(...diamond(work.done ? 'met' : next ? 'forecast' : 'promised', x, y, { r: 6, tone: past ? 'late' : 'ink' }));
     return give({ from: x - 7, to: x + 7, stone: true }, [x - 7, x + 7]);
   }

@@ -5,6 +5,7 @@ import { DayRuler } from '../drawings/chain';
 import { Go, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
+import { pastDates } from '../schedule/work';
 import { useWhy, WhyField } from './Offer';
 import { Percent } from './Share';
 import { Block } from './parts';
@@ -12,7 +13,7 @@ import { useSpots, type Spots } from './spots';
 import { ThenRows } from './ThenRows';
 import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
-import { pastDates, type Owner } from './view';
+import type { Owner } from './view';
 
 /** How far ahead a day can be given. */
 const YEAR = 366;
@@ -52,7 +53,7 @@ function Give({ owner, on, onDay, share, onShare, why, spot }: { owner: Owner; o
   const g = w.give;
   const due = c?.due ?? task.due ?? task.finish;
   const dates = w.due(c?.otherDue ? [due, c.otherDue] : [due]);
-  const late = pastDates(today, c?.otherDue ? [due, c.otherDue] : [due], w, task.milestone);
+  const late = pastDates(today, c?.otherDue ? [due, c.otherDue] : [due], w.schedule, task.milestone);
   const last = isoOf(dayNumber(today) + YEAR);
   const notes = useMemo(() => [due, c?.otherDue].filter((d): d is string => !!d && d > today).map((d) => ({ on: d, words: w.fill(w.schedule.dueStart, { date: w.day(d) }) })), [due, c?.otherDue, today, w]);
   const before = !owner.checkedOn

@@ -102,6 +102,8 @@ export const whatIfEn = {
     penaltyNoPace: 'At the pace so far: too early to say',
     penaltyDays: '{days} after {deadline}',
     penaltyOnTime: 'By {deadline}',
+    /** Under a date that the contract gives twice. */
+    penaltyEarlier: 'It counts from the earlier date until one of the two is settled.',
     noDelay: 'No delay',
     calendarDays: plural({ one: '1 day', other: '{count} days' }),
   },
@@ -112,7 +114,7 @@ export const whatIfEn = {
     choose: 'Count from this date',
     change: 'Change the date it counts from',
     kept: 'Kept: the penalty counts from {milestone}, {date}.',
-    countsFrom: 'Counts from {milestone}, due {date}',
+    due: 'Due {date}',
   },
 
   apply: {

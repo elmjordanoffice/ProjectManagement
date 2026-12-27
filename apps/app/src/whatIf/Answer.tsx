@@ -39,14 +39,14 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   const tone = stands?.late ? 'lateInk' : 'ink';
   const why = stays && base === 'plan' && page.chosen?.state !== 'moved' ? whyStays(plan, result) : null;
   const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
-  const before = now && was && !stays ? w.fill(w.answer.was, { date: w.long(was) }) : null;
+  const before = now && was && !stays ? w.fill(w.answer.instead, { date: w.long(was) }) : null;
   // Whoever moves the change without seeing the page hears what it comes to, once it is worked out.
   const comesTo = now ? [line.map((bit) => ('part' in bit ? w.long(now) : bit.words)).join(''), stands?.words, before].filter(Boolean).join(w.comma) : w.answer.noPace;
   useToldChange(failed ? `${comesTo}${now ? '. ' : ' '}${w.answer.failed}` : comesTo, settled);
   return (
     <View style={{ gap: phone ? 14 : 8 }}>
       <View aria-busy={!settled} style={{ gap: 4 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12 }}>
+        <View>
           <Words as="title" heading={2}>
             {now ? (
               <>
