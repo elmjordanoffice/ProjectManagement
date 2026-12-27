@@ -84,17 +84,18 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
       </View>
     );
   }
-  if (block.kind === 'title') return <Bar width="44%" height={height} />;
-  if (block.kind === 'button') return <Bar width={168 * scale} height={height} round={corners.full} />;
-  if (!block.beside) return <Bar width="100%" height={height} round={corners.choice} />;
-  return (
-    <View style={{ flexDirection: 'row', gap: 40 }}>
-      <View style={{ flex: 1 }}>
-        <Bar width="100%" height={height} round={corners.choice} />
+  if (block.kind === 'drawing') {
+    const drawing = <Bar width="100%" height={height} round={corners.choice} />;
+    if (!block.beside) return drawing;
+    return (
+      <View style={{ flexDirection: 'row', gap: 40 }}>
+        <View style={{ flex: 1 }}>{drawing}</View>
+        <Bar width={block.beside} height={height} round={corners.choice} />
       </View>
-      <Bar width={block.beside} height={height} round={corners.choice} />
-    </View>
-  );
+    );
+  }
+  if (block.kind === 'title') return <Bar width="44%" height={height} />;
+  return <Bar width={168 * scale} height={height} round={corners.full} />;
 }
 
 function Bar({ width, most = '100%', height, round = corners.field }: { width: DimensionValue; most?: DimensionValue; height: number; round?: number }) {

@@ -37,7 +37,7 @@ export const agilePlanAr: typeof agilePlanEn = {
     title: 'إضافة دورات',
     until: 'حتى',
     help: 'تبدأ {sprint} في {date}. مدة كل دورة {weeks}، واحدة تلو الأخرى.',
-    whole: 'تُضاف كاملةً كل دورة تبدأ حتى ذلك اليوم.',
+    whole: 'كل دورة تبدأ في ذلك اليوم أو قبله تُضاف كاملةً.',
     go: plural({ one: 'إضافة دورة واحدة', two: 'إضافة دورتين', few: 'إضافة {count} دورات', many: 'إضافة {count} دورة', other: 'إضافة {count} دورة' }),
     added: plural({
       one: 'أُضيفت دورة واحدة.',

@@ -128,7 +128,7 @@ export const backlogPageAr: typeof backlogPageEn = {
   shared: {
     line: 'ما يراه {party}',
     none: { title: 'لم يُشارَك شيء مع {party} بعد', words: 'تظهر البنود هنا حين يعرضها عليك مدير المشروع.' },
-    order: 'ترتيبها هنا هو الترتيب الذي تريد أن تُنجز به.',
+    order: 'ترتيبها هنا هو الترتيب المطلوب لإنجازها.',
     done: 'أُنجز {done} من {scope}',
     ask: 'طلب شيء جديد',
     what: 'ما الذي تودّه؟',

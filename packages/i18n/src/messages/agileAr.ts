@@ -63,7 +63,7 @@ export const agileAr: typeof agileEn = {
     productOwnerLine: 'يرتّب قائمة العمل ويقبل العمل المنجز.',
     teamLead: 'قائد الفريق',
     teamLeadLine: 'يدير الدورات واللوحة ولقاءات الفريق.',
-    teamLeadLineFlow: 'يدير اللوحة ولقاءات الفريق.',
+    teamLeadLineFlow: 'إدارة اللوحة ولقاءات الفريق.',
     client: 'مشاركة العميل',
     clientTakesPart: 'يشارك العميل',
     ourSideOnly: 'من جانبنا فقط',

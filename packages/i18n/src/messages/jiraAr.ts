@@ -170,7 +170,7 @@ export const jiraAr: typeof jiraEn = {
 
   import: plural({ one: 'استيراد بند واحد', two: 'استيراد بندين', few: 'استيراد {count} بنود', many: 'استيراد {count} بندًا', other: 'استيراد {count} بند' }),
   chooseFirst: 'قبل الاستيراد يلزم اختيار عمود لكل حالة، وإصدار لكل إصدار من Jira، و«قصة» أو «مهمة» لكل نوع آخر.',
-  choicesWait: 'تلزم أولًا الاختيارات التي أعلاه',
+  choicesWait: 'يلزم أولًا إكمال الاختيارات أعلاه',
   choicesLeft: plural({ one: 'بقي اختيار واحد:', two: 'بقي اختياران:', few: 'بقيت {count} اختيارات:', many: 'بقي {count} اختيارًا:', other: 'بقي {count} اختيار:' }),
   left: {
     statuses: plural({ one: 'حالة واحدة', two: 'حالتان', few: '{count} حالات', many: '{count} حالة', other: '{count} حالة' }),
