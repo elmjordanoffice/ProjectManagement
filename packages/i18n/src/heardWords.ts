@@ -1,15 +1,16 @@
 /**
  * What Not heard yet says (docs/ui/pages/roles.md section 8), filled by code from messages/heardEn.ts and heardAr.ts. It names
- * records and companies, never a person, and silence is said in ink: it isn't lateness.
+ * records and companies, never a person, and what is late is the thing that was needed.
  */
 import { secondCount } from './counts';
 import { dayWords } from './dayWords';
-import { interpolate, pluralise, type Locale, type Plural } from './format';
+import { interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { heardAr } from './messages/heardAr';
 import { heardEn } from './messages/heardEn';
 import { isolateName } from './names';
+import { slipLateness } from './slipWords';
 
 /** A line of Not heard yet, as far as its words go. */
 export interface Unheard {
@@ -76,9 +77,21 @@ export function heardWords(locale: Locale, today: string) {
     /** One of several under their company's name: what kind of thing it is, and what was expected. A review says so itself. */
     under: (l: Unheard) => (l.kind === 'review' ? expected(l) : `${kindOf(l)}. ${expected(l)}`),
     neededOn: (on: string) => interpolate(w.needed, { date: date(on) }),
-    /** Under the days: the last word and how long ago, or how long there is without one. */
-    silence: ({ since, sent, needed, days }: { since: string | null; sent: boolean; needed: string; days: number }) =>
-      since ? plural(sent ? w.sent : w.last, days, { date: date(since) }) : needed === today ? w.none.today : plural(needed > today ? w.none.ahead : w.none.past, days),
+    /** Under the days: how late it is, once its day is past, and the last word; or how long ago that was, or how long there is without one. */
+    silence: ({ since, sent, needed, days, late }: { since: string | null; sent: boolean; needed: string; days: number; late: number }): { late: string | null; words: string } =>
+      late > 0
+        ? { late: slipLateness(locale, late), words: interpolate(w.past[since ? (sent ? 'sent' : 'last') : 'none'], { date: since ? date(since) : '' }) }
+        : { late: null, words: since ? plural(sent ? w.sent : w.last, days, { date: date(since) }) : needed === today ? w.none.today : plural(w.none.ahead, days) },
+    /** What "We heard" kept: how the word came, and the day where it wasn't today. */
+    heardBy: (how: HeardHow, on: string) => (on === today ? w.heardToday[how] : interpolate(w.heardOn[how], { date: date(on) })),
+    quote: (words: string) => interpolate(w.quoted, { words: isolate(words) }),
+    /** On a line that is back, what was said the last time. The day stands under the days already, unless a later word came. */
+    before: ({ heard, lastWordOn }: { heard: { on: string; how: HeardHow | null; note: string | null } | null; lastWordOn: string | null }) =>
+      !heard?.note
+        ? null
+        : heard.how
+          ? interpolate(w.before, { how: heard.on === lastWordOn ? w.hows[heard.how] : interpolate(w.heardOn[heard.how], { date: date(heard.on) }), words: isolate(heard.note) })
+          : interpolate(w.quoted, { words: isolate(heard.note) }),
     askedOn: (on: string) => (on === today ? w.askedToday : interpolate(w.asked, { date: date(on) })),
     writeTo: (party: string) => interpolate(w.ways.write, { party: name(party) }),
     messageTo: (party: string) => interpolate(w.letter.title, { party: name(party) }),

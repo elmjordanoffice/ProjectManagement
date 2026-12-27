@@ -12,11 +12,14 @@ const words =
     if (key === 'needed') return [{ text: script === 'en' ? 'Needed 28 February' : 'مطلوب في 28 فبراير', size: 14, line: 20 }];
     return [{ text: script === 'en' ? 'Last word 17 February, 21 days ago' : 'آخر خبر في 17 فبراير، قبل 21 يومًا', size: 14, line: 20 }];
   };
-const data: SilenceData = { since: d('2027-02-17'), needed: d('2027-02-28'), today: d('2027-03-10'), off: () => false, level: false };
+const data: SilenceData = { since: d('2027-02-17'), needed: d('2027-02-28'), today: d('2027-03-10'), level: false };
 const lay = (over: Partial<SilenceData> = {}, width = 520, scale = 1, script: 'en' | 'ar' = 'en') => settle(width, scale, words(script), (r) => laySilence(r, { ...data, ...over }), script);
-const count = (shapes: readonly Shape[], line: Shape['line']) => shapes.filter((s) => s.line === line).reduce((n, s) => n + pieces(s.d).length, 0);
-/** The lines alone, without the diamonds. */
-const open = (shapes: readonly Shape[]) => shapes.filter((s) => !s.fill);
+/** The bars: what each is drawn in, where it starts and how long it is. */
+const bars = (shapes: readonly Shape[]) =>
+  shapes.flatMap((s) => {
+    const [, x, along, round] = /^M([\d.]+) [\d.]+h([\d.]+)a([\d.]+) /.exec(s.d) ?? [];
+    return x ? [{ of: s.fill ?? 'outline', from: Number(x) - Number(round), long: Number(along) + 2 * Number(round) }] : [];
+  });
 const none = { since: null, needed: d('2027-03-21') };
 
 const cases: [string, Partial<SilenceData>][] = [
@@ -46,30 +49,27 @@ describe('the days without a word', () => {
         }
   });
 
-  it('draws a tick a day since the last word, in ink and never red', () => {
-    const { over } = lay().laid;
-    // Twenty-one days, and the line under the day it was needed. The diamond is drawn round in ink too.
-    expect(count(open(over), 'ink')).toBe(22);
-    expect(count(over, 'late')).toBe(0);
-  });
-
-  it('keeps the day it was needed as far from the first day after it as the days are from each other', () => {
-    for (const width of [520, 350]) {
-      const { over } = lay({ since: null }, width).laid;
-      const [ticked, pin] = over.filter((s) => s.line === 'ink' && !s.fill);
-      const across = pieces(ticked!.d).map(([x]) => x);
-      expect(across).toHaveLength(10);
-      expect(across[0]! - pieces(pin!.d)[0]![0]).toBeGreaterThanOrEqual(8);
-      expect(across.at(-1)!).toBeLessThan(width);
+  it('draws one bar whatever the number of days: in ink until the day it was needed, in crimson after it, a day as long in both', () => {
+    for (const over of [{}, { since: d('2026-10-01') }]) {
+      const [before, after, ...more] = bars(lay(over).laid.over);
+      expect([before!.of, after!.of, more]).toEqual(['ink', 'late', []]);
+      const until = data.needed - (over.since ?? data.since!);
+      // Each stands a little clear of the date's own line.
+      expect((before!.long + 4) / until).toBeCloseTo((after!.long + 4) / 10, 0);
+      expect(after!.from).toBeGreaterThan(before!.from + before!.long);
     }
   });
 
-  it('draws the days that are left as planned ones, the days off lowest', () => {
-    const { over } = lay({ ...none, off: (day) => [d('2027-03-12'), d('2027-03-13'), d('2027-03-19'), d('2027-03-20')].includes(day) }).laid;
-    expect(count(open(over), 'ink')).toBe(0);
-    const left = pieces(over.find((s) => s.line === 'planned')!.d).map(([, y0, , y1]) => Math.abs(y1 - y0));
-    expect(left).toHaveLength(11);
-    expect(left.filter((h) => h === Math.min(...left))).toHaveLength(4);
+  it('is late from the day it was needed alone: before a word, and after a word that came later still', () => {
+    for (const over of [{ since: null }, { since: d('2027-03-02') }]) expect(bars(lay(over).laid.over).map((x) => x.of)).toEqual(['late']);
+    expect(bars(lay({ since: null, needed: d('2027-03-09') }).laid.over)).toHaveLength(1);
+    expect(bars(lay({ needed: data.today }).laid.over).map((x) => x.of)).toEqual(['ink']);
+  });
+
+  it('outlines the days that are left, and says nothing of them in crimson', () => {
+    expect(bars(lay(none).laid.over).map((x) => x.of)).toEqual(['outline']);
+    expect(bars(lay({ needed: d('2027-03-14') }).laid.over).map((x) => x.of)).toEqual(['ink', 'outline']);
+    expect(bars(lay({ ...none, needed: d('2027-08-31') }).laid.over).map((x) => x.of)).toEqual(['outline']);
   });
 
   it('stands on one ground beside another, whatever each has over its days', () => {

@@ -1842,6 +1842,7 @@ export const en = {
     quoteTooShort: 'Select at least 10 characters of the clause, so the quote can be found again.',
     quoteNotFound: 'This text isn’t in the passage word for word. Select it from the clause itself.',
     dateInFuture: 'That day hasn’t come yet. Enter a date no later than today.',
+    beforeItBegan: 'Not all of this had begun by that day. Enter a later one.',
     beforeApproval: 'It can’t have been sent before it was approved. Enter the day of the approval or a later one.',
     beforeSent: 'It can’t have been paid before it was sent. Enter the day it was sent or a later one.',
     beforeDefects: 'A new delivery comes after the defects were listed. Enter the day they were listed or a later one.',

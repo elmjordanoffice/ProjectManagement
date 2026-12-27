@@ -9,7 +9,7 @@ type Message = AppRouterOutputs['notHeard']['message'];
 
 const TODAY = '2027-03-10';
 const QAMAR = { id: 'qamar', name: 'Qamar Health Cluster' };
-const line = (key: string, name: string, neededOn: string, over: Partial<Line> = {}): Line => ({ key, kind: 'commitment', recordId: key, taskId: null, name, neededOn, lastWordOn: null, parentKey: null, party: null, due: neededOn, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: null, ...over });
+const line = (key: string, name: string, neededOn: string, over: Partial<Line> = {}): Line => ({ key, kind: 'commitment', recordId: key, taskId: null, name, neededOn, lastWordOn: null, parentKey: null, party: null, due: neededOn, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, heard: null, asked: null, messageId: null, ask: null, ...over });
 
 const qamar = line('party:qamar', QAMAR.name, '2027-02-28', { kind: 'party', recordId: 'qamar', party: QAMAR, lastWordOn: '2027-02-17', ask: 'party' });
 const review = line('review:r1', 'Client review of the design', '2027-02-28', { kind: 'review', taskId: 'design', parentKey: qamar.key, party: QAMAR, lastWordOn: '2027-02-17', silenceAccepts: true, clause: '6.1', ask: 'party' });
@@ -24,15 +24,19 @@ const next: List['next'] = [
   { kind: 'dependency', recordId: 'd3', name: 'Anonymised test data from the client', on: '2027-05-23', party: QAMAR.name },
 ];
 
+const TITLE = 'Qamar patient portal: two things we need from you';
+
 /** The list as it is read again after each press. */
 function living(lines: Line[], over: Answers = {}, given: List['next'] = next): Answers {
   let now = lines;
   let message: Message = {
     id: 'm1',
     projectId: 'qpp',
-    title: `Request for word: ${QAMAR.name}`,
+    title: TITLE,
     language: 'en',
     status: 'draft',
+    project: 'Qamar patient portal',
+    from: 'Layla Haddad',
     party: QAMAR,
     records: lines.filter((l) => l.parentKey === qamar.key).map((l) => ({ kind: l.kind, id: l.recordId, name: l.name, on: l.neededOn, lastWordOn: l.lastWordOn, clause: l.clause })),
     sentOn: null,
@@ -87,11 +91,15 @@ export default {
   /** The client owes several things, beside other kinds of silence. */
   many: at(living([risk, qamar, review, approval, duty, change, messaging])),
   one: at(living([messaging])),
+  /** Word came by phone three weeks ago, and nothing since: the line is back, with what was said then. */
+  back: at(living([{ ...qamar, lastWordOn: '2027-02-19', heard: { on: '2027-02-19', how: 'phone', note: 'Their reviewers return on the first of March and take it up that week.' } }, review, messaging])),
   asked: at(living([{ ...qamar, asked: { prepared: TODAY }, messageId: 'm1' }, review, { ...messaging, asked: { on: '2027-03-08' } }])),
-  sent: at(living([{ ...qamar, asked: { on: '2027-03-08' }, messageId: 'm1' }, review, messaging], { 'notHeard.message': (): Message => ({ id: 'm1', projectId: 'qpp', title: `Request for word: ${QAMAR.name}`, language: 'en', status: 'sent', party: QAMAR, records: [{ kind: 'review', id: 'r1', name: review.name, on: review.neededOn, lastWordOn: review.lastWordOn, clause: '6.1' }], sentOn: '2027-03-08', version: 3, canApprove: false, canMarkSent: false, canCancel: false }) })),
+  sent: at(living([{ ...qamar, asked: { on: '2027-03-08' }, messageId: 'm1' }, review, messaging], { 'notHeard.message': (): Message => ({ id: 'm1', projectId: 'qpp', title: TITLE, language: 'en', status: 'sent', project: 'Qamar patient portal', from: 'Layla Haddad', party: QAMAR, records: [{ kind: 'review', id: 'r1', name: review.name, on: review.neededOn, lastWordOn: review.lastWordOn, clause: '6.1' }], sentOn: '2027-03-08', version: 3, canApprove: false, canMarkSent: false, canCancel: false }) })),
   party: at(living([messaging, { ...qamar, neededOn: '2027-03-28' }, { ...review, neededOn: '2027-03-28' }]), { party: QAMAR.id }),
   nothing: at(living([], {}, [])),
   notsaved: at(living(two, { 'notHeard.answer': new Refused('INTERNAL_SERVER_ERROR', 500), 'notHeard.askForWord': new Refused('INTERNAL_SERVER_ERROR', 500) })),
+  /** A day before one of the things a company owes word on had begun. */
+  tooearly: at(living(two, { 'notHeard.answer': new Refused('beforeItBegan', 400) })),
   loading: at({ ...manager, 'notHeard.list': undefined }),
   failed: at({ ...manager, 'notHeard.list': new Refused('INTERNAL_SERVER_ERROR', 500) }),
 };

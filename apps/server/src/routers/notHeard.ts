@@ -21,6 +21,8 @@ const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const keyInput = projectInput.extend({ key: z.string().regex(/^(commitment|party|review|reply|dependency|duty|risk):[0-9a-f-]{36}(:\d{4}-\d{2}-\d{2})?$/) });
 
+const answerInput = keyInput.extend({ note: z.string().trim().max(500).optional(), replaces: z.array(z.uuid()).min(1).max(100).optional() });
+
 export const notHeardRouter = router({
   /** The lines, the soonest needed first, a party's own beneath it; which party is the client; and what others owe us next. */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
@@ -39,26 +41,29 @@ export const notHeardRouter = router({
   ),
 
   /**
-   * "We heard", and how, or "Not needed". A party's line stands for everything beneath it, so one answer settles them all:
-   * each keeps its own, with its own date. Gives the answers' ids, for taking them back.
+   * "We heard", with how, the day it came and what was said, or "Not needed", with the reason where one is given. A party's
+   * line stands for everything beneath it, so one answer settles them all: each keeps its own, with its own date. One that says
+   * more than an answer just given takes its place (`replaces`). Gives the answers' ids, for taking them back.
    */
   answer: orgProcedure
     .input(
       z.discriminatedUnion('answer', [
-        keyInput.extend({ answer: z.literal('heard'), how: z.enum(['phone', 'message', 'meeting']) }),
-        keyInput.extend({ answer: z.literal('not_needed') }),
+        answerInput.extend({ answer: z.literal('heard'), how: z.enum(['phone', 'message', 'meeting']), on: isoDate.optional() }),
+        answerInput.extend({ answer: z.literal('not_needed') }),
       ]),
     )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
+        if (input.replaces) await tx.execute(sql`select app.take_back_not_heard(${sql.param(input.replaces)}::uuid[])`);
         const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
         const lines = notHeardGroup(data.result, input.key);
         if (lines.length === 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const how = input.answer === 'heard' ? input.how : null;
+        const on = input.answer === 'heard' ? (input.on ?? null) : null;
         const answerIds: string[] = [];
         for (const l of lines) {
           const kept = await tx.execute<{ id: string }>(
-            sql`select app.answer_not_heard(${input.projectId}, ${l.key}, ${input.answer}, null, ${input.answer === 'not_needed' ? l.neededOn : null}::date, ${how}) as id`,
+            sql`select app.answer_not_heard(${input.projectId}, ${l.key}, ${input.answer}, ${input.note ?? null}, ${input.answer === 'not_needed' ? l.neededOn : null}::date, ${how}, ${on}::date) as id`,
           );
           answerIds.push(kept.rows[0]!.id);
         }

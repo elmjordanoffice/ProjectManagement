@@ -36,15 +36,28 @@ describe('the words of Not heard yet', () => {
     expect(en.owes(2)).toBe('2 things wait for their word.');
   });
 
-  it('says under the days how long there has been no word, or how long there is', () => {
-    const says = (w: typeof en, since: string | null, needed: string, days: number, sent = false) => bare(w.silence({ since, sent, needed, days }));
-    expect(says(en, '2027-02-17', '2027-02-28', 21)).toBe('Last word 17 February, 21 days ago');
-    expect(says(en, '2027-02-24', '2027-03-08', 14, true)).toBe('Sent 24 February, 14 days ago');
+  it('says under the days how late it is once its day is past, and before that how long there is', () => {
+    const says = (w: typeof en, since: string | null, needed: string, days: number, late = 0, sent = false) => {
+      const { late: by, words } = w.silence({ since, sent, needed, days, late });
+      return bare([by, words].filter(Boolean).join(' · '));
+    };
+    expect(says(en, '2027-02-17', '2027-02-28', 21, 10)).toBe('10 days late · Last word 17 February');
+    expect(says(en, '2027-02-24', '2027-03-08', 14, 2, true)).toBe('2 days late · Sent 24 February');
+    expect(says(en, null, '2027-03-09', 1, 1)).toBe('1 day late · No word yet');
+    expect(says(en, '2027-02-24', '2027-03-15', 14)).toBe('Last word 24 February, 14 days ago');
     expect(says(en, null, '2027-03-21', 11)).toBe('No word yet, 11 days to go');
     expect(says(en, null, today, 0)).toBe('No word yet, and it is needed today');
-    expect(says(en, null, '2027-03-09', 1)).toBe('No word yet, 1 day after it was needed');
-    expect(says(ar, '2027-02-17', '2027-02-28', 21)).toBe('آخر خبر في 17 فبراير، قبل 21 يومًا');
+    expect(says(ar, '2027-02-17', '2027-02-28', 21, 10)).toBe('متأخر 10 أيام · آخر خبر في 17 فبراير');
     expect(says(ar, null, '2027-03-21', 11)).toBe('لا خبر بعد، وبقي 11 يومًا');
+  });
+
+  it('says how word came, the day where it wasn’t today, and on a line that is back what was said', () => {
+    expect([bare(en.heardBy('phone', today)), bare(en.heardBy('meeting', '2027-03-08')), bare(ar.heardBy('phone', '2027-03-08'))]).toEqual(['Heard today, by phone', 'Heard 8 March, in a meeting', 'وصل الخبر في 8 مارس هاتفيًا']);
+    const heard = { on: '2027-02-17', how: 'phone' as const, note: 'The draft comes next week.' };
+    expect(bare(en.before({ heard, lastWordOn: '2027-02-17' })!)).toBe('By phone: “The draft comes next week.”');
+    expect(bare(en.before({ heard, lastWordOn: '2027-02-20' })!)).toBe('Heard 17 February, by phone: “The draft comes next week.”');
+    expect(bare(en.before({ heard: { ...heard, how: null }, lastWordOn: '2027-02-17' })!)).toBe('“The draft comes next week.”');
+    expect([en.before({ heard: { ...heard, note: null }, lastWordOn: '2027-02-17' }), en.before({ heard: null, lastWordOn: null })]).toEqual([null, null]);
   });
 
   it('says what comes next and from whom', () => {

@@ -180,7 +180,8 @@ describe('on 24 March 2027', () => {
     // The co-manager prepares it; only the project manager approves it.
     const { outgoingId } = await l.api('hana').notHeard.askForWord.mutate({ projectId: P, key });
     const message = await l.api('hana').notHeard.message.query({ id: outgoingId! });
-    expect(message).toMatchObject({ status: 'draft', party: { id: QAMAR, name: 'Qamar Health Cluster' }, canApprove: false, title: 'Request for word: Qamar Health Cluster' });
+    expect(message).toMatchObject({ status: 'draft', party: { id: QAMAR, name: 'Qamar Health Cluster' }, canApprove: false, project: 'Qamar patient portal', from: 'Layla Haddad' });
+    expect(message.title).toMatch(/^Qamar patient portal: \w+ things? we need from you$/);
     expect(message.records.map((r) => r.name)).toContain('Client review of the design');
     expect((await l.api('salma').outgoing.list.query({ projectId: P, view: 'sent' })).some((d) => d.id === outgoingId)).toBe(false);
     expect((await l.api('layla').notHeard.list.query({ projectId: P })).lines.find((x) => x.key === key)!.asked).toEqual({ prepared: '2027-03-24' });
@@ -220,6 +221,28 @@ describe('on 24 March 2027', () => {
     expect(await back(answerIds)).toEqual({ takenBack: others });
     expect(await read()).toEqual(before);
     expect(code(await back(answerIds).catch((x: unknown) => x))).toBe('NOT_FOUND');
+  });
+
+  it('a day the word came is its last word, what was said stays with it, and a reason given after "Not needed" takes its place', async () => {
+    const layla = l.api('layla');
+    const read = async () => (await layla.notHeard.list.query({ projectId: P })).lines;
+    const before = await read();
+    const [first, second] = before.filter((x) => x.parentKey === null && x.kind !== 'party' && !x.asked);
+    const heard = await layla.notHeard.answer.mutate({ projectId: P, key: first!.key, answer: 'heard', how: 'phone', on: '2027-03-23', note: ' The second draft comes next week. ' });
+    const reason = await layla.notHeard.answer.mutate({ projectId: P, key: second!.key, answer: 'not_needed' });
+    const with_ = await layla.notHeard.answer.mutate({ projectId: P, key: second!.key, answer: 'not_needed', note: 'It moved into the next contract.', replaces: reason.answerIds });
+    const kept = (await l.owner.query('select line_key, note, heard_on::text from not_heard_answer where id = any($1::uuid[]) order by line_key = $2 desc', [[...heard.answerIds, ...reason.answerIds, ...with_.answerIds], first!.key])).rows;
+    expect(kept).toEqual([
+      { line_key: first!.key, note: 'The second draft comes next week.', heard_on: '2027-03-23' },
+      { line_key: second!.key, note: 'It moved into the next contract.', heard_on: null },
+    ]);
+    const refused = async (on: string) => (await layla.notHeard.answer.mutate({ projectId: P, key: before[0]!.key, answer: 'heard', how: 'phone', on }).catch((x: unknown) => x)) as { message: string };
+    expect([(await refused('2027-03-25')).message, (await refused('2019-01-01')).message]).toEqual(['dateInFuture', 'beforeItBegan']);
+    l.setToday('2027-04-08');
+    expect((await read()).find((x) => x.key === first!.key)).toMatchObject({ lastWordOn: '2027-03-23', heard: { on: '2027-03-23', how: 'phone', note: 'The second draft comes next week.' } });
+    l.setToday('2027-03-24');
+    await layla.notHeard.takeBack.mutate({ projectId: P, answerIds: [...heard.answerIds, ...with_.answerIds] });
+    expect(await read()).toEqual(before);
   });
 
   it('"We heard" quiets a line for 10 working days; "Not needed" closes it; both are kept with who answered', async () => {

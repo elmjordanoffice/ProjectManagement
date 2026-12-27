@@ -240,11 +240,11 @@ export interface SilenceProps {
   since: Day | null;
   /** The day word is needed by, and how it is said there. */
   needed: { on: Day; words: string };
-  /** A day off, among those still to come. */
-  off?: (day: Day) => boolean;
   /** Another stands beside it, and the two share their ground. */
   level?: boolean;
-  /** Under the days: the last word and how long ago, or how long there is. */
+  /** Under the days, once the day is past: how late it is. */
+  late?: string | null;
+  /** Under the days: the last word, or how long there is. */
   words: string;
 }
 

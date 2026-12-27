@@ -19,6 +19,7 @@ const line = (key: string, neededOn: string, over: Partial<NotHeardLine> = {}): 
   silenceAccepts: false,
   documentKind: null,
   sequence: null,
+  heard: null,
   asked: null,
   messageId: null,
   ask: 'owner',
@@ -53,23 +54,24 @@ describe('what the page says first', () => {
 
   it('says how long the client has been silent, where all that is due is theirs', () => {
     expect(says([party, review, messaging])).toEqual({ is: 'silent', days: 21 });
-    expect(says([party, review], 'another')).toEqual({ is: 'waits', n: 1 });
-    expect(says([party, review, line('commitment:late', '2027-03-04')])).toEqual({ is: 'waits', n: 2 });
-    expect(says([{ ...party, lastWordOn: null }])).toEqual({ is: 'waits', n: 1 });
+    expect(says([party, review], 'another')).toEqual({ is: 'waits', n: 1, more: null });
+    expect(says([party, review, line('commitment:late', '2027-03-04')])).toEqual({ is: 'waits', n: 2, more: null });
+    expect(says([{ ...party, lastWordOn: null }])).toEqual({ is: 'waits', n: 1, more: null });
   });
 
-  it('counts only what was needed by today, and says when nothing was', () => {
+  it('counts what was needed by today, and apart from it what is needed later; and says when nothing is due', () => {
     expect(says([messaging])).toEqual({ is: 'clear' });
-    expect(says([line('commitment:t', today), messaging])).toEqual({ is: 'waits', n: 1 });
+    expect(says([line('commitment:t', today), messaging])).toEqual({ is: 'waits', n: 1, more: { n: 1, by: '2027-03-21' } });
+    expect(says([line('commitment:t', today), messaging, line('commitment:u', '2027-03-15')])).toEqual({ is: 'waits', n: 1, more: { n: 2, by: '2027-03-21' } });
     expect(says([])).toEqual({ is: 'clear' });
   });
 });
 
 describe('a line', () => {
   it('counts its days from the last word, or from the day a document went out, or from the day it was needed', () => {
-    expect(quietOf(party, today)).toEqual({ since: '2027-02-17', sent: false, needed: '2027-02-28', days: 21 });
+    expect(quietOf(party, today)).toEqual({ since: '2027-02-17', sent: false, needed: '2027-02-28', days: 21, late: 10 });
     expect(quietOf(line('reply:q', '2027-03-08', { kind: 'reply', lastWordOn: '2027-02-24', sentOn: '2027-02-24' }), today)).toMatchObject({ since: '2027-02-24', sent: true, days: 14 });
-    expect(quietOf(messaging, today)).toMatchObject({ since: null, days: 11 });
+    expect(quietOf(messaging, today)).toMatchObject({ since: null, days: 11, late: 0 });
   });
 
   it('opens its own record', () => {

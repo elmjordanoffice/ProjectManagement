@@ -29,21 +29,22 @@ export function withSettled(open: readonly Silent[], settled: readonly Settled[]
   return all;
 }
 
-export type Says = { is: 'silent'; days: number } | { is: 'waits'; n: number } | { is: 'clear' };
+export type Says = { is: 'silent'; days: number } | { is: 'waits'; n: number; /** Those needed later, and the last day of them. */ more: { n: number; by: string } | null } | { is: 'clear' };
 
-/** What the page's large thing says: how long the client has been silent, where all that is due is theirs, or how many answers are due. */
+/** What the page's large thing says: how long the client has been silent, where all that is due is theirs, or how many answers are due and how many more will be. */
 export function saysOf(silences: readonly Silent[], { today, clientId }: { today: string; clientId: string | null }): Says {
   const due = silences.filter(({ line }) => line.neededOn <= today);
   if (!due.length) return { is: 'clear' };
   const client = due.find(({ line }) => line.kind === 'party' && line.recordId === clientId)?.line;
   if (client?.lastWordOn && client.lastWordOn < today && due.every(({ line }) => line.party?.id === clientId)) return { is: 'silent', days: calendarDaysBetween(client.lastWordOn, today) };
-  return { is: 'waits', n: due.length };
+  const later = silences.filter(({ line }) => line.neededOn > today).map(({ line }) => line.neededOn).sort();
+  return { is: 'waits', n: due.length, more: later.length ? { n: later.length, by: later.at(-1)! } : null };
 }
 
-/** The days without a word on a line: since its last word, or since a document went out. */
+/** The days without a word on a line: since its last word, or since a document went out; and how many of them it is late. */
 export function quietOf({ lastWordOn, sentOn, neededOn }: Pick<NotHeardLine, 'lastWordOn' | 'sentOn' | 'neededOn'>, today: string) {
   const since = lastWordOn ?? sentOn;
-  return { since, sent: !!sentOn && since === sentOn, needed: neededOn, days: Math.abs(calendarDaysBetween(since ?? neededOn, today)) };
+  return { since, sent: !!sentOn && since === sentOn, needed: neededOn, days: Math.abs(calendarDaysBetween(since ?? neededOn, today)), late: Math.max(0, calendarDaysBetween(neededOn, today)) };
 }
 
 /** Where a line's record opens: a task over this page, or a page of its own. */
