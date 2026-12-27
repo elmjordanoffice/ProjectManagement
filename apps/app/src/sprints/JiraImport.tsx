@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatNumber, interpolate, jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList, pluralise, type JiraChoicesLeft } from '@almodeer/i18n';
+import { formatNumber, interpolate, isolateName, jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList, names, pluralise, type JiraChoicesLeft } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { Ground } from '../kit/Ground';
@@ -223,7 +223,8 @@ function Preview({ step, choices, onChoices, onAnother, undecided: still }: { st
   const w = m.jira;
   const { jira: mine } = useSprintWords('').backlog;
   const p = step.preview;
-  const list = (names: readonly string[]) => jiraList(locale, names);
+  /** Names as the file has them, each a piece of its own in the line. */
+  const list = (all: readonly string[]) => jiraList(locale, all.map((name) => isolateName(locale, name)));
   const waits = jiraChoicesLeft(locale, still);
   const small = layout !== 'phone';
   const note = (words: string, id?: string) => (
@@ -325,8 +326,8 @@ function Preview({ step, choices, onChoices, onAnother, undecided: still }: { st
         {p.sprints.length ? <Words as="note">{list(p.sprints)}</Words> : null}
       </Part>
       <Part title={w.peopleTitle} note={p.people.found.length + p.people.notFound.length ? null : w.noPeople}>
-        {p.people.found.length ? note(interpolate(w.inTeam, { names: list(p.people.found) })) : null}
-        {p.people.notFound.length ? note(interpolate(w.notInTeam, { names: list(p.people.notFound) }), 'jira-not-in-team') : null}
+        {p.people.found.length ? note(interpolate(w.inTeam, { names: names(locale, p.people.found) })) : null}
+        {p.people.notFound.length ? note(interpolate(w.notInTeam, { names: names(locale, p.people.notFound) }), 'jira-not-in-team') : null}
       </Part>
       <Part title={w.itemsTitle}>
         <View role="list" aria-label={w.itemsTitle}>
