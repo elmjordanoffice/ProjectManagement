@@ -53,6 +53,11 @@ describe('what never parts at the end of a line', () => {
     expect(parts('a multi-organisational team')).toBe('a|multi-organisational|team');
   });
 
+  it('ends a line with the dot between two things, and never starts one with it', () => {
+    expect(parts('Recorded today · Hana Aziz · 2,350 calls')).toBe('Recorded|today ·|Hana|Aziz ·|2,350|calls');
+    expect(parts('في المسار الصحيح · Qamar')).toBe('في|المسار|الصحيح ·|Qamar');
+  });
+
   it('leaves a hyphen that stands between words, and one that was held already', () => {
     expect(parts('Riyadh - Jeddah')).toBe('Riyadh|-|Jeddah');
     expect(keepTogether(keepTogether('go-live, day-to-day'))).toBe('go-\u2060live, day-\u2060to-\u2060day');

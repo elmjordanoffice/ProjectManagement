@@ -65,6 +65,7 @@ export function benefitRows(benefits: readonly BenefitReading[], flagged: boolea
       fig('met_on', 'reached its target on', 'date', r.on);
       fig('met_value', 'value that reached its target', 'text', kept(r.value));
     }
+    if (r.key === 'awaited') fig('awaits', 'the value waited for, for', 'date', r.awaits);
     if (r.key === 'no_value') fig('first_for', 'first value due for', 'date', r.firstFor);
     if (r.key === 'no_value' || r.key === 'too_early') fig('started_on', 'measuring started on', 'date', r.startedOn);
     if (b.start?.kind === 'milestone') fig('start', 'measuring starts when done', 'text', b.start.name);
@@ -112,6 +113,7 @@ export function benefitLine(locale: Locale, row: { name: string; figures: Record
   else if (readingKey === 'met' && str('met_on') && str('met_value') !== null && target !== null) reading = { key: 'met', on: str('met_on')!, value: str('met_value')!, target };
   else if (readingKey === 'too_early' && str('started_on')) reading = { key: 'too_early', count: Number(tag(row.tags, 'count_') ?? 0), startedOn: str('started_on')! };
   else if (readingKey === 'missed' && latest && str('target_date')) reading = { key: 'missed', latest, target, targetDate: str('target_date')! };
+  else if (readingKey === 'awaited' && latest && str('target_date') && str('awaits')) reading = { key: 'awaited', latest, target, targetDate: str('target_date')!, awaits: str('awaits')! };
   else if (readingKey === 'short' && latest) reading = { key: 'short', baseline: str('starting') !== null ? { value: str('starting')!, for: '' } : null, latest, target, targetDate: str('target_date') };
   const name = locale === 'ar' ? isolate(row.name) : row.name;
   const values = reading ? benefitStateLine(locale, reading, m, start, str('target_date')) : null;

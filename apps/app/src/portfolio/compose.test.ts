@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLate, daysPast, endOf, lateWork, needsAttention, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
+import { daysLate, daysPast, endOf, keptShare, lateWork, needsAttention, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -65,16 +65,28 @@ describe('what needs attention', () => {
   });
 
   it('is said over every project shown', () => {
-    const said = (rows: Row[]) => read(portfolioHeadline(at, rows).lines);
+    const said = (rows: Row[], total = rows.length) => read(portfolioHeadline(at, rows, total).lines);
     expect(said([row(), onTrack, live])).toBe('One project needs attention');
     expect(said([row(), row({ id: 'off', status: 'off_track' })])).toBe('2 projects need attention');
     expect(said([onTrack, live])).toBe('Every project is on track');
-    expect(said([live])).toBe('Every project has finished');
+    expect(said([live, live])).toBe('Every project has finished');
     // One has no plan, so nothing is on track there; past its contract date it needs somebody.
     expect(said([onTrack, { ...unplanned, contract: '2027-06-30' }])).toBe('No project needs attention');
     expect(said([onTrack, unplanned])).toBe('One project needs attention');
     // One has no status yet, so nothing is claimed of it.
     expect(said([onTrack, row({ status: null, since: null })])).toBe('No project needs attention');
+  });
+
+  it('says nothing of the projects a filter hides, and never calls one of them every one', () => {
+    const said = (rows: Row[], total: number, locale: 'en' | 'ar' = 'en') => read(portfolioHeadline({ locale, today: TODAY }, rows, total).lines);
+    expect(said([row()], 3)).toBe('One project needs attention');
+    expect(said([live], 3)).toBe('One project has finished');
+    expect(said([live], 3, 'ar')).toBe('انتهى مشروع واحد');
+    expect(said([live, live, live], 5, 'ar')).toBe('انتهت 3 مشاريع');
+    expect(said([onTrack, live], 3)).toBe('2 projects are on track');
+    expect(said([onTrack, unplanned].map((one) => ({ ...one, contract: '2027-06-30' })), 3)).toBe('Nothing here needs attention');
+    // The only project there is.
+    expect(said([live], 1)).toBe('One project has finished');
   });
 });
 
@@ -128,5 +140,14 @@ describe('one project', () => {
 
   it('draws one that was delivered on that day, waiting for whoever is to accept it', () => {
     expect(endOf('en', TODAY, row({ contract: '2027-03-01', deliveredOn: '2027-03-05', deliveredTo: 'client' }), ends)).toMatchObject({ lands: null, met: false, delivered: { on: '2027-03-05', daysAfter: 4, to: 'client' } });
+  });
+});
+
+describe('how much of its keeping period an archived project has behind it', () => {
+  it('goes from none to all of it, and is nothing where no end is set', () => {
+    expect(keptShare({ archivedOn: TODAY, keepUntil: '2032-03-10' }, TODAY)).toBe(0);
+    expect(keptShare({ archivedOn: '2025-03-10', keepUntil: '2029-03-10' }, TODAY)).toBeCloseTo(0.5, 2);
+    expect(keptShare({ archivedOn: '2021-11-04', keepUntil: '2026-11-04' }, TODAY)).toBe(1);
+    expect(keptShare({ archivedOn: '2021-11-04', keepUntil: null }, TODAY)).toBeNull();
   });
 });

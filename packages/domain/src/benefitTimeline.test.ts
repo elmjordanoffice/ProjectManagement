@@ -67,6 +67,15 @@ describe('a benefit’s timeline', () => {
     expect(said(days)).toEqual(['26-09 before', '26-11 value', '27-02 value', '27-04 target']);
   });
 
+  it('marks the day it went live, days before the acceptance that measuring starts from', () => {
+    const after = (liveOn: string | null, startedOn = calls.startedOn) => benefitTimeline({ ...calls, startedOn, liveOn }, TODAY).startsAfter;
+    // Late in October stands at October's end, where measuring from 3 November stands too; early in it, before October.
+    expect([after('2026-10-28'), after(null)]).toEqual([2, 2]);
+    expect(after('2026-10-05')).toBe(1);
+    // A day in the first month that is measured never stands after that month.
+    expect(after('2026-11-28', '2026-11-28')).toBe(2);
+  });
+
   it('is nothing while nothing is recorded', () => {
     expect(benefitTimeline({ ...calls, baseline: null, measured: [] }, TODAY)).toEqual({ places: [], startsAfter: null });
   });

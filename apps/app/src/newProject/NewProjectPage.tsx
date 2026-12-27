@@ -1,7 +1,7 @@
 /**
  * Starting a project (docs/delivery-and-agile.md section 4.2; docs/ui/pages/sheets-states.md section 11): the contract, the details
- * it gives, the people, and what waits once the project is there. A page of its own with none of the bars, kept as it is
- * filled in until the app is closed.
+ * it gives, the people, and what waits once the project is there. A page of its own with none of the bars, kept as a draft
+ * while it is filled in.
  */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';

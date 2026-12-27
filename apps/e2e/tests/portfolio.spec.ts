@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { expectAccessible, presetLook, signInAs, tile, trpc, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -109,6 +109,10 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   const main = page.getByRole('main');
   await expect(main.getByText('At risk since 8 March · For Qamar Health Cluster')).toBeVisible();
   await expect(heading(page, '99 days late at the pace so far')).toBeVisible();
+  // The calendar under it says the day and what it rests on; the name and how late it is were said over it.
+  await expect(tile(page, 'On the calendar')).toContainText('8 December');
+  await expect(tile(page, 'On the calendar')).not.toContainText('Qamar patient portal');
+  await expect(tile(page, 'On the calendar')).not.toContainText('99 days late');
   await expect(main.getByText('Layla Haddad manages this project')).toBeVisible();
   await expect(main.getByText('of 24 open commitments are past their dates')).toBeVisible();
   await expect(main.getByText('No register entry is confirmed yet')).toBeVisible();
@@ -138,7 +142,7 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await expect(heading(page, 'Qamar lab results app', 1)).toBeVisible({ timeout: 30_000 });
   const main = page.getByRole('main');
   await expect(main.getByText('Live since 28 Oct 2026', { exact: true })).toBeVisible();
-  await expect(main.getByText('28 days late')).toBeVisible();
+  await expect(tile(page, 'When it finished').getByText('28 days late')).toBeVisible();
   await expect(heading(page, 'Closure')).toBeVisible();
   await expect(main.getByText('2 of 4 done')).toBeVisible();
   await expect(main.getByText('None given yet')).toBeVisible();

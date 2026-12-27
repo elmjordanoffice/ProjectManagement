@@ -29,15 +29,17 @@ import { readEntries, registerRole, type RegisterRole } from '../registers/load'
 
 /**
  * How measuring starts, as the words say it (packages/i18n `StartForWords`); `undated` when its milestone is done but
- * no day it was done is recorded (a go-live before the progress history), which a manager settles with a date.
+ * no day it was done is recorded (a go-live before the progress history), which a manager settles with a date. `on`: the
+ * day it went live, as every page says it, the day it was delivered; measuring starts on the day that was accepted (E164).
  */
-export type BenefitStart = { kind: 'go_live'; undated?: boolean } | { kind: 'milestone'; name: string; undated?: boolean } | { kind: 'date'; date: string };
+export type BenefitStart = { kind: 'go_live'; on?: string; undated?: boolean } | { kind: 'milestone'; name: string; undated?: boolean } | { kind: 'date'; date: string };
 
 type StateRow = {
   benefit_id: string;
   started_on: string | null;
   start_milestone_id: string | null;
   start_done: boolean | null;
+  start_done_on: string | null;
   benefit_values: (Omit<BenefitValue, 'value'> & { value: string })[];
   verdict: BenefitVerdict | null;
 };
@@ -89,7 +91,7 @@ export async function readBenefits(tx: Tx, projectId: string, today: string): Pr
   const states = new Map(
     (
       await tx.execute<StateRow>(
-        sql`select benefit_id, started_on::text, start_milestone_id, start_done, benefit_values, verdict from app.benefit_states(${projectId})`,
+        sql`select benefit_id, started_on::text, start_milestone_id, start_done, app.milestone_done_on(start_milestone_id)::text as start_done_on, benefit_values, verdict from app.benefit_states(${projectId})`,
       )
     ).rows.map((r) => [r.benefit_id, r]),
   );
@@ -109,7 +111,7 @@ export async function readBenefits(tx: Tx, projectId: string, today: string): Pr
         : milestoneId === null
           ? null
           : milestoneId === ms.key
-            ? { kind: 'go_live', ...undated }
+            ? { kind: 'go_live', ...(s?.start_done_on ? { on: s.start_done_on } : {}), ...undated }
             : ms.names.has(milestoneId)
               ? { kind: 'milestone', name: ms.names.get(milestoneId)!, ...undated }
               : null;
