@@ -77,7 +77,12 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
     const press = (at: Page | Locator, words: string) => at.getByRole('button', { name: like(words) }).click();
     const list = main.getByRole('list', { name: scope.board.label });
     const inList = (name: string) => list.getByRole('button', { name: like(name) });
-    const facts = () => trpc<{ kind: string; origin: string; reviewStatus: string; added: { by: string | null } | null }[]>(page.request, 'reading.items', { projectId }, 'query');
+    /** The facts of the project as they stand, and those that were left out. */
+    const facts = async (stand: boolean) =>
+      (await trpc<{ kind: string; origin: string; reviewStatus: string; added: { by: string | null } | null }[]>(page.request, 'reading.items', { projectId }, 'query'))
+        .filter(({ reviewStatus }) => (reviewStatus !== 'rejected') === stand)
+        .map(({ kind: is, origin, reviewStatus, added }) => [is, origin, reviewStatus, added?.by])
+        .sort();
 
     // The project is chosen in the menu of projects, and Scope and quality has nothing to list yet.
     await page.goto('/plan/scope');
@@ -106,7 +111,12 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
     await expect(list).toContainText(locale === 'ar' ? /20\sأبريل/ : /20\sApr/);
     await main.getByRole('button', { name: like(partsWords(locale).undo) }).last().click();
     await expect(list).toHaveCount(0);
-    expect(await facts()).toEqual([]);
+    // It and how it is accepted are both among what was left out, from where they can be put back.
+    expect(await facts(true)).toEqual([]);
+    expect(await facts(false)).toEqual([
+      ['acceptance_criterion', 'manual', 'rejected', 'Layla Haddad'],
+      ['deliverable', 'manual', 'rejected', 'Layla Haddad'],
+    ]);
     form = await add();
     await press(form, hand.save);
     await expect(inList(deliverable)).toBeVisible();
@@ -188,7 +198,9 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
     await press(criterion, hand.save);
     await expect(said(page, hand.added.acceptance_criterion, true)).toBeVisible();
     await expectAccessible(page);
-    expect((await facts()).map(({ kind: is, origin, reviewStatus, added }) => [is, origin, reviewStatus, added?.by]).sort()).toEqual([
+    // How the deliverable is accepted is a test of the contract's too.
+    expect(await facts(true)).toEqual([
+      ['acceptance_criterion', 'manual', 'confirmed', 'Layla Haddad'],
       ['acceptance_criterion', 'manual', 'confirmed', 'Layla Haddad'],
       ['deliverable', 'manual', 'corrected', 'Layla Haddad'],
       ['obligation', 'manual', 'confirmed', 'Layla Haddad'],
