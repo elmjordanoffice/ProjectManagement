@@ -54,9 +54,11 @@ export function useStart(): Start {
   return start;
 }
 
+/** Rows are there again after the app was closed, so what is made from then on isn't named as they are. */
+const opened = Date.now().toString(36);
 let made = 0;
 /** A key for a row that has no id yet. */
-export const nextKey = () => `new-${++made}`;
+export const nextKey = () => `new-${opened}-${++made}`;
 
 /** The draft as it was sent, once its project exists and what follows it is still on its way. */
 const sentOf = (key: string): Draft | null => {
@@ -85,6 +87,10 @@ export function StartProvider({ setup, children }: { setup: NewProjectSetup; chi
   };
   const readAgain = () => read(key, codes, readContract);
   const files = (next: File[]) => {
+    const { away } = now();
+    // One that is chosen again is there, and so is a contract in the place of another.
+    const wanted = away.filter((was) => !next.some((f) => f.name === was.name || (was.kind === 'contract' && f.kind === 'contract')));
+    if (wanted.length < away.length) keepDraft(key, { ...now(), away: wanted });
     set({ files: next });
     if (setup.deputy) readAgain();
   };
@@ -109,7 +115,8 @@ export function StartProvider({ setup, children }: { setup: NewProjectSetup; chi
     go: (step) => {
       const sent = sentOf(key);
       if (sent) keepGoing(key, { state: 'going', draft: { ...sent, step } });
-      else keepDraft(key, { ...now(), step });
+      // Whoever goes on from the files has been told which are to be chosen again.
+      else keepDraft(key, { ...now(), step, ...(step === 'contract' ? {} : { away: [] }) });
     },
     add,
     choose: (instead) => void pickDocument().then((file) => file && add([file], instead)),
