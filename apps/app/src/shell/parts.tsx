@@ -41,6 +41,8 @@ export const TaskPanel = later(
   ({ taskId }) => withTask(taskId),
 );
 
+/** Work in no sprint yet, opened as the backlog has it (`task/inBacklog.ts`). */
+export const ItemPanel = later('item', () => import('../sprints/ItemPanel').then((it) => it.ItemPanel), panel((m) => m.common.loading));
 export const PersonPanel = later('person', () => import('../people/PersonPanel').then((it) => it.PersonPanel), panel((m) => m.team.title));
 export const AddRisk = later('risk', () => import('../registers/log/AddRisk').then((it) => it.AddRisk), panel((_, locale) => riskPageWords(locale, '').panel.title.risk));
 export const AddDecision = later('decision', () => import('../decisions/AddDecision').then((it) => it.AddDecision), panel((_, locale) => decisionPageWords(locale, '').panel.title));

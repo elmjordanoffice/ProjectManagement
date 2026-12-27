@@ -15,6 +15,7 @@ import {
   unansweredInTime,
   type AcceptanceEvidence,
   type AcceptanceStatus,
+  type AcceptedMilestone,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -199,9 +200,9 @@ export const acceptanceRouter = router({
   ),
 
   /**
-   * Every delivery of the project with where it stands, for the Overview: the deliveries the client
-   * did not answer in time, and the accepted milestones still open in the Project plan, which the
-   * project manager may mark done. The managers only.
+   * Every delivery of the project with where it stands, for Today: the deliveries the client did not
+   * answer in time, and the accepted milestones still open in the Schedule, which the managers may
+   * mark met. The managers only.
    */
   forProject: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -212,11 +213,12 @@ export const acceptanceRouter = router({
       const calendar = await projectCalendar(tx, input.projectId);
       const rows = (
         await tx.execute<{
-          id: string; task_id: string; task_name: string; task_done: boolean; party_name: string; round: number; status: AcceptanceStatus;
+          id: string; task_id: string; task_name: string; task_status: AcceptedMilestone['recorded']['status'] | 'done'; task_percent: number; task_version: number; task_met: boolean; party_name: string; round: number; status: AcceptanceStatus;
           delivered_on: string; review_rule_id: string | null; review_due: string | null; accepted_on: string | null; deemed_on: string | null; shared: boolean;
           request_id: string | null; request_sequence: number | null; request_status: string | null;
         }>(
-          sql`select a.id, a.task_id, t.name as task_name, t.status = 'done' as task_done, pa.name as party_name, a.round, a.status,
+          sql`select a.id, a.task_id, t.name as task_name, t.status as task_status, t.percent_complete as task_percent, t.version as task_version,
+                     t.id in (select m.task_id from app.accepted_milestones(${input.projectId}) m) and not exists (select 1 from plan_task c where c.parent_id = t.id) as task_met, pa.name as party_name, a.round, a.status,
                      a.delivered_on::text, a.review_rule_id, a.review_due::text, a.accepted_on::text, a.deemed_on::text, a.shared_at is not null as shared,
                      o.id as request_id, o.sequence as request_sequence, o.status::text as request_status
               from acceptance a
@@ -232,7 +234,7 @@ export const acceptanceRouter = router({
         const due = reviewEndNow(r, rules, calendar);
         return {
           id: r.id,
-          task: { id: r.task_id, name: r.task_name, done: r.task_done },
+          task: { id: r.task_id, name: r.task_name, done: r.task_status === 'done' },
           partyName: r.party_name,
           round: r.round,
           status: r.status,
@@ -249,8 +251,12 @@ export const acceptanceRouter = router({
         today: now,
         deliveries,
         unansweredInTime: unansweredInTime(deliveries, now),
-        // "Mark Solution design accepted as done": the plan stays the project manager's own edit.
-        acceptedStillOpen: deliveries.filter((d) => (d.status === 'accepted' || d.status === 'deemed') && !d.task.done).map((d) => d.task),
+        // Today asks for these to be marked met: the Schedule stays the managers' own to edit.
+        acceptedStillOpen: rows.flatMap((r): AcceptedMilestone[] => {
+          const { task_id: taskId, task_name: name, task_version: version, task_status: status, task_percent: percent } = r;
+          const acceptedOn = r.accepted_on ?? r.deemed_on;
+          return r.task_met && status !== 'done' && acceptedOn ? [{ taskId, name, acceptedOn, deemed: r.status === 'deemed', version, recorded: { status, percent } }] : [];
+        }),
         toPrepare: await requestsToPrepare(tx, input.projectId),
       };
     }),

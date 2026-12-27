@@ -12,6 +12,7 @@ import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
+import { usePlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
@@ -32,11 +33,11 @@ interface Typed {
   criteria: string;
 }
 
-export function ItemPanel({ itemId, onClose }: { itemId: string | null; onClose: () => void }) {
+export function ItemPanel({ itemId, onClose, onTask }: { itemId: string | null; onClose: () => void; /** Opens it as a task, where this stands in that one's place. */ onTask?: () => void }) {
   const loaded = useItem(itemId);
   const backlog = useBacklog();
   if (!itemId) return null;
-  if (loaded.data && backlog.data) return <Opened key={loaded.data.item.id} data={loaded.data} backlog={backlog.data} onClose={onClose} />;
+  if (loaded.data && backlog.data) return <Opened key={loaded.data.item.id} data={loaded.data} backlog={backlog.data} onClose={onClose} onTask={onTask} />;
   return <Waiting failed={loaded.isError ? loaded : backlog.isError ? backlog : null} onClose={onClose} />;
 }
 
@@ -49,7 +50,7 @@ function Waiting({ failed, onClose }: { failed: { error: unknown; refetch: () =>
   );
 }
 
-function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPage; onClose: () => void }) {
+function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: BacklogPage; onClose: () => void; onTask?: () => void }) {
   const { item, can } = data;
   const { locale, m } = useLook();
   const w = useSprintWords(backlog.today);
@@ -60,6 +61,8 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
   const quick = useSave();
   const typing = useSave();
   const { open: openTask } = useTaskSheet();
+  // One in no sprint has no days, so the plan holds no task of it to open.
+  const planned = !!usePlan().data?.tasks.some((t) => t.id === item.id);
   const parent = data.parentId && backlog.epics.some((e) => e.id === data.parentId) ? data.parentId : 'none';
   const kept: Typed = { name: item.name, kind: item.kind, epic: parent, criteria: item.criteria.join('\n') };
   // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
@@ -155,15 +158,18 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         <Section title={w.item.who}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
             <OwnersOf names={item.owners} page={page} />
-            <Act
-              small
-              onPress={() => {
-                onClose();
-                openTask(item.id);
-              }}
-            >
-              {w.item.openTask}
-            </Act>
+            {planned ? (
+              <Act
+                small
+                onPress={() => {
+                  if (onTask) return onTask();
+                  onClose();
+                  openTask(item.id);
+                }}
+              >
+                {w.item.openTask}
+              </Act>
+            ) : null}
           </View>
         </Section>
         {writing ? (

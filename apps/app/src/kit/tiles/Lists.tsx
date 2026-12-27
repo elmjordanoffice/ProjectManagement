@@ -5,37 +5,51 @@ import { Icon } from '../../ui/Icon';
 import { CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { edge } from '../edge';
 import type { Press } from '../hand';
+import { AtEnd } from '../parts/Buttons';
+import { useStacked } from '../parts/Rows';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import type { ChosenChipProps, CountListProps, FootLinksProps } from './contract';
+import type { ChosenChipProps, CountedRow, CountListProps, FootLinksProps } from './contract';
 import { useTiled } from './look';
 import { None } from './Tile';
 
 const ROUND = 36;
 
-/** Work with no date: how many of each kind, what they are, and the way in. */
-export function CountList({ rows, none }: CountListProps) {
+/** One kind of it. What puts it away stands at its end in the arrow's place, or under it where the letters are large. */
+function Counted({ count, words, open, end }: Omit<CountedRow, 'id' | 'did'>) {
   const { c, locale } = useLook();
   const { soft, softHover, line } = useTiled();
+  const stacked = useStacked() && !!end;
+  return (
+    <View style={stacked ? { alignItems: 'flex-start' } : { flexDirection: 'row', alignItems: 'center' }}>
+      <Target to={open} ring="inside" style={{ ...(stacked ? { width: '100%' } : { flex: 1 }), flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingVertical: 11 }}>
+        {({ hovered }) => (
+          <>
+            <View style={[{ minWidth: ROUND, minHeight: ROUND, paddingHorizontal: 8, borderRadius: ROUND / 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null]}>
+              <Words as="note" weight="600" figures piece>
+                {formatNumber(locale, count)}
+              </Words>
+            </View>
+            <Words style={{ flex: 1 }}>{words}</Words>
+            {end ? null : <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} />}
+          </>
+        )}
+      </Target>
+      {end && !stacked ? <AtEnd>{end}</AtEnd> : end}
+    </View>
+  );
+}
+
+/** Work with no date: how many of each kind, what they are, and the way in. */
+export function CountList({ rows, none }: CountListProps) {
+  const { c } = useLook();
   if (!rows.length) return <None>{none}</None>;
   return (
     <View role="list" style={{ marginTop: 2 }}>
-      {rows.map(({ id, count, words, open }, i) => (
+      {rows.map(({ id, did, ...row }, i) => (
         <View key={id} role="listitem" style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
-          <Target to={open} ring="inside" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingVertical: 11 }}>
-            {({ hovered }) => (
-              <>
-                <View style={[{ minWidth: ROUND, minHeight: ROUND, paddingHorizontal: 8, borderRadius: ROUND / 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null]}>
-                  <Words as="note" weight="600" figures piece>
-                    {formatNumber(locale, count)}
-                  </Words>
-                </View>
-                <Words style={{ flex: 1 }}>{words}</Words>
-                <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} />
-              </>
-            )}
-          </Target>
+          {did ? <View style={{ minHeight: 58, paddingVertical: 7, justifyContent: 'center' }}>{did}</View> : <Counted {...row} />}
         </View>
       ))}
     </View>
