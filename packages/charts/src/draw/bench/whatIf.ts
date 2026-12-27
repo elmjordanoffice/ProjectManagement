@@ -68,6 +68,8 @@ const LINE = 1.75;
 const APART = 46;
 const THUMB = 14;
 const BESIDE = 22;
+/** What stays free between a line and the words beside it. */
+const CLEAR = 5;
 const DOTS = '1.5 3.5';
 
 const outlined = (from: number, to: number, y: number, look: Pick<Shape, 'line' | 'dash'> & { width?: number }): Shape => {
@@ -105,6 +107,8 @@ export function layTry(room: WorkRoom, data: TryData): TryLayout {
   const mid = (key: string, x: number, or: number) => Math.min(Math.max(x, wide(key, or) / 2), width - wide(key, or) / 2);
 
   const at = new Map<string, number>();
+  /** Where what each row says stands. */
+  const said: { from: number; to: number; top: number; foot: number }[] = [];
   let foot = top;
   data.rows.forEach((row, i) => {
     const words = sizeOf(`row:${row.id}`) ?? { width: width * 0.5, height: small * 2 };
@@ -119,23 +123,34 @@ export function layTry(room: WorkRoom, data: TryData): TryLayout {
     const before = i ? at.get(data.rows[i - 1]!.id)! + APART : 0;
     const y = Math.max(before, foot + (i ? 16 : 4) + high);
     at.set(row.id, y);
-    if (beside) places.push({ key: `row:${row.id}`, s: reach + BESIDE, y, mid: true, w: width - reach - BESIDE });
-    else places.push({ key: `row:${row.id}`, s: start, y: over ? y - high : y + THUMB, w: width });
+    const [s, head] = beside ? [reach + BESIDE, y - words.height / 2] : [start, over ? y - high : y + THUMB];
+    places.push(beside ? { key: `row:${row.id}`, s, y, mid: true, w: width - s } : { key: `row:${row.id}`, s, y: head, w: width });
+    said.push({ from: s - CLEAR, to: s + words.width + CLEAR, top: head, foot: head + words.height });
     foot = beside ? y + high : over ? y + THUMB : y + THUMB + words.height;
   });
   const height = foot + 4;
+  /** A day down through every row. It leaves off over the words that lie across it, and goes on under them. */
+  const through = (x: number, top: number): string => {
+    let [d, y] = ['', top];
+    for (const words of said) {
+      if (x <= words.from || x >= words.to) continue;
+      if (words.top - y > 1) d += down(x, y, words.top);
+      y = Math.max(y, words.foot);
+    }
+    return height - y > 4 ? d + down(x, y, height) : d;
+  };
 
   if (dated) {
     const axis = ganttAxis(scale, data.from, data.to, false, data.nameWidth);
     under.push(...axis.lines.map(({ x }): Shape => ({ d: down(x, top, height), line: 'hair', width: 1 })));
     places.push(...axis.names.filter(({ day }) => day !== data.from).map(({ x, day, room: w }): WorkPlace => ({ key: `month:${day}`, s: x, y: small, w, silent: true })));
     const now = scale.at(data.today!);
-    over.push({ d: down(now, small, height), line: 'today', width: 2 });
+    over.push({ d: through(now, small), line: 'today', width: 2 });
     places.push({ key: 'today', s: mid('today', now, 40), a: 'mid', y: 0, w: width, silent: true });
   }
   if (data.line !== null) {
     const x = scale.at(data.line) + scale.per / 2;
-    over.push({ d: down(x, dated ? small : 0, height), line: 'ink', width: 2 });
+    over.push({ d: through(x, dated ? small : 0), line: 'ink', width: 2 });
     places.push({ key: 'line', s: mid('line', x, 60), a: 'mid', y: 0, w: width, silent: true });
   }
 

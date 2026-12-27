@@ -48,6 +48,30 @@ describe('a change as it is tried', () => {
       }
   });
 
+  it('never draws a day through what a row says', () => {
+    /** Where a line stands, and from where to where it goes. */
+    const pieces = (d: string) => [...d.matchAll(/M([\d.]+) ([\d.]+)V([\d.]+)/g)].map(([, x, from, to]) => ({ x: Number(x), from: Number(from), to: Number(to) }));
+    let across = 0;
+    for (const width of [320, 700, 900])
+      for (const line of [10, 40, 60, 100, 118]) {
+        const laid = layTry(room(width), { ...two, today: 1, line, rows: [two.rows[0]!, { id: 'task', bars: [{ kind: 'was', from: 10, to: 30 }, { kind: 'now', from: line + 2, to: line + 20 }], said: 'under' }], tie: null });
+        const days = laid.over.filter((shape) => shape.line === 'ink' && /^(M[\d.]+ [\d.]+V[\d.]+)+$/.test(shape.d));
+        expect(days).toHaveLength(1);
+        const drawn = pieces(days[0]!.d);
+        expect(drawn[0]!.from).toBe(20);
+        for (const row of ['row:from', 'row:task']) {
+          const { s, y, mid } = laid.places.find(({ key }) => key === row)!;
+          const { width: wide, height } = sizes[row]!;
+          const [head, foot] = mid ? [y - height / 2, y + height / 2] : [y, y + height];
+          const { x } = drawn[0]!;
+          if (x > s && x < s + wide) across += 1;
+          for (const piece of drawn) expect(piece.x > s && piece.x < s + wide && piece.from < foot && piece.to > head, `${row}, a line at ${line}, ${width} wide`).toBe(false);
+        }
+      }
+    // Some of them would have gone through.
+    expect(across).toBeGreaterThan(3);
+  });
+
   it('keeps the words of days off under those days', () => {
     const off = layTry(room(900), { ...two, rows: [{ id: 'task', bars: [{ kind: 'off', from: 50, to: 55 }], said: 'under' }], holds: [], tie: null });
     expect(place(off, 'row:task').s).toBeCloseTo((896 * 50) / 120 + 2 + 8, 0);
