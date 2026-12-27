@@ -20,7 +20,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   start: 'البداية',
   finish: 'موعد العقد',
   way: 'طريقة العمل',
-  manager: 'مدير المشروع',
+  manager: 'إدارة المشروع',
   contract: {
     choose: 'اختيار ملف العقد',
     drop: 'أو إفلاته في أي مكان من هذه الصفحة',
@@ -81,7 +81,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   },
   people: {
     role: 'دور {name}',
-    managerIs: 'مدير المشروع',
+    managerIs: 'إدارة المشروع',
     someoneElse: 'اختيار شخص آخر',
     me: 'إدارته بنفسك',
     choose: 'من يدير المشروع؟',
@@ -165,7 +165,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
     back: 'العودة إليه',
   },
   refused: {
-    notAllowed: 'تحدد مؤسستك من يبدأ المشاريع، ولست ضمن قائمتها. يمكن لمالك المؤسسة أو أحد مسؤوليها إضافتك.',
+    notAllowed: 'تحدد مؤسستك من يبدأ المشاريع، ولست ضمن قائمتها. يمكن لمالك المؤسسة أو لإدارة النظام إضافتك.',
     guest: 'لا يبدأ الضيوف مشاريع. يمكن لأحد أعضاء المؤسسة بدء المشروع وإضافتك إليه.',
     clientNeeded: 'يلزم كتابة اسم العميل ليكون لأشخاصه جهة.',
     duplicate: 'لشخصين هنا العنوان نفسه.',

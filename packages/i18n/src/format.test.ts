@@ -127,7 +127,7 @@ describe('the money sentences', () => {
     expect(decisionSentence('en', waiting, pm, 3)).toBe(`No decision is yours to make. 2 wait for ${isolate('Omar Saleh')}’s answer. 1 to look back on.`);
     expect(decisionSentence('ar', waiting, pm, 3)).toBe(`لا قرار بانتظارك. قراران بانتظار إجابة ${isolate('Omar Saleh')}. قرار واحد للمراجعة.`);
     expect(decisionSentence('en', waiting, { decides: false, sponsor: { name: 'Omar Saleh', me: true } }, 3)).toBe('No decision waits for the project manager. 2 wait for your answer. 1 to look back on.');
-    expect(decisionSentence('ar', { ...waiting, withSponsor: 1 }, { decides: false, sponsor: { name: null, me: false } }, 3)).toBe('لا قرار بانتظار مدير المشروع. قرار واحد بانتظار إجابة الراعي. قرار واحد للمراجعة.');
+    expect(decisionSentence('ar', { ...waiting, withSponsor: 1 }, { decides: false, sponsor: { name: null, me: false } }, 3)).toBe('لا قرار بانتظار إدارة المشروع. قرار واحد بانتظار إجابة الراعي. قرار واحد للمراجعة.');
     expect(decisionSentence('en', { toMake: 3, late: 1, withSponsor: 0, toLookBack: 0 }, { decides: true, sponsor: null }, 4)).toBe('3 decisions are yours to make, 1 past its date.');
     expect(decisionSentence('ar', { toMake: 3, late: 2, withSponsor: 0, toLookBack: 0 }, { decides: true, sponsor: null }, 4)).toBe('3 قرارات بانتظارك، منها قراران فات موعدهما.');
     expect(decisionSentence('en', { toMake: 1, late: 0, withSponsor: 1, toLookBack: 0 }, { decides: false, sponsor: null }, 4)).toBe('1 decision waits for the project manager. 1 waits for the sponsor’s answer.');

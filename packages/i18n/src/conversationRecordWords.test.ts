@@ -50,7 +50,7 @@ describe('the words for what is said and becomes a record', () => {
     expect(removingRecordLine('en', { kind: 'decision', title: 'When do the clinicians see it?' })).toBe(
       'This became a decision: When do the clinicians see it? The decision stays, and the project’s managers keep the words it was made from.',
     );
-    expect(removingRecordLine('ar', { kind: 'risk', title: 'تأخر الربط' })).toBe(`أصبحت هذه الرسالة خطرًا: ${isolate('تأخر الربط')}. يبقى الخطر، ويحتفظ مديرو المشروع بالكلمات التي جاء منها.`);
+    expect(removingRecordLine('ar', { kind: 'risk', title: 'تأخر الربط' })).toBe(`أصبحت هذه الرسالة خطرًا: ${isolate('تأخر الربط')}. يبقى الخطر، وتحتفظ إدارة المشروع بالكلمات التي جاء منها.`);
   });
 
   it('say on a record’s own page where it came from, and which day', () => {
@@ -59,7 +59,7 @@ describe('the words for what is said and becomes a record', () => {
 
   it('give a refusal its words, and leave any other code to the common words', () => {
     expect(conversationRecordRefusal('en', 'dueNeeded')).toBe('A commitment in the plan needs the day it is due.');
-    expect(conversationRecordRefusal('ar', 'alreadyProposed')).toBe('لهذه الرسالة اقتراح سابق ينتظر أحد مديري المشروع.');
+    expect(conversationRecordRefusal('ar', 'alreadyProposed')).toBe('لهذه الرسالة اقتراح سابق ينتظر إدارة المشروع.');
     for (const code of ['notFound', 'messageRemoved', 'toString', null, undefined]) expect(conversationRecordRefusal('en', code)).toBeNull();
   });
 

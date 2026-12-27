@@ -5,7 +5,7 @@ const plural = (p: Plural): Plural => p;
 
 /** The same words in Arabic. A count stands in words up to nine, in the gender of what it counts (`healthPageWords.ts`). */
 export const healthPageAr: typeof healthPageEn = {
-  only: 'للمديرين فقط',
+  only: 'لإدارة المشروع فقط',
   others: 'بقية المجالات',
   open: 'فتح {area}',
   page: 'صحة المشروع، {area}',

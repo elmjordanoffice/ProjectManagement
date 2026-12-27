@@ -1217,7 +1217,7 @@ export const headlines = {
     shut: fixed(['This invitation', 'can’t be opened'], ['لا يمكن فتح', 'هذه الدعوة']),
   },
   signIn: {
-    always: fixed(['Every project', 'needs a manager'], ['كل مشروع', 'يحتاج مديرًا']),
+    always: fixed(['Every project', 'needs a manager'], ['كل مشروع', 'يحتاج إلى من يديره']),
   },
   /** In the place of a page. */
   states: {

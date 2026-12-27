@@ -59,7 +59,7 @@ export const agileAr: typeof agileEn = {
     estimatesItems: 'عدّ البنود',
     productOwner: 'مالك المنتج',
     productOwnerLine: 'يرتّب قائمة العمل ويقبل العمل المنجز.',
-    teamLead: 'قائد الفريق',
+    teamLead: 'قيادة الفريق',
     teamLeadLine: 'يدير الدورات واللوحة ولقاءات الفريق.',
     client: 'مشاركة العميل في الدورات',
     clientTakesPart: 'يشارك العميل',

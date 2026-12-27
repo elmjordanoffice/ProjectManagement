@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from './index';
+import { allFiles, ARABIC, strings } from './test/allStrings';
 
 /**
  * One Arabic word for each idea, on every page (UX-28). The glossary itself is in docs/prd.md
@@ -275,5 +276,29 @@ describe('the Arabic glossary', () => {
     expect(GENDERED.test('انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا من Sarab Systems.')).toBe(true);
     expect(GENDERED.test('هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.')).toBe(true);
     expect(GENDERED.test('ويمكن طلب رابط جديد من Sarab Systems.')).toBe(false);
+  });
+});
+
+/**
+ * A role is named for what it is, never for the man who might have it: «إدارة المشروع», «إدارة مشاركة», «قيادة المحفظة»,
+ * «إدارة النظام», «قيادة الفريق» (decision of 27 December 2026). «المدير» between its marks is the app's own name.
+ */
+const A_MAN = /(?<![\u0621-\u064A])[وفبلك]?(?:ال|لل)?(?:مدير(?:و|ي|ا|ة|ان|ين|ون)?|مدراء|قائدة?|قادة|مشرف(?:و|ي|ة|ون|ين)?)(?![\u0621-\u064A])|مسؤول[\u0621-\u064A]* (?:ال)?نظام/;
+const namesAMan = (said: string) => said !== 'المدير' && A_MAN.test(said.replaceAll('«المدير»', '').replace(/[\u064B-\u0652]/g, ''));
+
+describe('a role in Arabic', () => {
+  it('is named for the role in every string of the app, the server and the messages', { timeout: 30_000 }, () => {
+    const wrong = allFiles()
+      // What somebody typed as a job title is compared with these words there; nothing says them.
+      .filter(({ file, text }) => ARABIC.test(text) && !file.endsWith('people/roleLine.ts'))
+      .filter(({ text }) => A_MAN.test(text.replace(/[\u064B-\u0652]/g, '')))
+      .flatMap(({ file, text }) => strings(file, text))
+      .filter(({ said }) => namesAMan(said));
+    expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
+  });
+
+  it('and one that names a man is found', () => {
+    expect(['مدير المشروع', 'مدير مشارك', 'لدى مديرَي المشروع', 'قائد المحفظة', 'مسؤول النظام', 'لمديري المشروع', 'لا يقرؤه إلا المديرون'].filter((said) => !namesAMan(said))).toEqual([]);
+    expect(['إدارة المشروع', 'إدارة مشاركة', 'قيادة المحفظة', 'إدارة النظام', 'المسؤول عنه', 'لا يصل شيء إلى «المدير»', 'المدير'].filter(namesAMan)).toEqual([]);
   });
 });

@@ -77,7 +77,7 @@ export const ritualsAr: typeof ritualsEn = {
     becameTask: 'مهمة في {sprint}',
     becameLesson: 'مسودة درس',
     madeTask: 'أصبحت مهمة في {sprint}.',
-    madeLesson: 'الدرس مسودة إلى أن يؤكده أحد المديرين.',
+    madeLesson: 'الدرس مسودة إلى أن تؤكده إدارة المشروع.',
     noTries: 'لم تتضمن وقفة التحسين الماضية أي تجربة.',
     record: 'حفظ وقفة التحسين',
     savedAsYouGo: 'يُحفظ اليوم، كما تُحفظ كل ملاحظة، فور اختياره.',

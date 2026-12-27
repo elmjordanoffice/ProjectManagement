@@ -7,7 +7,7 @@ const plural = (p: Plural): Plural => p;
  * المحفظة (docs/closure-and-portfolio.md sections 3.2, 6 and 14)، بالعربية، بشكل `portfolioEn.ts`
  * نفسه. الجمع على قاعدة القسم 2: «مشروع واحد، مشروعان، 3 مشاريع، 12 مشروعًا، 100 مشروع»، و«التزام»
  * و«قرار» كذلك؛ والعدد الذي قد يكون صفرًا له جملته. الأزرار مصادر («تصدير المحفظة»، «فتح المشروع»)،
- * ولا يُسمّى شخص إلا مدير المشروع بعد نقطتين («مدير المشروع: {name}»). ولا كلمة «تقييم» في شيء منها.
+ * ولا يُسمّى شخص إلا من يدير المشروع، بعد نقطتين («إدارة المشروع: {name}»). ولا كلمة «تقييم» في شيء منها.
  */
 export const portfolioAr: typeof portfolioEn = {
   columns: {
@@ -70,7 +70,7 @@ export const portfolioAr: typeof portfolioEn = {
       }),
     },
     ask: {
-      manager: 'مدير المشروع: {name}',
+      manager: 'إدارة المشروع: {name}',
     },
   },
   export: {
@@ -79,7 +79,7 @@ export const portfolioAr: typeof portfolioEn = {
     fileTitle: 'المشاريع',
     internal: 'داخلي',
     meta: '{organisation} · {date}',
-    footer: 'داخلي: أعداد فقط، لمالكي المؤسسة ومشرفيها وقادة المحافظ.',
+    footer: 'داخلي: أعداد فقط، لمالكي المؤسسة وإدارة النظام وقيادة المحفظة.',
     sheet: 'المشاريع',
     head: {
       project: 'المشروع',
@@ -128,7 +128,7 @@ export const portfolioAr: typeof portfolioEn = {
       stopped: 'أُوقف قياسها',
       not_started: 'لم يبدأ قياسها',
     },
-    noFigures: 'الأرقام بانتظار مدير مشروع.',
+    noFigures: 'الأرقام بانتظار من يدير المشروع.',
     figuresFailed: 'تعذّر حساب الأرقام',
     none: 'لا مشاريع بعد.',
     parts: {
