@@ -400,7 +400,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
         {open?.is === 'slide' ? <SlidePanel key={open.id} slide={open.id} desk={desk} why={changes.why} onClose={shut} /> : null}
         {open?.is === 'email' ? <EmailPanel desk={desk} why={changes.why} onClose={shut} /> : null}
       </ClauseSources>
-      {open?.is === 'again' ? <Again desk={desk} language={open.language} changes={changes} onClose={shut} /> : null}
+      {open?.is === 'again' ? <Again key={open.language ?? 'own'} desk={desk} language={open.language} changes={changes} onClose={shut} /> : null}
       {open?.is === 'sent' ? <Sent desk={desk} changes={changes} lacks={lacks} to={held ? 'about' : 'copy'} onClose={shut} /> : null}
     </ClausesFrom>
   );
