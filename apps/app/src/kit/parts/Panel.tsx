@@ -8,6 +8,7 @@ import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon, DotsThreeIcon, XIcon } from '../../ui/icons';
 import { Icon } from '../../ui/Icon';
 import { domProps, isWeb, web } from '../../ui/web';
+import { useAside } from '../frame/useAside';
 import { VERY_LARGE } from '../frame/fold';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
@@ -137,6 +138,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
     </Words>
   );
   const wide = Math.min(WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5), window.width - IN * 2);
+  useAside(over ? null : wide + IN);
   const more = groups?.some((group) => group.length) ? groups : null;
   // What stands beside the title keeps a line of its own where a word of it would break otherwise, and very large letters more than one line.
   const room = (phone ? window.width : wide) - PAD * 2 - (back ? 36 : mark ? line + 10 : 0) - (more ? 86 : 42);

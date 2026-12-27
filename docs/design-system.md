@@ -294,6 +294,7 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | A phone's sheet | 440 ms | 360 ms, or as fast as the finger | From below, whole; what is behind it dims with it |
 | A menu, the search, a source's card | 300 ms | 220 ms | From 94% of its size, from its button's corner |
 | A message | 360 ms | 280 ms | 16 points up, from under its place |
+| The page beside a panel, for the keyboard only | 250 ms | 300 ms, with the panel | Opening a panel moves nothing. When the keyboard comes to a button that the panel covers, what stands on the page slides towards the sidebar, just far enough to show it; the grounds stay in place |
 | A fold in a list or a card | 320 ms | 260 ms | What is under it moves out of its way; what opens fades in from 6 points above |
 | Today and the Schedule, one in the other's place | 420 ms | 360 ms | The page that goes has gone by a third of the way, the one that comes is seen from a fifth to 70% of it. The ticks of the late tasks leave their rows, close up and lie down as the red ends of the bars, on their own days, and stand up again on the way back. Where the drawing isn't in sight, and on a phone, the pages only fade |
 | The dark place in a phone's tab bar | The end ahead 220 ms, the one behind 400 ms | | It flows to the tab that was pressed, longer and a little thinner on its way, and what is written turns light where it stands. A thumb takes it along the bar, 100 and 200 ms behind it, and the tab it is let go over is the one that opens. Pressed again it turns round where it is |
@@ -543,7 +544,7 @@ Every component has these states designed and tested where they apply: default, 
 ## 10. Accessibility (WCAG 2.2 AA)
 
 - Contrast: 4.5:1 for text, 3:1 for large text and for control boundaries and meaningful graphics (section 3.3).
-- Focus: visible, never obscured by sticky headers or the Deputy panel (2.4.11), logical order, trapped in sheets and dialogs and returned to the trigger on close. Opening a menu or popover moves focus into it: to the checked item, else the first item, else the first control.
+- Focus: visible, never obscured by sticky headers, or by Deputy's panel or any other that is open beside the page (2.4.11): the page slides towards the sidebar for a stop that a panel covers, stays there while the next stops are seen, and slides back for one that would be under the sidebar and when the panel closes (`apps/app/src/kit/frame/useAside.ts`). A pointer never moves it, and what scrolls sideways by itself, as the timeline and the board do, keeps its own way. Logical order, trapped in sheets and dialogs and returned to the trigger on close. Opening a menu or popover moves focus into it: to the checked item, else the first item, else the first control.
 - Targets: 44 by 44 for touch; never below 24 by 24 for pointer (2.5.8).
 - Dragging always has a non-drag alternative, such as a stepper or a menu (2.5.7).
 - Screen readers: every control has a role and a name in both languages; Deputy's updates are announced politely; status stones are announced as their word.

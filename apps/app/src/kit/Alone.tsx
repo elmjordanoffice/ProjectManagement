@@ -6,6 +6,7 @@ import { Across, PageArea, usePageWidth, type Page } from './Brief';
 import { VERY_LARGE } from './frame/fold';
 import { useScroller } from './frame/FrameTop';
 import { useOwnHead } from './frame/room';
+import { slides } from './frame/useAside';
 import { useKeysRoom } from './frame/useKeysRoom';
 import { useLook } from './look';
 
@@ -83,7 +84,7 @@ export function AloneHead({ start, middle, end }: { start?: ReactNode; middle?: 
   const { columns, dir, layout } = useLook();
   const phone = layout === 'phone';
   return (
-    <View style={{ direction: dir, flexDirection: 'row', alignItems: 'center', gap: phone ? 8 : 16, minHeight: phone ? 56 : 72, paddingVertical: phone ? 6 : 12, paddingStart: columns.start, paddingEnd: columns.end }}>
+    <View {...slides} style={{ direction: dir, flexDirection: 'row', alignItems: 'center', gap: phone ? 8 : 16, minHeight: phone ? 56 : 72, paddingVertical: phone ? 6 : 12, paddingStart: columns.start, paddingEnd: columns.end }}>
       {phone ? start : <View style={{ flex: 1, alignItems: 'flex-start' }}>{start}</View>}
       {phone ? <View style={{ flex: 1, minWidth: 0 }}>{middle}</View> : middle}
       {phone ? end : <View style={{ flex: 1, alignItems: 'flex-end' }}>{end}</View>}

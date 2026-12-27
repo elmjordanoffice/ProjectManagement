@@ -9,6 +9,7 @@ import { Act, Acts, Filter, Ground, Loading, Menu, NotLoaded, NotSaved, NotShare
 import { PageArea, usePageWidth } from '../kit/Brief';
 import { Fade } from '../kit/Fade';
 import type { Follow } from '../kit/frame/room';
+import { slides } from '../kit/frame/useAside';
 import { useFolding } from '../kit/frame/useFolding';
 import { useKeysRoom } from '../kit/frame/useKeysRoom';
 import { BenchLine } from '../kit/Workbench';
@@ -248,7 +249,7 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
       <PageArea page={page}>
         <Ground of="paper" style={{ flex: 1, direction: dir }}>
           <UnderTheBar held={phone}>
-            <View style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 18 }, side]}>
+            <View {...slides} style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 18 }, side]}>
               <View onLayout={measure} style={{ flex: 1, minHeight: 0 }}>
                 {goes || folds ? null : top}
                 {!streams ? (

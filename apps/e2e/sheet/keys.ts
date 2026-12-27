@@ -226,6 +226,66 @@ async function intoTable(page: Page): Promise<string | null> {
   return stops === 1 ? null : `Tab stops ${stops} times in its rows`;
 }
 
+/** How far what stands on the page has slid across it, one figure for each distance: a page that hasn't moved gives [0]. */
+const slid = (page: Page) => page.evaluate(() => [...new Set([...document.querySelectorAll('main [data-aside]')].map((el) => Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)))]);
+
+/** The stop of the page that has the keyboard: what hides it, if anything does. Nothing once the keyboard has left the page. */
+const stopSeen = (page: Page) =>
+  page.evaluate(() => {
+    const on = document.activeElement!;
+    if (!on.closest('main')) return null;
+    const rtl = document.documentElement.dir === 'rtl';
+    const across = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      return rtl ? { start: window.innerWidth - box.right, end: window.innerWidth - box.left } : { start: box.left, end: box.right };
+    };
+    const [bar, panel, stop] = [across(document.querySelector('[role=navigation], nav')!), across(document.querySelector('[role=dialog]')!), across(on)];
+    let own = false;
+    for (let up = on.parentElement; up && up.tagName !== 'MAIN'; up = up.parentElement) if (up.scrollWidth > up.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(up).overflowX)) own = true;
+    // Of what is wider than the room between the two, its first words.
+    const end = stop.end - stop.start > panel.start - bar.end - 40 ? stop.start + 100 : stop.end;
+    const name = (on.getAttribute('aria-label') ?? on.textContent ?? '').trim().slice(0, 60) || on.tagName;
+    return { name, own, hidden: stop.start < bar.end ? 'the bar beside the page' : end > panel.start ? 'the panel' : null };
+  });
+
+/**
+ * A panel beside a page that stays in use covers the page's end. `opens` are the presses that open it, the last of two a
+ * menu's. Opening moves nothing, every stop of the page is seen as the keyboard comes to it, and closing puts the page back.
+ */
+const besidePanel = (what: string, story: string, ...opens: (readonly [en: string, ar: string])[]): Check[] =>
+  [1440, 1920].map((width) => ({
+    name: `a panel beside ${what} at ${width}: opening it moves nothing, no stop of the page is hidden from the keyboard, and closing it puts the page back`,
+    story,
+    width,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const [first, then] = opens.map((name) => pick(lang, ...name));
+      await main.getByRole('button', { name: first }).first().press('Enter');
+      if (then) await page.getByRole('menuitem', { name: then }).press('Enter');
+      const panel = page.getByRole('dialog');
+      await panel.waitFor();
+      await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
+      const opened = await slid(page);
+      if (opened.join() !== '0') return `opening it moved the page by ${opened}`;
+      await main.focus();
+      const hidden: string[] = [];
+      const far = new Set<number>();
+      for (let i = 0; i < 400; i++) {
+        await page.keyboard.press('Tab');
+        const at = await stopSeen(page);
+        if (!at) break;
+        for (const by of await slid(page)) far.add(by);
+        if (at.hidden && !at.own) hidden.push(`"${at.name}" under ${at.hidden}`);
+      }
+      if (hidden.length) return `${hidden.length} are hidden: ${hidden.slice(0, 4).join(', ')}`;
+      if (far.size < 2) return 'the page never moved, so nothing was tried';
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).press('Enter');
+      await panel.waitFor({ state: 'detached' });
+      const closed = await slid(page);
+      return closed.join() === '0' ? null : `it is closed and the page still stands ${closed} from its place`;
+    },
+  }));
+
 /**
  * A colleague changes the same record while a person writes. Their first save is refused and says so, and the second keeps
  * the colleague's change and adds theirs. `writes` is what the person does, `saves` the button, `theirs` what must stand in the end.
@@ -2424,6 +2484,42 @@ const checks: Check[] = [
       },
     }),
   ),
+  ...besidePanel('the facts', 'p4-facts/kept', ['More for this fact', 'المزيد لهذه المعلومة'], ['It isn’t in the ', 'ليست في ']),
+  ...besidePanel('the list of tasks', 'p2-tasks/list', ['Filter', 'تصفية']),
+  ...besidePanel('a plan', 'p4-plan/ready', ['Approve version', 'اعتماد النسخة']),
+  ...besidePanel('documents', 'p4-documents/list', ['Add a file', 'إضافة ملف']),
+  ...besidePanel('a page of tiles', 'p4-reports/next', ['Change the days of', 'تغيير مواعيد']),
+  ...besidePanel('the conversation', 'p1-conversation/team', ['Announce', 'إعلان']),
+  ...besidePanel('a list with its entry', 'p3-risks/slowOwner', ['Give it an owner', 'تعيين مسؤول']),
+  {
+    name: 'a panel beside a page of tiles: a press with the pointer on what it half covers moves nothing',
+    story: 'p4-reports/next',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Change the days of', 'تغيير مواعيد') }).first().click();
+      const panel = page.getByRole('dialog');
+      await panel.waitFor();
+      const at = await page.evaluate(() => {
+        const rtl = document.documentElement.dir === 'rtl';
+        const box = document.querySelector('[role=dialog]')!.getBoundingClientRect();
+        const el = [...document.querySelectorAll<HTMLElement>('main a[href], main button, main input')].find((one) => {
+          const r = one.getBoundingClientRect();
+          return r.width > 0 && (rtl ? r.left < box.right - 8 && r.right > box.right + 24 : r.right > box.left + 8 && r.left < box.left - 24);
+        });
+        el?.scrollIntoView({ block: 'center' });
+        const half = el?.getBoundingClientRect();
+        return half ? { x: rtl ? half.right - 8 : half.left + 8, y: half.top + half.height / 2 } : null;
+      });
+      if (!at) return 'nothing is half covered, so nothing was tried';
+      await page.mouse.move(at.x, at.y);
+      // Held and let go beside it, so that it takes the keyboard and isn't pressed.
+      await page.mouse.down();
+      const on = await page.evaluate(() => !!document.activeElement?.closest('main'));
+      const moved = await slid(page);
+      if (!on) return 'the press didn’t reach the page, so nothing was tried';
+      return moved.join() === '0' ? null : `the page moved by ${moved}`;
+    },
+  },
   {
     name: 'search: what an answer says is told, and none of its buttons',
     story: 'frame/search-answer',
