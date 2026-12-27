@@ -90,6 +90,8 @@ function Whom({ of, read, w, onOpen }: { of: Audience; read: StakesRead; w: Stak
   const { locale, m } = useLook();
   const { party, group, messages } = of;
   const kind = party ? w.kinds[party.kind as keyof typeof w.kinds] ?? null : null;
+  // The contract gives the client's report two rhythms, so the question stands with the report.
+  const asked = party?.kind === 'client' && read.twoRhythms ? (messages.find((item) => item.kind === 'report')?.id ?? null) : null;
   return (
     <View>
       {party || group ? (
@@ -110,18 +112,23 @@ function Whom({ of, read, w, onOpen }: { of: Audience; read: StakesRead; w: Stak
         <View style={{ marginTop: 6, marginBottom: -8 }}>
           <Rows label={party?.name ?? group ?? w.messages.noAudience}>
             {messages.map((item) => (
-              <Row key={item.id} name={item.what} plain note={<Facts of={[oftenOf(locale, m, item.frequency), read.clauseOf(item)]} />} open={{ onPress: () => onOpen(item) }} landing={`message:${item.id}`} />
+              <Row key={item.id} name={item.what} plain note={<Facts of={[oftenOf(locale, m, item.frequency), read.clauseOf(item)]} />} open={{ onPress: () => onOpen(item) }} landing={`message:${item.id}`} acts={item.id === asked ? <HowOften w={w} /> : null} />
             ))}
           </Rows>
         </View>
       ) : null}
-      {party?.kind === 'client' && read.twoRhythms ? (
-        <View style={{ marginTop: 6, alignItems: 'flex-start' }}>
-          <Act small href="/plan/contract">
-            {w.settle}
-          </Act>
-        </View>
-      ) : null}
+    </View>
+  );
+}
+
+/** The question the contract leaves open about a report, and the way to where it is settled. */
+function HowOften({ w }: { w: StakeholderPageWords }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+      <Words as="note">{w.often}</Words>
+      <Act small href="/plan/contract" said={`${w.settle}: ${w.often}`}>
+        {w.settle}
+      </Act>
     </View>
   );
 }
