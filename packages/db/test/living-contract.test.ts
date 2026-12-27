@@ -1999,18 +1999,26 @@ describe('citations', () => {
     });
   });
 
-  it('a fee or a stated VAT basis is never confirmed without its quote', async () => {
+  it('a fee or a stated VAT basis is never confirmed without its quote, unless it is said to be written by hand', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const insert = (fee: string | null, vat: string | null) =>
+      const insert = (fee: string | null, vat: string | null, byHand: { fee?: boolean; vat?: boolean } = {}) =>
         q(
-          `insert into contract_setup (id, org_id, project_id, client_party_id, fee_minor, currency, minor_digits, vat_basis, confirmed_by)
-           values (app.uuidv7(), $1, $2, $3, $4, $5, $6, $7, app.user_id())`,
-          [DEMO.org, DEMO.project, DEMO.partyClient, fee, fee ? 'SAR' : null, fee ? 2 : null, vat],
+          `insert into contract_setup (id, org_id, project_id, client_party_id, fee_minor, currency, minor_digits, vat_basis, fee_by_hand, vat_by_hand, confirmed_by)
+           values (app.uuidv7(), $1, $2, $3, $4, $5, $6, $7, $8, $9, app.user_id()) returning id`,
+          [DEMO.org, DEMO.project, DEMO.partyClient, fee, fee ? 'SAR' : null, fee ? 2 : null, vat, byHand.fee ?? false, byHand.vat ?? false],
         );
       await expect(insert('480000000', 'not_stated')).rejects.toThrow(/check constraint/);
       await expect(insert(null, 'excluded')).rejects.toThrow(/check constraint/);
-      await insert(null, 'not_stated');
+      // Nothing is written by hand where there is nothing: no fee, and no basis stated.
+      await expect(insert(null, 'not_stated', { fee: true })).rejects.toThrow(/check constraint/);
+      await expect(insert(null, 'not_stated', { vat: true })).rejects.toThrow(/check constraint/);
+      const { id } = (await insert('480000000', 'excluded', { fee: true, vat: true }))[0]!;
+      // Once the contract's words are found, the figure rests on them and on nobody's word.
+      const [fee, vat] = [await cite(q, 'contract_setup', id as string, await passage(q, '8.1'), FEE_QUOTE), await cite(q, 'contract_setup', id as string, await passage(q, '8.1'), VAT_QUOTE, 87)];
+      await expect(q('update contract_setup set fee_citation_id = $1 where id = $2', [fee, id])).rejects.toThrow(/check constraint/);
+      await expect(q('update contract_setup set vat_citation_id = $1 where id = $2', [vat, id])).rejects.toThrow(/check constraint/);
+      expect(await q('update contract_setup set fee_citation_id = $1, fee_by_hand = false, vat_citation_id = $2, vat_by_hand = false where id = $3 returning id', [fee, vat, id])).toHaveLength(1);
     });
   });
 

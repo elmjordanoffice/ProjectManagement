@@ -675,8 +675,8 @@ export interface StakeholderView {
   origin: RegisterOrigin;
   why: string | null;
   version: number;
-  /** The newest assessment, for the managers only. */
-  assessment: StakeholderAssessmentView | null;
+  /** The newest assessment, for the managers only, and whether there are `earlier` ones. */
+  assessment: (StakeholderAssessmentView & { earlier: boolean }) | null;
 }
 
 export interface RaciLetterView {

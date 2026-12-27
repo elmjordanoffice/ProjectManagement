@@ -8,7 +8,7 @@ import { initialsOf } from '../../ui/initials';
 import { Answering } from './Answering';
 import { Changes } from './Changes';
 import { clauseNamed, type Item } from './items';
-import { STONE, AFTER } from './ItemRow';
+import { STONE, AFTER, isApart } from './ItemRow';
 import { Moves } from './Moves';
 import { pictureOf } from './picture';
 import type { RoomActs, RoomPage } from './usePage';
@@ -67,10 +67,11 @@ export function ItemBody({ item, name, page, acts, w }: { item: Item; name: stri
 function When({ item, page, w }: { item: Item; page: RoomPage; w: RehearsalPageWords }) {
   const { layout, scale, locale } = useLook();
   const phone = layout === 'phone';
+  const under = phone && !isApart(usePage().width, scale);
   const { before, source, after } = w.wholeWhen(item.lead!, !item.way);
   const at = clauseNamed(source, page.quotes);
   return (
-    <Words as={phone ? 'note' : 'body'} tone="mute" style={{ maxWidth: 760, ...(phone ? { paddingStart: STONE * scale + AFTER } : null) }}>
+    <Words as={phone ? 'note' : 'body'} tone="mute" style={{ maxWidth: 760, ...(under ? { paddingStart: STONE * scale + AFTER } : null) }}>
       {before}
       {at ? <Clause at={at} after={after} /> : `${source ? ` (${isolate(clauseLabel(locale, source))})` : ''}${after}`}
     </Words>

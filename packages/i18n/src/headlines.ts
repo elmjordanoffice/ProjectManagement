@@ -410,10 +410,10 @@ export const headlines = {
       ({ n }) => ['Deputy stopped', `and kept ${inLine(n, 'fact', 'facts')}`],
       ({ n }) => ['توقفت القراءة', `وحُفظت ${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])}`],
     ),
-    /** A person kept its dates by hand, and nobody has read the rest of it. */
-    byHand: form<{ n: number }>(
-      ({ n }) => [atStart(n, 'date kept', 'dates kept'), 'from the contract'],
-      ({ n }) => [counted(n, ['موعد واحد محفوظ', 'موعدان محفوظان', 'مواعيد محفوظة', 'موعدًا محفوظًا', 'موعد محفوظ']), 'من العقد'],
+    /** People wrote its facts down, or kept its dates, and nobody has read the rest of it. */
+    kept: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'fact kept', 'facts kept'), 'so far'],
+      ({ n }) => [counted(n, ['معلومة واحدة محفوظة', 'معلومتان محفوظتان', 'معلومات محفوظة', 'معلومة محفوظة']), 'حتى الآن'],
     ),
     /** Every fact read from the files was confirmed or left out. */
     checked: fixed(['Every fact', 'is checked'], ['كل المعلومات', 'رُوجعت']),

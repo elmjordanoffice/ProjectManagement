@@ -12,6 +12,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import type { FlowReleaseForecast } from '@almodeer/domain';
+import { forecastSentence } from '@almodeer/i18n';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -163,6 +164,17 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
       // The week a finish falls in is not yet a whole week the forecast counts.
       expect([on, f.case]).toEqual([on, 'too_early']);
     }
+    // A report says why in the words of Project health: what is finished by the week, not the pace of step-by-step work.
+    const { forecast } = await api('layla').status.read.query({ projectId: J });
+    expect(forecast).toMatchObject({ case: 'too_early', agile: { tooEarly: ['releases'] } });
+    const why = forecastSentence('en', forecast!, 'other');
+    expect(why).toBe('What is finished per week is measured once four weeks have finished items.');
+    const made = await api('layla').reports.create.mutate({ projectId: J, kind: 'weekly_status', language: 'en' });
+    const page = await api('layla').reports.get.query({ projectId: J, id: made.id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Layla manages the project');
+    const said = page.laid[0]!.blocks.find((b) => b.key === 'status')!.lines.map((l) => l.text);
+    expect(said).toContain(why);
+    expect(said.join(' ')).not.toContain('The pace is measured only after four weeks of work');
     // Sunday 11 April 2027: the last six whole weeks hold four weeks with a finished item, 4 items in all.
     day('2027-04-11');
     const f = (await charts()).releases[0]!.forecast as FlowReleaseForecast;

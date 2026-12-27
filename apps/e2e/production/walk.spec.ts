@@ -281,10 +281,11 @@ for (const { name, managed } of [
         await makeVolume(volume);
         const copied = await runOnce({ settings, command: ['copy-files', 's3', 'disk'], ...options(), volume });
         expect(copied.code, copied.text).toBe(0);
-        expect(copied.text).toContain(`${store.objects.size} files copied, 0 were there already.`);
+        expect(copied.text).toContain(`Files copied: ${store.objects.size}. There already: 0.`);
         // The stored files that nothing here names are asked about with the server's own settings, and one of another copy's is seen.
         const unused = (...words: string[]) => runOnce({ settings, command: ['unused-files', ...words], ...options() });
-        expect(await unused()).toEqual({ code: 0, text: expect.stringContaining(`${store.objects.size} files stored, and each is in use, or was stored within the last day.`) });
+        const stored = store.objects.size === 1 ? '1 file' : `${store.objects.size} files`;
+        expect(await unused()).toEqual({ code: 0, text: expect.stringContaining(`${stored} stored, and each is in use, or was stored within the last day.`) });
         const theirs = `${randomUUID()}/${sha256(Buffer.from('theirs'))}/${randomUUID()}.bin`;
         store.objects.set(theirs, { body: Buffer.from('theirs'), at: 0 });
         expect(await unused('remove')).toEqual({ code: 1, text: expect.stringContaining('Another copy of Almodeer keeps its files here too.') });
@@ -296,8 +297,8 @@ for (const { name, managed } of [
       const copied = await copy();
       expect(copied.code, copied.text).toBe(0);
       expect(store.objects.size).toBeGreaterThan(0);
-      expect(copied.text).toContain(`${store.objects.size} files copied, 0 were there already.`);
-      expect((await copy()).text).toContain(`0 files copied, ${store.objects.size} were there already.`);
+      expect(copied.text).toContain(`Files copied: ${store.objects.size}. There already: 0.`);
+      expect((await copy()).text).toContain(`Files copied: 0. There already: ${store.objects.size}.`);
       await stopAll();
       settings = { ...settings, ...objectStore };
       const elsewhere = await Running.start(`${tag}-server-${++started}`, { settings: { ...settings, ...owner } });
@@ -405,7 +406,7 @@ for (const { name, managed } of [
       await date.getByRole('button', { name: 'Keep this date' }).click();
       await expect(date).toBeHidden();
       await page.keyboard.press('Escape');
-      await says(page, 'One date kept from the contract');
+      await says(page, 'One fact kept so far');
       await shot(page, '7-dates');
       await page.goto(`${origin}/plan/plans`);
       await page.getByRole('button', { name: 'Start them from the contract' }).click();
@@ -440,8 +441,14 @@ for (const { name, managed } of [
       await guest.getByRole('button', { name: 'Join the project' }).click();
       await expect(guest).toHaveURL(/\/today/);
       await expect(guest.getByText('Lab move').first()).toBeVisible();
-      await says(guest, 'Nothing needs you today');
+      // Nothing is planned yet, so Today leads to the Schedule, where the date kept from the contract waits to be added.
+      await says(guest, 'No task in the Schedule yet');
+      await expect(guest.getByText('Nothing needs you today')).toHaveCount(0);
       await shot(guest, '10-colleague');
+      await guest.getByRole('link', { name: 'Open the Schedule' }).click();
+      await expect(guest).toHaveURL(`${origin}/plan/schedule`);
+      await expect(guest.getByText('1 date in the contract has no milestone here.')).toBeVisible();
+      await shot(guest, '10-schedule');
 
       // Documents that can't be read are never taken for a project without a contract.
       const unread = await (await browser.newContext()).newPage();
@@ -454,7 +461,7 @@ for (const { name, managed } of [
       });
       await unread.goto(origin);
       await signIn(unread, provider, GUEST);
-      await says(unread, 'Nothing needs you today');
+      await says(unread, 'No task in the Schedule yet');
       await expect(unread.getByText(/No\s+contract/)).toHaveCount(0);
 
       // While the list of projects can't be read, nobody is told that they have none: the page says so and reads it again.
@@ -468,7 +475,7 @@ for (const { name, managed } of [
       await shot(cut, '11-no-list');
       await cut.unroute(/projects\.list/);
       await again.click();
-      await says(cut, 'Nothing needs you today');
+      await says(cut, 'No task in the Schedule yet');
 
       const stranger = await open();
       await stranger.goto(origin);

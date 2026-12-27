@@ -377,6 +377,38 @@ describe('exporting the registers', () => {
     expect(yousef.sheets[0]!.rows.slice(1).map((r) => r[1]!.value)).toEqual([TITLES.hosting]);
   }, 60_000);
 
+  it('leaves the reader’s own row in the managers’ file without a place or a word of how they stand, and says none of it anywhere else in the file', async () => {
+    const hana = (await api('layla').stakeholders.list.query({ projectId: P })).rows.find((r) => r.person?.id === DEMO.people.hana)!;
+    await api('layla').stakeholders.update.mutate({ id: hana.id, version: hana.version, ratings: { role: 'Plans the work', influence: 'high', interest: 'high', relationshipOwnerId: null } });
+    await api('layla').stakeholders.assess.mutate({ stakeholderId: hana.id, attitude: 'opposed', engagementNow: 'low', engagementWanted: 'high', needs: 'More time for the plan.', approach: 'A walk after lunch.' });
+    const { columns: c, stakeholders: s } = messages('en').registerPages;
+    const file = async (who: Who, format: 'xlsx' | 'docx') => new Uint8Array(await (await download((await link(who, 'stakeholders', format, 'en')).url)).arrayBuffer());
+    /** A row by its columns' heads, without those that are empty. */
+    const row = async (who: Who, name: string) => {
+      const read = readXlsx(await file(who, 'xlsx'));
+      if (!read.ok) throw new Error(read.reason);
+      const [head, ...rows] = read.sheets[0]!.rows.map((r) => r.map((x) => x.value));
+      return Object.fromEntries(rows.find((r) => r[0] === name)!.map((value, i) => [head![i], value] as const).filter(([, value]) => value));
+    };
+    const told = [c.influence, c.interest, c.quarter, c.attitude, c.engagementNow, c.engagementWanted, c.needs, c.approach, c.assessed];
+    const [hers, all] = [await row('hana', 'Hana Aziz'), await row('layla', 'Hana Aziz')];
+    expect(Object.keys(all)).toEqual(expect.arrayContaining(told));
+    expect(all).toMatchObject({ [c.quarter]: s.quarters.manage_closely, [c.needs]: 'More time for the plan.' });
+    expect(hers).toEqual(Object.fromEntries(Object.entries(all).filter(([head]) => !told.includes(head as string))));
+    expect(await row('hana', 'Salma Rahman')).toEqual(await row('layla', 'Salma Rahman'));
+    // The Word file opens with a sentence of whom to manage closely, and the drawing under it is of the same people.
+    const text = async (who: Who) => {
+      const read = await parseDocument(await file(who, 'docx'));
+      if (!read.ok) throw new Error(read.refused);
+      return read.text.replace(/\s+/g, ' ');
+    };
+    const [word, whole] = [await text('hana'), await text('layla')];
+    expect(whole).toMatch(/manage closely: [^.]*Hana Aziz/);
+    expect(whole).toContain('More time for the plan.');
+    expect(word).toMatch(/manage closely: Salma Rahman\./);
+    expect(word).not.toContain('More time for the plan.');
+  }, 60_000);
+
   it('refuses everyone who reads no register, and a link that was altered', async () => {
     for (const who of NO_READERS) {
       await expect(link(who, 'risks', 'xlsx', 'en'), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ScrollView, View, type ViewStyle } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { domProps, isWeb, web } from '../../ui/web';
+import { onItsWay } from '../frame/useAside';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
 import { useLook } from '../look';
@@ -72,7 +73,10 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
   });
 
   const look = useCallback(() => {
-    anchor.current?.measureInWindow((x, y, w, h) => setBox((was) => (was && was.x === x && was.y === y && was.width === w && was.height === h ? was : { x, y, width: w, height: h })));
+    anchor.current?.measureInWindow((at, y, w, h) => {
+      const x = at + onItsWay(anchor.current as unknown as Element | null);
+      setBox((was) => (was && was.x === x && was.y === y && was.width === w && was.height === h ? was : { x, y, width: w, height: h }));
+    });
   }, [anchor]);
   useEffect(() => {
     look();

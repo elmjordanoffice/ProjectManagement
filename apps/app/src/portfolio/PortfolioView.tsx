@@ -48,7 +48,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
   const phone = layout === 'phone';
   const groups = filterGroups(locale, list.options, filters);
   const views = <Which {...{ filters, acts }} view="current" groups={groups} shown={reading ? null : rows.length} total={total} open={opens.filter} />;
-  const [first, second, ...others] = rows.filter(needsAttention);
+  const [first, second, ...others] = rows.filter((row) => needsAttention(row, today));
   const more = others.slice(0, MORE);
   const late = lateWork(rows);
   const { decisions, risks } = openThings(rows);
@@ -73,7 +73,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
         </Tile>
       ) : (
         <>
-          {first ? <ProjectLead row={first} today={today} size="lead" told={beside && lateWork([first]).late === late.late} /> : null}
+          {first ? <ProjectLead row={first} today={today} size="lead" told={beside && late.late > 0 && lateWork([first]).late === late.late} /> : null}
           {second ? <ProjectNeeds row={second} today={today} size="beside" tinted /> : null}
           {beside ? <LateTile of={late} size="beside" open={see} /> : null}
           {more.map((row) => (

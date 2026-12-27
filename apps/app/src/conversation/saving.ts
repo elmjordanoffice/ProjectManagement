@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ends, failed, kept, sentBy } from '../lib/fromPanel';
 import { errorCode } from '../lib/trpc';
 import { useTalk } from './talk';
 
@@ -19,13 +20,17 @@ export function useSaving() {
   const save = async (doing: () => Promise<unknown>, on?: (code: string | null) => Pick<Refused, 'another'> | void): Promise<boolean> => {
     if (now.current) return false;
     now.current = true;
+    const press = sentBy();
     setBusy(true);
     setRefused(null);
     try {
       await doing();
+      kept(press);
       return true;
     } catch (error) {
       setRefused({ ...acts.refusal(error), ...on?.(errorCode(error)) });
+      ends(press);
+      failed(press, error);
       return false;
     } finally {
       now.current = false;

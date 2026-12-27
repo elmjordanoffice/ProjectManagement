@@ -35,7 +35,7 @@ export const factsPageEn = {
     party: 'Check the parties',
     agreement: 'Check the agreement',
   },
-  show: plural({ one: 'Show the 1 confirmed', other: 'Show the {count} confirmed' }),
+  show: plural({ one: 'Show the confirmed one', other: 'Show the {count} confirmed' }),
   hide: 'Hide what is confirmed',
   more: 'More for this fact: {fact}',
   confirm: 'Confirm: {fact}',

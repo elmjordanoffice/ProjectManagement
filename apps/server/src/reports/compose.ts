@@ -29,6 +29,7 @@ import {
   MEASURE_INFO,
   REPORT_KIND_INFO,
   riskNeedsAttention,
+  type AgileFinishForecast,
   type BlockRule,
   type MilestoneDates,
   type ReportAudience,
@@ -408,6 +409,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
   if (fc.earliest) figures.earliest = f.add('forecast.earliest', 'Finish if the rest goes to plan', 'date', forecastSource, fc.earliest);
   if (fc.likely) figures.likely = f.add('forecast.likely', 'Likely finish', 'date', forecastSource, fc.likely);
   if (fc.contract) figures.contractDate = f.add('forecast.contract_date', 'Contract date', 'date', forecastSource, fc.contract.date);
+  const early = fc.case === 'too_early' && 'agile' in fc ? (fc as AgileFinishForecast).agile : null;
   return {
     key: 'status',
     figures,
@@ -429,6 +431,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
       oneDate: fc.oneDate,
       ...(fc.case === 'finished' && fc.done ? { done: fc.done } : {}),
       ...(fc.delivered ? { delivered: fc.delivered } : {}),
+      ...(early ? { agile: { tooEarly: early.tooEarly, releases: early.releases.map((r) => ({ case: r.case, ...('flow' in r ? { flow: true } : {}) })) } } : {}),
     },
     note: st.note,
   };

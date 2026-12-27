@@ -1,7 +1,7 @@
 /** One fact on the page of facts: beside the words it was read from while nobody has checked it, and in one line after that. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { contractPaperWords, factSaid, factsPageWords, formatDate, interpolate, isolate, type FactSaid } from '@almodeer/i18n';
+import { byHandWords, contractPaperWords, factSaid, factsPageWords, formatDate, handSaid, interpolate, isolate, type FactSaid } from '@almodeer/i18n';
 import { Act, Done, Menu, NotSaved, Quote, Second, Tool, useLook, usePage, Words } from '../../kit';
 import { fieldRows } from '../../screens/reading/fields';
 import { Icon } from '../../ui';
@@ -20,6 +20,8 @@ export interface FactRowOf {
   readOnly: boolean;
   /** What was said of it on this visit, which can be taken back where it stands. */
   now: string | null;
+  /** Takes back what was said of it on this visit. */
+  onBack: () => void;
   onConfirm: () => void;
   onReopen: () => void;
   onChange: () => void;
@@ -58,10 +60,11 @@ function useWays({ fact, readOnly, onChange, onLeave, onReopen }: FactRowOf, nam
   const { locale } = useLook();
   const w = factsPageWords(locale);
   const { change, not, notFile } = contractPaperWords(locale).fact;
+  const byHand = fact.origin === 'manual';
   const c = fact.citations[0];
   const open = fact.reviewStatus === 'proposed';
   const read = c ? [{ words: w.read, href: clauseHref(citedAt(c)) }] : [];
-  const says = readOnly ? [] : [{ words: change, onPress: onChange }, { words: !c || c.documentKind === 'contract' ? not : notFile, onPress: onLeave }, ...(open ? [] : [{ words: w.look, onPress: onReopen }])];
+  const says = readOnly ? [] : [{ words: change, onPress: onChange }, { words: byHand ? byHandWords(locale).away : !c || c.documentKind === 'contract' ? not : notFile, onPress: onLeave }, ...(open || byHand ? [] : [{ words: w.look, onPress: onReopen }])];
   if (!read.length && !says.length) return null;
   return (
     <Menu
@@ -105,11 +108,16 @@ export function OpenFact(of: FactRowOf) {
               {line}
             </Words>
           ))}
-          {fact.origin === 'extracted' ? null : (
+          {fact.origin === 'answered' ? (
             <Words as="note" tone="mute">
-              {fact.origin === 'answered' ? paper.fact.answer : paper.fact.added}
+              {paper.fact.answer}
             </Words>
-          )}
+          ) : null}
+          {fact.sameAs ? (
+            <Words as="note" weight="500">
+              {byHandWords(locale).again}
+            </Words>
+          ) : null}
           {fact.needsConfirmation ? (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
               <View style={{ paddingTop: 2 }}>
@@ -149,7 +157,7 @@ export function OpenFact(of: FactRowOf) {
 
 /** A fact somebody has checked, with its clause and the day. Said on this visit, it can be taken back where it stands. */
 export function KeptFact(of: FactRowOf) {
-  const { fact, today, now, facts, readOnly, onReopen } = of;
+  const { fact, today, now, facts, readOnly, onReopen, onBack } = of;
   const { layout, locale, m } = useLook();
   const w = factsPageWords(locale);
   const paper = contractPaperWords(locale);
@@ -160,9 +168,9 @@ export function KeptFact(of: FactRowOf) {
   const cited = fact.citations[0];
   const reason = left && fact.rejectionReason ? m.review.rejectReasons[fact.rejectionReason as keyof typeof m.review.rejectReasons] : null;
   const changed = !now && fact.reviewStatus === 'corrected' && fact.reviewedOn ? interpolate(paper.fact.changed, { date: formatDate(locale, fact.reviewedOn, 'medium') }) : null;
-  const under = [reason, changed, wasRead(m, locale, fact), fact.note ? isolate(fact.note) : null].filter(Boolean);
+  const under = [reason, fact.added ? handSaid(locale, fact.added) : null, changed, wasRead(m, locale, fact), fact.note ? isolate(fact.note) : null].filter(Boolean);
   const end = now ? (
-    <Done words={now} landing={`fact:${fact.id}`} {...(readOnly ? {} : { undo: onReopen })} />
+    <Done words={now} landing={`fact:${fact.id}`} {...(readOnly ? {} : { undo: onBack })} />
   ) : left ? (
     readOnly ? null : (
       <Act small waiting={facts.busy.includes(fact.id)} landing={`fact:${fact.id}`} said={interpolate(w.left.backSaid, { fact: name })} onPress={onReopen}>

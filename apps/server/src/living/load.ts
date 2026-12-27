@@ -4,7 +4,7 @@
  * plan, the rules, the deliveries, the marks and the payment requests marked sent
  * (docs/living-plans.md 4). Dates are computed from these on every read and never stored.
  */
-import { datesIn } from '@almodeer/documents';
+import { datesIn, detectLanguage } from '@almodeer/documents';
 import { factHash, itemKey } from '@almodeer/ai';
 import {
   candidateDocument,
@@ -73,7 +73,7 @@ export interface LiveFact extends DueFact {
   link: FactLink;
   /** Its quotes, in reading order. */
   citationIds: string[];
-  /** The language of the document its first quote is in, which its words are read in. */
+  /** The language of the document its first quote is in, which its words are read in; that of its own words where it was typed without one. */
   language: 'en' | 'ar';
 }
 
@@ -116,7 +116,7 @@ export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[
       spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
       link: { id: r.id, key, hash, label },
       citationIds: own.map((q) => q.id),
-      language: own[0]?.language ?? 'en',
+      language: own[0]?.language ?? detectLanguage(label),
     };
   });
 }

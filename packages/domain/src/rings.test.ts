@@ -53,14 +53,26 @@ describe('the health rings', () => {
 
   it('draw a ring whose checks all have no data as an outline, with what would feed it', () => {
     const rings = healthRings(empty());
+    // Nothing recorded is nowhere in order: it isn't known yet, in any of the seven.
     expect(rings.filter((r) => r.tooLittleData).map((r) => [r.domain, r.feed])).toEqual([
+      ['governance', 'decision_log'],
+      ['scope', 'quality_checklist'],
       ['schedule', 'contract_dates'],
+      ['finance', 'budget'],
       ['stakeholders', 'communication'],
       ['resources', 'responsibilities'],
       ['risk', 'risk_register'],
     ]);
-    // Governance, scope and finance have checks that are never without data: nothing recorded is fine.
-    expect(ring(rings, 'governance')).toMatchObject({ attention: 0, noData: 1, tooLittleData: false });
+    // One thing recorded is enough to judge its own check by, and says nothing of the others.
+    const asked = healthRings({ ...empty(), requests: [{ id: 'q1', title: 'Add a pharmacy page', status: 'assessing', assessBy: '2027-03-10' }] });
+    expect(states(ring(asked, 'governance'))).toEqual({ decisions_late: 'no_data', changes_unsent: 'fine' });
+    expect(states(ring(asked, 'scope'))).toEqual({ no_criteria: 'no_data', checks_not_passed: 'no_data', requests_late: 'fine' });
+    const billed = healthRings({
+      ...empty(),
+      acceptances: [{ id: 'a1', name: 'Solution design accepted', acceptedOn: '2027-03-08', paymentRequestSent: true }],
+      payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: 96_000_000n, dueOn: '2027-04-09', paid: false }],
+    });
+    expect(states(ring(billed, 'finance'))).toEqual({ lines_over: 'no_data', forecast_over: 'no_data', acceptances_unbilled: 'fine', payments_overdue: 'fine' });
   });
 
   it('governance: decisions past their date are late, one addressed to the sponsor says who it waits for', () => {
@@ -255,15 +267,15 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
 
   it('the finance ring: 1 needs attention, the forecast at the rate so far above the budget', async () => {
     const f = ring(healthRings(seedRecords(await seedProject())), 'finance');
-    expect([f.attention, f.noData]).toEqual([1, 0]);
-    expect(states(f)).toEqual({ lines_over: 'fine', forecast_over: 'late', acceptances_unbilled: 'fine', payments_overdue: 'fine' });
+    expect([f.attention, f.noData]).toEqual([1, 2]);
+    expect(states(f)).toEqual({ lines_over: 'fine', forecast_over: 'late', acceptances_unbilled: 'no_data', payments_overdue: 'no_data' });
     expect(f.checks[1]!.items[0]!.amountMinor).toBe(30_865_385n);
   });
 
-  it('governance all fine; scope all fine with 2 without data; risk with too little data', async () => {
+  it('governance fine by its one decision; scope and risk with too little data', async () => {
     const rings = healthRings(seedRecords(await seedProject()));
-    expect(ring(rings, 'governance')).toMatchObject({ attention: 0, noData: 0 });
-    expect(ring(rings, 'scope')).toMatchObject({ attention: 0, noData: 2 });
+    expect(ring(rings, 'governance')).toMatchObject({ attention: 0, noData: 1, tooLittleData: false });
+    expect(ring(rings, 'scope')).toMatchObject({ tooLittleData: true, feed: 'quality_checklist' });
     expect(ring(rings, 'risk')).toMatchObject({ tooLittleData: true, feed: 'risk_register' });
   });
 

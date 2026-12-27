@@ -15,6 +15,7 @@ import { languagesOf, parseContent } from '../reports/content';
 import { titleIn } from '../reports/frozen';
 import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { layoutPlan } from '../plans/export';
+import { withoutOwn } from '../plans/fromRegisters';
 import type { ArchiveItemRow } from './items';
 
 export interface CoverLine {
@@ -113,14 +114,15 @@ async function ofFiles(tx: Tx, rows: readonly Drawn[]): Promise<[string, Cover][
 async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[string, Cover][]> {
   if (rows.length === 0) return [];
   const versions = (
-    await tx.execute<{ id: string; kind: PlanKind; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; release_plan: boolean }>(
-      sql`select v.id, d.kind::text as kind, v.number, v.status::text as status, v.content, app.works_in_sprints(p.id) and p.approach = 'agile' as release_plan
+    await tx.execute<{ id: string; project_id: string; kind: PlanKind; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; release_plan: boolean }>(
+      sql`select v.id, v.project_id, d.kind::text as kind, v.number, v.status::text as status, v.content, app.works_in_sprints(p.id) and p.approach = 'agile' as release_plan
           from plan_version v join plan_document d on d.id = v.document_id join project p on p.id = v.project_id
           where v.id = any(${sql.param(rows.map((r) => r.id))}::uuid[])`,
     )
   ).rows;
-  return versions.map((v) => {
-    const content = parsePlanContent(v.kind, v.content);
+  const covers: [string, Cover][] = [];
+  for (const v of versions) {
+    const content = await withoutOwn(tx, v.project_id, v.kind, parsePlanContent(v.kind, v.content));
     const { language } = content;
     const row = rows.find((r) => r.id === v.id)!;
     const doc = layoutPlan(
@@ -128,7 +130,7 @@ async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[s
       language,
     );
     const said = doc.sections.map((s) => ({ heading: s.heading, texts: s.blocks.flatMap((b) => (b.type === 'note' ? [] : textsOf(language, b))) }));
-    return [
+    covers.push([
       v.id,
       cover(
         language,
@@ -140,8 +142,9 @@ async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[s
         ],
         { from, kind: messages(language).archive.coverKinds.plan },
       ),
-    ];
-  });
+    ]);
+  }
+  return covers;
 }
 
 type SentRow = { id: string; kind: string; sequence: number; title: string; /** A report and a closure pack can be written in both. */ language: Locale | 'both'; content: unknown; on: string };

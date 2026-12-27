@@ -1,12 +1,14 @@
-import { useEffect, useId, useState, type ComponentRef } from 'react';
+import { useContext, useEffect, useId, useState, type ComponentRef } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import { isolate, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
+import { pressIn } from '../../lib/fromPanel';
 import { afterPress } from '../afterPress';
 import { edge } from '../edge';
+import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { Words, type TextNode } from '../Words';
 import { Second } from './Buttons';
@@ -31,6 +33,7 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
   const [stays, setStays] = useState<Pick<FieldProps, 'help' | 'error'> | null>(null);
   const { help, error } = stays ?? now;
   const input = usePlace<ComponentRef<typeof TextInput>>(landing);
+  const panel = useContext(InPanel);
   const under = useId();
   const unit = typeof end === 'string' ? `${under}-unit` : null;
   // A figure and an address read from the left in both languages; other words by the language they are typed in.
@@ -69,7 +72,7 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
           ref={input}
           value={value}
           onChangeText={grows ? (words) => onChange(words.replace(/\s*\n\s*/g, ' ')) : onChange}
-          onSubmitEditing={onSubmit}
+          onSubmitEditing={onSubmit && panel ? () => pressIn(panel, onSubmit) : onSubmit}
           submitBehavior={lines ? 'newline' : grows ? 'blurAndSubmit' : 'submit'}
           // By itself a browser takes the keyboard out of a field of one line a moment after Enter.
           blurOnSubmit={grows || (typesOn ? false : undefined)}

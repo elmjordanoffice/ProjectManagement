@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { QUALITY_STATUSES } from '@almodeer/domain';
-import { checkSaid, deliveredText, feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
+import { QUALITY_STATUSES, type ItemFields } from '@almodeer/domain';
+import { byHandWords, checkSaid, deliveredText, feeShare, formatNumber, handSaid, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Stone } from '../../drawings';
 import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, NotSaved, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
@@ -23,6 +23,9 @@ export interface DeliverableDoes {
   onAdd: () => void;
   onCheck: (check: Check) => void;
   onLink: () => void;
+  /** Somebody added it by hand: it can be changed, and taken off the list. */
+  onChange: () => void;
+  onAway: (fact: NonNullable<ScopeDeliverable['fact']>) => Promise<void>;
   /** Its delivery and its acceptance are recorded where its milestone is. */
   onWork: (id: string) => void;
   /** It was accepted with a check open, and that is fine. */
@@ -32,11 +35,13 @@ export interface DeliverableDoes {
 }
 
 /** A deliverable opened from its name: what the contract says of it, its way to acceptance, its checks, and the milestone it hangs on. */
-export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAdd, onCheck, onLink, onWork, onFine, onAgain }: { seen: ScopeSeen; one: ScopeDeliverable } & DeliverableDoes) {
+export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAdd, onCheck, onLink, onChange, onAway, onWork, onFine, onAgain }: { seen: ScopeSeen; one: ScopeDeliverable } & DeliverableDoes) {
   const { locale } = useLook();
   const words = scopePageWords(locale);
   const w = words.one;
-  const { at, steps, work, excused, openFine, openWhenAccepted, fee } = one;
+  const { at, fact, due, steps, work, excused, openFine, openWhenAccepted, fee } = one;
+  const byHand = fact?.origin === 'manual' ? fact : null;
+  const holds = byHand && (byHand.fields as ItemFields<'deliverable'>).description;
   const lacks = !steps.done.criteria && !excused;
   const Main = lacks ? Go : Second;
   return (
@@ -61,6 +66,7 @@ export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAd
               <Quote of={quotedAt(at)} source={clauseSource(locale, at) ?? undefined} />
             </View>
           ) : null}
+          {holds ? <Words>{holds}</Words> : null}
           <Way one={one} today={today} />
           {excused ? <Said kind="criteria" of={excused} today={today} readOnly={readOnly} onAgain={onAgain} /> : null}
           {openFine ? <Said kind="openChecks" of={openFine} today={today} readOnly={readOnly} onAgain={onAgain} /> : null}
@@ -98,7 +104,7 @@ export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAd
                 />
               </View>
             ) : (
-              <Words tone="mute">{w.notLinked}</Words>
+              <Words tone="mute">{[due ? `${interpolate(w.due, { day: slipDay({ locale, today }, due) })}.` : null, w.notLinked].filter(Boolean).join(' ')}</Words>
             )}
             {readOnly ? null : (
               <Act small onPress={onLink}>
@@ -106,9 +112,37 @@ export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAd
               </Act>
             )}
           </View>
+          {byHand ? <ByHand of={byHand} readOnly={readOnly} onChange={onChange} onAway={() => onAway(byHand)} /> : null}
         </View>
       </ClauseSources>
     </Panel>
+  );
+}
+
+/** Whose word it is, and the ways to put it right. */
+function ByHand({ of: { added }, readOnly, onChange, onAway }: { of: Pick<NonNullable<ScopeDeliverable['fact']>, 'added'>; readOnly: boolean; onChange: () => void; onAway: () => Promise<void> }) {
+  const { locale } = useLook();
+  const w = byHandWords(locale);
+  const { busy, error, save } = useSaving();
+  return (
+    <View style={{ gap: 4 }}>
+      {added ? (
+        <Words as="note" tone="mute">
+          {handSaid(locale, added)}
+        </Words>
+      ) : null}
+      {readOnly ? null : (
+        <Acts>
+          <Act small onPress={onChange}>
+            {w.change}
+          </Act>
+          <Act small waiting={busy} onPress={() => save(onAway)}>
+            {w.away}
+          </Act>
+        </Acts>
+      )}
+      {error ? <Refused error={error} /> : null}
+    </View>
   );
 }
 

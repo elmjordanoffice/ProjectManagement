@@ -88,6 +88,8 @@ export interface NewTask {
   duration?: number | undefined;
   start?: string | undefined;
   deadline?: string | undefined;
+  /** Where the contract sets that day: "Clause 4.3". */
+  deadlineSource?: string | undefined;
   /** The party outside the team it is owed to. */
   owedToPartyId?: string | undefined;
   assignees?: readonly { personId: string; allocation: number }[] | undefined;
@@ -124,9 +126,9 @@ export async function addTask(tx: Tx, who: { orgId: string; userId: string }, in
     constraint = constraintForMove(duration === 0, input.start, calendarOf(project));
   }
   const row = (
-    await tx.execute<{ id: string; version: number }>(sql`insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, owed_to_party_id, created_by)
+    await tx.execute<{ id: string; version: number }>(sql`insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, deadline_source, owed_to_party_id, created_by)
                                          values (app.uuidv7(), ${who.orgId}, ${input.projectId}, ${parentId}, ${position}, ${input.name}, ${duration},
-                                                 ${constraint.type}, ${constraint.date}, ${input.deadline ?? null}, ${input.owedToPartyId ?? null}, ${who.userId})
+                                                 ${constraint.type}, ${constraint.date}, ${input.deadline ?? null}, ${input.deadlineSource ?? null}, ${input.owedToPartyId ?? null}, ${who.userId})
                                          returning id, version`)
   ).rows[0]!;
   // The person must be on this project: the database refuses anyone else.

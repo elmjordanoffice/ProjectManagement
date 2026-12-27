@@ -8,7 +8,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
+import { byHandWords, contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
 import { usePlace } from '../../kit/parts/landing';
 import { useSpots } from '../../kit/sheet';
@@ -16,7 +16,11 @@ import { useTRPC } from '../../lib/trpc';
 import { PAGE_HREF } from '../../shell/nav';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
+import { useAddByHand, type AddingByHand } from '../byHand/useAddByHand';
+import { asItWas, type Changing } from '../byHand/useByHand';
+import { useFindClause } from '../byHand/useFindClause';
 import { ClauseSources } from '../clauses';
+import { deliverableNames } from '../deliverableNames';
 import { isReading, stepWords } from '../reading';
 import { useContract, useStartReading, type ContractData } from '../useContract';
 import { byKind, lastChecked, leftOut, type Kind, type OfKind } from './byKind';
@@ -24,6 +28,12 @@ import { ChangeFact, LeaveOut } from './FactPanels';
 import { KeptFact, OpenFact } from './FactRow';
 import { KindBoard } from './KindBoard';
 import { useFacts, type Fact, type Verdict } from './useFacts';
+
+/** What was said of a fact on this visit, and, where a person had written it, what it said before that. */
+interface Said {
+  words: string;
+  was?: Changing | undefined;
+}
 
 /** What was still to settle and to ask stood here once. It stands on Contract now, and so do the links to it. */
 export default function FactsPage() {
@@ -42,6 +52,7 @@ function Facts() {
   const contract = useContract();
   const { manages } = contract;
   const items = useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
+  const adding = useAddByHand(deliverableNames(items.data ?? []));
   if (!manages) return <Brief name={name} back={back} top={<NotShared back={way} />} />;
   const unread = items.isError && !items.data ? items : null;
   const error = contract.failed?.error ?? unread?.error;
@@ -52,16 +63,16 @@ function Facts() {
   };
   if (error) return <Brief name={name} back={back} top={<NotLoaded error={error} onRetry={retry} />} />;
   if (!contract.data || !items.data) return <Brief name={name} back={back} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
-  if (!items.data.length) return <Unread name={name} back={back} data={contract.data} />;
   return (
     <ClauseSources>
-      <Checking name={name} back={back} data={contract.data} facts={items.data} />
+      {items.data.length ? <Checking name={name} back={back} data={contract.data} facts={items.data} adding={adding} /> : <Unread name={name} back={back} data={contract.data} adding={adding} />}
+      {adding.panel}
     </ClauseSources>
   );
 }
 
 /** Nothing was read yet, or nothing was found: what would bring facts here, and the way to it. */
-function Unread({ name, back, data }: { name: string; back: ReactNode; data: ContractData }) {
+function Unread({ name, back, data, adding }: { name: string; back: ReactNode; data: ContractData; adding: AddingByHand }) {
   const { locale, m } = useLook();
   const w = contractPageWords(locale);
   const { project } = useSession();
@@ -94,8 +105,10 @@ function Unread({ name, back, data }: { name: string; back: ReactNode; data: Con
               ) : (
                 <Go {...(ai.available ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>{!ai.available ? w.written.through : run ? w.readAgain : w.startReading}</Go>
               )}
+              {adding.way}
             </Acts>
           )}
+          {adding.said}
           {reading.error ? <NotSaved error={reading.error} /> : null}
         </View>
       }
@@ -103,7 +116,7 @@ function Unread({ name, back, data }: { name: string; back: ReactNode; data: Con
   );
 }
 
-function Checking({ name, back, data, facts }: { name: string; back: ReactNode; data: ContractData; facts: readonly Fact[] }) {
+function Checking({ name, back, data, facts, adding }: { name: string; back: ReactNode; data: ContractData; facts: readonly Fact[]; adding: AddingByHand }) {
   const { locale, layout } = useLook();
   const w = factsPageWords(locale);
   const paper = contractPaperWords(locale);
@@ -121,17 +134,18 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
   const last = waits ? null : lastChecked(facts);
   // Checking the facts settles none of the points the contract itself leaves open.
   const points = waits ? 0 : data.questions.questions.length;
-  const [now, setNow] = useState<Record<string, string>>({});
+  const [now, setNow] = useState<Record<string, Said>>({});
   const [panel, setPanel] = useState<{ is: 'change' | 'leave'; id: string } | null>(null);
   const [shown, setShown] = useState<ReadonlySet<Kind>>(new Set());
   const busy = isReading(data.state);
   const rests = contractPageWords(locale).waitFacts;
   const readOnly = !!project?.archivedOn;
 
+  const find = useFindClause();
   const say = async (these: readonly Fact[], verdict: Verdict, words: string | null) => {
     const kept: string[] = these.map((f) => f.id);
     // What was said stands where the fact stood, so its words are there as soon as its state is.
-    setNow((was) => (words ? { ...was, ...Object.fromEntries(kept.map((id) => [id, words])) } : Object.fromEntries(Object.entries(was).filter(([id]) => !kept.includes(id)))));
+    setNow((was) => (words ? { ...was, ...Object.fromEntries(these.map((f) => [f.id, { words: f.sameAs && verdict.action === 'confirm' ? byHandWords(locale).taken : words }])) } : Object.fromEntries(Object.entries(was).filter(([id]) => !kept.includes(id)))));
     const done = await review.say(these, verdict);
     if (done) tell(words ?? w.told.opened);
     return done;
@@ -156,19 +170,24 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
     today,
     facts: review,
     readOnly,
-    now: fact.reviewStatus === 'proposed' ? null : (now[fact.id] ?? null),
+    now: fact.reviewStatus === 'proposed' ? null : (now[fact.id]?.words ?? null),
+    onBack: () => {
+      const { was } = now[fact.id] ?? {};
+      void say([fact], was ? { action: 'correct', ...was } : { action: 'reopen' }, null);
+    },
     onConfirm: () => void say([fact], { action: 'confirm' }, paper.told.confirmed),
     onReopen: () => void say([fact], { action: 'reopen' }, null),
     onChange: () => setPanel({ is: 'change', id: fact.id }),
-    onLeave: () => setPanel({ is: 'leave', id: fact.id }),
+    // What somebody wrote themselves needs no reason to go, and can be put back where it stood.
+    onLeave: () => (fact.origin === 'manual' ? void say([fact], { action: 'reject', reason: 'not_relevant' }, paper.told.leftOut) : setPanel({ is: 'leave', id: fact.id })),
   });
   const opened = panel ? facts.find((f) => f.id === panel.id) : undefined;
   const own = useShut(panel, setPanel);
   // What another fact's panel failed with is its own.
   const shut = () => own() && review.clear();
   // The panel keeps the fact by itself; what it said stands on the page as its own.
-  const said = (words: string) => () => {
-    if (opened) setNow((was) => ({ ...was, [opened.id]: words }));
+  const said = (words: string, was?: Changing) => () => {
+    if (opened) setNow((before) => ({ ...before, [opened.id]: { words, was } }));
     tell(words);
     shut();
   };
@@ -219,6 +238,12 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
           </View>
           {/* A phone hasn't the height for every kind over the action. */}
           {phone ? [goOn, board] : [board, goOn]}
+          {busy || readOnly ? null : (
+            <View style={{ marginTop: phone ? 10 : 14, gap: 10 }}>
+              <Acts>{adding.way}</Acts>
+              {adding.said}
+            </View>
+          )}
         </>
       }
     >
@@ -251,7 +276,7 @@ function Checking({ name, back, data, facts }: { name: string; back: ReactNode; 
           {busy || readOnly ? null : <Again data={data} />}
         </View>
       </Band>
-      {opened && panel?.is === 'change' ? <ChangeFact key={opened.id} fact={opened} of={review} onClose={shut} onDone={said(paper.told.changed)} /> : null}
+      {opened && panel?.is === 'change' ? <ChangeFact key={opened.id} fact={opened} of={review} find={find} onClose={shut} onDone={said(paper.told.changed, opened.origin === 'manual' ? asItWas(opened) : undefined)} /> : null}
       {opened && panel?.is === 'leave' ? <LeaveOut key={opened.id} fact={opened} of={review} onClose={shut} onDone={said(paper.told.leftOut)} /> : null}
     </Brief>
   );
@@ -275,7 +300,7 @@ function Group({ of, rowOf, visited, shown, fold, busy, onAll }: {
   of: OfKind;
   rowOf: (fact: Fact) => Parameters<typeof KeptFact>[0];
   /** What was said on this visit, by fact. It stays where it stood. */
-  visited: Readonly<Record<string, string>>;
+  visited: Readonly<Record<string, Said>>;
   shown: boolean;
   fold: (() => void) | null;
   busy: readonly string[];
