@@ -30,6 +30,9 @@ import { reportReadiness } from '../reports/readiness';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
+/** The project's day, for what the database dates itself. */
+const setDay = (tx: Tx, today: string) => tx.execute(sql`select set_config('app.today', ${today}, true)`);
+
 /** The counts `app.readiness_evidence` adds on a project whose work runs in sprints (migration 0045). */
 export interface RawAgileReadiness {
   productOwnerNamed: boolean;
@@ -92,6 +95,8 @@ export const readinessRouter = router({
         )
       ).rows;
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      await setDay(tx, clock.today);
+      const left = (await tx.execute<{ stage: Stage; on: string }>(sql`select stage, left_on::text as "on" from app.stages_left(${input.projectId})`)).rows;
       const plain = marks.map((m) => ({ key: m.key, status: m.status, note: m.note }));
       // On a project whose work runs in sprints, each stage's keys of work in sprints follow its own (docs/delivery-and-agile.md section 17.7).
       const agile = await agileReadiness(tx, input.projectId, (row.evidence as { agile?: RawAgileReadiness }).agile);
@@ -104,6 +109,8 @@ export const readinessRouter = router({
         canMark: row.manages,
         canMove: row.approves,
         begun: row.begun,
+        /** The stages behind it that a manager moved it on from, each with the last day of that. */
+        left,
         lists,
         marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedOn: projectDayOf(clock, m.marked_at), markedBy: m.marker })),
       };
@@ -138,6 +145,8 @@ export const readinessRouter = router({
   /** Moves the project to another stage. The project manager only. */
   moveStage: orgProcedure.input(projectInput.extend({ stage: z.enum(STAGES), rowVersion: z.number().int() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
+      // The move keeps the project's day.
+      await setDay(tx, (await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY)).today);
       const version = (await tx.execute<{ version: number }>(sql`select app.set_stage(${input.projectId}, ${input.stage}, ${input.rowVersion}) as version`)).rows[0]!.version;
       return { rowVersion: version };
     }),
