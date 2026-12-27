@@ -184,11 +184,19 @@ test.describe('accessibility of the new screens', () => {
         await presetLook(page, locale, appearance);
         await signInAs(page, USERS.omar.email, '/sponsor');
         const answers = page.getByRole('main').getByRole('group', { name: words.answer });
-        // Two questions wait, and one is asked at a time.
+        // Two questions wait, and one is asked at a time, with its answers under it.
         await expect(answers).toHaveCount(1);
-        await answers.first().getByRole('button', { name: words.options.approve, exact: true }).click();
-        // The answer goes with a line of why, so the button says what is still missing.
+        await expect(darkTile(page).getByRole('group', { name: words.answer })).toHaveCount(1);
         const send = page.getByRole('main').getByRole('button', { name: new RegExp(`^${words.send(USERS.layla.name)}`) });
+        // An approval may go as it is.
+        await answers.getByRole('button', { name: words.options.approve, exact: true }).click();
+        await expect(page.getByRole('main').getByRole('textbox', { name: words.reasonToo, exact: true })).toBeVisible();
+        await expect(send).toBeEnabled();
+        await expect(page.getByText(words.notYet.reason, { exact: true })).toHaveCount(0);
+        await expectAccessible(page);
+        // Any other answer goes with a line of why, so the button says what is still missing.
+        await answers.getByRole('button', { name: words.options.decline, exact: true }).click();
+        await expect(page.getByRole('main').getByRole('textbox', { name: words.reason, exact: true })).toBeVisible();
         await expect(send).toBeDisabled();
         await expect(send).toHaveAccessibleDescription(words.notYet.reason);
         await expect(page.getByText(words.notYet.reason, { exact: true })).toBeVisible();
@@ -241,7 +249,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(panel).toContainText('Last changed 10 March 2027, 09:00');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // Omar approves the second developer, and takes the escalation on, each with a reason of one line, where the question stands.
+  // Omar approves the second developer, and takes the escalation on, each with a line of why, where the question stands.
   // One is asked at a time, the first by its day; the other waits in a row with its own.
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
   await expect(darkTile(omar)).toContainText('By 15 March');
@@ -251,7 +259,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
     .click();
   const answer = omar.getByRole('dialog');
   await answer.getByRole('button', { name: 'Approve', exact: true }).click();
-  await answer.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Eight weeks of a second developer keeps the integration on its date.');
+  await answer.getByRole('textbox', { name: 'Add a note (optional)' }).fill('Eight weeks of a second developer keeps the integration on its date.');
   await answer.getByRole('button', { name: /^Send to Layla/ }).click();
   await expect(home.getByText('Approved. Sent to Layla', { exact: true })).toBeVisible();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
