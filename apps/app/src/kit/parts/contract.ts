@@ -473,8 +473,8 @@ export interface RowProps {
   landing?: string;
 }
 
-/** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain' | 'whole'> {
+/** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. On a phone, a name that is never cut has the whole line under its date. */
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
   /** Null where it should have a date and has none, which the column says. */
   when: Due | null;
   /** The project's day: a date in another year says its year. */

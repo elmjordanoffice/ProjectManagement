@@ -88,7 +88,7 @@ export const registerPagesRouter = router({
     ctx.run(async (tx) => {
       const role = await registerRole(tx, input.projectId);
       type Dates = Record<string, { nextOn: string | null; notice: boolean; obligationFactId: string | null }>;
-      if (role !== 'manager') return { managed: false, today: null as string | null, dates: {} as Dates, nextReport: null as string | null, obligations: [] as { factId: string; label: string; clause: string | null }[] };
+      if (role !== 'manager') return { managed: false, today: null as string | null, dates: {} as Dates, nextReport: null as string | null, obligations: [] as { factId: string; label: string; clause: string | null; file: string | null }[] };
       const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       const items = (
         await tx.execute<{ id: string; obligation_fact_key: string | null; kind: string | null; frequency: string | null; state: string }>(
@@ -106,7 +106,7 @@ export const registerPagesRouter = router({
         if (item.state === 'confirmed' && item.kind === 'report' && nextOn && (nextReport === null || nextOn < nextReport)) nextReport = nextOn;
       }
       // The confirmed obligations a message may answer, by their label and clause, for a manager adding or correcting one.
-      const obligations = due.facts.filter((f) => f.kind === 'obligation').map((f) => ({ factId: f.id, label: f.link.label, clause: clauseOf(f) }));
+      const obligations = due.facts.filter((f) => f.kind === 'obligation').map((f) => ({ factId: f.id, label: f.link.label, clause: clauseOf(f), file: f.file }));
       return { managed: true, today: due.today as string | null, dates, nextReport, obligations };
     }),
   ),

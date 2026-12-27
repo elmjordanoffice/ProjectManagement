@@ -70,6 +70,7 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
                         when={{ on: e.raisedOn }}
                         today={today}
                         name={own(locale, e.title)}
+                        whole
                         note={noteOf(e, w, m, locale)}
                         open={{ onPress: () => open(e.id) }}
                         acts={
@@ -92,7 +93,7 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
                   <Heading size="title">{w.written}</Heading>
                   <Rows label={w.written}>
                     {lessons.map((e) => (
-                      <DatedRow key={e.id} when={{ on: e.raisedOn }} today={today} name={own(locale, e.title)} note={noteOf(e, w, m, locale)} open={{ onPress: () => open(e.id) }} caret />
+                      <DatedRow key={e.id} when={{ on: e.raisedOn }} today={today} name={own(locale, e.title)} whole note={noteOf(e, w, m, locale)} open={{ onPress: () => open(e.id) }} caret />
                     ))}
                   </Rows>
                   <View style={{ marginTop: 28 }}>
