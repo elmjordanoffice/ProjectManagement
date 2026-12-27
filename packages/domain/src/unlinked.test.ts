@@ -5,6 +5,8 @@ import { finishOf, milestoneDates } from './finish';
 import { finishForecast, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { contractDates, foreseeStatus, hadNoStatus, noStatusYet, projectStatus, type StatusEvidence, type StoredStatus } from './status';
 import { wadiGhaim, WG_FINISH, WG_TODAY } from './test/wadiGhaim';
+import { compareFacts, workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
+import { brings, changeDates, whyStays } from './whatIfDates';
 
 const TODAY = '2027-03-10';
 const DUE = '2027-09-30';
@@ -175,5 +177,66 @@ describe('in Sprints', () => {
     const f = backlog(null);
     expect(f).toMatchObject({ case: 'unlinked', earliest: null, likely: null, unlinked: { work: true } });
     expect(f.unlinked!.workEnds! >= WG_TODAY).toBe(true);
+  });
+});
+
+describe('What if while no work leads to go-live', () => {
+  const ID = (n: number) => `01a230c0-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+  /** The plan as What if reads it: go-live is owned, a payment is due on it and the delay penalty is counted from it. */
+  const whatIf = (schedule: ScheduleEvidence): WhatIfPlan => ({
+    today: TODAY,
+    schedule,
+    pace: null,
+    chances: null,
+    agile: null,
+    finish: finishOf(finishForecast(schedule, TODAY)),
+    people: { service: { owners: ['Tariq Habib'], owedTo: 'Qamar Health Cluster' } },
+    dependencies: [],
+    assumptions: [],
+    clientDuties: [],
+    payments: [{ id: ID(1), label: 'Service in use', clause: '8.2', amountMinor: '144000000', taskId: 'service' }],
+    unread: { payments: null, instalments: [], penalties: null },
+    payPeriod: null,
+    money: null,
+    lines: [],
+    penalties: [{ id: ID(2), ratePercent: 0.5, baseMinor: '480000000', capMinor: null, rateClause: '9.1', capClause: null, milestoneIds: ['service'], anchorTaskId: 'service' }],
+    duties: [],
+  });
+  const longer: WhatIfChange[] = [{ kind: 'duration', taskId: 'training', days: 80 }];
+  const read = (schedule: ScheduleEvidence, changes: WhatIfChange[]) => {
+    const of = whatIf(schedule);
+    const result = workOutScenario(of, changes, 'plan');
+    return { of, result, dates: changeDates(of, changes, result) };
+  };
+
+  it('reads the end of the work, and says nothing of when go-live will be', () => {
+    const { of, result, dates } = read(plan(), longer);
+    expect(result.key).toMatchObject({ taskId: null, name: null, contract: null, unlinked: { taskId: 'service', name: 'Service in use', contract: DUE, source: 'Clause 4', workEnds: result.key.dates.earliest, work: true } });
+    expect(result.key.asIs.earliest).toBe('2027-11-30');
+    expect(result.key.dates.earliest > '2027-11-30').toBe(true);
+    expect([result.milestones, result.commitments.dates, dates.milestones, dates.missed.plan, dates.late.plan, result.chances]).toEqual([[], [], [], 0, 0, null]);
+    expect([whyStays(of, result), brings(dates, 'plan')]).toEqual([null, false]);
+  });
+
+  it('counts no penalty from it, and says its payment could not be compared', () => {
+    const { money } = read(plan(), longer).result;
+    expect([money.penalties, money.payments, money.unread?.instalments]).toEqual([[], [], ['Service in use']]);
+  });
+
+  it('reads go-live again once the work leads to it', () => {
+    const { result } = read(plan(LONG, { links: [['training', 'service']] }), longer);
+    expect(result.key).toMatchObject({ taskId: 'service', contract: DUE, asIs: { earliest: '2027-11-30' } });
+    expect(result.key).not.toHaveProperty('unlinked');
+    expect(result.money.penalties[0]!.readings.earliest).toMatchObject({ at: result.key.dates.earliest });
+  });
+
+  it('is the same with a change that moves the only work leading to it out of its way', () => {
+    const linked = plan(LONG, { links: [['training', 'service']] });
+    const { result } = read(linked, [{ kind: 'defer', taskId: 'training' }]);
+    expect(result.key).toMatchObject({ taskId: null, contract: null, asIs: { earliest: '2027-11-30' }, unlinked: { name: 'Service in use' } });
+    expect(result.key.dates.earliest < DUE).toBe(true);
+    // It isn't the first to go live of those compared.
+    const stays = read(linked, []).result;
+    expect(compareFacts([{ id: 'deferred', result }, { id: 'as it is', result: stays }]).first).toEqual({ id: 'as it is', date: '2027-11-30' });
   });
 });

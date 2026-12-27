@@ -816,7 +816,8 @@ export function compareFacts(results: readonly { id: string; result: WhatIfResul
   let first: { id: string; date: string } | null = null;
   let keepsMost: { id: string; late: number } | null = null;
   for (const { id: rid, result } of results) {
-    const date = result.headline?.date ?? null;
+    // With no work that leads to go-live, its date is the end of the work, which is no sooner a go-live.
+    const date = result.key.unlinked ? null : (result.headline?.date ?? null);
     if (date && (!first || date < first.date)) first = { id: rid, date };
     const late = result.commitments.late.length;
     if (!keepsMost || late < keepsMost.late) keepsMost = { id: rid, late };
