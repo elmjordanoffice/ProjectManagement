@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { headlineOf, rolesOnTile, spaceOf, tileColours, tileStyleOf, type TileColours, type TileSpace, type TileTone } from '@almodeer/tokens';
+import { rolesOnTile, spaceOf, tileColours, tileStyleOf, type TileColours, type TileSpace, type TileTone } from '@almodeer/tokens';
 import { lookFamily } from '../../theme/fonts';
 import { LookAs, useLook, type Look } from '../look';
 
@@ -36,25 +36,24 @@ export function OnTile({ tone, within = 'tile', children }: { tone: TileTone; wi
   );
 }
 
-/** A page of tiles sets the six styles a step calmer: what is large on it is a figure. `headline`: the one true thing a page says over them stands a step larger. */
-export function TileLetters({ headline = false, children }: { headline?: boolean; children: ReactNode }) {
+/** A page of tiles sets the six styles a step calmer: what is large on it is a figure. */
+export function TileLetters({ children }: { children: ReactNode }) {
   const look = useLook();
   const { locale, layout, scale } = look;
   const inside = useMemo<Look>(
     () => ({
       ...look,
       letters: (name, { weight, script = locale, grows = Infinity } = {}) => {
-        const s = headline && name === 'lead' ? headlineOf(script, layout) : tileStyleOf(name, script, layout);
+        const s = tileStyleOf(name, script, layout);
         const k = Platform.OS === 'web' ? Math.min(scale, s.grows ?? scale, grows) : 1;
         // In an Arabic line an English name isn't tracked either, so the two sit alike.
         return { fontFamily: lookFamily(script, weight ?? s.weight), fontSize: s.size * k, lineHeight: s.line * k, letterSpacing: locale === 'ar' ? 0 : s.size * k * s.tracking };
       },
     }),
-    [look, headline, locale, layout, scale],
+    [look, locale, layout, scale],
   );
-  const outside = useContext(LettersContext) ?? look.letters;
   return (
-    <LettersContext.Provider value={outside}>
+    <LettersContext.Provider value={look.letters}>
       <LookAs look={inside}>{children}</LookAs>
     </LettersContext.Provider>
   );

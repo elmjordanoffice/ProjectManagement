@@ -1,7 +1,8 @@
-import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { leadAir } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
+import { HeadContext, type Head } from '../head';
 import { useLook } from '../look';
 import { scriptOf, Words, type TextNode } from '../Words';
 import type { Headline, HeadingProps, LargeThingProps } from './contract';
@@ -9,6 +10,7 @@ import { Acts } from './Buttons';
 import { Gauge, useWidths } from './Gauge';
 import { usePlace } from './landing';
 import { useInTile } from '../tiles/look';
+import { HeadRow } from '../tiles/TilePage';
 import { fitLead, ONE } from './lead';
 
 /** Large things that stand as one, such as those over a deck's cards: each tells what it needs, and all of them take the smallest. */
@@ -59,11 +61,45 @@ export function useFit(says: Headline, room: number | null, record = false) {
 }
 
 /**
- * The one large thing of a page: a fixed form that code filled. Off a phone two short lines stand on one; on a phone
- * they stay two at every width and text size that can hold them. A forecast has its basis in the line under it, red
- * only where it is late.
+ * The one large thing of a page: a fixed form that code filled. At the head of a brief it is the page's title, with its
+ * basis after the page's name in the quiet line under it. Elsewhere it is as large as its form and its width let it be.
+ * A forecast's basis is crimson only where it is late.
  */
-export function LargeThing({ says, level = 1, record = false, end, landing }: LargeThingProps) {
+export function LargeThing(props: LargeThingProps) {
+  const head = useContext(HeadContext);
+  return head && props.level !== 2 ? <Title head={head} {...props} /> : <Large {...props} />;
+}
+
+function Title({ head: { name, beside, back, end, heads }, says, record, line, landing }: LargeThingProps & { head: Head }) {
+  useLayoutEffect(heads, [heads]);
+  const lines = useLines(says);
+  const under = [name ? <Words>{name}</Words> : null, beside, says.basis ? restsOn(says.basis) : null, line].filter(Boolean);
+  return (
+    <HeadRow
+      title={says.stone ? lines.flatMap((one, i) => (i ? [' ', one] : [one])) : says.lines.join(' ')}
+      record={record}
+      landing={landing}
+      line={
+        under.length
+          ? under.map((part, i) => (
+              <Fragment key={i}>
+                {i ? '. ' : null}
+                {part}
+              </Fragment>
+            ))
+          : null
+      }
+      back={back}
+      end={end}
+    />
+  );
+}
+
+/**
+ * Off a phone two short lines stand on one; on a phone they stay two at every width and text size that can hold them. A
+ * forecast has its basis in the line under it.
+ */
+function Large({ says, level = 1, record = false, end, landing }: LargeThingProps) {
   const look = useLook();
   const node = usePlace<TextNode>(landing);
   const [room, setRoom] = useState<number | null>(null);
@@ -96,7 +132,11 @@ export function LargeThing({ says, level = 1, record = false, end, landing }: La
       </Words>
       {says.basis || end ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 24, ...(look.layout === 'phone' ? { marginTop: 6 } : { minHeight: 44 }) }}>
-          {says.basis ? <Basis of={says.basis} /> : null}
+          {says.basis ? (
+            <Words tone="mute" style={{ flexShrink: 1 }}>
+              {restsOn(says.basis)}
+            </Words>
+          ) : null}
           {end ? <Acts>{end}</Acts> : null}
         </View>
       ) : null}
@@ -104,20 +144,18 @@ export function LargeThing({ says, level = 1, record = false, end, landing }: La
   );
 }
 
-/** What a large date or sum rests on, and how it stands against the contract: red only where it is late. */
-export function Basis({ of: { words, against } }: { of: NonNullable<Headline['basis']> }) {
-  return (
-    <Words tone="mute" style={{ flexShrink: 1 }}>
-      {words}
-      {against ? '. ' : null}
-      {against ? (
-        <Words weight={against.late ? '600' : '500'} tone={against.late ? 'lateInk' : 'ink'}>
-          {against.words}
-        </Words>
-      ) : null}
-    </Words>
-  );
-}
+/** What a large date or sum rests on, and how it stands against the contract: crimson only where it is late. */
+const restsOn = ({ words, against }: NonNullable<Headline['basis']>): ReactNode => (
+  <>
+    {words}
+    {against ? '. ' : null}
+    {against ? (
+      <Words weight={against.late ? '600' : '500'} tone={against.late ? 'lateInk' : 'ink'}>
+        {against.words}
+      </Words>
+    ) : null}
+  </>
+);
 
 /** The name of a part, and the ways on from it: at the end of its line, or under it on a phone. One height, so two that stand side by side share a line. */
 export function Heading({ children, size = 'title', end, id, landing }: HeadingProps) {

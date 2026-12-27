@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { headlines, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
-import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, Words, type Headline } from '../../kit';
+import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -40,7 +40,7 @@ export function KnowledgePage({ at }: { at?: 'item' | 'new' }) {
   const failed = [lessons, library].find((q) => q.error && !q.data);
   // The lessons that fit decide what the page says first, so it waits for them where there are any to wait for.
   if (!lessons.data || !library.data || (offers.isLoading && !offers.data))
-    return <Brief name={name} top={failed ? <NotLoaded error={failed.error} onRetry={() => (void lessons.refetch(), void library.refetch())} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+    return <Brief name={name} waiting top={failed ? <NotLoaded error={failed.error} onRetry={() => (void lessons.refetch(), void library.refetch())} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Kept key={project?.id} lessons={lessons.data} library={library.data} offers={offers.data?.canManage ? offers.data.offers : null} at={at} />;
 }
 
@@ -80,8 +80,6 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   const line = waiting.length ? from(waiting) : used.length ? from(used) : !org.lessons.length ? w.first : offers && others ? w.clear : w.open;
   const manages = offers !== null;
   const phone = layout === 'phone';
-  // A phone has the first lesson and its answer in sight, so where the lessons come from is said under them.
-  const below = phone && rows.length > 0;
 
   // A page that sends its reader to the Library brings them to it, and one that starts looking begins at the field.
   const sent = params.view === 'library';
@@ -112,12 +110,7 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
       top={
         looking ? null : (
           <>
-            <LargeThing says={says} />
-            {below ? null : (
-              <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-                {line}
-              </Words>
-            )}
+            <LargeThing says={says} line={line} />
             {!org.lessons.length && manages ? (
               <View style={{ marginTop: 20 }}>
                 <Acts>
@@ -144,7 +137,6 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
                     />
                   ))}
                 </View>
-                {below ? <Words tone="mute">{line}</Words> : null}
               </Band>
             ) : null}
           </>

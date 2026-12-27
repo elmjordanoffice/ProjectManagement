@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
 import { rolesFor, type Role } from './roles';
-import { actionArrow, figureOf, headlineOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
+import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
 
 const WORDS = 4.5;
 const MARK = 3;
@@ -217,17 +217,6 @@ describe('the letters of a page of tiles', () => {
         expect(ar.tracking).toBe(0);
       }
     }
-  });
-});
-
-describe('what a page of one thing says over its tiles', () => {
-  it('is a step larger than a page’s own line, and far under the large type of a page without tiles', () => {
-    for (const script of ['en', 'ar'] as const)
-      for (const layout of ['desktop', 'phone'] as const) {
-        const [own, line] = [headlineOf(script, layout).size, tileStyleOf('lead', script, layout).size];
-        expect(own).toBeGreaterThan(line * 1.1);
-        expect(own).toBeLessThan(line * 1.4);
-      }
   });
 });
 

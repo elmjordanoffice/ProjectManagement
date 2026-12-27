@@ -71,12 +71,12 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
 type Beside = { what: 'change'; key: string } | { what: 'aside'; draft: Letter } | { what: 'export' };
 
 /** Who answers for each deliverable, and a press away who does it, who is asked and who is told. */
-export function Duties({ read, w, end, tools }: { read: TeamRead; w: TeamPageWords; end: ReactNode; tools: ReactNode }) {
+export function Duties({ read, w, line, tools }: { read: TeamRead; w: TeamPageWords; line: string | undefined; tools: ReactNode }) {
   const { of, error, retry } = useDuties(read);
-  if (of) return <Shown read={read} of={of} w={w} end={end} tools={tools} />;
+  if (of) return <Shown read={read} of={of} w={w} line={line} tools={tools} />;
   return (
     <Framed
-      end={end}
+      waiting
       top={
         error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
       }
@@ -84,7 +84,7 @@ export function Duties({ read, w, end, tools }: { read: TeamRead; w: TeamPageWor
   );
 }
 
-function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; end: ReactNode; tools: ReactNode }) {
+function Shown({ read, of, w, line, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; line: string | undefined; tools: ReactNode }) {
   const { locale, m } = useLook();
   const tell = useTell();
   const did = useDid();
@@ -129,15 +129,14 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
   return (
     <>
       <Framed
-        end={end}
         top={
           <>
-            <LargeThing says={dutiesHeadline({ locale, today: read.today }, of.duties, of.manages)} />
+            <LargeThing says={dutiesHeadline({ locale, today: read.today }, of.duties, of.manages)} line={line} />
             {tools}
           </>
         }
       >
-        <Band near>
+        <Band>
           {work.length ? list(work, w.views.duties, true) : <Nothing words={w.duties.none} {...(of.edits ? { start: { words: w.duties.contract, href: '/plan/contract' } } : null)} />}
           {of.duties.length ? (
             <View style={{ marginTop: 24 }}>

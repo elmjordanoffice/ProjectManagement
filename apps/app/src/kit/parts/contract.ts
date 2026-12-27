@@ -27,6 +27,8 @@ export interface LargeThingProps {
   record?: boolean;
   /** The page's own heading is of the first level; one inside a part of the page is of the second. */
   level?: 1 | 2;
+  /** At the head of a brief: one more thing said in the quiet line under it, after the page's name. */
+  line?: ReactNode;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
   /** The key `useLanding` finds it by, where a press leads to it. */

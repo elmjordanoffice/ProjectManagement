@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { TeamPageWords } from '@almodeer/i18n';
-import { Brief, Either, Go, LargeThing, Loading, NotLoaded, Second, useInFrame, useLook, Words } from '../kit';
+import { Brief, Either, Go, LargeThing, Loading, NotLoaded, Second, useInFrame, useLook } from '../kit';
 import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useRegisterReach } from '../registers/data';
@@ -44,16 +44,16 @@ export function TeamPage() {
   const views = useTeamViews();
   const unheard = views.asked ? views.failed : null;
   if (read && !unheard && !(views.asked && views.waits)) return <Loaded read={read} missing={missing} views={views} />;
-  return <Framed top={error ? <NotLoaded error={error} onRetry={retry} /> : unheard ? <NotLoaded error={unheard.error} onRetry={unheard.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
+  return <Framed waiting top={error ? <NotLoaded error={error} onRetry={retry} /> : unheard ? <NotLoaded error={unheard.error} onRetry={unheard.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
 }
 
-export function Framed({ top, end, children }: { top: ReactNode; end?: ReactNode; children?: ReactNode }) {
+export function Framed({ top, waiting, children }: { top: ReactNode; waiting?: boolean; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   const name = m.team.title;
   useInFrame({ name, back });
   return (
-    <Brief name={name} end={end} top={top}>
+    <Brief name={name} waiting={waiting} top={top}>
       {children}
     </Brief>
   );
@@ -93,21 +93,16 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
       someone={invites ? { words: edits ? w.adding.title : w.inviteSomeone, leads, onPress: () => setBeside(someone) } : null}
     />
   );
-  const end = shut ? (
-    <Words as="note" tone="mute">
-      {w.shutOf(shut)}
-    </Words>
-  ) : null;
+  const line = shut ? w.shutOf(shut) : undefined;
   return (
     <>
       {view === 'duties' ? (
-        <Duties read={read} w={w} end={end} tools={tools(false)} />
+        <Duties read={read} w={w} line={line} tools={tools(false)} />
       ) : (
         <Framed
-          end={end}
           top={
             <>
-              <LargeThing says={teamHeadline({ locale, today: read.today }, read.parties)} />
+              <LargeThing says={teamHeadline({ locale, today: read.today }, read.parties)} line={line} />
               {tools(shut > 0 || alone)}
             </>
           }

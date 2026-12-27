@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corner, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatNumber, tileWords } from '@almodeer/i18n';
@@ -15,8 +15,9 @@ import { Keys } from '../frame/Keys';
 import { useKeptClear } from '../frame/room';
 import { stoneMark } from '../frame/stoneMark';
 import { useLook } from '../look';
+import { usePlace } from '../parts/landing';
 import { Target } from '../Target';
-import { Words } from '../Words';
+import { Words, type TextNode } from '../Words';
 import type { PageHeadProps, TilePageProps } from './contract';
 import { Digits } from './Figure';
 import { useTiled } from './look';
@@ -61,23 +62,40 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
 /** In a window this narrow for its text, a title that grew as far as it may has no room for a word like "commitments". */
 const NARROW = 170;
 
+/** What a page leaves over its head, beside it, and between it and the first tile. */
+export function useHeadRoom(): { over: number; sides: number; under: number } {
+  const { layout, window } = useLook();
+  if (layout !== 'phone') return { over: 28, sides: 4, under: 20 };
+  return { over: 12, sides: 6, under: window.height <= 600 ? 12 : 18 };
+}
+
 /** The line a page starts with: what it says, quieter what stands under it, and at its end the question field. */
-export function PageHead({ on, title, record = false, stands, line, back, onAsk, end }: PageHeadProps) {
+export function PageHead(props: PageHeadProps) {
+  const { over, sides, under } = useHeadRoom();
+  return (
+    <View style={{ paddingTop: over, paddingHorizontal: sides, paddingBottom: under }}>
+      <HeadRow {...props} />
+    </View>
+  );
+}
+
+/** The head itself, without its room: a page that says one thing fills it with its large thing. */
+export function HeadRow({ on, title, record = false, stands, line, back, onAsk, end, landing }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string }) {
   const { layout, scale, window } = useLook();
   const { width } = usePage();
+  const node = usePlace<TextNode>(landing);
   const phone = layout === 'phone';
-  const low = phone && window.height <= 600;
   // With larger text a phone has no room for a long word beside the date or the way back: the title has a line of its own.
   const own = phone && scale >= 1.25;
   // The field needs its own words and the title's beside it.
   const asks = !!onAsk && !phone && width / scale >= 640;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: phone && !own ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: phone ? 14 : 18, rowGap: 14, paddingTop: phone ? 12 : 28, paddingHorizontal: phone ? 6 : 4, paddingBottom: low ? 12 : phone ? 18 : 20 }}>
+    <View style={{ flexDirection: 'row', flexWrap: phone && !own ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: phone ? 14 : 18, rowGap: 14 }}>
       {back}
       {on ? <RoundDate on={on} /> : null}
       {/* A long name takes more lines beside the way back, and never a place under it. */}
       <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0 } : null) }}>
-        <Words as="lead" heading={1} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
+        <Words ref={node} as="lead" heading={1} landing={!!landing} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
           {title}
         </Words>
         {stands || line ? (

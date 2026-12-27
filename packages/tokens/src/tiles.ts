@@ -329,14 +329,6 @@ const tileStyles: Record<StyleName, Record<'en' | 'ar', Record<'wide' | 'phone',
 /** The most the two largest grow with the reader's text size. They start smaller here, so they grow further, and stay larger than a tile's name. */
 const TILE_GROWS: Partial<Record<StyleName, number>> = { lead: 1.5, title: 1.75 };
 
-/** What a page of one thing says over its tiles: a step larger than a page's own line. */
-const headline: (typeof tileStyles)['lead'] = { en: { wide: [36, 42, -0.026], phone: [28, 33, -0.024] }, ar: { wide: [35, 50, 0], phone: [27, 38, 0] } };
-
-export function headlineOf(script: 'en' | 'ar', layout: LayoutClass): StyleMetrics {
-  const [size, line, tracking] = headline[script][layout === 'phone' ? 'phone' : 'wide'];
-  return { ...tileStyleOf('lead', script, layout), size, line, tracking };
-}
-
 export function tileStyleOf(name: StyleName, script: 'en' | 'ar', layout: LayoutClass): StyleMetrics {
   const [size, line, tracking] = tileStyles[name][script][layout === 'phone' ? 'phone' : 'wide'];
   return { size, line, tracking, weight: typeStyles[name].weight, grows: TILE_GROWS[name] ?? typeStyles[name].grows };
