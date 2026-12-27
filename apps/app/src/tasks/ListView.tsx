@@ -15,7 +15,7 @@ import { mark, useRowPresses } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { Ring } from '../schedule/TimelineRow';
 import { Name, Parts, useFaces, type Faces } from '../schedule/type';
-import { ownDue, standingOf } from '../schedule/work';
+import { endedOn, ownDue, standingOf } from '../schedule/work';
 import { RefusedLines } from '../sprints/RefusedLines';
 import { useTypedLines } from '../sprints/useTypedLines';
 import { Icon } from '../ui/Icon';
@@ -192,6 +192,13 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
           )}
         </Target>
         {stones}
+        {group.done && group.stones.length <= STONES ? (
+          <View aria-hidden>
+            <Words as="note" tone="mute" piece>
+              {w.schedule.phase(group.done, group.all.length)}
+            </Words>
+          </View>
+        ) : null}
         <Words as="note" tone="mute" piece>
           {w.schedule.between(from, to)}
         </Words>
@@ -342,7 +349,9 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
   const apart = !shape.mid && row.waits.length > 0 && task.status === 'not_started' && !task.delivered;
   const why = apart ? (task.late || task.start > today ? '' : w.fill(w.list.starts, { date: w.day(task.start) })) : stands.why;
   const under = [share, why].filter(Boolean).join(w.comma);
-  const says = apart && !task.late ? { words: w.schedule.state.waiting, tone: 'mute' as const } : stands;
+  // Its day in the next column is the one it was due, so the day it was done is said here.
+  const ended = endedOn(task);
+  const says = apart && !task.late ? { words: w.schedule.state.waiting, tone: 'mute' as const } : ended ? { words: w.fill(w.schedule.state.doneOn, { date: w.day(ended) }), tone: 'mute' as const } : stands;
   const cells: Record<ListColumn, ReactNode> = {
     name: name(),
     state: (

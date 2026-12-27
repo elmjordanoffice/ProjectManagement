@@ -18,6 +18,9 @@ export const whatIfPageEn = {
     label: 'Changes kept',
     plan: '{key} if the rest goes to plan',
     pace: '{key} at the pace so far',
+    /** Over what is kept: what the line under each name says of the end date. */
+    eachPlan: '{key} with each, if the rest goes to plan',
+    eachPace: '{key} with each, at the pace so far',
     end: 'The plan’s end',
     sooner: '{days} sooner',
     later: '{days} later',
@@ -148,6 +151,9 @@ export const whatIfPageEn = {
   answer: {
     moves: '{key} moves to {date}',
     movesEnd: 'The plan ends on {date}',
+    /** One that is in the Schedule already. */
+    moved: '{key} moved to {date}',
+    movedEnd: 'The plan’s end moved to {date}',
     stays: '{key} stays on {date}',
     staysEnd: 'The plan still ends on {date}',
     was: 'was {date}',
@@ -171,6 +177,9 @@ export const whatIfPageEn = {
     pace: 'At the pace so far',
     missed: plural({ one: '1 contract date would be missed', other: '{count} contract dates would be missed' }),
     missedNone: 'No contract date would be missed',
+    /** With a change that is in the Schedule already. */
+    leaves: plural({ one: '1 contract date still missed', other: '{count} contract dates still missed' }),
+    leavesNone: 'No contract date missed',
     wasCount: 'was {count}',
     wasAll: 'was all {count}',
     late: plural({ one: '1 of {all} commitments lands after its date', other: '{count} of {all} commitments land after their dates' }),

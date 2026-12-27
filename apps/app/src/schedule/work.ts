@@ -377,8 +377,9 @@ export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'> & Partial<Pi
   const asked = askedOf(task, today, w);
   if (asked) return how === 'startsToday' || how === 'dueToday' ? { stone: 'open', words: asked, tone: 'ink', why } : risk(asked);
   if (task.percentComplete > 0 || task.status === 'in_progress') return { stone: 'open', words: w.state.progress, tone: 'mute', why: '' };
-  if (row.waits.length && task.start <= today) return { stone: 'open', words: w.because(row.waits, true), tone: 'ink', why: '' };
-  if (task.waiting || row.waits.length) return { stone: 'open', words: w.state.waiting, tone: 'mute', why: '' };
+  // What it waits for is always said, and in ink once it should have begun.
+  if (row.waits.length) return { stone: 'open', words: w.because(row.waits, true), tone: task.start <= today ? 'ink' : 'mute', why: '' };
+  if (task.waiting) return { stone: 'open', words: w.state.waiting, tone: 'mute', why: '' };
   return task.ready ? { stone: 'open', words: w.state.can, tone: 'ink', why: '' } : { stone: 'open', words: w.state.planned, tone: 'mute', why: '' };
 }
 

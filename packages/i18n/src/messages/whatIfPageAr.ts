@@ -19,6 +19,8 @@ export const whatIfPageAr: typeof whatIfPageEn = {
     label: 'التغييرات المحفوظة',
     plan: '{key} إن سار الباقي حسب الخطة',
     pace: '{key} بالوتيرة الحالية',
+    eachPlan: '{key} مع كل تغيير، إن سار الباقي حسب الخطة',
+    eachPace: '{key} مع كل تغيير، بالوتيرة الحالية',
     end: 'نهاية الخطة',
     sooner: 'يتقدّم {days}',
     later: 'يتأخر {days}',
@@ -143,6 +145,8 @@ export const whatIfPageAr: typeof whatIfPageEn = {
   answer: {
     moves: 'ينتقل {key} إلى {date}',
     movesEnd: 'تنتهي الخطة في {date}',
+    moved: 'انتقل {key} إلى {date}',
+    movedEnd: 'انتقلت نهاية الخطة إلى {date}',
     stays: 'يبقى {key} في {date}',
     staysEnd: 'تبقى نهاية الخطة في {date}',
     was: 'بدلًا من {date}',
@@ -162,6 +166,8 @@ export const whatIfPageAr: typeof whatIfPageEn = {
     pace: 'بالوتيرة الحالية',
     missed: plural({ zero: 'لا يفوت أي موعد في العقد', one: 'يفوت موعد واحد في العقد', two: 'يفوت موعدان في العقد', few: 'تفوت {count} مواعيد في العقد', many: 'يفوت {count} موعدًا في العقد', other: 'يفوت {count} موعد في العقد' }),
     missedNone: 'لا يفوت أي موعد في العقد',
+    leaves: plural({ zero: 'لا يفوت أي موعد في العقد', one: 'ما زال موعد واحد في العقد يفوت', two: 'ما زال موعدان في العقد يفوتان', few: 'ما زالت {count} مواعيد في العقد تفوت', many: 'ما زال {count} موعدًا في العقد يفوت', other: 'ما زال {count} موعد في العقد يفوت' }),
+    leavesNone: 'لا يفوت أي موعد في العقد',
     wasCount: 'بدلًا من {count}',
     wasAll: 'بدلًا من {count}',
     late: plural({

@@ -35,10 +35,11 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   const [now, was] = [key.dates[at], key.asIs[at]];
   const phone = layout === 'phone';
   const stays = now === was;
-  const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
+  const placed = page.chosen?.state === 'moved';
+  const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : placed ? (key.name ? w.answer.moved : w.answer.movedEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
   const stands = now ? standsOf(w, answer, now) : null;
   const tone = stands?.late ? 'lateInk' : 'ink';
-  const why = stays && base === 'plan' && page.chosen?.state !== 'moved' ? whyStays(plan, result) : null;
+  const why = stays && base === 'plan' && !placed ? whyStays(plan, result) : null;
   const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
   const before = now && was && !stays ? w.fill(w.answer.instead, { date: w.long(was) }) : null;
   // Whoever moves the change without seeing the page hears what it comes to, once it is worked out.
@@ -113,7 +114,7 @@ function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'ke
 }
 
 /** How many of the contract's dates would be missed, and how many commitments land after their days. */
-export const missedWords = (w: WhatIfPageWords, count: number) => (count ? w.count(w.answer.missed, count) : w.answer.missedNone);
+export const missedWords = (w: WhatIfPageWords, count: number, /** The change is in the Schedule already. */ placed = false) => (placed ? (count ? w.count(w.answer.leaves, count) : w.answer.leavesNone) : count ? w.count(w.answer.missed, count) : w.answer.missedNone);
 export const lateWords = (w: WhatIfPageWords, count: number, all: number) => (!count ? w.answer.lateNone : count < all ? w.count(w.answer.late, count, { all }) : all === 1 ? w.answer.lateOne : w.fill(w.answer.lateAll, { count: all }));
 
 /** How many contract dates and commitments the change leaves after their days, each with what it was. */
@@ -124,7 +125,7 @@ export function Counts({ page }: { page: WhatIf }) {
   const all = result.commitments.dates?.length ?? 0;
   const asIs = countAsIs(result, milestones, base);
   const lines = [
-    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missedWords(w, missed[base]), all: 0 },
+    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missedWords(w, missed[base], page.chosen?.state === 'moved'), all: 0 },
     late[base] === null || !all ? null : { now: late[base], was: asIs.late, words: lateWords(w, late[base], all), all },
   ].filter((line) => line !== null);
   return (

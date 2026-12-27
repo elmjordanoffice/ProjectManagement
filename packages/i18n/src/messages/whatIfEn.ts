@@ -33,7 +33,7 @@ export const whatIfEn = {
   kinds: {
     duration: 'A task takes longer or shorter',
     start: 'A task starts later or earlier',
-    dependency: 'A dependency arrives on a date',
+    dependency: 'A dependency arrives on another day',
     assumption: 'An assumption proves wrong',
     duty: 'A client duty arrives late',
     overlap: 'Run two tasks side by side',

@@ -140,7 +140,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await expect(page.getByRole('button', { name: /hosting company.* arrives two weeks late\? .*Go-\u2060?live doesn’t move\.$/ })).toBeVisible();
   await expectAccessible(page);
 
-  await tryOne(page, 'A dependency arrives on a date');
+  await tryOne(page, 'A dependency arrives on another day');
   await choose(page, 'What arrives', /hosting company/);
   await giveDay(page, 'When it arrives', '2027-05-03');
   // The answer first: the end date with its forecast, and what that is by the contract. It is the plan's own day.
@@ -284,7 +284,7 @@ test('F4e: moving it into the Schedule as one change, undo, and the move refused
   await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is \u2068?50%\u2069? done$/ })).toBeVisible();
   await expect(main(page).getByText('As worked out when it was moved, on the plan as it was then.')).toBeVisible();
   // Its result is the one worked out when it was moved, not against the plan it changed.
-  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date instead of 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moved to 31 August, its contract date instead of 26 September'));
   await expectAccessible(page);
   const after = await planOf(page.request);
   const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;

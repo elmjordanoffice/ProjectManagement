@@ -267,9 +267,12 @@ describe('how a row stands', () => {
   it('is late before all else, with what it waits for', () => {
     expect(stands({ late: true, due: '2027-02-28', waiting: true }, ['Client review'])).toEqual(['late', '10 days late', 'waits for Client review']);
   });
-  it('waits, and names what for once its planned day has come', () => {
+  it('waits, and always names what for, in ink once its planned day has come', () => {
     expect(stands({ waiting: true, start: '2027-03-01' }, ['Client review'])).toEqual(['open', 'Waits for Client review', '']);
-    expect(stands({ waiting: true, start: '2027-04-01' }, ['Client review'])).toEqual(['open', 'Waiting', '']);
+    expect(stands({ waiting: true, start: '2027-04-01' }, ['Client review'])).toEqual(['open', 'Waits for Client review', '']);
+    expect(stands({ waiting: true, start: '2027-04-01' })).toEqual(['open', 'Waiting', '']);
+    const tone = (start: string) => standingOf({ task: task({ waiting: true, start }), waits: ['Client review'] }, today, w).tone;
+    expect([tone('2027-03-01'), tone('2027-04-01')]).toEqual(['ink', 'mute']);
   });
   it('should have started where nothing holds it up', () => {
     expect(stands({ start: '2027-03-01', behind: true })[1]).toBe('Should have started 1 Mar');

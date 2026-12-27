@@ -42,7 +42,7 @@ export const whatIfAr: typeof whatIfEn = {
   kinds: {
     duration: 'مهمة تستغرق مدة أطول أو أقصر',
     start: 'مهمة تبدأ لاحقًا أو مبكرًا',
-    dependency: 'اعتمادية تصل في موعد',
+    dependency: 'اعتمادية تصل في يوم آخر',
     assumption: 'افتراض يتبيّن خطؤه',
     duty: 'التزام على العميل يتأخر',
     overlap: 'تنفيذ مهمتين معًا',
