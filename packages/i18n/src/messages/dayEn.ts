@@ -104,7 +104,6 @@ export const dayEn = {
     acceptItems: 'Look at them',
     says: '{name} says {date}',
     due: 'Due {date}',
-    dueOr: 'Due {date} or {other}',
     delivered: 'Delivered {date}',
     reviewEnded: 'Its review ended {date}',
     decideBy: 'Decide by {date}',

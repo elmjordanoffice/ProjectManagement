@@ -58,6 +58,12 @@ describe('the closure pack’s words', () => {
     expect(packMilestoneLine('ar', { ...line, doneOn: null })).toContain('أُنجز');
   });
 
+  it('gives both days of a milestone the contract dates twice, each with its clause', () => {
+    const line = { name: 'Testing release', dueOn: '2027-06-15', clause: 'Clause 4.3', dueOr: { on: '2027-06-22', clause: 'Annex B, M4' }, done: false, doneOn: null, acceptance: { how: 'none' as const, on: null, by: null, clause: null } };
+    expect(packMilestoneLine('en', line)).toBe('Testing release: due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); not done yet.');
+    expect(packMilestoneLine('ar', line)).toMatch(/15 يونيو 2027 \(البند 4\.3\) أو 22 يونيو 2027 \(الملحق ب، .?M4.?\)/);
+  });
+
   it('writes code’s own letter in either language', () => {
     expect(codeLetter('en', { party: Q, org: 'Sarab Systems', agreement: 'Qamar lab results app agreement', answerBy: '2027-03-24' })).toBe(
       'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by 24 March 2027.',

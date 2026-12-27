@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { deputyDoneWords, interpolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
+import { deputyDoneWords, formatDate, interpolate, isolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
 import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
@@ -36,6 +36,10 @@ export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetO
   const settle = (key: string) => setSettled((was) => [...was, key]);
   const words = page.words[laid.language];
   const stale = page.status === 'draft' && page.deputy && !!words?.stale && !settled.includes(OPENING);
+  // What the opening is silent on, as it stands: written anew, it is read again.
+  const silent = page.notes.unsaid[laid.language] ?? [];
+  const silence = `unsaid:${silent.map((w) => w.id).join()}:${words?.summary?.text ?? ''}`;
+  const unsaid = settled.includes(silence) ? [] : silent;
   const asides = new Map(laid.blocks.flatMap((b) => { const of = asideOf(b); return of ? [[b.key as string, of] as const] : []; }));
   const isSettled = (key: string) => {
     const of = asides.get(key);
@@ -43,8 +47,8 @@ export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetO
   };
   const { owed, rest } = arranged(sheet);
   const order = [...owed, ...rest, ...sheet.nothing].map((p) => p.key);
-  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => asides.has(key) && !isSettled(key))];
-  return { waits, stale, asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
+  const waits = page.status !== 'draft' ? [] : [...(stale || unsaid.length ? [OPENING] : []), ...order.filter((key) => asides.has(key) && !isSettled(key))];
+  return { waits, stale, unsaid, leaveUnsaid: () => settle(silence), asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
 }
 export type ToSettle = ReturnType<typeof useToSettle>;
 
@@ -76,7 +80,7 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   useEnded(page.drafting, ended ? deputyDoneWords(locale).report[ended] : null);
   if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
   return (keys) => {
-    if (keys[0] === OPENING) return { asks: settling.stale, words: <Opening {...props} /> };
+    if (keys[0] === OPENING) return { asks: settling.waits.includes(OPENING), words: <Opening {...props} /> };
     const lines = keys.flatMap((key) => quietLines(locale, m, page, laid, settling, key));
     const asks = keys.filter((key) => settling.waits.includes(key));
     const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
@@ -185,9 +189,16 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const writing = page.drafting || write.isPending ? <Quiet>{`${w.writing} ${done.own}`}</Quiet> : null;
   const unwritten = page.ended[laid.language] === 'failed' ? <Quiet>{done.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
+  // What the opening is silent on, each with its day, whichever card says it.
+  const silent = settling.unsaid.map((p) => (
+    <Words key={p.id} as="note" record="whole" style={{ marginBottom: 6 }}>
+      {interpolate(w.unsaid.line, { name: isolate(p.name), due: formatDate(locale, p.due, 'long') })}
+    </Words>
+  ));
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {silent}
         {writing ?? unwritten}
         <Acts>
           {writing ? null : (
@@ -195,7 +206,13 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
               {w.again}
             </Second>
           )}
-          <Act small onPress={() => settling.settle(OPENING)}>
+          <Act
+            small
+            onPress={() => {
+              settling.settle(OPENING);
+              if (settling.unsaid.length) settling.leaveUnsaid();
+            }}
+          >
             {w.stale.keep}
           </Act>
           <Act small onPress={onWords} landing="words">
@@ -220,11 +237,34 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const hand = all.filter((x) => x.origin && x.origin !== 'deputy');
   const by = hand.find((x) => x.by)?.by ?? null;
   const wrote = has?.handWritten ? [w.byHand, by ? interpolate(w.changedBy, { name: personName(locale, by) }) : null].filter(Boolean).join(' ') : hand.length === all.length && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
-  return (
-    <View>
+  const whose = (
+    <>
       <Quiet>{none ? w.none : wrote}</Quiet>
       {has && !none && has.dropped > 0 ? <Quiet>{pluralise(locale, w.kept, has.dropped)}</Quiet> : null}
       {unwritten}
+    </>
+  );
+  if (silent.length)
+    return (
+      <View style={{ rowGap: 14 }}>
+        <NoteCard id={OPENING} title={w.unsaid.title} body={w.unsaid.body}>
+          {silent}
+          <Acts>
+            <Second small onPress={onWords} landing="words">
+              {w.change}
+            </Second>
+            <Act small onPress={settling.leaveUnsaid}>
+              {w.unsaid.keep}
+            </Act>
+          </Acts>
+          {failed}
+        </NoteCard>
+        <View>{whose}</View>
+      </View>
+    );
+  return (
+    <View>
+      {whose}
       <Acts>
         <Act small onPress={onWords} landing="words">
           {none ? w.write : w.change}

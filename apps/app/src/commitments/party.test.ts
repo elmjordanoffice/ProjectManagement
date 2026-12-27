@@ -99,8 +99,8 @@ describe('the Next step’s sentence', () => {
 
   it('gives both of the contract’s dates while neither is settled, on the row and in a link', () => {
     const both = { due: '2027-06-15', otherDue: '2027-06-22' };
-    expect(partyDate(en, 'en', { ...both, agreed: false })).toBe('Due 15\u00A0Jun or 22\u00A0Jun; the contract gives two dates');
-    expect(partyDate(ar, 'ar', { ...both, agreed: false })).toBe('الاستحقاق 15\u00A0يونيو أو 22\u00A0يونيو؛ وفي العقد موعدان');
+    expect(partyDate(en, 'en', { ...both, agreed: false })).toBe('Due 15 or 22\u00A0Jun; the contract gives two dates');
+    expect(partyDate(ar, 'ar', { ...both, agreed: false })).toBe('الاستحقاق 15 أو 22\u00A0يونيو؛ وفي العقد موعدان');
     const by = linksBetween([data, owed({ taskId: 'm4', name: 'Release for user acceptance testing', ...both })], [{ predecessorId: 'data', successorId: 'm4' }]);
     expect(by.get('data')!.next[0]).toMatchObject(both);
   });

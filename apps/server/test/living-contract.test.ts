@@ -469,6 +469,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2027-03-11', note: 'The agreement was signed.' })).rejects.toSatisfy(
       because('dateInFuture'),
     );
+    // The day the work starts (clause 3.1) is never the day it was signed: the contract gives that one itself, and saying they are one changes nothing.
+    for (const signedAtStart of [false, true])
+      await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2027-01-10', note: 'The agreement was signed.', signedAtStart })).rejects.toSatisfy(because('dayItStarts'));
     // What happened is the project manager's to say: a request for an event carries their note.
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: ' ' })).rejects.toSatisfy(
       (e) => code(e) === 'BAD_REQUEST',

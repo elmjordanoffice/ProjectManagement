@@ -566,7 +566,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
         <DatePanel key={open.key} row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
       ) : null}
       {open?.is === 'share' && share ? <SharePanel key={share.id} share={share} view={dates} clauses={clauses} readOnly={readOnly} onPrepare={() => setOpen({ is: 'event', id: share.id })} onClose={fromList('dates', true)} /> : null}
-      {open?.is === 'event' && share ? <EventPanel key={share.id} factId={share.id} label={share.trigger} today={today} onClose={shut} /> : null}
+      {open?.is === 'event' && share ? <EventPanel key={share.id} factId={share.id} label={share.trigger} signed={share.signed} today={today} onClose={shut} /> : null}
       {open?.is === 'promise' && promise ? (
         <PromisePanel
           key={promise.id}

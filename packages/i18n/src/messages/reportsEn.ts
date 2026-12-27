@@ -148,6 +148,8 @@ export const reportsEn = {
     milestoneDoneOn: 'Done on {date}.',
     milestoneDoneAlone: 'Done.',
     milestoneNotDone: 'Not done yet.',
+    /** The same beside its mark on the drawing. */
+    markNotDone: 'Not done yet',
     handoverDone: 'Handover is marked done.',
     handoverOpen: 'Handover is not marked done yet.',
     stillOpen: 'Open risks: {risks}. Open issues: {issues}. Open commitments: {commitments}.',
@@ -211,8 +213,6 @@ export const reportsEn = {
   /** The words drawn on a report's charts. */
   charts: {
     contract: '{date}, {source}',
-    /** Both dates of a milestone the contract dates twice, under its mark. */
-    twoDates: '{first} or {second}',
     spent: '{amount} spent',
     earned: '{amount} of work done',
     budget: 'Budget {amount}',

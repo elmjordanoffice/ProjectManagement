@@ -23,7 +23,7 @@ export const reportingEn = {
     atAGlanceFinished: 'What the sponsor sees: {finished}',
   },
   /** A date as a reason names it: with where the contract sets it, or alone. */
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}', either: '{first} or {second}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}' },
   /** The reasons, as the managers read them (section 9.2). */
   reasons: {
     key_date_missed: '{key} was due on {due} and is not done.',

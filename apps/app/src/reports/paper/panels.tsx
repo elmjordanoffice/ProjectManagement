@@ -48,7 +48,9 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
   const type = (to: string) => form.set({ typed: to });
   const value = readFigureInput(unit, typed, page.digits);
   const edits = page.actions.edit && figure.editable;
-  const target = sourceTarget(figure.source as never);
+  // A day of the contract's, changed here before that could no longer be done, still goes back to the records.
+  const goesBack = page.actions.edit && !!figure.edited;
+  const target = figure.contracts ? ({ kind: 'href', href: '/plan/contract?view=dates' } as const) : sourceTarget(figure.source as never);
   const { figure: change } = steps;
   const { error } = change.of(figure.key);
   const put = (next: LaidFigure['raw'], said: string) => {
@@ -60,7 +62,8 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
           onError: form.failed,
           onSuccess: () => {
             const before = figure.edited ? figure.raw : null;
-            say.success(said, { label: m.plan.undo, run: did(said, () => steps.later.figure(figure.key, before), () => steps.later.figure(figure.key, next)) });
+            const undo = figure.editable ? { label: m.plan.undo, run: did(said, () => steps.later.figure(figure.key, before), () => steps.later.figure(figure.key, next)) } : undefined;
+            say.success(said, undo);
             // They may be back at the list of figures by then, or in another one.
             goOn(onClose);
           },
@@ -75,12 +78,14 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
       title={figure.label}
       {...(back ? { back } : {})}
       foot={
-        edits ? (
+        edits || goesBack ? (
           <>
             <Acts>
-              <Second waiting={change.isPending} onPress={() => value !== null && put(value, interpolate(w.told.changed, { value: unit === 'date' ? formatDate(locale, String(value), 'long') : typed.trim() }))}>
-                {w.keep}
-              </Second>
+              {edits ? (
+                <Second waiting={change.isPending} onPress={() => value !== null && put(value, interpolate(w.told.changed, { value: unit === 'date' ? formatDate(locale, String(value), 'long') : typed.trim() }))}>
+                  {w.keep}
+                </Second>
+              ) : null}
               {figure.edited ? <Act onPress={() => put(null, w.told.back)}>{w.back}</Act> : null}
             </Acts>
             {error ? <NotSaved error={error} why={form.why ?? refused(error)} /> : null}
@@ -93,7 +98,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
           <Quiet>{w.says}</Quiet>
           <Words as="name">{figure.value}</Words>
           {figure.edited ? <Quiet>{[changedByHand(locale, figure.edited.by), interpolate(w.counted, { value: figure.computedText })].join(' ')}</Quiet> : null}
-          {page.actions.edit && !figure.editable ? <Quiet>{w.fixed}</Quiet> : null}
+          {page.actions.edit && !figure.editable ? <Quiet>{figure.contracts ? w.contracts : w.fixed}</Quiet> : null}
           {target && target.kind !== 'reasons' ? (
             <Acts>
               {target.kind === 'task' ? (
@@ -106,7 +111,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
                   {w.source}
                 </Act>
               ) : (
-                <Act href={target.href}>{w.source}</Act>
+                <Act href={target.href}>{figure.contracts ? w.openContract : w.source}</Act>
               )}
             </Acts>
           ) : null}

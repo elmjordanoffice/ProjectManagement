@@ -929,11 +929,20 @@ test('the project manager prepares a payment request for an event, with the day 
   await dateRow(await datesList(page), 'The fee, share by share', 'Signature').getByRole('button').first().click();
   await page.getByRole('dialog', { name: 'Signature', exact: true }).getByRole('button', { name: 'Prepare the payment request' }).click();
   const sheet = page.getByRole('dialog', { name: `Prepare the payment request for ${isolate('Signature')}` });
+  // It starts from the day the contract says it was made, and says that this is where the day comes from.
+  const signed = sheet.getByRole('textbox', { name: 'It was signed on' });
+  await expect(signed).toHaveValue('1 December 2026');
+  await expect(sheet.getByText('The contract was made on 1 December 2026. If it was signed on another day, change it.')).toBeVisible();
+  await signed.fill('');
   await expect(sheet.getByRole('button', { name: 'Prepare' })).toBeDisabled();
-  await sheet.getByRole('textbox', { name: 'It happened on' }).fill('2027-03-11');
+  await signed.fill('2027-03-11');
   await expect(sheet.getByText('That day hasn’t come yet. Enter a date no later than today.')).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Prepare' })).toBeDisabled();
-  await sheet.getByRole('textbox', { name: 'It happened on' }).fill('2027-01-10');
+  // The day the work starts is never taken for the day it was signed.
+  await signed.fill('2027-01-10');
+  await expect(sheet.getByText('10 January 2027 is the day the contract starts, not the day it was signed. The contract was made on 1 December 2026.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Prepare' })).toBeDisabled();
+  await signed.fill('2026-12-01');
   await sheet.getByRole('textbox', { name: 'What happened' }).fill('The agreement was signed.');
   await sheet.getByRole('button', { name: 'Prepare' }).click();
   await expect(page.getByText('The payment request is composed.').first()).toBeAttached();
@@ -943,6 +952,8 @@ test('the project manager prepares a payment request for an event, with the day 
   await expect(page.getByText('Payment request 2').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('SAR 480,000.00').first()).toBeVisible();
   await expect(page.getByText('The agreement was signed.').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('On 1 December 2026').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('10 January 2027')).toHaveCount(0);
 });
 
 test('J3: the co-manager changes a rule and edits a draft; approving and marking as sent are the project manager’s', async ({ page }) => {
@@ -1268,7 +1279,7 @@ test('a payment request that was cancelled is made again where the project manag
   await switchTo(page, 'layla', `/plan/documents/outgoing/${eventRequestId}`);
   await again.click();
   const day = page.getByRole('dialog', { name: `Prepare the payment request for ${isolate('Signature')}` });
-  await expect(day.getByRole('textbox', { name: 'It happened on' })).toHaveValue('10 January 2027');
+  await expect(day.getByRole('textbox', { name: 'It was signed on' })).toHaveValue('1 December 2026');
   await expect(day.getByRole('textbox', { name: 'What happened' })).toHaveValue('The agreement was signed.');
   await day.getByRole('button', { name: 'Prepare' }).click();
   await day.getByRole('button', { name: 'Open it' }).click();

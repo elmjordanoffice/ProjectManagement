@@ -68,6 +68,13 @@ export const reportPaperEn = {
     write: 'Write them',
     again: 'Write it again',
     ask: 'Ask Deputy for them',
+    /** Our own work, in a report for the client, that the opening is silent on though its day has passed. */
+    unsaid: {
+      title: 'The opening leaves out a day that has passed',
+      line: '{name} was due on {due} and isn’t done.',
+      body: 'The report says it further down. Whoever reads only the opening would think that all is on time.',
+      keep: 'Leave it as it is',
+    },
     stale: { title: 'The records changed after this was written', body: 'Read it against the sheet, or have it written again.', keep: 'Keep the words' },
     aside: { internal: 'Marked as ours alone', not_whole_team: 'Not for the whole team' },
     asideBody: { internal: 'It is in this report only if you say so.', not_whole_team: 'It is in this report only if you say so.' },
@@ -89,6 +96,8 @@ export const reportPaperEn = {
     /** The organisation no longer knows who did. */
     byHand: 'Changed by hand.',
     fixed: 'This one always follows the records.',
+    contracts: 'The contract gives this date. Put it right there, then bring the report’s figures up to today.',
+    openContract: 'Open the contract',
     source: 'Open where it comes from',
     other: 'Say something else',
     keep: 'Keep this',

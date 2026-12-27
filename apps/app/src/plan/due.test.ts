@@ -30,8 +30,8 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
   it('gives both of the contract’s dates while neither is settled, never one of them as the date', () => {
     const release = { due: '2027-06-15', other: '2027-06-22', planned: '2027-06-17', today: TODAY, overdue: false };
     const plain = (parts: ReturnType<typeof dueParts>) => said(parts).map((x) => String(x).replace(/\u00a0/g, ' '));
-    expect(plain(dueParts('en', words, release))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates', 'planned 17 Jun']);
-    expect(plain(dueParts('ar', ar.commitments, release))[0]).toBe('الاستحقاق 15 يونيو أو 22 يونيو؛ وفي العقد موعدان');
+    expect(plain(dueParts('en', words, release))).toEqual(['Due 15 or 22 Jun; the contract gives two dates', 'planned 17 Jun']);
+    expect(plain(dueParts('ar', ar.commitments, release))[0]).toBe('الاستحقاق 15 أو 22 يونيو؛ وفي العقد موعدان');
     expect(plain(dueParts('en', words, { ...release, other: null }))[0]).toBe('Due 15 Jun');
   });
 

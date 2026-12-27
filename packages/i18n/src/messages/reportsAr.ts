@@ -146,6 +146,7 @@ export const reportsAr: typeof reportsEn = {
     milestoneDoneOn: 'أُنجز في {date}.',
     milestoneDoneAlone: 'أُنجز.',
     milestoneNotDone: 'لم يُنجَز بعد.',
+    markNotDone: 'لم يُنجَز بعد',
     handoverDone: 'سُجِّل التسليم النهائي منجزًا.',
     handoverOpen: 'لم يُسجَّل التسليم النهائي منجزًا بعد.',
     stillOpen: 'المخاطر المفتوحة: {risks}. المشكلات المفتوحة: {issues}. الالتزامات المفتوحة: {commitments}.',
@@ -205,7 +206,6 @@ export const reportsAr: typeof reportsEn = {
   },
   charts: {
     contract: '{date}، {source}',
-    twoDates: '{first} أو {second}',
     spent: 'أُنفق {amount}',
     earned: 'عمل قيمته {amount}',
     budget: 'الميزانية {amount}',

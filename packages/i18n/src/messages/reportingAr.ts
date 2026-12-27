@@ -20,7 +20,7 @@ export const reportingAr: typeof reportingEn = {
     atAGlance: 'ما يراه الراعي: «{status}» منذ {date}.',
     atAGlanceFinished: 'ما يراه الراعي: {finished}',
   },
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}', either: '{first} أو {second}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}' },
   reasons: {
     key_date_missed: 'كان موعد {key} في {due}، ولم يُنجَز بعد.',
     spent_over_budget: 'تجاوزت التكاليف المسجّلة، وقدرها {spent}، الميزانيةَ كلها، وقدرها {budget}.',

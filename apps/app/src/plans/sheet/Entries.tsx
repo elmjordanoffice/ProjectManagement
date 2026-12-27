@@ -5,6 +5,7 @@ import { contractSource, joinList, lateByText, planCellText, planPageWords, slip
 import { Noted, useLook, Words, type Tone } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { useMargin } from '../../kit/sheet';
+import { twoDays } from '../marks';
 import { releaseCell } from '../releaseCells';
 import { CitesAfter, CitesBeside } from './Cites';
 import { Unwritten } from './Lines';
@@ -34,8 +35,8 @@ function useCell(section: string) {
   const marks = desk.version.status === 'draft' ? desk.page.marks.filter((x) => x.section === section) : [];
   return (row: TableRow, column: ColumnDef): Said => {
     const value = (row.cells[column.key] ?? '').trim();
-    const said: readonly PlanMark[] = marks.filter((x) => x.entryId === row.id && x.column === column.key);
-    const two = said.find((x) => x.kind === 'two_dates');
+    const said: readonly PlanMark[] = marks.filter((x) => x.entryId === row.id && x.column === column.key && x.kind !== 'two_dates');
+    const two = twoDays(marks, section, row, column.key);
     const late = said.find((x) => x.kind === 'late');
     const at = { locale, today: asOf };
     if (two) {

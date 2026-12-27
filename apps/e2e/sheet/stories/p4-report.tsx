@@ -5,14 +5,19 @@ import { Refused, served, type Answers } from '../served';
 
 const { draft, flagged, edited, hana, approved, sent, monthly, weekly, steering, sponsor, closure, salma, omar } = pages;
 const page = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/report/reports/r1', params: { id: 'r1', ...params }, answers: { ...project, 'reports.rules': rules, 'reports.list': ({ view }: { view: 'drafts' | 'sent' }) => lists.scheduled[view], ...answers } }, () => <ReportPage id="r1" />);
-/** The notes are in the reader's language, so each has its own answer. */
-const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}): Answers => ({ 'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...of[locale], ended: {}, ...over }) });
+/** The notes are in the reader's language, so each has its own answer. An opening given here says the day that has passed, unless it is `silent` on it. */
+const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}, silent = !('words' in over)): Answers => ({
+  'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => {
+    const was: Served = of[locale];
+    return { ...was, ended: {}, ...(was.view === 'manager' && !silent ? { notes: { ...was.notes, unsaid: {} } } : null), ...over };
+  },
+});
 const words = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> | null) => ({ words: Object.fromEntries((['en', 'ar'] as const).map((l) => [l, over && of.en.words[l] ? { ...of.en.words[l], ...over } : null])) as Managed['words'] });
 const nothing = Object.fromEntries(Object.keys(draft.en.actions).map((k) => [k, false])) as Managed['actions'];
 const deputyWrote = (text: string) => ({ text, origin: 'deputy' as const, by: null, refs: [] });
 const SUMMARY = {
-  en: { summary: deputyWrote('The solution design is still being written. It hasn’t reached you for review yet.'), points: [deputyWrote('Integration, the next milestone, is due on 30 April 2027.'), deputyWrote('We need your review of the design within 10 working days of getting it.')] },
-  ar: { summary: deputyWrote('ما زال تصميم الحل قيد الكتابة، ولم يصلكم للمراجعة بعد.'), points: [deputyWrote('موعد اكتمال التكامل، وهو المَعلَم التالي، 30 أبريل 2027.')] },
+  en: { summary: deputyWrote('The solution design was due on 7 March and is still being written. It hasn’t reached you for review yet.'), points: [deputyWrote('Integration, the next milestone, is due on 30 April 2027.'), deputyWrote('We need your review of the design within 10 working days of getting it.')] },
+  ar: { summary: deputyWrote('كان موعد تصميم الحل 7 مارس، وما زال قيد الكتابة، ولم يصلكم للمراجعة بعد.'), points: [deputyWrote('موعد اكتمال التكامل، وهو المَعلَم التالي، 30 أبريل 2027.')] },
 };
 const written = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> = {}): Partial<Managed> => ({ words: { en: { ...of.en.words.en!, ...SUMMARY.en, handWritten: false, dropped: 0, stale: false, ...over }, ar: { ...of.en.words.ar!, ...SUMMARY.ar, handWritten: false, dropped: 0, stale: false, ...over } } });
 
@@ -24,7 +29,7 @@ const course = (): Answers => {
     return { version: next.en.version, title: next.en.title };
   };
   return {
-    'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...at[locale], ended: {}, ...written(at) }),
+    'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...at[locale], ended: {}, notes: { ...at[locale].notes, unsaid: {} }, ...written(at) }),
     'reports.approve': () => to(approved),
     'reports.setEntries': () => to(draft),
     'reports.setBlocks': () => to(edited),
@@ -43,8 +48,10 @@ const both = { 'reportDelivery.links': links.live };
 export default {
   /** As it was written from the records, with an opening of Deputy's. */
   draft: page(got(draft, written(draft))),
-  /** While Deputy is off, only what is written by rule stands there. */
+  /** While Deputy is off, only what is written by rule stands there. Its opening is silent on the day that has passed. */
   byHand: page(got(draft)),
+  /** Deputy's opening tells of the work and not of its day, which has passed. */
+  silent: page(got(draft, written(draft, { summary: deputyWrote('The solution design is still being written. It hasn’t reached you for review yet.') }), true)),
   /** Pressing goes all the way: settle, approve, take it, mark it as sent. */
   course: page(course()),
   /** Something of ours is in it, and the opening was written before the records changed. */

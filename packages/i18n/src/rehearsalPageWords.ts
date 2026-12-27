@@ -3,6 +3,7 @@
  * to fail bites, what it moves and what could change it, the four answers, and the letters a person sends. Deputy's
  * sentences are the record's and stand as they are; `rehearsalWords.ts` has code's own sentence for each sign.
  */
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
@@ -85,7 +86,6 @@ const words = {
       need: { past: 'Now. {number} was needed by {date}.', ahead: '{in}. {number} is needed by {date}.' },
       asked: { past: 'Now. Needed by {date}: {title}', ahead: '{in}. Needed by {date}: {title}' },
       two: '{dates}. The contract holds both.',
-      either: '{one} or {two}',
       holidays: 'No date. The Schedule holds no holidays.',
       leftOut: ['No date. The contract leaves public holidays out of its working days', ' and the Schedule holds none.'],
       penalised: '{when} A delay penalty applies',
@@ -190,7 +190,6 @@ const words = {
       need: { past: 'الآن، فقد كانت الاعتمادية {number} مطلوبة بحلول {date}.', ahead: '{in}، فالاعتمادية {number} مطلوبة بحلول {date}.' },
       asked: { past: 'الآن. كان مطلوبًا بحلول {date}: {title}', ahead: '{in}. مطلوب بحلول {date}: {title}' },
       two: '{dates}، والموعدان كلاهما في العقد.',
-      either: '{one} أو {two}',
       holidays: 'بلا موعد، فالجدول الزمني لا يتضمن أي عطلة.',
       leftOut: ['بلا موعد. لا يحسب العقد العطل الرسمية من أيام العمل', ' ولا يتضمن الجدول الزمني أي عطلة.'],
       penalised: '{when} وعليه غرامة تأخير',
@@ -240,7 +239,7 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     return n <= 0 ? w.in.today : n === 1 ? w.in.tomorrow : pluralise(locale, w.in.days, n);
   };
   /** "15 or 22 June": the month once where the two share it. */
-  const either = (one: string, two: string) => interpolate(w.when.either, { one: one.slice(0, 7) === two.slice(0, 7) ? count(Number(one.slice(8))) : day(one), two: day(two) });
+  const either = (one: string, two: string) => bothDays(locale, one, two, { day });
   /** When it bites, in a line. `named`: the name over it already says which work it is. */
   const whenOf = ({ key, facts: f }: SignWordsInput, named = false): string => {
     const due = named ? w.when.its : w.when;
@@ -258,7 +257,7 @@ export function rehearsalPageWords(locale: Locale, today: string) {
       case 'dependency_soon':
         return interpolate(w.when.need[past ? 'past' : 'ahead'], { ...at, in: f.date ? inDays(f.date) : '' });
       case 'two_dates':
-        return interpolate(w.when.two, { dates: f.date && f.altDate ? either(...((f.date < f.altDate ? [f.date, f.altDate] : [f.altDate, f.date]) as [string, string])) : '' });
+        return interpolate(w.when.two, { dates: f.date && f.altDate ? either(f.date, f.altDate) : '' });
       case 'holidays_missing':
         return w.when.holidays;
       case 'acceptance_without_silence_rule':

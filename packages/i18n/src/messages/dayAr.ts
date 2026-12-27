@@ -103,7 +103,6 @@ export const dayAr = {
     acceptItems: 'عرضها',
     says: 'حسب تقدير {name}: {date}',
     due: 'الاستحقاق {date}',
-    dueOr: 'الاستحقاق {date} أو {other}',
     delivered: 'سُلّم في {date}',
     reviewEnded: 'انتهت مراجعته في {date}',
     decideBy: 'القرار مطلوب حتى {date}',

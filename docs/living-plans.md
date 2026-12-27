@@ -381,7 +381,7 @@ An acceptance is frozen once its payment request is approved.
 
 ### 6.3 Payments not tied to an acceptance
 
-The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
+The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note. The share paid on signature starts from the day the contract's own words say it was made ("is made on 1 December 2026", `packages/domain/src/agreementDay.ts`), which the project manager can change. The day the contract starts is never taken for it: where the contract gives both, the start is refused, and where it gives only the start, a person says that it was signed on that day too. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
 
 ### 6.4 Lifecycle
 

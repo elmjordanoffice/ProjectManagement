@@ -4,6 +4,7 @@
  * dates that fall on one day are said once with every basis they have, and a date the contract gives twice is always
  * said as two. The dates come from the project's records; this only says them.
  */
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { slipAr } from './messages/slipAr';
@@ -59,13 +60,9 @@ export function slipDay({ locale, today }: SlipReader, on: string, brief = false
 
 /** The contract's date: "30 April", or both while it gives two, "15 or 22 June". */
 export function slipDue(at: SlipReader, due: SlipDue, brief = false): string {
-  const first = slipDay(at, due.on, brief);
-  if (!due.or || due.or === due.on) return first;
-  const second = slipDay(at, due.or, brief);
-  const { either } = slipWords(at.locale);
-  // Two days of one month name it once, and stay in one piece.
-  if (due.on.slice(0, 7) === due.or.slice(0, 7)) return interpolate(either, { first: first.split(NBSP)[0]!, second }).replaceAll(' ', NBSP);
-  return interpolate(either, { first, second });
+  const said = bothDays(at.locale, due.on, due.or, { day: (on) => slipDay(at, on, brief) });
+  // Two days of one month stay in one piece.
+  return due.or && due.on.slice(0, 7) === due.or.slice(0, 7) ? said.replaceAll(' ', NBSP) : said;
 }
 
 /** How many days a landing is past its date: "37 days late", "7 days early", "on its date". Against two dates it gives both counts, because neither is settled. */

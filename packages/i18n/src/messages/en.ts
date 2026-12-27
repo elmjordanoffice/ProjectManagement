@@ -1273,6 +1273,17 @@ export const en = {
   payment: {
     prepareTitle: 'Prepare the payment request for {label}',
     prepareBody: 'Enter the day the event happened, with a note saying what happened. Almodeer never works this day out.',
+    /** The share paid when the agreement is signed: its day comes from the contract's own words, or from a person. */
+    signed: {
+      made: 'The contract was made on {date}. If it was signed on another day, change it.',
+      ask: 'Enter the day the agreement was signed. The contract doesn’t give it.',
+      on: 'It was signed on',
+      starts: '{date} is the day the contract starts, not the day it was signed. The contract was made on {made}.',
+      startsToo: '{date} is the day the contract starts. Was it signed on that day too?',
+      same: 'Yes, on the same day',
+      other: 'No, on another day',
+      note: 'The agreement was signed.',
+    },
     happenedOn: 'It happened on',
     note: 'What happened',
     noteNeeded: 'Say what happened.',
@@ -1821,6 +1832,7 @@ export const en = {
     quoteTooShort: 'Select at least 10 characters of the clause, so the quote can be found again.',
     quoteNotFound: 'This text isn’t in the passage word for word. Select it from the clause itself.',
     dateInFuture: 'That day hasn’t come yet. Enter a date no later than today.',
+    dayItStarts: 'That is the day the contract starts. Enter the day it was signed.',
     beforeApproval: 'It can’t have been sent before it was approved. Enter the day of the approval or a later one.',
     beforeSent: 'It can’t have been paid before it was sent. Enter the day it was sent or a later one.',
     beforeDefects: 'A new delivery comes after the defects were listed. Enter the day they were listed or a later one.',

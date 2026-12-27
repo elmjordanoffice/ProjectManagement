@@ -96,19 +96,26 @@ export const computedOnly = (source: Pick<FigureSource, 'measure'>) => source.me
 /** A figure as code composed it: the row `report_figure` keeps. */
 export interface FigureSpec {
   key: string;
-  /** In English, for the row; the app and the files label a figure by its role in their own language. */
+  /** In English, for the row; the app and the files label a figure by its role in their own language. The same fact has the same label wherever a report gives it (`sameFact`). */
   label: string;
   unit: FigureUnit;
   source: FigureSource;
   computed: FigureValue;
 }
 
+/** The record a figure is about: a task for its own figures and for its acceptance's, and any other source as it stands. */
+const recordOf = (source: FigureSource) => ('taskId' in source && source.taskId !== null ? source.taskId : JSON.stringify(source));
+
+/** Whether two figures of a report give the same fact, the day a milestone was done in Milestones and in what changed since: one changed by hand changes the other too. */
+export const sameFact = (a: Omit<FigureSpec, 'key'>, b: Omit<FigureSpec, 'key'>) =>
+  a.label === b.label && a.unit === b.unit && JSON.stringify(a.computed) === JSON.stringify(b.computed) && recordOf(a.source) === recordOf(b.source);
+
 /** One record a block lists: its id, its name as the project holds it, the keys of its figures by role, and what code knows of it. */
 export interface ContentRow {
   id: string;
   name: string;
   figures: Record<string, string>;
-  /** Words code chose for it: `done`, `late`, `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
+  /** Words code chose for it: `done`, `late`, `passed` (work of ours past its day, in a client's report), `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
   tags: string[];
   /** A clause, a number or a rating, as the record holds it. */
   source?: string | null;
@@ -191,6 +198,25 @@ export interface ListBlock {
   upTo?: { on: string; later: number; undated: number; cut: number };
 }
 export const isListBlock = (b: ContentBlock): b is ListBlock => (LIST_BLOCKS as readonly string[]).includes(b.key);
+
+/** The parts whose rows give a date with the clause that sets it. */
+const DATED_BY_CLAUSE: readonly ContentBlockKey[] = ['milestones', 'milestones_expected', 'milestone', 'work', 'we_owe', 'you_owe', 'coming_up', 'releases'];
+
+/**
+ * The figures of a report that are the contract's own dates. Nobody changes one by hand: the report would name the clause beside
+ * a day the clause doesn't give, and give two days for one date. It is put right in the contract, and the report composed again.
+ */
+export function contractDates(blocks: readonly ContentBlock[]): Set<string> {
+  const keys = new Set<string>();
+  for (const block of blocks) {
+    const rows = !DATED_BY_CLAUSE.includes(block.key) ? [] : block.key === 'work' ? block.next : 'rows' in block ? block.rows : [];
+    for (const { figures: f, source, otherSource } of rows) {
+      if (source) for (const key of [f.due, f.contract, f.on]) if (key) keys.add(key);
+      if (otherSource && f.other) keys.add(f.other);
+    }
+  }
+  return keys;
+}
 
 export type ContentBlock =
   | { key: 'heading'; project: string; code: string; organisation: string; party: string | null; preparedBy: string }

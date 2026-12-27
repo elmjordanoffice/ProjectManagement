@@ -65,6 +65,8 @@ export const planPageEn = {
     took: 'Line {number} of “{section}” was taken out',
     add: 'Add a line',
     done: 'Done',
+    /** Under a day the contract gives twice: what is typed over it doesn't settle which holds. */
+    twoDays: 'The contract gives {first} and {second}. Both stand here until one is settled.',
     /** Someone else saved the same section. */
     meanwhile: 'Someone else changed “{section}” while you were writing in it.',
   },

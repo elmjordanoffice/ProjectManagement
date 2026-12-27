@@ -4,6 +4,7 @@
  * Which words fit a record is worked out by code; the entries' own words are never changed. In Arabic a risk and an
  * assumption are masculine, an issue and a dependency feminine, and each line about them agrees.
  */
+import { bothDays } from './bothDays';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { firstName, isolateName, joinList, names, personName } from './names';
@@ -114,7 +115,7 @@ const words = {
       became: 'What this became',
       came: 'What this came from',
       due: 'Due {date}',
-      dueOr: 'Due {date} or {or}, not settled',
+      dueOr: 'Due {date}, not settled',
       question: 'A question for {name}, in the contract',
       questionAny: 'A question for the client, in the contract',
       way: 'A way to fail, in the Rehearsal room',
@@ -322,7 +323,7 @@ const words = {
       became: 'ما صار إليه',
       came: 'ما نشأ عنه',
       due: 'الموعد {date}',
-      dueOr: 'الموعد {date} أو {or}، ولم يُحسم',
+      dueOr: 'الموعد {date}، ولم يُحسم',
       question: 'سؤال إلى {name}، في العقد',
       questionAny: 'سؤال إلى العميل، في العقد',
       way: 'طريقة للتعثّر، في «غرفة التمرين»',
@@ -484,7 +485,7 @@ export function riskPageWords(locale: Locale, today: string) {
     startsOn: (on: string) => interpolate(w.wait.starts, { date: day(on) }),
     messageTo: (person: string | null) => (person ? interpolate(w.message.to, { name: isolateName(locale, firstName(person)) }) : w.message.client),
     questionFor: (person: string | null) => (person ? interpolate(w.tied.question, { name: isolateName(locale, firstName(person)) }) : w.tied.questionAny),
-    taskDue: (due: string | null, or: string | null) => (due ? (or && or !== due ? interpolate(w.tied.dueOr, { date: day(due), or: day(or) }) : interpolate(w.tied.due, { date: day(due) })) : null),
+    taskDue: (due: string | null, or: string | null) => (due ? interpolate(or && or !== due ? w.tied.dueOr : w.tied.due, { date: bothDays(locale, due, or, { day }) }) : null),
     /** An entry this one is tied to: "Dependency, no owner", "Risk, Yousef Karim". */
     tiedAs: (kind: string, at: { lacks: 'owner' | 'verifier' | null; owner: string | null; status: string }) => interpolate(w.tied.entry, { kind, state: at.lacks ? within(w.lacks[at.lacks]) : at.owner ? isolateName(locale, at.owner) : within(at.status) }),
     /** How an entry ended, and when: "Resolved on 2 March." */

@@ -70,6 +70,7 @@ export * from './betweenSides';
 export * from './deliverableMilestone';
 export * from './namedFiles';
 export * from './openQuestion';
+export * from './agreementDay';
 export * from './contractBrief';
 export * from './deliverableTerms';
 export * from './conversation';

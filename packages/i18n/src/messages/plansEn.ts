@@ -229,6 +229,7 @@ export const plansEn = {
       rhythmNoSource: '“{rhythm}”',
       openRhythm: 'Not settled: the contract gives {rhythms}',
       note: '{name}: {says}',
+      twoDates: 'The contract gives two dates for {name}: {first} and {second}',
       /** Above the notes beside an approved version, which keeps the words it was approved with. */
       beside: 'What the project’s records say today. The approved version itself has not changed.',
     },

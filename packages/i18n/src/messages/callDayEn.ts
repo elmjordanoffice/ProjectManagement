@@ -24,7 +24,6 @@ export const callDayEn = {
   both: 'The contract holds both dates',
   recorded: 'Recorded today',
   neededBy: 'Needed by {date}',
-  or: '{date} or {other}',
   questions: 'Questions',
   answer: 'Answer: {answer}',
   alone: {

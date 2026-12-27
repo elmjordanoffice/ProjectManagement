@@ -19,6 +19,7 @@ import {
   expectedText,
   deliveredDayText,
   deliveredText,
+  dueDayText,
   forecastSentence,
   forecastTitle,
   formatDate,
@@ -49,7 +50,7 @@ import { periodWords } from '../delivery/document';
 import type { ReportChart } from '../exports/reportCharts';
 import { agileFigureLabel, agileName, releasesLines, sprintsLines, velocityLines } from './agileLayout';
 import { contentRule, flagOf, holdsFlaggedPart } from './compose';
-import { composedDay, computedOnly, isListBlock, type ContentBlock, type CustomTable, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
+import { composedDay, computedOnly, contractDates, isListBlock, type ContentBlock, type CustomTable, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
 
 /** A figure row as stored, with who edited it by hand. */
 export interface FigureRow {
@@ -74,8 +75,10 @@ export interface LaidFigure {
   computed: FigureValue;
   /** Changed by hand to differ from the value computed. */
   edited: { by: string | null } | null;
-  /** Whether a manager may change it by hand: never the status, its "since" day or the forecast's dates. */
+  /** Whether a manager may change it by hand: never the status, its "since" day or the forecast's dates, and never a date the contract gives. */
   editable: boolean;
+  /** A date the contract gives, which is put right there. */
+  contracts?: true;
   /** Where it came from; none in a copy read outside our organisation (`outsideCopy`). */
   source: FigureSource | null;
 }
@@ -207,11 +210,15 @@ function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'
 
 /** The figures as the content shows them, in words. */
 class Shown {
+  private readonly contracts: ReadonlySet<string>;
+
   constructor(
     private readonly content: ReportContent,
     private readonly locale: Locale,
     private readonly money: { currency: string; digits: number },
-  ) {}
+  ) {
+    this.contracts = contractDates(content.blocks);
+  }
 
   raw(key: string | undefined): FigureValue {
     if (!key) return null;
@@ -228,9 +235,15 @@ class Shown {
     return typeof v === 'string' ? v : null;
   }
 
+  /** The clause a date comes from. A day changed by hand has none: the clause gives another. */
+  clause(key: string | undefined, source: string | null | undefined): string | null {
+    return key && this.content.figures[key]?.edited ? null : (source ?? null);
+  }
+
   figure(key: string, label: string): LaidFigure | null {
     const f = this.content.figures[key];
     if (!f) return null;
+    const contracts = this.contracts.has(key);
     return {
       key,
       label,
@@ -240,7 +253,8 @@ class Shown {
       computedText: figureText(this.locale, f.unit, f.computedValue, this.money),
       computed: f.computedValue,
       edited: f.edited ? { by: f.editedBy } : null,
-      editable: !computedOnly(f.from),
+      editable: !computedOnly(f.from) && !contracts,
+      ...(contracts ? { contracts } : {}),
       source: f.from,
     };
   }
@@ -263,10 +277,11 @@ const sentences = (...parts: (string | null | false | undefined)[]) => parts.fil
 
 /** A row's due date in words, with where the contract sets it, and both dates while the contract gives two: "due 15 June 2027 (Clause 6.2) or 22 June 2027 (Annex B, M7); the contract gives two dates". Null with none. */
 function dueText(locale: Locale, r: ContentRow, shown: Shown, options: { role?: 'due' | 'contract'; length?: DateLength; sources?: boolean } = {}): string | null {
-  const due = shown.date(r.figures[options.role ?? 'due']);
+  const key = r.figures[options.role ?? 'due'];
+  const due = shown.date(key);
   if (!due) return null;
   const other = shown.date(r.figures.other);
-  return contractDateText(locale, { due, source: r.source ?? null, other: other ? { date: other, source: r.otherSource ?? null } : null }, { sources: options.sources ?? true, length: options.length });
+  return contractDateText(locale, { due, source: shown.clause(key, r.source), other: other ? { date: other, source: shown.clause(r.figures.other, r.otherSource) } : null }, { sources: options.sources ?? true, length: options.length });
 }
 
 /** When a row's work is expected, each date with what it rests on; null when the report gives none, as a client's does not. */
@@ -305,7 +320,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
                 ? interpolate(l.expectedNoDue, { name: name(r), expected })
                 : interpolate(l.milestoneOpenNoDate, { name: name(r) });
         const later = !r.tags.includes('done') && due && expected ? interpolate(l.expectedOn, { expected }) : null;
-        return line(r, sentences(head, r.tags.includes('late') && l.late, deliveredLine(locale, r, shown, content.audience, 'we'), later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
+        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, deliveredLine(locale, r, shown, content.audience, 'we'), later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
       });
     case 'milestones_expected':
       return block.rows.map((r) => {
@@ -322,7 +337,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
           sentences(
             interpolate(l.milestone, { name: alone(r) }),
             r.figures.baseline && interpolate(l.milestoneBaseline, { date: shown.text(r.figures.baseline) }),
-            contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), r.source) }),
+            contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), shown.clause(r.figures.contract, r.source)) }),
             r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : (deliveredLine(locale, r, shown, content.audience, 'we') ?? l.milestoneNotDone),
             expected && interpolate(l.expectedOn, { expected }),
             r.tags.includes('accepted') && l.accepted,
@@ -367,7 +382,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
         const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
-        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('overdue') && l.overdue), null);
+        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, r.tags.includes('overdue') && l.overdue), null);
       });
     case 'deliveries':
       return block.rows.map((r) => {
@@ -395,7 +410,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       );
     case 'coming_up':
       return block.rows.map((r) => {
-        const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? withSource(locale, shown.text(r.figures.on), r.source);
+        const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? withSource(locale, shown.text(r.figures.on), shown.clause(r.figures.on, r.source));
         return line(r, interpolate(l.comingUp, { name: name(r), on }), null);
       });
     case 'needs_from_sponsor':
@@ -704,8 +719,8 @@ function milestoneChart(locale: Locale, block: ListBlock, shown: Shown, content:
     const date = done ? shown.date(r.figures.done) : (delivered ?? due ?? expected);
     if (!date) return [];
     const late = r.tags.includes('late');
-    const dated = done ? short(date) : delivered ? deliveredDayText(locale, delivered, 'medium') : !due ? expectedOf(locale, r, shown)! : other ? interpolate(words(locale).charts.twoDates, { first: short(date < other ? date : other), second: short(date < other ? other : date) }) : short(date);
-    return [{ id: r.id, name: r.name, date, done, late, dateText: late ? `${dated} · ${messages(locale).visuals.late}` : dated }];
+    const dated = done ? short(date) : delivered ? deliveredDayText(locale, delivered, 'medium') : !due ? expectedOf(locale, r, shown)! : dueDayText(locale, date, other, 'medium');
+    return [{ id: r.id, name: r.name, date, done, late, dateText: late ? `${dated} · ${messages(locale).visuals.late}` : r.tags.includes('passed') ? `${dated} · ${l.markNotDone}` : dated }];
   });
   if (marks.length === 0) return null;
   const lines = rowLines(locale, block, shown, content, today);
@@ -843,7 +858,7 @@ export function outsideCopy(laid: LaidReport): LaidReport {
     blocks: laid.blocks.map((b) => ({
       ...b,
       lines: b.lines.map((l) => ({ ...l, source: null })),
-      figures: b.figures.map((f) => ({ ...f, computed: f.raw, computedText: f.value, edited: null, editable: false, source: null })),
+      figures: b.figures.map((f) => ({ ...f, computed: f.raw, computedText: f.value, edited: null, editable: false, contracts: undefined, source: null })),
     })),
   };
 }

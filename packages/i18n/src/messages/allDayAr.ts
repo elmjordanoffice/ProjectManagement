@@ -18,7 +18,7 @@ export const allDayAr = {
   projects: plural({ one: 'مشروعك', two: 'مشروعاك', few: 'مشاريعك', many: 'مشاريعك', other: 'مشاريعك الـ{count}' }),
   asked: plural({ one: 'وُجّه السؤال اليوم. ويظهر الموعد هنا بعد الرد.', two: 'سُئل عنهما اليوم. ويظهر الموعدان هنا بعد الرد.', other: 'سُئل عنها اليوم. وتظهر مواعيدها هنا بعد الرد.' }),
   lateBy: '{name}، {late}',
-  due: { on: 'الاستحقاق {date}', or: 'الاستحقاق {date} أو {other}' },
+  due: 'الاستحقاق {date}',
   more: plural({ one: 'ومهمة أخرى', two: 'ومهمتان أخريان', few: 'و{count} مهام أخرى', many: 'و{count} مهمة أخرى', other: 'و{count} مهمة أخرى' }),
   moreThings: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
   first: 'أولها: {question}',

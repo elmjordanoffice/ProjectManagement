@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { clauseLabel, closurePaperWords, formatDate, formatNumber, formatPercent, interpolate, isolateName, messages, packItemGiven, personName, pluralise, sumWords, type Locale } from '@almodeer/i18n';
+import { clauseLabel, closurePaperWords, dueDayText, formatDate, formatNumber, formatPercent, interpolate, isolateName, joinList, messages, packItemGiven, personName, pluralise, sumWords, type Locale } from '@almodeer/i18n';
 import { Diamond } from '../../drawings/marks';
 import { LateDays } from '../../drawings/terms';
 import { Noted, Part, Target, useLook, Words, type LineNote, type PartNote, type Press } from '../../kit';
@@ -135,6 +135,9 @@ function lateWords(language: Locale, late: number): string {
   return late === 0 ? w.onTime : pluralise(language, late > 0 ? w.late : w.early, Math.abs(late));
 }
 
+/** Where the contract gives a day, or each of its two. */
+const places = (language: Locale, clauses: readonly (string | null | undefined)[]): string | null => joinList(language, clauses.flatMap((c) => (c ? [clauseLabel(language, c)] : []))) || null;
+
 function Delivered({ of, language }: { of: readonly SheetMilestone[]; language: Locale }) {
   const w = closurePaperWords(language).sheet;
   return (
@@ -154,7 +157,7 @@ function Delivered({ of, language }: { of: readonly SheetMilestone[]; language: 
             ) : null}
             <Key
               of={[
-                ...(m.dueOn ? [{ mark: 'due' as const, words: w.due, lines: [day(language, m.dueOn), m.clause ? clauseLabel(language, m.clause) : null] }] : []),
+                ...(m.dueOn ? [{ mark: 'due' as const, words: w.due, lines: [dueDayText(language, m.dueOn, m.dueOr?.on).replaceAll(' ', '\u00a0'), places(language, [m.clause, m.dueOr?.clause])] }] : []),
                 m.doneOn ? { mark: 'live' as const, words: w.live, lines: [day(language, m.doneOn)] } : { mark: null, words: m.done ? w.noDay : w.notDone, lines: [] },
                 ...(accepted ? [{ mark: 'accepted' as const, words: accepted.how === 'deemed' ? w.deemed : w.accepted, lines: [accepted.on ? day(language, accepted.on) : null, accepted.clause ? clauseLabel(language, accepted.clause) : null, accepted.by ? personName(language, accepted.by) : null] }] : m.doneOn || m.done ? [{ mark: null, words: w.noAcceptance, lines: [] }] : []),
               ]}
@@ -352,7 +355,7 @@ function Open({ of, language, noteOf, spot }: { of: readonly OpenLine[]; languag
     <Noted role="list">
       {of.map((l, i) => {
         const note = noteOf?.(l);
-        const said = l.on && l.type !== 'entry' ? interpolate(w.open[l.type], { date: day(language, l.on) }) : null;
+        const said = l.on && l.type !== 'entry' ? interpolate(w.open[l.type], { date: dueDayText(language, l.on, l.or) }) : null;
         return (
           <Noted key={l.id} ref={spot?.(`line:${l.id}`)} role="listitem" notes={note ? [note] : []} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
             <Words record="whole" balance={false}>

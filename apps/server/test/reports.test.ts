@@ -85,13 +85,13 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     // Kick-off is done on the day it was done, 21 January, not the 17 January it was planned for; an open one has its due date alone.
     expect(milestones.lines.map((x) => x.text)).toEqual([
       'Project kick-off: done on 21 January 2027.',
-      // It is three days past, which the manager reads beside the draft and the client is never told.
-      'Solution design accepted: due 7 March 2027 (Annex B, M2).',
+      // Its day has passed: the client is told that it isn't done, and neither by how much nor when it is now expected.
+      'Solution design accepted: due 7 March 2027 (Annex B, M2). Not done yet.',
       'Integration complete: due 30 April 2027 (Annex B, M3).',
     ]);
     // Neither the planned 25 April nor the expected 30 May is in what the client gets: what is laid out, what is stored and what its words read.
     const stored = JSON.stringify((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
-    // Nor that anything of ours is late: not in words, and not as the mark a milestone's drawing takes.
+    // Nor is anything of ours called late: not in words, and not as the mark a milestone's drawing takes.
     for (const text of [JSON.stringify(page.laid), stored]) expect(text.replaceAll('"late":false', '')).not.toMatch(/25 April|30 May|2027-04-25|2027-05-30|expected|planned|\blate\b/i);
     expect(page.party).toBe('Qamar Health Cluster');
     // The manager reads beside the draft that it is now expected after its due date, in the interface's language, and that the client does not.
@@ -101,6 +101,33 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
       'This note is not in the report.',
     ]);
     expect((await get(id, 'ar')).notes.blocks.find((n) => n.block === 'milestones')!.notes.at(-1)).toBe('هذه الملاحظة ليست في التقرير.');
+  });
+
+  it('says of our own work past its day that it isn’t done yet, in both lists and languages, and asks the manager about an opening that is silent on it', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    let page = await get(id);
+    const line = (language: number, key: string) => page.laid[language]!.blocks.find((b) => b.key === key)!.lines.map((x) => x.text).find((x) => x.startsWith('Solution design accepted'));
+    for (const key of ['milestones', 'we_owe']) {
+      expect(line(0, key)).toBe('Solution design accepted: due 7 March 2027 (Annex B, M2). Not done yet.');
+      expect(line(1, key)).toMatch(/^Solution design accepted: .*7 مارس 2027.* لم يُنجَز بعد\.$/);
+    }
+    // With no opening words there is nothing that is silent.
+    expect(page.notes.unsaid).toEqual({ en: [], ar: [] });
+    const design = { id: planId('m2'), name: 'Solution design accepted', due: '2027-03-07' };
+    const say = async (language: 'en' | 'ar', summary: string) => {
+      await l.api('layla').reports.editWords.mutate({ id, version: page.version, language, summary, points: [] });
+      page = await get(id);
+    };
+    await say('en', 'Kick-off is done, and integration is next, on 30 April 2027. The review took until 17 March.');
+    await say('ar', 'اكتمل الانطلاق، والتكامل هو التالي في 30 أبريل 2027.');
+    expect(page.notes.unsaid).toEqual({ en: [design], ar: [design] });
+    // Its name says it in one language, and its day in the other.
+    await say('en', 'Solution design accepted is with you for review.');
+    await say('ar', 'كان موعد التصميم 7 مارس، ولم يكتمل بعد.');
+    expect(page.notes.unsaid).toEqual({ en: [], ar: [] });
+    // A report for our own side says Late, and asks nothing.
+    const { id: weekly } = await create({ kind: 'weekly_status', audience: 'team' });
+    expect((await get(weekly)).notes.unsaid).toEqual({ en: [] });
   });
 
   it('tells a client that their work waits, never that it is late, and names nothing of ours that holds it up', async () => {
@@ -228,22 +255,47 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
 
 describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
   it('shows a figure Hana changes as edited by hand, with the value Almodeer computed, and keeps it through Compose again', async () => {
-    const { id } = await create({ kind: 'monthly' }, 'hana');
+    const { id } = await create({ kind: 'client_progress' }, 'hana');
     let page = await get(id, 'en', 'hana');
-    const key = `milestones.${planId('m3').replace(/-/g, '_')}.due`;
+    const key = `milestones.${planId('m1').replace(/-/g, '_')}.done_on`;
     const before = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
-    const version = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key, value: '2027-05-20' })).version;
+    const version = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key, value: '2027-01-24' })).version;
     page = await get(id, 'en', 'hana');
     const edited = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
-    expect(edited).toMatchObject({ value: '20 May 2027', edited: { by: 'Hana Aziz' }, computedText: before.value });
-    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.some((x) => x.text.includes('due 20 May 2027'))).toBe(true);
+    expect(edited).toMatchObject({ value: '24 January 2027', edited: { by: 'Hana Aziz' }, computedText: before.value });
+    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.some((x) => x.text.includes('done on 24 January 2027'))).toBe(true);
     const again = await l.api('hana').reports.composeAgain.mutate({ id, version });
     page = await get(id, 'en', 'hana');
-    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)).toMatchObject({ value: '20 May 2027', edited: { by: 'Hana Aziz' } });
+    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)).toMatchObject({ value: '24 January 2027', edited: { by: 'Hana Aziz' } });
     // A value that does not fit the figure is refused; the computed value taken back clears the mark.
     await expect(l.api('hana').reports.editFigure.mutate({ id, version: again.version, key, value: 'soon' })).rejects.toSatisfy((e) => message(e) === 'badValue');
     await l.api('hana').reports.editFigure.mutate({ id, version: again.version, key, value: null });
-    expect((await get(id, 'en', 'hana')).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)?.edited).toBeNull();
+    expect((await get(id, 'en', 'hana')).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)).toMatchObject({ value: before.value, edited: null });
+  });
+
+  it('takes no hand edit of a date the contract gives, wherever the report gives it, and one changed before that names no clause', async () => {
+    const { id } = await create({ kind: 'monthly' }, 'hana');
+    let page = await get(id, 'en', 'hana');
+    const key = `milestones.${planId('m3').replace(/-/g, '_')}.due`;
+    const dated = page.laid[0]!.blocks.flatMap((b) => b.figures.filter((f) => f.contracts));
+    expect(dated.map((f) => f.key)).toContain(key);
+    for (const f of dated) {
+      expect(f.editable, f.key).toBe(false);
+      await expect(l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: f.key, value: '2027-05-20' }), f.key).rejects.toSatisfy((e) => message(e) === 'notEditable');
+    }
+    const line = () => page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.find((x) => x.text.startsWith('Integration complete'))!.text;
+    expect(line()).toContain('due 30 April 2027 (Annex B, M3)');
+    // One changed by hand before the contract's dates were kept from it: the line gives the day without the clause that gives another, and it can go back.
+    await l.owner.query("update report_figure set edited = '\"2027-05-20\"', edited_by = $2, edited_at = now() where report_id = $1 and key = $3", [id, DEMO.users.hana.id, key]);
+    const content = (await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content;
+    content.figures[key] = { ...content.figures[key], value: '2027-05-20', edited: true, editedBy: 'Hana Aziz' };
+    await l.owner.query('update outgoing set content = $2 where id = $1', [id, JSON.stringify(content)]);
+    page = await get(id, 'en', 'hana');
+    expect(line()).toContain('due 20 May 2027');
+    expect(line()).not.toContain('Annex B');
+    await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key, value: null });
+    page = await get(id, 'en', 'hana');
+    expect(line()).toContain('due 30 April 2027 (Annex B, M3)');
   });
 
   it('takes no hand edit of the status, its day or the finish forecast, so a client’s copy states the status the rule gives', async () => {
@@ -258,8 +310,10 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
       const value = f.unit === 'status' ? 'on_track' : '2027-03-01';
       await expect(l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: f.key, value }), f.key).rejects.toSatisfy((e) => message(e) === 'notEditable');
     }
-    // Any other figure still takes a hand edit.
-    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.every((f) => f.editable)).toBe(true);
+    // Any other figure still takes a hand edit, but for the dates the contract gives.
+    const milestones = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures;
+    expect(milestones.some((f) => f.editable)).toBe(true);
+    expect(milestones.every((f) => f.editable !== (f.contracts ?? false))).toBe(true);
     const approved = await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
     expect(approved.version).toBeGreaterThan(page.version);
     const stored = FrozenReportContent.parse((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
@@ -377,7 +431,7 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     expect(after.words.en?.summary).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     expect(after.words.en?.points.at(-1)).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     // Composed again with other figures, Deputy's words offer "Draft again".
-    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m3').replace(/-/g, '_')}.due`, value: '2027-05-20' });
+    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m1').replace(/-/g, '_')}.done_on`, value: '2027-01-24' });
     expect((await get(id)).words.ar?.stale).toBe(true);
   });
 
@@ -664,24 +718,24 @@ describe('the copy a client’s representative reads in the app (sections 12.4 a
   it('is what their files carry: no value computed beside a figure edited by hand, no editor’s name and no source', async () => {
     const { id } = await create({ kind: 'client_progress' });
     let page = await get(id, 'en', 'hana');
-    const due = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.filter((f) => f.key.endsWith('.due')).at(-1)!;
-    let v = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: due.key, value: '2027-05-20' })).version;
+    const done = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.filter((f) => f.key.endsWith('.done_on')).at(-1)!;
+    let v = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: done.key, value: '2027-01-24' })).version;
     v = (await l.api('hana').reports.editWords.mutate({ id, version: v, language: 'en', summary: 'The design review is with Qamar Health Cluster.', points: [] })).version;
     page = await get(id);
-    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === due.key)).toMatchObject({ edited: { by: 'Hana Aziz' }, computedText: due.value });
+    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === done.key)).toMatchObject({ edited: { by: 'Hana Aziz' }, computedText: done.value });
     v = (await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true })).version;
     const salma = (await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients.find((r) => r.name === 'Salma Rahman')!.pick;
     await l.api('layla').reportDelivery.markSent.mutate({ id, version: v, sentOn: '2027-03-10', share: [], recipients: [salma] });
     const shared = await l.api('salma').reports.get.query({ projectId: P, id, locale: 'en' });
     if (shared.view !== 'shared') throw new Error('Expected the shared copy');
     const figures = shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.figures));
-    expect(figures.find((f) => f.key === due.key)).toMatchObject({ value: '20 May 2027', computedText: '20 May 2027', edited: null, source: null, editable: false });
+    expect(figures.find((f) => f.key === done.key)).toMatchObject({ value: '24 January 2027', computedText: '24 January 2027', edited: null, source: null, editable: false });
     expect(figures.every((f) => f.edited === null && f.source === null && f.computedText === f.value)).toBe(true);
     expect(shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.lines)).every((x) => x.source === null)).toBe(true);
     expect(shared.words.en?.summary).toEqual(expect.objectContaining({ text: 'The design review is with Qamar Health Cluster.', origin: null, by: null }));
     expect(JSON.stringify([shared.laid, shared.words])).not.toContain('Hana Aziz');
     // The managers' history copy keeps both values and who edited it.
-    expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === due.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
+    expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === done.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
   });
 });
 
@@ -705,7 +759,7 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     const owed = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, '')).filter((x) => /progress/.test(x)));
     expect(owed).toEqual([
       ['Send the Client a written progress report: due 11 March 2027 (Clause 6.2).', 'Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).'],
-      ['Send the Client a written progress report: الاستحقاق 11 مارس 2027 (البند 6.2).', 'Report progress to the steering committee: الاستحقاق 31 مارس 2027 (Annex B, B.3).'],
+      ['Send the Client a written progress report: الاستحقاق 11 مارس 2027 (البند 6.2).', 'Report progress to the steering committee: الاستحقاق 31 مارس 2027 (الملحق ب، B.3).'],
     ]);
   });
 });
@@ -884,5 +938,32 @@ describe('a saved custom report added to a draft as a block (section 12.3)', { t
     page = await get(team.id);
     expect(page.laid[0]!.blocks.map((b) => b.key)).not.toContain('custom');
     expect((await l.owner.query("select count(*)::int as n from report_figure where report_id = $1 and source ? 'savedReportId'", [team.id])).rows[0].n).toBe(0);
+  });
+});
+
+describe('one fact that a report gives in two places (section 12.4)', { timeout: 60_000 }, () => {
+  it('is changed by hand in both, also where a part comes back later, and goes back to the records in both', async () => {
+    // A decision made today stands among the month's decisions and among what changed.
+    const options = [
+      { id: 'yes', label: 'Yes', consequence: null },
+      { id: 'no', label: 'No', consequence: null },
+    ];
+    const made = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Move the weekly call to Sunday?', context: null, decideBy: null, taskId: null, involved: [], options, ask: null });
+    await l.api('layla').decisions.decide.mutate({ id: made.id, version: made.version, optionId: 'yes', reason: 'Everyone can join.', agreedWith: [], lookBackOn: null, language: 'en' });
+    const { id } = await create({ kind: 'monthly' }, 'hana');
+    let page = await get(id, 'en', 'hana');
+    const record = made.id.replace(/-/g, '_');
+    const at = () => [`decisions.${record}.decided_on`, `changed_since.${record}`].map((k) => page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === k));
+    expect(at()).toMatchObject([{ value: '10 March 2027' }, { value: '10 March 2027' }]);
+    let v = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: `changed_since.${record}`, value: '2027-03-09' })).version;
+    page = await get(id, 'en', 'hana');
+    expect(at()).toMatchObject([{ value: '9 March 2027', edited: { by: 'Hana Aziz' } }, { value: '9 March 2027', edited: { by: 'Hana Aziz' } }]);
+    v = (await l.api('hana').reports.setBlocks.mutate({ id, version: v, add: [], remove: ['changed_since'] })).version;
+    v = (await l.api('hana').reports.setBlocks.mutate({ id, version: v, add: ['changed_since'], remove: [] })).version;
+    page = await get(id, 'en', 'hana');
+    expect(at()).toMatchObject([{ value: '9 March 2027' }, { value: '9 March 2027' }]);
+    await l.api('hana').reports.editFigure.mutate({ id, version: v, key: `decisions.${record}.decided_on`, value: null });
+    page = await get(id, 'en', 'hana');
+    expect(at()).toMatchObject([{ value: '10 March 2027', edited: null }, { value: '10 March 2027', edited: null }]);
   });
 });
