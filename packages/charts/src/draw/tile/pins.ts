@@ -45,6 +45,8 @@ export interface PinsLayout {
   hatch: { x: number; opacity: number }[];
   /** Where the hatching starts: under the lowest pin. */
   hatchTop: number;
+  /** Where the hatching and the pins' lines end: at the drawing's foot, or over today's word where it has a line to itself. */
+  foot: number;
 }
 
 /** What stands under the pins at least, so that the days between them are seen. */
@@ -84,7 +86,6 @@ export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf
   // With no room on either side the drawing begins as many days sooner as the word is long.
   const sooner = () => dayNumber(today) - Math.ceil((room * (near.last - dayNumber(today))) / (width - room));
   const { first, last, at } = afterFits(near) || near.at(dayNumber(today)) >= room || width <= room * 2 ? near : axis(sooner(), near.last);
-  const after = afterFits({ first, last, at });
 
   const placed: PlacedPin[] = [];
   let lowest = 0;
@@ -101,19 +102,30 @@ export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf
   }
 
   const now = at(dayNumber(today));
-  const height = Math.ceil(lowest + Math.max(FIELD, word.height + 20));
   const hatch: PinsLayout['hatch'] = [];
   if (late) {
     const [from, to] = [at(dayNumber(late[0])), at(dayNumber(late[1]))];
     const lines = Math.floor((to - from) / HATCH);
     for (let i = 1; i < lines; i++) hatch.push({ x: round(from + i * HATCH), opacity: round(0.2 + (0.7 * i) / lines) });
   }
+  // Today's word stands on the side of its line where nothing is drawn through it. In the middle of the late days there is none,
+  // and it has a line to itself under them.
+  const lines = [...placed, ...hatch].map(({ x }) => x);
+  const sides = [
+    { s: now + BESIDE, fits: now + BESIDE + word.width + edge <= width, clear: !lines.some((x) => x > now && x < now + room) },
+    { s: now - BESIDE - word.width, fits: now >= room, clear: !lines.some((x) => x < now && x > now - room) },
+  ];
+  const beside = sides.find(({ fits, clear }) => fits && clear);
+  const { s } = beside ?? sides.find(({ fits }) => fits) ?? sides[1]!;
+  const field = lowest + (beside ? Math.max(FIELD, word.height + 20) : FIELD);
+  const height = Math.ceil(beside ? field : field + APART + word.height + 8);
   return {
     height,
     months: monthStarts(first, last - 1).map(at),
-    today: { x: now, s: round(after ? now + BESIDE : now - BESIDE - word.width), y: round(height - word.height - 8) },
+    today: { x: now, s: round(s), y: round(height - word.height - 8) },
     pins: placed,
     hatch,
     hatchTop: round(lowest + APART),
+    foot: beside ? height : round(field),
   };
 }

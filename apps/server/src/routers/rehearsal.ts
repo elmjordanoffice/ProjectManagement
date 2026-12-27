@@ -277,4 +277,17 @@ export const rehearsalRouter = router({
       return { ok: true as const };
     }),
   ),
+
+  /** Undo of "Not now", for whoever pressed it: offered again in this stage. */
+  offerAgain: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const { rowCount } = await tx.execute(
+        sql`delete from rehearsal_dismissal d using project p
+            where p.id = ${input.projectId} and d.project_id = p.id and d.stage = p.phase and d.dismissed_by = app.user_id()`,
+      );
+      if (!rowCount) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return { ok: true as const };
+    }),
+  ),
 });

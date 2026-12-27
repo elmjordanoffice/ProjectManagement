@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Finish, Matter, OpenQuestion } from '@almodeer/domain';
+import type { AcceptedMilestone, Finish, Matter, OpenQuestion } from '@almodeer/domain';
 import { ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../../commitments/data';
 import { quotedIn } from '../quoted';
@@ -10,7 +10,7 @@ import { firstGroup, kindsShown, quietRoom } from './layout';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
-import { cardOf, comingBeside, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
+import { cardOf, comingBeside, comingRow, laterThing, withPutAway, type ComingUp, type LaterRow } from './rows';
 import { costOf, countsOf, goLiveOf } from '../standing';
 
 const TODAY = '2027-03-10';
@@ -69,7 +69,7 @@ describe('the path of late work', () => {
 const matter = (kind: Matter['kind'], over: Partial<Matter> = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], count: 5, ...over }) as Matter;
 
 describe('what Today leads with', () => {
-  const lead = (matters: Matter[], hasContract: boolean | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
+  const lead = (matters: Matter[], hasContract: boolean | 'unread' | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
   const met = { taskId: 'accepted', name: 'accepted', early: 7, late: [], then: [], waiting: 0 };
 
   it('takes the first that is true', () => {
@@ -87,11 +87,13 @@ describe('what Today leads with', () => {
 
   it('never takes a contract it has not read yet for none', () => {
     expect(lead([], null)).toBeNull();
+    expect(lead([], 'unread')).toBeNull();
     expect(lead([], false)).toEqual({ kind: 'contract' });
   });
 
-  it('leads to the Schedule while nothing is planned, once the contract is here', () => {
+  it('leads to the Schedule while nothing is planned, once the contract is here or can’t be read', () => {
     expect(lead([], true, false)).toEqual({ kind: 'plan' });
+    expect(lead([], 'unread', false)).toEqual({ kind: 'plan' });
     expect(lead([], true, null)).toBeNull();
     expect(lead([], null, false)).toBeNull();
     expect(lead([], false, false)).toEqual({ kind: 'contract' });
@@ -325,13 +327,23 @@ describe('dated and undated rows', () => {
     expect(comingBeside([], 'task:a')).toEqual([]);
   });
 
+  it('let the rehearsal’s offer be put away, and hold its place for the way back until the page is left', () => {
+    const rows = [{ key: 'gaps', kind: 'gaps', count: 2 }, { key: 'rehearse', kind: 'rehearse', count: 1 }] as LaterRow[];
+    expect(rows.map((row) => laterThing(row, at('en')).offered)).toEqual([undefined, true]);
+    // The server has it no more once it is put away.
+    expect(withPutAway(rows.slice(0, 1), true).map((row) => row.kind)).toEqual(['gaps', 'rehearse']);
+    expect(withPutAway(rows, true)).toEqual(rows);
+    expect(withPutAway(rows.slice(0, 1), false).map((row) => row.kind)).toEqual(['gaps']);
+  });
+
   it('lead somewhere, each kind', () => {
-    const kinds: LaterRow['kind'][] = ['review', 'approve', 'dates', 'documents', 'drafts', 'issues', 'questions', 'approach', 'gaps', 'lessons', 'rehearse'];
+    const kinds: LaterRow['kind'][] = ['review', 'approve', 'dates', 'documents', 'drafts', 'issues', 'questions', 'approach', 'gaps', 'lessons', 'rehearse', 'stage'];
     for (const kind of kinds) {
       const row = laterThing({ key: kind, kind, count: 3 } as LaterRow, at('ar'));
       expect('href' in row && row.href, kind).toMatch(/^\/./);
       expect(row.words, kind).toMatch(/[\u0600-\u06FF]/);
     }
+    expect(laterThing({ key: 'stage', kind: 'stage', count: 1, stage: 'planning' }, at('en'))).toMatchObject({ words: 'stage ready, so Planning can start', href: '/report/stages' });
     expect(laterThing({ key: 's', kind: 'secondOpinion', plan: 'risk', count: 2 } as unknown as LaterRow, at('en'))).toMatchObject({ href: expect.stringContaining('/risk?focus=second-opinion') });
   });
 
@@ -347,6 +359,7 @@ describe('dated and undated rows', () => {
 describe('a matter with no drawing of its own', () => {
   const at = (locale: Locale) => ({ locale, m: locale === 'ar' ? ar : en, say: dayWords(locale, TODAY), today: TODAY });
   const base = { key: 'k', state: 'late' as const, on: '2027-03-08', parts: ['k'] };
+  const milestone: AcceptedMilestone = { taskId: 't', name: 'Design accepted', acceptedOn: '2027-03-05', deemed: false, version: 3, recorded: { status: 'not_started', percent: 0 } };
   const all: AsideMatter[] = [
     { ...base, kind: 'delivery', delivery: { id: '1', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } },
     { ...base, kind: 'sponsor', decision: { decisionId: '1', question: 'A second developer?', decideBy: '2027-03-09' } },
@@ -354,6 +367,7 @@ describe('a matter with no drawing of its own', () => {
     { ...base, kind: 'decision', decision: { decisionId: '1', question: 'Which review?', decideBy: null } },
     { ...base, kind: 'entry', entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The service is late', dueOn: '2027-03-04' } },
     { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], decisionId: null },
+    { ...base, state: 'open', on: null, kind: 'accepted', milestone },
   ];
 
   it('has its own words, its record and one way on, in both languages', () => {
@@ -365,6 +379,14 @@ describe('a matter with no drawing of its own', () => {
         expect(aside.record, one.kind).toBeTruthy();
         expect(aside.acts, one.kind).toHaveLength(1);
       }
+  });
+
+  it('is marked met where it stands when it is an accepted milestone, and says whether the client or the contract accepted it', () => {
+    const [mine, others] = [all.filter((one) => one.kind === 'accepted'), all.filter((one) => one.kind !== 'accepted')];
+    expect(mine.map((one) => asideOf(one, at('en')))).toMatchObject([{ mark: milestone, acts: [{ opens: { task: 't' } }] }]);
+    expect(others.some((one) => asideOf(one, at('en')).mark)).toBe(false);
+    const how = (deemed: boolean) => asideOf({ ...base, kind: 'accepted', milestone: { ...milestone, deemed } }, at('en')).note[0]!.words.replaceAll('\u00a0', ' ');
+    expect([how(false), how(true)]).toEqual(['Accepted 5 March', 'Counted as accepted on 5 March']);
   });
 
   it('warns under a sprint’s moment of what may still be changed, and of nothing else', () => {

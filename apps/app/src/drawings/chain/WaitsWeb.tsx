@@ -225,8 +225,8 @@ function Branches({ label, pieces, into = false, late }: { label: string; pieces
   const order = into ? [...pieces].sort((a, b) => Number(late(a)) - Number(late(b))) : pieces;
   return (
     <View>
-      {into ? null : <Rail {...line(late(order[0]!))} style={{ top: 0, height: 30 }} />}
       <View style={{ paddingStart: BRANCH.words, paddingVertical: 4 }}>
+        {into ? null : <Rail {...line(late(order[0]!))} style={{ top: 0, bottom: 0 }} />}
         <Words as="small" tone="mute" heading={3} balance={false}>
           {label}
         </Words>

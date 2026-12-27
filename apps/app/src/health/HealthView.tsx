@@ -10,7 +10,7 @@ import { areasOf, countAreas, healthAt, standsFirst } from './compose';
 import type { HealthActs, HealthSeen } from './contract';
 
 export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs }) {
-  const { locale, m } = useLook();
+  const { locale, m, layout } = useLook();
   const w = healthPageWords(locale);
   const name = m.sponsor.report.pages.health;
   useTilesInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
@@ -24,7 +24,8 @@ export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs 
       {next ? <AreaTile {...each} area={next} size="beside" asks /> : null}
       {lead ? <GroupHeading>{w.others}</GroupHeading> : null}
       {others.map((area) => (
-        <AreaTile key={area.domain} {...each} area={area} size={lead ? 'third' : 'small'} />
+        // Two to a phone's row are too narrow for an area's name and the line under it.
+        <AreaTile key={area.domain} {...each} area={area} size={lead || layout === 'phone' ? 'third' : 'small'} />
       ))}
     </TilePage>
   );

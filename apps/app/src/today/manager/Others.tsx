@@ -28,14 +28,16 @@ function useCard(): (matter: Matter) => Stacked {
     if (matter.kind === 'replan') return { id: matter.key, words: heading, answers: [{ id: 'open', words: say.seeAll(matter.replan.plannedBeforeToday), press: () => open('moves') }, ...later] };
     if (matter.kind === 'facts') return { id: matter.key, words: heading, answers: [to(say.facts.first, `${PAGE_HREF.documents}/review`), ...later] };
     if (!isAside(matter)) return { id: matter.key, words: heading, answers: [to(say.openTasks('tasks' in matter ? matter.tasks.length : 1), `${PAGE_HREF.commitments}?view=list&filter=risk`), ...later] };
-    const { record, words, note, acts: does, remind } = asideOf(matter, { locale, m, say, today });
+    const { record, words, note, acts: does, remind, mark } = asideOf(matter, { locale, m, say, today });
     const about = record ?? words;
+    const met = mark && acts.markMet(mark);
     const reminded = visit.of(`${matter.key}:reminded`).did;
     return {
       id: matter.key,
       words: about ?? heading,
       note: [...(about ? [heading] : []), ...(reminded ? [reminded.words] : note.map((n) => n.words))].join('. '),
       answers: [
+        ...(met ? [{ id: 'mark', words: say.matter.markMet, press: () => void visit.act(matter.key, async () => ({ words: say.matter.marked, undo: await met() })) }] : []),
         ...does.slice(0, 1).map(({ words: does, opens }) => ({ id: 'open', words: does, press: () => ('form' in opens ? open(opens.form === 'value' ? { value: opens.benefitId } : opens.form) : press(go(opens))) })),
         ...(remind && !reminded ? [{ id: 'remind', words: say.matter.remind, press: () => void visit.act(`${matter.key}:reminded`, async () => ({ words: say.matter.reminded, still: true, undo: await acts.remind(remind) })) }] : []),
         ...later,

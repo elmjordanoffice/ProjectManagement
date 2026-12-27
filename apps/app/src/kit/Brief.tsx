@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { bandPad, contentWidth, WIDE } from '@almodeer/tokens';
+import { slides } from './frame/useAside';
 import { FrameTop, useScroller } from './frame/FrameTop';
 import { useKeptClear } from './frame/room';
 import { Ground, type GroundRole } from './Ground';
@@ -44,7 +45,7 @@ export function PageArea({ page, children }: { page: Page; children: ReactNode }
 export function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
   const { columns, dir } = useLook();
   return (
-    <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
+    <View {...slides} style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
       <View onLayout={onLayout} style={{ width: '100%', maxWidth: columns.max, alignSelf: 'center' }}>
         {children}
       </View>

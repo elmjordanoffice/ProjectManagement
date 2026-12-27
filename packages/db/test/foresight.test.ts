@@ -66,6 +66,7 @@ beforeAll(async () => {
       )
     )[0]!.id as string;
     await q("update rehearsal set ways_state = 'done', kept = 1, dropped = 0 where id = $1", [rehearsal]);
+    await q("insert into rehearsal_dismissal (id, org_id, project_id, stage, dismissed_by) values (app.uuidv7(), $1, $2, 'initiating', $3)", [ORG, P, U.layla.id]);
   });
   sign = (await owner.query("select id from rehearsal_sign where rehearsal_id = $1 and ref = 'S2'", [rehearsal])).rows[0]!.id;
 }, 120_000);
@@ -95,8 +96,18 @@ describe('the rehearsal room’s tables', () => {
         await attempt(q, "insert into rehearsal (id, org_id, project_id, held_on, held_by, stage, before_work, deputy, ways_state) values (app.uuidv7(), $1, $2, '2027-03-10', $3, 'initiating', true, false, 'off')", [ORG, P, id]),
       ).toBe('42501');
       expect(await attempt(q, "insert into rehearsal_dismissal (id, org_id, project_id, stage, dismissed_by) values (app.uuidv7(), $1, $2, 'initiating', $3)", [ORG, P, id])).toBe('42501');
+      expect(await count(q, 'with gone as (delete from rehearsal_dismissal returning id) select count(*) as n from gone')).toBe(0);
       expect(await count(q, "select count(*) as n from rehearsal where ways_state = 'done'")).toBe(0);
     });
+  });
+
+  it('lets whoever put Today’s offer away take that back, and nobody else', async () => {
+    const back = 'with gone as (delete from rehearsal_dismissal where project_id = $1 returning id) select count(*) as n from gone';
+    await app.as(U.hana.id, ORG, async (q) => {
+      expect(await count(q, 'select count(*) as n from rehearsal_dismissal where project_id = $1', [P])).toBe(1);
+      expect(await count(q, back, [P])).toBe(0);
+    });
+    await app.as(U.layla.id, ORG, async (q) => expect(await count(q, back, [P])).toBe(1));
   });
 
   it('keeps answers with who and when, a reason for the last two, and makes a draft risk linked to the tasks its signs name', async () => {

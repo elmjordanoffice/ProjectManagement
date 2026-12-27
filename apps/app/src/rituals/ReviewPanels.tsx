@@ -11,7 +11,7 @@ import { useTRPCClient } from '../lib/trpc';
 import { useWrittenOver } from '../registers/Stands';
 import { useRefreshSprints } from '../sprints/data';
 import { WhichItems } from '../sprints/ItemRows';
-import { Section } from '../sprints/ItemPanel';
+import { Section } from '../sprints/pieces';
 import { useSave, type Work } from '../sprints/useWork';
 import { ritualsWhy, useProjectId, type ReviewView } from './data';
 

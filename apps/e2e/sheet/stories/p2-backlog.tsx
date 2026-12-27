@@ -1,9 +1,11 @@
-import type { FC } from 'react';
+import { useEffect, type FC } from 'react';
 import { sprintPageWords, type SprintPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useTaskSheet } from '@/plan/TaskSheet';
 import BacklogScreen from '@/sprints/BacklogScreen';
 import ReleaseScreen from '@/sprints/ReleaseScreen';
 import more from '../answers/backlog.json';
+import schedule from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
 import { keeping, Refused, served, type Answers } from '../served';
@@ -109,6 +111,23 @@ type Changed = { version: number; name: string };
 /** What was typed while the connection was gone: the first two are refused, and each goes when it is asked for again. */
 let gone = 2;
 
+/** An item in no sprint, which a message or a search names as any other task: the plan has no row of it. */
+const plan = (schedule as unknown as { 'plan.get': Out['plan']['get'] })['plan.get'];
+const inSprints: Out['plan']['get'] = { ...plan, projectId: wadi!.id, agile: { approach: 'hybrid', cadence: 'sprints', sprintWeeks: 2, estimates: 'points', runsSprints: true, sprints: [], notInSprint: groups.notInSprint.length, releases: [] } };
+const itsPage: Out['backlog']['item'] = { ...Object.values(base['backlog.item'])[0]!, item: card };
+function Named() {
+  const { open } = useTaskSheet();
+  useEffect(() => open(card.id), [open]);
+  return null;
+}
+const named = (item: unknown): Story =>
+  served({ at: '/plan/backlog', answers: { ...manager, 'plan.get': inSprints, 'commitments.list': undefined, 'tasks.activity': { items: [], files: [] }, 'notHeard.askedForDate': [], 'backlog.item': item } }, () => (
+    <>
+      <BacklogScreen />
+      <Named />
+    </>
+  ));
+
 const DELIVER = [['Mark Release 1 delivered', 'تسجيل تسليم الإصدار 1']] as const;
 const sheet = other['releases.deliverSheet'];
 const delivering = (said: unknown) => release({ 'releases.get': one, 'releases.deliverSheet': said }, { params: { number: '1' }, press: DELIVER });
@@ -139,6 +158,8 @@ const stories: Stories = {
     },
     { params: { item: elsewhere.item.now().id } },
   ),
+  named: named(itsPage),
+  namedUnread: named(new Refused('INTERNAL_SERVER_ERROR')),
   addEpic: list({}, { params: { view: 'epics' }, press: [its((w) => w.backlog.addEpic)] }),
   addRelease: list({}, { params: { view: 'releases' }, press: [its((w) => w.backlog.addRelease)] }),
   jira: list({}, { params: { open: 'jira' } }),

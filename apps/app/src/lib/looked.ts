@@ -6,6 +6,7 @@
  * the same to them: neither is in the answer.
  */
 import { useEffect, useState } from 'react';
+import { faultOf } from './readErrorText';
 
 /** What it is looked for in, as `useQuery` gives it. */
 export interface Reading {
@@ -79,6 +80,12 @@ export function lookedFor({ of, seen, asked }: Look, has: boolean | null, readin
   }
   // A page that has an answer keeps it when the next one doesn't come, and isn't told of an error (`staysRead` in lib/reread.ts).
   return !reading.isFetching && (asked !== null || reading.isError || reading.isPaused) ? 'unread' : 'coming';
+}
+
+/** How it stands with a record that may be in a second place too, which is asked for it only once the first doesn't have it: `looked` in the first, and gone only where the server says that the second doesn't have it either. */
+export function lookedInBoth(looked: Looked, second: Pick<Reading, 'error' | 'isFetching'>): Looked {
+  if (looked !== 'gone' || faultOf(second.error) === 'notFound') return looked;
+  return second.isFetching ? 'coming' : 'unread';
 }
 
 /**

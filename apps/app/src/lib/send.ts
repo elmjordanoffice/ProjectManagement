@@ -1,5 +1,5 @@
 import { API_URL } from './config';
-import { goes } from './heard';
+import { goes, wasKept } from './heard';
 import { orgHeaders } from './trpc';
 
 /**
@@ -12,6 +12,7 @@ export async function sendForm<Answer>(path: string, form: FormData, { org, sign
   try {
     const response = await fetch(`${API_URL}${path}`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders(org), signal });
     const body = (await response.json().catch(() => null)) as (Partial<Answer> & { error?: string }) | null;
+    if (response.ok) wasKept();
     return { ok: response.ok && body !== null, body: body ?? {} };
   } finally {
     landed();

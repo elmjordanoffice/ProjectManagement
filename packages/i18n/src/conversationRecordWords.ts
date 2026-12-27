@@ -55,6 +55,9 @@ export const saidLaterLine = (locale: Locale, on: string) => interpolate(words(l
 /** The mark on the managers' card once the person has said that Deputy read them right. */
 export const speakerAgreedLine = (locale: Locale, name: string) => interpolate(words(locale).waiting.agreed, { name: own(locale, name) });
 
+/** On a record's own page, for those who read both: where it came from. */
+export const fromChannelLine = (locale: Locale, on: string) => interpolate(words(locale).from.line, { date: formatDate(locale, on, 'long') });
+
 /** Asked before removing a message that became something: the record stays, with the words its managers keep. */
 export function removingRecordLine(locale: Locale, s: { kind: RecordKindWord; title: string }): string {
   // A title that ends its own sentence, a question's above all, takes no full stop after it.

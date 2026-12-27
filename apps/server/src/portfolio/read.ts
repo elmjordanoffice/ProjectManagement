@@ -18,6 +18,7 @@ import {
   approachOf,
   BENEFIT_STATES,
   currencyDigits,
+  hasStanding,
   PORTFOLIO_BUDGET_KEYS,
   portfolioStatus,
   SHOWN_STATUSES,
@@ -97,8 +98,11 @@ export interface PortfolioRow {
   client: string | null;
   approach: ApproachChoice;
   stage: Stage;
+  /** Null while there is nothing to tell it by: nobody manages the project, or it has no plan and nothing counts against it. */
   status: ProjectStatus | null;
   since: string | null;
+  /** Whether its Schedule has any work: without it, no date can be given for its finish. */
+  planned: boolean;
   /** "Last changed": the project's day the status was worked out for, and the moment it was recorded. */
   updated: { on: string; at: string } | null;
   /** The project's own first day, where someone has set it. */
@@ -209,6 +213,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
   }
   return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
     const status = p.managed ? await composeStatus(tx, p.id, run, reader.pinned) : null;
+    const stands = status && (!run || hasStanding(status.status, run.result.forecast.case)) ? status : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
     const delivered = p.managed && !failed ? await keyDateDelivered(tx, p.id) : null;
     // Figures that could not be worked out this time are not shown as if current.
@@ -223,8 +228,9 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
         client: p.client,
         approach: choiceOf(p),
         stage: p.phase,
-        status: status?.status ?? null,
-        since: status?.since ?? null,
+        status: stands?.status ?? null,
+        since: stands?.since ?? null,
+        planned: run?.result.forecast.case !== 'no_schedule',
         updated: status?.updated ?? null,
         startsOn: p.starts_on,
         contract: p.finishes_on,

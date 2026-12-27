@@ -6,7 +6,7 @@ import { PageHead, TilePage, useLook, useTilesInFrame } from '../../kit';
 import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
 import { usePrepareRegisters } from '../../registers/data';
-import { useReadableContract } from '../../screens/hooks';
+import { useDocuments, useReadableContract } from '../../screens/hooks';
 import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
 import { Morning } from '../morning/Morning';
@@ -60,10 +60,11 @@ function useLead(): Lead | null {
   const { day, from, today, visit } = useDayPage();
   const { project } = useSession();
   const contract = useReadableContract();
+  const { isError: unread } = useDocuments();
   const plan = day.plan.data;
   const met = from && plan ? dateJustMet(from, plan.links) : null;
   // From the matters the visit began with, so the page doesn't change under the hand that settled one of them.
-  return leadOf({ matters: visit.shown, today, met, hasContract: contract !== undefined ? contract !== null : null, hasPlan: plan && !project?.archivedOn ? plan.tasks.length > 0 || plan.agile !== null : null });
+  return leadOf({ matters: visit.shown, today, met, hasContract: contract !== undefined ? contract !== null : unread ? 'unread' : null, hasPlan: plan && !project?.archivedOn ? plan.tasks.length > 0 || plan.agile !== null : null });
 }
 
 function TheDay() {

@@ -180,7 +180,7 @@ export interface RingRecords {
   /**
    * Parties gone quiet (docs/foresight.md section 8.5): the parties outside our organisation with a
    * Not heard yet line, owing work soon with nothing recorded from them, each with the date of the last
-   * word. Null when the project has no party outside our organisation; left out where it is not read.
+   * word. Null while no work is given to a party outside our organisation; left out where it is not read.
    */
   partiesQuiet?: readonly { id: string; name: string; since: string | null }[] | null;
   /** People to manage closely: how many have engagement set, and how many are less engaged than wanted. Counts only. */
@@ -227,7 +227,7 @@ export function governanceChecks(r: RingRecords): RingCheck[] {
     .map((d): RingItem => ({ kind: 'decision', id: d.id, name: d.question, date: d.decideBy, waitingFor: d.addressedTo ? { name: d.addressedTo, since: d.raisedOn } : null }))
     .sort(byDate);
   const unsent = r.requests.filter((q) => q.status === 'drafted').map((q): RingItem => ({ kind: 'request', id: q.id, name: q.title }));
-  return [check('decisions_late', r.decisions.length === 0 ? null : late, 'late'), check('changes_unsent', unsent, 'attention')];
+  return [check('decisions_late', r.decisions.length === 0 ? null : late, 'late'), check('changes_unsent', r.requests.length === 0 ? null : unsent, 'attention')];
 }
 
 export function scopeChecks(r: RingRecords): RingCheck[] {
@@ -240,7 +240,7 @@ export function scopeChecks(r: RingRecords): RingCheck[] {
   return [
     check('no_criteria', r.deliverables && r.deliverables.length > 0 ? noCriteria : null, 'attention'),
     check('checks_not_passed', r.qualityChecks.length === 0 ? null : notPassed, 'attention'),
-    check('requests_late', lateRequests, 'late'),
+    check('requests_late', r.requests.length === 0 ? null : lateRequests, 'late'),
   ];
 }
 
@@ -293,8 +293,8 @@ export function financeChecks(r: RingRecords): RingCheck[] {
   return [
     check('lines_over', r.lines.length === 0 ? null : over, 'attention'),
     check('forecast_over', forecast, 'late'),
-    check('acceptances_unbilled', unbilled, 'attention'),
-    check('payments_overdue', overdue, 'late'),
+    check('acceptances_unbilled', r.acceptances.length === 0 ? null : unbilled, 'attention'),
+    check('payments_overdue', r.payments.length === 0 ? null : overdue, 'late'),
   ];
 }
 

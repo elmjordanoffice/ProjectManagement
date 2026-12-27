@@ -22,6 +22,7 @@ const stories: Stories = {
   track: page(wadi),
   live: page(lab),
   unmanaged: page(over(wadi, { needsManager: true, status: null, since: null, counts: null, likely: null, workedOut: null, updated: null }, { manager: null, budget: null })),
+  unplanned: page(over(wadi, { status: null, since: null, planned: false, contract: '2026-12-16', likely: null, updated: null, counts: { ...wadi.row.counts!, commitmentsOpen: 0, commitmentsDone: 0 } }, { budget: null })),
   failed: page(over(wadi, { figuresFailed: true, counts: null, likely: null, workedOut: null })),
   registers: page(
     over(qamar, {

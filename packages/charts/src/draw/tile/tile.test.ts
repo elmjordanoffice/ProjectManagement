@@ -112,6 +112,26 @@ describe('pins on a grid of months', () => {
     expect(layPins(lastOfMonth, { width: 0, sizeOf, corner: 28 }).pins).toHaveLength(2);
   });
 
+  it('draws nothing through today’s word, on whichever day of the late ones it is, at every width and with long words', () => {
+    const on = (today: string, contract: string, pace: string) => ({ today, pins: [{ id: 'contract', on: contract }, { id: 'pace', on: pace }], late: [contract, pace] as const });
+    const days = [GO_LIVE, on('2027-03-10', '2027-03-10', '2027-05-20'), on('2027-03-10', '2027-03-04', '2027-05-20'), on('2027-03-10', '2027-01-05', '2027-06-30'), on('2027-03-10', '2026-08-31', '2027-03-14'), on('2027-03-10', '2027-03-08', '2027-03-12'), on('2027-03-10', '2027-01-10', '2027-03-10')];
+    for (const input of days)
+      for (const width of [260, 300, 364, 520, 1072])
+        for (const [k, wide] of [[1, 38], [1, 28], [1.3, 38], [2, 38]] as const) {
+          const size = (id: string) => ({ width: (id === 'today' ? wide : SIZES[id]!.width) * k, height: SIZES[id]!.height * k });
+          const { pins, today, hatch, hatchTop, foot, height } = layPins(input, { width, sizeOf: size, corner: 28 });
+          const [s, e, over] = [today.s, today.s + size('today').width, today.y];
+          const says = `${input.today} ${input.late[0]} ${width} ${k}`;
+          const through = [...pins, ...hatch.map(({ x }) => ({ x, from: hatchTop }))].filter(({ x, from }) => x > s - 3 && x < e + 3 && from < height && foot > over);
+          expect(through, says).toEqual([]);
+          expect(s, says).toBeGreaterThanOrEqual(0);
+          expect(e, says).toBeLessThanOrEqual(width);
+          expect(over + size('today').height, says).toBeLessThanOrEqual(height);
+          // The late days are still seen between the pins and the foot.
+          expect(foot - hatchTop, says).toBeGreaterThan(20);
+        }
+  });
+
   it('hatches the late days alone, darker the later they are', () => {
     const [contract, pace] = ['contract', 'pace'].map((id) => laid.pins.find((pin) => pin.id === id)!.x);
     expect(laid.hatch.length).toBeGreaterThan(20);

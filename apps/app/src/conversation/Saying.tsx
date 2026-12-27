@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
 import { interpolate, isolate, keepTogether, slipLateness, textDirection } from '@almodeer/i18n';
 import { messageRuns, type MessageRun } from '@almodeer/domain';
@@ -31,9 +31,10 @@ function runsOf(words: string, people: Said['people']): MessageRun[] {
 }
 
 /** What somebody wrote, in its own language: the people it names set apart, the records it names by their titles, its addresses as links. */
-export function SaidWords({ said, small = false, marked }: { said: Pick<Said, 'words' | 'people' | 'records'>; small?: boolean; /** Those of them that something was filled in from. */ marked?: string | null }) {
+export function SaidWords({ said, small = false, cards = false, marked }: { said: Pick<Said, 'words' | 'people' | 'records'>; small?: boolean; /** The records they name stand under them as cards, so those they end with aren't said twice. */ cards?: boolean; /** Those of them that something was filled in from. */ marked?: string | null }) {
   const { locale, m } = useLook();
-  const runs = runsOf(said.words ?? '', said.people);
+  const words = said.words ?? '';
+  const runs = cards ? runsOf(words, said.people) : messageRuns(words, said.people);
   if (!runs.length) return null;
   return (
     <Words as={small ? 'note' : 'body'} record="whole" balance={false} style={{ maxWidth: MEASURE }}>
@@ -59,12 +60,11 @@ export function SaidWords({ said, small = false, marked }: { said: Pick<Said, 'w
 
 /** An address somebody wrote. It leads outside, in a tab of its own, and nothing is read from it here. */
 function Address({ href }: { href: string }) {
-  const { w } = useTalk();
-  const { dir } = useLook();
+  const { dir, m } = useLook();
   return (
     <Text
       role="link"
-      aria-label={`${href}. ${w.conversation.message.outsideLink}`}
+      aria-label={`${href}. ${m.conversation.message.outsideLink}`}
       {...(isWeb ? ({ href, hrefAttrs: { target: '_blank', rel: 'noreferrer noopener' } } as object) : { onPress: () => void Linking.openURL(href) })}
       {...domProps({ dir: dir === 'rtl' ? 'ltr' : undefined })}
       style={{ textDecorationLine: 'underline' }}
@@ -241,18 +241,25 @@ export function Became({ said }: { said: Said }) {
   );
 }
 
-/** What somebody said, quoted beside what came of it: a bar, their name, their own words. Pressed, it goes to the message. */
-export function Quoted({ by, words, people, records, marked, onPress }: { /** Who said it, and what else is said over the words. */ by: string; words: string; people: Said['people']; records: readonly RecordCard[]; marked?: string | null; onPress?: () => void }) {
+/** What somebody said, quoted: a bar, who said it, and their own words in their own direction. */
+export function Bar({ by, words, hovered = false, children }: { by: string; words: string; hovered?: boolean; children: ReactNode }) {
   const { c, dir } = useLook();
-  const inside = (hovered: boolean) => (
+  return (
     <View style={{ borderStartWidth: 2, borderColor: hovered ? c.ink : c.control, paddingStart: 12 }}>
       <Words as="note" tone="mute" record>
         {by}
       </Words>
-      <View style={{ direction: textDirection(words, dir) }}>
-        <SaidWords small marked={marked} said={{ words, people, records: [...records] }} />
-      </View>
+      <View style={{ direction: textDirection(words, dir) }}>{children}</View>
     </View>
+  );
+}
+
+/** What somebody said, beside what came of it. Pressed, it goes to the message. */
+export function Quoted({ by, words, people, records, marked, onPress }: { /** Who said it, and what else is said over the words. */ by: string; words: string; people: Said['people']; records: readonly RecordCard[]; marked?: string | null; onPress?: () => void }) {
+  const inside = (hovered: boolean) => (
+    <Bar by={by} words={words} hovered={hovered}>
+      <SaidWords small marked={marked} said={{ words, people, records: [...records] }} />
+    </Bar>
   );
   return onPress ? (
     <Target to={{ onPress }} style={{ marginTop: 10, alignSelf: 'stretch' }}>

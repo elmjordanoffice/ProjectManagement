@@ -6,11 +6,12 @@ import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
+import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
-import { Acts, AtEnd, InPanel, LEVEL } from './Buttons';
+import { Acts, AtEnd, LEVEL } from './Buttons';
 import { usePlace } from './landing';
 import { Unfolds } from './Unfolds';
 
@@ -196,22 +197,27 @@ export function DatedRow({ when, today, two = false, who = [], name, note, acts,
 }
 
 /** Work with no date: how many, of what, and the way in. */
-export function CountRow({ count, words, open }: CountRowProps) {
+export function CountRow({ count, words, open, end, did }: CountRowProps) {
   const { locale, layout, scale } = useLook();
+  const stacked = useStacked();
   const phone = layout === 'phone';
+  if (did) return <View style={[frame(phone), { justifyContent: 'center', paddingVertical: 4 }]}>{did}</View>;
   return (
-    <Target to={open} style={[{ flexDirection: 'row', alignItems: 'center', gap: 16 }, frame(phone)]}>
-      {({ hovered }) => (
-        <>
-          <Words as="name" figures style={{ width: (phone ? 36 : 44) * scale }}>
-            {formatNumber(locale, count)}
-          </Words>
-          <Words weight="500" tight style={{ flex: 1, textDecorationLine: hovered ? 'underline' : 'none' }}>
-            {words}
-          </Words>
-        </>
-      )}
-    </Target>
+    <View style={stacked ? { alignItems: 'flex-start' } : { flexDirection: 'row', alignItems: 'center' }}>
+      <Target to={open} style={[{ ...(stacked ? { width: '100%' } : { flex: 1 }), flexDirection: 'row', alignItems: 'center', gap: 16 }, frame(phone)]}>
+        {({ hovered }) => (
+          <>
+            <Words as="name" figures style={{ width: (phone ? 36 : 44) * scale }}>
+              {formatNumber(locale, count)}
+            </Words>
+            <Words weight="500" tight style={{ flex: 1, textDecorationLine: hovered ? 'underline' : 'none' }}>
+              {words}
+            </Words>
+          </>
+        )}
+      </Target>
+      {end && !stacked ? <AtEnd>{end}</AtEnd> : end}
+    </View>
   );
 }
 

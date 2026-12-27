@@ -249,11 +249,14 @@ export function agileRingRecords(records: AgileRecords): AgileRingRecords {
 
 /**
  * Parties gone quiet (docs/foresight.md section 8.5): the parties with a Not heard yet line, read as the
- * managers read the radar. Null when the project has no party outside our organisation.
+ * managers read the radar. Null while no work is given to a party outside our organisation: nobody there owes a word yet.
  */
 async function partiesQuiet(tx: Tx, projectId: string, userId: string, pinned: string | undefined): Promise<RingRecords['partiesQuiet']> {
-  const outside = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from party where project_id = ${projectId} and kind in ('client', 'vendor')`)).rows[0]?.n ?? 0;
-  if (outside === 0) return null;
+  const owes = await tx.execute(
+    sql`select 1 from task_assignment a join person pe on pe.id = a.person_id join party pa on pa.id = pe.party_id
+        where pa.project_id = ${projectId} and pa.kind in ('client', 'vendor') limit 1`,
+  );
+  if (owes.rows.length === 0) return null;
   const radar = await loadNotHeard(tx, projectId, userId, pinned);
   return radar.result.lines.filter((l) => l.kind === 'party').map((l) => ({ id: l.recordId, name: l.name, since: l.lastWordOn }));
 }
