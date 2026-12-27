@@ -668,7 +668,7 @@ export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 't
   groups: readonly {
     id: string;
     title?: string;
-    /** The title says its number in words, so no figure follows it. */
+    /** The title says its number in words, or ends in a figure of its own, so no figure follows it. */
     counted?: boolean;
     items: readonly { id: string; name: string; note?: ReactNode; end?: ReactNode; state?: StoneState; open?: Press }[];
   }[];

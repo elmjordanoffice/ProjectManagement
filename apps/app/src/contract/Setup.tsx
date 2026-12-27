@@ -237,8 +237,19 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
   const said = (quote: string, clause: string | null, title: string) => {
     const annex = clausePlace(locale, null, title) !== null;
     const place = [clausePlace(locale, clause, title), files.size > 1 && !annex ? isolate(title) : null].filter(Boolean).join(' · ');
-    // The marks are the quote's own, so they stand at its ends whichever way the page reads.
-    return `${isolate(inMarks(quote))}${place ? ` ${place}` : ''}`;
+    return (
+      <View style={{ gap: 2 }}>
+        {/* The marks are the quote's own, so they stand at its ends whichever way the page reads. */}
+        <Words as="small" tone="mute" record="whole">
+          {inMarks(quote)}
+        </Words>
+        {place ? (
+          <Words as="small" tone="mute">
+            {place}
+          </Words>
+        ) : null}
+      </View>
+    );
   };
   const part = (key: keyof Four, title: string, none: string | null, choices: Omit<Parameters<typeof Choices<string>>[0], 'label' | 'chosen' | 'onChoose'>) => (
     <View style={{ gap: 8 }}>

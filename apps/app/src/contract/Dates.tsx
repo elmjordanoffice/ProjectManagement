@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { DueMarkStatus } from '@almodeer/domain';
-import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, pluralise, slipDue, slipLateness } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, interpolate, isolate, ofHundred, pluralise, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, useLanding, useLook, useTell, Words, type ListPanelProps } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDeliveries, type CalendarRowView, type DatesView } from '../living/data';
@@ -57,7 +57,7 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
       r.owedBy ? words.undated.owes[r.owedBy] : null,
       r.linkState === 'changed' ? m.dates.checkAgain : null,
       !settled && o?.state === 'earlier' ? w.past : null,
-      !settled && !late && o?.remindFrom && (!r.rule || r.rule.remindDays > 0) ? (o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: formatDate(locale, o.remindFrom, 'medium') })) : null,
+      !settled && !late && o?.remindFrom && (!r.rule || r.rule.remindDays > 0) ? (o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: slipDay({ locale, today: view.today }, o.remindFrom, true) })) : null,
       !o?.on && r.rule ? ruleWords(locale, m, r.rule) : null,
     ];
     return {
@@ -86,7 +86,7 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
     { id: 'coming_up', title: m.dates.groups.coming_up, items: view.groups.coming_up.map(row) },
     // A long calendar is split by month, so a date in it is found.
     ...(view.groups.later.length > 12
-      ? months.map((month) => ({ id: `later:${month}`, title: monthWords(locale, month), items: view.groups.later.filter((r) => (r.month ?? '') === month).map(row) }))
+      ? months.map((month) => ({ id: `later:${month}`, title: monthWords(locale, month), counted: true, items: view.groups.later.filter((r) => (r.month ?? '') === month).map(row) }))
       : [{ id: 'later', title: m.dates.groups.later, items: view.groups.later.map(row) }]),
     { id: 'earlier', title: m.dates.groups.earlier, items: view.groups.earlier.map(row) },
     {
@@ -182,7 +182,7 @@ export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClos
     row.rule && row.source !== 'plan' ? { label: w.rule, value: ruleWords(locale, m, row.rule, new Map(row.planTask ? [[row.planTask.id, row.planTask.name]] : [])) } : null,
     source ? { label: w.inContract, value: source } : null,
     row.owedBy ? { label: w.owes, value: m.dates.rule.sides[row.owedBy] } : null,
-    o?.remindFrom && !o.mark && !o.delivered && o.state !== 'earlier' && !late && (!row.rule || row.rule.remindDays > 0) ? { label: w.reminder, value: o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: formatDate(locale, o.remindFrom, 'medium') }) } : null,
+    o?.remindFrom && !o.mark && !o.delivered && o.state !== 'earlier' && !late && (!row.rule || row.rule.remindDays > 0) ? { label: w.reminder, value: o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: slipDay({ locale, today: view.today }, o.remindFrom, true) }) } : null,
     row.planTask && row.planTask.name !== rowTitle(m, row) ? { label: w.plan, value: isolate(row.planTask.name) } : null,
     o?.mark?.note ? { label: w.note, value: isolate(o.mark.note) } : null,
   ].filter((pair) => pair !== null);
