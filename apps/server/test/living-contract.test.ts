@@ -406,9 +406,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
         'Accepted on 10 March 2027 in Almodeer by Salma Rahman',
         `Clause 8.2: “${isolate(SHARE_QUOTE)}”`,
         `Clause 8.1: “${isolate(FEE_QUOTE)}”`,
-        'Total fee: SAR 4,800,000.00',
+        'Total fee: SAR 4,800,000',
         'Instalment: 20%',
-        'Amount requested: SAR 960,000.00',
+        'Amount requested: SAR 960,000',
         'VAT: Added on the invoice (clause 8.1)',
         'Due 45 days after Qamar Health Cluster receives the valid invoice',
         'This is a payment request, not a tax invoice. Issue the invoice from your finance system.',
@@ -434,7 +434,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     // "About the contract" still names the payment period's earlier id, which only the project manager
     // who confirmed it moves. The co-manager composes again meanwhile, from the same fact found by key.
     expect(await l.api('hana').outgoing.composeAgain.mutate({ id: requestId, version: found.version })).toMatchObject({ ok: true });
-    expect(docText((await managerDoc('hana', requestId)).doc)).toContain('Amount requested: SAR 960,000.00');
+    expect(docText((await managerDoc('hana', requestId)).doc)).toContain('Amount requested: SAR 960,000');
     const groups = await view();
     expect(Object.values(groups).flat().filter((r) => r.linkState !== 'current')).toEqual([]);
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).refreshed).toBeGreaterThan(0);
@@ -451,7 +451,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('layla').outgoing.approve.mutate({ id: requestId, version: doc.version })).rejects.toSatisfy((e) => message(e) === 'evidenceChanged');
     expect(await l.api('hana').outgoing.composeAgain.mutate({ id: requestId, version: doc.version })).toMatchObject({ ok: true });
     doc = await managerDoc('layla', requestId);
-    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,200,000.00');
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,200,000');
     expect(doc.sources.map((s) => s.state)).toEqual(['current', 'current']);
     // Corrected back to what the contract says.
     await l.api('hana').reading.review.mutate({ action: 'correct', itemId: term.id, version: v, fields: term.fields });
@@ -459,7 +459,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(doc.sources.map((s) => s.state)).toEqual(['changed', 'current']);
     expect(await l.api('hana').outgoing.composeAgain.mutate({ id: requestId, version: doc.version })).toMatchObject({ ok: true });
     doc = await managerDoc('layla', requestId);
-    expect(docText(doc.doc)).toContain('Amount requested: SAR 960,000.00');
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 960,000');
 
     // An instalment no acceptance releases, then its fact rejected: gone.
     const signature = await instalment(l, 'Signature');
@@ -479,7 +479,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
       because('instalmentClaimed'),
     );
     const second = await managerDoc('layla', event.id);
-    expect(docText(second.doc)).toEqual(expect.arrayContaining(['Payment request 2', 'The agreement was signed.', 'On 1 December 2026', 'Amount requested: SAR 480,000.00']));
+    expect(docText(second.doc)).toEqual(expect.arrayContaining(['Payment request 2', 'The agreement was signed.', 'On 1 December 2026', 'Amount requested: SAR 480,000']));
     await l.api('layla').reading.review.mutate({ action: 'reject', itemId: signature.id, version: signature.version, reason: 'not_relevant' });
     const gone = await managerDoc('layla', event.id);
     expect(gone.sources.map((s) => s.state)).toEqual(['gone', 'current']);
@@ -510,7 +510,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     doc = await managerDoc('layla', requestId);
     await expect(l.api('layla').outgoing.approve.mutate({ id: requestId, version: doc.version })).rejects.toSatisfy((e) => message(e) === 'amountMismatch');
     await l.api('hana').outgoing.composeAgain.mutate({ id: requestId, version: doc.version });
-    expect(docText((await managerDoc('layla', requestId)).doc)).toContain('Amount requested: SAR 960,000.00');
+    expect(docText((await managerDoc('layla', requestId)).doc)).toContain('Amount requested: SAR 960,000');
   });
 
   it('only the project manager approves; copy and export need the approval to match the document', async () => {
@@ -531,7 +531,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(docx.status).toBe(200);
     expect(docx.headers.get('content-disposition')).toContain('QPP-payment-request-1.docx');
     const xml = plain(strFromU8(unzipSync(new Uint8Array(await docx.arrayBuffer()))['word/document.xml']!));
-    for (const words of ['Payment request 1', 'SAR 960,000.00', SHARE_QUOTE, 'For Sarab Systems']) expect(xml).toContain(words);
+    for (const words of ['Payment request 1', 'SAR 960,000', SHARE_QUOTE, 'For Sarab Systems']) expect(xml).toContain(words);
     const arabic = await download((await l.api('layla').outgoing.exportLink.mutate({ id: requestId, format: 'docx', language: 'ar' })).url);
     const arXml = strFromU8(unzipSync(new Uint8Array(await arabic.arrayBuffer()))['word/document.xml']!);
     expect(arXml).toContain('طلب دفعة رقم 1');
@@ -540,7 +540,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(pdf.status).toBe(200);
     expect(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
     const copied = plain((await l.api('layla').outgoing.text.mutate({ id: requestId, language: 'en' })).text);
-    expect(copied).toContain('Amount requested: SAR 960,000.00');
+    expect(copied).toContain('Amount requested: SAR 960,000');
     expect(copied).toContain(SHARE_QUOTE);
 
     // Links are for this document, unaltered, unexpired, and for someone who may still read it.
@@ -657,7 +657,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
       // Who else was given it is the managers' to see.
       expect(shared, who).not.toHaveProperty('readers');
       const text = docText(shared.doc);
-      expect(text, who).toEqual(expect.arrayContaining(['Clause 8.2', 'Clause 8.1', 'Amount requested: SAR 960,000.00', 'The full text is in the copy Layla Haddad sent you.']));
+      expect(text, who).toEqual(expect.arrayContaining(['Clause 8.2', 'Clause 8.1', 'Amount requested: SAR 960,000', 'The full text is in the copy Layla Haddad sent you.']));
       expect(JSON.stringify(shared), who).not.toContain(SHARE_QUOTE);
       expect(JSON.stringify(shared), who).not.toContain('four million');
       await expect(l.api(who).outgoing.list.query({ projectId: P, view: 'outgoing' }), who).rejects.toSatisfy(refused);
@@ -802,7 +802,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     let doc = await managerDoc('layla', composed.id);
     expect(doc.instead).toBeNull();
     expect(doc.method).toBe('amount');
-    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000.00');
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000');
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).waiting).toEqual([]);
     // Changing the choice is the project manager's too.
     await expect(l.api('hana').outgoing.edit.mutate({ id: composed.id, version: doc.version, patch: { method: 'percentage' } })).rejects.toSatisfy(
@@ -811,7 +811,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(await l.api('layla').outgoing.edit.mutate({ id: composed.id, version: doc.version, patch: { method: 'percentage' } })).toMatchObject({ ok: true });
     doc = await managerDoc('layla', composed.id);
     expect(doc.method).toBe('percentage');
-    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,440,000.00');
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,440,000');
     // Cancelled by the project manager, it is not composed again on opening; they compose it again by hand.
     await l.api('layla').outgoing.cancel.mutate({ id: composed.id, version: doc.version });
     expect(await l.api('hana').dates.prepare.mutate({ projectId: P })).toMatchObject({ composed: 0, waiting: [] });
@@ -830,7 +830,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     if (!again.ok || !again.id) throw new Error('expected a payment request');
     expect(again.id).not.toBe(composed.id);
     doc = await managerDoc('layla', again.id);
-    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000.00');
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,000,000');
     expect(await unrequested('layla')).toBeNull();
     expect((await requests()).map((r) => [r.sequence, r.status])).toEqual([[sequence, 'cancelled'], [doc.sequence, 'draft']]);
     expect((await managerDoc('layla', composed.id)).instead).toEqual({ request: { id: again.id, sequence: doc.sequence }, delivery: null, event: null });
@@ -846,7 +846,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     const right = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id });
     if (!right.ok || !right.id) throw new Error('expected a payment request');
     doc = await managerDoc('layla', right.id);
-    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,440,000.00');
+    expect(docText(doc.doc)).toContain('Amount requested: SAR 1,440,000');
     expect(doc.sources.map((s) => s.state)).not.toContain('changed');
     expect(await l.api('layla').outgoing.approve.mutate({ id: right.id, version: doc.version })).toMatchObject({ version: expect.any(Number) });
   });

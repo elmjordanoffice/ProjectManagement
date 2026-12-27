@@ -68,7 +68,7 @@ describe('what the values show (section 5.4)', () => {
       notStartedLine('en', { kind: 'milestone', name: 'Training done', undated: true }),
     ]).toEqual([
       'Go-live is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date.',
-      'اكتمل التشغيل، لكن يوم اكتماله غير مسجَّل، فلم يبدأ القياس بعد. ويمكن لأحد المديرين تحديد تاريخ لبدئه.',
+      'اكتمل التشغيل، لكن يوم اكتماله غير مسجَّل، فلم يبدأ القياس بعد. ويمكن لإدارة المشروع تحديد تاريخ لبدئه.',
       'Training done is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date.',
     ]);
     expect(benefitStateLine('en', { key: 'no_value', startedOn: '2026-11-03', firstFor: '2026-11-30' }, B1, GO_LIVE)).toBe(

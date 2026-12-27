@@ -143,8 +143,8 @@ export const documentsPageEn = {
     signedNote: 'It is kept beside {name}, which never changes.',
     open: 'Open it',
   },
-  why: { title: 'Why isn’t it here?', field: 'In a sentence', help: 'Kept with the project. The check counts it as answered.', go: 'Keep the reason', first: 'Write the reason first', kept: 'The reason is kept' },
-  keep: { title: 'Keep this file with the project', note: 'It stays on its task, “{task}”. Here it gets a name, a state and readers of its own.', go: 'Keep it', task: 'Open its task', done: 'Kept with the project' },
+  why: { title: 'Why isn’t it here?', field: 'In a sentence', help: 'Kept with the project. The check counts it as answered.', go: 'Save the reason', first: 'Write the reason first', kept: 'The reason is saved' },
+  keep: { title: 'Save this file with the project', note: 'It stays on its task, “{task}”. Here it gets a name, a state and readers of its own.', go: 'Save', task: 'Open its task', done: 'Saved with the project' },
   tags: { label: 'Tags', add: 'Add', remove: 'Remove the tag {tag}', help: 'Up to 10, each up to 40 characters.', before: 'Used before' },
   readers: { title: 'Who else reads it', note: 'The managers read every file. Nobody else does until you choose them.' },
   export: {

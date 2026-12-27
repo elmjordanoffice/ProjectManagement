@@ -2,28 +2,22 @@
  * The sentences of the budget, the decision log and the change log (docs/spaces-and-registers.md
  * sections 6.5, 6.6 and 6.10), worded once for the app and the exports from figures code computed.
  */
-import { formatAmountMinor, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { formatMoneyMinor } from './moneyFormat';
 
 const messages = (locale: Locale) => (locale === 'ar' ? ar : en);
 
-/** "SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget." Amounts are whole minor units. */
+/** "SAR 406,500 spent of SAR 3,600,000, for work worth SAR 374,400 by the budget." Amounts are whole minor units. */
 export function budgetSentence(
   locale: Locale,
   figures: { currency: string; digits: number; plannedMinor: string; spentMinor: string; earnedMinor: string; lines: number },
 ): string {
   const b = messages(locale).money.budget;
   if (figures.lines === 0) return b.noLines;
-  const amount = (minor: string) => formatAmountMinor(locale, minor, figures.digits);
-  const currency = (b.currency as Record<string, string>)[figures.currency] ?? figures.currency;
-  return interpolate(b.sentence, { spent: amount(figures.spentMinor), budget: amount(figures.plannedMinor), earned: amount(figures.earnedMinor), currency });
-}
-
-/** One amount of the budget as its sentence writes it: "SAR 64,000.00", «64,000.00 ريال». Whole minor units. */
-export function budgetAmount(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
-  const b = messages(locale).money.budget;
-  return interpolate(b.figure, { amount: formatAmountMinor(locale, minor, digits), currency: (b.currency as Record<string, string>)[currency] ?? currency });
+  const amount = (minor: string) => formatMoneyMinor(locale, minor, figures.digits, figures.currency);
+  return interpolate(b.sentence, { spent: amount(figures.spentMinor), budget: amount(figures.plannedMinor), earned: amount(figures.earnedMinor) });
 }
 
 /**

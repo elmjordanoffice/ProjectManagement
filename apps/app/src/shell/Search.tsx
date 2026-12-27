@@ -15,7 +15,7 @@ import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { FileTextIcon, ListBulletsIcon } from '../ui/icons';
-import { Answer, useAnswerFoot, useQuestion } from './Answer';
+import { AfterLines, Answer, useAnswerFoot, useQuestion, type Lines } from './Answer';
 import { useOutsideProjects } from './nav';
 import { everywhereRow, GROUP_ICONS, groupLabel, type Row } from './paletteGroups';
 import { inGroups, keptFrom, PER_GROUP, remembered, type Group, type Kept, type Target } from './paletteRecent';
@@ -123,9 +123,10 @@ export function Search({ first, sought = null, onAdd, onClose }: {
       ask({ question: first, projectId: looksIn });
     }
   }, [first, ask, looksIn]);
-  // "Nothing in the records you can read supports an answer." stands over what the search Ask ran found (docs/knowledge-and-archive.md section 18.4).
+  // Where Deputy gave no answer, what the search Ask ran found stands in its place (docs/knowledge-and-archive.md section 18.4).
   const unanswered = !!standing && question?.state === 'not_found';
   const beneath = useQuery(trpc.ask.results.queryOptions({ id: standing?.id ?? '' }, { enabled: unanswered && !!standing.id }));
+  const lines: Lines = beneath.data?.hits.length ?? (beneath.isError ? 'unread' : 'looking');
 
   /** The way to a row's place, closing search first; what lives in another project is opened there. */
   const pressFor = useCallback(
@@ -258,6 +259,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
           <Answer
             id={standing.id}
             lost={lost}
+            lines={lines}
             everywhere={!standing.projectId}
             open={(projectId, href) => pressFor({ kind: 'href', href }, projectId)}
             onAgain={() => ask({ question: typed, projectId: standing.projectId })}
@@ -265,6 +267,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
           />
         ) : undefined
       }
+      under={unanswered && typeof lines === 'number' && lines > 0 ? <AfterLines id={standing.id} onRemoved={drop} /> : undefined}
       foot={standing ? foot : undefined}
     />
   );

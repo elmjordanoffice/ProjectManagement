@@ -108,7 +108,7 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     /** Of somebody who has left the organisation. */
     kept: 'المسؤول السابق عن تحديثه',
     left: 'لا أحد يتولى تحديثه منذ مغادرة {name}. يمكنك تسليمه إلى زميل.',
-    leftAsk: 'لا أحد يتولى تحديثه منذ مغادرة {name}. يمكن لمالك المؤسسة أو أحد مسؤوليها تسليمه إلى زميل.',
+    leftAsk: 'لا أحد يتولى تحديثه منذ مغادرة {name}. يمكن لمالك المؤسسة أو لإدارة النظام تسليمه إلى زميل.',
     next: 'المراجعة القادمة في {date}',
     due: 'حان وقت مراجعته منذ {date}',
     checked: 'آخر مراجعة في {date}',

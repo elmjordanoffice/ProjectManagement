@@ -49,7 +49,7 @@ export const knowledgeAr: typeof knowledgeEn = {
     line: { cost: 'التكلفة: {amount}', saving: 'الوفر: {amount}' },
     over: { cost: 'التكلفة', saving: 'الوفر' },
     withHow: '{line}، {how}',
-    typedOnly: 'يكتبه مدير المشروع أو المدير المشارك، ولا يملؤه النائب أبدًا.',
+    typedOnly: 'تكتبه إدارة المشروع، ولا يملؤه النائب أبدًا.',
     invalid: 'يلزم مبلغ أكبر من الصفر.',
   },
 
@@ -96,7 +96,7 @@ export const knowledgeAr: typeof knowledgeEn = {
         issue: 'يذكر {term}، كما تذكره المشكلة «{title}».',
         dependency: 'يذكر {term}، كما تذكره الاعتمادية «{title}».',
         lesson: 'يذكر {term}، كما يذكره الدرس «{title}».',
-        benefit: 'يذكر {term}، كما تذكره الفائدة «{title}».',
+        benefit: 'يذكر {term}، كما تذكره المنفعة «{title}».',
         deliverable: 'يذكر {term}، كما يذكره المُخرَج «{title}».',
         task: 'يذكر {term}، كما تذكره المهمة «{title}».',
       },

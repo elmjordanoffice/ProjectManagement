@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { budgetAmounts, budgetHeadline, budgetIn, budgetSums, budgetCostsTo, budgetEnds, budgetExtra, budgetExtraTitle, budgetLinesTitle, budgetMonth, budgetSaid, budgetSpentLeft, budgetUnit } from './budgetPageWords';
+import { budgetAmounts, budgetHeadline, budgetSums, budgetCostsTo, budgetEnds, budgetExtra, budgetExtraTitle, budgetLinesTitle, budgetMonth, budgetSaid, budgetSpentLeft, budgetUnit } from './budgetPageWords';
+import { withCurrency } from './moneyFormat';
 
 const TODAY = '2027-03-10';
 const MONEY = { currency: 'SAR', digits: 2 };
@@ -47,10 +48,10 @@ describe('the Budget page’s sentences', () => {
     expect(['12000000', '11850050'].map(budgetAmounts('en', 2, ['12000000', '11850050']))).toEqual(['120,000.00', '118,500.50']);
     expect(budgetAmounts('en', 0, ['1200'])('1200')).toBe('1,200');
     expect(budgetAmounts('en', 2, ['-150000'])('-150000')).toBe('-1,500');
-    expect([budgetIn('en', '118,500', 'SAR'), budgetIn('ar', '118,500', 'SAR'), budgetIn('ar', '5', 'USD')].map(plain)).toEqual(['SAR 118,500', '118,500 ريال', '5 USD']);
+    expect([withCurrency('en', '118,500', 'SAR'), withCurrency('ar', '118,500', 'SAR'), withCurrency('ar', '5', 'USD')].map(plain)).toEqual(['SAR 118,500', '118,500 ريال', '5 دولارات أمريكية']);
     expect(budgetUnit('en', 'SAR')).toBe('in riyals');
-    expect(budgetUnit('ar', 'SAR')).toBe('بالريال');
-    expect(budgetUnit('en', 'USD')).toBe('in USD');
+    expect([budgetUnit('ar', 'SAR'), budgetUnit('ar', 'AED'), budgetUnit('ar', 'CHF')]).toEqual(['بالريال', 'بالدرهم الإماراتي', 'بعملة CHF']);
+    expect([budgetUnit('en', 'SAR'), budgetUnit('en', 'USD'), budgetUnit('en', 'CHF')]).toEqual(['in riyals', 'in US dollars', 'in CHF']);
   });
 
   it('count the lines in words up to nine', () => {

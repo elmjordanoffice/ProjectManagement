@@ -53,7 +53,7 @@ describe('the archive’s words', () => {
 
   it('says in Arabic how long archived projects are kept', () => {
     expect(keepingLine('ar', null)).toBe('تُحفظ المشاريع المؤرشفة إلى أن يحذفها أحد المالكين.');
-    expect(keepingLine('ar', 5)).toBe('تُحفظ المشاريع المؤرشفة 5 سنوات، ويُبلَّغ المالكون والمسؤولون حين يتجاوزها أحدها.');
+    expect(keepingLine('ar', 5)).toBe('تُحفظ المشاريع المؤرشفة 5 سنوات، ويُبلَّغ المالكون وإدارة النظام حين يتجاوزها أحدها.');
   });
 
   it('never calls a document’s version «إصدار», which is a release', () => {

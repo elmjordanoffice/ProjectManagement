@@ -177,7 +177,7 @@ export const reportingEn = {
     forecastOver: 'If costs carry on as they have so far, the work will cost {forecast}, {over} over the budget.',
     forecastWithin: 'If costs carry on as they have so far, the work will cost {forecast}, within the budget of {budget}.',
     asBudgeted: '{amount} if the rest goes as budgeted',
-    /** {one} is one whole unit of the currency as an amount ("SAR 1.00"); in Arabic, the currency's word ("ريال"). */
+    /** {one} is one whole unit of the currency as an amount ("SAR 1"); in Arabic, the currency's word ("ريال"). */
     rate: '{one} of work has cost {rate}',
     costsTo: 'Costs entered up to {date}',
     noLinesManagers: 'Add budget lines, or import them from finance’s spreadsheet, to compare spending with work done.',

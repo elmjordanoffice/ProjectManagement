@@ -82,8 +82,8 @@ export const archivePageEn = {
     label: 'The reason',
     help: 'It is kept with the archive. It comes back if what the check sees changes.',
     needs: 'Write the reason first',
-    go: 'Keep the answer',
-    kept: 'The answer is kept',
+    go: 'Save the answer',
+    kept: 'The answer is saved',
   },
   close: {
     title: 'Archive the project',

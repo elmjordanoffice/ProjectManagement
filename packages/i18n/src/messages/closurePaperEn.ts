@@ -145,8 +145,8 @@ export const closurePaperEn = {
     none: 'Everything that can go with the pack is in it.',
   },
   entries: { title: 'Add an entry from the registers', body: 'It stands under “{part}”.', ours: 'Ours alone so far', none: 'No risk, issue or dependency is still open.' },
-  words: { title: 'The opening words', body: 'What {party} reads first.', line: 'Sentence {n}', add: 'Add a sentence', out: 'Take out sentence {n}', keep: 'Keep the words', language: 'In which language' },
-  by: { title: 'When should {party} answer?', field: 'The day', keep: 'Keep the day', past: 'That day has passed.' },
+  words: { title: 'The opening words', body: 'What {party} reads first.', line: 'Sentence {n}', add: 'Add a sentence', out: 'Take out sentence {n}', keep: 'Save the words', language: 'In which language' },
+  by: { title: 'When should {party} answer?', field: 'The day', keep: 'Save', past: 'That day has passed.' },
   /** Once it is approved. */
   give: {
     title: 'Give it to {party}',
@@ -207,7 +207,7 @@ export const closurePaperEn = {
     toNote: 'The people of {party} that you know of.',
     readers: 'Who else reads it here',
     readersNote: 'The managers always can, and {party} once it is given to them.',
-    keep: 'Keep these',
+    keep: 'Save',
     /** Why a role can't read it here, in one line: what the pack holds that the role doesn't see. */
     holds: { team: 'Holds {what} the team doesn’t see', observer: 'Holds {what} observers don’t see' },
     kinds: { budget: 'budget figures', internal_entries: 'internal entries', decisions: 'decisions', payments: 'payments', changes: 'change requests', pm_needs: 'requests to the sponsor' },

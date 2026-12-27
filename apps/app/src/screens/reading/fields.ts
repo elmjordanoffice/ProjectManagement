@@ -2,7 +2,7 @@
  * How each field of a fact is shown and edited. The field names and kinds come from the domain
  * schema; this file only says how a person reads and types them.
  */
-import { formatDate, formatMoney, formatNumber, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatMoney, formatNumber, intlTag, pluralise, withCurrency, type Locale, type Messages } from '@almodeer/i18n';
 import { ITEM_FIELDS, OBLIGATION_KINDS, PARTY_SIDES, PENALTY_KINDS, RATE_PERIODS, SIDES, isIsoDate, type AnyItem, type ContractItemKind } from '@almodeer/domain';
 
 export type FieldType = 'text' | 'longText' | 'date' | 'number' | 'percent' | 'currency' | 'boolean' | 'enum';
@@ -123,7 +123,7 @@ export function formatField(m: Messages, locale: Locale, item: AnyItem, key: str
         try {
           return formatMoney(locale, value, currency);
         } catch {
-          return `${formatNumber(locale, value)} ${currency}`;
+          return withCurrency(locale, formatNumber(locale, value), currency);
         }
       }
       return formatNumber(locale, value);

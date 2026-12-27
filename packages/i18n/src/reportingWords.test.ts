@@ -73,10 +73,10 @@ function jabalSahr(): StatusEvidence {
 }
 
 describe('the status words', () => {
-  it('name the three statuses apart from a check-in’s confidence levels', () => {
+  it('name the three statuses, with one word for at risk whether a project or a commitment is', () => {
     expect([projectStatusWord('en', 'on_track'), projectStatusWord('en', 'at_risk'), projectStatusWord('en', 'off_track')]).toEqual(['On track', 'At risk', 'Off track']);
     expect([projectStatusWord('ar', 'on_track'), projectStatusWord('ar', 'at_risk'), projectStatusWord('ar', 'off_track')]).toEqual(['في المسار الصحيح', 'معرّض للخطر', 'خارج المسار']);
-    expect(Object.values(ar.reporting.status.words)).not.toContain(ar.confidence.at_risk);
+    expect(ar.confidence.at_risk).toBe(ar.reporting.status.words.at_risk);
   });
 
   it('say since when, and when it was updated, in the project’s time zone', () => {
@@ -94,7 +94,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (Annex B, M2)، ولم يُنجَز ولم يُقبَل بعد.');
     expect(r.building.flatMap((b) => reasonLines('en', b, 'manager', { money: SAR }))).toEqual([
       'The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
-      'Since 10 March 2027, the work would cost SAR 3,908,653.85 if costs carry on as they have so far, above the budget of SAR 3,600,000.00.',
+      'Since 10 March 2027, the work would cost SAR\u00a03,908,653.85 if costs carry on as they have so far, above the budget of SAR\u00a03,600,000.',
     ]);
     // Team members and observers read the cost reason without an amount.
     expect(reasonLines('en', r.building[1]!, 'other', { money: SAR })).toEqual(['Since 10 March 2027, the work would cost more than the budget if costs carry on as they have so far.']);
@@ -189,28 +189,28 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const seed = await seedProject();
     const w = budgetWords('en', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor');
     expect(w).toEqual({
-      sentence: 'SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
-      forecastLine: 'If costs carry on as they have so far, the work will cost SAR 3,908,653.85, SAR 308,653.85 over the budget.',
-      overBy: 'Likely to go over by SAR 308,653.85 at the pace so far',
-      asBudgeted: 'SAR 3,632,100.00 if the rest goes as budgeted',
-      rate: 'SAR 1.00 of work has cost SAR 1.09',
+      sentence: 'SAR\u00a0406,500 spent for work worth SAR\u00a0374,400. If costs carry on as they have so far, the work will cost SAR\u00a03,908,653.85, against a budget of SAR\u00a03,600,000.',
+      forecastLine: 'If costs carry on as they have so far, the work will cost SAR\u00a03,908,653.85, SAR\u00a0308,653.85 over the budget.',
+      overBy: 'Likely to go over by SAR\u00a0308,653.85 at the pace so far',
+      asBudgeted: 'SAR\u00a03,632,100 if the rest goes as budgeted',
+      rate: 'SAR\u00a01 of work has cost SAR\u00a01.09',
       costsTo: 'Costs entered up to 28 February 2027',
     });
-    expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').rate).toBe('كلّف كل ريال من العمل 1.09 ريال');
+    expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').rate).toBe('كلّف كل ريال من العمل 1.09\u00a0ريال');
     expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').sentence).toBe(
-      'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وإذا استمرت التكاليف على معدلها الحالي فستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.',
+      'أُنفق 406,500\u00a0ريال مقابل عمل قيمته 374,400\u00a0ريال. وإذا استمرت التكاليف على معدلها الحالي فستبلغ التكلفة 3,908,653.85\u00a0ريال، والميزانية 3,600,000\u00a0ريال.',
     );
   });
 
   it('calls money over the budget only when it is spent: a forecast above it is likely, not done', async () => {
     const seed = await seedProject();
     const f = budgetForecast({ ...seed.budget, digits: 2 });
-    expect(budgetWords('ar', f, SAR, 'manager').overBy).toBe('يُرجَّح تجاوز الميزانية بمبلغ 308,653.85 ريال بالوتيرة الحالية');
+    expect(budgetWords('ar', f, SAR, 'manager').overBy).toBe('يُرجَّح تجاوز الميزانية بمبلغ 308,653.85\u00a0ريال بالوتيرة الحالية');
     const spent = { ...f, spentMinor: f.plannedMinor + 1_000_000n };
-    expect(budgetWords('en', spent, SAR, 'manager').overBy).toBe('Over budget by SAR 10,000.00');
-    expect(budgetWords('ar', spent, SAR, 'manager').overBy).toBe('تجاوز الميزانية بـ10,000.00 ريال');
+    expect(budgetWords('en', spent, SAR, 'manager').overBy).toBe('Over budget by SAR\u00a010,000');
+    expect(budgetWords('ar', spent, SAR, 'manager').overBy).toBe('تجاوز الميزانية بـ10,000\u00a0ريال');
     // Money spent past the budget is said even when it is too early to forecast.
-    expect(budgetWords('en', { ...spent, case: 'too_early', atRateMinor: null, overMinor: null }, SAR, 'sponsor').overBy).toBe('Over budget by SAR 10,000.00');
+    expect(budgetWords('en', { ...spent, case: 'too_early', atRateMinor: null, overMinor: null }, SAR, 'sponsor').overBy).toBe('Over budget by SAR\u00a010,000');
     expect(budgetWords('en', { ...f, overMinor: null }, SAR, 'manager').overBy).toBeNull();
   });
 
@@ -279,16 +279,16 @@ describe('the other readers’ words (section 9.2)', () => {
       '2 commitments owed to another party or carrying a contract date have their owner’s latest answer at risk or will miss: Production environment ready (Rami Aoun); Go-live (Layla Haddad and Yousef Karim).',
     ]);
     expect(reasonLines('ar', { ...reason, count: 3 }, 'sponsor', { money: SAR })).toEqual([
-      'في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: 3 التزامات من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها.',
+      'معرّضة للخطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: 3 التزامات من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها.',
     ]);
   });
 
   it('give the sponsor a payment overdue without its amount, and the team the costs without amounts', () => {
     const payment = { key: 'payment_overdue' as const, items: [{ label: 'Payment request 1', due: '2027-03-11', amountMinor: 96_000_000n }] };
     expect(reasonLines('en', payment, 'sponsor', { money: SAR })).toEqual(['A payment the client owes has been overdue since 12 March 2027.']);
-    expect(reasonLines('en', payment, 'manager', { money: SAR })).toEqual(['Payment request 1, SAR 960,000.00, was due on 11 March 2027 and is not marked paid.']);
+    expect(reasonLines('en', payment, 'manager', { money: SAR })).toEqual(['Payment request 1, SAR\u00a0960,000, was due on 11 March 2027 and is not marked paid.']);
     const spent = { key: 'spent_over_budget' as const, spentMinor: 11_000_000n, plannedMinor: 10_000_000n, ...SAR };
-    expect(reasonLines('en', spent, 'sponsor', { money: SAR })).toEqual(['Costs entered, SAR 110,000.00, are more than the whole budget, SAR 100,000.00.']);
+    expect(reasonLines('en', spent, 'sponsor', { money: SAR })).toEqual(['Costs entered, SAR\u00a0110,000, are more than the whole budget, SAR\u00a0100,000.']);
     expect(reasonLines('en', spent, 'other', { money: SAR })).toEqual(['The costs entered are more than the whole budget.']);
   });
 });

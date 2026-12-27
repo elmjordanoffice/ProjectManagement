@@ -80,7 +80,7 @@ test('C4: Hana marks Pack 1 given with the team refused and the sponsor ticked; 
   await expect(how.getByRole('checkbox', { name: /^Salma Rahman/ })).toBeChecked();
   await readers.getByRole('checkbox', { name: /^The sponsor/ }).click();
   await expectAccessible(page);
-  await how.getByRole('button', { name: 'Keep these' }).click();
+  await how.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Mark as given today' }).click();
   await expect(page.getByRole('heading', { name: 'Qamar Health Cluster has it' })).toBeVisible();
   await expect(page.getByText('Given today. This copy never changes.')).toBeVisible();
