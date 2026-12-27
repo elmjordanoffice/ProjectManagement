@@ -88,13 +88,12 @@ export function ItemRows({ items, page, label, column = false }: { items: readon
               <OwnersOf names={item.owners} page={page} />
               {wide ? null : where}
             </View>
+            {/* Where it stands, and under it what its owner last said, in the words and whose they are. */}
             {wide && column ? (
-              <>
-                <View style={{ width: 96 }}>
-                  <SaidOf item={item} page={page} />
-                </View>
-                <View style={{ minWidth: 90, alignItems: 'flex-end' }}>{where}</View>
-              </>
+              <View style={{ width: 216, alignItems: 'flex-end' }}>
+                {where}
+                <SaidOf item={item} page={page} />
+              </View>
             ) : null}
           </View>
         );

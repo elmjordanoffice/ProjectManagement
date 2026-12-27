@@ -162,7 +162,7 @@ const MORE = its((w) => w.more);
 const DONE = inColumn([en, ar].map((w) => bare(w.column({ name: null, preset: 'done' }))) as [string, string]);
 const LAST = '2027-03-11';
 const LONG = 'Let a patient who has moved to another city keep every prescription and choose a new branch without calling';
-const lastDay = at(LAST, { closeOffered: true, burndown: { ...burndown, daysToGo: 1, now: 4 } }, { 'sprints.closeSheet': { ...base['sprints.closeSheet'], today: LAST, sheet: { ...base['sprints.closeSheet'].sheet, canClose: true } } });
+const lastDay = at(LAST, { closeOffered: true, burndown: { ...burndown, daysToGo: 1 } }, { 'sprints.closeSheet': { ...base['sprints.closeSheet'], today: LAST, sheet: { ...base['sprints.closeSheet'].sheet, canClose: true } } });
 const noted: Answers = {
   ...lastDay,
   'sprints.closeSheet': {
