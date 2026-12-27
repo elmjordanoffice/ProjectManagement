@@ -33,6 +33,8 @@ const FEW = 3;
 /** Room round the board, so that no card's shadow is cut at its edge. */
 const AIR = 16;
 const GAP = 28;
+/** Between a column's name and its count. */
+const HEAD = 8;
 
 interface Part {
   page: TasksPage;
@@ -132,9 +134,10 @@ function LaneName({ page, id, name }: { page: TasksPage; id: string; name: strin
 function Columns({ board, lane, thin, open, onDone, ...part }: Part & { board: Board; /** The row of the board they stand in, where it has rows. */ lane: string | undefined; thin: (id: Column) => boolean; open: boolean; onDone: () => void }) {
   const { layout, scale } = useLook();
   const { w } = part.page;
-  const narrow = 96 * Math.min(scale, 1.6);
   const older = board.done.length - board.recent.length;
   const told = part.page.filters.group !== 'person';
+  /** A column with nothing to show takes no more than its name does, on one line. */
+  const narrow = (id: Column) => Math.max(96 * Math.min(scale, 1.6), Math.ceil(part.faces.wide(w.schedule.statuses[id], 'body', '500') + (told ? HEAD + part.faces.wide(String(inColumn(board, id)), 'note', '400') : 0)) + 2);
   const drawn = (id: Column, style?: object) => (
     <Column
       key={id}
@@ -143,7 +146,7 @@ function Columns({ board, lane, thin, open, onDone, ...part }: Part & { board: B
       name={w.schedule.statuses[id]}
       thin={thin(id)}
       lane={lane}
-      style={[thin(id) && (layout === 'desktop' || id === 'not_started') ? { width: narrow } : layout === 'desktop' || id === 'not_started' ? { flex: 1, minWidth: 0 } : null, style ?? null]}
+      style={[thin(id) && (layout === 'desktop' || id === 'not_started') ? { width: narrow(id) } : layout === 'desktop' || id === 'not_started' ? { flex: 1, minWidth: 0 } : null, style ?? null]}
     >
       {id === 'done' && !open ? <DoneRows rows={board.recent} page={part.page} faces={part.faces} /> : <InColumn {...part} board={board} column={id} />}
       {id === 'done' && older && (!open || part.page.doneShown) ? (
@@ -169,7 +172,7 @@ function Column({ id, name, count, thin, lane, style, children }: { id: Column; 
   const { c } = useLook();
   return (
     <View role="region" aria-label={lane === undefined ? name : `${lane}: ${name}`} {...mark({ column: id })} style={style}>
-      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, backgroundColor: c.paper }, web({ position: 'sticky', top: -4, zIndex: 3 })]}>
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: HEAD, minHeight: 48, backgroundColor: c.paper }, web({ position: 'sticky', top: -4, zIndex: 3 })]}>
         <Words weight={thin ? '500' : '600'} tone={thin ? 'mute' : 'ink'} heading={lane === undefined ? 2 : 3} balance={false}>
           {name}
         </Words>

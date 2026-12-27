@@ -103,7 +103,7 @@ const handbook = ITEMS.find(({ id }) => id === 'handbook')!;
 /** One that somebody wrote down, before anything else of the project is here. */
 const written = byHand(handbook, { fields: { title: 'Operations handbook', description: 'What to do in each kind of incident, and who to call', dueDate: '2027-04-20', dueRule: null } as never });
 const ALONE: Partial<ScopeReads> = {
-  deliverables: { ...deliverables(), deliverables: deliverables({ handbook: { suggested: null, hasCriteria: true } }).deliverables.filter(({ factId }) => factId === 'handbook') },
+  deliverables: { ...deliverables(), today: TODAY, deliverables: deliverables({ handbook: { suggested: null, hasCriteria: true } }).deliverables.filter(({ factId }) => factId === 'handbook') },
   checks: { canManage: true, checks: [check('c-1', 'handbook', 'The operations team can follow it without us')], drafts: [] },
   items: [written],
   tasks: [],
@@ -134,7 +134,7 @@ const stories: Stories = {
   archived: scope({ ...underway, readOnly: true }),
   loading: page(<ScopeFrame views={views('deliverables')} top={<Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />),
   failed: page(<ScopeFrame views={views('deliverables')} top={<NotLoaded error={new Error('x')} onRetry={() => {}} />} />),
-  table: page(<ScopeTable seen={composeScope(reads(underway))} acts={ACTS} back="/plan/scope" />),
+  table: page(<ScopeTable seen={composeScope(reads(underway))} acts={ACTS} find={Find} back="/plan/scope" />),
   one: scope(underway, { opens: { is: 'one', id: 'uat' } }),
   'one-new': scope({}, { opens: { is: 'one', id: 'design' } }),
   'one-excused': scope(underway, { opens: { is: 'one', id: 'training' } }),

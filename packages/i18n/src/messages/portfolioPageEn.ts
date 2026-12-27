@@ -23,6 +23,8 @@ export const portfolioPageEn = {
   newProject: 'New project',
   export: 'Export',
   empty: { says: 'Every project of the organisation shows here, with how it stands and when it is likely to finish.', noCreate: 'It shows here once someone starts it.' },
+  /** Before the space that someone signed up with is a company's: invitations and reports carry their own name until it is named. */
+  unnamed: { name: 'Your company’s name', says: 'Until your company has its name here, invitations and reports carry your own.', give: 'Name the company' },
   /** The projects that need attention. */
   needs: {
     days: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }),
@@ -39,7 +41,7 @@ export const portfolioPageEn = {
     waits: { all: '{late}, only because earlier work is late.', some: plural({ one: '{late}. 1 of them only waits for earlier work.', other: '{late}. {count} of them only wait for earlier work.' }), none: '{late}.' },
   },
   stands: 'How the projects stand',
-  ends: { title: 'When each project finishes', one: 'When it finishes', drawn: 'On the calendar', said: 'Each project’s work so far, its contract date and where it is heading', oneSaid: 'Its work so far, its contract date and where it is heading', asList: 'Show as a list' },
+  ends: { title: 'When each project finishes', one: 'When it finishes', finished: 'When it finished', drawn: 'On the calendar', said: 'Each project’s work so far, its contract date and where it is heading', oneSaid: 'Its work so far, its contract date and where it is heading', asList: 'Show as a list' },
   open: {
     title: 'What stands open',
     see: 'See it project by project',
@@ -56,8 +58,13 @@ export const portfolioPageEn = {
         some: plural({ one: '1 of them only waits for earlier work', other: '{count} of them only wait for earlier work' }),
         none: plural({ one: 'It doesn’t wait for earlier work', other: 'None of them waits for earlier work' }),
       },
-      /** What the stones that aren't late stand for. */
-      key: { risk: plural({ one: '1 at risk', other: '{count} at risk' }), done: plural({ one: '1 done', other: '{count} done' }) },
+      /** What each colour of the stones stands for. */
+      key: {
+        late: plural({ one: '1 late', other: '{count} late' }),
+        risk: plural({ one: '1 at risk', other: '{count} at risk' }),
+        done: plural({ one: '1 done', other: '{count} done' }),
+        due: plural({ one: '1 not due yet', other: '{count} not due yet' }),
+      },
     },
     decisions: {
       name: 'Decisions that wait',
@@ -76,7 +83,7 @@ export const portfolioPageEn = {
     },
     /** The table behind them. */
     columns: { project: 'Project', open: 'Open commitments', late: 'Past their dates', waits: 'Only wait', risks: 'Risks that need attention', decisions: 'Open decisions', past: 'Past their day', stage: 'Management stage' },
-    note: { late: '{late} of {open} past their dates', open: plural({ one: '1 open commitment', other: '{count} open commitments' }) },
+    note: { late: '{late} of {open} past their dates', open: plural({ one: '1 open commitment', other: '{count} open commitments' }), risks: plural({ one: '1 risk needs attention', other: '{count} risks need attention' }) },
     moves: 'A stage changes when the project manager moves the project on, whatever its work has reached.',
   },
   /** The archived ones. */
@@ -106,6 +113,6 @@ export const portfolioPageEn = {
       none: 'No budget is entered yet',
     },
     stage: { name: 'Management stage', ready: plural({ one: '{ready} of 1 check ready', other: '{ready} of {count} checks ready' }) },
-    failed: 'The figures couldn’t be worked out. They are worked out again the next time the page is read.',
+    failed: 'The figures couldn’t be worked out',
   },
 };

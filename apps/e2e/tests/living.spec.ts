@@ -393,7 +393,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await page.keyboard.press('Escape');
   await confirmRule(await setDate(page, RELEASE));
   // While the issue is open, the reminder starts from the earlier of the two dates.
-  const release = async () => dateRow(await datesList(page), /^(Later|June 2027)/, RELEASE).filter({ hasText: 'Reminder from 8 Jun 2027' });
+  const release = async () => dateRow(await datesList(page), /^(Later|June 2027)/, RELEASE).filter({ hasText: 'Reminder from 8 Jun' });
   await expect(await release()).toHaveCount(1);
   await expect(await release()).toContainText('15 or 22 Jun');
   await page.keyboard.press('Escape');
@@ -471,7 +471,7 @@ test('J1: the project manager confirms About the contract and every date the con
   }
   const data = dateRow(list, 'May 2027', TEST_DATA);
   await expect(data).toContainText('24 May');
-  await expect(data).toContainText('Reminder from 17 May 2027');
+  await expect(data).toContainText('Reminder from 17 May');
   for (const [label, day] of [
     [SPONSOR_DUTY, '17 Jan'],
     [ENVIRONMENTS_DUTY, '7 Feb'],
@@ -954,7 +954,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   await sheet.getByRole('button', { name: 'Reminder: higher' }).click();
   await expect(sheet.getByText('Starts 6 working days before')).toBeVisible();
   await confirmRule(sheet);
-  await expect(dateRow(await datesList(page), 'March 2027', STEERING)).toContainText('Reminder from 23 Mar 2027');
+  await expect(dateRow(await datesList(page), 'March 2027', STEERING)).toContainText('Reminder from 23 Mar');
   // A longer reminder leaves the dates as they were, so the rule keeps who confirmed them (docs/living-plans.md 4.2).
   expect((await ruleOf(page, STEERING)).confirmedByName).toBe(USERS.layla.name);
 

@@ -70,14 +70,14 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
           {[keptDroppedText(locale, deputy.kept, deputy.dropped ?? 0), m.money.decisions.deputyNever, ...(deputy.handWritten ? [m.drafting.handWritten] : [])].map((x) => x.replace(/[.]$/, '')).join('. ')}.
         </Words>
       ) : null}
-      {writing ? <OptionPanel id={read.of.decision.id} acts={acts} w={w} onClose={() => turn(false)} /> : null}
+      {writing ? <OptionPanel of={read.of.decision} acts={acts} w={w} onClose={() => turn(false)} /> : null}
     </View>
   );
 }
 
-function OptionPanel({ id, acts, w, onClose }: { id: string; acts: DecisionActs; w: DecisionPageWords; onClose: () => void }) {
+function OptionPanel({ of, acts, w, onClose }: { of: DecisionRead['of']['decision']; acts: DecisionActs; w: DecisionPageWords; onClose: () => void }) {
   const tell = useTell();
-  const form = useForm('decisionOption', id, { label: '', then: '' });
+  const form = useForm('decisionOption', of.id, { label: '', then: '' });
   const { label, then } = form.written;
   const add = () => label.trim() && void acts.addOption.mutateAsync({ label: label.trim(), consequence: then.trim() || null }, { onSuccess: () => (tell(label.trim()), onClose()) }).then(form.letGo, () => undefined);
   return (
@@ -85,6 +85,7 @@ function OptionPanel({ id, acts, w, onClose }: { id: string; acts: DecisionActs;
       open
       onClose={onClose}
       title={w.option.title}
+      about={of.question}
       foot={
         <View style={{ gap: 10 }}>
           <Refused error={acts.addOption.error} />

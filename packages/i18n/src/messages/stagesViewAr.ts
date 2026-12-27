@@ -48,6 +48,7 @@ export const stagesViewAr: typeof stagesViewEn = {
     firstReleaseEstimated: 'تقدير الإصدار الأول',
     sprintsReviewed: 'مراجعة كل دورة أُغلقت',
   },
+  readByHand: 'قراءة العقد وإضافة ما يهم منه',
   page: 'المراحل، {stage}',
   rest: 'بقية {stage}',
   begun: plural({ one: 'مهمة بدأت فعلًا', two: 'مهمتان بدأتا فعلًا', few: 'مهام بدأت فعلًا', many: 'مهمة بدأت فعلًا', other: 'مهمة بدأت فعلًا' }),

@@ -233,7 +233,7 @@ export interface SumBarProps {
 
 /** `TrackBars`: how much of each there is, on a track of the whole. Two stand beside each other where the tile is wide. */
 export interface TrackBarsProps {
-  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk'; open?: Press }[];
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it; null where it has no end, and then there is no bar. */ share: number | null; is?: 'done' | 'late' | 'risk'; open?: Press }[];
   none: string;
 }
 

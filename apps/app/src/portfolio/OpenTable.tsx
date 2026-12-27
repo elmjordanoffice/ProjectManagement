@@ -18,10 +18,10 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
   const home = { words: w.title, href: PROJECTS };
   useInFrame({ name: title, back: home });
   const columns = useMemo<Column<PortfolioRow>[]>(() => {
-    const count = (id: string, words: string, of: (row: PortfolioRow) => number | null | undefined, tone?: 'lateInk'): Column<PortfolioRow> => ({
+    const count = (id: string, words: string, of: (row: PortfolioRow) => number | null | undefined, { tone, width = 106 }: { tone?: 'lateInk'; width?: number } = {}): Column<PortfolioRow> => ({
       id,
       title: words,
-      width: 106,
+      width,
       end: true,
       cell: (row) => {
         const n = of(row);
@@ -37,9 +37,9 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
     return [
       { id: 'name', title: c.project, width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
       count('open', c.open, (row) => dated(row)?.open),
-      count('late', c.late, (row) => dated(row)?.late, 'lateInk'),
+      count('late', c.late, (row) => dated(row)?.late, { tone: 'lateInk' }),
       count('waits', c.waits, (row) => dated(row)?.lateWaiting),
-      count('risks', c.risks, (row) => row.counts?.risksNeedAttention),
+      count('risks', c.risks, (row) => row.counts?.risksNeedAttention, { width: 126 }),
       count('decisions', c.decisions, (row) => row.counts?.decisionsOpen),
       count('past', c.past, (row) => row.counts?.decisionsPastDecideBy),
       {
@@ -78,6 +78,7 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
               <Facts
                 of={[
                   row.needsManager ? w.needs.noManager : !dated ? m.portfolio.columns.unknown : dated.late ? interpolate(w.open.note.late, { late: formatNumber(locale, dated.late), open: formatNumber(locale, dated.open) }) : dated.open ? pluralise(locale, w.open.note.open, dated.open) : w.open.late.noneOpen,
+                  row.counts?.risksNeedAttention ? pluralise(locale, w.open.note.risks, row.counts.risksNeedAttention) : '',
                   row.counts?.decisionsOpen ? pluralise(locale, m.portfolio.project.decisions.open, row.counts.decisionsOpen) : '',
                   managementStage(locale, row.stage, null),
                 ]}

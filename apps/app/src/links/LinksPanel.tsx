@@ -66,7 +66,7 @@ export function Links({ title, sub, read, today, may, shut, limits, made, link, 
                 {link.isPending ? w.making : w.make}
               </Go>
             </Acts>
-            {link.error ? <NotSaved error={link.error} why={why(link.error)} /> : null}
+            {link.error ? <NotSaved asked="link" error={link.error} why={why(link.error)} /> : null}
           </>
         ) : undefined
       }

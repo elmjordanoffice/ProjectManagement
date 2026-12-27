@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { closurePaperWords, deputyDoneWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, deputyDoneWords, formatNumber, inMarks, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { useForm } from '../../drafts/useDraft';
 import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
@@ -375,7 +375,7 @@ function ReturnedFor({ number }: { number: number }) {
         {interpolate(w.title, { k })}
       </Words>
       <Words as="note" record="whole">
-        {interpolate(w.body, { what: isolateName(locale, what) })}
+        {inMarks(what)}
       </Words>
     </View>
   ) : (

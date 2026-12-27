@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { closurePaperWords, formatDate, interpolate, isolate, isolateName, itemChangedLine, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, formatDate, interpolate, isolate, isolateName, slipDay, type Locale } from '@almodeer/i18n';
 import { fileUrl, useArchiveItems, useThumbnails } from '../../archive/data';
 import { heldOf, plainCover } from '../../documents/held';
 import { KeepTaskFile } from '../../documents/KeepTaskFile';
@@ -12,7 +12,7 @@ import { Cover } from '../../kit/sheet';
 import { parseDay } from '../../lib/dates';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDay } from '../../living/outgoing/DayPanels';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useWrittenOver } from '../../registers/Stands';
@@ -332,7 +332,7 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
               {building ? w.building : go.isPending ? w.preparing : w.go}
             </Go>
           </Acts>
-          {error ? <NotSaved error={error} why={error instanceof ItemChanged ? itemChangedLine(locale, error.item) : errorCode(error) ? refused(error) : w.failed} /> : null}
+          {error ? <NotSaved asked="file" error={error} why={refused(error)} /> : null}
         </>
       }
     >
@@ -382,7 +382,7 @@ export function RecordPanel({ pack, steps, onClose }: PanelOf) {
   const [how, setHow] = useState<'signed' | 'returned' | null>(null);
   const [said, setSaid] = useState('');
   const { record } = steps;
-  const lacks = !how ? w.title : how === 'returned' && !said.trim() ? w.reasonFirst : day ? null : w.on;
+  const lacks = !how ? w.first : how === 'returned' && !said.trim() ? w.reasonFirst : day ? null : w.on;
   return (
     <Panel
       open

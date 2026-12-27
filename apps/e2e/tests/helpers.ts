@@ -48,13 +48,13 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
 }
 
-/** Sets the language and appearance before the app starts, as a returning person would have them. */
+/** Sets the language and appearance before the app starts, as somebody who chose them in this tab a moment ago has them. */
 export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'light' | 'dark'): Promise<void> {
   await page.addInitScript(
     ([l, a]) => {
       localStorage.setItem('almodeer.locale', l);
       localStorage.setItem('almodeer.appearance', a);
-      localStorage.setItem('almodeer.justSignedIn', '1');
+      sessionStorage.setItem('almodeer.chosen', JSON.stringify({ locale: l, appearance: a }));
     },
     [locale, appearance] as const,
   );

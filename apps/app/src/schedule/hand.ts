@@ -279,6 +279,8 @@ export class Hand {
   private stepForward(): void {
     const area = this.area();
     if (!area?.dataset.dims) return;
+    // With less motion nothing fades, and there is nothing to wait for.
+    if (this.still) return this.calms();
     area.dataset.dims = 'off';
     this.calm = setTimeout(() => this.calms(), DIMS);
   }

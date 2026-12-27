@@ -10,7 +10,7 @@ import { Target } from '../kit/Target';
 import { HEARD, Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
 import { sprintHref } from '../plan/sprintRows';
-import { rowState } from '../plan/todayState';
+import { rowState, washOf, washOver, type Wash } from '../plan/todayState';
 import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
@@ -20,7 +20,8 @@ import { mark } from './mark';
 import type { Lane } from './SprintLane';
 import { heightIn, linesIn, nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
-import { byDate, daysOf, endedOn, heardRow, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
+import { useWashes } from './wash';
+import { askedOf, byDate, daysOf, endedOn, heardRow, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
 
 interface PhoneProps {
   rows: readonly ScheduleRow[];
@@ -50,6 +51,8 @@ const dueOf = (row: ScheduleRow, w: ScheduleWords): string | null => {
   return dates.length ? w.dueDays(dates) : null;
 };
 
+const dueToday = (task: ScheduleRow['task'], today: string) => rowState(task, today) === 'dueToday';
+
 /* ---------------------------------------------------------------- by date */
 
 /** What a row says under its name, a line for each: what it waits for is long enough that who has it takes a line alone. */
@@ -67,7 +70,7 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
   const past = reading === 'today' ? pastFromToday(row, w) : null;
   if (task.milestone) {
     if (past) return [[bad(past), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];
-    return [[due ? quiet(w.fill(w.dueStart, { date: due })) : who]];
+    return [[reading === 'plan' && dueToday(task, today) ? ink(w.dueToday) : due ? quiet(w.fill(w.dueStart, { date: due })) : who]];
   }
   const end = ink(w.fill(w.to, { date: w.day(daysOf(row, reading)[1]) }));
   if (past || due) return [[end, ink(w.comma), past ? bad(past) : ink(w.fill(w.due, { date: due! }))], [who]];
@@ -81,6 +84,12 @@ const written = (line: readonly SayPart[]) => line.map(({ words }) => words).joi
 
 /** The parts of a row, each on lines of its own, as high as they come out in its width. */
 const heightOf = (faces: Faces, lines: readonly (readonly SayPart[])[], room: number) => lines.reduce((sum, line) => sum + heightIn(faces, written(line), 'note', '400', room), 0);
+
+/** What lies under a row goes from one side of the screen to the other, and its words stay in line with the page's. */
+function useReach(): { row: ViewStyle; within: ViewStyle } {
+  const { start, end } = useLook().columns;
+  return { row: { marginStart: -start, marginEnd: -end }, within: { paddingStart: start, paddingEnd: end } };
+}
 
 /** A row far from the window isn't drawn. It keeps the room it will take, so that a row that is gone to stays where it came. */
 const unseen = (height: number) => web({ contentVisibility: 'auto', containIntrinsicSize: `auto ${Math.round(height)}px` });
@@ -116,17 +125,18 @@ function Press({ row, picked, said, lines, inner, w, onOpen, onChoose, children,
 /** Letters this large leave no room beside a name: what stood there goes under it, and the name takes the lines it needs. */
 const BIG = 1.4;
 
-const DayRow = memo(function DayRow({ row, picked, said, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
-  const { c, scale, locale } = useLook();
+const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, first, late, day, column, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; wash: Wash | null; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; /** What the days take, the longest of them whole. */ column: number; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+  const { c, scale, locale, columns } = useLook();
+  const washes = useWashes();
+  const reach = useReach();
   const { task } = row;
-  const column = (locale === 'ar' ? 68 : 52) * scale;
   const [owner] = row.owners;
   const room = wide - (big ? 0 : column + 12 + 44 + (picked === null ? 0 : PICK));
   const name = nameIn(faces, task.name, 'note', '600', room, big ? Infinity : 2);
   const line = (locale === 'ar' ? 24 : 21) * scale;
   const words = linesIn(name.shown, room, (text) => faces.wide(text, 'note', '600')) * line + heightOf(faces, note, room);
   return (
-    <View role="listitem" style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }, unseen(Math.max(60, 22 + words + (big ? line + 2 : 0)))]}>
+    <View role="listitem" style={[reach.row, unseen(Math.max(60, 22 + words + (big ? line + 2 : 0)))]}>
       <Press
         row={row}
         picked={picked}
@@ -136,7 +146,7 @@ const DayRow = memo(function DayRow({ row, picked, said, on, what, note, first, 
         w={w}
         onOpen={onOpen}
         onChoose={onChoose}
-        style={({ hovered }) => ({ paddingVertical: 11, minHeight: 60, backgroundColor: picked ? c.fill : hovered ? c.hover : undefined })}
+        style={({ hovered }) => ({ ...reach.within, paddingTop: first ? 11 : 12, paddingBottom: 11, minHeight: 60, backgroundColor: picked ? c.fill : wash ? washes.on(hovered ? c.quiet : c.paper, wash) : hovered ? c.hover : undefined })}
       >
         {picked === null ? null : (
           <View style={{ width: PICK - 12, height: line, justifyContent: 'center' }}>
@@ -163,6 +173,7 @@ const DayRow = memo(function DayRow({ row, picked, said, on, what, note, first, 
         </View>
         {big ? null : <View style={{ width: 32 }}>{owner ? <Face initials={initialsOf(owner)} side={row.sides[0]} size="small" /> : <Face size="small" />}</View>}
       </Press>
+      {first ? null : <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: columns.start, end: columns.end, height: 1, backgroundColor: c.hair }} />}
     </View>
   );
 });
@@ -171,10 +182,14 @@ const DayRow = memo(function DayRow({ row, picked, said, on, what, note, first, 
 export function ByDate(p: PhoneProps) {
   const { rows, reading, today, w } = p;
   const faces = useFaces();
-  const { scale } = useLook();
+  const { scale, locale } = useLook();
   const [wide, setWide] = useState(0);
   const [doneOpen, setDoneOpen] = useState(false);
   const sections = useMemo(() => byDate(rows, reading, today), [rows, reading, today]);
+  const column = useMemo(() => {
+    const days = new Set(sections.flatMap((section) => section.rows.map(({ on }) => w.day(on))));
+    return Math.ceil(Math.max((locale === 'ar' ? 68 : 52) * scale, ...[...days].map((day) => faces.wide(day, 'note', '600')))) + 1;
+  }, [sections, faces, w, locale, scale]);
   const title = (section: DateSection) => {
     if (section.month) return section.month.slice(0, 4) === today.slice(0, 4) ? w.month(section.month, true) : `${w.month(section.month, true)} ${section.month.slice(0, 4)}`;
     return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
@@ -202,13 +217,14 @@ export function ByDate(p: PhoneProps) {
                     )}
                   </View>
                 )}
-                <Unfolds open={!past || doneOpen} role="list" id={past ? 'schedule-done' : undefined}>
+                <Unfolds open={!past || doneOpen} role="list" id={past ? 'schedule-done' : undefined} style={{ marginTop: washOf(section.rows[0]!.row.task, today) ? 6 : 0 }}>
                   {section.rows.map(({ row, on, what }, n) => {
                     const over = reading === 'today' && !!pastFromToday(row, w);
                     return (
                       <DayRow
                         key={row.task.id}
                         row={row}
+                        wash={washOf(row.task, today)}
                         picked={p.picks ? p.picks.has(row.task.id) : null}
                         said={p.picks ? p.saidOf(row) : null}
                         on={on}
@@ -217,6 +233,7 @@ export function ByDate(p: PhoneProps) {
                         first={n === 0}
                         late={section.id === 'late'}
                         day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                        column={column}
                         wide={wide}
                         w={w}
                         faces={faces}
@@ -239,13 +256,13 @@ export function ByDate(p: PhoneProps) {
 
 const LANE = 18;
 
-function Strokes({ of, width, height }: { of: readonly Shape[]; width: number; height: number }) {
+function Strokes({ of, width, height, ground }: { of: readonly Shape[]; width: number; height: number; /** What it lies on, which a hollow mark shows. */ ground: string }) {
   const { c, rtl } = useLook();
   return (
     <View aria-hidden pointerEvents="none" style={{ width, height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
       <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         {of.map(({ d, fill, line, width: thick, dash, round }, i) => (
-          <Path key={i} d={d} fill={fill ? (fill === 'ground' ? c.paper : c[fill]) : 'none'} stroke={line ? c[line] : undefined} strokeWidth={line ? thick : undefined} strokeDasharray={dash} strokeLinecap={round ? 'round' : 'butt'} strokeLinejoin="round" />
+          <Path key={i} d={d} fill={fill ? (fill === 'ground' ? ground : c[fill]) : 'none'} stroke={line ? c[line] : undefined} strokeWidth={line ? thick : undefined} strokeDasharray={dash} strokeLinecap={round ? 'round' : 'butt'} strokeLinejoin="round" />
         ))}
       </Svg>
     </View>
@@ -264,12 +281,18 @@ function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'rea
   if (task.delivered) return { end: null, under: [ink(w.delivered(task.delivered, row.party))] };
   if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past)] };
   if (task.late && reading === 'plan') return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
-  if (due) return { end: null, under: [ink(w.day(to)), quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] };
+  const asked = reading === 'plan' ? askedOf(task, today, w) : null;
+  const by = due ? quiet(`${w.comma}${w.fill(w.due, { date: due })}`) : null;
+  if (asked) return { end: w.day(to), under: [ink(asked), ...(by && !dueToday(task, today) ? [by] : [])] };
+  if (by) return { end: null, under: [ink(w.day(to)), by] };
   return { end: w.day(to), under: [] };
 }
 
-const LaneRow = memo(function LaneRow({ row, detail, picked, said, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; said: string; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const LaneRow = memo(function LaneRow({ row, wash, detail, picked, said, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; said: string; scale: DayScale; contract: number | null; reading: GanttReading; today: string; wash: Wash | null; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, locale, scale: k } = useLook();
+  const reach = useReach();
+  const washes = useWashes();
+  const ground = picked ? c.fill : washes.on(c.paper, wash);
   const big = k >= BIG;
   const { end, under } = laneSays(row, { reading, today, w });
   const marks = ganttMarks(row.work, scale, LANE / 2, { reading, today: dayNumber(today), reach: 8 });
@@ -278,8 +301,8 @@ const LaneRow = memo(function LaneRow({ row, detail, picked, said, scale, contra
   const name = nameIn(faces, row.task.name, 'note', '500', room, big ? Infinity : 2);
   const more = [...(under.length ? [under] : []), ...(end && big ? [[quiet(end)]] : []), ...lineOf(detail)];
   return (
-    <View role="listitem" style={unseen(18 + LANE + heightIn(faces, name.shown, 'note', '500', room) + heightOf(faces, more, wide))}>
-      <Press row={row} picked={picked} said={said} lines={[...(end && !big ? [end] : []), ...more.map(written)]} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
+    <View role="listitem" style={[reach.row, unseen(18 + LANE + heightIn(faces, name.shown, 'note', '500', room) + heightOf(faces, more, wide))]}>
+      <Press row={row} picked={picked} said={said} lines={[...(end && !big ? [end] : []), ...more.map(written)]} w={w} onOpen={onOpen} onChoose={onChoose} style={{ ...reach.within, paddingTop: 7, paddingBottom: 5, backgroundColor: ground }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
           {picked === null ? null : (
             <View style={{ width: PICK - 12, height: 20, justifyContent: 'center' }}>
@@ -295,7 +318,7 @@ const LaneRow = memo(function LaneRow({ row, detail, picked, said, scale, contra
           <Parts key={i} of={of} faces={faces} />
         ))}
         <View style={{ marginTop: 6 }}>
-          <Strokes width={wide} height={LANE} of={[...lines, ...marks.under, ...marks.over]} />
+          <Strokes ground={ground} width={wide} height={LANE} of={[...lines, ...marks.under, ...marks.over]} />
         </View>
       </Press>
     </View>
@@ -342,7 +365,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
     head = (
       <View style={[{ backgroundColor: c.paper, borderBottomWidth: 1, borderColor: c.hair, paddingTop: 4, zIndex: 5 }, web({ position: 'sticky', top: 56 })]}>
         <View style={{ height, width: wide }}>
-          <Strokes width={wide} height={height} of={[...months.map(({ x }): Shape => ({ d: `M${x} ${top}V${height}`, line: 'hair', width: 1 })), ...(c0 === null ? [] : [upright(c0, height, 'ink', 1.5, top)]), upright(t0, height, 'today', 2, top)]} />
+          <Strokes ground={c.paper} width={wide} height={height} of={[...months.map(({ x }): Shape => ({ d: `M${x} ${top}V${height}`, line: 'hair', width: 1 })), ...(c0 === null ? [] : [upright(c0, height, 'ink', 1.5, top)]), upright(t0, height, 'today', 2, top)]} />
           {over(t0, w.axis.today, 'today')}
           {c0 !== null && apart ? over(c0, said, 'ink') : null}
           {[...(lead ? [{ x: -5, on: lead }] : []), ...months].map(({ x, on }) => (
@@ -373,7 +396,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
               {under.length ? (
                 <View role="list" aria-label={phase ? undefined : w.byPhase} style={{ paddingBottom: 14 }}>
                   {under.map((row) => (
-                    <LaneRow key={row.task.id} row={row} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} said={p.saidOf(row)} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
+                    <LaneRow key={row.task.id} row={row} wash={washOver(row.task, today, reading)} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} said={p.saidOf(row)} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
                   ))}
                 </View>
               ) : null}

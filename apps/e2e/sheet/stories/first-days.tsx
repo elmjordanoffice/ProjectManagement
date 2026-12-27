@@ -2,18 +2,27 @@
 import { changeDates, workOutScenario, type WhatIfPlan } from '@almodeer/domain';
 import ContractPage from '@/contract/ContractPage';
 import DocumentsPage from '@/documents/DocumentsPage';
+import { ReportsPage } from '@/reports/page/ReportsPage';
+import { RehearsalPage } from '@/rehearsal/page/RehearsalPage';
+import type { StagesActs } from '@/stages/contract';
+import { StagesView } from '@/stages/StagesView';
+import { checksOf, seenOf, START } from '@/stages/test/portal';
 import { composeScope } from '@/registers/scope/compose';
 import { ScopeView } from '@/registers/scope/ScopeView';
 import { deliverables, reads } from '@/registers/scope/test/qamar';
 import WhatIfScreen from '@/whatIf/WhatIfScreen';
+import ProjectsRoute from '../../../app/app/(app)/organisation/projects';
 import Today from '../../../app/app/(app)/today/index';
 import Conversation from '../../../app/app/(app)/run/conversation';
 import day from '../answers/p1-today.json';
 import talk from '../answers/p1-conversation.json';
 import { closed, noDeputy, noneRead, said, view } from '../answers/contract';
 import { portal } from '../answers/documents';
+import portfolio from '../answers/p5-portfolio.json';
 import project from '../answers/schedule.json';
 import captured from '../answers/whatif.json';
+import { base as rehearsal, nothing, room } from '../answers/p3Rehearsal';
+import { listed, lists, project as reports, rulesNone } from '../answers/reports';
 import { served, type Answers } from '../served';
 import type { Stories } from '../story';
 import { manager as manages, whole } from './frame';
@@ -50,7 +59,21 @@ const unplanned: Answers = {
   'ask.offered': { offered: false },
 };
 
+const { faris } = portfolio as unknown as { faris: Answers & Record<'me.get' | 'portfolio.list', object> };
+const { organisations } = faris['me.get'] as { organisations: object[] };
+const alone: Answers = {
+  ...faris,
+  'me.get': { ...faris['me.get'], organisations: [{ ...organisations[0], name: 'Faris Nasser', kind: 'personal' }] },
+  'projects.list': [],
+  'portfolio.list': { ...faris['portfolio.list'], rows: [], total: 0, options: { stages: [], clients: [], approaches: [], statuses: [] } },
+};
+
+const none = async () => {};
+const STAGES: StagesActs = { did: (_words, back) => () => void back(), mark: none, clear: none, move: async () => none, prepare: none, retry: () => {} };
+
 const stories: Stories = {
+  /** The first page of whoever set the copy up: no project yet, and nobody has said which company it is. */
+  projects: served({ at: '/organisation/projects', answers: alone }, ProjectsRoute),
   /** Today, once the contract is here and before anything is planned from it. */
   today: served({ at: '/today', answers: unplanned }, Today),
   /** What we deliver, on a copy that has no Deputy to find it in the contract. */
@@ -64,6 +87,13 @@ const stories: Stories = {
   conversation: served({ at: '/run/conversation', answers: { ...(project as unknown as Answers), ...layla, 'conversation.page': { ...layla['conversation.page'], ...unsaid }, 'conversationRecords.waiting': after['conversationRecords.waiting'] } }, Conversation),
   /** A contract whose dates were gone through by hand, and whose fee nobody has looked for: its dates stand without a share. */
   contract: served({ at: '/plan/contract', answers: { ...said, ...closed, 'reading.state': { ...noneRead, ai: noDeputy }, 'contractPage.view': { ...view, shares: [] } } }, ContractPage),
+  /** Stages, Reports and the Rehearsal room on a copy that has no Deputy: each says what a person does there. */
+  stages: whole({
+    facts: manages(() => ({ here: { space: 'report', page: 'stages' } })),
+    behind: <StagesView seen={seenOf({ checks: checksOf({ ...START, deputy: false, reading: { finished: false, proposed: 0, confirmed: 0 }, findings: { open: 0, total: 0 }, questions: { open: 0, total: 0 } }), packs: null })} acts={STAGES} />,
+  }),
+  reports: served({ at: '/report/reports', answers: { ...reports, 'reports.rules': rulesNone, ...listed(lists.waiting, { waiting: [], sent: [] }), 'customReports.saved': { canManage: true, deputy: false, reports: [] } } }, () => <ReportsPage />),
+  rehearsal: served({ at: '/plan/rehearsal', answers: { ...rehearsal, 'rehearsal.get': { ...room, deputyOn: false, rehearsal: null, earlier: [], reads: { contract: 'unread', schedule: true } }, ...nothing } }, () => <RehearsalPage rehearsalId={null} />),
   /** What if…, on a project whose Schedule has no task yet. */
   whatIf: served({ at: '/plan/what-if', answers }, () => <WhatIfScreen />),
 };

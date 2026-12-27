@@ -47,6 +47,7 @@ export const knowledgeAr: typeof knowledgeEn = {
     how: 'كيف حُسب',
     howHint: 'حتى 200 حرف.',
     line: { cost: 'التكلفة: {amount}', saving: 'الوفر: {amount}' },
+    over: { cost: 'التكلفة', saving: 'الوفر' },
     withHow: '{line}، {how}',
     typedOnly: 'يكتبه مدير المشروع أو المدير المشارك، ولا يملؤه النائب أبدًا.',
     invalid: 'يلزم مبلغ أكبر من الصفر.',

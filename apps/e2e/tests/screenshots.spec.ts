@@ -88,6 +88,7 @@ import { archiveShots } from './archiveShots';
 import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
+import { scheduleShots } from './scheduleShots';
 import { foresightBShots } from './foresightBShots';
 import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitReportShots, benefitShots } from './benefitShots';
@@ -1425,6 +1426,8 @@ const SHOTS: Shot[] = [
   ...rehearsalShots(),
   // Phase 4b's Not heard yet and the private review, on the Qamar patient portal on 10 March 2027 (docs/foresight.md sections 8 and 9).
   ...foresightBShots(),
+  // The Schedule at work, and a task's panel, while the plan is still as seeded: a task is added and deleted again by the last of them.
+  ...scheduleShots(),
   // Phase 4a's What if after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
   ...whatIfShots(),
   // Then the forecast's chances drawn: the scenario applied above undone, so the Schedule is as seeded, and the Qamar patient

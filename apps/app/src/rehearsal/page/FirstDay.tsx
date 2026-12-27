@@ -9,7 +9,10 @@ import type { RoomPage } from './usePage';
 export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page: RoomPage; w: RehearsalPageWords; starting: boolean; error: unknown; /** Null on an archived project, where none can be held. */ onStart: (() => void) | null; onChosen: () => void }) {
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
-  const { contract, schedule } = page.room.reads;
+  const { deputyOn, reads } = page.room;
+  const { schedule } = reads;
+  // With no Deputy nobody is about to read the contract: what counts is that nothing of it is confirmed.
+  const contract = reads.contract === 'unread' && !deputyOn ? 'unconfirmed' : reads.contract;
   const entries = useEntries('raid');
   const n = entries.data?.entries.length;
   const none = contract === 'none' && !schedule;
@@ -21,7 +24,7 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
         <>
           <LargeThing says={(none ? headlines.rehearsal.plan : headlines.rehearsal.none)({ locale, today: page.today })} />
           <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-            {[w.asks, lacks].filter(Boolean).join(' ')}
+            {[w.asks, deputyOn ? null : w.deputy.alone, lacks].filter(Boolean).join(' ')}
           </Words>
           <View style={{ marginTop: phone ? 24 : 28 }}>
             <Acts>
@@ -39,9 +42,12 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
                   {w.start}
                 </Go>
               )}
-              <Act small={phone} onPress={onChosen}>
-                {w.ways.more}
-              </Act>
+              {/* The rules are for the ways that Deputy writes. */}
+              {deputyOn ? (
+                <Act small={phone} onPress={onChosen}>
+                  {w.ways.more}
+                </Act>
+              ) : null}
             </Acts>
             {error ? <NotSaved error={error} /> : null}
           </View>

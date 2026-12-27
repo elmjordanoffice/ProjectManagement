@@ -62,6 +62,7 @@ function Open({ w, about, today, last, calendar, saving, error, onSay, onClose }
       open
       onClose={onClose}
       title={w.land.title}
+      about={about.name}
       foot={
         <>
           <Go wide onPress={save} waiting={saving} notYet={on ? null : w.land.label}>

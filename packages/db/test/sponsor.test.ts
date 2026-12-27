@@ -176,6 +176,8 @@ const WRITES = new Set([
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
   'take_back_delivery',
+  // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
+  'take_off_quotes',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
   // An answer given without a connection is recorded with the moment it was given: only by whoever gave it, in the act that records it, and nothing comes back.

@@ -12,9 +12,11 @@ import { Brought } from '../drafts/Brought';
 import { Act, Acts, Choices, Field, Go, Lands, NotSaved, Panel, PickField, useLanding, useLook, useRest, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
+import { saveErrorText } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
+import { saidOf } from '../state/useLost';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
 import { isPicture, isWriting, nameFrom, withFile } from './picked';
 import { tagsOf, tagWaits } from './tags';
@@ -95,19 +97,23 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   };
   const choose = () => void pickDocument(adding.is === 'contract' ? undefined : ARCHIVE_TYPES).then(take);
 
+  const reread = () => Promise.all([refresh(), qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.contractPage.pathFilter()), qc.invalidateQueries(trpc.shelf.pathFilter())]);
   const send = useMutation({
     mutationFn: async (): Promise<Added | null> => {
       if (!file || !project) return null;
       const goOn = atPress();
-      const refuse = (why: Refusal) => (goOn(() => setRefused(why), why.words, 'error'), null);
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused((was) => (was?.again ? null : was));
       const title = adding.is === 'named' ? adding.file : adding.is === 'contract' ? '' : name.trim();
       const said = named ?? (title || nameFrom(file.name));
+      const refuse = (why: Refusal) => (goOn(() => setRefused(why), saidOf(locale, said, why.words), 'error'), null);
+      /** Whether it is there after all shows in the page behind. Sent again, one that is there already is known by the server. */
+      const lost = (unanswered: unknown) => (void reread(), refuse({ words: saveErrorText({ m }, unanswered), again: true }));
       const added = (id: string): Added => (form.letGo(), { id, name: said, read: reads });
       if (reads) {
         const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true });
         if (r.ok) return added(r.id);
+        if (r.unanswered) return lost(r.unanswered);
         const errors = { no_file: m.upload.noFile, too_large: m.upload.tooLarge, unsupported: m.upload.unsupported, duplicate: m.upload.duplicate, not_allowed: m.common.notAllowed, failed: m.upload.failed };
         return refuse({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
       }
@@ -115,12 +121,13 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       const about = needsWords || of.description ? { description: of.description } : {};
       const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
       if (r.ok) return added(r.id);
+      if (r.unanswered) return lost(r.unanswered);
       return refuse({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
     },
     onMutate: atPress,
     onSuccess: async (added, _given, goOn) => {
       if (!added) return;
-      await Promise.all([refresh(), qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.contractPage.pathFilter()), qc.invalidateQueries(trpc.shelf.pathFilter())]);
+      await reread();
       const words = interpolate(w.go.added, { file: isolate(added.name) });
       goOn(() => {
         tell(words);

@@ -69,6 +69,8 @@ const stayed = new Set<number>();
 /** What was sent and brought this error, where it did leave the device. */
 const sent = new WeakMap<Error, { input: unknown }>();
 const sentFor = (error: unknown) => (error instanceof Error ? sent.get(error) : undefined);
+/** What was sent by another way than the server's own names, such as a file with its form. */
+export const lostAnswer = (error: unknown): void => void (error instanceof Error && sent.set(error, { input: null }));
 export const sentWith = (error: unknown): unknown => sentFor(error)?.input ?? null;
 /** Whether it was on its way when the line broke: without an answer nobody knows then whether it was saved. */
 export const hadLeft = (error: unknown): boolean => sentFor(error) !== undefined;

@@ -4,6 +4,9 @@ import { draftName } from '../drafts/names';
 // Whose list it is, the test says by its name.
 vi.mock('../state/session', () => ({ useSessionIfAny: () => null }));
 
+// Read and compiled once here: on a machine with much to do, the first time takes longer than a test may.
+await Promise.all([import('../lib/query'), import('./useTypedLines')]);
+
 /** The app as it is loaded for whoever is signed in, on a device whose store lives on from one time to the next. */
 async function loaded(device: Map<string, string>) {
   vi.resetModules();

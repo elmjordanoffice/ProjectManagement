@@ -1,7 +1,6 @@
 import { memo, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Brought } from '../drafts/Brought';
-import { useDraft } from '../drafts/useDraft';
 import { Stone, Stones } from '../drawings/marks';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
@@ -11,6 +10,7 @@ import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useFootRoom } from '../kit/Workbench';
 import { faultOf, saveErrorText } from '../lib/readErrorText';
+import { useNextName } from '../plan/useNextName';
 import { mark, useRowPresses } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { Ring } from '../schedule/TimelineRow';
@@ -20,7 +20,7 @@ import { RefusedLines } from '../sprints/RefusedLines';
 import { useTypedLines } from '../sprints/useTypedLines';
 import { Icon } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, PlusIcon } from '../ui/icons';
-import { domProps, isWeb, web } from '../ui/web';
+import { domProps, web } from '../ui/web';
 import type { Row } from './board';
 import type { ListColumn, PhaseGroup } from './list';
 import { FacesOf, LEVEL, MilestoneOf, Tick } from './pieces';
@@ -402,10 +402,7 @@ function Adding({ page, id, name, from, open }: { page: TasksPage; id: string; n
   const { m } = useLook();
   const lines = useTypedLines(
     `tasks ${id}`,
-    async (each) => {
-      let why: unknown;
-      if (!(await add(id, each, (error) => (why = error)))) throw why;
-    },
+    (each) => add(id, each),
     // With no answer, whether it was added isn't known. Any other reason is said as with every change of the plan.
     (error) => (faultOf(error) === 'unreachable' ? saveErrorText({ m }, error) : w.list.notAdded),
   );
@@ -421,29 +418,15 @@ function Adding({ page, id, name, from, open }: { page: TasksPage; id: string; n
 /** One name after another: Enter adds a piece and leaves the field open for the next. */
 function NextName({ page: { w, setAdding, land }, id, name, phone, onPut }: { page: TasksPage; id: string; name: string; phone: boolean; onPut: (name: string) => void }) {
   const { m } = useLook();
-  const next = useDraft('typedLine', `tasks ${id} next`, '', { holds: (it) => it.trim() !== '' });
-  const words = next.written;
-  const put = () => {
-    if (!words.trim()) return;
-    next.write('');
-    onPut(words.trim());
-  };
   const close = () => {
     setAdding(null);
     land(`phase:${id}`);
   };
-  // Heard before the field, which would let the keyboard go with Enter and keep Escape to itself.
-  const keys = (e: { key: string; target: EventTarget; nativeEvent: { isComposing: boolean }; preventDefault: () => void; stopPropagation: () => void }) => {
-    if (e.key === 'Escape') close();
-    else if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.target as HTMLElement).tagName === 'INPUT') put();
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
+  const { next, put, keys } = useNextName(`tasks ${id}`, onPut, close);
   return (
-    <View style={{ gap: 4 }} {...(isWeb ? ({ onKeyDownCapture: keys } as object) : null)}>
+    <View style={{ gap: 4 }} {...keys}>
       <Brought of={next} />
-      <Field label={w.named(w.list.adding, name)} value={words} onChange={next.write} onSubmit={put} help={w.list.next} focused />
+      <Field label={w.named(w.list.adding, name)} value={next.written} onChange={next.write} onSubmit={put} help={w.list.next} focused />
       <Acts>
         <Act small={!phone} onPress={put}>
           {w.schedule.add}

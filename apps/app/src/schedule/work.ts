@@ -7,7 +7,7 @@ import type { GanttReading, GanttWork } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { dayNumber } from '../plan/scale';
-import { rowState } from '../plan/todayState';
+import { rowState, todayState } from '../plan/todayState';
 import { keptBy, type PlanFilter } from '../plan/visibleRows';
 
 /**
@@ -209,6 +209,14 @@ export function lateParts(row: Pick<ScheduleRow, 'task' | 'waits'>, today: strin
   return [{ words, tone: 'lateInk', weight: '600' }, ...(row.waits.length ? [{ words: `${w.comma}${w.because(row.waits)}`, tone: 'mute' as const }] : [])];
 }
 
+/** What the plan's own days ask of a piece of work that is neither late nor waiting, in the words every way to look at it says. */
+export function askedOf(task: PlanTask, today: string, w: ScheduleWords): string | null {
+  const how = rowState(task, today);
+  if (how === 'shouldHaveStarted') return w.fill(w.shouldHave, { date: w.day(task.start) });
+  if (how === 'pastPlannedDay') return w.fill(w.pastPlanned, { date: w.day(task.finish) });
+  return how === 'startsToday' || how === 'dueToday' || how === 'behind' ? w[how] : null;
+}
+
 /**
  * What a row says at its marks' end, from the whole of it down to the least: how it stands, how much is done, and who has it.
  * One that waits says who before it says by name what for: who has to move is what a project manager looks for first.
@@ -228,6 +236,7 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   let counted: SayPart[] | null = null;
   const past = next ? pastFromToday(row, w) : null;
   const how = rowState(task, today);
+  const asked = askedOf(task, today, w);
   if (task.status === 'done') state = null;
   else if (task.delivered) {
     state = [ink(w.delivered(task.delivered, row.party))];
@@ -243,14 +252,10 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     state = [ink(`${w.because(row.waits, true)}${andDue}`)];
     brief = [ink(`${w.state.waiting}${andDue}`)];
     counted = [ink(`${w.because(row.waits, true, true)}${andDue}`)];
-  } else if (reading === 'plan' && how === 'shouldHaveStarted') {
-    state = [ink(`${w.fill(w.shouldHave, { date: w.day(task.start) })}${andDue}`)];
-    brief = [ink(`${w.notStarted}${andDue}`)];
-  } else if (reading === 'plan' && how === 'pastPlannedDay') {
-    state = [ink(`${w.fill(w.pastPlanned, { date: w.day(task.finish) })}${andDue}`)];
-  } else if (reading === 'plan' && (how === 'startsToday' || how === 'dueToday')) state = [ink(w[how])];
-  else if (reading === 'plan' && how === 'behind') state = [ink(`${w.behind}${andDue}`)];
-  else if (due.length) {
+  } else if (reading === 'plan' && asked) {
+    state = [ink(`${asked}${how === 'startsToday' || how === 'dueToday' ? '' : andDue}`)];
+    if (how === 'shouldHaveStarted') brief = [ink(`${w.notStarted}${andDue}`)];
+  } else if (due.length) {
     state = [ink(`${w.day(task.finish)}${andDue}`)];
     brief = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
   }
@@ -341,14 +346,19 @@ export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'> & Partial<Pi
     return { stone: 'late', words: late!.words, tone: 'lateInk', why };
   }
   const risk = (words: string): Standing => ({ stone: 'risk', words, tone: 'ink', why: after || why });
-  if (how === 'shouldHaveStarted') return risk(w.fill(w.shouldHave, { date: w.day(task.start) }));
-  if (how === 'pastPlannedDay') return risk(w.fill(w.pastPlanned, { date: w.day(task.finish) }));
-  if (how === 'behind') return risk(w.behind);
-  if (how === 'startsToday' || how === 'dueToday') return { stone: 'open', words: w[how], tone: 'ink', why };
+  const asked = askedOf(task, today, w);
+  if (asked) return how === 'startsToday' || how === 'dueToday' ? { stone: 'open', words: asked, tone: 'ink', why } : risk(asked);
   if (task.percentComplete > 0 || task.status === 'in_progress') return { stone: 'open', words: w.state.progress, tone: 'mute', why: after };
   if (row.waits.length && task.start <= today) return { stone: 'open', words: w.because(row.waits, true), tone: 'ink', why: after };
   if (task.waiting || row.waits.length) return { stone: 'open', words: w.state.waiting, tone: 'mute', why: '' };
   return task.ready ? { stone: 'open', words: w.state.can, tone: 'ink', why: '' } : { stone: 'open', words: w.state.planned, tone: 'mute', why: '' };
+}
+
+/** How a row of the Schedule stands: what its wash says of work that is on today is said in words too, in place of "In progress" or, in `also`, beside the rest. */
+export function standingToday(row: ScheduleRow, today: string, w: ScheduleWords): Standing & { also: string | null } {
+  const stands = standingOf(row, today, w);
+  if (todayState(row.task, today) !== 'underway') return { ...stands, also: null };
+  return stands.words === w.state.progress ? { ...stands, words: w.underway, also: null } : { ...stands, also: w.underway };
 }
 
 /** A row's days in the reading that is on: what happened where it has, else the plan's days or those from today. */

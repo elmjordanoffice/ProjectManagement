@@ -68,7 +68,7 @@ describe('Ask with its sources', () => {
     expect(q).toMatchObject({ state: 'answered', language: 'ar' });
     expect(q.answer!.sentences).toEqual([
       {
-        text: 'تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
+        text: 'يمنح البند 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
         quotes: [{ quote: 'return the signed acceptance certificate within ten working days of each delivery', source: expect.objectContaining({ kind: 'passage', label: '6.2' }) }],
       },
     ]);

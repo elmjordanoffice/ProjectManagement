@@ -26,7 +26,8 @@ export interface MeasureForWords {
 
 /** How measuring starts, as the words say it: go-live (the key date's milestone), another milestone by name, or a date. */
 /** When measuring starts; `undated`: its milestone is done, but no day it was done is recorded (review finding 4). */
-export type StartForWords = { kind: 'go_live'; undated?: boolean } | { kind: 'milestone'; name: string; undated?: boolean } | { kind: 'date'; date: string };
+/** `on`: the day it went live, which is the day it was delivered. Measuring may start later, on the day that was accepted. */
+export type StartForWords = { kind: 'go_live'; on?: string; undated?: boolean } | { kind: 'milestone'; name: string; undated?: boolean } | { kind: 'date'; date: string };
 
 interface ValueForWords {
   for: string;
@@ -39,10 +40,11 @@ export type ReadingForWords =
   | { key: 'no_value'; startedOn: string; firstFor: string | null }
   | { key: 'met'; on: string; value: string; target: number }
   | { key: 'missed'; latest: ValueForWords; target: number | null; targetDate: string }
+  | { key: 'awaited'; latest: ValueForWords; target: number | null; targetDate: string; awaits: string }
   | { key: 'too_early'; count: number; startedOn: string }
   | { key: 'short'; baseline: ValueForWords | null; latest: ValueForWords; target: number | null; targetDate: string | null };
 
-export type BenefitStateForWords = 'realised' | 'met' | 'short' | 'missed' | 'too_early' | 'no_value' | 'not_realised' | 'stopped' | 'not_started';
+export type BenefitStateForWords = 'realised' | 'met' | 'short' | 'missed' | 'awaited' | 'too_early' | 'no_value' | 'not_realised' | 'stopped' | 'not_started';
 
 /** A value with the benefit's decimals and the reader's grouping: "4,200", "2.0". Written from its digits, never rounded. */
 export function benefitValue(locale: Locale, value: string | number, decimals: number = 0): string {
@@ -110,6 +112,14 @@ export function benefitStateLine(locale: Locale, reading: ReadingForWords, m: Me
       return reading.target === null
         ? interpolate(l.missedNoTarget, { date: longDate(locale, reading.targetDate), latest: value(reading.latest.value), period: benefitPeriod(locale, m.every, reading.latest.for) })
         : interpolate(l.missed, { date: longDate(locale, reading.targetDate), latest: benefitValueWithUnit(locale, reading.latest.value, m), target: value(reading.target) });
+    case 'awaited':
+      return interpolate(reading.target === null ? l.awaitedNoTarget : l.awaited, {
+        latest: benefitValueWithUnit(locale, reading.latest.value, m),
+        period: benefitPeriod(locale, m.every, reading.latest.for),
+        target: value(reading.target ?? 0),
+        date: longDate(locale, reading.targetDate),
+        rest: m.every === 'month' || m.every === 'quarter' ? interpolate(l.awaits, { period: benefitPeriod(locale, m.every, reading.awaits) }) : l.awaitsAny,
+      });
     case 'short': {
       const latest = value(reading.latest.value);
       let movement: string;

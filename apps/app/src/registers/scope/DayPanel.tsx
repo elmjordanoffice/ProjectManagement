@@ -8,6 +8,8 @@ import { Refused } from '../Refused';
 
 interface DayPanelProps {
   title: string;
+  /** The request the day is for. */
+  about: string;
   action: string;
   /** The first day it can be, and the last. */
   from: string;
@@ -17,7 +19,7 @@ interface DayPanelProps {
 }
 
 /** One day given by a person, where no clause gives it. */
-export function DayPanel({ title, action, from, to, onSave, onClose }: DayPanelProps) {
+export function DayPanel({ title, about, action, from, to, onSave, onClose }: DayPanelProps) {
   const { locale } = useLook();
   const w = scopePageWords(locale).change;
   const [on, setOn] = useState('');
@@ -29,6 +31,7 @@ export function DayPanel({ title, action, from, to, onSave, onClose }: DayPanelP
       fills
       onClose={onClose}
       title={title}
+      about={about}
       foot={
         <>
           {error ? <Refused error={error} /> : null}

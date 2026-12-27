@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -9,13 +9,15 @@ import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
+import { washOver } from '../plan/todayState';
 import { isWeb, web } from '../ui/web';
 import { stepsFrom, withPhases } from './carry';
 import { DateBubble, type Told } from './DateBubble';
 import { Hand } from './hand';
 import { HandStyle } from './HandStyle';
-import { drawRow, groundOf, opensAt, paneOf, type Drawn, type Zoom } from './layout';
-import { chooses, useFinger, useRowPresses } from './mark';
+import { drawRow, groundOf, opensAt, paneOf, rangeOf, toldOf, type Drawn, type Zoom } from './layout';
+import { chooses, mark, useFinger, useRowPresses } from './mark';
+import { NEW_ROW } from './newRow';
 import { canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
@@ -23,6 +25,7 @@ import { Ties, type Tie } from './Ties';
 import { beforeName, indentOf, TimelineRow, type TimelineRowProps } from './TimelineRow';
 import { useFaces } from './type';
 import { usePulls } from './usePulls';
+import { useWashes } from './wash';
 import { crossing } from './way';
 import type { Saying, ScheduleRow } from './work';
 
@@ -71,6 +74,8 @@ export interface TimelineProps {
   onChoose: (id: string, how: 'toggle' | 'range') => void;
   onCurrent: (id: string) => void;
   onHold: (id: string) => void;
+  /** Where the name of a new piece is written, in its own row. */
+  naming: ReactNode;
   /** Where it stood when it was last left, kept by the page. */
   place: { current: Place | null };
   ref?: Ref<TimelineHandle>;
@@ -102,16 +107,19 @@ export function Timeline(p: TimelineProps) {
   const { c, dir, rtl, layout, still, firm, appearance, scale: k } = useLook();
   const { rows, every, w, reading, zoom, layers, today, pulling } = p;
   const faces = useFaces();
+  const washes = useWashes();
   const [room, setRoom] = useState(0);
   const tablet = layout !== 'desktop';
   const finger = useFinger();
   const rings: TimelineRowProps['rings'] = !p.canEdit ? 'none' : finger ? (p.several ? 'always' : 'none') : 'hover';
   const before = beforeName(rings !== 'none');
 
+  const naming = p.naming !== null;
   const pane = useMemo(() => {
     if (tablet) return Math.round(272 * Math.min(k, 1.4));
-    return paneOf(every, faces, { most: Math.min(room * 0.4 || 420, 420 * k), before, indent: indentOf });
-  }, [every, faces, tablet, room, k, before]);
+    // A name that is still to be written needs room whatever the others are.
+    return paneOf(every, faces, { least: naming ? 300 * k : 160, most: Math.min(room * 0.4 || 420, 420 * k), before, indent: indentOf });
+  }, [every, faces, tablet, room, k, before, naming]);
   // Where the pane can't hold the longest name, every row has room for two lines of one.
   const cut = useMemo(() => !tablet && every.some((row) => !row.phase && faces.wide(row.task.name, 'note', '500') + indentOf(row) + before + (row.task.commentCount ? 38 : 0) + 12 > pane), [every, faces, tablet, before, pane]);
   const height = Math.round((finger ? 48 : cut ? 44 : 36) * k);
@@ -131,10 +139,14 @@ export function Timeline(p: TimelineProps) {
     return [Math.min(...days), Math.max(...days)] as const;
   }, [every, p.lane]);
   const [first, last] = span;
-  const ground = useMemo(
-    () => groundOf([first, last], dayNumber(today), contract, Math.max(320, Math.floor(room - pane)), zoom, (day) => faces.wide(nameOfDay(day), 'small', '400')),
-    [first, last, today, contract, room, pane, zoom, faces, nameOfDay],
+  // What begins in the later half always has room for its words before it.
+  const told = useMemo(
+    () => every.flatMap((row) => (row.work.from > (first + last) / 2 ? [] : (toldOf(row, { reading, today: dayNumber(today), faces, sayings: p.sayings }) ?? []))),
+    [every, first, last, reading, today, faces, p.sayings],
   );
+  const days = Math.max(320, Math.floor(room - pane));
+  const [from, to] = rangeOf([first, last], dayNumber(today), contract, days, zoom, told);
+  const ground = useMemo(() => groundOf([from, to], dayNumber(today), contract, days, zoom, (day) => faces.wide(nameOfDay(day), 'small', '400')), [from, to, today, contract, days, zoom, faces, nameOfDay]);
 
   const lane = p.lane ? Math.round(44 * k) : 0;
   const { links } = p;
@@ -281,6 +293,7 @@ export function Timeline(p: TimelineProps) {
         todayX={ground.todayX}
         quiet={reading === 'today'}
         chosen={p.chosen.has(row.task.id)}
+        wash={washOver(row.task, today, reading)}
         changed={p.changed.has(row.task.id)}
         current={p.current === row.task.id || (p.current === null && i === 0) || (i === 0 && p.current !== null && !at.has(p.current))}
         rings={rings}
@@ -291,6 +304,7 @@ export function Timeline(p: TimelineProps) {
         onChoose={p.onChoose}
         onCurrent={p.onCurrent}
         onHold={p.canEdit ? p.onHold : undefined}
+        naming={row.task.id === NEW_ROW ? p.naming : null}
         still={still}
       />
     );
@@ -329,7 +343,12 @@ export function Timeline(p: TimelineProps) {
   const under = (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: lane, start: 0, width: pane + ground.width, height: total }}>
       {reading === 'today' && ground.contractX !== null ? <View style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + ground.contractX, end: 0, backgroundColor: c.quiet }} /> : null}
-      {rows.map((row, i) => (p.chosen.has(row.task.id) || p.changed.has(row.task.id) ? <View key={row.task.id} style={{ position: 'absolute', top: i * height, height, start: pane, end: 0, backgroundColor: p.chosen.has(row.task.id) ? c.fill : c.quiet }} /> : null))}
+      {drawn.map(({ row: { task } }, i) => {
+        const [chosen, wash] = [p.chosen.has(task.id), washOver(task, today, reading)];
+        const band = { position: 'absolute', top: i * height, height, start: pane, end: 0 } as const;
+        if (chosen || p.changed.has(task.id)) return <View key={task.id} style={{ ...band, backgroundColor: chosen ? c.fill : washes.on(c.quiet, wash) }} />;
+        return wash ? <View key={task.id} {...mark({ wash })} style={{ ...band, backgroundColor: washes.tint(wash) }} /> : null;
+      })}
       {ground.axis.lines.map(({ x, faint }, i) => (
         <View key={i} style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + x, width: 1, backgroundColor: c.hair, opacity: faint ? 0.5 : 1 }} />
       ))}
@@ -377,6 +396,7 @@ export function Timeline(p: TimelineProps) {
         opensAt={room ? opensAt(ground, zoom) : null}
         placeKey={zoom}
         place={p.place}
+        inSight={naming ? NEW_ROW : null}
       />
       <HandStyle raised={c.raised} still={still} />
       {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}

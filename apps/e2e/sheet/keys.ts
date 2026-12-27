@@ -17,6 +17,7 @@ import { buildSheet } from './build.ts';
 import { hold } from './held.ts';
 import type { View } from './options.ts';
 import { shareOf } from './part.ts';
+import { washesOf } from './held.ts';
 import { openStory, steady, storyNames } from './picture.ts';
 
 type Lang = View['lang'];
@@ -26,6 +27,7 @@ interface Check {
   width: number;
   /** The window's height, where it isn't the usual one. */
   height?: number;
+  look?: View['look'];
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }
@@ -122,6 +124,17 @@ async function answered(page: Page, words: string): Promise<string | null> {
   for (let tries = 0; tries < 50 && !(await said()).includes(words); tries += 1) await page.waitForTimeout(100);
   return (await said()).includes(words) ? null : `"${words}" isn’t said. What is said: ${await said()}`;
 }
+
+/** What is uploaded waits on its way until the check lets it through, and then the line breaks. */
+const uploadsBreak = (page: Page) =>
+  page.evaluate(() => {
+    window.fetch = () =>
+      new Promise((_, broken) => {
+        document.documentElement.toggleAttribute('data-held', true);
+        window.addEventListener('answer', () => broken(new TypeError('Failed to fetch')), { once: true });
+      });
+  });
+const noAnswer = (lang: Lang) => pick(lang, 'No answer came back.', 'لم يصل أي رد.');
 
 /** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
 async function firstAction(page: Page): Promise<string | null> {
@@ -417,7 +430,45 @@ async function typedDayStays(page: Page, ruler: Locator): Promise<string | null>
   return moved ? `“${came.words}” came at ${came.at} and went to ${moved.at}` : null;
 }
 
+/** The rows of `p2-schedule/kinds` that today asks something of, with their wash and what is heard of it. The others have none. */
+const TODAYS = {
+  'Solution design accepted': ['amber', 'Due today', 'الاستحقاق اليوم'],
+  'Set up development and test environments': ['blue', 'Under way today', 'قيد التنفيذ اليوم'],
+  'Build appointment booking': ['amber', 'Should have started 1 Mar', 'كان بدؤها مقررًا في 1 مارس'],
+  'Build test results and prescription renewals': ['blue', 'Starts today', 'تبدأ اليوم'],
+  // It is behind the plan as well, and both are heard.
+  'Build secure messaging': ['blue', 'Under way today', 'قيد التنفيذ اليوم'],
+} as const;
+const CHOSEN_ROWS: readonly string[] = ['Build appointment booking', 'Build test results and prescription renewals'];
+
 const checks: Check[] = [
+  ...([['kinds', 1440], ['kindsTable', 1440], ['kindsChosen', 1440], ['kinds', 390], ['kindsPhase', 390]] as const).flatMap(([story, width]) =>
+    (['light', 'dark'] as const).map(
+      (look): Check => ({
+        name: `today: each row that today asks something of has its wash from side to side, and says why, in ${story} at ${width}, ${look}`,
+        story: `p2-schedule/${story}`,
+        width,
+        height: 1900,
+        look,
+        run: async (page, lang) => {
+          const rows = await washesOf(page);
+          const plain = story === 'kindsChosen' ? CHOSEN_ROWS : [];
+          for (const [name, [wash, en, ar]] of Object.entries(TODAYS)) {
+            const row = rows[name];
+            if (!row) return `"${name}" isn’t there`;
+            const due = plain.includes(name) ? null : wash;
+            if (row.wash !== due) return `"${name}" has ${row.wash ?? 'no wash'} and not ${due ?? 'the ground of a chosen row'}`;
+            // By date a phone says it in the title over them.
+            if (!(width === 390 && story === 'kinds') && !row.said.includes(pick(lang, en, ar))) return `"${name}" says "${row.said}"`;
+          }
+          const others = Object.entries(rows).filter(([name, { wash }]) => !(name in TODAYS) && wash);
+          if (others.length) return `these have a wash as well: ${others.map(([name]) => name).join(', ')}`;
+          // Late work, work that waits, what is planned and, but on a phone by date, the phases are among them.
+          return Object.keys(rows).length < 13 ? `only ${Object.keys(rows).length} rows were read` : null;
+        },
+      }),
+    ),
+  ),
   ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
   {
     name: 'stack: an answer leads on to the next question, and the last one to what says there are none',
@@ -882,6 +933,284 @@ const checks: Check[] = [
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
     },
   },
+  ...([[1440, 8, 'أسابيع'], [820, 4, 'أسابيع'], [390, 2, 'أسبوعين']] as const).map(
+    ([width, weeks, ar]): Check => ({
+      name: `flow over time: ${weeks} weeks are drawn at ${width}, and the words for the picture say so`,
+      story: 'p2-sprint/flowEightWeeks',
+      width,
+      run: async (page, lang) => {
+        const picture = page.getByRole('main').getByRole('img').filter({ has: page.locator('svg') });
+        const said = asWritten((await picture.getAttribute('aria-label'))!);
+        const words = pick(lang, `In the last ${weeks} weeks`, `في آخر ${weeks === 2 ? ar : `${weeks} ${ar}`}`);
+        if (!said.startsWith(words)) return `it says "${said}"`;
+        // A bar is a box for each of its columns, one over another.
+        const starts = await picture.locator('path:not([fill="none"])').evaluateAll((all) => all.map((one) => parseFloat(one.getAttribute('d')!.slice(1))).sort((a, b) => a - b));
+        const days = starts.filter((x, i) => i === 0 || x - starts[i - 1]! > 3).length;
+        return days === weeks * 5 ? null : `${days} days are drawn`;
+      },
+    }),
+  ),
+  ...(
+    [
+      ['plan', [1440, 820, 390], '1 contract date missed', 'فات موعد واحد في العقد'],
+      ['missedToo', [1440, 390], '1 contract date missed, 1 met late', 'فات موعد واحد في العقد، وأُنجز عمل موعد آخر بعد فواته'],
+      ['delivered', [1440], '1 contract date met late', 'موعد واحد في العقد أُنجز عمله بعد فواته'],
+      ['inTime', [1440, 390], 'No contract date missed', 'لم يفت أي موعد في العقد'],
+      // None is missed, and some would be: that is for "From today" to say, with what it rests on.
+      ['kinds', [1440], null, null],
+    ] as const
+  ).flatMap(([story, widths, en, ar]) =>
+    widths.map(
+      (width): Check => ({
+        name: `the contract’s dates: ${en ? `“${en}”` : 'nothing'} stands by the Schedule’s name in ${story} at ${width}`,
+        story: `p2-schedule/${story}`,
+        width,
+        run: async (page, lang) => {
+          const said = page.getByTestId('schedule-contract-dates');
+          const words = pick<string | null>(lang, en, ar);
+          if (!words) return (await said.count()) ? `it says "${asWritten(await said.innerText())}"` : null;
+          if (!(await said.isVisible().catch(() => false))) return 'nothing is said of them';
+          if (asWritten(await said.innerText()) !== words) return `it says "${asWritten(await said.innerText())}"`;
+          const [its, name] = await Promise.all([said.boundingBox(), page.getByRole('heading', { level: 1 }).boundingBox()]);
+          return its!.y < name!.y + name!.height + 8 ? null : `it stands at ${its!.y}, and the name ends at ${name!.y + name!.height}`;
+        },
+      }),
+    ),
+  ),
+  ...([1440, 390] as const).map(
+    (width): Check => ({
+      name: `the contract’s dates: from today, those that would be missed are counted apart from the one that is, at ${width}`,
+      story: 'p2-schedule/today',
+      width,
+      run: async (page, lang) => {
+        const main = asWritten(await page.getByRole('main').innerText());
+        return main.includes(pick(lang, '5 more contract dates would be missed.', 'تفوت 5 مواعيد أخرى في العقد.')) ? null : 'it doesn’t say so';
+      },
+    }),
+  ),
+  ...([1440, 820] as const).map(
+    (width): Check => ({
+      name: `the words of a row: of a milestone missed on the project’s first day they stand beside its marks, at ${width}`,
+      story: 'p2-schedule/missedFirst',
+      width,
+      run: async (page) => {
+        const row = page.locator('[data-line]').first();
+        await row.locator('[data-patch]').waitFor({ timeout: 5000 }).catch(() => undefined);
+        return row.evaluate((row) => {
+          const words = row.querySelector('[data-patch]')?.getBoundingClientRect();
+          if (!words) return 'it says nothing';
+          if (!words.width) return 'its words have no width';
+          const marks = [...row.querySelectorAll('[data-marks] path')].map((mark) => mark.getBoundingClientRect());
+          if (!marks.length) return 'it has no marks';
+          const over = Math.max(...marks.map((mark) => Math.min(mark.right, words.right) - Math.max(mark.left, words.left)));
+          return over <= 1 ? null : `the words lie ${Math.round(over)} px over a mark`;
+        });
+      },
+    }),
+  ),
+  ...([1440, 820] as const).map(
+    (width): Check => ({
+      name: `the board: a column that holds nothing keeps its name on one line, at ${width}`,
+      story: 'p2-tasks/unbegun',
+      width,
+      run: async (page) => {
+        await page.locator('[data-column]').first().waitFor({ timeout: 5000 });
+        const names = await page.locator('[data-column] h2').evaluateAll((all) =>
+          all.map((name) => {
+            const words = document.createRange();
+            words.selectNodeContents(name);
+            return { name: name.textContent ?? '', lines: new Set([...words.getClientRects()].filter((line) => line.width > 1).map((line) => Math.round(line.top))).size };
+          }),
+        );
+        if (names.length !== 3) return `the board has ${names.length} names`;
+        const broken = names.find((name) => name.lines !== 1);
+        return broken ? `"${broken.name}" stands on ${broken.lines} lines` : null;
+      },
+    }),
+  ),
+  ...(['timeline', 'table'] as const).map(
+    (view): Check => ({
+      name: `adding a task in the ${view}: a row opens under the one the keyboard is on, Enter adds the name in it, and the next is typed under that`,
+      story: 'p2-schedule/adding',
+      width: 1440,
+      run: async (page, lang) => {
+        if (view === 'table') await page.getByRole('main').getByRole('button', { name: pick(lang, 'Table', 'قائمة المهام'), exact: true }).click();
+        const rows = () => page.locator('[data-line]').evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.line!));
+        const named = (name: string) => page.locator('[data-row]').filter({ hasText: name });
+        const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+        await named('Write the solution design document').focus();
+        const [under] = await Promise.all([named('Write the solution design document').getAttribute('data-row')]);
+        const was = await rows();
+        await listen(page);
+        await page.keyboard.press('Insert');
+        await field.waitFor({ timeout: 5000 });
+        if (!(await field.evaluate((el) => el === document.activeElement))) return 'the keyboard isn’t in the field';
+        const opened = await rows();
+        if (opened.length !== was.length + 1 || opened[was.indexOf(under!) + 1] !== 'new') return `the row stands at ${opened.indexOf('new')}, and the one before it at ${was.indexOf(under!)}`;
+        for (const name of ['Agree the icons', 'Agree the colours']) {
+          await field.fill(name);
+          await page.keyboard.press('Enter');
+          if (await field.inputValue()) return `after Enter the field still holds "${await field.inputValue()}"`;
+          if (!(await field.evaluate((el) => el === document.activeElement))) return 'Enter took the keyboard out of the field';
+        }
+        await named('Agree the colours').waitFor({ timeout: 5000 });
+        const [first, second] = [await named('Agree the icons').getAttribute('data-row'), await named('Agree the colours').getAttribute('data-row')];
+        const at = was.indexOf(under!);
+        const now = await rows();
+        if (now.slice(at, at + 4).join() !== [under, first, second, 'new'].join()) return `the rows stand as ${now.slice(at, at + 5).join(', ')}`;
+        await page.waitForTimeout(300);
+        const told = asWritten(await heard(page)).replace(/[\u2066-\u2069]/g, '');
+        if (!told.includes(pick(lang, 'Agree the colours is added', 'أُضيفت «Agree the colours»'))) return `it told "${told}"`;
+        await page.keyboard.press('Escape');
+        await field.waitFor({ state: 'detached', timeout: 5000 });
+        await page.waitForTimeout(400);
+        if ((await rows()).includes('new')) return 'Escape leaves the row there';
+        return (await page.evaluate(() => (document.activeElement as HTMLElement).dataset.row)) === second ? null : `after Escape the keyboard is on "${(await focused(page)).name}"`;
+      },
+    }),
+  ),
+  {
+    name: 'adding a task: who changes their mind leaves nothing behind, and what was typed is there the next time, and can be cleared',
+    story: 'p2-schedule/adding',
+    width: 1440,
+    run: async (page, lang) => {
+      const rows = () => page.locator('[data-line]').count();
+      const add = page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true });
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+      const back = page.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
+      await add.waitFor();
+      const was = await rows();
+      await add.click();
+      await field.waitFor({ timeout: 5000 });
+      await page.keyboard.press('Enter');
+      if ((await rows()) !== was + 1) return 'Enter with no name adds a row';
+      await page.keyboard.press('Escape');
+      await field.waitFor({ state: 'detached', timeout: 5000 });
+      if ((await rows()) !== was) return `the plan has ${await rows()} rows in place of ${was}`;
+      if ((await focused(page)).tag === 'BODY') return 'the keyboard is nowhere';
+      await add.click();
+      if (await back.count()) return 'it says that something was written before anything was';
+      await field.fill('Agree the');
+      await page.getByRole('button', { name: pick(lang, 'Stop adding', 'إنهاء الإضافة') }).click();
+      await field.waitFor({ state: 'detached', timeout: 5000 });
+      if ((await rows()) !== was) return 'half a name was added';
+      await add.click();
+      await back.waitFor({ timeout: 5000 });
+      if ((await field.inputValue()) !== 'Agree the') return `opened again, it holds "${await field.inputValue()}"`;
+      await page.getByRole('button', { name: pick(lang, 'Clear it', 'مسح ما كُتب') }).click();
+      if (await field.inputValue()) return 'cleared, it still holds the name';
+      return (await rows()) === was + 1 ? null : 'something was added';
+    },
+  },
+  {
+    name: 'adding a task: a name that isn’t added stays, with why and the ways on, and the next one can be added',
+    story: 'p2-schedule/adding',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+      await page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true }).click();
+      await field.waitFor({ timeout: 5000 });
+      await field.fill('Refused');
+      await page.keyboard.press('Enter');
+      const kept = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('button', { name: /Refused/ }) });
+      await kept.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (!(await kept.count())) return `the name isn’t kept: ${asWritten(await page.getByRole('main').innerText()).slice(0, 200)}`;
+      await field.fill('Agree the icons');
+      await page.keyboard.press('Enter');
+      await page.locator('[data-row]').filter({ hasText: 'Agree the icons' }).waitFor({ timeout: 5000 });
+      await kept.getByRole('button').last().click();
+      await kept.waitFor({ state: 'detached', timeout: 5000 });
+      return (await page.locator('[data-row]').filter({ hasText: 'Refused' }).count()) ? 'the refused name is in the plan' : null;
+    },
+  },
+  {
+    name: 'adding the first task: the empty Schedule turns into the timeline with its row, and back when nothing is added',
+    story: 'p2-schedule/addingFirst',
+    width: 1440,
+    run: async (page, lang) => {
+      const add = page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true });
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the new task', 'اسم المهمة الجديدة') });
+      await add.click();
+      await field.waitFor({ timeout: 5000 });
+      await page.keyboard.press('Escape');
+      await field.waitFor({ state: 'detached', timeout: 5000 });
+      if (!(await add.evaluate((el) => el === document.activeElement))) return `after Escape the keyboard is on "${(await focused(page)).name}"`;
+      if (await page.locator('[data-line]').count()) return 'a row is left behind';
+      await add.click();
+      await field.fill('Agree the icons');
+      await page.keyboard.press('Enter');
+      const one = page.locator('[data-row]').filter({ hasText: 'Agree the icons' });
+      await one.waitFor({ timeout: 5000 });
+      if (!(await field.evaluate((el) => el === document.activeElement))) return 'the first task took the keyboard out of the field';
+      return (await page.locator('[data-line]').count()) === 2 ? null : 'the field isn’t under the first task';
+    },
+  },
+  {
+    name: 'adding a milestone on a phone: its name is asked for first, and nothing is added without one',
+    story: 'p2-schedule/adding',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a milestone', 'إضافة مَعلَم') });
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'More', 'المزيد'), exact: true }).click();
+      await page.getByRole('menuitem', { name: pick(lang, 'Add a milestone', 'إضافة مَعلَم'), exact: true }).click();
+      await panel.waitFor({ timeout: 5000 });
+      const go = panel.getByRole('button', { name: pick(lang, 'Add milestone', 'إضافة المَعلَم'), exact: true });
+      await go.click();
+      if (!(await panel.getByText(pick(lang, 'Give the milestone a name.', 'المَعلَم يحتاج إلى اسم.')).count())) return 'it doesn’t ask for the name';
+      await panel.getByRole('textbox', { name: pick(lang, 'Milestone name', 'اسم المَعلَم') }).fill('Design handed over');
+      await go.click();
+      await panel.waitFor({ state: 'detached', timeout: 5000 });
+      const row = page.locator('[data-row]').filter({ hasText: 'Design handed over' });
+      await row.waitFor({ timeout: 5000 }).catch(() => undefined);
+      return (await row.count()) === 1 ? null : `${await row.count()} rows have its name`;
+    },
+  },
+  {
+    name: 'a link to a deleted task: it is named, with who deleted it and when, and the one who did brings it back into its own panel with Enter',
+    story: 'p2-task/deleted',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const back = panel.getByRole('button', { name: pick(lang, 'Bring it back', 'استرجاعها'), exact: true });
+      await back.waitFor({ timeout: 5000 }).catch(() => undefined);
+      const said = asWritten(await panel.innerText());
+      for (const words of [pick(lang, 'This task was deleted', 'حُذفت هذه المهمة'), 'Write the solution design document', pick(lang, 'You deleted it today at ', 'حذفتها اليوم في ')]) if (!said.includes(words)) return `"${words}" isn’t in the panel: ${said}`;
+      await listen(page);
+      await back.press('Enter');
+      const owner = panel.getByRole('button', { name: 'Yousef Karim' }).first();
+      await owner.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (!(await owner.isVisible())) return `the task’s own panel doesn’t come: ${asWritten(await panel.innerText())}`;
+      await page.waitForTimeout(700);
+      if (!asWritten(await heard(page)).includes(pick(lang, 'is back in the plan', 'إلى الخطة'))) return `it told "${asWritten(await heard(page))}"`;
+      return (await panel.evaluate((el) => el.contains(document.activeElement))) ? null : `the keyboard is on "${(await focused(page)).name}" once the task is back`;
+    },
+  },
+  {
+    name: 'a link to a deleted task: anybody else who works in the plan reads who deleted it, and has nothing to press for it',
+    story: 'p2-task/deletedBy',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'This task was deleted', 'حُذفت هذه المهمة') });
+      await panel.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (!(await panel.isVisible())) return 'the panel isn’t there';
+      const said = asWritten(await panel.innerText());
+      for (const words of ['Write the solution design document', 'Layla Haddad', pick(lang, 'yesterday at ', 'أمس في ')]) if (!said.includes(words)) return `"${words}" isn’t in the panel: ${said}`;
+      const more = await panel.getByRole('button', { name: pick(lang, 'Bring it back', 'استرجاعها') }).count();
+      return more ? 'it can be brought back by somebody who didn’t delete it' : null;
+    },
+  },
+  {
+    name: 'a link to a deleted task: to a reader whom the server tells nothing it is only gone, and the panel closes with that word',
+    story: 'p2-task/deletedUntold',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+      if (await page.getByRole('dialog').count()) return 'the panel stays open';
+      const said = asWritten(await page.locator('body').innerText());
+      if (said.includes('Write the solution design document')) return 'the page names what was deleted';
+      return said.includes(pick(lang, 'This task isn’t in the plan any more.', 'لم تعد هذه المهمة في الخطة.')) ? null : 'nothing says that it is gone';
+    },
+  },
   {
     name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
     story: 'p2-task/commented',
@@ -907,6 +1236,27 @@ const checks: Check[] = [
       if (asWritten(await list.innerText()) !== before) return `the list holds: ${asWritten(await list.innerText())}`;
       const now = asWritten((await focused(page)).name);
       return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
+    },
+  },
+  {
+    name: 'a card beside a paper that is answered leaves no room behind: what stands under it follows what is there now',
+    story: 'p4-pack/settle',
+    width: 1440,
+    run: async (page, lang) => {
+      const notes = page.getByRole('note');
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      await late.waitFor();
+      const between = async () => {
+        const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];
+        return Math.round(under.y - over.y - over.height);
+      };
+      await page.waitForTimeout(700);
+      const before = await between();
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).press('Enter');
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).waitFor({ state: 'detached' });
+      await page.waitForTimeout(700);
+      const after = await between();
+      return after > before + 12 ? `${after} pixels stand between them, and ${before} did while it was a card` : null;
     },
   },
   ...(['leave', 'change'] as const).map(
@@ -1458,6 +1808,28 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'before the first project, on a phone: the page leads to the company’s name, and Knowledge is in the menu and in search',
+    story: 'first-days/projects',
+    width: 390,
+    run: async (page, lang) => {
+      const name = page.getByRole('link', { name: pick(lang, 'Name the company', 'تسمية الشركة') });
+      const to = await name.getAttribute('href');
+      if (to !== '/organisation/settings') return `the company is named at ${to}`;
+      const knowledge = pick(lang, 'Knowledge', 'المعرفة');
+      await page.locator('[aria-haspopup=menu]').first().focus();
+      await page.keyboard.press('Enter');
+      await menuOnScreen(page);
+      if (!(await page.getByRole('menuitem', { name: knowledge, exact: true }).count())) return 'the menu doesn’t have Knowledge';
+      await page.keyboard.press('Escape');
+      await page.locator('[role=menu]').waitFor({ state: 'hidden' });
+      await page.locator('[aria-haspopup=dialog]').first().click();
+      await page.getByRole('combobox').fill(knowledge);
+      const found = page.getByRole('option', { name: knowledge }).first();
+      await found.waitFor();
+      return (await found.getAttribute('id'))?.endsWith('knowledge') ? null : `search finds “${await found.innerText()}” first`;
+    },
+  },
+  {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
     width: 1440,
@@ -1534,7 +1906,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'panel: what is refused once it was closed is told by its name, takes the keyboard from nothing, and is sent again from there',
+    name: 'panel: what is refused once it was closed is told by the record’s name, takes the keyboard from nothing, and is sent again from there',
     story: 'p3-stakeholders/asideLate',
     width: 1440,
     run: async (page, lang) => {
@@ -1549,7 +1921,7 @@ const checks: Check[] = [
       await page.getByRole('main').getByRole('button').first().focus();
       const on = (await focused(page)).name;
       await listen(page);
-      const refused = await answered(page, pick(lang, 'It wasn’t saved.', 'لم يُحفظ.'));
+      const refused = await answered(page, `Send the Client a written progress report: ${pick(lang, 'It wasn’t saved.', 'لم يُحفظ.')}`);
       if (refused) return refused;
       if ((await focused(page)).name !== on) return `the keyboard went from "${on}" to "${(await focused(page)).name}"`;
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
@@ -1557,7 +1929,26 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'facts: a change that is refused once its panel was closed is told by its name alone, and not where the fact stands as well',
+    name: 'panel: what waits for the words to be kept before it is sent is told too, when it is refused once the panel was closed',
+    story: 'p4-kickoff/sentLate',
+    width: 1440,
+    run: async (page, lang) => {
+      const mark = pick(lang, 'Mark as sent', 'تأكيد الإرسال');
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Mark the email as sent', 'تأكيد إرسال الرسالة') });
+      await page.getByRole('main').getByRole('button', { name: mark, exact: true }).click();
+      await panel.waitFor();
+      await panel.getByRole('button', { name: mark, exact: true }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      const refused = await answered(page, pick(lang, 'Mark the email as sent: It wasn’t saved.', 'تأكيد إرسال الرسالة: لم يُحفظ.'));
+      if (refused) return refused;
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
+    name: 'facts: a change that is refused once its panel was closed is told by the fact’s own name, and not where the fact stands as well',
     story: 'p4-facts/checkedLate',
     width: 1440,
     run: async (page, lang) => {
@@ -1572,10 +1963,72 @@ const checks: Check[] = [
       const wrong = pick(lang, 'It wasn’t saved.', 'لم يُحفظ.');
       const refused = await answered(page, wrong);
       if (refused) return refused;
-      const told = asWritten(await page.locator('body').innerText()).split(wrong).length - 1;
+      const said = asWritten(await page.locator('body').innerText());
+      const told = said.split(wrong).length - 1;
       if (told !== 1) return `it is said ${told} times that it wasn’t saved`;
+      if (said.includes(`${pick(lang, 'Change the fact', 'تعديل المعلومة')}: ${wrong}`)) return 'it is told by what was done, not by which fact it was done to';
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
+    name: 'an upload with no answer: a template whose panel was closed is told by the file’s name, and nobody hears that it wasn’t added',
+    story: 'p5-organisation/reports',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a template', 'إضافة قالب') });
+      await uploadsBreak(page);
+      await page.getByRole('button', { name: pick(lang, 'Add a template', 'إضافة قالب'), exact: true }).first().click();
+      await panel.waitFor();
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name: pick(lang, 'Choose the file', 'اختيار الملف'), exact: true }).click();
+      await (await chooser).setFiles({ name: 'weekly.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await page.locator('html[data-held]').waitFor({ state: 'attached' });
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      return answered(page, `weekly.docx: ${noAnswer(lang)}`);
+    },
+  },
+  {
+    name: 'an upload with no answer: the panel for a document says that nobody knows, and the file can be sent again',
+    story: 'p4-documents/here',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a file', 'إضافة ملف') });
+      await uploadsBreak(page);
+      await page.getByRole('button', { name: pick(lang, 'Add a file', 'إضافة ملف'), exact: true }).first().click();
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name: pick(lang, 'Choose the file, or drop it here', 'اختيار الملف أو إفلاته هنا') }).click();
+      await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await panel.getByRole('radio', { name: pick(lang, 'Read it', 'قراءته'), exact: true }).click();
+      const add = panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true });
+      await add.click();
+      await answers(page);
+      await panel.getByRole('alert').waitFor({ timeout: 4000 });
+      const said = await panel.getByRole('alert').first().innerText();
+      if (!said.includes(noAnswer(lang))) return `the panel says "${said}"`;
+      await add.click();
+      return page
+        .locator('html[data-held]')
+        .waitFor({ state: 'attached', timeout: 4000 })
+        .then(() => null)
+        .catch(() => 'pressed again, it isn’t sent');
+    },
+  },
+  {
+    name: 'an upload with no answer: a file for a comment isn’t with the comment, and the box says so by its name',
+    story: 'p2-task/commented',
+    width: 1440,
+    run: async (page, lang) => {
+      await uploadsBreak(page);
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: pick(lang, 'Attach a file or a photo', 'إرفاق ملف أو صورة'), exact: true }).click();
+      await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await answers(page);
+      await page.getByRole('alert').first().waitFor({ timeout: 4000 });
+      const said = asWritten(await page.getByRole('alert').first().innerText()).replace(/[\u2066-\u2069]/g, '');
+      return said.includes(`floor_2.docx: ${pick(lang, 'It isn’t attached to the comment.', 'لم يُرفق بالتعليق.')}`) ? null : `the box says "${said}"`;
     },
   },
   {
@@ -2710,7 +3163,7 @@ async function main() {
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: check.look ?? 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
         if (page instanceof Error) {
           // What is wrong in one story is said, and the others are still asked.
           done([`${check.name} (${lang}): ${page.message.split('\n')[0]!}`]);

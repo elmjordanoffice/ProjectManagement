@@ -52,6 +52,22 @@ describe('what a row says', () => {
     expect(en.deliveredOn('2026-12-30')).toContain('2026');
   });
 
+  it('says the contract’s dates that were missed first and in their own colour, then those met late, and that none was only where that is so', () => {
+    const say = (w: typeof en, missed: number, late: number, none = false) => w.keptDates({ missed, late, none }).map(({ words, tone }) => [bare(words).replaceAll('\u00A0', ' '), tone]);
+    expect(say(en, 1, 0)).toEqual([['1 contract date missed', 'lateInk']]);
+    expect(say(en, 3, 1)).toEqual([['3 contract dates missed', 'lateInk'], [', 1 met late', 'mute']]);
+    expect([say(en, 0, 1), say(en, 0, 2)]).toEqual([[['1 contract date met late', 'mute']], [['2 contract dates met late', 'mute']]]);
+    expect([say(en, 0, 0, true), say(en, 0, 0)]).toEqual([[['No contract date missed', 'mute']], []]);
+    expect([say(ar, 1, 0), say(ar, 2, 1)]).toEqual([[['فات موعد واحد في العقد', 'lateInk']], [['فات موعدان في العقد', 'lateInk'], ['، وأُنجز عمل موعد آخر بعد فواته', 'mute']]]);
+    expect([say(ar, 0, 1), say(ar, 0, 2)]).toEqual([[['موعد واحد في العقد أُنجز عمله بعد فواته', 'mute']], [['موعدان في العقد أُنجز عملهما بعد فواتهما', 'mute']]]);
+  });
+
+  it('counts those that would be missed apart from the ones that are', () => {
+    const says = (w: typeof en, n: number) => [w.foot.wouldMiss, w.foot.wouldMissToo].map((words) => bare(w.count(words, n)).replaceAll('\u00A0', ' '));
+    expect(says(en, 5)).toEqual(['5 contract dates would be missed.', '5 more contract dates would be missed.']);
+    expect(says(ar, 3)).toEqual(['تفوت 3 مواعيد في العقد.', 'تفوت 3 مواعيد أخرى في العقد.']);
+  });
+
   it('gives both lengths while the contract holds two dates', () => {
     expect(bare(en.past(24, 17))).toMatch(/17.*24/);
     expect(bare(en.past(24, 24))).toBe(bare(en.past(24)));

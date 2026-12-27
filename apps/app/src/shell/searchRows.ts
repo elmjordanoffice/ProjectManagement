@@ -5,18 +5,16 @@
  */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
-import { frameWords } from '@almodeer/i18n';
+import { frameWords, knowledgePageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { isManagerRole, useCommitments } from '../commitments/data';
 import { useLook } from '../kit';
+import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useTRPC } from '../lib/trpc';
 import { useCreateAccess } from '../newProject/data';
 import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
-import { usePlanActions } from '../plan/actions';
 import { usePlan, useSeesPlan } from '../plan/data';
-import { useTaskSheet } from '../plan/TaskSheet';
 import { usePlanList } from '../plans/data';
 import { sectionWords } from '../plans/Sections';
 import { useProject } from '../screens/hooks';
@@ -25,6 +23,7 @@ import { useSession } from '../state/session';
 import { initialsOf, isWeb, type IconComponent } from '../ui';
 import {
   ArchiveIcon,
+  BookOpenTextIcon,
   BuildingsIcon,
   CalendarCheckIcon,
   ChartBarHorizontalIcon,
@@ -61,8 +60,7 @@ const SIDES: Partial<Record<PartyKind, 'us' | 'client' | 'vendor'>> = { internal
 
 /** What can be done from anywhere, each only for those the server lets do it, the most asked for first. */
 export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
-  const { layout, locale, m, touch } = useLook();
-  const router = useRouter();
+  const { locale, m, touch } = useLook();
   const { orgRole, project, projectRole } = useSession();
   const { openShortcuts } = useShell();
   const { pages } = useNav();
@@ -70,25 +68,18 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
   const plan = usePlan().data;
   const manages = useProject().data?.can.manage === true;
   const creates = useCreateAccess().data?.canCreate === true;
-  const { addTask } = usePlanActions();
-  const { open } = useTaskSheet();
   return useMemo(() => {
     const has = (page: string) => pages.some((p) => p.key === page);
     const edits = sees && !!plan?.canEdit && has('schedule');
     const runs = runsProject(projectRole) && !project?.archivedOn;
-    const added = (milestone: boolean) =>
-      doing(() => {
-        router.push(PAGE_HREF.schedule);
-        void addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, milestone }).then((id) => id && open(id));
-      });
     const all: [offered: boolean, id: string, label: string, icon: IconComponent, target: Row['target']][] = [
       [runs && has('risks'), 'add-risk', m.registerPages.add.risk, WarningIcon, doing(() => add('risk'))],
       [runs && has('decisions'), 'add-decision', frameWords(locale).search.decide, ScalesIcon, doing(() => add('decision'))],
       // Whoever runs the project adds people to it. The organisation's owners and administrators, who don't, invite them.
       [!!project && !project.archivedOn && (runs || orgRole === 'owner' || orgRole === 'admin'), 'invite', runs ? m.team.add : m.team.invite, UserPlusIcon, go(`${PAGE_HREF.team}?invite=1`)],
-      // On a phone a task is added with the Schedule's short panel (UX-09).
-      [edits, 'add-task', m.plan.addTask, PlusIcon, layout === 'phone' ? go(`${PAGE_HREF.schedule}?add=task`) : added(false)],
-      [edits, 'add-milestone', m.plan.addMilestone, DiamondIcon, added(true)],
+      // The Schedule asks for the name first, in its place.
+      [edits, 'add-task', m.plan.addTask, PlusIcon, go(`${PAGE_HREF.schedule}?add=task`)],
+      [edits, 'add-milestone', m.plan.addMilestone, DiamondIcon, go(`${PAGE_HREF.schedule}?add=milestone`)],
       [manages && has('documents'), 'add-document', m.documents.add, UploadSimpleIcon, go(`${PAGE_HREF.documents}?add=1`)],
       [isManagerRole(projectRole) && has('today'), 'prepare', m.today.prepareMeeting, NotepadIcon, go(`${PAGE_HREF.today}?brief=new`)],
       [sees && has('tasks') && !!plan?.myPersonId, 'my-tasks', m.tasks.tabs.mine, CheckSquareOffsetIcon, go(`${PAGE_HREF.tasks}?view=mine`)],
@@ -101,12 +92,12 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
       [isWeb && !touch, 'shortcuts', m.find.shortcuts.title, KeyboardIcon, doing(openShortcuts)],
     ];
     return all.flatMap(([offered, id, label, icon, target]) => (offered ? [{ id: `action-${id}`, group: 'actions' as const, label, mark: { icon }, target }] : []));
-  }, [add, addTask, creates, layout, locale, m, manages, open, openShortcuts, orgRole, pages, plan, project, projectRole, router, sees, touch]);
+  }, [add, creates, locale, m, manages, openShortcuts, orgRole, pages, plan, project, projectRole, sees, touch]);
 }
 
 /** The person's spaces, then each page with its space beside it, only those they are offered; and the settings, found by what they hold too. */
 export function usePlaces(words: string): Row[] {
-  const { m, touch } = useLook();
+  const { locale, m, touch } = useLook();
   const { chooseAllProjects, held, org, orgRole, project } = useSession();
   const { spaces } = useNav();
   return useMemo(() => {
@@ -123,11 +114,13 @@ export function usePlaces(words: string): Row[] {
     if (project && runsProject(project.myRole)) place('archive', project.archivedOn ? m.archive.check.title : m.archive.archiving.title, project.name, ArchiveIcon, go(ARCHIVE), m.archive.check.title);
     const area = organisationPages(orgRole);
     const o = m.projects.organisation;
-    if (area.length) place('organisation', o.title, org.name, BuildingsIcon, go(ORGANISATION_HOME), ...area.map((page) => o.pages[page]));
+    if (area.length) place('organisation', o.title, orgName(m, org), BuildingsIcon, go(ORGANISATION_HOME), ...area.map((page) => o.pages[page]));
+    // The organisation's, for its members, whatever project they are on (docs/knowledge-and-archive.md section 3.4).
+    if (orgRole !== 'guest') place('knowledge', m.knowledge.nav.knowledge, orgName(m, org), BookOpenTextIcon, go(KNOWLEDGE_HOME), knowledgePageWords(locale).library.lessons, ...Object.values(m.knowledge.library.kinds));
     const holds = isWeb && !touch ? m.settings.paletteDetail : m.settings.paletteDetailPhone;
     place('settings', m.settings.title, holds, GearSixIcon, go('/settings'), holds, m.account.language, m.account.appearance, m.account.dark, m.account.light, 'English', 'العربية');
     return rows;
-  }, [chooseAllProjects, held.offered, m, org.name, orgRole, project, spaces, touch, words]);
+  }, [chooseAllProjects, held.offered, locale, m, org, orgRole, project, spaces, touch, words]);
 }
 
 /** The lists of the open project that search looks through itself: which of them didn't come, and whether one is still coming. */

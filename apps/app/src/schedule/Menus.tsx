@@ -104,7 +104,7 @@ export function MoreMenu({ page }: { page: SchedulePage }) {
   ];
   const drawn = phone ? phoneView === 'phase' : view === 'timeline';
   const adds: MenuWay[] = [
-    { words: w.addMilestone, icon: DiamondIcon, onPress: () => void page.add(true) },
+    { words: w.addMilestone, icon: DiamondIcon, onPress: () => page.add(true) },
     ...(page.lane?.onAdd ? [{ words: w.addSprints, icon: CalendarPlusIcon, onPress: page.lane.onAdd }] : []),
   ];
   const groups: MenuWay[][] = [

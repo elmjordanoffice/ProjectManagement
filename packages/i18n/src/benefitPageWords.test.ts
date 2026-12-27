@@ -81,6 +81,8 @@ describe('the large things', () => {
   it('says first the benefits that ask for a look', () => {
     expect(lines(benefitsHeadline(en, { realised: 1, short: 1, too_early: 1 }, none))).toBe('One benefit is short / of its target');
     expect(lines(benefitsHeadline(en, { short: 1, missed: 2 }, none))).toBe('2 benefits missed / their target dates');
+    expect(lines(benefitsHeadline(en, { short: 1, awaited: 1 }, none))).toBe('One benefit waits / for its value');
+    expect(lines(benefitsHeadline(ar, { awaited: 2 }, none))).toBe('منفعتان / بانتظار قيمتيهما');
     expect(lines(benefitsHeadline(en, { realised: 1, not_realised: 1 }, none))).toBe('One benefit / not met');
     expect(lines(benefitsHeadline(en, { realised: 1, met: 1, too_early: 4 }, none))).toBe('2 benefits / met, none short');
     expect(lines(benefitsHeadline(en, { too_early: 2 }, none))).toBe('Too early to say what / the benefits show');
@@ -102,6 +104,9 @@ describe('the large things', () => {
     expect(lines(benefitHeadline(en, { is: 'short', still: 850, by: '2027-04-30' }, calls))).toBe('850 to go / by 30 April');
     expect(lines(benefitHeadline(en, { is: 'short', still: 850, by: null }, calls))).toBe('850 to go');
     expect(lines(benefitHeadline(en, { is: 'missed', still: 0.4, by: '2027-01-31' }, { unit: 'days', decimals: 1, every: 'month' }))).toBe('0.4 short / on 31 January');
+    expect(lines(benefitHeadline(en, { is: 'awaited', still: 850, for: '2027-02-28' }, calls))).toBe('850 short / in February');
+    expect(lines(benefitHeadline(ar, { is: 'awaited', still: 850, for: '2027-02-28' }, calls))).toBe('ينقصها 850 / في فبراير');
+    expect(lines(benefitHeadline(en, { is: 'awaited', still: 850, for: '2027-02-12' }, { ...calls, every: 'recorded' }))).toBe('850 short / on 12 February');
     expect(lines(benefitHeadline(en, { is: 'notRealised', still: null }, calls))).toBe('Not met');
     expect(benefitHeadline(ar, { is: 'short', still: 12.5, by: '2027-04-30' }, { unit: '%', decimals: 1, every: 'month' }).lines[0]).toBe('المتبقي \u206812.5%\u2069');
   });

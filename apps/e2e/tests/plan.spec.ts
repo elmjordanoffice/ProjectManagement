@@ -1060,8 +1060,10 @@ test('the plan says when Go-live lands and what that rests on, keeps its contrac
   await expect(line(page, 'Go-live')).toHaveAccessibleName(/^Go-live\. Milestone\. 22 Aug\. Due 31 Aug\. /);
   // "Solution design accepted" was due on 7 March and is not done; more would be missed if everything unfinished starts today.
   await expect(line(page, 'Solution design accepted')).toHaveAccessibleName(/^Solution design accepted\. Milestone\. 28 Feb\. Due 7 Mar\. 3 days late, /);
+  await expect(page.getByText(/^1\scontract date missed$/)).toBeVisible();
+  await expect(page.getByText('No contract date missed')).toHaveCount(0);
   await page.getByRole('button', { name: 'From today', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Schedule' })).toContainText('5 contract dates would be missed.');
+  await expect(page.getByRole('region', { name: 'Schedule' })).toContainText('5 more contract dates would be missed.');
   await expect(line(page, 'Go-live')).toHaveAccessibleName(/^Go-live\. Milestone\. 26 Sep\. Due 31 Aug\. 26 days (late|after)/);
   await page.getByRole('button', { name: 'As planned', exact: true }).click();
 
@@ -1163,7 +1165,7 @@ test('the project manager reads the plan with unfinished work from today, moves 
   await expect(said).toHaveText(new RegExp(`^The Schedule with everything unfinished starting today\\. ${EXPECTED}$`));
   // The new forecast beside the plan's own date, the contract dates then missed, and every task with its new days.
   const foot = page.getByRole('region', { name: 'Schedule' });
-  await expect(foot).toContainText('22 August in the Schedule until the work is moved. 5 contract dates would be missed.');
+  await expect(foot).toContainText('22 August in the Schedule until the work is moved. 5 more contract dates would be missed.');
   await expect(line(page, 'Solution design accepted')).toHaveAccessibleName(/^Solution design accepted\. Milestone\. 4 Apr\. Due 7 Mar\. /);
   await expect(line(page, SDD)).toHaveAccessibleName(/ to 17 Mar\. /);
   // All of it by name: each task with how it goes on and its new finish, where the plan then ends, and the contract dates missed, those already missed said to be.
@@ -1173,7 +1175,7 @@ test('the project manager reads the plan with unfinished work from today, moves 
   const named = (name: string) => list.getByRole('listitem').filter({ hasText: name });
   await expect(named(SDD).first()).toContainText(/What is left starts 10\sMar/);
   await expect(named('Solution design accepted').first()).toContainText('Moves with what it waits for');
-  await expect(named('Solution design accepted').last()).toContainText(/Due 7\sMar · planned 4\sApr · Already missed/);
+  await expect(named('Solution design accepted').last()).toContainText(/Due 7\sMar\s· planned 4\sApr\s· Already missed/);
   await list.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(list).toHaveCount(0);
   // Nothing changes until the move is made.
