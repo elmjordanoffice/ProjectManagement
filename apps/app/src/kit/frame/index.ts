@@ -11,7 +11,7 @@ export { Glass, GlassRow, type GlassProps } from './Glass';
 export { KeyRows, KeysOf, type KeyRow } from './KeyRows';
 export { ARRIVES, opening, type Standing } from './opened';
 export { ProjectMenu } from './ProjectMenu';
-export { SearchAnswer } from './SearchAnswer';
+export { AnswerActs, SearchAnswer } from './SearchAnswer';
 export { SearchPanel } from './SearchPanel';
 export { useClearOfHead, useKeptClear, useTabBarTop, useUnderBar, useWholeBars } from './room';
 export { Stuck } from './Stuck';

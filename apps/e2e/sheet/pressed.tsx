@@ -33,7 +33,7 @@ export function Pressed({ each, children }: { each: readonly Name[]; children: R
     const wait = setInterval(() => {
       const next = left[0];
       const at =
-        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => named(el, next));
+        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], [role="option"], a')].find((el) => named(el, next));
       if (at) {
         at.click();
         left = left.slice(1);

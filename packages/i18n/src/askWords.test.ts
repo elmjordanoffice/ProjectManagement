@@ -33,6 +33,9 @@ describe('Ask’s words', () => {
 
   it('words the refusals and nothing found as section 18 gives them', () => {
     expect(en.ask.notFound).toBe('Nothing in the records you can read supports an answer.');
+    // Over lines that were found all the same, it is never said that there is nothing.
+    expect([1, 2].map((n) => pluralise('en', en.ask.matching, n))).toEqual(['Deputy didn’t answer, but this line matches', 'Deputy didn’t answer, but these lines match']);
+    expect([1, 2, 3].map((n) => pluralise('ar', ar.ask.matching, n))).toEqual(['لم يُجب النائب، لكن هذا السطر يتصل بالسؤال', 'لم يُجب النائب، لكن هذين السطرين يتصلان بالسؤال', 'لم يُجب النائب، لكن هذه السطور تتصل بالسؤال']);
     const [arabic, english] = [frameWords('ar').search.refused, frameWords('en').search.refused];
     expect(english.person).toEqual({ words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' });
     expect(english.not_a_question).toEqual({ words: 'Ask answers questions about the records', why: 'Drafts are made where they are sent from.' });

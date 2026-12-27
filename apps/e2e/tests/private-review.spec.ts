@@ -46,10 +46,13 @@ test('F8: what is private to Layla opens the review that waits to be read, which
   await expect(page.getByRole('heading', { level: 2, name: /^It passed its date\s*3 days ago$/ })).toBeVisible();
   await expect(main.getByText('Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
   await expect(main.getByText('Only you can see this', { exact: true })).toBeVisible();
-  // One drawing of the first signs: a check-in of At risk 22 days after its date, and nothing for the other four, said once.
+  // One drawing of the first signs: a check-in of At risk 22 days after its date, and for each of the other four that no sign came and how late it is.
   await expect(page.getByRole('heading', { level: 2, name: 'When the first sign came' })).toBeVisible();
-  await expect(main.getByRole('img', { name: /^When the first sign came\. UX design and clickable prototype, due 10 February: At risk, 4 March, 22 days after its date\./ })).toBeVisible();
-  await expect(main.getByText('No sign came for the other four.', { exact: true })).toBeVisible();
+  await expect(
+    main.getByRole('img', {
+      name: /^When the first sign came\. UX design and clickable prototype, due 10 February: At risk, 4 March, 22 days after its date\. Write the solution design document, due 14 February: No sign, 24 days late\. .* Solution design accepted, due 7 March: No sign, 3 days late$/,
+    }),
+  ).toBeVisible();
   // Its foot: what was decided, and the other review, each a way on.
   await expect(main.getByRole('listitem').filter({ hasText: 'How do we run the client' })).toContainText('Decided 24 February');
   await expect(main.getByRole('listitem').filter({ hasText: drawn(KICKOFF) })).toContainText('Reached 21 January, 4 days after its date');

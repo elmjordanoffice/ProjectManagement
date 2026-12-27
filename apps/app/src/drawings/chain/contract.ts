@@ -223,12 +223,14 @@ export interface SignsProps {
     said: string;
     /** Its first sign, with what it was and the rest of its line; null where none came. */
     sign: { on: Day; kind: string; rest: string } | null;
+    /** What stands there instead: that there was none, and how late it was up to a day; `late` is said in the colour of what is late. */
+    none: { before: string; late?: string; after?: string; until: Day | null };
     milestone: boolean;
     /** It is still not done. */
     open: boolean;
   }[];
-  /** What is heard of a row without a sign. */
-  noSign: string;
+  /** What the marks are that no words stand beside: the band before a date, and a day past it. */
+  marks: { band: string; past: string };
 }
 
 /** `Silence`: the days without a word, and the day it is needed by, which may be ahead. */

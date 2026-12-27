@@ -189,8 +189,8 @@ export function askShots(): AskShot[] {
       project,
       touch: true,
       ready: async (p, ar) => {
-        await ask(p, ar, Q4, true, wordsOf(ar).m.ask.notFound);
-        // Beneath it, what Ask's own search found.
+        // What Ask's own search found all the same, and that Deputy gave no answer over it.
+        await ask(p, ar, Q4, true, wordsOf(ar).m.ask.matching.other);
         await expect(p.locator('[id^="palette-all-"]').first()).toBeVisible();
       },
     },

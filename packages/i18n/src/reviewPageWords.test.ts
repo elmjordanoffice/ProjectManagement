@@ -26,15 +26,19 @@ describe('the words of a private review', () => {
     expect(bare(en.sign({ kind: 'risk', on: '2027-02-01', days: -12, came: true }).rest)).toBe(', 1 February, 12 days before it came');
   });
 
-  it('says once which rows had no sign', () => {
-    expect(en.without(0, 5)).toBeNull();
-    expect(en.without(4, 5)).toBe('No sign came for the other four.');
-    expect(en.without(1, 2)).toBe('No sign came for the other one.');
-    expect(en.without(3, 3)).toBe('No sign came for any of them.');
-    expect(en.without(1, 1)).toBe('No sign came.');
-    expect(ar.without(4, 5)).toBe('لم تظهر إشارة على الأربعة الأخرى.');
-    expect(ar.without(2, 5)).toBe('لم تظهر إشارة على البندين الآخرين.');
-    expect(ar.without(12, 15)).toBe('لم تظهر إشارة على البقية، وعددها 12.');
+  it('says of each row without a sign how late it was, by which day, and of an issue that no risk was raised before it', () => {
+    const at = (w: typeof en, days: number, milestone = false, on = '2027-03-10') => {
+      const { before, late, after } = w.noSign({ on, days }, milestone);
+      return bare([before, late, after].join(''));
+    };
+    expect(at(en, 24)).toBe('No sign, 24 days late');
+    expect(at(en, 1, true)).toBe('No sign, 1 day late');
+    expect(at(en, 24, false, '2027-03-08')).toBe('No sign, 24 days late by 8 March');
+    // A task is late in the feminine, and a milestone in the masculine.
+    expect(at(ar, 24)).toBe('دون إشارة، متأخرة 24 يومًا');
+    expect(at(ar, 3, true)).toBe('دون إشارة، متأخر 3 أيام');
+    expect(at(ar, 24, false, '2027-03-08')).toBe('دون إشارة، متأخرة 24 يومًا حتى 8 مارس');
+    expect(en.noSign(null, false)).toEqual({ before: 'No risk raised before it' });
   });
 
   it('offers a habit without the stop of a sentence, and a record by its own name', () => {
