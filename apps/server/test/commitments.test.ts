@@ -407,8 +407,6 @@ describe('meeting briefs', () => {
     expect((await api('layla').briefs.list.query({ projectId: P })).find((b) => b.id === briefId)?.topic).toBe('chosen');
     const brief = await api('hana').briefs.get.query({ briefId });
     expect(brief).toMatchObject({ with: 'client', who: ['Qamar Health Cluster'], meetsOn: '2027-03-12', today: TODAY });
-    // Who owes an obligation is named, not described by the contract's role words (UX-07).
-    expect(brief.sides).toEqual({ supplier: 'Sarab Systems', client: 'Qamar Health Cluster' });
     const names = (section: keyof typeof brief.sections) => brief.sections[section].map((i) => (i.source === 'commitment' ? i.name : i.ref));
     // They wait for the design work; Layla owes them the design acceptance; they owe the review and the test data.
     expect(names('waiting')).toEqual(expect.arrayContaining(['Write the solution design document', 'UX design and clickable prototype']));
@@ -417,6 +415,13 @@ describe('meeting briefs', () => {
     const review = brief.sections.theyOwe[0]!;
     expect(brief.topic).toEqual({ by: 'deputy', state: 'chosen', ref: review.ref, why: TOPIC_WHY, opening: TOPIC_OPENING, outOfDate: false, handWritten: false });
     expect(brief.canChoose).toBe(true);
+    // What lies on the table is what the brief for a call says of the same two sides: no colleague, no lateness, nothing said by an owner.
+    const { weOwe, theyOwe } = await api('layla').briefs.forCall.query({ projectId: P });
+    const own = (owed: typeof weOwe) => owed.map((o) => ({ ...o, owners: [] }));
+    expect(brief.sheet).toEqual({ weOwe: own(weOwe), theyOwe: own(theyOwe), asks: { ours: [], theirs: [] }, until: null });
+    expect(brief.sheet.weOwe.map((o) => o.name)).toContain('Solution design accepted');
+    expect(brief.sheet.theyOwe.map((o) => o.name)).not.toContain('Client review of the design');
+    for (const words of ['Yousef', 'Dana', 'Salma', 'overdue', 'confidence', 'percent']) expect(JSON.stringify(brief.sheet)).not.toContain(words);
   });
 
   it('says when the brief changed after Deputy chose, and Deputy chooses again', async () => {
@@ -461,8 +466,10 @@ describe('meeting briefs', () => {
     expect(deputy).toBe(false);
     const brief = await api('layla').briefs.get.query({ briefId: id });
     expect(brief.who).toEqual([]);
-    // A brief with the team still names the client, from the project's parties.
-    expect(brief.sides).toEqual({ supplier: 'Sarab Systems', client: 'Qamar Health Cluster' });
+    // The team's own meeting names whose each piece is; two weeks of its work are on the table.
+    expect(brief.sheet.until).toBe('2027-03-24');
+    expect(brief.sheet.theyOwe.find((o) => o.name === 'Write the solution design document')?.owners).toEqual(['Yousef Karim']);
+    expect(brief.sheet.theyOwe.every((o) => o.on <= '2027-03-24')).toBe(true);
     expect(brief.topic).toMatchObject({ by: 'rule', deputyFailed: false });
     expect(brief.canChoose).toBe(false);
     await expect(api('layla').briefs.chooseTopic.mutate({ briefId: id, version: brief.version, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'deputyOff');
@@ -491,6 +498,9 @@ describe('meeting briefs', () => {
     try {
       const brief = await api('layla').briefs.get.query({ briefId: id });
       expect(brief.sections.waiting.map((i) => i.source === 'commitment' && i.taskId)).toContain(booking);
+      // On the table it stands with what is owed to the client, which the sponsor answers for, and names nobody.
+      expect(brief.sheet.weOwe.map((o) => o.name)).toEqual(expect.arrayContaining(['Build appointment booking', 'Go-live']));
+      expect([...brief.sheet.weOwe, ...brief.sheet.theyOwe].flatMap((o) => o.owners)).toEqual([]);
       // Names only: the app joins them and words "the sponsor" in the reader's language.
       expect(brief.who).toEqual(['Omar Saleh']);
       await owner.query(`update project_member set role = 'team' where project_id = $1 and person_id = $2`, [P, DEMO.people.omar]);

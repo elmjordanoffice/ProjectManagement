@@ -1,5 +1,5 @@
 import { acrossMatters, calendarDaysBetween, type Matter, type NotHeardLine, type ProjectRole, type TodayCommitment, type TodayDigest, type TodayProject } from '@almodeer/domain';
-import { slipLateness, sponsorDayWords, sprintCardText, sprintCardWarning, type AllDayWords } from '@almodeer/i18n';
+import { partyDayWords, sponsorDayWords, sprintCardText, sprintCardWarning, type AllDayWords } from '@almodeer/i18n';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside, type AsideOpens } from '../aside';
 import { matterSays, spoken, type SaidAt } from '../says';
@@ -76,8 +76,8 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   }
   switch (matter.kind) {
     case 'own': {
-      const { name, due, otherDue, lateBy } = matter.commitment;
-      const day = matter.state === 'late' ? [{ words: slipLateness(locale, lateBy), late: true }] : due ? [{ words: all.dueOf(due, otherDue) }] : [];
+      const { name, due, otherDue, lateBy, milestone } = matter.commitment;
+      const day = matter.state === 'late' ? [{ words: say.late(lateBy, milestone), late: true }] : due ? [{ words: all.dueOf(due, otherDue) }] : [];
       return { name, record: true, notes: [...day, ...asked(matter.askedBy, matter.askedOn)] };
     }
     case 'asked':
@@ -85,7 +85,7 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     case 'decide':
       return { name: matter.ask.question, record: true, notes: [...(matter.ask.why ? [{ words: matter.ask.why, record: true }] : []), ...(matter.ask.remindedOn ? [{ words: sponsorDayWords(locale, today).reminder(matter.ask.remindedOn) }] : [])] };
     case 'answer':
-      return said([{ words: matter.delivery.taskName, record: true }, { words: say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }) }]);
+      return said([{ words: partyDayWords(locale, today).asked(matter.delivery), record: matter.delivery.things.length > 0 }, { words: say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }) }]);
     case 'look_back':
       return said(
         [{ words: matter.decision.question, record: true }, ...(matter.decision.decidedOn ? [{ words: say.decidedOn(matter.decision.decidedOn, false) }] : [])],

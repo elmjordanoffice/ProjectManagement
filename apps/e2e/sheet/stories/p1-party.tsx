@@ -50,7 +50,7 @@ const [review, data] = both.youOwe as [Between['youOwe'][number], Between['youOw
 /** Once the design has reached the client, nothing on their side waits for it. */
 const DELIVERED: Partial<Between> = { today: '2027-03-21', youOwe: [{ ...review, due: '2027-04-01', agreed: false, waitsToStart: false, needs: 0 }, data] };
 const answer = (id: string, taskName: string, over: Partial<Extract<Matter, { kind: 'answer' }>['delivery']> = {}): Matter => {
-  const delivery = { id, taskId: `t-${id}`, taskName, round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, ...over };
+  const delivery = { id, taskId: `t-${id}`, taskName, round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: true, ...over };
   return { kind: 'answer', key: `answer:${id}`, parts: [`answer:${id}:${delivery.round}`], state: delivery.reviewDue !== null && delivery.reviewDue < '2027-03-21' ? 'late' : 'open', on: delivery.reviewDue, delivery };
 };
 const later = (said: Said): Said => ({ ...said, 'matters.list': { ...said['matters.list'], today: '2027-03-21' } });
@@ -63,10 +63,12 @@ export default {
   /** The contract's facts aren't confirmed yet, so nobody knows its days: what she last said stands there. */
   said: day(salma, living(salma, [], { terms: [] })),
   unsaid: day(salma, living(salma, [], { terms: [], youOwe: [{ ...review, owners: review.owners.map((o) => ({ ...o, checkedOn: null, confidence: null })) }, data] })),
-  delivery: day(later(salma), living(later(salma), [answer('d1', 'Solution design document')], DELIVERED)),
-  deliveries: day(later(salma), living(later(salma), [answer('d1', 'Solution design document', { round: 2, reviewDue: '2027-03-18', deliveredOn: '2027-03-04' }), answer('d2', 'UX design and clickable prototype for the patient and the clinic’s own staff', { reviewDue: null })], DELIVERED)),
-  /** Asked for an answer that is due in two weeks: the line of what each owes says the day it was delivered. */
-  delivered: day(salma, living(salma, [answer('d1', 'Solution design accepted', { deliveredOn: '2027-03-10', reviewDue: '2027-03-24' })], { youAreOwed: both.youAreOwed.map((p) => (p.name === 'Solution design accepted' ? { ...p, needsYou: false, delivered: { on: '2027-03-10', daysAfter: 3, answerBy: '2027-03-24' } } : p)) })),
+  delivery: day(later(salma), living(later(salma), [answer('d1', 'Solution design accepted')], DELIVERED)),
+  deliveries: day(later(salma), living(later(salma), [answer('d1', 'Solution design accepted', { silenceAccepts: false, round: 2, reviewDue: '2027-03-18', deliveredOn: '2027-03-04' }), answer('d2', 'UX design and clickable prototype for the patient and the clinic’s own staff', { reviewDue: null, things: [], reviewDays: null })], DELIVERED)),
+  /** Asked for an answer that is due in two weeks: the line of what each owes says the day it was delivered, and her review waits for nothing any more. */
+  delivered: day(salma, living(salma, [answer('d1', 'Solution design accepted', { deliveredOn: '2027-03-10', reviewDue: '2027-03-24' })], { youOwe: [{ ...review, waitsToStart: false, needs: 0, freed: 'delivered' }, data], youAreOwed: both.youAreOwed.map((p) => (p.name === 'Solution design accepted' ? { ...p, needsYou: false, delivered: { on: '2027-03-10', daysAfter: 3, answerBy: '2027-03-24' } } : p)) })),
+  /** No manager tied the milestone to a deliverable: the page says so in its own words, and never that it is accepted. */
+  untied: day(salma, living(salma, [answer('d1', 'Solution design accepted', { deliveredOn: '2027-03-10', reviewDue: '2027-03-24', things: [] })])),
   late: day(salma, living(salma, [OWN], { youOwe: [LATE, data] })),
   vendor: day(rami, living(rami, [])),
   next: day(salma, living(salma, [], { youOwe: [{ ...review, kept: true, doneOn: '2027-03-02', waitsToStart: false, needs: 0 }, data] })),

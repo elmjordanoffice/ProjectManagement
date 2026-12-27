@@ -5,6 +5,7 @@
  * it, and the client is «العميل».
  */
 import { askDateWords } from './askDateWords';
+import { chainWords } from './chainWords';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import type { HeadlineSaid } from './headlines';
@@ -36,6 +37,7 @@ export function dayWords(locale: Locale, today: string) {
   const w = messages.day;
   const date = (on: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long').replaceAll(' ', NB);
   const { askedOn: askedBefore, ...asks } = askDateWords(locale);
+  const { stands, workLate } = chainWords(locale, today);
   /** A company as a sentence names it. An Arabic one says «العميل» where the name is in Latin letters. */
   const party = (name: string | null, client: boolean) => (name !== null && (inOwnLetters(locale, name) || !client) ? isolateName(locale, name) : w.client);
   const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
@@ -45,6 +47,8 @@ export function dayWords(locale: Locale, today: string) {
     /** Two answers the contract gives: "15 June or 22 June". */
     either: (list: readonly string[]) => joinList(locale, list.map((words) => (locale === 'en' && list[0] !== words && /^[A-Z][a-z]/.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words)), 'or'),
     date,
+    /** How late a piece of work is; a milestone is a date of the contract, and in Arabic has a form of its own. */
+    late: (days: number, milestone: boolean) => (milestone ? stands(days).words : workLate(days)),
     party,
     /** The two lines of a form, as `LargeThing` takes them. */
     lines: ({ one, two }: TwoLines): HeadlineSaid => ({ lines: [one, two] }),
@@ -117,8 +121,13 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
     lateTasks: (n: number): Figured => figured(locale, n, plural(t.late, n)),
     factsToCheck: (n: number): Figured => figured(locale, n, plural(t.facts, n)),
     dateMet: (early: number): Figured => (early > 0 ? figured(locale, early, plural(t.met, early)) : { words: t.metOnDay }),
-    /** What stands behind late work: the first of it by name, and how much more. */
-    behind: (late: number, named: readonly string[], more: number) => plural(t.behind, late, { what: joinList(locale, [...named.map((name) => isolateName(locale, name)), ...(more ? [plural(t.more, more)] : [])]) }),
+    /** What stands behind late work: the first of it by name, and how much more. English names would tear an Arabic sentence apart, so there each has a line of its own over what is said of them. */
+    behind: (late: number, named: readonly string[], more: number): string | string[] => {
+      const rest = more ? plural(t.more, more) : null;
+      if (!named.length || named.every((name) => inOwnLetters(locale, name))) return plural(t.behind, late, { what: joinList(locale, [...named.map((name) => isolateName(locale, name)), ...(rest ? [rest] : [])]) });
+      const waiting = plural(t.behindUnder, late);
+      return [...named, rest ? interpolate(t.behindMore, { more: rest, waiting }) : waiting];
+    },
     workOf: (people: readonly string[]) => interpolate(t.worked, { names: names(locale, people.map(firstName)) }),
     othersNeed: (n: number) => plural(t.others, n),
     recordedAs: (answer: string) => interpolate(t.recorded, { answer }),

@@ -27,7 +27,7 @@ export function OwedTile() {
     name: p.name,
     due: { on: p.due, or: p.otherDue ?? undefined },
     done: p.kept,
-    stands: p.kept ? { words: say.owed.is, tone: 'mute' } : p.overdue ? { words: say.late(calendarDaysBetween(p.due, today)), tone: 'late' } : p.needs ? { words: say.waits(p.needs), tone: 'risk' } : null,
+    stands: p.kept ? { words: say.owed.is, tone: 'mute' } : p.overdue ? { words: say.late(calendarDaysBetween(p.due, today)), tone: 'late' } : p.needs ? { words: say.waits(p.needs), tone: 'risk' } : p.freed === 'delivered' ? { words: say.owed.freed, tone: 'mute' } : null,
   })).sort(byDue);
   // A delivery is said only once its answer was asked for here; the server sends nothing of one before that.
   const handed = (p: (typeof youAreOwed)[number]) => (p.delivered?.on ? deliveryWords(locale, today, { on: p.delivered.on, daysAfter: null }).on : null);

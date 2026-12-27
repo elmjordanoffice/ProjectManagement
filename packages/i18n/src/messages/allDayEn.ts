@@ -11,10 +11,10 @@ export const allDayEn = {
   when: { late: 'Late', today: 'Today', any: 'Any day' },
   /** What wasn't counted, under the large thing. */
   lost: plural({ one: '{names} couldn’t be loaded, so what needs you there isn’t counted.', other: '{names} couldn’t be loaded, so what needs you there isn’t counted.' }),
+  notLoaded: '{names} couldn’t be loaded',
   /** `{count}` is a word up to nine. */
   projects: plural({ one: 'Your project', other: 'Your {count} projects' }),
   asked: plural({ one: 'Asked today. The date shows here once there’s an answer.', other: 'Asked today. Their dates show here once they answer.' }),
-  lateBy: '{name}, {late}',
   due: { on: 'Due {date}', or: 'Due {date} or {other}' },
   more: plural({ one: 'and 1 more', other: 'and {count} more' }),
   moreThings: plural({ one: '1 more', other: '{count} more' }),

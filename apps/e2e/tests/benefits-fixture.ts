@@ -12,7 +12,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { E2E_DB, SERVER_ENV } from '../server-env';
 import { trpc, trpcStatus, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -45,7 +45,7 @@ export async function restored(request: APIRequestContext, project: string, note
  */
 export async function ensureBenefits(request: APIRequestContext): Promise<{ project: string; benefits: Record<'B1' | 'B2' | 'B3', string> }> {
   const project = await ensureKnowledge(request);
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   const signedIn = await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   if (!signedIn.ok()) throw new Error(`Could not sign in as Hana: ${signedIn.status()}`);
   const list = async () => (await trpc<{ benefits: Benefit[] }>(request, 'benefits.list', { projectId: project }, 'query')).benefits;

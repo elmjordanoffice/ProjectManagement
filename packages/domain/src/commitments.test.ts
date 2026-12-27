@@ -14,7 +14,7 @@ import {
   type CommitmentLinkInput,
   type CommitmentTaskInput,
 } from './commitments';
-import { briefItemKey, composeBrief, refOfItem, ruleTopic, type MeetingPerson } from './meetingBrief';
+import { briefItemKey, composeBrief, meetingSheet, refOfItem, ruleTopic, type MeetingPerson } from './meetingBrief';
 import { peopleSignals } from './peopleSignals';
 import { isAtRisk, isLateOrAtRisk, waitingOnOf } from './trouble';
 
@@ -645,11 +645,67 @@ describe('the meeting brief', () => {
     expect(ruleTopic(brief, list)).toBeNull();
   });
 
+  describe('its sheet, which may lie on the table', () => {
+    const contract = new Map([['c', [{ date: list.find((c) => c.taskId === 'c')!.due, source: 'Annex B, M2' }]]]);
+    const dependencies = [
+      { id: 'd1', label: 'D1', title: 'Written approval of the host', neededBy: '2027-03-15', partyId: CLIENT, personId: null },
+      { id: 'd2', label: 'D2', title: 'The servers', neededBy: '2027-03-12', partyId: 'party-vendor', personId: null },
+    ];
+    const sheet = (over: Partial<Parameters<typeof meetingSheet>[0]>) => meetingSheet({ ...base, with: 'client', partyId: CLIENT, contractDates: contract, dependencies, ...over });
+    const ids = (owed: readonly { id: string }[]) => owed.map((o) => o.id);
+
+    it('for the client: what is owed to them, what they owe with the dependencies on them, and what the contract asks of each side', () => {
+      const { weOwe, theyOwe, asks, until } = sheet({});
+      expect(ids(weOwe)).toEqual(['c']);
+      expect(weOwe[0]!.from).toEqual({ kind: 'contract', source: 'Annex B, M2' });
+      expect(ids(theyOwe)).toEqual(['d1', 'b']);
+      // Held up past its day by late work of ours, her review is nothing she can do yet, so it isn't owed now.
+      const late = list.map((c) => (c.taskId === 'b' ? { ...c, heldUp: true, overdue: true } : c));
+      expect(ids(sheet({ commitments: late }).theyOwe)).toEqual(['d1']);
+      expect([asks.ours.map((o) => o.id), asks.theirs.map((o) => o.id), until]).toEqual([['o2'], ['o1'], null]);
+    });
+
+    it('holds nobody’s lateness, no share done, nothing an owner has said, no issue and no colleague', () => {
+      for (const meeting of [sheet({}), sheet({ with: 'sponsor', partyId: null }), sheet({ with: 'vendor', partyId: 'party-vendor' }), sheet({ with: 'team', partyId: null })]) {
+        const said = JSON.stringify(meeting);
+        for (const words of ['yousef', 'dana', 'tariq', 'at_risk', 'percent', 'overdue', 'warranty', 'Two dates for user acceptance testing']) expect(said).not.toContain(words);
+      }
+    });
+
+    it('for a vendor: only what is between us, and never what the client’s contract sets', () => {
+      const servers = task('s', { assignees: ['yousef'], finish: '2027-04-05', owedToPartyId: 'party-vendor' });
+      const commitments = built({ today: TODAY, tasks: [...TASKS, servers], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
+      const { weOwe, theyOwe, asks } = sheet({ with: 'vendor', partyId: 'party-vendor', commitments, contractDates: new Map([['s', [{ date: commitments.find((c) => c.taskId === 's')!.due, source: 'Clause 4.3' }]]]) });
+      expect(weOwe.map((o) => [o.id, o.from])).toEqual([['s', { kind: 'schedule' }]]);
+      expect(ids(theyOwe)).toEqual(['d2']);
+      expect(asks).toEqual({ ours: [], theirs: [] });
+    });
+
+    it('for the sponsor: what is owed to either of the parties they answer for', () => {
+      const report = task('r', { assignees: ['yousef'], finish: '2027-03-01', owedToPartyId: 'party-sponsor' });
+      const commitments = built({ today: TODAY, tasks: [...TASKS, report], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
+      const { weOwe, theyOwe, asks } = sheet({ with: 'sponsor', partyId: null, commitments });
+      expect(ids(weOwe).sort()).toEqual(['c', 'r']);
+      expect([theyOwe, asks.ours, asks.theirs]).toEqual([[], [], []]);
+    });
+
+    it('for the team: its own work of the next two weeks, and what it waits for from outside it', () => {
+      const { weOwe, theyOwe, until } = sheet({ with: 'team', partyId: null });
+      expect(until).toBe('2027-03-24');
+      expect(ids(weOwe)).toEqual(['c']);
+      expect(theyOwe.length).toBeGreaterThan(0);
+      for (const o of theyOwe) expect(o.on <= '2027-03-24').toBe(true);
+    });
+  });
+
   it('keeps to one page and counts what it left off', () => {
     const many = Array.from({ length: 11 }, (_, i) => task(`m${i}`, { assignees: ['salma'], row: i }));
     const commitments = built({ today: TODAY, tasks: many, links: [], checkins: [], managerPersonId: 'layla' });
     const brief = composeBrief({ ...base, commitments, obligations: [], findings: [], with: 'client', partyId: CLIENT });
     expect([brief.sections.theyOwe.length, brief.more.theyOwe]).toEqual([8, 3]);
+    // What the contract asks stands whole on the sheet, so it isn't counted as left off.
+    const asked = composeBrief({ ...base, commitments, findings: [], with: 'client', partyId: CLIENT });
+    expect([asked.sections.theyOwe.length, asked.more.theyOwe]).toEqual([8, 3]);
   });
 });
 

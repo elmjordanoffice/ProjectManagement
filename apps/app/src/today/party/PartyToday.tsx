@@ -17,7 +17,7 @@ import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Part
 import { spoken } from '../says';
 import { useToCheckWay } from '../toCheck';
 import { Around, PapersTile, PeopleTile, useAround } from './Around';
-import { DeliveryTile, ReplyTile, useDeliveries } from './Deliveries';
+import { DeliveryTile, hasMore, MoreTile, useDeliveries } from './Deliveries';
 import { FirstTile, LateRow, NextTile, OursTile, PastTile, SaidTile, useAsker } from './Lead';
 import { OwedTile } from './Owed';
 import { askedOf, dayOf, onlyOwes, ownPiece, partyLead, sidesOf, whoToAsk, type AnswerMatter, type PartyLead } from './party';
@@ -88,20 +88,21 @@ function TheDay() {
   const dark = deliveries !== null || lead.kind === 'past' || lead.kind === 'ours' || leading !== undefined;
   // Beside a delivery the reader's own work is a row, or two buttons would be the page's action at once. On a phone the dark tile asks about it.
   const late = deliveries ? asks : [];
+  const more = deliveries !== null && hasMore(deliveries, late.length);
   const asking = !deliveries && asks.length > 0 && !(phone && lead.kind === 'past');
   const next = !deliveries && (lead.kind === 'first' || lead.kind === 'next') ? lead.next : null;
   const ours = !deliveries && lead.kind === 'ours' ? lead.next : null;
   // Their review can't start yet: a day for it is given beside the days the contract allows, or beside what they last said.
   const give = ours && !asks.includes(ours) ? ours : null;
   const told = give && !between.terms.some((t) => t.term === 'answer' && t.days !== null) && lastWord(between, give) !== null;
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), Number(dark) + Number(deliveries !== null || asking || told) + Number(next !== null), today);
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), Number(dark) + Number(more || asking || told) + Number(next !== null), today);
   const rights = between.terms.length > 0;
   const needs = next !== null && next.needs > 0;
   // What they last said is a line, too little to stand beside the dark tile: who to ask stands there, and the line under both.
   const around = useAround(reads);
   const nearby = told && layout === 'desktop' ? (around.people ? 'people' : around.papers ? 'papers' : null) : null;
   // What stands beside the first tile, when nothing else does: the days the contract gives them.
-  const beside = dark && !deliveries && !asking && !told;
+  const beside = dark && !more && !asking && !told;
   const first = dark || asking || next !== null || own.length > 0 || stacked.length > 0;
   const contract = rights ? <RightsTile size={beside && !own.length ? 'beside' : next && !needs && !asking ? 'half' : 'full'} give={give} /> : null;
   const stage = reads.project.data?.phase;
@@ -111,12 +112,12 @@ function TheDay() {
     <TilePage head={<PageHead on={today} title={useLeadSays(lead)} line={phone ? date : say.under(say.greet(new Date().getHours(), me), date)} onAsk={useAsk()} />}>
       {deliveries ? (
         <>
-          <DeliveryTile of={deliveries} />
-          <ReplyTile of={deliveries} more={late.length}>
+          <DeliveryTile of={deliveries} alone={beside && !rights && !own.length && !stacked.length} />
+          <MoreTile of={deliveries} more={late.length}>
             {late.map((p) => (
               <LateRow key={p.taskId} c={p} />
             ))}
-          </ReplyTile>
+          </MoreTile>
         </>
       ) : null}
       {!deliveries && lead.kind === 'past' ? <PastTile late={lead.late} asks={asks} /> : null}
