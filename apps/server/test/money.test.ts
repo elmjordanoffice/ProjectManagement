@@ -171,7 +171,9 @@ describe('the budget', () => {
       const file = await download((await l.api('layla').budget.exportLink.mutate({ projectId: P, format: 'docx', language })).url);
       expect(file.status).toBe(200);
       const chart = readDocxLayout(new Uint8Array(await file.arrayBuffer())).pictures[0]!;
-      expect(chart.svg).toBe(drawn.svg);
+      // In Arabic it is the drawing's picture alone (officeSvg in exports/render.ts).
+      expect(chart.svg).toBe(language === 'ar' ? null : drawn.svg);
+      expect(Buffer.from(chart.png!).equals(await l.built.pdf.png(drawn.svg, drawn.width, drawn.height))).toBe(true);
       expect(chart.alt).toBe(sentence);
     }
   }, 120_000);

@@ -115,10 +115,14 @@ describe('the agile charts in a report’s files', { timeout: 180_000 }, () => {
   });
 
   it('puts in Word the very SVG packages/charts draws from the same data', async () => {
-    for (const language of ['en', 'ar'] as const) {
-      const file = await renderReport(report(language), 'docx', pdf);
-      expect(readDocxLayout(file.bytes).pictures.map((p) => p.svg)).toEqual(byHand(language, CHART_WIDTH.page));
-    }
+    const file = await renderReport(report('en'), 'docx', pdf);
+    expect(readDocxLayout(file.bytes).pictures.map((p) => p.svg)).toEqual(byHand('en', CHART_WIDTH.page));
+  });
+
+  it('puts in Word the picture alone of each drawing in Arabic', async () => {
+    const file = await renderReport(report('ar'), 'docx', pdf);
+    expect(readDocxLayout(file.bytes).pictures.map((p) => p.svg)).toEqual(byHand('ar', CHART_WIDTH.page).map(() => null));
+    expect(await readBackReport({ format: 'docx', ...file }, report('ar'), pdf)).toEqual([]);
   });
 
   it('puts in PowerPoint the same drawings at the slide’s width', async () => {
@@ -129,7 +133,7 @@ describe('the agile charts in a report’s files', { timeout: 180_000 }, () => {
   it('prints in the PDF the same SVG, and reads back with every chart', async () => {
     const file = await renderReport(report('ar'), 'pdf', pdf);
     for (const svg of byHand('ar', CHART_WIDTH.page)) expect(file.html).toContain(svg);
-    expect(await readBackReport({ format: 'pdf', ...file }, report('ar'))).toEqual([]);
+    expect(await readBackReport({ format: 'pdf', ...file }, report('ar'), pdf)).toEqual([]);
   });
 
   it('draws the phone’s, the tablet’s and the desktop’s burndown at their widths, naming days by their date or its number', () => {
