@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import type { StoneState } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { isolate } from '@almodeer/i18n';
+import { clauseLabel, isolate } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
 import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useLanding, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
@@ -125,7 +125,7 @@ function Way({ data }: { data: ForTask }) {
     <>
       {' '}
       <Words as="small" weight="500" tone="mute">
-        {isolate(task.deadlineSource)}
+        {clauseLabel(locale, task.deadlineSource)}
       </Words>
     </>
   ) : null;

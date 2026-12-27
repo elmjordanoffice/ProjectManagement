@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { formatDate, interpolate, isolate, isolateName, settingsPageWords } from '@almodeer/i18n';
+import { clauseLabel, formatDate, interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
 import { Act, DayField, Facts, Unfolds, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
 import type { PlanSnapshot } from '../../plan/data';
@@ -73,7 +73,7 @@ function Contract({ project: { finishesOn, agreedFinish, keyDate, can }, snapsho
       ? interpolate(w.finish, { milestone })
       : w.finishPlain;
   const source = agreedFinish ? agreedFinish.contract.source : (key?.deadlineSource ?? null);
-  const note = [agreedFinish ? interpolate(w.contractSays, { date: long(agreedFinish.contract.on) }) : null, source ? isolate(source) : null].filter((said) => said !== null);
+  const note = [agreedFinish ? interpolate(w.contractSays, { date: long(agreedFinish.contract.on) }) : null, source ? clauseLabel(locale, source) : null].filter((said) => said !== null);
   const busy = one.at === 'finish' || one.at === 'agreed';
   return (
     <Held
