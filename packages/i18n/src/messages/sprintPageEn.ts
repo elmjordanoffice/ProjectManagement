@@ -279,6 +279,8 @@ export const sprintPageEn = {
   },
 
   item: {
+    loading: 'Opening the item',
+    failed: 'The item didn’t load',
     estimate: 'Estimate',
     estimateOther: 'Another number',
     estimateError: 'From 0 to 100, with one decimal at most.',

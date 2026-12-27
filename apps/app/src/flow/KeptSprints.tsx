@@ -10,8 +10,8 @@ import { formatDate, isolateName, recordSprintFacts, recordSprintLine } from '@a
 import { useLook } from '../kit/look';
 import { Loading, NotLoaded, Panel, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { Section } from '../sprints/ItemPanel';
 import { Lines } from '../sprints/Panels';
+import { Section } from '../sprints/pieces';
 import { useKeptSprints, type KeptSprints as Kept } from './data';
 
 type KeptSprint = Kept['sprints'][number];

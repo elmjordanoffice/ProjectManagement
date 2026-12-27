@@ -8,8 +8,8 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
-import { usePastSprint } from './data';
-import { ItemPanel } from './ItemPanel';
+import { ItemPanel } from '../shell/parts';
+import { useBacklog, usePastSprint } from './data';
 import { ItemRows, Records } from './LeftView';
 import { burnDataOf, LeftDrawing, useTall } from './Points';
 import { useSprintWords, useVoices } from './useWork';
@@ -20,6 +20,8 @@ export default function PastSprintScreen() {
   const params = useLocalSearchParams<{ number?: string; item?: string }>();
   const nav = useAgileNav();
   const page = usePastSprint(Number(params.number ?? 0));
+  // An item that is pressed here opens with the sprints and the releases it may be given.
+  useBacklog();
   const data = page.data;
   const w = useSprintWords(data?.today ?? '');
   const name = data ? w.sprint(data.sprint) : w.page;
@@ -84,7 +86,7 @@ function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof use
       ) : (
         <Words tone="mute">{w.one.empty}</Words>
       )}
-      <ItemPanel itemId={open} onClose={() => page.openItem(null)} />
+      {open ? <ItemPanel key={open} itemId={open} onClose={() => page.openItem(null)} /> : null}
     </View>
   );
 }
