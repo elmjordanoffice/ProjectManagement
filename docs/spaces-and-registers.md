@@ -274,7 +274,7 @@ Contract is built first with step 3a's contract dates, which were a view of Comm
 
 A view's label is short, so it fits a segmented control on a phone. The register's full name is the page title, the export's title and what search and the command palette show: the RAID log's view is labelled «السجل الشامل», and its page and files are titled «سجل المخاطر والافتراضات والمشكلات والاعتماديات (RAID)».
 
-A view is offered only when the person may read at least one of its entries, as Documents is offered only when a document is shared with the person (`readsDocuments` in `apps/app/src/shell/navOrder.ts` on the UX branch). A sub-page with no view left is not offered. The managers see every view, empty or not.
+A view is offered only when the person may read at least one of its entries, as Documents is offered only when the person can open something it holds (`readsDocuments` in `apps/app/src/shell/navOrder.ts` on the UX branch). A sub-page with no view left is not offered. The managers see every view, empty or not.
 
 **Run** «التنفيذ», `/run`
 

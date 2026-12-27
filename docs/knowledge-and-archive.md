@@ -166,7 +166,7 @@ The four spaces stay the same for every role (E10). What each role is offered:
 | Observer who is a guest | As a client representative | Not offered | Not offered | This project only | No |
 | Owner, admin or portfolio lead without a project role | Titles and kinds, as now | Not offered; owners and admins see archived projects and the keeping period in Organisation | Lessons and Library | All my projects: project and document titles only, outside their own projects | Yes, over the organisation's knowledge and their own projects only |
 
-- **Documents follows the sub-page rule** of `docs/spaces-and-registers.md` section 3.3: offered outside the managers only when the person may read at least one item in it.
+- **Documents follows the sub-page rule** of `docs/spaces-and-registers.md` section 3.3: offered outside the managers only when the person may read at least one item in it: a source, a plan, a paper that was sent or a file (`useNavFacts` in `apps/app/src/shell/nav.ts`). So a sponsor of an archived project finds its files in the list of Plan, whether or not the contract was shared with them.
 - **Knowledge is offered to members, never to guests.** A guest reads only the projects they are invited to, through a project role (`docs/prd.md` section 3.1); the organisation's lessons and library are not a project's.
 
 ### 3.4 By device

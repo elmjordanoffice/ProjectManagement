@@ -78,6 +78,8 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   for (const who of ['yousef', 'omar'] as const) {
     const page = await open(browser, who, '/plan/documents');
     await expect(page.getByRole('heading', { level: 1, name: /^\d+ files you can open$/ })).toBeVisible();
+    // Whoever leaves the page finds it again in the list of Plan.
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Documents', exact: true }).first()).toHaveAttribute('aria-current', 'page');
     await page.getByRole('listitem').getByRole('link', { name: /^User guide/ }).first().click();
     await expect(page.getByRole('img', { name: /^\u2068?User guide\u2069?, page 1 of 6$/ })).toBeVisible();
     await page.context().close();
@@ -102,7 +104,7 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   // QLR sits under Finished, folded until opened.
   await projectButton(hana, 'Qamar lab results app').click();
   await hana.getByRole('menuitem', { name: /^Finished/ }).click();
-  await expect(hana.getByRole('menuitemradio', { name: /^Qamar lab results app/ })).toBeVisible();
+  await expect(hana.getByRole('menuitemradio', { name: /^Qamar lab results app, Archived on 10 March 2027/ })).toBeVisible();
 });
 
 test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and archives it again', async ({ browser }) => {
