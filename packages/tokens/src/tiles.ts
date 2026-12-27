@@ -36,7 +36,7 @@ export interface TileColours {
   track: string;
   /** What is done, in stones and bars. */
   done: string;
-  /** The digits that matter less, in a figure of 40 points or more and nowhere else. */
+  /** The quieter of two bars, and the part of one that nobody uses. */
   fade: string;
   clientInk: string;
   timeInk: string;
@@ -94,16 +94,18 @@ const onLead: Record<Appearance, Partial<TileColours>> = {
   dark: { soft: '#34343A', softHover: '#3C3C44', track: '#3C3C44' },
 };
 
-export function tileColours(appearance: Appearance, tone: TileTone = 'plain', moreContrast = false): TileColours {
+export function tileColours(appearance: Appearance, tone: TileTone = 'plain', moreContrast = false, on: 'tile' | 'ground' = 'tile'): TileColours {
   const { tile: _tile, card: _card, ...all } = palettes[appearance];
   const lead = tone === 'lead';
   const own = { ...all, ...(lead ? onLead[appearance] : null) };
-  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one, and what is to come is a darker patch of that colour. A fainter digit goes a step darker with it.
+  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one, and what is to come is a darker patch of that colour. A quieter bar goes a step darker with it.
   const tinted = appearance === 'light' && !lead && tone !== 'plain' ? { soft: '#FFFFFF', softHover: '#F3F3F6', track: 'rgba(29,29,31,0.14)', fade: '#74747E' } : null;
-  if (!moreContrast) return { ...own, ...tinted, line: null };
+  // The page's own ground is a grey, so what is pressed on it is white.
+  const bare = appearance === 'light' && on === 'ground' ? { soft: '#FFFFFF' } : null;
+  if (!moreContrast) return { ...own, ...tinted, ...bare, line: null };
   const c = rolesFor(appearance, true);
-  // What only shows through a glow is solid then, a fainter digit is as dark as the second line, and what is to come is seen.
-  return { ...own, ...tinted, ...(lead ? { soft: '#34343A', softHover: '#45454E', fade: '#D1D1D6', track: '#85858B' } : { fade: c.mute, done: c.ink, track: c.planned }), line: c.control };
+  // What only shows through a glow is solid then, a quieter bar is as dark as the second line, and what is to come is seen.
+  return { ...own, ...tinted, ...bare, ...(lead ? { soft: '#34343A', softHover: '#45454E', fade: '#D1D1D6', track: '#85858B' } : { fade: c.mute, done: c.ink, track: c.planned }), line: c.control };
 }
 
 /** The colour of a tile, or of a card inside one. */
@@ -144,7 +146,8 @@ export function rolesOnTile(appearance: Appearance, tone: TileTone, moreContrast
   const { stack } = palettes[appearance];
   const ground = toneGround(appearance, tone, within);
   if (appearance === 'light' && tone === 'lead') return { ...page, ...leadRoles, paper: ground, ...(moreContrast ? { mute: '#E4E4EA', hair: leadRoles.control! } : null) };
-  if (appearance === 'dark') return { ...page, paper: ground, raised: stack.front, field: '#0F0F11' };
+  // The quiet ground of a page is a tile's own colour in dark, so on a tile it is the next grey up.
+  if (appearance === 'dark') return { ...page, paper: ground, quiet: ground === toneGround('dark', 'plain') ? toneGround('dark', 'plain', 'card') : stack.front, raised: stack.front, field: '#0F0F11' };
   if (tone === 'plain') return { ...page, paper: ground, quiet: '#F3F3F6', raised: '#FFFFFF', hair: moreContrast ? page.hair : '#E8E8ED' };
   // A tinted ground is a step darker than white, so lines and marks go one step with it.
   return { ...page, paper: ground, quiet: '#FFFFFF', raised: '#FFFFFF', hair: moreContrast ? page.hair : 'rgba(29,29,31,0.12)', planned: '#6E6E76', control: '#6E6E76', today: '#0058B0', focus: '#0058B0', accentInk: '#A33408', faceUs: '#FFFFFF' };
@@ -234,6 +237,9 @@ export const tileSpace: Record<'wide' | 'phone', TileSpace> = {
 
 export const spaceOf = (layout: LayoutClass): TileSpace => tileSpace[layout === 'phone' ? 'phone' : 'wide'];
 
+/** What a `Band` leaves between the parts of its column: a list and what is said of it, one drawing and the next. */
+export const bandBetween: Record<LayoutClass, number> = { desktop: 40, tablet: 36, phone: 28 };
+
 /** Where the tiles start and end, from the window's edges: past the bars by one step more than they stand apart. */
 export const tilePlace: Record<Frame, { start: number; end: number }> = {
   desktop: { start: 276, end: 28 },
@@ -322,6 +328,14 @@ const tileStyles: Record<StyleName, Record<'en' | 'ar', Record<'wide' | 'phone',
 
 /** The most the two largest grow with the reader's text size. They start smaller here, so they grow further, and stay larger than a tile's name. */
 const TILE_GROWS: Partial<Record<StyleName, number>> = { lead: 1.5, title: 1.75 };
+
+/** What a page of one thing says over its tiles: a step larger than a page's own line. */
+const headline: (typeof tileStyles)['lead'] = { en: { wide: [36, 42, -0.026], phone: [28, 33, -0.024] }, ar: { wide: [35, 50, 0], phone: [27, 38, 0] } };
+
+export function headlineOf(script: 'en' | 'ar', layout: LayoutClass): StyleMetrics {
+  const [size, line, tracking] = headline[script][layout === 'phone' ? 'phone' : 'wide'];
+  return { ...tileStyleOf('lead', script, layout), size, line, tracking };
+}
 
 export function tileStyleOf(name: StyleName, script: 'en' | 'ar', layout: LayoutClass): StyleMetrics {
   const [size, line, tracking] = tileStyles[name][script][layout === 'phone' ? 'phone' : 'wide'];

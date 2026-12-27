@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
 import { rolesFor, type Role } from './roles';
-import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
+import { actionArrow, figureOf, headlineOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
 
 const WORDS = 4.5;
-const LARGE = 3;
 const MARK = 3;
 const TONES: TileTone[] = ['plain', 'lead', 'client', 'time', 'risk', 'agreed', 'late'];
 const APPEARANCES: Appearance[] = ['light', 'dark'];
@@ -57,11 +56,23 @@ describe.each(READERS)('the colours of tiles, %s, more contrast %s', (appearance
     });
   });
 
-  it('gives a fainter digit three to one or more where figures stand: on a tile of any tone', () => {
+  it('gives a quieter bar three to one or more on a tile of any tone', () => {
     for (const tone of TONES) {
       const { fade } = tileColours(appearance, tone, firm);
-      for (const ground of [toneGround(appearance, tone), tileColours(appearance).under]) if (tone === 'plain' || ground === toneGround(appearance, tone)) at('fade', fade, ground, LARGE);
+      for (const ground of [toneGround(appearance, tone), tileColours(appearance).under]) if (tone === 'plain' || ground === toneGround(appearance, tone)) at('fade', fade, ground, MARK);
     }
+  });
+
+  it('sets what is quiet, and what is pressed on the page’s own ground, apart from what they stand on', () => {
+    for (const tone of TONES) for (const within of ['tile', 'card'] as const) {
+      const c = rolesOnTile(appearance, tone, firm, within);
+      if (within === 'tile' || (tone !== 'plain' && tone !== 'lead')) expect(c.quiet, `${tone} ${within}`).not.toBe(c.paper);
+      for (const role of ['ink', 'mute'] as const) at(role, c[role], c.quiet, WORDS);
+    }
+    const c = rolesOnTile(appearance, 'plain', firm);
+    const ground = tileColours(appearance, 'plain', firm, 'ground');
+    expect(contrastRatio(ground.soft, ground.under)).toBeGreaterThan(1.1);
+    for (const soft of [ground.under, ground.soft, ground.softHover]) for (const role of ['ink', 'mute', 'accentInk'] as const) at(role, c[role], soft, WORDS);
   });
 
   it('shows what is done, and what is late, on the tile and against what is still to come', () => {
@@ -206,6 +217,17 @@ describe('the letters of a page of tiles', () => {
         expect(ar.tracking).toBe(0);
       }
     }
+  });
+});
+
+describe('what a page of one thing says over its tiles', () => {
+  it('is a step larger than a page’s own line, and far under the large type of a page without tiles', () => {
+    for (const script of ['en', 'ar'] as const)
+      for (const layout of ['desktop', 'phone'] as const) {
+        const [own, line] = [headlineOf(script, layout).size, tileStyleOf('lead', script, layout).size];
+        expect(own).toBeGreaterThan(line * 1.1);
+        expect(own).toBeLessThan(line * 1.4);
+      }
   });
 });
 
